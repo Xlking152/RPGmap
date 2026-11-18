@@ -38,6 +38,7 @@ import { createDocumentBackendSystem } from '../documents/index.js';
 import { createPerformanceDiagnosticsSystem } from '../diagnostics/runtime.js';
 import { createTemplateLibrarySystem } from '../library/runtime.js';
 import { createJournalSystem } from '../journal/runtime.js';
+import { createMap25dSwitcher } from '../ui/map-25d-switcher.js';
 import { resolveRulesetReference, setActiveRuleset } from '../ruleset/index.js';
 
 export async function startMapRuntimeBase({
@@ -115,6 +116,7 @@ export async function startMapRuntimeBase({
       createCombatSystem({ selection: selectionSystem }),
       createMultiplayerSystem(),
       createMultiplayerHostBootstrapSystem(),
+      (import.meta.env?.DEV || import.meta.env?.VITE_RPGMAP_25D === '1') && createMap25dSwitcher({ serverRuntime }),
     ],
   });
 

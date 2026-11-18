@@ -25,3 +25,11 @@ test('unknown versions, traversal, published version reuse and malformed argumen
   assert.throws(() => readUiReviewOptions(['--art-version']));
   assert.throws(() => readUiReviewOptions(['--unknown']));
 });
+
+test('the integrated 2.5D sample uses an isolated room and the frozen 1.1.2 package', () => {
+  const review = readUiReviewOptions(['--map-25d']);
+  assert.equal(review.mapVersion, '1.1.2');
+  assert.equal(review.sessionName, 'lanzhou-25d-room');
+  assert.equal(review.archiveDirectory, 'art-map-slice-v2');
+  assert.throws(() => readUiReviewOptions(['--map-25d', '--art-version', '1.1.1']));
+});

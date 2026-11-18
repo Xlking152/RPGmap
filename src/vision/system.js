@@ -299,13 +299,13 @@ export function createVisionFogSystem() {
         return localSourceTokenId;
       }
 
-      function liveVisionState() {
+      function liveVisionState({ animated = true } = {}) {
         const state = visionState();
         const connected = readConnectionState(api)?.connected === true;
         const audience = resolveVisionAudience(connected, state.preferences?.audienceVision,
           connected ? null : localVisionState());
         const sourceTokenId = confirmedSourceTokenId();
-        const visualPoint = sourceTokenId
+        const visualPoint = animated && sourceTokenId
           ? api.renderer?.getVisualTokenPoint?.(sourceTokenId) || null
           : null;
         return resolveLiveAudienceVision(audience, runtimeScene(visionState()), sourceTokenId, visualPoint);
@@ -569,6 +569,9 @@ export function createVisionFogSystem() {
         },
         getVisibleRegion() {
           return structuredClone(liveVisionState()?.source || null);
+        },
+        readMapAudience() {
+          return structuredClone(liveVisionState({ animated: false }));
         },
         getFeedbackState() {
           // A later Worker completion can be waiting for RAF while the prior

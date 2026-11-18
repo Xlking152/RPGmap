@@ -129,6 +129,20 @@ export function stripUnusedLeafletRasterCss({ sourceDirectory = modulePath('./sr
   };
 }
 
+function mapViewAdapters(enabled) {
+  const entry = 'virtual:rpgmap-map-views';
+  const resolved = `\0${entry}`;
+  return {
+    name: 'rpgmap-map-view-adapters',
+    resolveId(id) { return id === entry ? resolved : null; },
+    load(id) {
+      if (id !== resolved) return null;
+      if (!enabled) return 'export const mapViewAdapters = [];';
+      return "export const mapViewAdapters = Object.values(import.meta.glob('/maps/*/view-adapter.js', { eager: true, import: 'mapViewAdapter' }));";
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base: './',
   server: { watch: { ignored: developmentWatchIgnored() } },
@@ -139,7 +153,8 @@ export default defineConfig(({ command }) => ({
       { find: /^polygon-clipping$/, replacement: modulePath('./node_modules/polygon-clipping/dist/polygon-clipping.esm.js') },
     ],
   },
-  plugins: [runtimeWorkers.plugin, stripUnusedLeafletRasterCss()],
+  plugins: [runtimeWorkers.plugin, stripUnusedLeafletRasterCss(),
+    mapViewAdapters(command === 'serve' || process.env.VITE_RPGMAP_25D === '1')],
   worker: {
     format: 'es',
     rollupOptions: { treeshake: { moduleSideEffects: false } },
