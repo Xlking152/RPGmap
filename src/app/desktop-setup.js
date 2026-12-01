@@ -243,12 +243,15 @@ export async function startDesktopSetup({ container = document.getElementById('a
         element('div', { className: 'setup-row-copy' }, [element('h3', { text: displayName(world) }), element('p', { text: `${referenceLabel(world.ruleset)} · ${world.sceneCount ?? world.scenes?.length ?? 0} 个场景` }), element('small', { text: `更新于 ${formatDate(world.updatedAt)}` })]),
       ]);
       const node = element('article', { className: 'setup-world-row' }, [selectButton, stateBadge(...state), button(state[1] === 'active' ? '进入游戏' : '启动', () => launch(worldId(world)), { primary: state[1] === 'active', disabled: state[1] === 'warning', symbol: () => Play })]);
-      rows.push({ node, id: worldId(world), select: selectButton, text: `${displayName(world)} ${referenceLabel(world.ruleset)}`.toLocaleLowerCase() }); list.append(node);
+      const rule = (catalog.rulesets || []).find(item => item.id === world.ruleset?.id && item.version === world.ruleset?.version);
+      rows.push({ world, node, id: worldId(world), select: selectButton, text: `${displayName(world)} ${rule ? displayName(rule) : ''} ${referenceLabel(world.ruleset)}`.toLocaleLowerCase() }); list.append(node);
     }
     const query = search('搜索世界名称或规则', value => {
-      let found = 0;
-      for (const row of rows) { row.node.hidden = !row.text.includes(value); if (!row.node.hidden) found++; }
-      noResults.hidden = found !== 0 || worlds.length === 0;
+      for (const row of rows) row.node.hidden = !row.text.includes(value);
+      const first = rows.find(row => !row.node.hidden);
+      detail.hidden = !first;
+      noResults.hidden = Boolean(first) || worlds.length === 0;
+      if (first && !rows.some(row => !row.node.hidden && row.id === selectedWorldId)) select(first.world);
     });
     const main = element('div', { className: 'setup-list-column' }, [query, list, noResults]);
     if (!worlds.length) main.append(empty('还没有世界', (catalog.maps || []).length ? '尚未创建游戏存档。' : '尚未安装地图包。', () => Globe));
@@ -371,7 +374,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
       button('导入旧版存档', () => importFile('world'), { symbol: () => Upload }),
       ...(desktop ? [button('打开用户数据目录', () => desktop.openDataDirectory(), { symbol: () => FolderOpen }), button('导入旧版数据目录', () => desktop.importLegacyDirectory(), { symbol: () => Upload })] : []),
     ])]);
-    group('程序', [facts([['版本', catalog.appVersion || catalog.version || connection.version || '3.0.0']]), ...(desktop ? [element('div', { className: 'setup-actions' }, [
+    group('程序', [facts([['版本', catalog.appVersion || catalog.version || connection.version || document.querySelector?.('meta[name="application-version"]')?.content || '未知']]), ...(desktop ? [element('div', { className: 'setup-actions' }, [
       button('在浏览器打开游戏', () => desktop.openGameInBrowser(), { disabled: !catalog.activeWorldId, symbol: () => ExternalLink }),
       button('运行新版安装器', () => desktop.installUpdate(), { symbol: () => Download }), button('保存并退出', () => desktop.exit(), { symbol: () => Check }),
     ])] : [])]);
@@ -380,7 +383,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
   function render() {
     content.replaceChildren(); panels.clear();
     renderWorlds(); renderMaps(); renderRules(); renderBackups(); renderSettings();
-    version.textContent = `v${catalog.appVersion || catalog.version || catalog.connection?.version || '3.0.0'}`.replace(/^vv/, 'v');
+    version.textContent = `v${catalog.appVersion || catalog.version || catalog.connection?.version || document.querySelector?.('meta[name="application-version"]')?.content || '未知'}`.replace(/^vv/, 'v');
     const activeWorld = (catalog.worlds || []).find(world => worldId(world) === catalog.activeWorldId);
     activeLabel.textContent = activeWorld ? displayName(activeWorld) : '世界管理'; switchView(activeView);
   }

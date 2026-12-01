@@ -116,7 +116,7 @@ export async function startMapRuntimeBase({
       createCombatSystem({ selection: selectionSystem }),
       createMultiplayerSystem(),
       createMultiplayerHostBootstrapSystem(),
-      (import.meta.env?.DEV || import.meta.env?.VITE_RPGMAP_25D === '1') && createMap25dSwitcher({ serverRuntime }),
+      createMap25dSwitcher({ serverRuntime }),
     ],
   });
 

@@ -1,3 +1,5 @@
+import { cityArtFingerprint, cityArtVersion } from '../maps/lanzhou-25d/art-reference.js';
+
 export const LANZHOU_EXPORT_PRESETS = Object.freeze({
   '1.1.0': Object.freeze({
     version: '1.1.0', published: true, snapshot: '1.1.0',
@@ -10,6 +12,9 @@ export const LANZHOU_EXPORT_PRESETS = Object.freeze({
   '1.1.2': Object.freeze({
     version: '1.1.2', published: false, snapshot: null,
     fingerprint: '9679e39503f2ae13ba27e726ef10b1d45db860eb545929829cb2586841f87610',
+  }),
+  [cityArtVersion]: Object.freeze({
+    version: cityArtVersion, published: false, city25d: true, snapshot: null, fingerprint: cityArtFingerprint,
   }),
 });
 

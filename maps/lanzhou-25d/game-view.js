@@ -11,13 +11,20 @@ import { formatRulerDistance, summarizeRulerPath } from '../../src/measurement/d
 import { renderUiIcon } from '../../src/ui/icons.js';
 import { buildLandscape } from './landscape.js';
 import { createStreetTraffic } from './street-motion.js';
+import { CITY_DISTRICT_VIEWS } from './districts.js';
 import { canReadGameView, createGameFog } from './game-fog.js';
+import { createTacticalTable } from './tactical.js';
 import './game-view.css';
 
 const VIEWS = {
-  market: { x: 3278, y: 2195, span: 455 },
-  gate: { x: 3364, y: 1546, span: 400 },
-  city: { x: 3000, y: 2480, span: 6650 },
+  market: { x: 3278, y: 2195, span: 455, label: '市街' },
+  gate: { x: 3364, y: 1546, span: 400, label: '北门' },
+  ferry: { x: 3430, y: 1260, span: 715, label: '浮桥' },
+  city: { x: 3000, y: 2480, span: 6650, label: '全城' },
+  ...CITY_DISTRICT_VIEWS,
+  eastGate: { x: 3914, y: 2152, span: 430, label: '东门' },
+  southGate: { x: 3128, y: 2944, span: 450, label: '南门' },
+  westGate: { x: 2086, y: 2338, span: 430, label: '西门' },
 };
 const CAMERA_OFFSET = new THREE.Vector3(-5600, 12740, 7170);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -39,7 +46,7 @@ function vectorAt(feature) {
   return new THREE.Vector3(x, 0, z);
 }
 
-function createFeatureDetails(map, features, scene, heightAt) {
+function createFeatureDetails(map, features, scene, heightAt, landscape) {
   const gateGeometry = new THREE.BoxGeometry(1, 1, 1);
   const gateMaterial = new THREE.MeshStandardMaterial({ color: '#584332', roughness: .9 });
   const ruinGeometry = new THREE.DodecahedronGeometry(1, 0);
@@ -103,9 +110,9 @@ function createFeatureDetails(map, features, scene, heightAt) {
   return {
     objects,
     states: details,
-    sync(state, activeScene) {
+    sync(state, activeScene, attach) {
       const derived = deriveSceneState(activeScene?.sceneEvents || []);
-      let changed = false;
+      let changed = Boolean(landscape.syncDamage?.(derived, attach));
       for (const entry of details.values()) {
         const next = getFeatureState(state, entry.feature, derived);
         if (entry.state?.open === next.open && entry.state?.status === next.status) continue;
@@ -121,15 +128,15 @@ function createFeatureDetails(map, features, scene, heightAt) {
   };
 }
 
-export async function createGameMap25d({ api, host, serverRuntime }) {
+export async function createGameMap25d({ api, host, serverRuntime, art = api.mapPackage.artAssets?.city25d }) {
   const document = host.ownerDocument;
   const window = document.defaultView;
   const map = api.mapPackage;
   const loader = new GLTFLoader();
   const [architecture, villager, cart] = await Promise.all([
-    loader.loadAsync(new URL('./assets/architecture.glb', import.meta.url).href),
-    loader.loadAsync(new URL('./assets/villager.glb', import.meta.url).href),
-    loader.loadAsync(new URL('./assets/horse-cart.glb', import.meta.url).href),
+    loader.loadAsync(art.architecture),
+    loader.loadAsync(art.villager),
+    loader.loadAsync(art.cart),
   ]);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#687b60');
@@ -152,7 +159,12 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     <button class="tool-button" type="button" data-zoom="out" title="缩小" aria-label="缩小">${renderUiIcon('minus')}</button>
     <button class="tool-button" type="button" data-view="market">市街</button>
     <button class="tool-button" type="button" data-view="gate">北门</button>
+    <button class="tool-button" type="button" data-view="ferry">浮桥</button>
     <button class="tool-button" type="button" data-view="city">全城</button>
+    <select class="map-25d-district" aria-label="定位街区" title="定位街区">
+      <option value="" disabled>定位街区</option>
+      ${Object.entries(VIEWS).map(([id, view]) => `<option value="${escapeHtml(id)}">${escapeHtml(view.label)}</option>`).join('')}
+    </select>
   </nav><div class="map-25d-token-layer"></div><div class="map-25d-command" hidden>
     <span aria-live="polite"></span>
     <button class="tool-button" type="button" data-confirm title="确认移动" aria-label="确认移动">${renderUiIcon('check')}</button>
@@ -168,7 +180,7 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     panel.readGameFeature25d = id => {
       if (serverRuntime && readConnectionState(api)?.session?.role !== 'gm') return null;
       const feature = featureDetails.states.get(id);
-      return feature ? { showModel: feature.model.visible, showDebris: feature.debris.visible,
+      return feature ? { showModel: feature.model.visible, showDebris: feature.debris.visible, partialHits: feature.model.userData.partialHits || 0,
         doorAngles: feature.gate.children.map(hinge => hinge.rotation.y) } : null;
     };
   }
@@ -194,9 +206,9 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
   scene.add(sun, sun.target, new THREE.HemisphereLight('#ecf0ef', '#90866b', 1.4));
 
   let landscape;
-  try { landscape = await buildLandscape(scene, map, architecture.scene); }
+  try { landscape = await buildLandscape(scene, map, architecture.scene, art); }
   catch (error) { controls.dispose(); releaseScene(scene); renderer.dispose(); throw error; }
-  const featureDetails = createFeatureDetails(map, landscape.features, scene, landscape.heightAt);
+  const featureDetails = createFeatureDetails(map, landscape.features, scene, landscape.heightAt, landscape);
   const traffic = createStreetTraffic(scene, landscape.routes, { villager, cart }, landscape.heightAt, {
     isGateOpen: id => Boolean(featureDetails.states.get(id)?.state?.open || featureDetails.states.get(id)?.state?.destroyed),
   });
@@ -243,6 +255,18 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     dirty = true;
   }, onError(error) { api.showToast(`2.5D 视野刷新失败：${error.message}`, 'error'); } });
   fog.attach(scene);
+  const tactical = createTacticalTable({ api, panel, canRead: canShowTokens, fog, sceneId: () => shownScene,
+    isGM: () => {
+      const status = readConnectionState(api);
+      return (status?.connected ? status.session?.role === 'gm' : !serverRuntime) && !api.vision.readMapAudience();
+    },
+    center: () => ({ x: controls.target.x, y: controls.target.z }),
+    project(x, y) {
+      projected.set(x, landscape.heightAt(x, y) + 1, y).project(camera);
+      return [(projected.x + 1) * panel.clientWidth / 2, (1 - projected.y) * panel.clientHeight / 2];
+    },
+    redraw() { dirty = true; },
+  });
 
   function updateShadows() {
     const radius = Math.min(6900, Math.max(camera.right, camera.top) / camera.zoom * 1.65 + 240);
@@ -271,7 +295,9 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
   }
 
   function focus(name) {
+    if (!Object.hasOwn(VIEWS, name)) return;
     view = VIEWS[name];
+    panel.querySelector('.map-25d-district').value = name;
     controls.target.set(view.x, 0, view.y);
     camera.position.copy(controls.target).add(CAMERA_OFFSET);
     camera.zoom = 1;
@@ -287,8 +313,9 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     const active = world?.scenes?.find(entry => entry.id === world.activeSceneId);
     const parts = [active?.id, active?.featureStates, active?.sceneEvents];
     if (!environment || parts.some((value, index) => value !== environment[index])) {
+      if (environment?.[2] !== parts[2]) fadeRoof(null);
       environment = parts;
-      if (featureDetails.sync(state, active)) updateShadows();
+      if (featureDetails.sync(state, active, object => fog.attach(object))) updateShadows();
       const gate = featureDetails.states.get('gate-north')?.state;
       traffic.setGateState?.('gate-north', Boolean(gate?.open || gate?.destroyed));
     }
@@ -402,11 +429,12 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
 
   function revealSelectedRoof() {
     const entry = tokens.get(primaryTokenId);
-    if (!entry || entry.vague || !api.permissions.can('token.control', { tokenId: primaryTokenId, token: entry.token })) {
+    const aim = tactical.editingPoint();
+    if (!aim && (!entry || entry.vague || !api.permissions.can('token.control', { tokenId: primaryTokenId, token: entry.token }))) {
       fadeRoof(null);
       return;
     }
-    const point = api.renderer.getVisualTokenPoint(primaryTokenId) || entry.token;
+    const point = aim || api.renderer.getVisualTokenPoint(primaryTokenId) || entry.token;
     if (!fog.precise(point.x, point.y) && primaryTokenId !== api.vision.getSource()) { fadeRoof(null); return; }
     roofPoint.set(point.x, landscape.heightAt(point.x, point.y) + (Number(point.elevationMeters) || 0) + 4, point.y);
     projected.copy(roofPoint).project(camera);
@@ -476,6 +504,7 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     const hit = ray.intersectObject(landscape.ground)[0]?.point;
     const point = hit ? { x: hit.x, y: hit.z } : null;
     if (!point) return;
+    if (tactical.pick(point)) return;
     const activeTool = api.getTool();
     if (activeTool === 'token-move') { await plan(point); return; }
     if (activeTool === 'ruler') {
@@ -494,6 +523,10 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
       api.selectFeature(model.userData.feature.id);
       return;
     }
+    if (activeTool === 'pan') {
+      api.selection.clear();
+      api.workbench?.setInspectorVisible?.(false);
+    }
   }
 
   function refresh() {
@@ -501,7 +534,7 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     const access = canReadGameView(connection, serverRuntime);
     const sameSession = canReadGameView({ ...connection, applyingRemote: false }, serverRuntime);
     const identity = sameSession ? JSON.stringify([connection?.session?.role, connection?.session?.userId]) : null;
-    if (!sameSession || identity !== previousIdentity) clearCommand();
+    if (!sameSession || identity !== previousIdentity) { clearCommand(); tactical.reset(); }
     previousIdentity = identity;
     renderer.domElement.style.visibility = access ? '' : 'hidden';
     labels.hidden = !access;
@@ -513,6 +546,7 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
       if (!sameSession) syncTokens();
     }
     previousAccess = access;
+    tactical.refresh();
   }
 
   function frame(now) {
@@ -523,18 +557,19 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     if (!previousAccess) return;
     const animateTraffic = (camera.top - camera.bottom) / camera.zoom < 1500;
     for (const agent of traffic.agents) {
-      agent.anchor.visible = animateTraffic && fog.visible(agent.anchor.position.x, agent.anchor.position.z);
+      agent.anchor.visible = animateTraffic && fog.precise(agent.anchor.position.x, agent.anchor.position.z);
     }
     if (!reduced) {
       time += delta;
       traffic.advance(delta);
       landscape.update?.(time);
     }
-    if (animateTraffic) for (const agent of traffic.agents) agent.anchor.visible = fog.visible(agent.anchor.position.x, agent.anchor.position.z);
+    if (animateTraffic) for (const agent of traffic.agents) agent.anchor.visible = fog.precise(agent.anchor.position.x, agent.anchor.position.z);
     if (dirty || !reduced) {
       if (dirty) revealSelectedRoof();
       renderer.render(scene, camera);
       projectTokens(panel.clientWidth, panel.clientHeight);
+      if (dirty) tactical.paint();
       dirty = false;
     }
   }
@@ -544,6 +579,7 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
   controls.addEventListener('change', () => { dirty = true; });
   controls.addEventListener('end', updateShadows);
   for (const button of panel.querySelectorAll('[data-view]')) button.addEventListener('click', () => focus(button.dataset.view));
+  panel.querySelector('.map-25d-district').addEventListener('change', event => focus(event.target.value));
   for (const button of panel.querySelectorAll('[data-zoom]')) button.addEventListener('click', () => {
     camera.zoom = THREE.MathUtils.clamp(camera.zoom * (button.dataset.zoom === 'in' ? 1.35 : 1 / 1.35), controls.minZoom, controls.maxZoom);
     camera.updateProjectionMatrix();
@@ -560,7 +596,7 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
   renderer.domElement.addEventListener('pointercancel', () => { pointer = null; });
   confirm.addEventListener('click', () => { void commit().catch(error => { clearCommand(); api.showToast(error.message, 'error'); }); });
   command.querySelector('[data-cancel]').addEventListener('click', clearCommand);
-  panel.addEventListener('keydown', event => { if (event.key === 'Escape') clearCommand(); });
+  panel.addEventListener('keydown', event => { if (event.key === 'Escape') { tactical.cancel(); clearCommand(); } });
   off.push(api.selection.subscribe(() => {
     const selected = api.selection.getPrimaryTokenId();
     if (primaryTokenId !== selected) clearCommand();
@@ -570,7 +606,21 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
   for (const name of ['state:import', 'state:commit', 'state:patch', 'feature:state-change', 'scene:content-change',
     'multiplayer:status', 'multiplayer:capabilities', 'vision:source-change']) off.push(api.on(name, refresh));
   off.push(api.on('token:visual-position', () => { dirty = true; }));
-  off.push(api.on('tool:change', clearCommand));
+  off.push(api.on('ui:locate-token', event => {
+    if (!canShowTokens()) return;
+    const id = event.detail?.tokenId;
+    const token = id && api.tokens.get(id);
+    if (token?.placement !== 'map' || token.audienceVisibility === 'vague'
+      || !api.permissions.can('token.control', { tokenId: id, token })) return;
+    camera.position.x += token.x - controls.target.x;
+    camera.position.z += token.y - controls.target.z;
+    controls.target.set(token.x, controls.target.y, token.y);
+    controls.update();
+    updateShadows();
+  }));
+  off.push(api.on('tool:change', () => { tactical.reset(); clearCommand(); }));
+  off.push(api.on('marker:placement', tactical.markerPlacement));
+  for (const event of ['scene:switch-starting', 'scene:reset-starting']) off.push(api.on(event, () => { tactical.reset(); clearCommand(); }));
 
   return {
     show() {
@@ -591,6 +641,7 @@ export async function createGameMap25d({ api, host, serverRuntime }) {
     center: () => ({ x: controls.target.x, y: controls.target.z }),
     destroy() {
       destroyed = true;
+      tactical.reset();
       ready = false;
       off.forEach(dispose => dispose?.());
       observer.disconnect();

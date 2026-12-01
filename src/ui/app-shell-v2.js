@@ -5,6 +5,7 @@ import { renderUiIcon } from './icons.js';
 import { installWorkbenchChrome } from './workbench.js';
 import { describeObjectInspector } from './object-inspector.js';
 import { installVisionPanel } from './vision-panel.js';
+import { worldToLatLng } from '../engine/geometry.js';
 
 const STYLE_ID = 'rpgmap-app-shell-v2-style';
 
@@ -55,6 +56,7 @@ function button(documentNode, label, action, className = 'ui-primary-tool') {
   const icon = {
     '选择': 'mouse-pointer-2', '范围': 'circle', '检查': 'search', '视野': 'eye',
     '我的角色卡': 'user', '导出': 'download', '导入': 'upload', '回到底图': 'map',
+    '找到我的棋子': 'map-pin',
     '恢复地图环境': 'rotate-ccw', '清空当前场景': 'trash-2',
     '移动': 'move', '高度': 'layers', '角色卡': 'user', '打开角色卡': 'user', '公开摘要': 'info',
     '状态': 'sparkles', '棋子配置': 'sliders-horizontal', '设为视野来源': 'eye',
@@ -146,7 +148,20 @@ export function createAppShellUiV2() {
         toolbar?.querySelectorAll('[data-main-tool]').forEach(node => node.classList.toggle('active', node.dataset.mainTool === tool));
       }
 
-      let myActorButton = null;
+      function locateMyToken() {
+        const owned = api.tokens.list().filter(token => token.placement === 'map' && api.multiplayer?.canControlToken?.(token.id));
+        const selected = api.selection.getPrimaryTokenId?.();
+        const actorId = api.multiplayer?.getConnectionState?.().session?.defaultActorId;
+        const target = owned.find(token => token.id === selected) || owned.find(token => token.actorId === actorId) || owned[0];
+        if (!target) { api.showToast?.('当前场景没有你能控制的地图棋子，请联系主持人分配。', 'info'); return; }
+        api.setTool?.('pan');
+        api.selection.replace([target.id], target.id);
+        api.setActivePanel?.('current');
+        api.map.panTo?.(worldToLatLng(target, api.mapPackage.height), { animate: false });
+        api.emit?.('ui:locate-token', { tokenId: target.id });
+      }
+
+      let myActorButton = null, locateButton = null;
       if (toolbar) {
         toolbar.replaceChildren();
         const select = button(documentNode, '选择', () => { setMainTool('pan'); activatePanel('current'); });
@@ -156,11 +171,13 @@ export function createAppShellUiV2() {
         range.dataset.mainTool = 'aoe';
         myActorButton = button(documentNode, '我的角色卡', openMyActor);
         myActorButton.hidden = true;
+        locateButton = button(documentNode, '找到我的棋子', locateMyToken);
+        locateButton.dataset.locateOwnToken = ''; locateButton.hidden = true;
         const inspect = button(documentNode, '检查', () => { setMainTool('inspect'); activatePanel('inspect'); });
         inspect.dataset.mainTool = 'inspect';
         const vision = button(documentNode, '视野', () => activatePanel('vision'));
         vision.dataset.visionTool = 'true';
-        toolbar.append(select, range, inspect, vision, myActorButton);
+        toolbar.append(select, locateButton, range, inspect, vision, myActorButton);
       }
 
       let exportButton = null;
@@ -273,7 +290,6 @@ export function createAppShellUiV2() {
         if (!player) for (const text of [`棋子 ID ${token.id}`, `角色 ID ${token.actorId}`]) {
           const item = documentNode.createElement('p'); item.textContent = text; debug.append(item);
         }
-        if (overview.properties.length) card.append(meta);
 
         const primary = documentNode.createElement('div');
         primary.className = 'ui-object-primary';
@@ -301,6 +317,7 @@ export function createAppShellUiV2() {
           }, 'small-button'));
         }
         card.append(actions);
+        if (overview.properties.length) card.append(meta);
         const location = documentNode.createElement('section');
         location.className = 'ui-object-location';
         const feature = token.placement === 'feature' ? api.mapPackage.features?.find(item => item.id === token.featureId) : null;
@@ -325,6 +342,7 @@ export function createAppShellUiV2() {
         const player = playerShell();
         if (library) library.hidden = player;
         if (myActorButton) myActorButton.hidden = !player;
+        if (locateButton) locateButton.hidden = !player;
         if (exportButton) exportButton.hidden = player;
         if (importButton) importButton.hidden = player;
         if (resetButton) resetButton.hidden = player;

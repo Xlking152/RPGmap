@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { reviewArt } from './review-art.js';
 import { Layers, LocateFixed, MapPin, Minus, Navigation, Pause, Play, Plus, X } from 'lucide';
 import map from '../lanzhou/runtime.json';
 import { buildLandscape } from './landscape.js';
 import { createStreetTraffic } from './street-motion.js';
+import { CITY_DISTRICT_VIEWS } from './districts.js';
 import './preview.css';
 
 const icons = { layers: Layers, locate: LocateFixed, pin: MapPin, minus: Minus, navigation: Navigation, pause: Pause, play: Play, plus: Plus, x: X };
@@ -12,18 +14,26 @@ const views = {
   city: { title: '全城', x: 3000, z: 2480, span: 6650, minWidth: 6900 },
   market: { title: '市街', x: 3278, z: 2195, span: 420, minWidth: 400 },
   river: { title: '北门与浮桥', x: 3355, z: 1290, span: 930, minWidth: 700 },
-  yamen: { title: '州衙', x: 2730, z: 2510, span: 660, minWidth: 500 },
+  ...Object.fromEntries(Object.entries(CITY_DISTRICT_VIEWS).map(([id, view]) =>
+    [id, { title: view.label, x: view.x, z: view.y, span: view.span, minWidth: view.span * .76 }])),
 };
 const landmarks = [
   ['黄河', 2400, 1080, 0, 18000], ['金城关', 2990, 710, 53, 18000], ['北门', 3364, 1546, 57, 18000],
   ['东门', 3914, 2152, 57, 18000], ['南门', 3128, 2944, 57, 18000], ['西门', 2086, 2338, 57, 18000],
   ['州衙', 2672, 2550, 48, 2600], ['市街', 3268, 2195, 14, 1800], ['浮桥', 3500, 1170, 15, 4000],
+  ...Object.entries(CITY_DISTRICT_VIEWS).filter(([id]) => !['yamen','pass'].includes(id))
+    .map(([,v]) => [v.label,v.x,v.y,44,1050]),
 ];
 
 const select = selector => document.querySelector(selector);
 const viewport = select('.map');
 const loading = select('.loading');
 const motionButton = select('[data-motion]');
+const districtPicker = select('[data-district]');
+for (const [id, {label}] of Object.entries(CITY_DISTRICT_VIEWS)) {
+  if (id !== 'yamen') districtPicker.add(new Option(label,id));
+}
+districtPicker.disabled = true;
 for (const node of document.querySelectorAll('[data-icon]')) setIcon(node, node.dataset.icon);
 for (const button of document.querySelectorAll('button')) button.disabled = true;
 
@@ -78,11 +88,11 @@ async function start() {
 
   const loader = new GLTFLoader();
   const [architecture, villager, cart] = await Promise.all([
-    loader.loadAsync(new URL('./assets/architecture.glb', import.meta.url).href),
-    loader.loadAsync(new URL('./assets/villager.glb', import.meta.url).href),
-    loader.loadAsync(new URL('./assets/horse-cart.glb', import.meta.url).href),
+    loader.loadAsync(reviewArt.architecture),
+    loader.loadAsync(reviewArt.villager),
+    loader.loadAsync(reviewArt.cart),
   ]);
-  const { features, routes, heightAt, update } = await buildLandscape(scene, map, architecture.scene);
+  const { features, routes, heightAt, update } = await buildLandscape(scene, map, architecture.scene, reviewArt);
   const traffic = createStreetTraffic(scene, routes, { villager, cart }, heightAt);
   const people = String(traffic.agents.filter(agent => agent.type === 'villager').length);
   const carts = String(traffic.agents.filter(agent => agent.type === 'cart').length);
@@ -148,9 +158,10 @@ async function start() {
     fitFrustum();
     controls.update();
     select('[data-place]').textContent = view.title;
-    for (const button of document.querySelectorAll('[data-view]')) {
+    for (const button of document.querySelectorAll('.views button[data-view]')) {
       button.setAttribute('aria-pressed', String(button.dataset.view === name));
     }
+    districtPicker.value = name in CITY_DISTRICT_VIEWS && name !== 'yamen' ? name : '';
     viewport.dataset.view = currentView;
     dismiss();
   }
@@ -235,7 +246,9 @@ async function start() {
   new ResizeObserver(fitFrustum).observe(viewport);
   controls.addEventListener('change', () => { dirty = true; });
   controls.addEventListener('end', updateStaticShadows);
-  for (const button of document.querySelectorAll('[data-view]')) button.addEventListener('click', () => showView(button.dataset.view));
+  for (const button of document.querySelectorAll('.views button[data-view]')) button.addEventListener('click', () => showView(button.dataset.view));
+  districtPicker.disabled = false;
+  districtPicker.addEventListener('change', () => { if (districtPicker.value) showView(districtPicker.value); });
   for (const button of document.querySelectorAll('[data-zoom]')) button.addEventListener('click', () => {
     camera.zoom = THREE.MathUtils.clamp(camera.zoom * (button.dataset.zoom === 'in' ? 1.35 : 1 / 1.35), controls.minZoom, controls.maxZoom);
     camera.updateProjectionMatrix();

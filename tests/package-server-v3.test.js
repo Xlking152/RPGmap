@@ -136,6 +136,9 @@ test('installed server packages enforce exact maps, multiplayer Scene isolation,
     const claim = receive(gm.ws, value => value.type === 'access.claim');
     gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Approved Player' }));
     const player = await server.connect('player', { claimCode: (await claim).claimCode });
+    const resume = await server.request('/api/manage/worlds/activate', { method: 'POST', body: { worldId: world.id } });
+    assert.equal(resume.restartRequired, false, 'Continuing the active world must not interrupt connected players');
+    assert.equal((await snapshot(player.ws)).type, 'world.snapshot');
     assert.equal((await server.api('/api/manage/catalog', { manager: false, token: player.welcome.contentToken })).status, 403);
     assert.equal((await server.api('/api/manage/worlds/import-directory', { method: 'POST', manager: false, token: gm.welcome.contentToken, body: { directory: root } })).status, 403);
     const original = await snapshot(gm.ws), a = original.state.preferences.worldV2.scenes[0];

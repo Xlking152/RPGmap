@@ -8,12 +8,15 @@ import { ManagedWorldStore } from '../deployment/local-server/managed-worlds.mjs
 import { assertWorldState } from '../deployment/local-server/world-schema.mjs';
 import { serverRuleset } from '../deployment/local-server/ruleset-authority.mjs';
 import { readUiReviewOptions } from './ui-review-options.mjs';
+import { cityArtFingerprint } from '../maps/lanzhou-25d/art-reference.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { artReview, mapVersion, sessionName, archiveDirectory } = readUiReviewOptions(process.argv.slice(2));
 const output = path.join(root, 'output', sessionName);
 const appDirectory = artReview ? path.join(output, 'app') : path.join(root, 'dist');
 const dataRoot = path.join(output, 'data');
+const city = sessionName.startsWith('city-');
+const title = city ? '兰州纪事 · 全城' : sessionName.startsWith('northgate-') ? '西市集结 · 北门之行' : artReview ? '兰州城 · 美术样板' : '新版界面试玩 · 独立世界';
 await mkdir(output, { recursive: true });
 await readFile(path.join(appDirectory, 'index.html'));
 const maps = await new MapPackageStore({ root: path.join(dataRoot, 'packages', 'maps') }).initialize();
@@ -22,6 +25,9 @@ if (!maps.list().some(map => map.id === mapReference.id && map.version === mapRe
   const archive = artReview ? path.join(root, 'output', archiveDirectory, `北宋兰州城-${mapVersion}.rpgmap`)
     : path.join(root, 'output', 'ui-refresh', 'content-packages', '北宋兰州城-1.1.0.rpgmap');
   await maps.install(await readFile(archive));
+}
+if (city && !maps.list().some(map => map.id === mapReference.id && map.version === mapVersion && map.fingerprint === cityArtFingerprint)) {
+  throw new Error('The city room requires the exact approved archive; existing World data was not changed');
 }
 const rulesets = await new RulesetPackageStore({ root: path.join(dataRoot, 'packages', 'rulesets'), builtins: [serverRuleset] }).initialize();
 const worlds = await new ManagedWorldStore({ root: dataRoot, maps, rulesets, validateState: assertWorldState }).initialize();
@@ -34,7 +40,7 @@ if (world) {
   }
 }
 if (!world) {
-  world = await worlds.create({ name: artReview ? '兰州城 · 美术样板' : '新版界面试玩 · 独立世界', ruleset: { id: serverRuleset.id, version: serverRuleset.version }, mapPackage: mapReference });
+  world = await worlds.create({ name: title, ruleset: { id: serverRuleset.id, version: serverRuleset.version }, mapPackage: mapReference });
 }
 await worlds.activate(world.id);
 const gmSecret = randomBytes(32).toString('hex');
@@ -61,7 +67,16 @@ child.stdout.on('data', async chunk => {
   const origin = `http://127.0.0.1:${port}`;
   const hostUrl = `${origin}/#${new URLSearchParams({ 'rpgmap-host': '1', gmSecret })}`;
   await writeFile(path.join(output, 'session.json'), JSON.stringify({ origin, hostUrl, joinCode,
+    ...(city || sessionName.startsWith('northgate-') ? { managerSecret } : {}),
     dataRoot, worldId: world.id, serverPid: child.pid, controllerPid: process.pid }, null, 2));
+  if (sessionName === 'northgate-play' || sessionName === 'city-play') {
+    // These private launch cards stay outside the server's public directory.
+    const head = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="referrer" content="no-referrer">';
+    const playHost = new URL(hostUrl);
+    playHost.searchParams.set('mapView', '25d');
+    await writeFile(path.join(output, '主持人入口.html'), head + '<title>主持人入口</title><h1>' + title + '</h1><a rel="noreferrer" href="' + playHost.href + '">以主持人身份进入房间</a><p>请勿将本文件转发给玩家。</p>');
+    await writeFile(path.join(output, '玩家邀请.html'), head + '<title>玩家邀请</title><h1>' + title + '</h1><p>本机房间加入码：<strong>' + joinCode + '</strong></p><a rel="noreferrer" href="' + origin + '/?mapView=25d">申请加入游戏</a>');
+  }
   console.log(`UI session ready: ${origin}`);
 });
 child.once('error', error => { console.error(error); process.exitCode = 1; });

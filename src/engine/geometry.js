@@ -457,8 +457,12 @@ export function featureToPolygon(feature) {
 }
 
 export function intersectionArea(left, right, options = {}) {
-  const intersection = clipGeometry('intersection', left, right, options);
+  const intersection = polygonIntersection(left, right, options);
   return polygonArea(intersection);
+}
+
+export function polygonIntersection(left, right, options = {}) {
+  return clipGeometry('intersection', left, right, options);
 }
 
 /**

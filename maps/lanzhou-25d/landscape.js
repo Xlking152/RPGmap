@@ -1,5 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { planNeighborhood } from './neighborhood.js';
+import { createDamageMeshes } from './damage-mesh.js';
+import { mapWallCourses } from './wall-masonry.js';
+import { buildingKit, buildingHeight } from './districts.js';
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const mix = (a, b, amount) => a + (b - a) * amount;
@@ -108,7 +112,7 @@ function makeWaterTexture() {
 }
 
 /** The preview is a renderer of map coordinates, not a second World authority. */
-export async function buildLandscape(scene, map, architecture) {
+export async function buildLandscape(scene, map, architecture, art = map.artAssets?.city25d) {
   if (!scene?.add || !Array.isArray(map?.features)) throw new TypeError('Landscape requires a Scene and MapPackage data');
   const width = Number(map.width) || 6000, depth = Number(map.height) || 5000;
   const root = new THREE.Group(); root.name = 'LanzhouLandscape';
@@ -135,23 +139,42 @@ export async function buildLandscape(scene, map, architecture) {
       + south ** 1.55 * (430 + 140 * Math.sin(x / 640 + 1) ** 2)) * ridges;
   }
 
-  let soil = trackTexture(makeSoilTexture()), streetTexture = null;
-  if (typeof document !== 'undefined') {
-    try {
-      const texture = await new THREE.TextureLoader().loadAsync(new URL('../lanzhou/assets/loess-terrain-v2.webp', import.meta.url).href);
+  function softenPrint(texture, tint, opacity) {
+    // Keep the generated mineral texture in the midtones; paths must not outshine actors.
+    const canvas = document.createElement('canvas');
+    canvas.width = texture.image.width; canvas.height = texture.image.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(texture.image, 0, 0);
+    ctx.fillStyle = tint; ctx.globalAlpha = opacity; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    texture.image = canvas; texture.needsUpdate = true;
+  }
+  let soil = null, streetTexture = null;
+  if (typeof document !== 'undefined' && art) {
+    const loader = new THREE.TextureLoader();
+    const loadPrint = async (url, tint, opacity) => {
+      const texture = await loader.loadAsync(url).catch(() => null);
+      if (!texture) return null;
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       texture.anisotropy = 8;
-      trackTexture(texture);
-      soil = texture;
-    } catch { /* A procedural texture keeps the scene usable offline. */ }
-    try {
-      streetTexture = await new THREE.TextureLoader().loadAsync(new URL('../lanzhou/assets/street-stone-v3.webp', import.meta.url).href);
-      streetTexture.colorSpace = THREE.SRGBColorSpace;
-      streetTexture.wrapS = streetTexture.wrapT = THREE.RepeatWrapping;
-      streetTexture.anisotropy = 8; trackTexture(streetTexture);
-    } catch { /* The quiet base color remains usable without optional stone art. */ }
+      if (tint) softenPrint(texture, tint, opacity);
+      return trackTexture(texture);
+    };
+    let tile;
+    [tile, soil, streetTexture] = await Promise.all([
+      loadPrint(art.roof),
+      loadPrint(art.soil, '#c5b398', .56),
+      loadPrint(art.street, '#c7bb9f', .62),
+    ]);
+    if (tile) {
+      architecture?.traverse(mesh => {
+        if (mesh.material?.name === 'KilnGreyTile') { mesh.material.map = tile; mesh.material.needsUpdate = true; }
+      });
+    }
   }
+  // Painting the procedural earth is useful only when the real landscape art could not load.
+  soil ??= trackTexture(makeSoilTexture());
   const groundMaterial = material({ color: '#dedfd0', map: soil, vertexColors: true });
   const groundGeometry = ownedGeometry(new THREE.PlaneGeometry(width, depth, 160, 130));
   groundGeometry.rotateX(-Math.PI / 2); groundGeometry.translate(width / 2, 0, depth / 2);
@@ -197,7 +220,7 @@ export async function buildLandscape(scene, map, architecture) {
       for (const side of [-0.5, 0.5]) {
         const x = points[index][0] + nx * (side * span + shift), z = points[index][1] + nz * (side * span + shift);
         positions.push(x, (terrain ? heightAt(x, z) : 0) + elevation, z);
-        if (worldUV) uv.push(x / 86, z / 86);
+        if (worldUV) uv.push(x / 44, z / 44);
         else uv.push(distance / 120, side + 0.5);
       }
       if (index) { const a = index * 2 - 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -209,11 +232,11 @@ export async function buildLandscape(scene, map, architecture) {
   }
 
   const cityGround = polygonMesh([[2025, 1575], [3835, 1495], [4070, 2870], [2140, 3060]],
-    material({ color: '#bfbaa3', map: soil }), 0.65);
+    material({ color: '#e0d6bb', map: soil }), 0.65);
   cityGround.name = 'CityEarth'; root.add(cityGround);
   const courtyardMaterial = material({ color: '#b7b6a2', map: soil });
-  const roadEdgeMaterial = material({ color: '#a2a38c', map: soil });
-  const stoneRoadMaterial = material({ color: '#b5b7ac', map: streetTexture });
+  const roadEdgeMaterial = material({ color: '#c1b9a6', map: soil });
+  const stoneRoadMaterial = material({ color: '#e1d8c3', map: streetTexture });
   const dirtRoadMaterial = material({ color: '#c1beaa', map: soil });
   for (const road of map.navigation?.roads || []) {
     const points = sampleRoad(road); routes[road.id] = points;
@@ -226,35 +249,48 @@ export async function buildLandscape(scene, map, architecture) {
   }
 
   const riverTexture = trackTexture(makeWaterTexture());
-  const waterMaterial = material({ color: '#98b5a4', map: riverTexture, roughness: 0.36, metalness: 0.1 });
+  const waterMaterial = material({ color: '#7aa9a6', map: riverTexture, roughness: 0.49, metalness: 0.05 });
   const bankTexture = trackTexture(canvasTexture((context, size) => {
     const gradient = context.createLinearGradient(0, 0, 0, size);
     gradient.addColorStop(0, 'rgba(202,199,159,0)');
-    gradient.addColorStop(0.28, 'rgba(202,199,159,0.82)');
-    gradient.addColorStop(0.52, 'rgba(223,213,173,1)');
-    gradient.addColorStop(0.76, 'rgba(150,169,133,0.75)');
+    gradient.addColorStop(0.28, 'rgba(181,176,151,0.32)');
+    gradient.addColorStop(0.52, 'rgba(199,193,159,0.74)');
+    gradient.addColorStop(0.76, 'rgba(139,161,146,0.35)');
     gradient.addColorStop(1, 'rgba(130,151,112,0)');
     context.fillStyle = gradient; context.fillRect(0, 0, size, size);
   }, 128));
-  const bankMaterial = material({ color: '#e4dfbe', map: bankTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const bankMaterial = material({ color: '#d2d1bd', map: bankTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const river = new THREE.Group(); river.name = 'YellowRiver';
   for (const body of map.liquidBodies || []) {
     const surface = polygonMesh(body.polygon, waterMaterial, 1.2); surface.name = body.id; river.add(surface);
     const boundary = [...body.polygon, body.polygon[0]];
-    const banks = ribbon(boundary, 56, bankMaterial, { elevation: 1.6, terrain: false }); river.add(banks);
+    const banks = ribbon(boundary, 36, bankMaterial, { elevation: 1.6, terrain: false }); river.add(banks);
   }
   root.add(river);
 
   const boxGeometry = ownedGeometry(new THREE.BoxGeometry(1, 1, 1));
   const barrelGeometry = ownedGeometry(new THREE.CylinderGeometry(0.5, 0.47, 1, 9));
   const timberMaterial = material({ color: '#665542' });
-  const wallMaterial = material({ color: '#a99776', map: soil });
-  const wallCapMaterial = material({ color: '#c4b895' });
+  const wallPrint = trackTexture(canvasTexture((ctx, size) => {
+    const variation = randomSource(1417), row = size / 12;
+    ctx.fillStyle = '#c1b79d'; ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 12; i++) {
+      const width = size / (i % 2 ? 11 : 13), offset = width * (i % 3) / 3;
+      for (let j = -1; j < 14; j++) {
+        const value = Math.round(171 + variation() * 23);
+        ctx.fillStyle = `rgb(${value+10},${value+5},${value-13})`;
+        ctx.fillRect(j * width + offset + 1, i * row + 2, width - 2, row - 2);
+      }
+    }
+  }, 256));
+  const wallMaterial = material({ color: '#c8c0a9', map: wallPrint });
+  const wallCapMaterial = material({ color: '#edead9', map: wallPrint });
+  const plankMaterial = material({ color: '#ffffff', vertexColors: true });
   const foundationMaterial = material({ color: '#928a74' });
   const roofMaterial = material({ color: '#606b65', side: THREE.DoubleSide });
   const leafMaterial = material({ color: '#71885c', flatShading: true });
   const shadowMaterial = material({ color: '#5c684e', transparent: true, opacity: 0.12, depthWrite: false });
-  const crateMatrices = [], barrelMatrices = [], merlonMatrices = [], treeMatrices = [], stallMatrices = [];
+  const crateMatrices = [], barrelMatrices = [], treeMatrices = [], stallMatrices = [[], [], []];
   const dummy = new THREE.Object3D();
   function matrixAt(collection, x, y, z, sx, sy, sz, rotation = 0) {
     dummy.position.set(x, y, z); dummy.rotation.set(0, rotation, 0); dummy.scale.set(sx, sy, sz); dummy.updateMatrix();
@@ -331,36 +367,62 @@ export async function buildLandscape(scene, map, architecture) {
       for (let index = 1; index < route.length; index += 5) {
         const [x, z] = route[index], next = route[Math.min(index + 1, route.length - 1)];
         const angle = -Math.atan2(next[1] - z, next[0] - x);
-        const boat = box(100, 10, 23, foundationMaterial, x, 3, z); boat.rotation.y = angle + Math.PI / 2; object.add(boat);
+        if (assetModels.has('harborboat')) {
+          const boat = fittedModel('HarborBoat', { x, z, width: 25, depth: 102, angle }, 13);
+          object.add(boat);
+        } else {
+          const boat = box(100, 10, 23, foundationMaterial, x, 3, z); boat.rotation.y = angle + Math.PI / 2; object.add(boat);
+        }
+        for (const sign of [-1, 1]) object.add(box(2.6, 16, 2.6, timberMaterial,
+          x + sign * 28 * Math.sin(angle), 15, z + sign * 28 * Math.cos(angle)));
       }
-      for (let index = 1; index < route.length; index += 2) {
-        const a = route[index - 1], b = route[index], angle = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-        const plank = box(60, 1.5, 4, wallCapMaterial, b[0], 15, b[1]); plank.rotation.y = angle + Math.PI / 2; object.add(plank);
+      const boards = [], plankColors = ['#91795c', '#9e866a', '#95816a', '#aa9274'].map(color => new THREE.Color(color));
+      for (let index = 1; index < route.length; index++) {
+        const a = route[index - 1], b = route[index], dx = b[0] - a[0], dz = b[1] - a[1];
+        const length = Math.hypot(dx, dz), angle = -Math.atan2(dz, dx) + Math.PI / 2;
+        for (let half = 0; half < 2; half++) {
+          const t = .25 + half * .5, board = boxGeometry.clone();
+          dummy.position.set(a[0] + dx * t, 15.7, a[1] + dz * t); dummy.rotation.set(0, angle, 0);
+          dummy.scale.set(59, 1.35, length * .475); dummy.updateMatrix(); board.applyMatrix4(dummy.matrix);
+          const colors = [], color = plankColors[(index * 3 + half + Math.floor(index / 7)) % plankColors.length];
+          for (let i = 0; i < board.attributes.position.count; i++) colors.push(color.r, color.g, color.b);
+          board.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); boards.push(board);
+        }
       }
+      const deck = new THREE.Mesh(ownedGeometry(mergeGeometries(boards)), plankMaterial);
+      deck.receiveShadow = true; deck.name = 'PontoonDeck'; object.add(deck);
+      boards.forEach(board => board.dispose());
       for (const shift of [-29, 29]) object.add(ribbon(route, 2, timberMaterial, { elevation: 29, shift, terrain: false }));
     } else if (feature.category === 'wall' && !/gate|tower/.test(feature.subtype || '')) {
       const wallHeight = Math.max(24, (Number(feature.capabilities?.navigation?.blockingHeightMeters) || 5) * 4);
       object = new THREE.Group();
-      object.add(polygonMesh(points, wallMaterial, 0.8, wallHeight));
+      const body = polygonMesh(points, wallMaterial, 0.8, wallHeight);
+      mapWallCourses(body.geometry); body.userData.wallBodyHeight = wallHeight; object.add(body);
       object.add(polygonMesh(points, wallCapMaterial, wallHeight + 1));
       const frame = featureFrame(feature);
       const count = Math.floor(frame.width / 35), dx = Math.cos(frame.angle), dz = -Math.sin(frame.angle);
+      const merlons = [];
       if (feature.id.startsWith('city-wall-')) for (let index = 0; index < count; index++) {
         const offset = (index + 0.5) / count - 0.5;
-        matrixAt(merlonMatrices, frame.x + dx * frame.width * offset, wallHeight + 6,
+        matrixAt(merlons, frame.x + dx * frame.width * offset, wallHeight + 6,
           frame.z + dz * frame.width * offset, 17, 10, Math.min(frame.depth, 16), frame.angle);
+      }
+      if (merlons.length) {
+        const parts = merlons.map(matrix => boxGeometry.clone().applyMatrix4(matrix));
+        const mesh = new THREE.Mesh(ownedGeometry(mergeGeometries(parts)), wallCapMaterial);
+        mesh.castShadow = true; mesh.receiveShadow = true; object.add(mesh);
+        parts.forEach(part => part.dispose());
       }
     } else {
       const frame = featureFrame(feature);
       const kind = feature.category === 'vegetation' ? 'Tree'
         : /gate/.test(feature.id) ? 'Gate'
-          : /tower/.test(feature.subtype || '') ? 'Tower'
-            : feature.subtype === 'market' ? 'Market'
-              : /yamen|temple|market-office/.test(feature.subtype || '') ? 'Hall' : 'House';
+          : /tower/.test(feature.subtype || '') ? 'Tower' : buildingKit(feature);
       const height = kind === 'Tree' ? Math.max(54, frame.width * 1.8)
         : kind === 'Tower' ? 95 : kind === 'Gate' ? 85
-          : kind === 'Hall' ? Math.min(85, 32 + frame.depth * 0.34) : 28 + Math.min(frame.depth, 90) * 0.32;
+          : buildingHeight(kind, frame.depth);
       object = fittedModel(kind, frame, height);
+      object.userData.kit = kind;
       if (kind !== 'Tree' && kind !== 'Gate') {
         const apron = points.map(([x, z]) => [frame.x + (x - frame.x) * 1.1, frame.z + (z - frame.z) * 1.18]);
         root.add(polygonMesh(apron, courtyardMaterial, 1));
@@ -409,7 +471,7 @@ export async function buildLandscape(scene, map, architecture) {
           || obstacles.some(polygon => polygonsOverlap(footprint, polygon))
           || marketStalls.some(stall => Math.hypot(stall.x - x, stall.z - z) < 46)) continue;
         marketStalls.push({ x, z, width: span, depth: length, angle, roadId });
-        matrixAt(stallMatrices, x, 1.5, z, span, 11, length, angle);
+        matrixAt(stallMatrices[(marketStalls.length - 1) % 3], x, 1.5, z, span, 15, length, angle);
         if (marketStalls.length % 3 === 0) {
           const px = x - dz / magnitude * side * 21, pz = z + dx / magnitude * side * 21;
           if (!obstacles.some(polygon => polygonsOverlap(stallFootprint(px, pz, 16, 16, angle, 0), polygon))) {
@@ -446,7 +508,6 @@ export async function buildLandscape(scene, map, architecture) {
   }
   addInstances('StreetCrates', boxGeometry, timberMaterial, crateMatrices);
   addInstances('StreetBarrels', barrelGeometry, timberMaterial, barrelMatrices);
-  addInstances('WallMerlons', boxGeometry, wallCapMaterial, merlonMatrices);
 
   function assetInstances(name, matrices) {
     const source = assetModels.get(name.toLowerCase());
@@ -462,7 +523,8 @@ export async function buildLandscape(scene, map, architecture) {
       if (instances) instances.userData.scenery = true;
     });
   }
-  assetInstances('Tree', treeMatrices); assetInstances('Stall', stallMatrices);
+  assetInstances('Tree', treeMatrices);
+  ['Stall', 'DyerStall', 'BasketStall'].forEach((name, i) => assetInstances(assetModels.has(name.toLowerCase()) ? name : 'Stall', stallMatrices[i]));
 
   // Scenic modules use a separate placement plan; they never become World Features.
   const neighborhood = planNeighborhood(map, { routes, marketStalls });
@@ -474,13 +536,25 @@ export async function buildLandscape(scene, map, architecture) {
       prop.z, prop.width, prop.height, prop.depth, prop.angle);
   }
   for (const [kind, matrices] of scenicBatches) assetInstances(kind, matrices);
-  const shoreSand = material({ color: '#c7c5a6', map: soil });
-  const shallowWater = material({ color: '#9fb7a6', roughness: .55 });
-  for (const patch of neighborhood.patches) {
-    const mesh = polygonMesh(patch.polygon, patch.kind === 'sand' ? shoreSand : shallowWater,
-      patch.kind === 'sand' ? 1.35 : 1.27);
-    mesh.name = `ScenicShore:${patch.kind}`; mesh.userData.scenery = true;
-    root.add(mesh);
+  // Small shoals fade into water, not opaque polygon outlines. Batch both banks by material.
+  for (const kind of ['shallow', 'sand']) {
+    const positions = [], colors = [], indices = [];
+    const elevation = kind === 'sand' ? 1.35 : 1.27;
+    for (const { polygon } of neighborhood.patches.filter(patch => patch.kind === kind)) {
+      const center = polygon.reduce(([x, z], p) => [x + p[0] / polygon.length, z + p[1] / polygon.length], [0, 0]);
+      const offset = positions.length / 3;
+      positions.push(center[0], elevation, center[1]); colors.push(1, 1, 1, .47);
+      for (const [x, z] of polygon) { positions.push(x, elevation, z); colors.push(1, 1, 1, 0); }
+      for (let i = 0; i < polygon.length; i++) indices.push(offset, offset + 1 + (i + 1) % polygon.length, offset + 1 + i);
+    }
+    if (!indices.length) continue;
+    const geometry = ownedGeometry(new THREE.BufferGeometry());
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+    geometry.setIndex(indices); geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material({ color: kind === 'sand' ? '#c7bb9d' : '#86ac9f',
+      transparent: true, depthWrite: false, vertexColors: true }));
+    mesh.name = `ScenicShore:${kind}`; mesh.userData.scenery = true; root.add(mesh);
   }
   root.userData.neighborhood = neighborhood;
 
@@ -525,11 +599,12 @@ export async function buildLandscape(scene, map, architecture) {
   addInstances('GroundContactShadows', shadowGeometry, shadowMaterial, shadowMatrices);
   root.userData.featureCount = features.length;
   scene.add(root);
+  const damage = createDamageMeshes(features);
   return {
-    root, features, routes, river, ground, heightAt, neighborhood,
+    root, features, routes, river, ground, heightAt, neighborhood, syncDamage: damage.sync,
     update(time) { if (riverTexture) riverTexture.offset.x = time * 0.004; },
     dispose() {
-      root.removeFromParent();
+      damage.dispose(); root.removeFromParent();
       geometries.forEach(geometry => geometry.dispose());
       materials.forEach(value => value.dispose()); textures.forEach(texture => texture.dispose());
     },

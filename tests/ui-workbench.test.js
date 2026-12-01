@@ -6,6 +6,8 @@ import { workbenchConnectionLabel, workbenchWorldLabel } from '../src/ui/workben
 test('workbench connection summary reflects identity without claiming an offline session is connected', () => {
   assert.equal(workbenchConnectionLabel(), '本地模式');
   assert.equal(workbenchConnectionLabel({ joining: true }), '正在连接');
+  assert.equal(workbenchConnectionLabel({ connected: true, session: { role: 'player', identityStatus: 'pending' } }), '等待主持人批准');
+  assert.equal(workbenchConnectionLabel({ connected: false, retainsServerState: true }), '连接已断开');
   assert.equal(workbenchConnectionLabel({ serverUrl: 'ws://localhost:30000' }), '连接已断开');
   assert.equal(workbenchConnectionLabel({ connected: true, session: { role: 'gm' } }), '主持人 · 已连接');
   assert.equal(workbenchConnectionLabel({ connected: true, session: { role: 'player' } }), '玩家 · 已连接');

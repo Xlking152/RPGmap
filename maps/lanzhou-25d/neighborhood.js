@@ -134,6 +134,45 @@ export function planNeighborhood(map, { routes = {}, marketStalls = [] } = {}) {
     }
   }
 
+  // These freestanding objects describe nearby uses, never new doors or blockers.
+  // Try frontage shoulders first and omit an object if neither side is clear.
+  const entrancePads = map.features.filter(f => Array.isArray(f.entrance))
+    .map(f => neighborhoodFootprint(...f.entrance, 21, 21));
+  function frontage(feature, kind, width, height, depth, district, direction = 1) {
+    const frame = frameOf(feature);
+    for (const [lateral, forward] of [[.34, 14], [-.34, 14], [.42, 29], [-.42, 29], [.68, 2], [-.68, 2]]) {
+      const point = localPoint(frame, direction * frame.width * lateral, frame.depth / 2 + depth / 2 + forward);
+      const pad = neighborhoodFootprint(point.x, point.z, width, depth, frame.angle, 3);
+      if (entrancePads.some(entrance => neighborhoodPolygonsOverlap(pad, entrance))) continue;
+      if (add(kind, point.x, point.z, width, height, depth, frame.angle,
+        { sourceFeatureId:feature.id, district })) return;
+    }
+  }
+  for (const feature of map.features) {
+    const index = Number(feature.id.split('-').at(-1)) || 0;
+    const place = (kind,w,h,d,area,sign) => frontage(feature,kind,w,h,d,area,sign);
+    if (feature.subtype === 'granary' || feature.id === 'market-storehouse') {
+      place('GrainStack', 27, 12, 17, 'granary', index % 2 ? -1 : 1);
+    } else if (feature.subtype === 'barracks') {
+      place(index % 2 ? 'Rack' : 'Trough', 26, index % 2 ? 17 : 8, 11, 'barracks');
+    } else if (feature.subtype === 'stable') {
+      place('Trough', 31, 9, 12, 'barracks');
+    } else if (feature.subtype === 'workshop') {
+      place('ToolBench', 26, 13, 13, 'craft', index % 2 ? 1 : -1);
+    } else if (feature.subtype === 'residence') {
+      place(index % 3 ? 'LaundryFrame' : 'Well', index % 3 ? 24 : 16, 14, index % 3 ? 7 : 16, 'residences', index % 2 ? 1 : -1);
+    } else if (feature.subtype === 'temple' || feature.id === 'yamen-main-hall' || feature.id === 'yamen-gate') {
+      place('Stele', 15, 24, 9, feature.subtype === 'temple' ? 'shrine' : 'yamen');
+      place('Stele', 15, 24, 9, feature.subtype === 'temple' ? 'shrine' : 'yamen', -1);
+    } else if (feature.id === 'market-office') {
+      place('GrainStack', 26, 13, 16, 'exchange');
+      place('BasketStall', 25, 18, 13, 'exchange', -1);
+    } else if (['gate-west','gate-east','gate-south','jincheng-gatehouse'].includes(feature.id)) {
+      place(feature.id === 'gate-east' ? 'Rack' : 'Arbor', 33, 20, 19, feature.id);
+      place(feature.id === 'jincheng-gatehouse' ? 'Stele' : 'Trough', 20, 14, 12, feature.id, -1);
+    }
+  }
+
   function shoreAt(x, side) {
     const crossings = [];
     for (const polygon of water) for (let i = 0; i < polygon.length; i++) {

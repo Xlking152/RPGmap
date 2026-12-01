@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { AnimationClip, BoxGeometry, Group, Mesh, MeshStandardMaterial, NumberKeyframeTrack, Scene } from 'three';
+import { AnimationClip, BoxGeometry, CubicBezierCurve3, Group, Mesh, MeshStandardMaterial, NumberKeyframeTrack, Scene, Vector3 } from 'three';
 import { createStreetRoute, sampleStreetRoute, createStreetTraffic } from './street-motion.js';
+import {neighborhoodFootprint, neighborhoodPolygonsOverlap} from './neighborhood.js';
 
 test('street traffic travels by distance across differently sized segments', () => {
   const route = createStreetRoute([[0, 0], [0, 2], [0, 2], [6, 2]]);
@@ -31,6 +33,38 @@ function fixture(options = {}) {
     { roadActors: [['street', 8, [.19, .71]]], ...options });
   return { traffic, scene, routes, models };
 }
+
+test('city traffic covers the authored road network with pedestrian-only alleys at a fixed actor budget', async () => {
+  const map = JSON.parse(await readFile(new URL('../lanzhou/runtime.json', import.meta.url), 'utf8'));
+  const routes = Object.fromEntries(map.navigation.roads.map(road => [road.id, road.curves.flatMap(points =>
+    new CubicBezierCurve3(...points.map(([x,z]) => new Vector3(x,0,z))).getPoints(32).map(p => [p.x,p.z]))]));
+  const traffic = createStreetTraffic(new Scene(), routes, { villager:model(['Walk','Rest']), cart:model(['Roll','Idle']) });
+  const obstructions = map.features.filter(f => ['building','wall','vegetation'].includes(f.category));
+  try {
+    const actors = traffic.agents;
+    assert.equal(actors.filter(a => a.type === 'cart').length, 7);
+    assert.equal(actors.filter(a => a.type !== 'cart').length, 50);
+    for (const id of Object.keys(routes).filter(id => id !== 'north-approach')) {
+      const local = actors.filter(a => a.road.routeId === id);
+      assert.ok(local.length, id);
+      assert.ok(local.every(a => a.destination.name && a.destination.distance <= a.route.length));
+      if (id.endsWith('-alley') || id === 'yamen-lane') assert.ok(local.every(a => a.type !== 'cart' && a.road.shoulder <= 15), id);
+      if (id.endsWith('-alley') || id.endsWith('-lane') || id.endsWith('-country-road') || id === 'west-secondary-street') {
+        const { route, shoulder } = local[0].road;
+        for (let step=0;step<=64;step++) for (const lane of [-shoulder,0,shoulder]) {
+          const {x,z} = sampleStreetRoute(route,route.length*step/64,lane);
+          assert.ok(x>0 && x<6000 && z>0 && z<5000, id);
+          const pad = neighborhoodFootprint(x,z,4,4);
+          assert.ok(obstructions.every(f => !neighborhoodPolygonsOverlap(pad,f.geometry.points)), `${id} shoulder at ${step}`);
+        }
+      }
+    }
+    assert.ok(actors.some(a => a.road.gates.some(g => g.id === 'gate-north')));
+    const initial = actors.map(a => a.anchor.position.clone());
+    traffic.advance(.8);
+    assert.ok(actors.some((a,i) => a.anchor.position.distanceTo(initial[i]) > 2));
+  } finally { traffic.dispose(); }
+});
 
 function snapshot(traffic) {
   return traffic.agents.map(agent => ({

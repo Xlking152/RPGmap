@@ -25,6 +25,7 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .app-shell.runtime-v2-shell .tool-rail button > span { display: none; }
 .app-shell.runtime-v2-shell .tool-rail button:hover { background: #354149; color: white; }
 .app-shell.runtime-v2-shell .tool-rail button.active { background: var(--ui-accent); color: white; }
+.app-shell.runtime-v2-shell .tool-rail button[hidden] { display: none; }
 .app-shell.runtime-v2-shell .tool-rail .ui-icon { width: 21px; height: 21px; }
 .app-shell.runtime-v2-shell .map-card { border: 0; border-radius: 0; box-shadow: none; min-height: 0; height: 100%; }
 .app-shell.runtime-v2-shell #map { min-height: 0; background: #e3e9e7; }
@@ -82,6 +83,11 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .ui-scene-create select { width: 100%; max-width: none; }
 .workspace-footer { min-width: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 14px; border-top: 1px solid var(--ui-line); background: var(--ui-surface); font-size: 10px; color: var(--ui-muted); gap: 12px; }
 .workspace-footer > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-footer [data-ui-save-label] { margin-left: auto; }
+.ui-sheet-handle { display: none; }
+.multiplayer-dialog:has(option[value="player"]:checked) [data-mp-for="gm"],
+.multiplayer-dialog:has(option[value="gm"]:checked) [data-mp-for="player"] { display: none; }
+.multiplayer-dialog summary { cursor: pointer; font-size: 13px; color: var(--ui-muted); }
 .app-shell.runtime-v2-shell.is-inspector-collapsed .workspace { grid-template-columns: 56px minmax(0, 1fr); }
 .app-shell.runtime-v2-shell.is-inspector-collapsed .sidebar { display: none; }
 .app-shell.runtime-v2-shell:not(.is-inspector-collapsed):has(.sidebar [data-panel="current"].active) .selected-token-summary { display: none; }
@@ -118,12 +124,25 @@ body .marker-form input, body .marker-form select { max-width: 100%; }
   .app-shell.runtime-v2-shell .tool-rail .toolbar { flex-direction: row; height: 54px; padding: 3px 7px; gap: 4px; }
   .app-shell.runtime-v2-shell .tool-rail button { width: 44px; min-width: 44px; min-height: 46px; }
   .app-shell.runtime-v2-shell .sidebar { border-left: 0; border-top: 1px solid var(--ui-line); }
+  .app-shell.runtime-v2-shell .ui-sheet-handle { width: 100%; min-height: 24px; display: grid; place-items: center; border: 0; padding: 0; background: transparent; }
+  .ui-sheet-handle::after { content: ''; height: 4px; width: 40px; border-radius: 2px; background: #829098; }
   .app-shell.runtime-v2-shell .sidebar .tabbar { height: 42px; min-height: 42px; }
   .app-shell.runtime-v2-shell .sidebar .tabbar button { padding: 10px; min-height: 40px; }
   .app-shell.runtime-v2-shell .panel-stack { padding-inline: 14px; }
-  .app-shell.runtime-v2-shell .ui-current-card { padding-top: 14px; gap: 12px; }
+  .app-shell.runtime-v2-shell .ui-current-card { padding-top: 9px; gap: 8px; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .app-shell.runtime-v2-shell .ui-current-card > * { grid-column: 1/-1; min-width: 0; }
+  .app-shell.runtime-v2-shell .ui-current-card .ui-current-head { grid-area: 1/1; gap: 9px; }
+  .app-shell.runtime-v2-shell .ui-current-card .ui-object-primary { grid-area: 1/2; }
+  .app-shell.runtime-v2-shell .ui-current-card .ui-object-primary button { width: auto; padding: 7px; font-size: 12px; gap: 4px; }
+  .app-shell.runtime-v2-shell .ui-current-card .ui-object-health { grid-row: 2; }
+  .app-shell.runtime-v2-shell .ui-object-health-heading { margin-bottom: 3px; font-size: 12px; }
+  .app-shell.runtime-v2-shell .ui-object-health-heading strong { font-size: 16px; }
+  .app-shell.runtime-v2-shell .ui-current-card .ui-actions { grid-row: 3; gap: 5px; }
+  .app-shell.runtime-v2-shell .ui-actions button { flex-direction: column; gap: 2px; padding: 3px; min-height: 44px; }
+  .app-shell.runtime-v2-shell .ui-actions button[aria-label="移动"] { background: var(--ui-accent); border-color: var(--ui-accent); color: white; }
   .app-shell.runtime-v2-shell .ui-token-avatar { width: 48px; height: 48px; font-size: 20px; }
   .app-shell.runtime-v2-shell .ui-current-head strong { font-size: 17px; }
+  .app-shell.runtime-v2-shell .ui-actions button > span { display: inline; font-size: 12px; }
   .app-shell.runtime-v2-shell.is-inspector-collapsed .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr); }
   body .rpgmap-health-selection-hud { right: 8px; bottom: 8px; width: min(272px, calc(100% - 16px)); padding: 8px; gap: 5px; max-height: calc(100% - 16px); overflow-y: auto; }
   body .health-batch-row { grid-template-columns: 48px minmax(70px, 1fr) auto; }

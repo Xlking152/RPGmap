@@ -291,23 +291,28 @@ export function createFeatureInteractionSystem() {
         if (!panel || destroyed) return;
         const prepared = operations.readContext();
         const renderedContext = { revision: committedRevision(), featureId: selectedFeatureId, tokenId: selectedTokenId() };
+        const keepAdvanced = inspectionContext?.featureId === selectedFeatureId && panel.querySelector?.('[data-feature-technical]')?.open;
         panel.replaceChildren();
         const section = createElement(documentNode, 'div', 'section');
-        section.append(createElement(documentNode, 'h2', '', 'Feature 检查'));
+        const advanced = createElement(documentNode, 'details', 'ui-token-debug');
+        advanced.dataset.featureTechnical = '';
+        advanced.open = Boolean(keepAdvanced);
+        advanced.append(createElement(documentNode, 'summary', '', '地物参数'));
         if (api.occlusionEditor?.canEdit()) {
           const editOcclusion = createElement(documentNode, 'button', 'small-button', '编辑遮挡 Tag 与轮廓');
           editOcclusion.type = 'button';
           editOcclusion.dataset.occlusionOpen = '';
           editOcclusion.addEventListener('click', () => api.occlusionEditor.open().catch(error => api.showToast?.(error.message, 'error')));
-          section.append(editOcclusion);
+          advanced.append(editOcclusion);
         }
         const damagedSection = renderDamagedObjects(prepared);
         if (!selectedFeatureId) {
-          section.append(createElement(documentNode, 'p', '', '启用检查工具后，点击任何声明 inspect Capability 的地图 Feature。'));
+          section.append(createElement(documentNode, 'h2', '', '地物检查'));
           const enable = createElement(documentNode, 'button', 'small-button primary', '启用检查工具');
           enable.type = 'button';
           enable.addEventListener('click', () => api.setTool?.('inspect'));
           section.append(enable);
+          if (api.occlusionEditor?.canEdit()) section.append(advanced);
           panel.append(section);
           if (damagedSection) panel.append(damagedSection);
           inspectionContext = renderedContext;
@@ -318,11 +323,15 @@ export function createFeatureInteractionSystem() {
         if (!feature) { inspectionContext = renderedContext; return; }
         const featureState = operations.stateForFeature(feature.id, prepared);
         const heading = createElement(documentNode, 'div', 'feature-heading');
+        const openable = feature.capabilities?.openable || feature.capabilities?.actions?.open || feature.capabilities?.actions?.close;
+        const condition = featureState?.destroyed ? '已摧毁' : featureState?.damaged ? '局部破坏' : '完整';
+        const label = openable && !featureState?.destroyed ? (featureState?.open ? '已打开' : '已关闭') : condition;
         heading.append(
           createElement(documentNode, 'div', 'feature-name', feature.name || feature.id),
-          createElement(documentNode, 'span', `feature-status ${featureState?.status || 'intact'}`, featureState?.status || 'intact'),
+          createElement(documentNode, 'span', `feature-status ${featureState?.status || 'intact'}`, label),
         );
-        section.append(heading);
+        const actions = createElement(documentNode, 'div', 'button-row');
+        section.append(heading, actions);
 
         const details = createElement(documentNode, 'dl', 'feature-details');
         const center = Array.isArray(feature.center) ? feature.center : [0, 0];
@@ -335,14 +344,15 @@ export function createFeatureInteractionSystem() {
         for (const [term, value] of rows) {
           details.append(createElement(documentNode, 'dt', '', term), createElement(documentNode, 'dd', '', value));
         }
-        section.append(details);
+        if (openable && featureState?.damaged && !featureState?.destroyed) heading.append(createElement(documentNode, 'span', 'feature-status damaged', condition));
+        advanced.append(details);
 
         const extraRows = [...featureDetailRows(api.mapPackage, feature)];
         const entranceText = featureEntranceText(feature);
         if (entranceText) extraRows.push({ label: '入口', value: entranceText });
         if (extraRows.length) {
           const extra = createElement(documentNode, 'div', 'feature-generic-details');
-          extra.append(createElement(documentNode, 'h3', '', 'Feature 详情'));
+          extra.append(createElement(documentNode, 'h3', '', '地物详情'));
           for (const row of extraRows) {
             const item = createElement(documentNode, 'div', 'feature-detail-row');
             item.append(createElement(documentNode, 'strong', '', row.label), createElement(documentNode, 'span', '', row.value));
@@ -355,7 +365,7 @@ export function createFeatureInteractionSystem() {
         if (feature.capabilities?.enterable || occupants.length) {
           const occupantSection = createElement(documentNode, 'div', 'feature-generic-occupants');
           occupantSection.dataset.occupantSource = 'api.tokens.list+resolveActor';
-          occupantSection.append(createElement(documentNode, 'h3', '', `内部 Token · ${occupants.length}`));
+          occupantSection.append(createElement(documentNode, 'h3', '', `内部角色 · ${occupants.length}`));
           if (!occupants.length) occupantSection.append(createElement(documentNode, 'div', 'empty-state compact', '当前无人'));
           for (const token of occupants) {
             const view = tokenDisplay(api, token);
@@ -373,7 +383,6 @@ export function createFeatureInteractionSystem() {
           section.append(occupantSection);
         }
 
-        const actions = createElement(documentNode, 'div', 'button-row');
         const focus = createElement(documentNode, 'button', 'small-button primary', '定位对象');
         focus.type = 'button';
         focus.addEventListener('click', () => api.focusFeature?.(feature.id));
@@ -381,7 +390,7 @@ export function createFeatureInteractionSystem() {
         for (const descriptor of actionsForFeature(feature.id, { readContext: prepared }).filter(entry => entry.id !== 'inspect')) {
           actions.append(createActionButton(descriptor, feature.id));
         }
-        section.append(actions);
+        section.append(advanced);
         panel.append(section);
         if (damagedSection) panel.append(damagedSection);
         inspectionContext = renderedContext;

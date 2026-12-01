@@ -63,6 +63,12 @@ function entryLabel(type) {
   return '系统';
 }
 
+export function messagesForChannel(messages, channel) {
+  if (channel === 'combat') return messages.filter(message => ['combat', 'damage', 'healing', 'roll'].includes(message.type));
+  if (channel === 'chat' || channel === 'system') return messages.filter(message => message.type === channel);
+  return messages;
+}
+
 function healthTargetsHtml(data) {
   const targets = Array.isArray(data?.targets) ? data.targets : [];
   return targets.map(target => `<div class="chat-damage-target"><strong>${escapeHtml(target.actorName || '角色')}</strong><span>${escapeHtml(target.before || '—')} → ${escapeHtml(target.after || '—')}</span>${target.status ? `<br><span>${escapeHtml(target.status)}</span>` : ''}${Number(target.overflow) > 0 ? `<br><span>${escapeHtml(target.overflowText || `${target.overflow} 点未生效`)}</span>` : ''}</div>`).join('');
@@ -128,7 +134,7 @@ export function createChatController({ selection } = {}) {
       panel.className = 'panel';
       panel.dataset.panel = 'chat';
       panel.innerHTML = `<div class="rpgmap-chat-panel">
-        <header class="chat-panel-head"><strong>聊天 / 战斗记录</strong><button type="button" data-chat-action="clear" title="清空共享聊天记录（仅 GM）">清空</button></header>
+        <header class="chat-panel-head"><strong>跑团记录</strong><select data-chat-channel aria-label="筛选跑团记录"><option value="all">全部记录</option><option value="chat">玩家消息</option><option value="combat">战斗与检定</option><option value="system">系统记录</option></select><button type="button" data-chat-action="clear" title="清空共享聊天记录（仅 GM）">清空</button></header>
         <div class="chat-log" data-chat-log></div>
         <div class="chat-composer">
           <div class="chat-composer-tabs"><button type="button" data-chat-mode="message">消息</button><button type="button" data-chat-mode="damage">伤害</button><button type="button" data-chat-mode="healing">恢复</button></div>
@@ -138,6 +144,8 @@ export function createChatController({ selection } = {}) {
       panelStack.prepend(panel);
 
       const log = panel.querySelector('[data-chat-log]');
+      const channel = panel.querySelector('[data-chat-channel]');
+      channel.addEventListener('change', () => { renderLog(); log.scrollTop = log.scrollHeight; });
       const composerHost = panel.querySelector('[data-chat-composer-form]');
       const modeButtons = [...panel.querySelectorAll('[data-chat-mode]')];
 
@@ -165,7 +173,7 @@ export function createChatController({ selection } = {}) {
       }
 
       function renderLog() {
-        const messages = store.state.messages || [];
+        const messages = messagesForChannel(store.state.messages || [], channel.value);
         const shouldStickToBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 36;
         const expectedIds = new Set(messages.map(message => String(message.id)));
         for (const node of log.querySelectorAll('[data-chat-message-id]')) {
@@ -175,18 +183,18 @@ export function createChatController({ selection } = {}) {
         if (!messages.length) {
           const empty = documentNode.createElement('div');
           empty.className = 'chat-empty';
-          empty.textContent = '这里会记录聊天、战斗回合、伤害、恢复以及后续的投骰结果。';
+          empty.textContent = channel.value === 'all' ? '暂无跑团记录' : '暂无此类记录';
           log.append(empty);
         } else {
           const existing = new Map([...log.querySelectorAll('[data-chat-message-id]')]
             .map(node => [String(node.dataset.chatMessageId), node]));
-          for (const message of messages) {
+          for (const [index, message] of messages.entries()) {
             const id = String(message.id);
             const node = existing.get(id) || createMessageNode(documentNode, message);
-            if (node) log.append(node);
+            if (node && node !== log.children[index]) log.insertBefore(node, log.children[index] || null);
           }
         }
-        if (shouldStickToBottom || panel.classList.contains('active')) log.scrollTop = log.scrollHeight;
+        if (shouldStickToBottom) log.scrollTop = log.scrollHeight;
       }
 
       function renderComposer() {

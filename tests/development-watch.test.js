@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, mkdir, writeFile, rename, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, realpath, writeFile, rename, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,8 @@ test('development watcher excludes only repository-root generated directories', 
 });
 
 test('Vite ignores generated package trees while src, maps and scripts still emit hot-update events', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-watch-test-'));
+  const tempRoot = await realpath(os.tmpdir());
+  const root = await mkdtemp(path.join(tempRoot, 'rpgmap-watch-test-'));
   const sources = ['src/probe.js', 'src/output/probe.js', 'maps/probe.json', 'scripts/probe.js'];
   let server;
   try {
@@ -32,7 +33,7 @@ test('Vite ignores generated package trees while src, maps and scripts still emi
     }
     await mkdir(path.join(root, 'output', 'stage', 'assets'), { recursive: true });
     await writeFile(path.join(root, 'output', 'stage', 'assets', 'probe.txt'), 'owned package fixture');
-    server = await createServer({ configFile: false, root, logLevel: 'silent',
+    server = await createServer({ configFile: false, root, cacheDir: path.join(root, 'node_modules', '.vite'), logLevel: 'silent',
       server: { host: '127.0.0.1', port: 0, watch: { ignored: developmentWatchIgnored(root) } } });
     const updates = new Set();
     server.watcher.on('change', file => updates.add(normalize(file)));
@@ -50,7 +51,7 @@ test('Vite ignores generated package trees while src, maps and scripts still emi
   } finally {
     await server?.close();
     const absolute = path.resolve(root);
-    assert(absolute.startsWith(path.resolve(os.tmpdir()) + path.sep) && path.basename(absolute).startsWith('rpgmap-watch-test-'));
+    assert(path.dirname(absolute) === tempRoot && path.basename(absolute).startsWith('rpgmap-watch-test-'));
     await rm(absolute, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   }
 });

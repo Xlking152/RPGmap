@@ -91,11 +91,16 @@ test('world search filters keyed rows without replacing the input and selection 
   input.value = '西北'; await input.event('input');
   assert.deepEqual(rows.map(row => row.hidden), [true, false]);
   assert.equal(fieldByLabel(ui.container, '搜索世界名称或规则'), input);
+  assert.equal(findClass(ui.panel('worlds'), 'setup-detail-title').children[0].textContent, '西北行旅');
   await fieldByLabel(ui.panel('worlds'), '查看 西北行旅').click();
   assert.equal(findClass(ui.panel('worlds'), 'setup-detail-title').children[0].textContent, '西北行旅');
   assert.equal(rows[1].dataset.selected, 'true');
   input.value = '不存在'; await input.event('input');
   assert.equal(findText(ui.panel('worlds'), 'h3', '没有匹配的世界').parent.hidden, false);
+  assert.equal(findClass(ui.panel('worlds'), 'setup-detail').hidden, true);
+  input.value = '无限规则'; await input.event('input');
+  assert.deepEqual(rows.map(row => row.hidden), [false, false]);
+  assert.equal(findClass(ui.panel('worlds'), 'setup-detail').hidden, false);
 });
 
 test('management previews come from catalog references and never assume an installed map belongs to a world', async () => {

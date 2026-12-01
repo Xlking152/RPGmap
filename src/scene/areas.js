@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import { attackAreaToPolygon, worldToLatLng } from '../engine/geometry.js';
-import { createDamagePreview, commitDamageEvent } from '../engine/state.js';
+import { createDamagePreview, commitDamageEvent, undoLastSceneEvent } from '../engine/state.js';
+import { buildAttackDraft, buildAttackOperation } from './area-draft.js';
 
 const AREA_COLORS = ['#d63d32', '#e48a28', '#7652a8', '#258a83', '#3f70c5'];
 
@@ -305,9 +306,9 @@ export function createSceneAreaSystem() {
 
       async function beginPlacement(shape = 'circle') {
         if (destroyed || api.world?.isSceneTransitionPending?.()) return false;
+        api.setTool?.('aoe');
         placingShape = ['circle', 'sector', 'rectangle'].includes(shape) ? shape : 'circle';
         preview = null;
-        api.setTool?.('aoe');
         api.setActivePanel?.('areas');
         status('范围放置：点击地图设置起点；Esc 取消');
         renderPanel();
@@ -485,6 +486,33 @@ export function createSceneAreaSystem() {
 
       api.sceneAreas = Object.freeze({
         canonicalTokenAnchors: true,
+        pendingShape: () => placingShape,
+        cancelPlacement() { placingShape = null; },
+        resolvedList: () => areas().filter(area => area.visible !== false).map(resolvedArea),
+        newDraft(shape, point) { return defaultArea(shape, point, areas().length); },
+        previewDraft(area, fields) { return buildAttackDraft(area, api.mapPackage, fields); },
+        async undoSceneEvent(sceneId) {
+          const scene = activeScene(api.getState());
+          if (!scene || scene.id !== sceneId || api.world.isSceneTransitionPending?.()) throw new Error('场景已切换');
+          const next = undoLastSceneEvent(scene);
+          if (next === scene) return false;
+          await api.world.performOperations([{ type: 'scene.content.replace', payload: {
+            sceneId, expectedActiveSceneId: sceneId, expectedSceneEvents: scene.sceneEvents, sceneEvents: next.sceneEvents,
+          } }], { source: 'scene-area:undo', render: true });
+          api.emit?.('scene:undo', null);
+          return true;
+        },
+        async commitDraft(sceneId, draft) {
+          const scene = activeScene(api.getState());
+          if (!scene || scene.id !== sceneId || api.world.isSceneTransitionPending?.()) throw new Error('场景已切换');
+          const operation = buildAttackOperation(scene, draft);
+          await api.world.performOperations([operation], { source: 'scene-area:damage', render: true });
+          selectedAreaId = draft.area.id;
+          placingShape = null;
+          refreshAreas();
+          render();
+          api.emit?.('scene:damage', clone(operation.payload.sceneEvents.at(-1)));
+        },
         beginPlacement,
         preview: previewArea,
         apply: applyArea,

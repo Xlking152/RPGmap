@@ -1,4 +1,4 @@
-import { isLocalHost, multiplayerSocketUrl, normalizeRequestedRole, sanitizeMultiplayerName } from './protocol.js';
+import { multiplayerSocketUrl, normalizeRequestedRole, sanitizeMultiplayerName } from './protocol.js';
 import { canControlActor, validateLocalPlayerChange } from './permissions.js';
 import {
   deriveWorldOperations,
@@ -123,6 +123,7 @@ export function createMultiplayerController() {
       let submittedPlayerKey = '';
       let latestPlayerKey = '';
       let latestNotice = '';
+      let invitation = null;
       let localCommitSerial = 0;
       let lastSavedCommitSerial = 0;
       let deferredChat = [];
@@ -139,6 +140,8 @@ export function createMultiplayerController() {
       let rttMs = null;
       let lastPongAt = 0;
       let heartbeatTimer = null;
+      let helloTimer = null;
+      let joinError = '';
       let reconnectTimer = null;
       let reconnectAttempt = 0;
       let reconnectCountdown = 0;
@@ -168,7 +171,6 @@ export function createMultiplayerController() {
       overlay.style.display = 'none';
       documentNode.body.append(overlay);
 
-      function defaultRole() { return isLocalHost(documentNode.defaultView?.location) ? 'gm' : 'player'; }
       function saved(key, fallback = '') {
         return sessionStorage.get(key, fallback);
       }
@@ -186,10 +188,10 @@ export function createMultiplayerController() {
         return access.actors.find(actor => String(actor.id) === String(actorId))?.name || String(actorId);
       }
       function statusText() {
-        if (!connected || !session) return joining ? '连接中…' : '联机';
-        if (session.identityStatus === 'pending') return 'Player · 待批准';
+        if (!connected || !session) return joining ? '连接中…' : reconnectCountdown ? '重连中' : '联机';
+        if (session.identityStatus === 'pending') return '等待批准';
         const online = clients.filter(item => item.identityStatus !== 'pending').length || 1;
-        return `${session.role === 'gm' ? 'GM' : 'Player'} · ${online}人`;
+        return `${session.role === 'gm' ? 'GM' : '玩家'} · ${online}人`;
       }
       function renderButton() {
         const pending = connected && session?.identityStatus === 'pending';
@@ -212,7 +214,7 @@ export function createMultiplayerController() {
         const pulse = () => {
           if (!connected || !socket) return;
           if (Date.now() - lastPongAt >= 45_000) {
-            try { socket.close(1012, 'heartbeat timeout'); } catch {}
+            try { socket.close(4000, 'heartbeat timeout'); } catch {}
             return;
           }
           send({ type: 'ping', sentAt: Date.now() });
@@ -225,6 +227,23 @@ export function createMultiplayerController() {
         if (reconnectTimer !== null) windowNode.clearTimeout(reconnectTimer);
         reconnectTimer = null;
         reconnectCountdown = 0;
+      }
+      function clearHelloTimer() {
+        if (helloTimer !== null) windowNode.clearTimeout(helloTimer);
+        helloTimer = null;
+      }
+
+      function stopJoining(message) {
+        intentionalClose = true;
+        joining = false;
+        clearHelloTimer();
+        clearReconnectTimer();
+        joinError = message;
+        setMapStatus(message);
+        renderLogin(message);
+        renderButton();
+        publishCapabilities();
+        try { socket?.close(); } catch {}
       }
 
       function scheduleReconnect() {
@@ -251,6 +270,7 @@ export function createMultiplayerController() {
         overlay.style.removeProperty('display');
       }
       function hideDialog() {
+        invitation = null;
         overlay.hidden = true;
         overlay.style.display = 'none';
       }
@@ -266,26 +286,24 @@ export function createMultiplayerController() {
       }
 
       function renderLogin(message = '') {
-        const role = saved('role', defaultRole());
-        const name = saved('name', role === 'gm' ? 'GM' : 'Player');
+        const role = saved('role', 'player');
+        const name = saved('name', role === 'gm' ? '主持人' : '');
         const joinCode = saved('joinCode', '');
         const savedUserId = saved('userId', '');
         const savedAuth = saved('authToken', '');
         const hasSavedIdentity = Boolean(savedUserId && savedAuth);
         overlay.innerHTML = `<form class="multiplayer-dialog login" data-mp-login-form>
           <h2>加入游戏</h2>
-          <p>Player 第一次加入会向 GM 发起身份申请；GM 批准并分配角色后，该 User 会持久保存在当前 World。GM 也可以提前创建 User，并把 Player Key 发给指定玩家。</p>
-          ${message ? `<div class="multiplayer-status-card ${message.includes('等待') ? 'warn' : ''}">${escapeHtml(message)}</div>` : ''}
-          ${hasSavedIdentity ? `<div class="multiplayer-status-card">检测到本网址已保存的 Player 身份。正常情况下直接加入即可。<button type="button" class="multiplayer-mini-button" data-mp-clear-identity>清除本机身份</button></div>` : ''}
+          ${message || joinError ? `<div role="status" data-mp-join-status class="multiplayer-status-card ${joinError ? 'warn' : ''}">${escapeHtml(joinError || message)}</div>` : ''}
+          ${hasSavedIdentity ? `<div class="multiplayer-status-card">此浏览器已记住你的玩家身份。<button type="button" class="multiplayer-mini-button" data-mp-clear-identity>更换身份</button></div>` : ''}
           <div class="multiplayer-fields">
             <label class="multiplayer-field">显示名称<input name="name" maxlength="40" value="${escapeHtml(name)}" required></label>
-            <label class="multiplayer-field">身份<select name="role"><option value="gm" ${role === 'gm' ? 'selected' : ''}>GM</option><option value="player" ${role !== 'gm' ? 'selected' : ''}>Player</option></select></label>
-            <label class="multiplayer-field">Join Code<input name="joinCode" maxlength="80" value="${escapeHtml(joinCode)}" autocomplete="off" placeholder="玩家首次加入时填写"></label>
-            <label class="multiplayer-field">Player Key（已有 User / 新 Tunnel 时）<input name="playerKey" maxlength="120" autocomplete="off" placeholder="例如 A1B2C3D4E5F60708"></label>
-            <label class="multiplayer-field">GM Secret<input name="gmSecret" maxlength="120" autocomplete="off" placeholder="仅 GM 填写"></label>
+            <label class="multiplayer-field">身份<select name="role"><option value="player" ${role !== 'gm' ? 'selected' : ''}>玩家</option><option value="gm" ${role === 'gm' ? 'selected' : ''}>主持人</option></select></label>
+            <label class="multiplayer-field" data-mp-for="player">房间码<input name="joinCode" maxlength="80" value="${escapeHtml(joinCode)}" autocomplete="off" placeholder="由主持人提供"></label>
+            <details data-mp-for="player"><summary>使用已有玩家密钥</summary><label class="multiplayer-field">玩家密钥<input type="password" name="playerKey" maxlength="120" autocomplete="off"></label></details>
+            <label class="multiplayer-field" data-mp-for="gm">主持人密钥<input type="password" name="gmSecret" maxlength="120" autocomplete="off"></label>
           </div>
-          <div class="multiplayer-presence">${presenceHtml()}</div>
-          <div class="multiplayer-actions"><button type="button" data-mp-close>取消</button><button type="submit" class="primary">加入游戏</button></div>
+          <div class="multiplayer-actions"><button type="button" data-mp-close>取消</button><button type="submit" class="primary" ${joining ? 'disabled' : ''}>${joining ? '连接中…' : '加入游戏'}</button></div>
         </form>`;
         showDialog();
       }
@@ -326,6 +344,11 @@ export function createMultiplayerController() {
         const isGm = session?.role === 'gm';
         const selfUser = access.users.find(user => user.id === access.selfUserId) || null;
         const pending = session?.identityStatus === 'pending';
+        if (pending) {
+          overlay.innerHTML = `<div class="multiplayer-dialog login" data-mp-dashboard data-mp-waiting><h2>等待主持人批准</h2><div class="multiplayer-status-card warn" role="status">申请已送达。主持人分配角色后，会自动进入地图。</div><div class="multiplayer-actions"><button type="button" data-mp-disconnect>撤回并断开</button></div></div>`;
+          showDialog();
+          return;
+        }
         const userCards = access.users.map(user => {
           const online = user.online;
           if (!isGm) {
@@ -344,11 +367,12 @@ export function createMultiplayerController() {
         }).join('');
 
         overlay.innerHTML = `<div class="multiplayer-dialog" data-mp-dashboard>
-          <div class="multiplayer-user-head"><h2>联机 / Users</h2><span class="multiplayer-muted">revision ${revision} · RTT ${Number.isFinite(rttMs) ? `${Math.round(rttMs)} ms` : '测量中'} · 待确认 ${operationQueue.length + (activeOperation ? 1 : 0)}</span></div>
+          <div class="multiplayer-user-head"><h2>${isGm ? '房间与玩家' : '我的连接'}</h2><span class="multiplayer-muted">已连接 · ${clients.length || 1} 人在线</span></div>
+          ${isGm ? invitation === null ? '<button type="button" class="multiplayer-mini-button" data-mp-invite>查看玩家邀请</button>' :
+            `<div class="multiplayer-status-card" data-mp-invitation><b>玩家邀请</b>${invitation.urls.map(url => `<div>地址：${escapeHtml(url)}</div>`).join('')}<div>房间码：${escapeHtml(invitation.code || '无需填写')}</div></div>` : ''}
           ${message ? `<div class="multiplayer-status-card">${escapeHtml(message)}</div>` : ''}
           ${latestNotice ? `<div class="multiplayer-status-card">${escapeHtml(latestNotice)}</div>` : ''}
           ${latestPlayerKey ? `<div class="multiplayer-status-card key"><b>Player Key</b> — 请保存并发送给对应玩家。Quick Tunnel 地址变化后用它恢复原 User。<span class="multiplayer-key-value">${escapeHtml(latestPlayerKey)}</span><button type="button" class="multiplayer-mini-button" data-mp-dismiss-key>我已保存</button></div>` : ''}
-          ${pending ? `<div class="multiplayer-status-card warn"><b>等待 GM 批准身份</b><br>你已经连接服务器，但在 GM 批准并分配角色之前不会获得 World 操作权限。请保持此页面打开。</div>` : ''}
           <section class="multiplayer-section"><h3>当前在线</h3><div class="multiplayer-presence">${presenceHtml()}</div></section>
           ${!isGm && selfUser ? `<section class="multiplayer-section"><h3>我的身份</h3><div><b>${escapeHtml(selfUser.name)}</b> · 默认角色 ${escapeHtml(actorName(selfUser.defaultActorId))}</div><div class="multiplayer-muted">OWNER：${Object.entries(selfUser.ownership || {}).filter(([,v]) => v === 'owner').map(([id]) => escapeHtml(actorName(id))).join('、') || '无'}<br>OBSERVER：${Object.entries(selfUser.ownership || {}).filter(([,v]) => v === 'observer').map(([id]) => escapeHtml(actorName(id))).join('、') || '无'}</div><form data-mp-self-default><label class="multiplayer-field">默认角色<select name="defaultActorId">${defaultActorOptions(selfUser.defaultActorId, true, selfUser.ownership)}</select></label><div class="multiplayer-actions"><button type="submit" class="multiplayer-mini-button primary">保存默认角色</button></div></form></section>` : ''}
           ${isGm ? `<section class="multiplayer-section"><h3>待批准 Player</h3>${access.pending.length ? access.pending.map(item => `<form class="multiplayer-user-card" data-mp-pending-form data-session-id="${escapeHtml(item.id)}"><div class="multiplayer-user-head"><span class="multiplayer-online on"></span><strong>${escapeHtml(item.name)}</strong><span class="multiplayer-muted">首次申请</span></div><div class="multiplayer-grid-2"><label class="multiplayer-field">正式 User 名称<input name="userName" maxlength="40" value="${escapeHtml(item.name)}"></label><label class="multiplayer-field">默认角色<select name="defaultActorId">${defaultActorOptions(null)}</select></label></div><div class="multiplayer-actions"><button type="submit" class="multiplayer-mini-button primary">批准并绑定</button></div></form>`).join('') : '<div class="multiplayer-muted">当前没有待批准玩家。</div>'}</section>
@@ -356,6 +380,12 @@ export function createMultiplayerController() {
           <section class="multiplayer-section"><h3>Player Users / Actor Ownership</h3>${userCards || '<div class="multiplayer-muted">还没有正式 Player User。</div>'}</section>` : `<section class="multiplayer-section"><h3>World Users</h3>${userCards || '<div class="multiplayer-muted">暂无其他 User。</div>'}</section>`}
           <div class="multiplayer-actions"><button type="button" data-mp-disconnect>断开连接</button><button type="button" class="primary" data-mp-close>关闭</button></div>
         </div>`;
+        if (isGm) for (const form of overlay.querySelectorAll?.('[data-mp-pending-form]') || []) {
+          const decline = documentNode.createElement('button');
+          decline.type = 'button'; decline.className = 'multiplayer-mini-button'; decline.textContent = '拒绝申请';
+          decline.dataset.mpDecline = form.dataset.sessionId;
+          form.querySelector('.multiplayer-actions').prepend(decline);
+        }
         showDialog();
       }
 
@@ -972,27 +1002,25 @@ export function createMultiplayerController() {
         }
 
         if (message.type === 'welcome') {
+          clearHelloTimer();
           if (Number(message.capabilities?.occlusion) !== 1) {
-            setMapStatus('联机失败：遮挡规则版本不兼容，请升级主机与客户端');
-            try { socket?.close(); } catch {}
+            stopJoining('遮挡规则版本不同，请向主持人索取匹配的版本。');
             return;
           }
           if (Number(message.operationSchema) !== WORLD_OPERATION_SCHEMA_VERSION) {
-            setMapStatus(`联机失败：Operation schema 需要 ${WORLD_OPERATION_SCHEMA_VERSION}`);
-            try { socket?.close(); } catch {}
+            stopJoining('操作协议版本不同，请向主持人索取匹配的版本。');
             return;
           }
           if (Number(message.statusSchema) !== STATUS_SCHEMA_VERSION) {
-            setMapStatus(`联机失败：Status schema 需要 ${STATUS_SCHEMA_VERSION}`);
-            try { socket?.close(); } catch {}
+            stopJoining('状态协议版本不同，请向主持人索取匹配的版本。');
             return;
           }
           if (Number(message.accessSchema) !== ACCESS_SCHEMA_VERSION) {
-            setMapStatus(`联机失败：Access schema 需要 ${ACCESS_SCHEMA_VERSION}`);
-            try { socket?.close(); } catch {}
+            stopJoining('权限协议版本不同，请向主持人索取匹配的版本。');
             return;
           }
           connected = true;
+          joinError = '';
           joining = false;
           clearReconnectTimer();
           if (message.resumeAccepted !== true) reconnectAttempt = 0;
@@ -1136,6 +1164,12 @@ export function createMultiplayerController() {
         if (message.type === 'access.notice') {
           latestNotice = message.message || '';
           if (!overlay.hidden) renderDashboard();
+          return;
+        }
+        if (message.type === 'access.invite' && connected && session?.role === 'gm' && !overlay.hidden) {
+          const urls = [...new Set([documentNode.defaultView.location.origin, ...(Array.isArray(message.urls) ? message.urls : [])])];
+          invitation = { code: String(message.joinCode || ''), urls };
+          renderDashboard();
           return;
         }
 
@@ -1361,18 +1395,27 @@ export function createMultiplayerController() {
           const text = message.message || message.code || '联机错误';
           setMapStatus('联机：' + text);
           if (['identity_invalid','identity_disabled','identity_reissued'].includes(message.code)) clearSavedIdentity();
+          if (!connected || (message.code === 'join_declined' && session?.identityStatus === 'pending')) {
+            stopJoining(({ invalid_join_code: '房间码不正确。请核对主持人发来的邀请，再试一次。',
+              gm_secret_required: '主持人密钥不正确。玩家请切换身份使用房间码。',
+              identity_invalid: '之前的玩家身份已失效。请重新申请或填写玩家密钥。' })[message.code] || text);
+            return;
+          }
           renderDialog(text);
         }
       }
 
       function connect({ name, requestedRole, joinCode = '', gmSecret = '', playerKey = '' }, { resume = false } = {}) {
         intentionalClose = false;
+        joinError = '';
+        clearHelloTimer();
         clearReconnectTimer();
         lastConnectionOptions = { name, requestedRole, joinCode, gmSecret, playerKey };
         remoteEpoch += 1;
         if (socket) {
-          try { socket.close(); } catch {}
+          const prior = socket;
           socket = null;
+          try { prior.close(); } catch {}
         }
         connected = false;
         joining = true;
@@ -1398,6 +1441,11 @@ export function createMultiplayerController() {
         save('joinCode', joinCode);
         const ws = new WebSocket(socketUrl());
         socket = ws;
+        helloTimer = windowNode.setTimeout(() => {
+          if (socket !== ws || connected) return;
+          if (resume) { try { ws.close(); } catch {} }
+          else stopJoining('连接超时。请确认房间已开启并核对邀请地址，再试一次。');
+        }, 10000);
         ws.addEventListener('open', () => {
           if (socket !== ws) return;
           const isPlayer = normalizeRequestedRole(requestedRole) === 'player';
@@ -1426,6 +1474,8 @@ export function createMultiplayerController() {
         });
         ws.addEventListener('close', () => {
           if (socket !== ws) return;
+          const joined = connected;
+          clearHelloTimer();
           socket = null;
           remoteEpoch += 1;
           connected = false;
@@ -1446,12 +1496,15 @@ export function createMultiplayerController() {
           }
           renderButton();
           publishCapabilities();
-          if (!intentionalClose) scheduleReconnect();
+          if (!intentionalClose && (joined || resume)) scheduleReconnect();
+          else if (!intentionalClose) stopJoining('无法连接房间。请确认房间已开启，并使用主持人发来的游戏地址重试。');
         });
       }
 
       function disconnect() {
         intentionalClose = true;
+        joinError = '';
+        clearHelloTimer();
         clearSceneReloadConnection(windowNode.sessionStorage);
         clearReconnectTimer();
         stopHeartbeat();
@@ -1501,7 +1554,14 @@ export function createMultiplayerController() {
 
       button.addEventListener('click', () => renderDialog(connected ? `当前已连接 · revision ${revision}` : ''));
       overlay.addEventListener('click', event => {
-        if (event.target === overlay || event.target.closest?.('[data-mp-close]')) { hideDialog(); return; }
+        if (event.target === overlay || event.target.closest?.('[data-mp-close]')) {
+          if (joining && !connected) disconnect();
+          else hideDialog();
+          return;
+        }
+        if (event.target.closest?.('[data-mp-invite]') && session?.role === 'gm') { send({ type: 'access.invite.request' }); return; }
+        const declined = event.target.closest?.('[data-mp-decline]');
+        if (declined && session?.role === 'gm') { send({ type: 'access.user.decline', sessionId: declined.dataset.mpDecline }); return; }
         if (event.target.closest?.('[data-mp-disconnect]')) { disconnect(); return; }
         if (event.target.closest?.('[data-mp-clear-identity]')) {
           clearSavedIdentity();
@@ -1541,7 +1601,7 @@ export function createMultiplayerController() {
             gmSecret: String(form.get('gmSecret') || ''),
             playerKey: String(form.get('playerKey') || ''),
           });
-          renderLogin('正在连接 ' + socketUrl() + ' …');
+          renderLogin('正在联系房间…');
           return;
         }
 
@@ -1685,6 +1745,7 @@ export function createMultiplayerController() {
 
       api.on?.('app:destroy', () => {
         intentionalClose = true;
+        clearHelloTimer();
         clearReconnectTimer();
         stopHeartbeat();
         try { socket?.close(); } catch {}
@@ -1694,7 +1755,7 @@ export function createMultiplayerController() {
       });
 
       renderButton();
-      renderLogin('Player 第一次加入后需要 GM 批准身份并分配角色；已有 User 可使用 Player Key 恢复身份。');
+      renderLogin();
     },
   };
 }

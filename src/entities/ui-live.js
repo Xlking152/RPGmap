@@ -95,6 +95,7 @@ export function createEntityUiTool(options = {}) {
       let sheetRenderFrame = null;
       let panelRenderFrame = null;
       let actorSearch = '';
+      let actorScope = 'all';
       const actorCardCache = new Map();
       const rulesetCapabilities = actorUiCapabilities(api.ruleset);
 
@@ -471,7 +472,7 @@ export function createEntityUiTool(options = {}) {
         importButton.hidden = !canManageStructure || !rulesetCapabilities.canImportXlsx;
         const html = `
           <div class="entity-panel" data-entity-panel>
-            <div class="entity-directory-heading"><h2>角色库</h2><span>${actors.length} 位角色</span></div>
+            <div class="entity-directory-heading"><h2>角色库</h2><select aria-label="角色范围" data-entity-scope><option value="all">全部角色</option><option value="placed"${actorScope === 'placed' ? ' selected' : ''}>本场已放置</option><option value="unplaced"${actorScope === 'unplaced' ? ' selected' : ''}>尚未放置</option></select><span data-entity-count>${actors.length} 位角色</span></div>
             <div class="entity-panel-head">
               ${canManageStructure && rulesetCapabilities.canImportXlsx ? '<button type="button" class="small-button primary" data-entity-action="import">导入角色卡</button>' : ''}${canManageStructure ? '<button type="button" class="small-button" data-entity-action="new">新建角色</button>' : ''}
               ${canManageStructure && legacyMarkerCount ? `<button type="button" class="small-button" data-entity-action="migrate-markers">迁移 ${legacyMarkerCount} 个旧标记</button>` : ''}
@@ -491,12 +492,13 @@ export function createEntityUiTool(options = {}) {
                 ? { actorStatuses: [], derivedStatuses: [] }
                 : resolveStatusUiSnapshot(api, { actorId: actor.id });
               const typeLabel = ({ pc: '玩家角色', monster: '怪物', npc: '非玩家角色', summon: '召唤物', other: '其他' })[actor.type] || '玩家角色';
-              const html = `<article class="entity-card" data-actor-id="${escapeEntityHtml(actor.id)}">
+              const html = `<article class="entity-card" data-actor-id="${escapeEntityHtml(actor.id)}" data-placement="${count ? 'placed' : 'unplaced'}">
                 <div class="entity-card-status"><small>${escapeEntityHtml(typeLabel)} · ${['monster', 'npc', 'summon'].includes(String(actor.type)) ? '独立实例' : '共享角色'}</small></div>
                 <div class="entity-card-top">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-card-copy"><strong>${escapeEntityHtml(actor.name)}</strong><small>${escapeEntityHtml(presentation.variantLabel || '默认形态')} · ${count ? `${count} 个棋子` : '未放置'}</small></div></div>
                 <div class="entity-card-status">${renderStatusStrip([...statusSnapshot.actorStatuses, ...statusSnapshot.derivedStatuses], { limit: 4, emptyText: '无状态' })}</div>
                 <div class="entity-card-actions">
                   <button type="button" class="small-button" data-entity-action="open" data-id="${escapeEntityHtml(actor.id)}">${actor.audienceRestricted ? '公开摘要' : '角色卡'}</button>
+                  ${count && !actor.audienceRestricted ? `<button type="button" class="small-button" data-entity-action="scene-tokens" data-id="${escapeEntityHtml(actor.id)}">本场棋子 · ${count}</button>` : ''}
                   ${canPlaceActor ? `<button type="button" class="small-button" data-entity-action="place" data-id="${escapeEntityHtml(actor.id)}">放置到地图</button>` : ''}
                   ${!canEditActor ? '<small>只读</small>' : ''}
                 </div>
@@ -521,11 +523,13 @@ export function createEntityUiTool(options = {}) {
         let visibleCount = 0;
         for (const card of panel.querySelectorAll('[data-entity-list] > [data-actor-id]')) {
           const text = card.querySelector('.entity-card-copy')?.textContent || '';
-          card.hidden = !matchesEntitySearch(text, query);
+          card.hidden = (actorScope !== 'all' && card.dataset.placement !== actorScope) || !matchesEntitySearch(text, query);
           if (!card.hidden) visibleCount++;
         }
         const empty = panel.querySelector('[data-entity-search-empty]');
-        if (empty) empty.hidden = !query || visibleCount > 0;
+        if (empty) empty.hidden = (!query && actorScope === 'all') || visibleCount > 0;
+        const count = panel.querySelector('[data-entity-count]');
+        if (count) count.textContent = `${visibleCount} 位角色`;
       }
 
       function handleDirectorySearch(event) {
@@ -534,6 +538,12 @@ export function createEntityUiTool(options = {}) {
         filterActorCards();
       }
       panel.addEventListener('input', handleDirectorySearch);
+      function handleDirectoryScope(event) {
+        if (!event.target.matches?.('[data-entity-scope]')) return;
+        actorScope = event.target.value;
+        filterActorCards();
+      }
+      panel.addEventListener('change', handleDirectoryScope);
 
       const panelObserver = panel ? new MutationObserver(() => {
         if (!renderingPanel && !panel.querySelector('[data-entity-panel]')) queueMicrotask(renderPanel);
@@ -866,6 +876,12 @@ export function createEntityUiTool(options = {}) {
           if (!await persistActorAndRender(actor, { source: 'entities:actor.create' })) return;
           openSheet(actor.id);
         } else if (action === 'open') api.entities.openActor(actorId);
+        else if (action === 'scene-tokens') {
+          const tokens = canonicalTokens().filter(token => String(token.actorId) === actorId);
+          if (!tokens.length || store.actor(actorId)?.audienceRestricted) return;
+          if (tokens.length === 1) api.entities.openToken(tokens[0].id);
+          else api.entities.openActor(actorId, 'token');
+        }
         else if (action === 'place') {
           const shared = button.closest('[data-actor-id]')?.querySelector('[data-entity-share]')?.checked !== false;
           tokenController.beginPlacement(actorId, { actorLink: shared });
@@ -1224,6 +1240,7 @@ export function createEntityUiTool(options = {}) {
         mapElement.removeEventListener('click', tokenController.handleMapClick, true);
         panel.removeEventListener('click', handlePanelClick);
         panel.removeEventListener('input', handleDirectorySearch);
+        panel.removeEventListener('change', handleDirectoryScope);
         panelObserver?.disconnect();
       });
 

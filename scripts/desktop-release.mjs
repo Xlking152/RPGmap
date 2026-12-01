@@ -5,16 +5,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectMapArchive } from '../src/packages/map-archive.js';
 import { verifyDesktopStage } from './verify-desktop-package.mjs';
+import { legacyFingerprint, releaseMapFor } from './release-map.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw new Error(`正式交付校验失败：${message}`); };
 const commitPattern = /^[a-f0-9]{40}$/;
-export const LANZHOU_FINGERPRINT = '9a8de38844f6b6f5e528d507bf38bd134045d27f24c948f1e82ad1c0ea87c947';
+export const LANZHOU_FINGERPRINT = legacyFingerprint;
 
 export function releaseFiles(version) {
   if (!/^3\.\d+\.\d+(?:-rc\.\d+)?$/.test(version)) fail('应用版本必须是明确的 v3 版本。');
-  return [`RPGmap-Setup-${version}.exe`, 'Lanzhou-1.1.0.rpgmap', 'SHA256SUMS.txt', 'README.md'].sort();
+  return [`RPGmap-Setup-${version}.exe`, releaseMapFor(version).filename, 'SHA256SUMS.txt', 'README.md'].sort();
 }
 
 export function assertReleaseIdentity(receipt, { version, commit }) {
@@ -59,11 +60,12 @@ export function assertChecksumManifest(text, expected) {
   for (const name of names) if (found.get(name) !== expected[name].sha256) fail(`SHA 清单不匹配：${name}`);
 }
 
-async function inspectReleaseMap(bytes, commit) {
+async function inspectReleaseMap(bytes, commit, version) {
+  const expected = releaseMapFor(version);
   const inspected = inspectMapArchive(bytes);
-  if (inspected.manifest.id !== 'northern-song-lanzhou-1104' || inspected.manifest.version !== '1.1.0'
-    || inspected.manifest.sourceCommit !== commit || inspected.fingerprint !== LANZHOU_FINGERPRINT) {
-    fail('地图身份、源提交或兰州 1.1.0 内容指纹不匹配。');
+  if (inspected.manifest.id !== 'northern-song-lanzhou-1104' || inspected.manifest.version !== expected.version
+    || inspected.manifest.sourceCommit !== commit || inspected.fingerprint !== expected.fingerprint) {
+    fail(`地图身份、源提交或兰州 ${expected.version} 内容指纹不匹配。`);
   }
   return { id: inspected.manifest.id, version: inspected.manifest.version, fingerprint: inspected.fingerprint };
 }
@@ -92,7 +94,7 @@ export async function verifyDesktopRelease({ directory, receipt: receiptPath, st
     const pinned = receipt.release.files[name];
     if (entry.bytes !== pinned?.bytes || entry.sha256 !== pinned?.sha256) fail(`交付文件已变化：${name}`);
     if (name === build.installer.file && (entry.sha256 !== build.installer.sha256 || entry.bytes !== build.installer.bytes)) fail('安装器与构建收据不匹配。');
-    if (name.endsWith('.rpgmap')) map = await inspectReleaseMap(bytes, commit);
+    if (name.endsWith('.rpgmap')) map = await inspectReleaseMap(bytes, commit, version);
     files[name] = entry;
   }
   if (JSON.stringify(map) !== JSON.stringify(receipt.release.map)) fail('冻结地图内容记录不匹配。');
@@ -107,14 +109,14 @@ export async function assembleDesktopRelease({ installer, map, instructions, rec
   assertReleaseIdentity(build, { version, commit });
   if (!stage) fail('汇总正式交付时必须验证实际程序载荷。');
   await verifyStage(stage, build, { version, commit });
-  const input = [[installer, `RPGmap-Setup-${version}.exe`], [map, 'Lanzhou-1.1.0.rpgmap'], [instructions, 'README.md']];
+  const input = [[installer, `RPGmap-Setup-${version}.exe`], [map, releaseMapFor(version).filename], [instructions, 'README.md']];
   const files = {};
   let mapIdentity;
   for (const [source, name] of input) {
     const bytes = await regularFile(source);
     files[name] = { bytes: bytes.length, sha256: digest(bytes) };
     if (name === build.installer.file && (files[name].sha256 !== build.installer.sha256 || bytes.length !== build.installer.bytes)) fail('安装器与构建收据不匹配。');
-    if (name.endsWith('.rpgmap')) mapIdentity = await inspectReleaseMap(bytes, commit);
+    if (name.endsWith('.rpgmap')) mapIdentity = await inspectReleaseMap(bytes, commit, version);
     if (name.endsWith('.md') && !bytes.toString('utf8').trim()) fail('使用说明不能为空。');
   }
   if (path.dirname(path.resolve(frozenReceipt)) === path.resolve(output)) fail('构建收据不能作为第五个正式资产。');

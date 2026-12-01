@@ -1,9 +1,10 @@
 import { renderUiIcon } from './icons.js';
 
 export function workbenchConnectionLabel(status) {
+  if (status?.connected && status.session?.identityStatus === 'pending') return '等待主持人批准';
   if (status?.connected) return status.session?.role === 'gm' ? '主持人 · 已连接' : '玩家 · 已连接';
   if (status?.joining || status?.connecting) return '正在连接';
-  return status?.serverUrl ? '连接已断开' : '本地模式';
+  return status?.retainsServerState || status?.serverUrl ? '连接已断开' : '本地模式';
 }
 
 export function workbenchWorldLabel(world, mapPackage) {
@@ -25,6 +26,11 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
   sidebar.id ||= 'runtime-inspector';
   toggle.setAttribute('aria-controls', sidebar.id);
   toolbarRight.append(toggle);
+  const sheetClose = documentNode.createElement('button');
+  sheetClose.type = 'button'; sheetClose.className = 'ui-sheet-handle';
+  sheetClose.title = '收起面板'; sheetClose.setAttribute('aria-label', '收起面板');
+  sidebar.prepend(sheetClose);
+  sheetClose.addEventListener('click', () => { setInspectorVisible(false); toggle.focus(); });
 
   function setInspectorVisible(visible) {
     shell.classList.toggle('is-inspector-collapsed', !visible);
@@ -35,7 +41,8 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
     api.map.invalidateSize?.({ pan: false });
   }
   toggle.addEventListener('click', () => setInspectorVisible(shell.classList.contains('is-inspector-collapsed')));
-  setInspectorVisible(true);
+  setInspectorVisible(Boolean(api.selection.getPrimaryTokenId?.()));
+  api.workbench = Object.freeze({ setInspectorVisible });
 
   function updateHeading() {
     const heading = shell.querySelector('[data-role="app-title"]');
@@ -88,15 +95,39 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
     const selectionLabel = shell.querySelector('[data-ui-selection-label]');
     if (selectionLabel) selectionLabel.textContent = count ? `已选择 ${count} 个棋子` : '未选择棋子';
     const connection = shell.querySelector('[data-ui-connection-label]');
-    if (connection) connection.textContent = workbenchConnectionLabel(api.multiplayer?.getStatus?.());
+    if (connection) connection.textContent = workbenchConnectionLabel(api.multiplayer?.getConnectionState?.() ?? api.multiplayer?.getStatus?.());
   }
-  const off = [api.selection.subscribe?.(updateFooter), api.on?.('multiplayer:capabilities', updateFooter),
-    api.on?.('multiplayer:status', updateFooter), api.on?.('ui:panel-change', () => setInspectorVisible(true)),
+  const saved = shell.querySelector('[data-ui-save-label]');
+  const waiting = new Set();
+  function saveLabel(message) { if (saved) saved.textContent = message; }
+  let lastPrimary = api.selection.getPrimaryTokenId?.() || null;
+  const off = [api.selection.subscribe?.(() => {
+    const next = api.selection.getPrimaryTokenId?.() || null;
+    if (next !== lastPrimary) {
+      lastPrimary = next;
+      if (next && ['pan','inspect'].includes(api.getTool?.() || 'pan')) api.setActivePanel?.('current');
+      else if (!next && sidebar.querySelector('[data-panel="current"].active')) setInspectorVisible(false);
+    }
+    updateFooter();
+  }), api.on?.('multiplayer:capabilities', updateFooter),
+    api.on?.('multiplayer:status', updateFooter), api.on?.('ui:panel-change', e => {
+      setInspectorVisible(e.detail?.panel !== 'current' || Boolean(api.selection.getPrimaryTokenId?.()));
+    }),
+    api.on?.('world:operation-pending', e => { waiting.add(e.detail.operationId); saveLabel('等待保存'); }),
+    api.on?.('world:operation-result', e => {
+      waiting.delete(e.detail.operationId);
+      saveLabel(waiting.size ? '等待保存' : e.detail.ok ? '已保存' : '未保存');
+    }),
+    api.on?.('world:operation-pending-clear', () => { if (waiting.size) saveLabel('未保存'); waiting.clear(); }),
+    api.on?.('state:saved', () => { if (!waiting.size && !api.multiplayer?.getConnectionState?.().connected) saveLabel('已保存'); }),
+    api.on?.('state:save-error', () => saveLabel('保存失败')),
+    api.on?.('state:commit', () => { if (!api.multiplayer?.getConnectionState?.().connected) saveLabel('等待保存'); }),
     ...['world:ready', 'state:import', 'scene:activate'].map(event => api.on?.(event, updateHeading))];
   // Other systems register their toolbar buttons after the shell.
   queueMicrotask(() => { if (!disposed) { decorateTools(); updateFooter(); updateHeading(); } });
   off.push(api.on?.('app:destroy', () => {
     disposed = true;
+    delete api.workbench;
     observer.disconnect();
     documentNode.removeEventListener('pointerdown', closeMenus);
     documentNode.removeEventListener('keydown', closeMenus);

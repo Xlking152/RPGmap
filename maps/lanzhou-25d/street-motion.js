@@ -6,12 +6,18 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const ACTIVITY_LABELS = Object.freeze({ 'waiting-at-gate': '在城门前等候', talking: '正在交谈', carrying: '正在搬货',
   driving: '运送货物途中', walking: '步行前往', unloading: '停靠装卸', waiting: '在街边歇脚' });
 const ROAD_ACTORS = [
-  ['north-south-main-street', 15, [0.12, 0.47, 0.77]],
-  ['east-west-main-street', 17, [0.29, 0.62, 0.84]],
-  ['west-secondary-street', 10, []],
-  ['north-approach', 4, []],
-  ['south-country-road', 4, [0.25]],
+  ['north-south-main-street', 10, [.18,.63]], ['north-approach', 3, []],
+  ['east-west-main-street', 12, [.29,.77]], ['west-secondary-street', 5, [.70]],
+  ['south-country-road', 3, [.25]], ['west-country-road', 2, []], ['east-country-road', 2, [.18]],
+  ['yamen-lane', 4, []], ['east-north-alley', 4, []], ['east-south-alley', 5, []],
 ];
+// Arc-length ranges for ambient loops, not edits to MapPackage roads: several
+// secondary centerlines cross a wall/canopy or continue beyond the map edge.
+const STREET_SECTIONS = {
+  'west-secondary-street': [.035,.27], 'yamen-lane': [.33,.73],
+  'east-north-alley': [.025,.67], 'east-south-alley': [.025,.70],
+  'west-country-road': [.045,.94], 'east-country-road': [.05,.95], 'south-country-road': [.065,.97],
+};
 
 export function createStreetRoute(points) {
   const segments = [];
@@ -51,6 +57,14 @@ export function sampleStreetRoute(route, travel, lane = 0) {
   return pointAt(route, returning ? lap - cycle : cycle, lane, returning ? -1 : 1);
 }
 
+function streetSection(route, range) {
+  if (!range) return route;
+  const [start,end] = range.map(fraction => route.length * fraction);
+  const at = distance => { const p = pointAt(route,distance); return [p.x,p.z]; };
+  return createStreetRoute([at(start), ...route.segments.filter(s => s.start > start && s.start < end)
+    .map(s => [s.x,s.z]), at(end)]);
+}
+
 function routeIntersections(first, second) {
   const result = [];
   for (const a of first.segments) for (const b of second.segments) {
@@ -67,6 +81,16 @@ function routeIntersections(first, second) {
 }
 
 function defaultStops(routeId) {
+  const laneStops = {
+    'yamen-lane': [[.12,'courtyard','仪门外候差处'],[.43,'courtyard','州衙巷'],[.84,'landing','南门内街']],
+    'east-north-alley': [[.08,'market','东街坊口'],[.44,'courtyard','居民井台'],[.81,'courtyard','东巷晒场']],
+    'east-south-alley': [[.12,'courtyard','南街院口'],[.48,'courtyard','里坊晒场'],[.82,'courtyard','坊东井台']],
+    'west-secondary-street': [[.11,'workshop','西门修造坊'],[.41,'stall','西街歇脚处'],[.83,'workshop','州衙西坊']],
+    'east-country-road': [[.06,'granary','东门驿路'],[.28,'landing','河滩车道'],[.81,'workshop','东郊乡道']],
+    'west-country-road': [[.08,'landing','西门外'],[.38,'courtyard','河谷田边'],[.86,'courtyard','西郊乡道']],
+    'south-country-road': [[.07,'landing','南门外'],[.36,'workshop','旧城外驿道'],[.84,'courtyard','南山田间']],
+  };
+  if (Object.hasOwn(laneStops,routeId)) return laneStops[routeId];
   if (routeId === 'east-west-main-street') return [
     [.08, 'workshop', '工坊交货点'], [.32, 'stall', '西街摊位'], [.58, 'market', '市街茶摊'], [.9, 'granary', '仓廪街卸货点'],
   ];
@@ -110,7 +134,10 @@ export function createStreetTraffic(scene, routes, models, heightAt = () => 0, o
     let points = routes[routeId];
     if (!points || points.length < 2) continue;
     if (joinedNorth && routeId === 'north-south-main-street') points = [...approach, ...points.slice(1)];
-    const route = createStreetRoute(points), road = { routeId, route, stops: [], junctions: [], gates: [], count, carts };
+    const route = streetSection(createStreetRoute(points), options.roadActors ? null : STREET_SECTIONS[routeId]);
+    const road = { routeId, route, stops: [], junctions: [], gates: [], count, carts };
+    road.lane = routeId.endsWith('-alley') ? 7 : ['yamen-lane','west-secondary-street'].includes(routeId) ? 12 : 20;
+    road.shoulder = road.lane + (road.lane === 20 ? 13 : 3);
     if (joinedNorth && routeId === 'north-south-main-street') {
       road.count += configurations.find(entry => entry[0] === 'north-approach')?.[1] || 0;
       road.gates.push({ id: 'gate-north', distance: northLength });
@@ -185,7 +212,7 @@ export function createStreetTraffic(scene, routes, models, heightAt = () => 0, o
   function add(type, road, start, index) {
     if (!models[type]?.scene || options.filter?.({ type, routeId: road.routeId, index }) === false) return;
     const model = models[type], anchor = new Group(), mesh = clone(model.scene);
-    const scale = type === 'cart' ? 5.7 : 5.5 + (index % 3) * .55;
+    const scale = type === 'cart' ? 6.15 : 6.45 + (index % 3) * .55;
     mesh.scale.setScalar(scale);
     if (type === 'villager') {
       const material = linenMaterials[index % linen.length];
@@ -201,7 +228,7 @@ export function createStreetTraffic(scene, routes, models, heightAt = () => 0, o
     anchor.add(shadow, mesh); group.add(anchor);
     const direction = index % 2 ? -1 : 1;
     const agent = { id: agents.length, type, job, road, routeId: road.routeId, route: road.route, anchor, mesh, scale, parcel,
-      lane: direction * (type === 'cart' ? 9 : 20), laneWidth: type === 'cart' ? 9 : 20,
+      lane: direction * (type === 'cart' ? 9 : road.lane), laneWidth: type === 'cart' ? 9 : road.lane,
       distance: clamp(start, .025, .975) * road.route.length, direction, travel: start * road.route.length,
       speed: type === 'cart' ? 11 + index % 3 * .7 : 5.8 + index % 5 * .57,
       animationSpeed: 1, mixer: new AnimationMixer(mesh), animations: model.animations || [], currentSpeed: 0,
@@ -225,13 +252,13 @@ export function createStreetTraffic(scene, routes, models, heightAt = () => 0, o
       pair.forEach((agent, side) => {
         agent.job = 'companions'; agent.partner = pair[1 - side]; agent.pairOffset = side ? 4.5 : -4.5;
         agent.stopIndex = stopIndex; agent.destination = road.stops[stopIndex];
-        agent.distance = agent.destination.distance + agent.pairOffset; agent.lane = 33;
+        agent.distance = agent.destination.distance + agent.pairOffset; agent.lane = road.shoulder;
         agent.targetDistance = agent.distance; agent.direction = 1; agent.state = 'conversation'; agent.waitRemaining = 10 + index % 7;
       });
     }
     for (let index = 5; index < residents.length; index += 10) {
       const agent = residents[index]; agent.state = 'stop'; agent.waitRemaining = 5 + index % 4;
-      agent.distance = agent.targetDistance; agent.lane = 33;
+      agent.distance = agent.targetDistance; agent.lane = road.shoulder;
     }
   }
 
@@ -319,7 +346,7 @@ export function createStreetTraffic(scene, routes, models, heightAt = () => 0, o
       const docking = stopped ? 1 : clamp(1 - Math.abs(agent.targetDistance - agent.distance) / 28, 0, 1);
       const dockSide = agent.partner ? 1 : Number(agent.destination.dockSide) || (agent.id % 2 ? -1 : 1);
       let targetLane = agent.state === 'gate-wait' ? agent.direction * agent.laneWidth
-        : agent.direction * agent.laneWidth * (1 - docking) + dockSide * (agent.type === 'cart' ? 27 : 33) * docking;
+        : agent.direction * agent.laneWidth * (1 - docking) + dockSide * (agent.type === 'cart' ? Math.min(27,agent.road.shoulder) : agent.road.shoulder) * docking;
       if (!stopped) for (const gate of agent.road.gates) {
         const blend = clamp(1 - Math.abs(gate.distance - agent.distance) / 95, 0, 1);
         targetLane = targetLane * (1 - blend) + agent.direction * (agent.type === 'cart' ? 8.5 : 7) * blend;

@@ -199,7 +199,33 @@ function validateData(data, svg, files, manifest) {
 
 function allowedFile(path) {
   if (['manifest.json', 'map.json', 'map.svg', 'README.md', 'preview.webp'].includes(path)) return;
-  if (!path.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg)$/i.test(path)) fail(`Unsupported map package file: ${path}`, 'map_archive_file_unsupported');
+  if (!path.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg|glb)$/i.test(path)) fail(`Unsupported map package file: ${path}`, 'map_archive_file_unsupported');
+}
+
+// The city renderer needs only a glTF 2 JSON chunk plus one embedded geometry buffer.
+// No extensions, URI references, image decoders or playable code are part of this profile.
+function validateModel(bytes, name) {
+  const invalid = () => fail(`Unsupported embedded model: ${name}`, 'map_archive_model_invalid');
+  if (bytes.length < 32 || bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2
+    || bytes.readUInt32LE(8) !== bytes.length || bytes.readUInt32LE(16) !== 0x4e4f534a) invalid();
+  const jsonSize = bytes.readUInt32LE(12), end = 20 + jsonSize;
+  if (jsonSize % 4 || jsonSize > 2 * 1024 * 1024 || end + 8 > bytes.length) invalid();
+  const binSize = bytes.readUInt32LE(end);
+  if (bytes.readUInt32LE(end + 4) !== 0x004e4942 || binSize % 4 || end + 8 + binSize !== bytes.length) invalid();
+  const model = json(bytes.subarray(20, end), name);
+  graph(model, name);
+  if (model?.asset?.version !== '2.0' || !Array.isArray(model.buffers) || model.buffers.length !== 1
+    || model.images !== undefined || model.textures !== undefined) invalid();
+  const declared = model.buffers[0]?.byteLength;
+  if (!Number.isSafeInteger(declared) || declared < 1 || declared > binSize || binSize - declared > 3) invalid();
+  const visit = value => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'uri' || key === 'extensions' || key === 'extensionsUsed' || key === 'extensionsRequired') invalid();
+      visit(child);
+    }
+  };
+  visit(model);
 }
 
 /** ZIP Store/Deflate reader. Central and local records are cross-checked before unpacking. */
@@ -273,6 +299,7 @@ export function inspectMapArchive(input) {
     declared.add(name);
   }
   for (const [name, bytes] of files) if (/\.svg$/i.test(name)) validateStaticMapSvg(decode(bytes, name), files, name);
+  for (const [name, bytes] of files) if (/\.glb$/i.test(name)) validateModel(bytes, name);
   const svg = decode(files.get('map.svg'), 'map.svg');
   const data = validateData(json(files.get('map.json'), 'map.json'), svg, files, manifest);
   const fingerprint = packageContentFingerprint(manifest, files);

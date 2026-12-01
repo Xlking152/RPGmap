@@ -126,7 +126,7 @@ const MIME = new Map([
   ['.mjs', 'text/javascript; charset=utf-8'], ['.css', 'text/css; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'], ['.svg', 'image/svg+xml'],
   ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'],
-  ['.webp', 'image/webp'], ['.ico', 'image/x-icon'], ['.woff2', 'font/woff2'],
+  ['.webp', 'image/webp'], ['.glb', 'model/gltf-binary'], ['.ico', 'image/x-icon'], ['.woff2', 'font/woff2'],
 ]);
 
 async function ensureRuntimeDirs() {
@@ -1748,6 +1748,9 @@ async function handleManagementRequest(req, res, url) {
       await persistChain; await accessPersistChain;
       if (world.state) await persistWorld(world);
       await managedWorlds.activate(input.worldId);
+      if (input.worldId === WORLD_ID) {
+        return { worldId: WORLD_ID, connection: managementConnection(), restartRequired: false };
+      }
       worldTransitionPending = true;
       return { worldId: input.worldId, connection: managementConnection(), restartRequired: true };
     }
@@ -2146,6 +2149,12 @@ server.on('upgrade', (req, socket) => {
     }
 
     if (message?.type === 'access.request') return sendAccessSnapshot(socket);
+    if (message?.type === 'access.invite.request') {
+      if (session.role !== 'gm') return sendSocket(socket, { type: 'error', code: 'gm_only', message: '只有主持人可查看邀请' });
+      const port = server.address().port;
+      const urls = HOST === '0.0.0.0' || HOST === '::' ? networkUrls(port) : [];
+      return sendSocket(socket, { type: 'access.invite', joinCode: PLAYER_JOIN_CODE, urls });
+    }
 
     if (message?.type === 'access.self.default') {
       if (session.role !== 'player' || session.identityStatus !== 'active') return sendSocket(socket, { type: 'error', code: 'identity_required', message: '需要正式 Player 身份' });
@@ -2208,10 +2217,15 @@ server.on('upgrade', (req, socket) => {
     if (message?.type?.startsWith('access.user.')) {
       if (session.role !== 'gm') return sendSocket(socket, { type: 'error', code: 'gm_only', message: '只有 GM 可以管理 Player 身份与角色权限' });
 
-      if (message.type === 'access.user.approve') {
+      if (message.type === 'access.user.decline' || message.type === 'access.user.approve') {
         const pendingSocket = socketForSessionId(String(message.sessionId || ''));
         const pendingSession = pendingSocket ? sessions.get(pendingSocket) : null;
         if (!pendingSession || pendingSession.identityStatus !== 'pending') return sendSocket(socket, { type: 'error', code: 'pending_not_found', message: '待批准玩家已离线或不存在' });
+        if (message.type === 'access.user.decline') {
+          sendSocket(pendingSocket, { type: 'error', code: 'join_declined', message: '主持人未批准这次申请。请联系主持人后重新加入。' });
+          closeSocket(pendingSocket, 1008, 'request declined');
+          return;
+        }
         const cleaned = cleanOwnershipForWorld(message.ownership, message.defaultActorId);
         const created = createBoundUser({
           name: uniqueUserName(message.name || pendingSession.name),

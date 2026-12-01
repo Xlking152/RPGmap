@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readUiReviewOptions } from '../scripts/ui-review-options.mjs';
 
+test('northgate review worlds separate baseline, walkthrough and handoff data', () => {
+  const rooms = ['before','after','play'].map(phase => readUiReviewOptions(['--northgate',phase]));
+  assert.deepEqual(rooms.map(room=>room.sessionName), ['northgate-before','northgate-after','northgate-play']);
+  assert(rooms.every(room=>room.artReview && room.mapVersion === '1.1.2'));
+  assert.throws(()=>readUiReviewOptions(['--northgate','../worlds']));
+});
+
 test('default session and existing first art review retain their original data roots', () => {
   assert.equal(readUiReviewOptions([]).sessionName, 'ui-local-session');
   assert.equal(readUiReviewOptions([]).mapVersion, '1.1.0');

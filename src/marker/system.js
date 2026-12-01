@@ -80,6 +80,16 @@ export function createLightweightMarkerSystem() {
 
       api.markers = {
         list,
+        canControl,
+        getPlacement: () => pending && { ...pending },
+        cancelPlacement() { pending = null; },
+        async commitPlacement(point) {
+          const action = pending;
+          pending = null;
+          if (!action) return false;
+          const { type, ...marker } = action;
+          return type === 'move' ? api.markers.move(action.id, point) : api.markers.upsert({ ...marker, ...point });
+        },
         upsert(marker) { return perform('marker.upsert', { marker }, 'marker.upsert'); },
         move(id, point) { return perform('marker.move', { markerId: id, x: point.x, y: point.y }, 'marker.move'); },
         remove(id) { return perform('marker.delete', { markerId: id }, 'marker.delete'); },
@@ -133,7 +143,9 @@ export function createLightweightMarkerSystem() {
           const view = L.marker(worldToLatLng(marker, api.mapPackage.height), {
             icon, pane: MARKER_PANE, keyboard: true, title: marker.name || KINDS[marker.kind] || 'Marker',
           }).addTo(layer);
-          view.bindTooltip(marker.name || KINDS[marker.kind] || 'Marker', { direction: 'top', className: 'marker-tooltip' });
+          const label = documentNode.createElement('span');
+          label.textContent = marker.name || KINDS[marker.kind] || '指示物';
+          view.bindTooltip(label, { direction: 'top', className: 'marker-tooltip' });
           view.on('click', event => {
             L.DomEvent.stopPropagation(event);
             api.setActivePanel?.('markers');
@@ -161,7 +173,7 @@ export function createLightweightMarkerSystem() {
           ? `<button type="button" class="small-button primary" data-marker-import-actor-type="${type}">导入 XLSX</button>`
           : '';
         const selectedTemplate = actorTemplates.find(actor => String(actor.id) === String(selectedTemplateId)) || null;
-        const rows = list().map(marker => `<article class="marker-list-item"><strong>${escapeHtml(marker.name || KINDS[marker.kind])}</strong><small>${escapeHtml(KINDS[marker.kind] || marker.kind)} · ${escapeHtml(marker.visibility?.mode || 'public')} · ${Math.round(marker.x)}, ${Math.round(marker.y)}</small>${canControl(marker) ? `<div class="marker-actions"><button type="button" class="small-button" data-marker-move="${escapeHtml(marker.id)}">移动</button><button type="button" class="small-button danger" data-marker-delete="${escapeHtml(marker.id)}">删除</button></div>` : '<small>只读</small>'}</article>`).join('');
+        const rows = list().map(marker => `<article class="marker-list-item"><strong>${escapeHtml(marker.name || KINDS[marker.kind])}</strong>${marker.note ? `<span>${escapeHtml(marker.note)}</span>` : ''}<small>${escapeHtml(KINDS[marker.kind] || marker.kind)} · ${escapeHtml(marker.visibility?.mode || 'public')} · ${Math.round(marker.x)}, ${Math.round(marker.y)}</small>${canControl(marker) ? `<div class="marker-actions"><button type="button" class="small-button" data-marker-move="${escapeHtml(marker.id)}">移动</button><button type="button" class="small-button danger" data-marker-delete="${escapeHtml(marker.id)}">删除</button></div>` : '<small>只读</small>'}</article>`).join('');
         panel.innerHTML = `<div class="marker-panel"><form class="marker-form" data-marker-create>
           <h2>其他指示物</h2>
           <label>类别<select name="kind">${allowedKinds.map(([kind, label]) => `<option value="${kind}">${label}</option>`).join('')}</select></label>
@@ -173,8 +185,9 @@ export function createLightweightMarkerSystem() {
       }
 
       function beginPlacement(value) {
-        pending = value;
         api.setTool?.('pan');
+        pending = value;
+        api.emit?.('marker:placement', { type: value.type });
         api.showToast?.('点击地图确定指示物位置', 'info');
       }
 
@@ -292,13 +305,7 @@ export function createLightweightMarkerSystem() {
         event.preventDefault();
         event.stopImmediatePropagation();
         const point = latLngToWorld(latlng, api.mapPackage.height);
-        const action = pending;
-        pending = null;
-        const { type: _type, ...marker } = action;
-        const promise = action.type === 'move'
-          ? api.markers.move(action.id, point)
-          : api.markers.upsert({ ...marker, x: point.x, y: point.y });
-        promise.catch(error => api.showToast?.(error.message, 'error'));
+        api.markers.commitPlacement(point).catch(error => api.showToast?.(error.message, 'error'));
       };
       api.map.getContainer().addEventListener('click', handleMapClick, true);
 
@@ -314,6 +321,7 @@ export function createLightweightMarkerSystem() {
       }
       const renderAll = () => { renderMap(); renderPanel(); };
       const off = ['state:commit', 'state:import', 'scene:activate', 'multiplayer:capabilities'].map(name => api.on?.(name, renderAll));
+      for (const event of ['scene:switch-starting', 'scene:reset-starting', 'tool:change']) off.push(api.on?.(event, () => { pending = null; }));
       off.push(api.on?.('actor:change', renderPanel));
       off.push(api.on?.('token:delete', renderPanel));
       off.push(api.on?.('scene:content-change', event => {

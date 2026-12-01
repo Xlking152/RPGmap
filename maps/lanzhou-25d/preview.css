@@ -26,6 +26,8 @@ h1 { margin: 2px 0 0; font-size: 16px; font-weight: 750; line-height: 1.2; }
 .views { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: #18241f; }
 .views button { min-width: 62px; height: 33px; padding: 0 10px; white-space: nowrap; background: transparent; border: 0; border-radius: 4px; color: var(--muted); font-size: 13px; }
 .views button[aria-pressed="true"] { background: #405447; color: #f6f5ed; }
+.views select { min-width: 68px; max-width: 96px; padding: 0 3px; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: #18241f; color: var(--muted); font: inherit; font-size: 12px; }
+.views select:focus-visible { outline: 2px solid #d7d9a6; outline-offset: -2px; }
 .views button:hover, .icon-button:hover { background: #4b5a4e; color: white; }
 .icon-button { display: grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: var(--chrome); }
 .motion { justify-self: end; }

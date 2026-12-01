@@ -4,6 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildLandscape } from './landscape.js';
+import { buildingKit, CITY_DISTRICT_VIEWS } from './districts.js';
 import { neighborhoodFootprint, neighborhoodPolygonsOverlap, planNeighborhood } from './neighborhood.js';
 
 const map = JSON.parse(await readFile(new URL('../lanzhou/runtime.json', import.meta.url), 'utf8'));
@@ -52,6 +53,25 @@ test('existing market stalls reserve their footprint before new decorations', ()
   assert.ok(plan.props.every(prop => !neighborhoodPolygonsOverlap(prop.footprint, protectedArea)));
 });
 
+test('district frontage props are anchored to authored Features and leave every original entrance clear', () => {
+  const { props } = planNeighborhood(map, { routes });
+  const pads = map.features.filter(f => f.entrance).map(f => neighborhoodFootprint(...f.entrance, 21, 21));
+  const districts = ['yamen', 'barracks', 'craft', 'granary', 'exchange', 'residences', 'shrine',
+    'gate-west', 'gate-east', 'gate-south', 'jincheng-gatehouse'];
+  for (const district of districts) {
+    const frontage = props.filter(prop => prop.district === district);
+    assert.ok(frontage.length, district);
+    for (const prop of frontage) {
+      const feature = map.features.find(f => f.id === prop.sourceFeatureId);
+      assert.ok(feature, prop.sourceFeatureId);
+      assert.ok(pads.every(pad => !neighborhoodPolygonsOverlap(prop.footprint, pad)), prop.sourceFeatureId);
+      const view = CITY_DISTRICT_VIEWS[district === 'jincheng-gatehouse' ? 'pass' : district];
+      if (view) assert.ok(props.some(item => item.district === district &&
+        Math.hypot(item.x - view.x, item.z - view.y) <= view.span / 2), district);
+    }
+  }
+});
+
 test('real Blender assets produce scenic batches without adding interactable Features', async () => {
   const bytes = await readFile(new URL('./assets/architecture.glb', import.meta.url));
   const asset = await new Promise((resolve, reject) => new GLTFLoader().parse(
@@ -62,7 +82,17 @@ test('real Blender assets produce scenic batches without adding interactable Fea
     assert.equal(landscape.features.length, 103);
     assert.deepEqual(new Set(landscape.features.map(object => object.userData.feature.id)), new Set(map.features.map(feature => feature.id)));
     assert.equal(JSON.stringify(map), before);
-    for (const kind of ['CourtyardWall', 'Arbor', 'Well', 'Rack', 'HarborBoat', 'Jetty', 'Stair']) {
+    const buildings = landscape.features.filter(object => object.userData.feature.category === 'building');
+    assert.equal(buildings.length, 55);
+    assert.deepEqual(buildings.filter(object => object.userData.kit === 'CourtyardHouse')
+      .map(object => object.userData.feature.id).sort(), ['residence-01','residence-05','residence-09','residence-13','residence-17']);
+    for (const object of buildings) {
+      const kit = buildingKit(object.userData.feature);
+      assert.equal(object.userData.kit, kit);
+      assert.ok(object.getObjectByName(kit), `${object.userData.feature.id} did not receive its Blender mesh`);
+    }
+    for (const kind of ['CourtyardWall', 'Arbor', 'Well', 'Rack', 'HarborBoat', 'Jetty', 'Stair', 'Stall', 'DyerStall', 'BasketStall',
+      'GrainStack', 'Trough', 'LaundryFrame', 'Stele', 'ToolBench']) {
       const batch = landscape.root.getObjectByName(`${kind}Scenery`);
       assert.ok(batch?.isInstancedMesh && batch.count > 0, `${kind} must render as a real GLB instance batch`);
       assert.equal(batch.userData.scenery, true);

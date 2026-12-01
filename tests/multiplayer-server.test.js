@@ -2608,6 +2608,27 @@ test('LAN movement and Fog fast path matches a fresh private Audience projection
   }
 });
 
+test('a host can retrieve a player-only invitation and decline a waiting guest without creating a user', async () => {
+  const runtime = await startServer({ RPGMAP_JOIN_CODE: '741852' });
+  try {
+    const gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const invite = waitForMessage(gm.ws, message => message.type === 'access.invite');
+    gm.ws.send(JSON.stringify({ type: 'access.invite.request' }));
+    const guestInvite = await invite;
+    assert.equal(guestInvite.joinCode, '741852');
+    assert.deepEqual(Object.keys(guestInvite).sort(), ['joinCode', 'type', 'urls']);
+    const guest = await openAndHello(runtime.url, { name: 'Guest', requestedRole: 'player', joinCode: guestInvite.joinCode });
+    assert.equal(guest.welcome.identity.status, 'pending');
+    const refused = waitForMessage(guest.ws, message => message.type === 'error');
+    gm.ws.send(JSON.stringify({ type: 'access.user.decline', sessionId: guest.welcome.session.id }));
+    assert.equal((await refused).code, 'join_declined');
+    const snapshot = waitForMessage(gm.ws, message => message.type === 'access.snapshot');
+    gm.ws.send(JSON.stringify({ type: 'access.request' }));
+    assert.equal((await snapshot).users.some(user => user.name === 'Guest'), false);
+    gm.ws.close();
+  } finally { await stopServer(runtime); }
+});
+
 test('GM can pre-create a User and Player can bind it with a reusable Player Key', async () => {
   const runtime = await startServer();
   try {

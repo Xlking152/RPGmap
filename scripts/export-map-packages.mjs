@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildMapArchive, inspectMapArchive, mapFileHash } from '../src/packages/map-archive.js';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
+import { cityAssetFiles } from '../maps/lanzhou-25d/art-reference.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const option = process.argv.indexOf('--out');
@@ -55,6 +56,14 @@ function collect(value) {
 }
 collect(artAssets);
 const assets = new Map(await Promise.all([...resources].map(async resource => [resource, await readFile(path.join(source, ...resource.split('/')))])));
+if (preset.city25d) {
+  artAssets.city25d = { soil: artAssets.loessTerrainUrl, street: artAssets.streetPavingUrl };
+  for (const [slot, file] of Object.entries(cityAssetFiles)) {
+    const resource = 'assets/city25d/' + file;
+    artAssets.city25d[slot] = resource;
+    assets.set(resource, await readFile(path.join(root, 'maps', 'lanzhou-25d', 'assets', file)));
+  }
+}
 assets.set('README.md', snapshotSource ? await readFile(path.join(snapshotSource, 'README.md'))
   : Buffer.from(`北宋兰州城：${data.version} 地图内容。请在 RPGmap 启动器的地图管理页导入此文件；导入不会更改既有场景。\n`));
 

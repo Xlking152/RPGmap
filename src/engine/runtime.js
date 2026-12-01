@@ -63,7 +63,7 @@ function shellMarkup() {
           </div>
         </aside>
       </main>
-      <footer class="workspace-footer"><span data-ui-selection-label>未选择棋子</span><span data-ui-connection-label>本地模式</span></footer>
+      <footer class="workspace-footer"><span data-ui-selection-label>未选择棋子</span><span data-ui-save-label role="status"></span><span data-ui-connection-label>本地模式</span></footer>
       <div class="toast-stack" data-role="toasts"></div>
       <div data-role="modal-root"></div>
     </div>
@@ -133,7 +133,7 @@ export function createRpgMapRuntime({
     documentNode,
     getApi: () => api,
     onSaved: () => bus.dispatchEvent(new CustomEvent('state:saved')),
-    onError: error => showToast(`自动保存失败，已暂停后续写入：${error.message}`, 'error'),
+    onError: error => { bus.dispatchEvent(new CustomEvent('state:save-error')); showToast(`自动保存失败，已暂停后续写入：${error.message}`, 'error'); },
     initialLoad,
   });
   const loaded = persistence.load();

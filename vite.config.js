@@ -58,6 +58,20 @@ function sharedRuntimeWorkers() {
           }
         }
       },
+      generateBundle(_options, bundle) {
+        // Rollup file URL references use preliminary names while rendering.
+        // Vite 8.4 does not replace those names in importedAssets for Workers.
+        const emitted = new Map(Object.values(bundle).filter(chunk => chunk.type === 'chunk')
+          .map(chunk => [chunk.preliminaryFileName, chunk.fileName]));
+        for (const chunk of Object.values(bundle)) {
+          const assets = chunk.viteMetadata?.importedAssets;
+          if (!assets) continue;
+          for (const file of [...assets]) {
+            const resolved = emitted.get(file);
+            if (resolved && resolved !== file) { assets.delete(file); assets.add(resolved); }
+          }
+        }
+      },
     },
   };
 }
@@ -129,7 +143,7 @@ export function stripUnusedLeafletRasterCss({ sourceDirectory = modulePath('./sr
   };
 }
 
-function mapViewAdapters(enabled) {
+function mapViewAdapters(includeReview) {
   const entry = 'virtual:rpgmap-map-views';
   const resolved = `\0${entry}`;
   return {
@@ -137,8 +151,8 @@ function mapViewAdapters(enabled) {
     resolveId(id) { return id === entry ? resolved : null; },
     load(id) {
       if (id !== resolved) return null;
-      if (!enabled) return 'export const mapViewAdapters = [];';
-      return "export const mapViewAdapters = Object.values(import.meta.glob('/maps/*/view-adapter.js', { eager: true, import: 'mapViewAdapter' }));";
+      const patterns = includeReview ? "['/maps/*/view-adapter.js','/maps/*/review-view-adapter.js']" : "'/maps/*/view-adapter.js'";
+      return `export const mapViewAdapters = Object.values(import.meta.glob(${patterns}, { eager: true, import: 'mapViewAdapter' }));`;
     },
   };
 }
