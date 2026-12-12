@@ -42,6 +42,7 @@
   },
   "overrides": {
     "nanoid": "3.3.18",
-    "@electron/get": "5.1.0"
+    "@electron/get": "5.1.0",
+    "tar": "8.1.7"
   }
 }
