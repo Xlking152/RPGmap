@@ -42,7 +42,21 @@ test('hosted and standalone Workers share pure modules, execute without DOM, and
   assert.equal(path.dirname(output), path.resolve(tmpdir()));
   assert.ok(path.basename(output).startsWith('rpgmap-worker-bundle-'));
   t.after(() => rm(output, { recursive: true, force: true }));
-  await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', build: { outDir: output } });
+  function inspectMovementBundle(expectedLegacy) {
+    return {
+      name: 'verify-movement-authority-boundary',
+      generateBundle(_, bundle) {
+        const sources = Object.values(bundle).flatMap(chunk => Object.keys(chunk.modules || {})).map(id => id.replaceAll('\\', '/'));
+        assert.ok(sources.some(id => id.endsWith('/src/movement/token-runtime.js')), 'movement must ship in both runtimes');
+        assert.ok(sources.some(id => id.includes('/node_modules/leaflet/')), 'both clients must include the 2D map');
+        assert.deepEqual(sources.filter(id => /\/(?:node_modules\/three|maps\/lanzhou-25d)\/|\/map-25d-switcher\.js$/.test(id)), [],
+          'neither the hosted nor the standalone client may include the retired renderer');
+        assert.equal(sources.some(id => id.endsWith('/src/movement/legacy-writes.js')), expectedLegacy,
+          'standalone retains the legacy snapshot writer; production never loads it');
+      },
+    };
+  }
+  await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', plugins: [inspectMovementBundle(false)], build: { outDir: output } });
   await verifyCityClient(output);
   const manifest = JSON.parse(await readFile(path.join(output, '.vite/manifest.json'), 'utf8'));
   const common = Object.entries(manifest).find(([, entry]) => entry.name === 'worker-runtime-core');
@@ -86,7 +100,7 @@ test('hosted and standalone Workers share pure modules, execute without DOM, and
   assert.ok(!css.includes('.leaflet-popup-content'), 'unused Leaflet popup CSS must not ship');
 
   const standaloneOutput = path.join(output, 'standalone');
-  await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent',
+  await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', plugins: [inspectMovementBundle(true)],
     build: { outDir: standaloneOutput, rollupOptions: { input: path.join(root, 'standalone.html') } } });
   const standaloneManifest = JSON.parse(await readFile(path.join(standaloneOutput, '.vite/manifest.json'), 'utf8'));
   const standaloneCommon = Object.entries(standaloneManifest).find(([, entry]) => entry.name === 'worker-runtime-core');

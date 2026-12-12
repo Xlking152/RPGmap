@@ -102,12 +102,6 @@ export function createEntityUiTool(options = {}) {
       const panel = api.uiPanels?.actors;
       if (!panel) throw new Error('Entity UI requires canonical Actor panel ownership');
       const toolbar = shell.querySelector('.toolbar-right');
-      const importButton = documentNode.createElement('button');
-      importButton.type = 'button';
-      importButton.className = 'tool-button entity-toolbar-button';
-      importButton.textContent = '导入角色卡';
-      importButton.title = '导入 XLSX：仅读取角色概览与具体数值表';
-      toolbar?.prepend(importButton);
 
       const avatarInput = documentNode.createElement('input');
       avatarInput.type = 'file';
@@ -469,12 +463,12 @@ export function createEntityUiTool(options = {}) {
         for (const key of actorCardCache.keys()) if (!actorIds.has(key)) actorCardCache.delete(key);
         const canManageStructure = capabilities().canManageStructure;
         const legacyMarkerCount = Array.isArray(api.getState().markers) ? api.getState().markers.length : 0;
-        importButton.hidden = !canManageStructure || !rulesetCapabilities.canImportXlsx;
         const html = `
           <div class="entity-panel" data-entity-panel>
-            <div class="entity-directory-heading"><h2>角色库</h2><select aria-label="角色范围" data-entity-scope><option value="all">全部角色</option><option value="placed"${actorScope === 'placed' ? ' selected' : ''}>本场已放置</option><option value="unplaced"${actorScope === 'unplaced' ? ' selected' : ''}>尚未放置</option></select><span data-entity-count>${actors.length} 位角色</span></div>
+            <div class="entity-directory-heading"><h2>角色库</h2><select aria-label="角色范围" data-entity-scope><option value="all">全部角色</option><option value="placed"${actorScope === 'placed' ? ' selected' : ''}>本场已放置</option><option value="unplaced"${actorScope === 'unplaced' ? ' selected' : ''}>尚未放置</option></select><span data-entity-count aria-live="polite">${actors.length} 位角色</span></div>
             <div class="entity-panel-head">
               ${canManageStructure && rulesetCapabilities.canImportXlsx ? '<button type="button" class="small-button primary" data-entity-action="import">导入角色卡</button>' : ''}${canManageStructure ? '<button type="button" class="small-button" data-entity-action="new">新建角色</button>' : ''}
+              <button type="button" class="small-button" data-entity-action="markers">角色模板</button>
               ${canManageStructure && legacyMarkerCount ? `<button type="button" class="small-button" data-entity-action="migrate-markers">迁移 ${legacyMarkerCount} 个旧标记</button>` : ''}
             </div>
             <label class="entity-directory-search">${renderUiIcon('search')}<span class="entity-visually-hidden">搜索角色</span><input type="search" data-entity-search placeholder="搜索名称或形态" value="${escapeEntityHtml(actorSearch)}" autocomplete="off"></label>
@@ -491,13 +485,15 @@ export function createEntityUiTool(options = {}) {
               const statusSnapshot = actor.audienceRestricted
                 ? { actorStatuses: [], derivedStatuses: [] }
                 : resolveStatusUiSnapshot(api, { actorId: actor.id });
-              const typeLabel = ({ pc: '玩家角色', monster: '怪物', npc: '非玩家角色', summon: '召唤物', other: '其他' })[actor.type] || '玩家角色';
+              const statuses = [...statusSnapshot.actorStatuses, ...statusSnapshot.derivedStatuses];
               const html = `<article class="entity-card" data-actor-id="${escapeEntityHtml(actor.id)}" data-placement="${count ? 'placed' : 'unplaced'}">
-                <div class="entity-card-status"><small>${escapeEntityHtml(typeLabel)} · ${['monster', 'npc', 'summon'].includes(String(actor.type)) ? '独立实例' : '共享角色'}</small></div>
-                <div class="entity-card-top">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-card-copy"><strong>${escapeEntityHtml(actor.name)}</strong><small>${escapeEntityHtml(presentation.variantLabel || '默认形态')} · ${count ? `${count} 个棋子` : '未放置'}</small></div></div>
-                <div class="entity-card-status">${renderStatusStrip([...statusSnapshot.actorStatuses, ...statusSnapshot.derivedStatuses], { limit: 4, emptyText: '无状态' })}</div>
+                <div class="entity-card-top">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-card-copy">
+                  <strong>${escapeEntityHtml(actor.name)}</strong>
+                  <small>${actor.audienceRestricted ? '公开摘要' : escapeEntityHtml(presentation.variantLabel || '默认形态')} · ${count ? '本场 ' + count + ' 个棋子' : '尚未放置'}</small>
+                </div></div>
+                ${statuses.length ? `<div class="entity-card-status">${renderStatusStrip(statuses, { limit: 4 })}</div>` : ''}
                 <div class="entity-card-actions">
-                  <button type="button" class="small-button" data-entity-action="open" data-id="${escapeEntityHtml(actor.id)}">${actor.audienceRestricted ? '公开摘要' : '角色卡'}</button>
+                  <button type="button" class="small-button primary" data-entity-action="open" data-id="${escapeEntityHtml(actor.id)}">${actor.audienceRestricted ? '公开摘要' : '角色卡'}</button>
                   ${count && !actor.audienceRestricted ? `<button type="button" class="small-button" data-entity-action="scene-tokens" data-id="${escapeEntityHtml(actor.id)}">本场棋子 · ${count}</button>` : ''}
                   ${canPlaceActor ? `<button type="button" class="small-button" data-entity-action="place" data-id="${escapeEntityHtml(actor.id)}">放置到地图</button>` : ''}
                   ${!canEditActor ? '<small>只读</small>' : ''}
@@ -582,7 +578,7 @@ export function createEntityUiTool(options = {}) {
             pendingKeys: statusUi.pendingKeys,
           });
         }
-        if (tab === 'token') return tokenController.renderActorTokenSection(actor);
+        if (tab === 'token') return tokenController.renderActorTokenSection(actor, token?.id);
         const description = describeActorSheet(actor) || {};
         const tabDescription = (description.tabs || []).find(item => id(item.id) === id(tab));
         if (tab === 'overview' && actorSheet.context.mode === 'play' && tabDescription) {
@@ -715,10 +711,10 @@ export function createEntityUiTool(options = {}) {
           && actorSheet.context.editable
           && capabilities().canManageStructure
           && ['monster', 'npc', 'summon', 'other'].includes(String(actor.type))
-          ? `<section class="entity-section entity-danger-zone" data-sheet-edit-only><h3>危险操作</h3><div class="entity-help">删除模板会同时删除所有 Scene 中的关联 Token，并清理战斗引用。</div><button type="button" class="small-button danger" data-sheet-action="delete-template">删除模板</button></section>`
+          ? `<section class="entity-section entity-danger-zone" data-sheet-edit-only><h3>危险操作</h3><div class="entity-help">删除模板会同时删除所有场景中的关联棋子，并清理战斗引用。</div><button type="button" class="small-button danger" data-sheet-action="delete-template">删除模板</button></section>`
           : '';
         const html = `<div class="entity-sheet-backdrop entity-sheet-window" ${windowAttrs}><div class="entity-sheet entity-sheet-v3 ${canEdit ? '' : 'entity-sheet-readonly'} ${independentTemplate ? 'entity-template-runtime-readonly' : ''}" ${windowAttrs} data-actor-id="${escapeEntityHtml(actor.id)}" data-token-id="${escapeEntityHtml(token?.id || '')}" data-sheet-kind="${escapeEntityHtml(sheetKind)}" data-sheet-mode="${instanceMode ? 'instance' : 'template'}" data-sheet-interaction-mode="${actorSheet.context.mode}" role="dialog" aria-modal="false">
-          ${renderLayoutPart('header', { Actor: ['name', 'type', 'img', 'prototypeToken', 'system', 'effects', 'publicProfile', 'audienceRestricted'], Token: ['actorLink', 'actorDelta', 'effects', 'name', 'img'], StatusDefinition: ['*'] }, () => `<header class="entity-sheet-header">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-sheet-title"><input type="text" aria-label="角色名称" maxlength="80" value="${escapeEntityHtml(actor.name)}" data-actor-name ${actorSheet.context.editable ? '' : 'disabled'}>${actorSheet.renderBadges(sheetDescription)}<div class="entity-formbar">${sheetCapabilities.hasVariants ? `<label class="entity-form-selector"><span>当前形态</span><select data-form-select>${(sheetDescription.variants || []).map(item => `<option value="${escapeEntityHtml(item.id)}" ${id(item.id) === id(sheetDescription.currentVariantId) ? 'selected' : ''}>${escapeEntityHtml(item.label)}</option>`).join('')}</select></label>${sheetCapabilities.canCycleVariants ? '<button type="button" class="small-button" title="切换到下一个形态" data-sheet-action="cycle-form">切换</button>' : ''}${!instanceMode && sheetCapabilities.canImportXlsx && actorSheet.context.editable ? `<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="add-form">${renderUiIcon('plus')}形态</button>` : ''}` : ''}${!instanceMode && actorSheet.context.editable ? '<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="avatar">更换头像</button>' : ''}</div><div class="status-title-band">${renderStatusStrip(titleSnapshot.statuses, { limit: 8, emptyText: '' })}</div></div><button type="button" class="small-button entity-sheet-close" title="关闭角色卡" aria-label="关闭角色卡" data-sheet-action="close">${renderUiIcon('x')}</button></header>`)}
+          ${renderLayoutPart('header', { Actor: ['name', 'type', 'img', 'prototypeToken', 'system', 'effects', 'publicProfile', 'audienceRestricted'], Token: ['actorLink', 'actorDelta', 'effects', 'name', 'img'], StatusDefinition: ['*'] }, () => `<header class="entity-sheet-header">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-sheet-title"><input type="text" aria-label="角色名称" maxlength="80" title="${escapeEntityHtml(token?.name || actor.name)}" value="${escapeEntityHtml(actorSheet.context.editable ? actor.name : token?.name || actor.name)}" data-actor-name ${actorSheet.context.editable ? '' : 'disabled'}>${actorSheet.renderBadges(sheetDescription)}<div class="entity-formbar">${sheetCapabilities.hasVariants ? `<label class="entity-form-selector"><span>当前形态</span><select data-form-select>${(sheetDescription.variants || []).map(item => `<option value="${escapeEntityHtml(item.id)}" ${id(item.id) === id(sheetDescription.currentVariantId) ? 'selected' : ''}>${escapeEntityHtml(item.label)}</option>`).join('')}</select></label>${sheetCapabilities.canCycleVariants ? '<button type="button" class="small-button" title="切换到下一个形态" data-sheet-action="cycle-form">切换</button>' : ''}${!instanceMode && sheetCapabilities.canImportXlsx && actorSheet.context.editable ? `<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="add-form">${renderUiIcon('plus')}形态</button>` : ''}` : ''}${!instanceMode && actorSheet.context.editable ? '<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="avatar">更换头像</button>' : ''}</div><div class="status-title-band">${renderStatusStrip(titleSnapshot.statuses, { limit: 8, emptyText: '' })}</div></div><button type="button" class="small-button entity-sheet-close" title="关闭角色卡" aria-label="关闭角色卡" data-sheet-action="close">${renderUiIcon('x')}</button></header>`)}
           ${renderLayoutPart('classification', { Actor: ['type', 'partyId', 'audienceRestricted'], Token: ['actorLink'] }, () => classificationControls)}${renderLayoutPart('tabs', { Actor: ['type', 'system', 'audienceRestricted'], Token: ['actorLink'] }, () => `<nav class="entity-sheet-tabs" aria-label="角色卡页面">${tabs.map(([tabId, label]) => `<button type="button" class="entity-sheet-tab ${id(tab) === id(tabId) ? 'active' : ''}" aria-current="${id(tab) === id(tabId) ? 'page' : 'false'}" data-sheet-tab="${escapeEntityHtml(tabId)}">${escapeEntityHtml(label)}</button>`).join('')}</nav>`)}
           ${renderLayoutPart('body', { Actor: tab === 'public-profile' ? ['publicProfile', 'audienceRestricted'] : ['system', 'effects', 'name', 'img', 'type', 'prototypeToken', 'audienceRestricted'], Token: tab === 'token' ? ['*'] : tab === 'public-profile' ? [] : ['actorDelta', 'effects', 'actorLink'], StatusDefinition: ['*'] }, () => `<main class="entity-sheet-body">${actorSheetBody(context, tab, actorSheet)}${deleteTemplateDanger}</main>`)}
         </div></div>`;
@@ -869,7 +865,11 @@ export function createEntityUiTool(options = {}) {
         if (!button) return;
         const action = button.dataset.entityAction;
         const actorId = button.dataset.id;
-        if (action === 'import') api.entities.requestImport({ actorId: null, actorType: 'pc' });
+        if (action === 'markers') {
+          api.emit?.('ui:marker-templates');
+          api.setActivePanel('markers');
+        }
+        else if (action === 'import') api.entities.requestImport({ actorId: null, actorType: 'pc' });
         else if (action === 'new') {
           if (!requireStructure()) return;
           const actor = createActorFromImport({}, { ruleset: api.ruleset });
@@ -894,7 +894,6 @@ export function createEntityUiTool(options = {}) {
       }
 
       panel.addEventListener('click', handlePanelClick);
-      importButton.addEventListener('click', () => api.entities.requestImport({ actorId: null, actorType: 'pc' }));
 
       function activateEventSheet(event) {
         const record = recordForNode(event.target);

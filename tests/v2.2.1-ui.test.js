@@ -5,7 +5,7 @@ import { createTokenViewModel } from '../src/render/token-view-model.js';
 import { infiniteHorrorRuleset } from '../src/rulesets/infinite-horror/index.js';
 import { classifyNewImportedActor } from '../src/entities/sheet-renderer.js';
 
-const [runtimeSource, shellSource, markerSource, liveEntitySource, sheetRendererSource, rendererSource, tokenControllerSource] = await Promise.all([
+const [runtimeSource, shellSource, markerSource, liveEntitySource, sheetRendererSource, rendererSource, tokenControllerSource, workbench, chatSource] = await Promise.all([
   readFile(new URL('../src/engine/runtime.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/ui/app-shell-v2.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/marker/system.js', import.meta.url), 'utf8'),
@@ -13,6 +13,8 @@ const [runtimeSource, shellSource, markerSource, liveEntitySource, sheetRenderer
   readFile(new URL('../src/entities/sheet-renderer.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/render/token-layer.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/entities/token-controller.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/ui/workbench.css', import.meta.url), 'utf8'),
+  readFile(new URL('../src/chat/controller.js', import.meta.url), 'utf8'),
 ]);
 const entitySource = `${liveEntitySource}\n${sheetRendererSource}`;
 
@@ -20,7 +22,11 @@ test('v2.2.1 removes the Layers surface, keeps grid rendering on, and reserves f
   assert.doesNotMatch(runtimeSource, /data-panel="layers"/);
   assert.doesNotMatch(shellSource, /activatePanel\('layers'\)|renderLayers|显示动态网格/);
   assert.doesNotMatch(runtimeSource, /preferences\?\.gridVisible === false/);
-  assert.match(shellSource, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(shellSource, /tabbar\.append\(current, library\)/);
+  assert.match(chatSource, /tabbar\.prepend\(chatTab\)/);
+  assert.match(markerSource, /tabbar\.append\(tab\)/);
+  assert.match(workbench, /\.sidebar \.tabbar\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(workbench, /\.tabbar:has\(> button\[hidden\]\)\s*\{[^}]*grid-template-columns:\s*none;[^}]*grid-auto-flow:\s*column;[^}]*grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
   assert.doesNotMatch(entitySource, /\[data-panel="markers"\]\s*\{\s*display:\s*none/);
 });
 

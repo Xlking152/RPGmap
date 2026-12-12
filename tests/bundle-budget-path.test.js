@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -50,4 +51,27 @@ test('explicit build paths do not bypass a budget failure', async () => {
 
 test('an empty build directory option fails instead of measuring a different directory', async () => {
   await assert.rejects(execute(process.execPath, [script, '.', '--dist', '--strict-budget']), /requires a build directory/);
+});
+
+test('room weights count shared imports once while whole-app gates also include lazy tools and workers', async () => {
+  await fixture(async root => {
+    const directory = path.join(root, 'app');
+    const manifest = {
+      worker: { file: 'worker.js', isEntry: true },
+      'index.html': { file: 'boot.js', isEntry: true, imports: ['shared'] },
+      shared: { file: 'shared.js' },
+      'src/runtime/hosted-map-runtime.js': { file: 'room.js', imports: ['shared'], css: ['table.css'] },
+      'lazy-tools': { file: 'tools.js', imports: ['shared','src/runtime/hosted-map-runtime.js'], css: ['tools.css'] },
+    };
+    const size = (...names) => names.reduce((sum, name) => sum + gzipSync(name).length, 0);
+    for (const { file, css = [] } of Object.values(manifest)) {
+      for (const name of [file, ...css]) await writeFile(path.join(directory, name), name);
+    }
+    await writeFile(path.join(directory,'.vite/manifest.json'), JSON.stringify(manifest));
+    const r = JSON.parse((await execute(process.execPath, [script, root, '--dist', 'app'])).stdout);
+    assert.equal(r.measured.initialJsGzip, size('boot.js', 'shared.js'));
+    assert.deepEqual(r.staticRoom2d, { jsGzip: size('boot.js','shared.js','room.js'), cssGzip: size('table.css') });
+    assert.equal(r.measured.totalJsGzip, r.staticRoom2d.jsGzip + size('tools.js','worker.js','export const ready = true;'));
+    assert.equal(r.measured.totalCssGzip, size('table.css','tools.css'));
+  });
 });

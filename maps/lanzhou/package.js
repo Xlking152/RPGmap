@@ -35,7 +35,7 @@ function polygonCenter(points) {
   return [round(sum[0] / points.length), round(sum[1] / points.length)];
 }
 
-function cubicPoint([p0, p1, p2, p3], t) {
+export function cubicPoint([p0, p1, p2, p3], t) {
   const inverse = 1 - t;
   const x = inverse ** 3 * p0[0]
     + 3 * inverse ** 2 * t * p1[0]
@@ -552,13 +552,13 @@ function featureGroupOpen(feature, className) {
   return `<g id="feature-${feature.id}" data-feature-id="${feature.id}" data-category="${canonicalCategory(feature)}" data-subtype="${feature.category}" data-mode="${feature.mode}" data-map-importance="${importance}"${obstacle} class="destructible ${className}">`;
 }
 
-function renderWall(feature) {
+function renderWall(feature, artAssets) {
   const points = pointsAttribute(feature.geometry.points);
   const closedPoints = `${points} ${feature.geometry.points[0][0]},${feature.geometry.points[0][1]}`;
   return `${featureGroupOpen(feature, 'wall-feature')}
     <polygon points="${points}" class="wall-shadow" transform="translate(7 9)"/>
     <polygon points="${points}" class="rammed-wall"/>
-    <polygon points="${points}" class="wall-stone-patina"/>
+    <polygon points="${points}" class="wall-stone-patina"/>${artAssets.cityArt?.wall(feature) ?? ''}
     <polyline points="${closedPoints}" class="wall-crown"/>
     <polyline points="${closedPoints}" class="wall-cap-joints"/>
   </g>`;
@@ -574,11 +574,11 @@ function renderYamenWall(feature) {
   </g>`;
 }
 
-function renderPassWall(feature) {
+function renderPassWall(feature, artAssets) {
   const points = pointsAttribute(feature.geometry.points);
   return `${featureGroupOpen(feature, 'pass-wall-feature')}
     <polygon points="${points}" class="pass-wall-shadow" transform="translate(8 10)"/>
-    <polygon points="${points}" class="pass-wall"/>
+    <polygon points="${points}" class="pass-wall"/>${artAssets.cityArt?.wall(feature) ?? ''}
     <polyline points="${points}" class="pass-stone-seam"/>
   </g>`;
 }
@@ -615,7 +615,7 @@ function renderGate(feature, pass = false, artAssets = {}) {
   const wallClass = pass ? 'pass-gate-base' : 'gate-base';
   return `${featureGroupOpen(feature, pass ? 'pass-gate-feature' : 'gate-feature')}
     <g transform="rotate(${angle} ${cx} ${cy}) translate(${cx} ${cy})">
-      <rect x="${-width / 2 + 7}" y="${-height / 2 + 9}" width="${width}" height="${height}" rx="7" class="building-shadow"/>
+      ${artAssets.cityArt?.gate(feature) ?? ''}${artAssets.streetArt?.gate(feature) ?? ''}<rect x="${-width / 2 + 7}" y="${-height / 2 + 9}" width="${width}" height="${height}" rx="7" class="building-shadow"/>
       <rect x="${-width / 2}" y="${-height / 2}" width="${width}" height="${height}" rx="7" class="${wallClass}"/>
       <rect x="${-width * 0.12}" y="${-height / 2 - 2}" width="${width * 0.24}" height="${height + 4}" rx="9" class="gate-opening"/>
       <rect x="${-roofWidth / 2}" y="${-roofHeight / 2}" width="${roofWidth}" height="${roofHeight}" rx="4" class="gate-roof"/>
@@ -652,7 +652,7 @@ function renderBridge(feature, artAssets = {}) {
   }).join('');
 
   return `${featureGroupOpen(feature, 'bridge-feature')}
-    <g class="bridge-vector${artAssets.yellowRiverPontoonUrl ? ' bridge-vector-underlay' : ''}">
+    ${artAssets.streetArt?.wake ?? ''}<g class="bridge-vector${artAssets.yellowRiverPontoonUrl ? ' bridge-vector-underlay' : ''}">
       <path d="M3462 832 C3487 986 3512 1160 3549 1338" class="bridge-rope-shadow"/>
       ${pontoons}
       <path d="M3462 832 C3487 986 3512 1160 3549 1338" class="bridge-deck"/>
@@ -660,16 +660,17 @@ function renderBridge(feature, artAssets = {}) {
       <path d="M3431 831 C3453 997 3478 1174 3518 1341 M3492 826 C3517 986 3542 1154 3580 1332" class="bridge-rail"/>
     </g>
     <g transform="rotate(-10 3508 1086)">
-      ${landmarkImage(artAssets.yellowRiverPontoonUrl, 3442, 818, 132, 536, 'generated-yellow-river-pontoon')}
+      ${landmarkImage(artAssets.yellowRiverPontoonUrl, 3442, 818, 132, 536, 'generated-yellow-river-pontoon')}${artAssets.cityArt?.deck ?? ''}
     </g>
   </g>`;
 }
 
-function renderField(feature) {
+function renderField(feature, artAssets) {
   const points = pointsAttribute(feature.geometry.points);
+  const surface = `<polygon points="${points}" class="field"/>
+    <polygon points="${points}" class="field-overlay"/>`;
   return `${featureGroupOpen(feature, 'terrain-feature field-feature')}
-    <polygon points="${points}" class="field"/>
-    <polygon points="${points}" class="field-overlay"/>
+    ${artAssets.cityArt?.field(feature, surface) ?? surface}
   </g>`;
 }
 
@@ -771,7 +772,7 @@ function renderTempleCompound(feature, artAssets = {}) {
         <line x1="${openingHalfWidth}" y1="82" x2="${gateHalfWidth}" y2="82" class="roof-ridge"/>
         <rect x="${-openingHalfWidth}" y="72" width="${openingHalfWidth * 2}" height="22" class="gate-opening"/>
       </g>
-      ${landmarkImage(artAssets.chenghuangTempleUrl, -halfWidth - 4, -halfHeight - 4, width + 8, height + 8, 'generated-chenghuang-temple')}
+      ${landmarkImage(artAssets.chenghuangTempleUrl, -halfWidth - 4, -halfHeight - 4, width + 8, height + 8, 'generated-chenghuang-temple')}${artAssets.cityArt?.yard(feature) ?? ''}
     </g>
   </g>`;
 }
@@ -860,16 +861,16 @@ function renderBuilding(feature, artAssets = {}) {
       <rect x="${platformX}" y="${platformY}" width="${platformWidth}" height="${platformHeight}" rx="1" class="building-platform"/>
       <g class="building-vector${hasGeneratedArt ? ' building-vector-underlay' : ''}">${body}</g>
       ${generatedLandmarkArt}
-      ${generatedBuildingArt}
+      ${generatedBuildingArt}${artAssets.streetArt?.shop(feature) ?? ''}${artAssets.cityArt?.yard(feature) ?? ''}
     </g>
   </g>`;
 }
 
 function renderFeature(feature, artAssets = {}) {
-  if (feature.renderType === 'field') return renderField(feature);
-  if (feature.renderType === 'wall') return renderWall(feature);
+  if (feature.renderType === 'field') return renderField(feature, artAssets);
+  if (feature.renderType === 'wall') return renderWall(feature, artAssets);
   if (feature.renderType === 'yamen-wall') return renderYamenWall(feature);
-  if (feature.renderType === 'pass-wall') return renderPassWall(feature);
+  if (feature.renderType === 'pass-wall') return renderPassWall(feature, artAssets);
   if (feature.renderType === 'wall-tower') return renderWallTower(feature, artAssets);
   if (feature.renderType === 'gate') return renderGate(feature, false, artAssets);
   if (feature.renderType === 'pass-gate') return renderGate(feature, true, artAssets);
@@ -996,7 +997,7 @@ function createDestructibleLayer(artAssets = {}) {
   </g>`;
 }
 
-function createLabelsLayer() {
+function createLabelsLayer(northGate = '北门〔推定〕') {
   return `<g id="layer-labels" data-layer="labels">
     <g class="map-title" transform="translate(360 420)" data-map-label="true" data-label-priority="100" data-min-zoom-tier="overview" data-max-zoom-tier="overview" data-label-candidates="0,0">
       <text x="0" y="0">北宋兰州城</text>
@@ -1015,7 +1016,7 @@ function createLabelsLayer() {
     <text x="3450" y="2120" class="place-label" data-map-label="true" data-label-priority="72" data-min-zoom-tier="mid" data-label-anchor="market-office">市易务</text>
     <text x="3080" y="2184" text-anchor="middle" class="temple-label" data-label-for="chenghuang-temple-compound" data-map-label="true" data-label-priority="92" data-min-zoom-tier="mid" data-label-anchor="chenghuang-temple-compound">州城隍神祠〔位置推定〕</text>
     <text x="3610" y="2860" class="place-label muted" data-map-label="true" data-label-priority="30" data-min-zoom-tier="detail">民居与小院</text>
-    <text x="3310" y="1468" class="gate-label" data-map-label="true" data-label-priority="78" data-min-zoom-tier="mid" data-label-anchor="gate-north">北门〔推定〕</text>
+    <text x="3310" y="1468" class="gate-label" data-map-label="true" data-label-priority="78" data-min-zoom-tier="mid" data-label-anchor="gate-north">${northGate}</text>
     <text x="3985" y="2110" class="gate-label" transform="rotate(80 3985 2110)" data-map-label="true" data-label-priority="78" data-min-zoom-tier="mid" data-label-anchor="gate-east">东门〔推定〕</text>
     <text x="3020" y="3060" class="gate-label" data-map-label="true" data-label-priority="78" data-min-zoom-tier="mid" data-label-anchor="gate-south">南门〔推定〕</text>
     <text x="1960" y="2390" class="gate-label" transform="rotate(-84 1960 2390)" data-map-label="true" data-label-priority="78" data-min-zoom-tier="mid" data-label-anchor="gate-west">西门〔推定〕</text>
@@ -1222,7 +1223,7 @@ export function createLanzhouSvg(artAssets = {}) {
       svg[data-zoom-tier="detail"] .small-label,
       svg[data-zoom-tier="detail"] .gate-label,
       svg[data-zoom-tier="detail"] .temple-label { font-size: 15px; stroke-width: 3px; }
-    </style>
+    </style>${artAssets.streetArt?.definitions ?? ''}${artAssets.cityArt?.definitions ?? ''}
   </defs>
 
   <g id="layer-base" data-layer="base">
@@ -1260,7 +1261,7 @@ export function createLanzhouSvg(artAssets = {}) {
   ${createParcelsLayer(artAssets)}
   <path d="M2025 1575 L3835 1495 L4070 2870 L2140 3060 Z" fill="url(#${artAssets.loessTerrainUrl ? 'generated-loess-terrain' : 'courtyard-gravel'})" opacity=".24" pointer-events="none" class="ground-material-detail generated-terrain-texture"/>
   <g id="layer-roads" data-layer="roads">
-    ${createRoadsLayer()}
+    ${artAssets.cityArt?.districts ?? ''}${artAssets.streetArt?.roads ?? createRoadsLayer()}${artAssets.cityArt?.junctions ?? ''}
   </g>
 
   <g id="layer-vegetation" data-layer="vegetation">
@@ -1283,7 +1284,7 @@ export function createLanzhouSvg(artAssets = {}) {
       <path d="M260 1050 C620 960 980 1140 1360 1060 M1600 1160 C2060 1070 2370 1180 2710 1070 M3770 1110 C4200 1000 4500 1110 4870 1015 M5060 1040 C5360 980 5620 1040 5880 960" class="water-current"/>
       <path d="M1120 1115 C1370 1060 1600 1110 1780 1190 C1550 1260 1290 1250 1050 1190 Z" class="sandbar"/>
       <path d="M4140 910 C4370 830 4590 845 4780 910 C4580 980 4360 990 4170 955 Z" class="sandbar"/>
-      <path d="M2500 1035 C2670 990 2820 1025 2950 1090 C2760 1140 2600 1130 2460 1080 Z" class="sandbar" opacity=".72"/>
+      <path d="M2500 1035 C2670 990 2820 1025 2950 1090 C2760 1140 2600 1130 2460 1080 Z" class="sandbar" opacity=".72"/>${artAssets.cityArt?.waterfront ?? ''}${artAssets.streetArt?.banks ?? ''}
     </g>
   </g>
 
@@ -1292,7 +1293,7 @@ export function createLanzhouSvg(artAssets = {}) {
   <g id="layer-damage" data-layer="damage"></g>
   <g id="layer-flood" data-layer="flood"></g>
 
-  ${createLabelsLayer()}
+  ${createLabelsLayer(artAssets.streetArt ? '北门' : undefined)}
 </svg>`;
 }
 

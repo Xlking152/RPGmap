@@ -1,5 +1,5 @@
 import './desktop-setup.css';
-import { createElement, Boxes, BookOpen, Check, Copy, Download, ExternalLink, FolderOpen, Globe, History, Map as MapIcon, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Trash2, Upload, X } from 'lucide';
+import { createElement, Layers, BookOpen, Check, Copy, Download, ExternalLink, FolderOpen, Globe, History, Map as MapIcon, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Trash2, Upload, X } from 'lucide';
 
 const displayName = item => item?.name || item?.title || item?.manifest?.name || item?.id || '未命名';
 const referenceLabel = item => item ? `${item.id}@${item.version}` : '未指定';
@@ -109,7 +109,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
     panels.set(id, node); content.append(node); return body;
   }
 
-  function empty(title, detail, symbol = () => Boxes) {
+  function empty(title, detail, symbol = () => Layers) {
     return element('div', { className: 'setup-empty' }, [icon(symbol), element('h3', { text: title }), ...(detail ? [element('p', { text: detail })] : [])]);
   }
 
@@ -214,7 +214,9 @@ export async function startDesktopSetup({ container = document.getElementById('a
   const stateBadge = (text, state = 'idle') => element('span', { className: 'setup-state', dataset: { state }, text });
 
   function renderWorlds() {
-    const worlds = catalog.worlds || [];
+    const worlds = [...(catalog.worlds || [])].sort((a, b) =>
+      Number(worldId(b) === catalog.activeWorldId) - Number(worldId(a) === catalog.activeWorldId)
+      || (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
     if (!worlds.some(world => worldId(world) === selectedWorldId)) selectedWorldId = catalog.activeWorldId || (worlds[0] && worldId(worlds[0]));
     const body = page('worlds', '我的世界', worlds.length, [button('导入存档', () => importFile('world'), { symbol: () => Upload }), button('新建世界', createWorldDialog, { primary: true, symbol: () => Plus, local: true })]);
     const list = element('div', { className: 'setup-world-list' }), detail = element('aside', { className: 'setup-detail', 'aria-label': '世界详情' }), rows = [];
@@ -232,19 +234,19 @@ export async function startDesktopSetup({ container = document.getElementById('a
         button('建立恢复点', () => request('worlds/backup', { method: 'POST', body: { worldId: worldId(world) } }), { symbol: () => History }),
         ...(backups.length ? [button('查看恢复点', () => { backupWorldId = worldId(world); render(); switchView('backups'); }, { local: true, symbol: () => History })] : []),
         ...(world.missingDependencies?.length ? [element('p', { className: 'setup-warning', text: `缺少内容：${world.missingDependencies.map(referenceLabel).join('、')}` })] : []),
-        element('details', { className: 'setup-technical' }, [element('summary', { text: '技术信息' }), facts([['World ID', worldId(world)], ['规则引用', referenceLabel(world.ruleset)]])]),
+        element('details', { className: 'setup-technical' }, [element('summary', { text: '技术信息' }), facts([['世界编号', worldId(world)], ['规则引用', referenceLabel(world.ruleset)]])]),
       );
       if (catalog.activeWorldId === worldId(world)) appendConnection(detail, true);
     }
     for (const world of worlds) {
       const state = worldState(world), imageUrl = previewFor(world);
+      const ruleLabel = (catalog.rulesets || []).find(item => item.id === world.ruleset?.id && item.version === world.ruleset?.version);
       const selectButton = element('button', { type: 'button', className: 'setup-world-select', 'aria-label': `查看 ${displayName(world)}`, onclick: () => select(world) }, [
         imageUrl ? element('img', { className: 'setup-world-thumb', src: imageUrl, alt: '', loading: 'lazy' }) : element('span', { className: 'setup-world-thumb is-placeholder' }, [icon(() => Globe)]),
-        element('div', { className: 'setup-row-copy' }, [element('h3', { text: displayName(world) }), element('p', { text: `${referenceLabel(world.ruleset)} · ${world.sceneCount ?? world.scenes?.length ?? 0} 个场景` }), element('small', { text: `更新于 ${formatDate(world.updatedAt)}` })]),
+        element('div', { className: 'setup-row-copy' }, [element('h3', { text: displayName(world) }), element('p', { text: `${ruleLabel ? displayName(ruleLabel) : referenceLabel(world.ruleset)} · ${world.sceneCount ?? world.scenes?.length ?? 0} 个场景` }), element('small', { text: `更新于 ${formatDate(world.updatedAt)}` })]),
       ]);
       const node = element('article', { className: 'setup-world-row' }, [selectButton, stateBadge(...state), button(state[1] === 'active' ? '进入游戏' : '启动', () => launch(worldId(world)), { primary: state[1] === 'active', disabled: state[1] === 'warning', symbol: () => Play })]);
-      const rule = (catalog.rulesets || []).find(item => item.id === world.ruleset?.id && item.version === world.ruleset?.version);
-      rows.push({ world, node, id: worldId(world), select: selectButton, text: `${displayName(world)} ${rule ? displayName(rule) : ''} ${referenceLabel(world.ruleset)}`.toLocaleLowerCase() }); list.append(node);
+      rows.push({ world, node, id: worldId(world), select: selectButton, text: `${displayName(world)} ${ruleLabel ? displayName(ruleLabel) : ''} ${referenceLabel(world.ruleset)}`.toLocaleLowerCase() }); list.append(node);
     }
     const query = search('搜索世界名称或规则', value => {
       for (const row of rows) row.node.hidden = !row.text.includes(value);
@@ -264,13 +266,16 @@ export async function startDesktopSetup({ container = document.getElementById('a
     const body = page('maps', '地图库', maps.length, [button('导入地图', () => importFile('map'), { primary: true, symbol: () => Upload })]);
     const grid = element('div', { className: 'setup-map-grid' }), rows = [];
     for (const item of maps) {
+      const worlds = (catalog.worlds || []).filter(world =>
+        [world.mapPackage, ...(world.scenes || []).map(scene => scene.mapPackage)].some(ref => ref?.id === item.id && ref.version === item.version));
       const media = item.previewUrl ? element('img', { className: 'setup-map-preview', src: item.previewUrl, alt: displayName(item), loading: 'lazy' }) : element('div', { className: 'setup-map-placeholder' }, [icon(() => MapIcon), element('span', { text: '暂无预览' })]);
       const row = element('article', { className: 'setup-map-card' }, [media, element('div', { className: 'setup-map-copy' }, [
         element('h3', { text: displayName(item) }), element('div', { className: 'setup-map-meta' }, [element('span', { text: item.version }), stateBadge('已安装', 'active')]),
+        ...(worlds.length ? [element('small', { text: '使用中：' + worlds.map(displayName).join('、') })] : []),
         element('div', { className: 'setup-map-footer' }, [element('code', { text: item.id }), button('卸载', async () => {
           if (!confirm(`卸载地图“${displayName(item)} ${item.version}”？引用中的内容不能卸载。`)) return { canceled: true };
           return request(`maps?id=${encodeURIComponent(item.id)}&version=${encodeURIComponent(item.version)}`, { method: 'DELETE' });
-        }, { danger: true, symbol: () => Trash2 })]),
+        }, { danger: true, disabled: worlds.length > 0, symbol: () => Trash2 })]),
       ])]);
       rows.push({ node: row, text: `${displayName(item)} ${referenceLabel(item)}`.toLocaleLowerCase() }); grid.append(row);
     }
@@ -292,9 +297,9 @@ export async function startDesktopSetup({ container = document.getElementById('a
         element('div', { className: 'setup-row-copy' }, [element('h3', { text: displayName(item) }), element('p', { text: referenceLabel(item) }), ...(worlds.length ? [element('small', { text: worlds.map(displayName).join('、') })] : [])]),
         element('span', { className: 'setup-package-usage', text: `${worlds.length} 个世界使用` }), stateBadge(item.builtIn ? '随程序预置' : '本地安装', item.builtIn ? 'active' : 'idle'),
         ...(item.builtIn ? [] : [button('卸载', async () => {
-          if (!confirm(`卸载规则“${displayName(item)} ${item.version}”？被 World 或恢复点引用的规则不能卸载。`)) return { canceled: true };
+          if (!confirm(`卸载规则“${displayName(item)} ${item.version}”？被世界或恢复点引用的规则不能卸载。`)) return { canceled: true };
           return request(`rulesets?id=${encodeURIComponent(item.id)}&version=${encodeURIComponent(item.version)}`, { method: 'DELETE' });
-        }, { danger: true, symbol: () => Trash2 })]),
+        }, { danger: true, disabled: worlds.length > 0, symbol: () => Trash2 })]),
       ]);
       rows.push({ node: row, text: `${displayName(item)} ${referenceLabel(item)}`.toLocaleLowerCase() }); list.append(row);
     }
@@ -319,7 +324,9 @@ export async function startDesktopSetup({ container = document.getElementById('a
     const detail = element('aside', { className: 'setup-detail', 'aria-label': '恢复点详情' }), list = element('div', { className: 'setup-backup-list' }), rows = [];
     const reasons = { manual: '手动恢复点', import: '导入前备份', restore: '恢复前备份', auto: '自动恢复点' };
     const title = item => item.name || reasons[item.reason] || item.reason || '世界恢复点';
+    let selected;
     function select(item) {
+      selected = item;
       const id = item.id || item.backupId;
       rows.forEach(row => row.node.setAttribute('aria-pressed', String(row.id === id)));
       detail.replaceChildren(element('h2', { text: title(item) }), facts([['世界', displayName(selectedWorld)], ['创建于', formatDate(item.createdAt)], ['恢复点 ID', id]]),
@@ -331,9 +338,19 @@ export async function startDesktopSetup({ container = document.getElementById('a
     }
     backups.forEach(item => {
       const node = element('button', { type: 'button', className: 'setup-backup-row', onclick: () => select(item) }, [icon(() => History), element('span', { text: title(item) }), element('time', { text: formatDate(item.createdAt) })]);
-      rows.push({ node, id: item.id || item.backupId }); list.append(node);
+      rows.push({ node, id: item.id || item.backupId, item, text: `${title(item)} ${formatDate(item.createdAt)} ${item.createdAt || ''}`.toLocaleLowerCase() }); list.append(node);
     });
-    body.append(element('div', { className: 'setup-master-detail' }, [list, detail])); select(backups[0]);
+    const none = empty('没有匹配的恢复点');
+    none.hidden = true;
+    const filter = search('搜索恢复点名称或日期', value => {
+      for (const row of rows) row.node.hidden = !row.text.includes(value);
+      const first = rows.find(row => !row.node.hidden);
+      none.hidden = Boolean(first);
+      detail.hidden = !first;
+      if (first && !rows.some(row => !row.node.hidden && row.item === selected)) select(first.item);
+    });
+    body.append(element('div', { className: 'setup-master-detail' }, [element('div', { className: 'setup-list-column' }, [filter, list, none]), detail]));
+    select(backups[0]);
   }
 
   function appendConnection(parent, compact = false) {
@@ -350,6 +367,11 @@ export async function startDesktopSetup({ container = document.getElementById('a
     }
     if (connection.joinCode) section.append(element('div', { className: 'setup-copy-row' }, [element('span', { text: `加入码：${connection.joinCode}` }), button('', () => copy(connection.joinCode), { symbol: () => Copy, title: '复制加入码' })]));
     parent.append(section);
+  }
+
+  function versionLabel() {
+    return [catalog.appVersion, catalog.version, catalog.connection?.version, document.querySelector?.('meta[name="application-version"]')?.content]
+      .find(value => value && value !== 'unknown') || '未知';
   }
 
   function renderSettings() {
@@ -374,7 +396,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
       button('导入旧版存档', () => importFile('world'), { symbol: () => Upload }),
       ...(desktop ? [button('打开用户数据目录', () => desktop.openDataDirectory(), { symbol: () => FolderOpen }), button('导入旧版数据目录', () => desktop.importLegacyDirectory(), { symbol: () => Upload })] : []),
     ])]);
-    group('程序', [facts([['版本', catalog.appVersion || catalog.version || connection.version || document.querySelector?.('meta[name="application-version"]')?.content || '未知']]), ...(desktop ? [element('div', { className: 'setup-actions' }, [
+    group('程序', [facts([['版本', versionLabel()]]), ...(desktop ? [element('div', { className: 'setup-actions' }, [
       button('在浏览器打开游戏', () => desktop.openGameInBrowser(), { disabled: !catalog.activeWorldId, symbol: () => ExternalLink }),
       button('运行新版安装器', () => desktop.installUpdate(), { symbol: () => Download }), button('保存并退出', () => desktop.exit(), { symbol: () => Check }),
     ])] : [])]);
@@ -383,7 +405,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
   function render() {
     content.replaceChildren(); panels.clear();
     renderWorlds(); renderMaps(); renderRules(); renderBackups(); renderSettings();
-    version.textContent = `v${catalog.appVersion || catalog.version || catalog.connection?.version || document.querySelector?.('meta[name="application-version"]')?.content || '未知'}`.replace(/^vv/, 'v');
+    version.textContent = `v${versionLabel()}`.replace(/^vv/, 'v');
     const activeWorld = (catalog.worlds || []).find(world => worldId(world) === catalog.activeWorldId);
     activeLabel.textContent = activeWorld ? displayName(activeWorld) : '世界管理'; switchView(activeView);
   }
@@ -395,7 +417,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
   }
   container.className = 'rpgmap-setup';
   container.replaceChildren(
-    element('header', { className: 'setup-header' }, [element('div', { className: 'setup-brand' }, [icon(() => Boxes), element('strong', { text: 'RPGmap' })]), activeLabel, element('span', { className: 'setup-host-label', text: desktop ? '桌面管理' : '主持人管理' })]),
+    element('header', { className: 'setup-header' }, [element('div', { className: 'setup-brand' }, [icon(() => Layers), element('strong', { text: 'RPGmap' })]), activeLabel, element('span', { className: 'setup-host-label', text: desktop ? '桌面管理' : '主持人管理' })]),
     element('div', { className: 'setup-workspace setup-page' }, [element('aside', { className: 'setup-sidebar' }, [nav]), content]),
     element('footer', { className: 'setup-footer' }, [status, version]),
   );

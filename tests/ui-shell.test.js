@@ -37,7 +37,9 @@ test('application entry boots the Character-free World/Scene Token runtime', () 
 });
 
 test('application chrome uses one shared neutral and river palette', () => {
-  assert.match(designTokens, /--ui-accent: #087e8b;/);
+  assert.match(designTokens, /--ui-accent: #087e85;/);
+  assert.match(designTokens, /--ui-ink: #222c33;/);
+  assert.match(designTokens, /--ui-radius: 6px;/);
   assert.match(designTokens, /--ui-danger: #b94143;/);
   assert.match(workbenchStyles, /--accent: var\(--ui-accent\);/);
   assert.match(workbenchStyles, /--accent-2: var\(--ui-accent\);/);

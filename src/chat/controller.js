@@ -1,49 +1,37 @@
+import { escapeHtml } from '../ui/html.js';
 import { ChatStore } from './store.js';
 import { activateSidebarPanel } from '../ui/sidebar-navigation.js';
 import { describeHealth, healthOperationPresentation, healthTypeLabel } from '../health/model.js';
 
 const STYLE_ID = 'rpgmap-chat-system-style';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
-}
 
 function installStyles(documentNode) {
   if (documentNode.getElementById(STYLE_ID)) return;
   const style = documentNode.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    .rpgmap-chat-panel { height:100%; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:#f8faf7; }
-    .chat-panel-head { display:flex; align-items:center; gap:8px; padding:9px 10px; border-bottom:1px solid rgba(55,75,75,.16); }
+    .rpgmap-chat-panel { height:100%; display:grid; grid-template-rows:auto minmax(64px,1fr) auto; }
+    .chat-panel-head,.chat-entry-head { display:flex; align-items:center; gap:7px; }
+    .chat-panel-head { border-bottom:1px solid; }
     .chat-panel-head strong { flex:1; }
-    .chat-panel-head button { border:0; background:transparent; color:#7a8587; cursor:pointer; font:inherit; }
-    .chat-log { overflow:auto; padding:9px; display:grid; align-content:start; gap:8px; }
-    .chat-empty { padding:26px 8px; text-align:center; color:#7c8789; font-size:12px; line-height:1.65; }
-    .chat-entry { border:1px solid rgba(70,90,90,.15); border-radius:9px; padding:8px 9px; background:#fff; display:grid; gap:5px; }
-    .chat-entry.system { background:#f3f6f3; }
-    .chat-entry.combat { border-left:4px solid #c86b24; }
-    .chat-entry.damage { border-left:4px solid #a94442; }
-    .chat-entry.healing { border-left:4px solid #4b9f69; }
-    .chat-entry.roll { border-left:4px solid #6e5ba8; }
-    .chat-entry-head { display:flex; align-items:center; gap:7px; color:#748082; font-size:10px; }
-    .chat-entry-head strong { color:#536164; font-size:11px; }
-    .chat-entry-text { white-space:pre-wrap; color:#39484b; font-size:12px; line-height:1.55; }
-    .chat-damage-target { padding:6px 7px; border-radius:7px; background:#f7f3f1; font-size:11px; line-height:1.45; }
-    .chat-damage-target strong { display:block; font-size:12px; color:#39484b; }
-    .chat-composer { border-top:1px solid rgba(55,75,75,.16); padding:8px; display:grid; gap:7px; background:#fff; }
-    .chat-composer-tabs { display:flex; gap:5px; }
-    .chat-composer-tabs button { flex:1; border:0; border-radius:7px; padding:7px; background:#edf1ee; color:#59676a; font-weight:800; cursor:pointer; }
-    .chat-composer-tabs button.active { background:#176d76; color:#fff; }
-    .chat-composer-form:empty { display:none; }
-    .chat-unread-badge { display:inline-grid; place-items:center; min-width:17px; height:17px; margin-left:4px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:#a94442; color:#fff; font-size:10px; line-height:1; }
-    .chat-unread-badge[hidden] { display:none; }
-    .chat-message-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; }
-    .chat-message-form input, .chat-damage-form input, .chat-damage-form select, .chat-healing-form input, .chat-healing-form select { min-width:0; padding:7px 8px; border:1px solid #cdd6d2; border-radius:7px; font:inherit; }
-    .chat-composer button.primary { border:1px solid #176d76; border-radius:7px; padding:7px 10px; background:#176d76; color:#fff; font-weight:800; cursor:pointer; }
+    .chat-panel-head button { border:0; background:transparent; cursor:pointer; }
+    .chat-log { overflow:auto; display:grid; align-content:start; overscroll-behavior:contain; }
+    .chat-empty { padding:18px 0; text-align:center; color:var(--ui-muted); font-size:13px; }
+    .chat-entry { display:grid; min-width:0; }
+    .chat-entry-text { white-space:pre-wrap; }
+    .chat-damage-target { line-height:1.5; overflow-wrap:anywhere; }
+    .chat-damage-target strong { display:block; }
+    .chat-composer { border-top:1px solid; display:grid; }
+    .chat-composer-tabs { display:flex; }
+    .chat-composer-tabs button { flex:1; border:0; cursor:pointer; }
+    .chat-composer-form:empty,.chat-unread-badge[hidden] { display:none; }
+    .chat-unread-badge { display:inline-grid; place-items:center; height:17px; margin-left:4px; padding:0 5px; border-radius:9px; background:var(--ui-danger); color:#fff; font-size:10px; }
+    .chat-composer form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+    .chat-composer :is(input,select) { min-width:0; padding:7px 8px; border:1px solid; font:inherit; }
+    .chat-composer button.primary { border:1px solid; padding:7px 12px; color:#fff; cursor:pointer; }
     .chat-composer button:disabled { opacity:.48; cursor:not-allowed; }
-    .chat-damage-form, .chat-healing-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:6px; }
-    .chat-damage-form .wide, .chat-healing-form .wide { grid-column:1/-1; }
-    .chat-selection-hint { grid-column:1/-1; color:#707d7f; font-size:10px; line-height:1.4; }
+    .chat-composer .wide,.chat-selection-hint { grid-column:1/-1; font-size:12px; }
   `;
   documentNode.head.append(style);
 }
@@ -79,10 +67,25 @@ function operationFormHtml(operation, selectedCount, ruleset) {
   const types = config.types || [];
   const options = types.map(option => `<option value="${escapeHtml(option.id)}" ${String(option.id) === String(config.defaultType) ? 'selected' : ''}>${escapeHtml(option.label || option.id)}</option>`).join('');
   const prefix = operation === 'damage' ? 'damage' : 'healing';
-  const hint = selectedCount
-    ? config.help
-    : '请先选择至少一个可控制的 Token。';
-  return `<form class="chat-${prefix}-form" data-chat-${prefix}-form><input type="number" min="0" step="1" placeholder="${escapeHtml(config.inputPlaceholder || '数值')}" data-${prefix}-amount><select data-${prefix}-type>${options}</select><button class="primary wide" type="submit" ${selectedCount ? '' : 'disabled'}>${escapeHtml(config.submitLabel || '应用到所选角色')}${selectedCount ? ` · ${selectedCount}` : ''}</button>${hint ? `<div class="chat-selection-hint">${escapeHtml(hint)}</div>` : ''}</form>`;
+  const label = prefix === 'damage' ? '伤害' : '恢复';
+  return `<form class="chat-${prefix}-form" data-chat-${prefix}-form><input type="number" required min="1" step="1" aria-label="${label}数值" placeholder="${escapeHtml(config.inputPlaceholder || '数值')}" data-${prefix}-amount><select aria-label="${label}类型" data-${prefix}-type>${options}</select><button class="primary wide" type="submit" ${selectedCount ? '' : 'disabled'} title="${escapeHtml(config.help || '')}"></button><div class="chat-selection-hint" role="status">请先选择至少一个可控制的 Token。</div></form>`;
+}
+
+export async function sendChatDraft(input, append) {
+  const draft = input.value;
+  if (input.form.hasAttribute('aria-busy') || !draft.trim()) return false;
+  const submit = input.form.querySelector('button');
+  input.form.setAttribute('aria-busy', 'true');
+  submit.disabled = true;
+  try {
+    const sent = append('chat', draft.trim());
+    if (await Promise.resolve(sent) === false) return false;
+    if (input.value === draft) input.value = '';
+    return true;
+  } finally {
+    input.form.removeAttribute('aria-busy');
+    submit.disabled = false;
+  }
 }
 
 function messageHtml(message) {
@@ -123,7 +126,7 @@ export function createChatController({ selection } = {}) {
       chatTab.type = 'button';
       chatTab.className = 'ui-sidebar-tab';
       chatTab.dataset.uiSidebar = 'chat';
-      chatTab.append(documentNode.createTextNode('聊天'));
+      chatTab.append(documentNode.createTextNode('记录'));
       const unreadBadge = documentNode.createElement('span');
       unreadBadge.className = 'chat-unread-badge';
       unreadBadge.hidden = true;
@@ -135,7 +138,7 @@ export function createChatController({ selection } = {}) {
       panel.dataset.panel = 'chat';
       panel.innerHTML = `<div class="rpgmap-chat-panel">
         <header class="chat-panel-head"><strong>跑团记录</strong><select data-chat-channel aria-label="筛选跑团记录"><option value="all">全部记录</option><option value="chat">玩家消息</option><option value="combat">战斗与检定</option><option value="system">系统记录</option></select><button type="button" data-chat-action="clear" title="清空共享聊天记录（仅 GM）">清空</button></header>
-        <div class="chat-log" data-chat-log></div>
+        <div class="chat-log" data-chat-log role="log" aria-label="跑团记录" tabindex="0"></div>
         <div class="chat-composer">
           <div class="chat-composer-tabs"><button type="button" data-chat-mode="message">消息</button><button type="button" data-chat-mode="damage">伤害</button><button type="button" data-chat-mode="healing">恢复</button></div>
           <div class="chat-composer-form" data-chat-composer-form></div>
@@ -197,18 +200,36 @@ export function createChatController({ selection } = {}) {
         if (shouldStickToBottom) log.scrollTop = log.scrollHeight;
       }
 
+      // Detached forms keep their own unsubmitted draft, including a pending send.
+      const forms = new Map();
       function renderComposer() {
         for (const button of modeButtons) {
-          button.classList.toggle('active', button.dataset.chatMode === composerMode);
+          const active = button.dataset.chatMode === composerMode;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
         }
         if (!composerMode) {
           composerHost.replaceChildren();
           return;
         }
-        composerHost.innerHTML = composerMode === 'message'
-          ? '<form class="chat-message-form" data-chat-message-form><input type="text" maxlength="1000" autocomplete="off" placeholder="输入消息…" data-chat-message-input><button class="primary" type="submit">发送</button></form>'
-          : operationFormHtml(composerMode, selectedIds().length, api.ruleset);
-        composerHost.querySelector('input')?.focus();
+        let form = forms.get(composerMode);
+        const count = selectedIds().length;
+        const switching = !form || form !== composerHost.firstElementChild;
+        if (!form) {
+          composerHost.innerHTML = composerMode === 'message'
+            ? '<form class="chat-message-form" data-chat-message-form><input type="text" maxlength="1000" autocomplete="off" aria-label="消息内容" placeholder="输入消息…" data-chat-message-input><button class="primary" type="submit">发送</button></form>'
+            : operationFormHtml(composerMode, count, api.ruleset);
+          form = composerHost.firstElementChild;
+          forms.set(composerMode, form);
+        } else if (switching) composerHost.replaceChildren(form);
+        if (composerMode !== 'message') {
+          const config = healthOperationPresentation(composerMode, { ruleset: api.ruleset });
+          const submit = form.querySelector('button');
+          submit.disabled = !count || form.hasAttribute('aria-busy');
+          submit.textContent = (config.submitLabel || '应用到所选角色') + (count ? ' · ' + count : '');
+          form.querySelector('.chat-selection-hint').hidden = Boolean(count);
+        }
+        if (switching) form.querySelector('input')?.focus();
       }
 
       function append(type, text, data = null) {
@@ -275,14 +296,10 @@ export function createChatController({ selection } = {}) {
         if (event.target.matches('[data-chat-message-form]')) {
           event.preventDefault();
           const input = event.target.querySelector('[data-chat-message-input]');
-          const value = input?.value?.trim();
-          if (!value) return;
           try {
-            const sent = append('chat', value);
+            const sent = await sendChatDraft(input, append);
             if (sent === false) return;
-            await Promise.resolve(sent);
-            input.value = '';
-            input.focus();
+            if (input.isConnected && event.target.contains(documentNode.activeElement)) input.focus();
             if (api.multiplayer?.getStatus?.()?.connected) status('消息已发送');
           } catch (error) {
             console.error('[RPGmap Chat] message send failed', error);
@@ -397,8 +414,11 @@ export function createChatController({ selection } = {}) {
 
       const handleEscape = event => {
         if (event.key !== 'Escape' || !panel.classList.contains('active') || !composerMode) return;
+        event.preventDefault();
+        const origin = modeButtons.find(button => button.dataset.chatMode === composerMode);
         composerMode = null;
         renderComposer();
+        origin?.focus();
       };
       documentNode.addEventListener('keydown', handleEscape);
       off.push(api.on?.('app:destroy', () => {

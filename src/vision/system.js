@@ -4,6 +4,7 @@ import { computeVisibilityRowsAsync } from './visibility.js';
 import { sceneVisionContext, releaseVisionContexts } from './context.js';
 import { createVisionBackground } from './background.js';
 import { createVisionViewport, visionZoomTransform } from './viewport.js';
+import { createFogFinish } from './fog-finish.js';
 import { createContinuousMaskRenderer, copyViewportCanvas } from './mask-renderer.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
@@ -116,6 +117,7 @@ export function createVisionFogSystem() {
       const explorationCanvas = createCanvas('exploration-cache');
       explorationCanvas.style.display = 'none';
       const perceptionCanvas = createCanvas('perception');
+      const finish = createFogFinish(api.map.getContainer());
       const canvases = [explorationCanvas, perceptionCanvas];
       let localSourceTokenId = null;
       let lastLocalVision = null;
@@ -144,6 +146,7 @@ export function createVisionFogSystem() {
       };
 
       function cancelVisibility() {
+        api.streetLife?.invalidate();
         visibilityGeneration += 1;
         visibilityRowsCache = null;
         displayedVisibilityFrame = null;
@@ -353,6 +356,8 @@ export function createVisionFogSystem() {
         const audience = liveVisionState();
         if (!audience) {
           canvases.forEach(canvas => { canvas.hidden = true; });
+          api.streetLife?.setMask(null);
+          finish.reset();
           return;
         }
         const authoritativeScene = runtimeScene(visionState());
@@ -419,7 +424,11 @@ export function createVisionFogSystem() {
               const start = Math.max(rawStart, colMin), end = Math.min(rawEnd, colMax);
               if (end < start) continue;
               const rect = worldRect(start * cellUnits, Number(row) * cellUnits, (end - start + 1) * cellUnits, cellUnits);
-              context.fillRect(rect.x, rect.y, rect.width + 1, rect.height + 1);
+              // Adjacent cells must share one device edge: overdrawing translucent
+              // memory by even one pixel produces stripes across the whole map.
+              const x = Math.round(rect.x * dpr), y = Math.round(rect.y * dpr);
+              context.fillRect(x / dpr, y / dpr, (Math.round((rect.x + rect.width) * dpr) - x) / dpr,
+                (Math.round((rect.y + rect.height) * dpr) - y) / dpr);
             }
           }
         };
@@ -512,7 +521,11 @@ export function createVisionFogSystem() {
         perception.fillStyle = '#000';
         drawCurrent(perception, preciseRange, 'precise');
         perception.globalCompositeOperation = 'source-over';
+        finish.paint(perception, perceptionCanvas, size.x, size.y,
+          source && api.renderer?.isTokenMoving?.(source.tokenId));
         perception.restore();
+        api.streetLife?.setMask(context => drawCurrent(context, preciseRange, 'precise'),
+          perceptionCanvas.width, perceptionCanvas.height, dpr);
         if (visibilityRowsCache && !visibilityRowsCache.feedbackRecorded) {
           visibilityRowsCache.feedbackRecorded = true;
           api.diagnostics?.record('vision.feedback', performance.now() - visibilityRowsCache.requestedAt);
@@ -543,6 +556,7 @@ export function createVisionFogSystem() {
       }
 
       api.vision = {
+        refreshStreetMask() { scheduleRender(null); },
         async setSource(tokenId = null) {
           cachedSubject = null;
           exploredDirty = true;
@@ -678,6 +692,9 @@ export function createVisionFogSystem() {
         scheduleRender(null);
       }));
       retain(api.on?.('vision:exploration-cancel', () => { explorationGeneration += 1; }));
+      retain(api.on?.('token:visual-move-end', event => {
+        if (eventDetail(event).id === confirmedSourceTokenId()) scheduleRender(null);
+      }));
       retain(api.on?.('state:patch', event => observeStateChange(eventDetail(event).changeSet)));
       // The runtime emits these notifications before its complete state:patch.
       // Classify that patch once, retaining the BEFORE snapshot for removed lights.
@@ -762,6 +779,7 @@ export function createVisionFogSystem() {
           renderFrame = 0;
         }
         canvases.forEach(canvas => canvas.remove());
+        finish.reset();
       });
     },
   });

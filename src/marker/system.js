@@ -1,3 +1,6 @@
+import { escapeHtml } from '../ui/html.js';
+import { contentImageAttributes } from '../content/references.js';
+import { renderUiIcon } from '../ui/icons.js';
 import L from 'leaflet';
 import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
 import { resolveStatusUiSnapshot } from '../status/ui.js';
@@ -6,11 +9,6 @@ const MARKER_PANE = 'lightweightMarkerPane';
 const STYLE_ID = 'rpgmap-lightweight-marker-style';
 const KINDS = Object.freeze({ trap: '陷阱', target: '目标点', area: '区域', note: '注释' });
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
 
 function installStyles(documentNode) {
   if (documentNode.getElementById(STYLE_ID)) return;
@@ -21,19 +19,23 @@ function installStyles(documentNode) {
     .lightweight-marker-core { width:24px; height:24px; display:grid; place-items:center; border:2px solid #fff; border-radius:50%; background:var(--marker-color,#b94b42); color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.34); font:850 11px/1 sans-serif; }
     .lightweight-marker-core[data-kind="area"] { border-radius:5px; }
     .lightweight-marker-core[data-kind="trap"] { clip-path:polygon(50% 0,100% 100%,0 100%); border-radius:0; padding-top:5px; }
-    .marker-panel { display:grid; gap:10px; padding:10px; }
-    .marker-form,.marker-list-item { display:grid; gap:8px; padding:10px; border:1px solid rgba(70,90,90,.18); border-radius:8px; background:#fff; }
-    .marker-form label { display:grid; gap:4px; font-size:11px; color:#59676a; }
-    .marker-form input,.marker-form select { width:100%; box-sizing:border-box; padding:7px; border:1px solid #cbd5d2; border-radius:6px; background:#fff; }
-    .marker-actions { display:flex; flex-wrap:wrap; gap:6px; }
-    .marker-template-row { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; align-items:center; padding:7px 0; border-bottom:1px solid rgba(70,90,90,.14); }
-    .marker-template-row strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
-    .marker-instance-row input[type="text"] { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-    .marker-template-row small { color:#667477; }
+    .marker-panel,.marker-form,.marker-list-item { display:grid; gap:10px; overflow-wrap:anywhere; }
+    .marker-panel { padding-top:12px; }
+    .marker-list-item { border-bottom:1px solid var(--ui-line); padding-bottom:10px; }
+    .marker-form label { display:grid; gap:5px; font-size:13px; color:var(--ui-muted); }
+    .marker-form input,.marker-form select,[data-marker-search] { width:100%; min-width:0; padding:8px; border:1px solid var(--ui-line); border-radius:6px; background:#fff; }
+    .marker-actions,.marker-instance-toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .marker-template-row { display:grid; grid-template-columns:48px minmax(0,1fr); gap:4px 12px; align-items:center; padding:8px 0; }
+    .marker-template-row strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
     .marker-template-row .marker-actions { flex-wrap:wrap; }
-    .marker-instance-drawer { display:grid; gap:8px; border-left:3px solid #176d76; }
-    .marker-instance-toolbar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-    .marker-instance-row { display:grid; grid-template-columns:auto minmax(90px,1fr) 64px 64px; gap:6px; align-items:center; }
+    .marker-template-row > div { grid-column:1/-1; }
+    .marker-template-row > :first-child { grid-row:span 2; background:var(--ui-accent-soft); color:var(--ui-accent); display:grid; place-items:center; width:48px; height:48px; border-radius:6px; object-fit:cover; }
+    .marker-panel [hidden] { display:none; }
+    .marker-panel nav { display:flex; gap:6px; }
+    .marker-panel nav button { flex:1; min-height:44px; }
+    .marker-panel small { color:var(--ui-muted); }
+    .marker-instance-row input[type="text"] { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .marker-form .marker-instance-row { display:grid; grid-template-columns:18px minmax(60px,1fr) 56px 56px; gap:6px; align-items:center; }
     .marker-instance-row input { width:100%; box-sizing:border-box; }
     .marker-instance-row small { grid-column:2/-1; color:#687477; }
   `;
@@ -66,6 +68,8 @@ export function createLightweightMarkerSystem() {
       const layer = L.layerGroup([], { pane: MARKER_PANE }).addTo(api.map);
       let pending = null;
       let selectedTemplateId = null;
+      let page = 'markers';
+      let search = '';
       const selectedInstanceIds = new Set();
 
       function list() {
@@ -126,9 +130,9 @@ export function createLightweightMarkerSystem() {
           const controlled = canControlToken(token);
           const statuses = resolveStatusUiSnapshot(api, { tokenId: token.id, actorId: token.actorId }).statuses
             .map(status => status.label || status.name || status.definitionId).join('、') || '无状态';
-          return `<label class="marker-instance-row" data-marker-instance-row="${escapeHtml(token.id)}"><input type="checkbox" data-marker-instance-check value="${escapeHtml(token.id)}" ${selectedInstanceIds.has(String(token.id)) ? 'checked' : ''}><input type="text" maxlength="80" value="${escapeHtml(token.name || actor.name)}" data-marker-instance-name="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><input type="number" min="0" value="${escapeHtml(health?.current ?? 0)}" title="当前生命" data-marker-instance-health="current" data-token-id="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><input type="number" min="0" value="${escapeHtml(health?.max ?? 0)}" title="生命上限" data-marker-instance-health="max" data-token-id="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><small>${escapeHtml(statuses)} · ${token.actorLink === false ? '独立实例' : '旧共享 Token'}</small></label>`;
+          return `<div class="marker-instance-row" data-marker-instance-row="${escapeHtml(token.id)}"><input type="checkbox" aria-label="选择 ${escapeHtml(token.name || actor.name)}" data-marker-instance-check value="${escapeHtml(token.id)}" ${selectedInstanceIds.has(String(token.id)) ? 'checked' : ''}><input type="text" aria-label="实例名称" maxlength="80" value="${escapeHtml(token.name || actor.name)}" data-marker-instance-name="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><input type="number" min="0" value="${escapeHtml(health?.current ?? 0)}" title="当前生命" data-marker-instance-health="current" data-token-id="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><input type="number" min="0" value="${escapeHtml(health?.max ?? 0)}" title="生命上限" data-marker-instance-health="max" data-token-id="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><small>${escapeHtml(statuses)} · ${token.actorLink === false ? '独立实例' : '共享角色'}</small></div>`;
         }).join('');
-        return `<section class="marker-form marker-instance-drawer" data-marker-instance-drawer><h2>${escapeHtml(actor.name)} · 当前 Scene 实例</h2><div class="marker-instance-toolbar"><button type="button" class="small-button" data-marker-instance-select-all ${tokens.length ? '' : 'disabled'}>全选</button><select data-marker-batch-status ${statusOptions ? '' : 'disabled'}>${statusOptions || '<option>无可用状态</option>'}</select><button type="button" class="small-button" data-marker-batch-status-action="apply" ${statusOptions ? '' : 'disabled'}>批量添加</button><button type="button" class="small-button" data-marker-batch-status-action="remove" ${statusOptions ? '' : 'disabled'}>批量移除</button></div>${rows || '<div class="ui-current-empty">当前 Scene 尚无该模板的 Token。</div>'}</section>`;
+        return `<section class="marker-form marker-instance-drawer" data-marker-instance-drawer><h2>${escapeHtml(actor.name)} · 本场实例</h2><div class="marker-instance-toolbar"><button type="button" class="small-button" data-marker-instance-select-all ${tokens.length ? '' : 'disabled'}>全选</button><select aria-label="批量状态" data-marker-batch-status ${statusOptions ? '' : 'disabled'}>${statusOptions || '<option>无可用状态</option>'}</select><button type="button" class="small-button" data-marker-batch-status-action="apply" ${statusOptions ? '' : 'disabled'}>批量添加</button><button type="button" class="small-button" data-marker-batch-status-action="remove" ${statusOptions ? '' : 'disabled'}>批量移除</button></div>${rows || '<div class="ui-current-empty">本场尚未放置此模板。</div>'}</section>`;
       }
 
       function renderMap() {
@@ -148,8 +152,22 @@ export function createLightweightMarkerSystem() {
           view.bindTooltip(label, { direction: 'top', className: 'marker-tooltip' });
           view.on('click', event => {
             L.DomEvent.stopPropagation(event);
+            showPage('markers');
             api.setActivePanel?.('markers');
           });
+        }
+      }
+
+      function showPage(next) {
+        page = next;
+        for (const button of panel.querySelectorAll?.('[data-marker-page]') || []) {
+          const current = button.dataset.markerPage === page;
+          button.classList.toggle('primary', current);
+          button.setAttribute('aria-pressed', String(current));
+        }
+        for (const section of panel.querySelectorAll?.('[data-marker-view]') || []) section.hidden = section.dataset.markerView !== page;
+        for (const row of panel.querySelectorAll?.('.marker-template-row') || []) {
+          row.hidden = !row.textContent.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
         }
       }
 
@@ -160,28 +178,44 @@ export function createLightweightMarkerSystem() {
         const allowedKinds = Object.entries(KINDS).filter(([kind]) => capabilities.canPlaceMarker?.(kind) !== false);
         const world = api.world.get();
         const actorTemplates = (world.actors || []).filter(actor => ['monster', 'npc', 'summon', 'other'].includes(String(actor.type)));
+        const counts = new Map();
+        for (const token of world.scenes?.find(scene => scene.id === world.activeSceneId)?.tokens || []) {
+          counts.set(token.actorId, (counts.get(token.actorId) || 0) + 1);
+        }
         const actorRows = actors => actors.map(actor => {
           const canPlace = capabilities.canPlaceActor?.(actor.id) !== false;
           const type = ({ monster: '怪物', npc: 'NPC', summon: '召唤物', other: '其他' })[actor.type] || '其他';
           const open = `<button type="button" class="small-button" data-marker-actor-open="${escapeHtml(actor.id)}">${actor.audienceRestricted === true ? '公开摘要' : '模板卡'}</button>`;
-          return `<article class="marker-template-row"><strong>${escapeHtml(actor.name)}</strong><small>${escapeHtml(type)} · 独立实例 · ${actorTokens(actor.id).length} 个</small><div class="marker-actions">${open}${canPlace ? `<button type="button" class="small-button" data-marker-actor-place="${escapeHtml(actor.id)}">放置</button>` : ''}<button type="button" class="small-button" data-marker-actor-manage="${escapeHtml(actor.id)}">实例</button>${gm ? `<button type="button" class="small-button danger" data-marker-actor-delete="${escapeHtml(actor.id)}">删除模板</button>` : ''}</div></article>`;
-        }).join('') || '<div class="ui-current-empty">没有可用模板。</div>';
+          const avatar = actor.img ? `<img ${contentImageAttributes(actor.img, escapeHtml)} alt="">` : `<b>${escapeHtml(Array.from(actor.name || '？')[0])}</b>`;
+          const manage = actor.audienceRestricted ? '' : `<button type="button" class="small-button" data-marker-actor-manage="${escapeHtml(actor.id)}">实例 · ${counts.get(actor.id) || 0}</button>`;
+          return `<article class="marker-template-row">${avatar}<strong>${escapeHtml(actor.name)}</strong><small>${actor.audienceRestricted ? '仅公开资料' : escapeHtml(type) + ' · 独立实例'}</small><div class="marker-actions">${open}${canPlace ? `<button type="button" class="small-button primary" data-marker-actor-place="${escapeHtml(actor.id)}">放置</button>` : ''}${manage}${gm ? `<button type="button" class="small-button danger" data-marker-actor-delete="${escapeHtml(actor.id)}">删除模板</button>` : ''}</div></article>`;
+        }).join('') || '<small>暂无模板</small>';
         const monsterRows = actorRows(actorTemplates.filter(actor => actor.type === 'monster'));
         const npcRows = actorRows(actorTemplates.filter(actor => actor.type === 'npc'));
         const otherTemplateRows = actorRows(actorTemplates.filter(actor => ['summon', 'other'].includes(String(actor.type))));
         const importButton = type => gm && api.entities?.canImportXlsx
           ? `<button type="button" class="small-button primary" data-marker-import-actor-type="${type}">导入 XLSX</button>`
           : '';
-        const selectedTemplate = actorTemplates.find(actor => String(actor.id) === String(selectedTemplateId)) || null;
-        const rows = list().map(marker => `<article class="marker-list-item"><strong>${escapeHtml(marker.name || KINDS[marker.kind])}</strong>${marker.note ? `<span>${escapeHtml(marker.note)}</span>` : ''}<small>${escapeHtml(KINDS[marker.kind] || marker.kind)} · ${escapeHtml(marker.visibility?.mode || 'public')} · ${Math.round(marker.x)}, ${Math.round(marker.y)}</small>${canControl(marker) ? `<div class="marker-actions"><button type="button" class="small-button" data-marker-move="${escapeHtml(marker.id)}">移动</button><button type="button" class="small-button danger" data-marker-delete="${escapeHtml(marker.id)}">删除</button></div>` : '<small>只读</small>'}</article>`).join('');
-        panel.innerHTML = `<div class="marker-panel"><form class="marker-form" data-marker-create>
-          <h2>其他指示物</h2>
+        const selectedTemplate = actorTemplates.find(actor => !actor.audienceRestricted && String(actor.id) === String(selectedTemplateId)) || null;
+        const rows = list().map(marker => `<article class="marker-list-item"><strong>${escapeHtml(marker.name || KINDS[marker.kind])}</strong>${marker.note ? `<span>${escapeHtml(marker.note)}</span>` : ''}<small>${escapeHtml(KINDS[marker.kind] || marker.kind)} · ${({ gm: '仅主持人', party: '队伍', users: '指定用户' })[marker.visibility?.mode] || '公开'} · ${Math.round(marker.x)}, ${Math.round(marker.y)}</small>${canControl(marker) ? `<div class="marker-actions"><button type="button" class="small-button" data-marker-move="${escapeHtml(marker.id)}">移动</button><button type="button" class="small-button danger" data-marker-delete="${escapeHtml(marker.id)}">删除</button></div>` : '<small>只读</small>'}</article>`).join('');
+        panel.innerHTML = `<div class="marker-panel">
+          <nav aria-label="指示物类型"><button class="small-button" data-marker-page="markers">地图标记</button><button class="small-button" data-marker-page="templates">角色模板 · ${actorTemplates.length}</button></nav>
+          <section data-marker-view="markers"><form class="marker-form" data-marker-create>
+          <h2>新建标记</h2>
           <label>类别<select name="kind">${allowedKinds.map(([kind, label]) => `<option value="${kind}">${label}</option>`).join('')}</select></label>
           <label>名称<input name="name" maxlength="80" value="新指示物"></label>
           <label>可见性<select name="visibility"><option value="public">公开</option><option value="party">队伍</option>${gm ? '<option value="gm">仅 GM</option>' : ''}</select></label>
-          <label>队伍<input name="partyId" maxlength="80" placeholder="party-default" ${gm ? '' : 'disabled'}></label>
+          <label>队伍<input name="partyId" maxlength="80" placeholder="队伍编号" ${gm ? '' : 'disabled'}></label>
           <div class="marker-actions"><button type="submit" class="small-button primary" ${allowedKinds.length ? '' : 'disabled'}>放置指示物</button></div>
-        </form><section class="marker-form"><div class="marker-instance-toolbar"><h2>怪物</h2>${importButton('monster')}</div>${monsterRows}</section><section class="marker-form"><div class="marker-instance-toolbar"><h2>NPC</h2>${importButton('npc')}</div>${npcRows}</section><section class="marker-form"><h2>其他模板</h2>${otherTemplateRows}</section>${renderInstanceDrawer(selectedTemplate)}<button type="button" class="small-button" data-marker-open-vision>视野与光照</button>${rows || '<div class="ui-current-empty">当前 Scene 没有可见指示物。</div>'}</div>`;
+        </form>${rows || '<div class="ui-current-empty">本场暂无标记</div>'}</section>
+        <section data-marker-view="templates">
+          <input type="search" aria-label="搜索模板" data-marker-search placeholder="搜索名称或类别" value="${escapeHtml(search)}">
+          ${renderInstanceDrawer(selectedTemplate)}
+          <section class="marker-form"><div class="marker-instance-toolbar"><h2>怪物</h2>${importButton('monster')}</div>${monsterRows}</section>
+          <section class="marker-form"><div class="marker-instance-toolbar"><h2>NPC</h2>${importButton('npc')}</div>${npcRows}</section>
+          <section class="marker-form"><h2>其他模板</h2>${otherTemplateRows}</section>
+        </section><button type="button" class="small-button" data-marker-open-vision>视野与光照</button></div>`;
+        showPage(page);
       }
 
       function beginPlacement(value) {
@@ -191,6 +225,9 @@ export function createLightweightMarkerSystem() {
         api.showToast?.('点击地图确定指示物位置', 'info');
       }
 
+      panel?.addEventListener('input', event => {
+        if (event.target.matches('[data-marker-search]')) { search = event.target.value; showPage(page); }
+      });
       panel?.addEventListener('submit', event => {
         const form = event.target.closest('[data-marker-create]');
         if (!form) return;
@@ -205,6 +242,8 @@ export function createLightweightMarkerSystem() {
         });
       });
       panel?.addEventListener('click', async event => {
+        const tab = event.target.closest('[data-marker-page]');
+        if (tab) { showPage(tab.dataset.markerPage); return; }
         const actorImport = event.target.closest('[data-marker-import-actor-type]');
         if (actorImport) {
           api.entities?.requestImport?.({ actorId: null, actorType: actorImport.dataset.markerImportActorType });
@@ -222,9 +261,10 @@ export function createLightweightMarkerSystem() {
         }
         const actorManage = event.target.closest('[data-marker-actor-manage]');
         if (actorManage) {
-          selectedTemplateId = actorManage.dataset.markerActorManage;
+          selectedTemplateId = selectedTemplateId === actorManage.dataset.markerActorManage ? null : actorManage.dataset.markerActorManage;
           selectedInstanceIds.clear();
           renderPanel();
+          panel.querySelector('[data-marker-instance-drawer]')?.scrollIntoView({ block: 'nearest' });
           return;
         }
         if (event.target.closest('[data-marker-instance-select-all]')) {
@@ -313,15 +353,23 @@ export function createLightweightMarkerSystem() {
       if (tabbar && !tabbar.querySelector('[data-ui-panel="markers"]')) {
         const tab = documentNode.createElement('button');
         tab.type = 'button';
-        tab.className = 'ui-sidebar-tab';
         tab.dataset.uiPanel = 'markers';
-        tab.textContent = '指示物';
-        tab.addEventListener('click', () => api.setActivePanel?.('markers'));
-        tabbar.append(tab);
+        tab.title = '放置指示物';
+        tab.setAttribute('aria-label', tab.title);
+        tab.innerHTML = `${renderUiIcon('map-pin')}<span>指示物</span>`;
+        tab.addEventListener('click', () => {
+          api.setTool?.('pan');
+          showPage('markers');
+          api.setActivePanel?.('markers');
+        });
+        const rail = shell.querySelector('.tool-rail .toolbar');
+        if (rail) rail.insertBefore(tab, rail.querySelector('[data-main-tool="inspect"]'));
+        else tabbar.append(tab);
       }
       const renderAll = () => { renderMap(); renderPanel(); };
       const off = ['state:commit', 'state:import', 'scene:activate', 'multiplayer:capabilities'].map(name => api.on?.(name, renderAll));
       for (const event of ['scene:switch-starting', 'scene:reset-starting', 'tool:change']) off.push(api.on?.(event, () => { pending = null; }));
+      off.push(api.on?.('ui:marker-templates', () => showPage('templates')));
       off.push(api.on?.('actor:change', renderPanel));
       off.push(api.on?.('token:delete', renderPanel));
       off.push(api.on?.('scene:content-change', event => {

@@ -23,7 +23,7 @@ export function createJournalView(api) {
     if (text != null) value.textContent = text;
     return value;
   };
-  const dialog = node('dialog', { class: 'journal-dialog', 'aria-label': 'World 资料页' });
+  const dialog = node('dialog', { class: 'journal-dialog', 'aria-label': '世界资料页' });
   dialog.innerHTML = '<header class="journal-toolbar"><h2>资料页</h2><button type="button" data-journal-close aria-label="关闭资料页">× 关闭</button></header><div class="journal-shell"><aside class="journal-index"><header><h2>页面目录</h2><button type="button" data-add>新建</button></header><input type="search" aria-label="搜索资料" placeholder="搜索标题或文件夹" data-journal-search><div class="journal-list"></div></aside><main class="journal-main"></main></div>';
   doc.body.append(dialog);
   const add = dialog.querySelector('[data-add]');
@@ -101,12 +101,24 @@ export function createJournalView(api) {
     const title = input('input', { maxlength: 240, required: '' }, entry?.title);
     const folder = input('input', { maxlength: 160 }, entry?.folder);
     const visibility = input('select', {}, entry?.visibility?.mode || 'gm');
-    for (const [value, label] of [['gm', '仅 GM'], ['public', '公开'], ['party', '指定队伍'], ['users', '指定用户']]) {
+    for (const [value, label] of [['gm', '仅主持人'], ['public', '公开'], ['party', '指定队伍'], ['users', '指定玩家']]) {
       visibility.append(node('option', { value }, label));
     }
     visibility.value = entry?.visibility?.mode || 'gm';
     const party = input('input', { maxlength: 160, placeholder: 'party-default' }, entry?.partyId);
-    const users = input('input', { placeholder: '以逗号分隔 User ID' }, (entry?.visibility?.userIds || []).join(', '));
+    const users = node('fieldset');
+    users.append(node('legend', {}, '允许阅读的玩家'));
+    const allowed = new Set(entry?.visibility?.userIds || []);
+    const names = new Map((api.multiplayer?.getStatus?.()?.access?.users || []).map(user => [user.id, user.name]));
+    for (const id of allowed) if (!names.has(id)) names.set(id, '不在当前名单 · ' + id);
+    for (const [id, name] of names) {
+      const label = node('label'), box = node('input', { type: 'checkbox', value: id });
+      box.checked = allowed.has(id);
+      box.onchange = () => box.checked ? allowed.add(id) : allowed.delete(id);
+      label.append(box, node('span', {}, name));
+      users.append(label);
+    }
+    if (!names.size) users.append(node('p', {}, '当前世界还没有玩家'));
     const markdown = input('textarea', { maxlength: 262144, placeholder: 'Markdown 正文（不支持原始 HTML 或内嵌图片语法）' }, body.markdown);
     const upload = input('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: '' });
     const images = [...(body.images || [])];
@@ -124,9 +136,9 @@ export function createJournalView(api) {
     });
     const field = (label, control) => { const value = node('label'); value.append(node('span', {}, label), control); return value; };
     const scopeField = node('div', {'data-journal-scope':''});
-    const partyField = field('队伍 ID', party), userField = field('用户 ID', users);
+    const partyField = field('队伍 ID', party);
     const scopeChanged = () => {
-      const target = visibility.value === 'party' ? partyField : visibility.value === 'users' ? userField : null;
+      const target = visibility.value === 'party' ? partyField : visibility.value === 'users' ? users : null;
       scopeField.replaceChildren(...target ? [target] : []);
       scopeField.hidden = !target;
       party.required = target === partyField;
@@ -135,11 +147,16 @@ export function createJournalView(api) {
     form.append(field('标题', title), field('文件夹', folder), field('可见范围', visibility), scopeField,
       field('正文', markdown), field('添加图片', upload), message, actions);
     form.onsubmit = async event => {
-      event.preventDefault(); save.disabled = true; message.textContent = '正在保存...';
+      event.preventDefault();
+      if (visibility.value === 'users' && !allowed.size) { message.textContent = '请至少选择一位玩家'; return; }
+      save.disabled = true; message.textContent = '正在保存...';
       try {
-        for (const file of upload.files || []) images.push((await api.content.putImage(file)).reference);
+        for (const file of upload.files || []) {
+          const { reference } = await api.content.putImage(file);
+          if (!images.includes(reference)) images.push(reference);
+        }
         const journal = { ...(entry || {}), id: entry?.id || `journal-${crypto.randomUUID()}`, title: title.value,
-          folder: folder.value, visibility: { mode: visibility.value, userIds: users.value.split(',').map(value => value.trim()).filter(Boolean) },
+          folder: folder.value, visibility: { mode: visibility.value, userIds: visibility.value === 'users' ? [...allowed] : [] },
           partyId: party.value.trim() || null };
         const saved = await api.journals.save({ entry: journal, markdown: markdown.value, images, expected });
         selectedId = saved.id; search.value = ''; renderIndex(); await show(saved);

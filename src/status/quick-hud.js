@@ -1,12 +1,8 @@
+import { escapeHtml } from '../ui/html.js';
 import { renderStatusStrip, resolveStatusUiSnapshot, statusDefinitions } from './ui.js';
 import { renderUiIcon } from '../ui/icons.js';
 import { validateStatusDefinitionForActors } from './target-validation.js';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
 
 function statusTarget(token) {
   return token.actorLink === false
@@ -79,11 +75,14 @@ export function createQuickStatusHud({ api, documentNode } = {}) {
   let primaryTokenId = null;
   let anchorPoint = null;
   let pending = false;
+  let opener = null;
 
   function close() {
     documentNode.querySelector?.('[data-status-quick-hud]')?.remove();
     primaryTokenId = null;
     anchorPoint = null;
+    opener?.focus?.({ preventScroll: true });
+    opener = null;
   }
 
   function targetTokens(tokenId) {
@@ -99,9 +98,11 @@ export function createQuickStatusHud({ api, documentNode } = {}) {
     const previous = primaryTokenId === String(tokenId) ? documentNode.querySelector?.('[data-status-quick-hud]') : null;
     const neutralOpen = previous?.querySelector?.('[data-status-neutral]')?.open === true;
     const scrollTop = previous?.scrollTop || 0;
-    close();
+    const focused = previous?.contains?.(documentNode.activeElement) ? documentNode.activeElement.dataset.quickStatus : null;
+    if (previous) previous.remove();
+    else { close(); opener = documentNode.activeElement; }
     const token = api.tokens?.get?.(tokenId);
-    if (!token) return false;
+    if (!token || token.audienceRestricted) { close(); return false; }
     primaryTokenId = String(token.id);
     anchorPoint = nextPoint;
     const targets = targetTokens(token.id);
@@ -128,7 +129,7 @@ export function createQuickStatusHud({ api, documentNode } = {}) {
     node.dataset.statusQuickHud = '';
     node.setAttribute('role', 'dialog');
     node.setAttribute('aria-label', '快捷状态');
-    node.innerHTML = `<header><div><strong>快捷状态</strong><small>已选择 ${targets.length} 个棋子</small></div><button type="button" data-quick-action="close" aria-label="关闭快捷状态" title="关闭快捷状态">${renderUiIcon('x')}</button></header>${groups}<section class="status-quick-derived"><h3>${targets.length > 1 ? '主棋子当前状态' : '当前状态'}</h3>${renderStatusStrip(snapshot.statuses, { limit: 10, emptyText: '无状态' })}</section><footer><button type="button" class="small-button" data-quick-action="details">状态详情</button></footer>`;
+    node.innerHTML = `<header><div><strong>快捷状态</strong><small>${escapeHtml(token.name || '主棋子')} · 已选择 ${targets.length} 个棋子</small></div><button type="button" data-quick-action="close" aria-label="关闭快捷状态" title="关闭快捷状态">${renderUiIcon('x')}</button></header>${groups}<section class="status-quick-derived"><h3>${targets.length > 1 ? '主棋子当前状态' : '当前状态'}</h3>${renderStatusStrip(snapshot.statuses, { limit: 10, emptyText: '无状态' })}</section><footer><button type="button" class="small-button" data-quick-action="details">状态详情</button></footer>`;
     documentNode.body.append(node);
     const neutralGroup = node.querySelector?.('[data-status-neutral]');
     if (neutralGroup) neutralGroup.open = neutralOpen;
@@ -136,10 +137,15 @@ export function createQuickStatusHud({ api, documentNode } = {}) {
     const width = documentNode.defaultView?.innerWidth || 800;
     const height = documentNode.defaultView?.innerHeight || 600;
     const bounds = node.getBoundingClientRect?.() || { width: Math.min(356, width - 16), height: Math.min(570, height - 16) };
-    const left = Number.isFinite(Number(nextPoint?.clientX)) ? Number(nextPoint.clientX) : (width - bounds.width) / 2;
-    const top = Number.isFinite(Number(nextPoint?.clientY)) ? Number(nextPoint.clientY) : (height - bounds.height) / 2;
+    const x = nextPoint?.clientX ?? nextPoint?.x;
+    const y = nextPoint?.clientY ?? nextPoint?.y;
+    const left = Number.isFinite(x) ? x : (width - bounds.width) / 2;
+    const top = Number.isFinite(y) ? y : (height - bounds.height) / 2;
     node.style.left = `${Math.max(8, Math.min(width - bounds.width - 8, left))}px`;
     node.style.top = `${Math.max(8, Math.min(height - bounds.height - 8, top))}px`;
+    node.style.maxHeight = `min(620px, calc(100dvh - 8px - ${node.style.top}))`;
+    const current = [...node.querySelectorAll?.('[data-quick-status]') || []].find(button => button.dataset.quickStatus === focused);
+    (current || node.querySelector?.('[data-quick-action="close"]'))?.focus({ preventScroll: true });
     return true;
   }
 

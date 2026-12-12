@@ -1,13 +1,14 @@
 import path from 'node:path';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 
-const cityView = 'maps/lanzhou-25d/game-view.js';
+const room = 'src/runtime/hosted-map-runtime.js';
+const retiredAsset = /(?:^|[\\/])(?:lanzhou-25d[\\/]|game-view(?:-[\w-]+)?\.(?:js|css)$)|\.(?:glb|gltf|blend)$/i;
 
 export async function verifyCityClient(dist) {
   const manifest = JSON.parse(await readFile(path.join(dist, '.vite', 'manifest.json'), 'utf8'));
   const entry = 'index.html';
-  if (!manifest[entry]?.isEntry || !manifest[cityView]?.isDynamicEntry) {
-    throw new Error('Desktop client is missing its lazy city view.');
+  if (!manifest[entry]?.isEntry || !manifest[room]?.isDynamicEntry) {
+    throw new Error('Desktop client is missing its lazy map runtime.');
   }
   function reachable(includeDynamic) {
     const visited = new Set();
@@ -23,13 +24,18 @@ export async function verifyCityClient(dist) {
     }
     return visited;
   }
-  if (reachable(false).has(cityView) || !reachable(true).has(cityView)) {
-    throw new Error('City view must be reachable on demand, outside the initial page.');
+  if (reachable(false).has(room) || !reachable(true).has(room)) {
+    throw new Error('Map runtime must be reachable on demand, outside the initial page.');
+  }
+  // Check the entire payload, including stale files not referenced by the new manifest.
+  const payload = await readdir(dist, { recursive: true });
+  if ([...payload, ...Object.keys(manifest)].some(file => retiredAsset.test(file))) {
+    throw new Error('The 2D client cannot contain retired renderer assets.');
   }
   const files = new Set();
   for (const chunk of Object.values(manifest)) {
     for (const file of [chunk.file, ...(chunk.css || []), ...(chunk.assets || [])]) {
-      if (/\.glb$/i.test(file)) throw new Error('Model assets must ship in the installed map, not in the client.');
+      if (retiredAsset.test(file)) throw new Error('The 2D client cannot contain retired renderer assets.');
       if (!file || path.isAbsolute(file) || file.split(/[\\/]/).some(part => part === '..')) {
         throw new Error('Unexpected client asset path.');
       }

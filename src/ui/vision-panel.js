@@ -1,3 +1,4 @@
+import { escapeHtml } from './html.js';
 import { describeActor } from '../actor/index.js';
 import { contentImageAttributes } from '../content/references.js';
 import { readRuntimeState } from '../engine/state-access.js';
@@ -5,10 +6,8 @@ import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
 import { readConnectionState } from '../multiplayer/connection-state.js';
 import { normalizeLightSource } from '../spatial/kernel.js';
 import { renderUiIcon } from './icons.js';
+import { installAtmosphere, weatherOptions } from '../vision/atmosphere.js';
 
-const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[character]);
 const denied = () => Object.assign(new Error('只有 GM 可以修改场景视野与探索记录'), { code: 'vision_panel_gm_only' });
 
 function worldState(api) {
@@ -56,6 +55,7 @@ export function readVisionPanelState(api) {
   ] : [];
   return { gm, sceneId: scene?.id || null, sceneName: scene?.name || '当前场景', sourceId, source, sources, parties, lights,
     lighting: ['normal', 'dim', 'dark'].includes(scene?.settings?.lighting) ? scene.settings.lighting : 'normal',
+    motion: api.streetLife?.enabled,
     region: api.vision?.getVisibleRegion?.() || null,
     canEditOcclusion: gm && api.occlusionEditor?.canEdit?.() === true };
 }
@@ -113,6 +113,8 @@ export function renderVisionPanel(state, { partyId = '', radiusMeters = 20, busy
   const portrait = source?.portrait ? `<img alt="" ${contentImageAttributes(source.portrait, escapeHtml)}>` : escapeHtml(Array.from(source?.name || '?')[0]);
   return `<div class="vision-panel" aria-busy="${busy}">
     <header class="vision-panel-heading"><div><h2>视野与光照</h2><span>${escapeHtml(state.sceneName)}</span></div>${renderUiIcon('eye', { size: 22 })}</header>
+    <label class="vision-occlusion-row">本机天气<select data-vision-weather>${[...weatherOptions].map(([value, name]) => `<option value="${value}" ${value === state.weather ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
+    ${state.motion == null ? '' : `<label class="vision-occlusion-row">街景动画<input class="vision-light-toggle" type="checkbox" data-street-motion ${state.motion ? 'checked' : ''}></label>`}
     ${state.gm ? `<div class="vision-segmented" role="group" aria-label="视角模式"><button type="button" data-vision-mode="full" aria-pressed="${!state.sourceId}" ${disabled}>全图</button><button type="button" data-vision-mode="token" aria-pressed="${Boolean(state.sourceId)}" ${busy || !state.sources.length ? 'disabled' : ''}>玩家预览</button></div>` : ''}
     <section class="vision-panel-section vision-source-section"><label for="vision-source-select">视野来源</label><div class="vision-source-control"><span class="vision-source-avatar">${portrait}</span><select id="vision-source-select" data-vision-source ${busy || !state.sources.length ? 'disabled' : ''}><option value="" ${state.sourceId ? '' : 'selected'} disabled>${state.gm ? '全图视角' : '选择可控棋子'}</option>${state.sources.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === state.sourceId ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}</select>${iconButton('map-pin', '定位视野来源', 'data-vision-locate-source', !source || busy)}</div>${state.region ? `<dl class="vision-range"><div><dt>精确</dt><dd>${Number(state.region.preciseRangeMeters ?? state.region.rangeMeters) || 0}<small>m</small></dd></div><div><dt>模糊</dt><dd>${Number(state.region.vagueRangeMeters ?? state.region.rangeMeters) || 0}<small>m</small></dd></div><div><dt>高度</dt><dd>${Number(state.region.elevationMeters) || 0}<small>m</small></dd></div></dl>` : ''}</section>
     <section class="vision-panel-section"><h3>场景光照</h3><div class="vision-segmented" role="group" aria-label="场景光照">${[['normal', '正常'], ['dim', '昏暗'], ['dark', '黑暗']].map(([value, label]) => `<button type="button" data-vision-lighting="${value}" aria-pressed="${state.lighting === value}" ${busy || !state.gm ? 'disabled' : ''}>${label}</button>`).join('')}</div><div class="vision-occlusion-row"><span>${renderUiIcon('shield')}视线遮挡</span><span class="vision-state-tag">规则启用</span>${state.canEditOcclusion ? iconButton('sliders', '编辑场景遮挡', 'data-vision-edit-occlusion', busy) : ''}</div></section>
@@ -126,17 +128,21 @@ export function installVisionPanel(api, { container }) {
   if (!container) return null;
   const documentNode = container.ownerDocument;
   const windowNode = documentNode.defaultView;
+  const atmosphere = installAtmosphere(api.map, documentNode);
   const actions = createVisionPanelActions(api, { confirm: message => windowNode.confirm(message) });
   let partyId = '', radiusMeters = 20, busy = false, error = '', pending = null, destroyed = false, frame = null;
   const off = [];
   function render() {
     if (destroyed) return;
     const state = readVisionPanelState(api);
+    atmosphere?.setLighting(state.lighting);
+    state.weather = atmosphere?.weather;
     if (!state.parties.includes(partyId)) partyId = state.source?.partyId || state.parties[0] || '';
     if (pending && (pending.sceneId !== state.sceneId || !state.gm)) pending = null;
     container.innerHTML = renderVisionPanel(state, { partyId, radiusMeters, busy, error, placement: Boolean(pending) });
   }
   function schedule() {
+    if (!destroyed && container.hidden) atmosphere?.setLighting(worldState(api).scene?.settings?.lighting);
     if (frame !== null || destroyed || container.hidden) return;
     frame = windowNode.requestAnimationFrame(() => { frame = null; render(); });
   }
@@ -173,6 +179,8 @@ export function installVisionPanel(api, { container }) {
   }
   function handleChange(event) {
     const target = event.target;
+    if (target.hasAttribute('data-vision-weather')) return atmosphere?.setWeather(target.value);
+    if (target.hasAttribute('data-street-motion')) return api.streetLife?.toggle(target.checked);
     if (target.hasAttribute('data-vision-source')) return run(() => actions.setSource(target.value));
     if (target.hasAttribute('data-vision-party')) { partyId = target.value; pending = null; }
     if (target.hasAttribute('data-vision-hide-radius')) radiusMeters = Math.min(120, Math.max(5, Number(target.value) || 20));
@@ -206,6 +214,7 @@ export function installVisionPanel(api, { container }) {
   function destroy() {
     if (destroyed) return;
     destroyed = true; pending = null;
+    atmosphere?.destroy();
     if (frame !== null) windowNode.cancelAnimationFrame(frame);
     container.removeEventListener('click', handleClick); container.removeEventListener('change', handleChange);
     api.map.getContainer().removeEventListener('click', handleMapClick, true);

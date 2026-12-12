@@ -1,67 +1,28 @@
+import { escapeHtml } from './html.js';
 import { installStatusUiStyles, renderStatusStrip, resolveStatusUiSnapshot } from '../status/ui.js';
 import { describeActor } from '../actor/index.js';
 import { restoreCurrentSceneEnvironment, clearCurrentScene } from './scene-reset.js';
 import { renderUiIcon } from './icons.js';
 import { installWorkbenchChrome } from './workbench.js';
-import { describeObjectInspector } from './object-inspector.js';
+import { describeObjectInspector, inspectorLocation } from './object-inspector.js';
+import { updateMoveAction } from './inspector-desk.js';
 import { installVisionPanel } from './vision-panel.js';
 import { worldToLatLng } from '../engine/geometry.js';
 
-const STYLE_ID = 'rpgmap-app-shell-v2-style';
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[ch]);
-}
-
-function installStyles(documentNode) {
-  if (documentNode.getElementById(STYLE_ID)) return;
-  const style = documentNode.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-    .runtime-v2-shell .topbar { align-items:center; }
-    .runtime-v2-shell .brand-copy p { display:none; }
-    .runtime-v2-shell .brand-copy h1 { white-space:nowrap; }
-    .runtime-v2-shell .toolbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-    .runtime-v2-shell .toolbar-right { display:flex; align-items:center; }
-    .runtime-v2-shell .toolbar-right { margin-left:auto; }
-    .runtime-v2-shell .ui-primary-tool { min-height:34px; display:inline-flex; align-items:center; justify-content:center; gap:5px; border:1px solid rgba(79,96,98,.22); padding:6px 10px; color:#334347; background:#f7f9f6; font:inherit; cursor:pointer; }
-    .runtime-v2-shell .ui-primary-tool:hover { background:#eef4f0; }
-    .runtime-v2-shell .ui-primary-tool.active { color:#fff; background:#176d76; border-color:#176d76; }
-    .runtime-v2-shell .sidebar .tabbar { grid-template-columns:repeat(4,minmax(0,1fr)); }
-    .runtime-v2-shell .ui-sidebar-tab { border:0; border-radius:7px; padding:8px 10px; background:#edf1ee; color:#556265; font-weight:800; cursor:pointer; }
-    .runtime-v2-shell .ui-sidebar-tab.active { color:#fff; background:#176d76; }
-    .runtime-v2-shell .ui-current-card { display:grid; }
-    .runtime-v2-shell .ui-current-head { display:flex; align-items:center; }
-    .runtime-v2-shell .ui-token-avatar { border-radius:50%; display:grid; place-items:center; overflow:hidden; background:#176d76; color:#fff; font-weight:850; flex:0 0 auto; }
-    .runtime-v2-shell .ui-token-avatar img { width:100%; height:100%; object-fit:cover; }
-    .runtime-v2-shell .ui-token-meta { color:#536164; }
-    .runtime-v2-shell .ui-token-meta div { border-radius:7px; }
-    .runtime-v2-shell .ui-current-empty { text-align:center; line-height:1.6; }
-    .runtime-v2-shell .ui-actions { flex-wrap:wrap; }
-    .runtime-v2-shell .ui-file-input { display:none; }
-    .entity-sheet-backdrop{background:transparent!important;pointer-events:none}
-    .entity-sheet{position:fixed;left:24px;top:72px;resize:both;pointer-events:auto}
-    .entity-sheet-header{cursor:move}
-    @media(max-width:760px){.entity-sheet{left:8px!important;top:8px!important;width:calc(100vw - 16px)!important;height:calc(100vh - 16px)!important;resize:none}}
-  `;
-  documentNode.head.append(style);
-}
 
 function button(documentNode, label, action, className = 'ui-primary-tool') {
   const node = documentNode.createElement('button');
   node.type = 'button';
   node.className = className;
   const icon = {
-    '选择': 'mouse-pointer-2', '范围': 'circle', '检查': 'search', '视野': 'eye',
-    '我的角色卡': 'user', '导出': 'download', '导入': 'upload', '回到底图': 'map',
-    '找到我的棋子': 'map-pin',
+    '选择': 'mouse-pointer-2', '范围': 'circle-dashed', '检查': 'search', '视野': 'eye',
+    '我的角色卡': 'user', '导出': 'download', '导入': 'upload', '导入角色卡': 'upload', '回到底图': 'map',
+    '找到我的棋子': 'locate-fixed', '记录': 'book-open', '移动棋子': 'move',
     '恢复地图环境': 'rotate-ccw', '清空当前场景': 'trash-2',
     '移动': 'move', '高度': 'layers', '角色卡': 'user', '打开角色卡': 'user', '公开摘要': 'info',
     '状态': 'sparkles', '棋子配置': 'sliders-horizontal', '设为视野来源': 'eye',
   }[label];
-  node.innerHTML = `${icon ? renderUiIcon(icon) : ''}<span class="ui-command-label">${escapeHtml(label)}</span>`;
+  node.innerHTML = `${icon ? renderUiIcon(icon) : ''}<span class="ui-command-label">${escapeHtml(label === '设为视野来源' ? '视野' : label)}</span>`;
   node.title = label;
   node.setAttribute('aria-label', label);
   if (action) node.addEventListener('click', action);
@@ -72,23 +33,24 @@ function actorView(api, token) {
   try {
     const resolved = api.tokens.resolveActor(token.id);
     const actor = resolved.actor;
+    if (actor?.audienceRestricted || token.audienceRestricted) {
+      const publicActor = actor?.audienceRestricted ? actor : null;
+      const vague = token.audienceVisibility === 'vague' || actor?.audienceVisibility === 'vague';
+      return { actor: vague ? null : publicActor, color: '#176d76',
+        name: vague ? '模糊轮廓' : String(token.name || publicActor?.name || '未知棋子'),
+        avatar: vague ? null : publicActor?.img };
+    }
     const presentation = describeActor(actor, { ruleset: api.ruleset }) || {};
     return {
       actor,
       synthetic: resolved.synthetic === true,
-      name: String(token.name || presentation.name || actor?.name || token.id),
+      name: String(token.name || presentation.name || actor?.name || '未命名棋子'),
       avatar: presentation.avatarDataUrl || null,
       color: presentation.color || '#176d76',
     };
   } catch {
-    return { actor: null, synthetic: false, name: String(token.id), avatar: null, color: '#176d76' };
+    return { actor: null, synthetic: false, name: '未知棋子', avatar: null, color: '#176d76' };
   }
-}
-
-function locationLabel(token) {
-  if (token?.placement === 'feature') return `Feature ${token.featureId || '—'}`;
-  if (token?.placement === 'map') return `x ${Number(token.x).toFixed(1)} · y ${Number(token.y).toFixed(1)}`;
-  return '未放置';
 }
 
 export function createAppShellUiV2() {
@@ -100,7 +62,6 @@ export function createAppShellUiV2() {
       const mapElement = api.map.getContainer();
       const documentNode = mapElement.ownerDocument || document;
       const shell = mapElement.closest('.app-shell') || documentNode;
-      installStyles(documentNode);
       installStatusUiStyles(documentNode);
 
       const toolbar = shell.querySelector('.toolbar');
@@ -111,7 +72,7 @@ export function createAppShellUiV2() {
       const importInput = documentNode.createElement('input');
       importInput.type = 'file';
       importInput.accept = 'application/json,.json,application/zip,.zip';
-      importInput.className = 'ui-file-input';
+      importInput.hidden = true;
       shell.append(importInput);
 
       function playerShell() {
@@ -129,14 +90,13 @@ export function createAppShellUiV2() {
 
       function activatePanel(name) {
         api.setActivePanel?.(name);
-        shell.querySelectorAll('[data-ui-panel]').forEach(node => node.classList.toggle('active', node.dataset.uiPanel === name));
         if (name === 'current') renderCurrent();
       }
 
       let library = null;
       if (tabbar) {
         tabbar.replaceChildren();
-        library = button(documentNode, '角色库', () => activatePanel('actors'), 'ui-sidebar-tab active');
+        library = button(documentNode, '角色', () => activatePanel('actors'), 'ui-sidebar-tab active');
         library.dataset.uiPanel = 'actors';
         const current = button(documentNode, '对象', () => activatePanel('current'), 'ui-sidebar-tab');
         current.dataset.uiPanel = 'current';
@@ -145,7 +105,6 @@ export function createAppShellUiV2() {
 
       function setMainTool(tool) {
         api.setTool?.(tool);
-        toolbar?.querySelectorAll('[data-main-tool]').forEach(node => node.classList.toggle('active', node.dataset.mainTool === tool));
       }
 
       function locateMyToken() {
@@ -167,6 +126,16 @@ export function createAppShellUiV2() {
         const select = button(documentNode, '选择', () => { setMainTool('pan'); activatePanel('current'); });
         select.dataset.mainTool = 'pan';
         select.classList.add('active');
+        const move = button(documentNode, '移动棋子', () => {
+          const id = api.selection.getPrimaryTokenId?.();
+          if (!id || api.tokens.get(id)?.placement !== 'map' || (playerShell() && !api.multiplayer?.canControlToken?.(id))) {
+            api.showToast?.('请先选择可以移动的地图棋子', 'info');
+            return;
+          }
+          setMainTool('pan');
+          api.movementUi?.begin?.(id);
+        });
+        move.dataset.mainTool = 'token-move';
         const range = button(documentNode, '范围', () => { setMainTool('aoe'); activatePanel('areas'); });
         range.dataset.mainTool = 'aoe';
         myActorButton = button(documentNode, '我的角色卡', openMyActor);
@@ -175,13 +144,14 @@ export function createAppShellUiV2() {
         locateButton.dataset.locateOwnToken = ''; locateButton.hidden = true;
         const inspect = button(documentNode, '检查', () => { setMainTool('inspect'); activatePanel('inspect'); });
         inspect.dataset.mainTool = 'inspect';
-        const vision = button(documentNode, '视野', () => activatePanel('vision'));
+        const vision = button(documentNode, '视野', () => { setMainTool('pan'); activatePanel('vision'); });
         vision.dataset.visionTool = 'true';
-        toolbar.append(select, locateButton, range, inspect, vision, myActorButton);
+        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision);
       }
 
       let exportButton = null;
       let importButton = null;
+      let actorImport = null;
       let resetButton = null;
       let clearButton = null;
       if (toolbarRight) {
@@ -191,6 +161,7 @@ export function createAppShellUiV2() {
           catch (error) { api.showToast?.(`导出失败：${error.message}`, 'error'); }
         });
         importButton = button(documentNode, '导入', () => importInput.click());
+        if (api.entities?.canImportXlsx) actorImport = button(documentNode, '导入角色卡', () => api.entities.requestImport());
         async function resetAction(action, label) {
           if (resetButton.disabled || clearButton.disabled) return;
           resetButton.disabled = true; clearButton.disabled = true;
@@ -205,9 +176,10 @@ export function createAppShellUiV2() {
         const menu = documentNode.createElement('details');
         menu.className = 'ui-command-menu';
         menu.dataset.worldCommands = 'true';
-        menu.innerHTML = `<summary title="世界操作" aria-label="世界操作">${renderUiIcon('settings')}</summary><div class="ui-command-popover"></div>`;
+        menu.innerHTML = `<summary title="管理与设置" aria-label="管理与设置">${renderUiIcon('settings')}</summary><div class="ui-command-popover"></div>`;
         const menuBody = menu.querySelector('.ui-command-popover');
         resetButton.classList.add('danger'); clearButton.classList.add('danger');
+        if (actorImport) menuBody.append(actorImport);
         menuBody.append(exportButton, importButton, button(documentNode, '回到底图', () => api.resetView?.()), resetButton, clearButton);
         menuBody.addEventListener('click', event => { if (event.target.closest('button')) menu.open = false; });
         toolbarRight.append(menu);
@@ -227,7 +199,8 @@ export function createAppShellUiV2() {
 
       function renderCurrent() {
         if (!currentPanel) return;
-        const player = playerShell();
+        const connection = api.multiplayer?.getConnectionState?.();
+        const player = playerShell() || (connection?.retainsServerState && !connection.connected);
         const tokenId = api.selection.getPrimaryTokenId?.();
         const token = tokenId ? api.tokens.get(tokenId) : null;
         if (!token) {
@@ -239,6 +212,7 @@ export function createAppShellUiV2() {
         }
         const view = actorView(api, token);
         const overview = describeObjectInspector(api, token, view.actor);
+        const location = overview.restricted ? null : inspectorLocation(api.mapPackage, token, player);
         const card = documentNode.createElement('div');
         card.className = 'ui-current-card';
         card.dataset.tokenId = token.id;
@@ -250,17 +224,20 @@ export function createAppShellUiV2() {
         if (view.avatar) avatar.innerHTML = `<img ${contentImageAttributes(view.avatar, escapeHtml)} alt="">`;
         else avatar.textContent = (Array.from(view.name.trim())[0] || '?').toUpperCase();
         const title = documentNode.createElement('div');
-        const strong = documentNode.createElement('strong'); strong.textContent = view.name;
+        const strong = documentNode.createElement('strong'); strong.textContent = strong.title = view.name;
         const small = documentNode.createElement('small');
-        small.textContent = `${view.synthetic ? '独立实例' : '共享角色'} · ${api.world?.getActiveScene?.()?.name || '当前场景'}`;
-        title.append(strong, documentNode.createElement('br'), small);
+        small.textContent = overview.restricted ? '公开摘要' :
+          [view.synthetic ? '独立实例' : '共享角色', location.name].filter(Boolean).join(' · ');
+        small.title = small.textContent;
+        title.append(strong, small);
         head.append(avatar, title);
         card.append(head);
 
         if (overview.health) {
           const section = documentNode.createElement('section');
           section.className = 'ui-object-health';
-          section.innerHTML = `<div class="ui-object-health-heading"><span>生命</span><strong>${escapeHtml(overview.health.label)}</strong></div>`;
+          const label = String(overview.health.label).replace(/(\d)\/(?=\d)/, '$1 / ');
+          section.innerHTML = `<div class="ui-object-health-heading"><span>生命</span><strong>${escapeHtml(label)}</strong></div>`;
           const bar = documentNode.createElement('div');
           bar.className = 'ui-object-health-track';
           bar.setAttribute('role', 'img');
@@ -274,14 +251,23 @@ export function createAppShellUiV2() {
         }
         if (!overview.restricted) {
           const statusSnapshot = resolveStatusUiSnapshot(api, { actorId: token.actorId, tokenId: token.id });
-          card.insertAdjacentHTML('beforeend', `<div class="ui-status-summary">${renderStatusStrip(statusSnapshot.statuses, { limit: 6, emptyText: '无状态' })}</div>`);
+          const strip = renderStatusStrip(statusSnapshot.statuses, { limit: 6 });
+          card.insertAdjacentHTML('beforeend', `<div class="ui-status-summary"><b>状态</b>${strip ||
+            `<span class="desk-empty">${renderUiIcon('sparkles')}暂无状态</span>`}</div>`);
         }
 
         const meta = documentNode.createElement('div');
         meta.className = 'ui-token-meta';
         for (const [label, value] of overview.properties) {
           const row = documentNode.createElement('div');
-          row.innerHTML = `<span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>`;
+          row.innerHTML = `<span>${escapeHtml(label === '移动' ? '行动' : label)}</span><strong>${escapeHtml(value)}</strong>`;
+          meta.append(row);
+        }
+        if (location) {
+          const row = documentNode.createElement('div');
+          row.className = 'ui-object-location';
+          row.innerHTML = `<span>当前位置</span><strong>${escapeHtml(location.name || location.coordinates)}</strong>`;
+          if (location.coordinates) row.title = location.coordinates;
           meta.append(row);
         }
         const debug = documentNode.createElement('details');
@@ -295,15 +281,19 @@ export function createAppShellUiV2() {
         primary.className = 'ui-object-primary';
         if (view.actor?.id) primary.append(button(documentNode, overview.restricted ? '公开摘要' : '打开角色卡',
           () => api.entities?.openToken?.(token.id), 'small-button primary'));
-        card.append(primary);
+        if (primary.childElementCount) card.append(primary);
 
         const actions = documentNode.createElement('div');
         actions.className = 'ui-actions';
         const canControl = !player || api.multiplayer?.canControlToken?.(token.id) === true;
         if (canControl && token.placement === 'map') {
-          actions.append(button(documentNode, '移动', () => api.movementUi?.begin?.(token.id), 'small-button'));
+          const moving = () => api.getTool?.() === 'token-move';
+          const action = button(documentNode, '移动', () => moving()
+            ? api.movementUi?.cancel?.() : api.movementUi?.begin?.(token.id), 'small-button');
+          updateMoveAction(action, moving());
+          actions.append(action);
         } else if (canControl && token.placement === 'feature') {
-          actions.append(button(documentNode, '离开 Feature', () => void api.movement?.exitFeature?.(token.id), 'small-button primary'));
+          actions.append(button(documentNode, '离开建筑', () => void api.movement?.exitFeature?.(token.id), 'small-button primary'));
         }
         if (canControl) actions.append(button(documentNode, '高度', event => api.elevation?.openTokenElevationEditor?.(token.id, event), 'small-button'));
         if (canControl && !overview.restricted) {
@@ -311,18 +301,14 @@ export function createAppShellUiV2() {
             const rect = event.currentTarget.getBoundingClientRect();
             void api.statusUi?.openQuickHud?.(token.id, { x: rect.left, y: rect.bottom });
           }, 'small-button'));
-          if (token.placement === 'map') actions.append(button(documentNode, '设为视野来源', async () => {
+          if (player) actions.append(button(documentNode, '记录', () => activatePanel('chat'), 'small-button'));
+          else if (token.placement === 'map') actions.append(button(documentNode, '设为视野来源', async () => {
             try { await api.vision?.setSource?.(token.id); activatePanel('vision'); }
             catch (error) { api.showToast?.(error.message, 'error'); }
           }, 'small-button'));
         }
-        card.append(actions);
+        if (!overview.restricted && actions.childElementCount) card.append(actions);
         if (overview.properties.length) card.append(meta);
-        const location = documentNode.createElement('section');
-        location.className = 'ui-object-location';
-        const feature = token.placement === 'feature' ? api.mapPackage.features?.find(item => item.id === token.featureId) : null;
-        location.innerHTML = `<h3>当前位置</h3><p>${renderUiIcon('map-pin')}<span>${escapeHtml(feature?.name || locationLabel(token))}</span></p>`;
-        card.append(location);
         if (!player) card.append(debug);
         const existing = currentPanel.querySelector('.ui-current-card');
         if (!existing || existing.dataset.tokenId !== String(token.id)) currentPanel.replaceChildren(card);
@@ -331,6 +317,7 @@ export function createAppShellUiV2() {
           for (const part of [...existing.children]) if (!classes.has(part.className)) part.remove();
           for (const [index, part] of [...card.children].entries()) {
             let current = [...existing.children].find(node => node.className === part.className);
+            if (current && part === debug) debug.open = current.open;
             if (!current) current = part;
             else if (current.outerHTML !== part.outerHTML) { current.replaceWith(part); current = part; }
             if (existing.children[index] !== current) existing.insertBefore(current, existing.children[index] || null);
@@ -345,6 +332,7 @@ export function createAppShellUiV2() {
         if (locateButton) locateButton.hidden = !player;
         if (exportButton) exportButton.hidden = player;
         if (importButton) importButton.hidden = player;
+        if (actorImport) actorImport.hidden = player || api.multiplayer?.getCapabilities?.()?.canManageStructure === false;
         if (resetButton) resetButton.hidden = player;
         if (clearButton) clearButton.hidden = player;
         if (player && actorPanel?.classList?.contains('active')) activatePanel('current');
@@ -373,10 +361,6 @@ export function createAppShellUiV2() {
         off.push(api.on?.(eventName, scheduleCurrent));
       }
       off.push(api.on?.('multiplayer:capabilities', applySessionShell));
-      off.push(api.on?.('tool:change', event => {
-        const tool = event.detail?.tool || api.getTool?.();
-        toolbar?.querySelectorAll('[data-main-tool]').forEach(node => node.classList.toggle('active', node.dataset.mainTool === tool));
-      }));
       off.push(api.on?.('app:destroy', () => {
         if (summaryFrame !== null) windowNode.cancelAnimationFrame(summaryFrame);
         off.splice(0).forEach(dispose => dispose?.());
@@ -384,7 +368,6 @@ export function createAppShellUiV2() {
       }));
 
       api.setActivePanel?.('current');
-      shell.querySelectorAll('[data-ui-panel]').forEach(node => node.classList.toggle('active', node.dataset.uiPanel === 'current'));
       applySessionShell();
       installWorkbenchChrome(api, { shell, documentNode });
       installVisionPanel(api, { container: api.uiPanels?.get?.('vision') });

@@ -1,6 +1,6 @@
 import {
-  BookOpen, Check, ChevronDown, ChevronRight, Circle, Download, Droplet, Eye, Info, Layers, Map,
-  MapPin, Minus, MoreHorizontal, MousePointer2, Move, PanelRightClose, PanelRightOpen,
+  BookOpen, Check, ChevronDown, ChevronRight, Circle, CircleDashed, Download, Droplet, Eye, Info, Layers, Map,
+  LocateFixed, MapPin, Minus, MoreHorizontal, MousePointer2, Move, PanelRightClose, PanelRightOpen,
   Plus, RotateCcw, Ruler, Search, Settings, Shield, SlidersHorizontal, Sparkles, Trash2,
   Undo2, Upload, User, Users, X,
 } from 'lucide';
@@ -11,11 +11,13 @@ const ICONS = Object.freeze({
   'chevron-down': ChevronDown,
   'chevron-right': ChevronRight,
   circle: Circle,
+  'circle-dashed': CircleDashed,
   download: Download,
   droplet: Droplet,
   eye: Eye,
   info: Info,
   layers: Layers,
+  'locate-fixed': LocateFixed,
   map: Map,
   'map-pin': MapPin,
   minus: Minus,

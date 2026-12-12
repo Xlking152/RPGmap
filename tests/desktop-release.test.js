@@ -71,7 +71,7 @@ test('the city candidate freezes its own map and refuses a legacy map under the 
   const receipt = await assembleDesktopRelease(f);
   assert.equal(receipt.map.fingerprint, map.fingerprint);
   assert.deepEqual(await verify(f), receipt);
-  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.2.0.rpgmap', 'README.md', 'RPGmap-Setup-3.1.0.exe', 'SHA256SUMS.txt']);
+  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.2.rpgmap', 'README.md', 'RPGmap-Setup-3.1.0.exe', 'SHA256SUMS.txt']);
   const stale = await fixture('3.1.0');
   await assert.rejects(assembleDesktopRelease(stale), /地图身份|Map identity|version|版本/);
 });

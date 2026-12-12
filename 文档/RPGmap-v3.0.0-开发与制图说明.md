@@ -144,39 +144,48 @@ node scripts/ui-art-session-review.mjs --art-version 1.1.2
 
 本轮仅上传开发检查点，不合并 `main`、不创建 Tag、安装器或 Release。
 
-## 7. 北门 2.5D 试玩（本地候选）
+## 7. 二维全城与实房检查
 
-[市街与北门样板](../maps/lanzhou-25d/README.md)已在本机 GM 和玩家双窗口验证棋子移动、测距、城门遮挡、整毁与恢复、重连和探索记录。开发服务可切换 2.5D，普通构建不包含试验模型；需用 `VITE_RPGMAP_25D=1` 构建独立样板房间。默认构建仍有第 6 节记录的体积阻塞，本次复测总 JS gzip 340,886 B、总 CSS gzip 18,059 B。
+3.1.0 候选统一使用 Leaflet 和原有的 SVG 地物。生产与独立客户端都不加载立体渲染器，开发服务使用相同的地图入口。高度、遮挡、门、探索和伤害继续由原有米制空间规则和场景数据决定，不能通过移除渲染层改变结算。
 
-以下三项已接入真实房间。地图与规则数据沿用原格式；玩家侧以服务器投影为准。下列证据属于本地候选，不代表正式版。
+新场景使用兰州 1.1.2 的二维美术，共 103 个地物、32 张 WebP。新导出不含模型。已安装的 1.2.0 测试包仍按原始指纹校验，保留原地图引用；客户端只使用它原有的 SVG 与二维资源，不替换地图或重写存档。
 
-### 7.1 标记编辑
+### 7.1 隔离房间
 
-- 2.5D 点地预览，确认后放置、改名、编辑说明或移动标记；删除须二次确认。授权沿用原操作。GM 模拟玩家视野时禁用写入。
-- 实房核对新增、移动、内容和删除；390px 触屏另核对切 2D、退出重进后仍能找回标记。
+在工程目录执行以下命令，使用环境中的 Node 24.19.0、本地 Chrome 和 Playwright Core。若 Playwright Core 不在工程中，设置 `RPGMAP_PLAYWRIGHT_CORE` 指向其本地安装目录。
 
-### 7.2 范围攻击
+~~~powershell
+node scripts/export-map-packages.mjs --out output/city-2d-package --map-version 1.1.2
+npm run build -- --outDir output/city-check-flat/app
+node scripts/ui-local-session.mjs --city check --run flat
+# 在另一终端执行：
+node scripts/northgate-room-review.mjs city-check --run flat
+~~~
 
-- 使用同一地图米制坐标预览圆形或扇形；点击命中项显示轮廓。取消扇形不会写 World；确认圆形只新增一个范围和一条破坏事件。检查的是权威操作结果，不另存 3D 范围。
+自动化只能操作指定的隔离 World。交给用户试玩时，另用 `output/city-play-flat/app`、`--city play --run flat` 和 `city-play --run flat`。两个目录分别保存测试与试玩数据，不要混用。不要分发主持人入口、密钥、会话文件、存档或验收截图。
 
-### 7.3 局部破坏
+### 7.2 验证边界
 
-- 墙体和建筑按场景事件派生的多边形裁切，不用模型推断导航或视线。东北墙测试点 (3490,1540) 避开门体独立遮挡；测试对照缺口、相邻完整墙、通行和视线。实房另查 2D 遮罩、3D 点墙恢复、撤销恢复和撤销原攻击。
+检查桌面和 390px 下的身份申请、审批、角色控制、棋子定位、视野、重连，以及控制台和资源请求。运行 `npm run check:bundle -- --dist output/city-check-flat/app` 检查原始预算。浏览器接收的压缩字节仅用于评价实际网络流量，不能替代完整构建的 JS/CSS 体积门槛。
 
-### 7.4 开桌、联合验收与边界
+### 7.3 西市与全城候选包
 
-- `scripts/ui-local-session.mjs --northgate before|after|play` 为三种用途分别开房；先准备 1.1.2 测试地图包和相应的显式 2.5D 构建，应用放在各自 `output/northgate-*/app`。仅监听本机回环。绝不要把控制文件、主持人入口或测试世界打包分发。
-- `scripts/northgate-room-review.mjs before|after|play` 使用本机 Chrome（Playwright Core 可通过 `RPGMAP_PLAYWRIGHT_CORE` 指定），只允许操作对应目录的隔离 World。play 只初始化缺失角色、检查入口，不重置已经开始的团。
-- 新版实房覆盖继续上次世界、首次申请、拒绝并重试、分配角色、找回棋子、390px 直接移动、西市步行至北门与浮桥、门开关授权投影、局部缺口、断线清除和重进保留。截图、简要性能样本和测试报告存于忽略的本机输出目录。本轮未在真手机或跨机 VPN 上验证。
-- 普通构建不带试验 GLB。以同一工具链复测，普通包首屏 JS gzip 8,571 → 8,567 B；总 JS 340,886 → 342,721 B；CSS 18,059 → 18,343 B。后两项仍分别超过 328,432 / 7,429 B，不能据此发布。首次用户是否能无提示完成路线仍待试玩，之后才推广到其他街区。
+应用仍为 3.1.0。1.1.3 为西市对照版，1.1.4 为纯二维全城本地试玩版，不改变正式发行目标。两版保持相同的地物、命中几何、道路和初始镜头，不批量替换现有 World 引用。地图包内的美术资源通过包内相对路径引用。
 
-## 8. 全城候选（3.1.0 / 地图 1.2.0）
+- `maps/lanzhou/city-art.js` 使用 72 张透明 WebP，分别为地面 8、官署及神祠 8、军营及工坊 10、马厩及仓廪 8、民居 12、城防 6、山石植被 10、农田河岸 6、渡口 4。跟随地物受损的物件放在对应地物组内。近景小件共用接触阴影，避免各自创建模糊滤镜表面。
+- `city-life.js` 复用西市版 8 套人物、车马帧，21 条路线共 64 人、8 车。可选的 `lane` 表示路线中心两侧偏移（0 至 3 地图单位），`stops` 是最多 8 个不重复的路线点下标。街景在客户端本地运行，不产生棋子、权限、碰撞、探索、存档或网络操作。远景降频，拖动、缩放或页面隐藏时暂停。门、断桥和弹坑读取当前场景的权威数据。
+- `viewpoints.js` 定义地图坐标取景框。可选 `viewpoints` 数组包含 1 至 32 个 `{id,name,bounds:[left,top,right,bottom]}`。ID 唯一，边界不得越出地图。只有已连接的主持人可用，返回历史只保留一次，跨场景及身份切换时丢弃。
 
-第 7 节描述历史上的北门样板。全城使用普通生产构建：2.5D 客户端按需加载，仅为受信任且内容指纹匹配的兰州地图启用。模型及贴图通过地图包服务提供；桌面应用不内置第二份兰州资源。旧场景仍引用原来的包。
+用独立且未使用过的运行名执行下列示例。对照版使用 `1.1.3`、`city-2d-package-113` 和 `baseline`，全城版使用 `1.1.4`、`city-2d-package-114` 和 `candidate`，不要混用目录。
 
-1. 执行 `node scripts/export-map-packages.mjs --out output/city-art-package --map-version 1.2.0`。
-2. 执行 `npx vite build --outDir output/city-check/app`，启动 `node scripts/ui-local-session.mjs --city check`，再从另一终端运行 `node scripts/northgate-room-review.mjs city-check`。该脚本只接受指定的隔离房间，验证全城视点、GM 与玩家的真实连接和权威地图交互。
-3. 试玩与自动检查不得使用同一份 World。将普通构建放在 `output/city-play/app`，用 `--city play` 启动，再运行 `node scripts/northgate-room-review.mjs city-play` 初始化试玩。入口卡仅限本机，不提交会话数据和密钥。
-4. 发布候选须通过现有严格 JS/CSS 预算、桌面打包及 Windows 安装测试。地图导出、浏览器截图和本地房间测试均不能替代这些门槛。
+~~~powershell
+node scripts/export-map-packages.mjs --out output/city-2d-package-114 --map-version 1.1.4
+npm run build -- --outDir output/city-check-candidate/app
+node scripts/ui-local-session.mjs --city check --run candidate --art-version 1.1.4
+# 在另一终端执行。--atlas 会移动测试棋子、破坏并恢复测试地物，仅供隔离房间。
+node scripts/northgate-room-review.mjs city-check --run candidate --art-version 1.1.4 --atlas
+# 两版都已通过验收后，从截图及镜头元数据生成本地对照页。
+node scripts/city-compare.mjs baseline candidate
+~~~
 
-本候选使用 Node 24.19.0、npm 11.17.0 的本机普通构建：首屏 JS gzip 8,759 B（上限 11,726），所有 JS 545,681 B（上限 328,432），所有 CSS 19,678 B（上限 7,429）。动态 3D 模块也计入总量。2,079 项自动化测试通过，独立 GM/玩家浏览器复测通过；总量门槛未通过，不能据此发布 Windows 正式安装器。跨机 VPN 和干净 Windows 安装不在本轮本机验收范围内。
+对照页在 `output/city-art/index.html`，需保留两个检查房对应的 `output/playwright/city-check-*/atlas` 截图目录。页面只引用本地相对路径。试玩须另建 `city-play-<运行名>/app`，分别使用 `--city play` 和 `city-play`，禁止把测试数据目录交给玩家。

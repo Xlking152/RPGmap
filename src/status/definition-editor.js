@@ -1,11 +1,7 @@
+import { escapeHtml } from '../ui/html.js';
 import { STATUS_ICON_NAMES } from './model.js';
 import { renderUiIcon } from '../ui/icons.js';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
 
 function safeColor(value, fallback = '#59686b') {
   const color = String(value || '').trim();

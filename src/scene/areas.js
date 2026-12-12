@@ -191,8 +191,8 @@ export function createSceneAreaSystem() {
       }
 
       function actorName(token) {
-        try { return api.tokens.resolveActor(token.id)?.actor?.name || token.id; }
-        catch { return token.id; }
+        try { return token.name || api.tokens.resolveActor(token.id)?.actor?.name || '未命名棋子'; }
+        catch { return '未知棋子'; }
       }
 
       function inputRow(label, name, value, { type = 'number', min = null, max = null, step = null } = {}) {
@@ -211,7 +211,7 @@ export function createSceneAreaSystem() {
 
       function renderEditor(area) {
         const section = createElement(documentNode, 'div', 'section');
-        section.append(createElement(documentNode, 'h2', '', `编辑：${area.name || area.id}`));
+        section.append(createElement(documentNode, 'h2', '', area.name || '未命名范围'));
         const grid = createElement(documentNode, 'div', 'field-grid');
         grid.append(inputRow('名称', 'name', area.name, { type: 'text' }));
         if (area.shape === 'circle') grid.append(inputRow('半径（米）', 'radius', area.radius, { min: 1, step: 1 }));
@@ -234,10 +234,10 @@ export function createSceneAreaSystem() {
         select.name = 'anchor';
         const free = documentNode.createElement('option'); free.value = ''; free.textContent = '自由放置'; select.append(free);
         for (const marker of cachedMarkers) {
-          const option = documentNode.createElement('option'); option.value = `marker:${marker.id}`; option.textContent = `标记 · ${marker.name || marker.id}`; select.append(option);
+          const option = documentNode.createElement('option'); option.value = `marker:${marker.id}`; option.textContent = `标记 · ${marker.name || '未命名'}`; select.append(option);
         }
         for (const token of api.tokens?.list?.() || []) {
-          const option = documentNode.createElement('option'); option.value = `token:${token.id}`; option.textContent = `Token · ${actorName(token)}`; select.append(option);
+          const option = documentNode.createElement('option'); option.value = `token:${token.id}`; option.textContent = `棋子 · ${actorName(token)}`; select.append(option);
         }
         select.value = area.anchor?.type === 'token'
           ? `token:${area.anchor.tokenId}`
@@ -262,17 +262,34 @@ export function createSceneAreaSystem() {
 
         const actions = createElement(documentNode, 'div', 'button-row');
         for (const [action, label, className] of [
-          ['preview', '预览影响', ''], ['apply', '应用破坏', 'danger'], ['duplicate', '复制', ''], ['delete', '删除', 'danger'],
+          ['preview', '预览影响', 'primary'], ['apply', '应用破坏', 'danger'], ['duplicate', '复制', ''], ['delete', '删除', 'danger'],
         ]) {
           const button = createElement(documentNode, 'button', `small-button ${className}`.trim(), label);
           button.type = 'button'; button.dataset.areaAction = action; button.dataset.areaId = area.id;
-          if (action === 'apply') button.disabled = !preview || preview.areaId !== area.id;
+          if (action === 'apply') button.disabled = preview?.areaId !== area.id
+            || !(preview.objectIds?.length || preview.clipHits?.length || preview.craterPolygon);
           actions.append(button);
         }
         section.append(actions);
         if (preview?.areaId === area.id) {
-          const hits = (preview.objectIds?.length || 0) + (preview.clipHits?.length || 0);
-          section.append(createElement(documentNode, 'p', 'preview-summary', `预计影响 ${hits} 个 Feature${preview.craterPolygon ? '，并形成弹坑' : ''}`));
+          const hits = [...preview.objectIds, ...preview.clipHits.map(hit => hit.featureId)];
+          const summary = createElement(documentNode, 'p', 'preview-summary', `预计影响 ${hits.length} 个地物${preview.craterPolygon ? '，并形成弹坑' : ''}`);
+          summary.setAttribute?.('role', 'status');
+          section.append(summary);
+          if (hits.length && api.focusFeature) {
+            const list = createElement(documentNode, 'div', 'area-targets');
+            const capabilities = api.multiplayer?.getCapabilities?.();
+            const player = capabilities?.connected && capabilities.role !== 'gm';
+            for (const id of hits) {
+              const feature = featureById(api.mapPackage, id);
+              if (!feature || (player && (feature.hidden || feature.visibility?.mode && feature.visibility.mode !== 'public'))) continue;
+              const target = createElement(documentNode, 'button', 'occupant-button', feature.name || '未命名地物');
+              target.type = 'button'; target.title = '定位地物';
+              target.addEventListener('click', () => api.focusFeature(id));
+              list.append(target);
+            }
+            section.append(list);
+          }
         }
         return section;
       }
@@ -281,12 +298,18 @@ export function createSceneAreaSystem() {
         if (!panel || destroyed) return;
         panel.replaceChildren();
         const create = createElement(documentNode, 'div', 'section');
-        create.append(createElement(documentNode, 'h2', '', '范围 / 场景破坏'));
-        create.append(createElement(documentNode, 'p', '', '选择形状后点击地图放置；范围可绑定 Marker 或 Scene Token。'));
+        create.append(createElement(documentNode, 'h2', '', placingShape ? '正在放置范围' : '新建范围'));
         const row = createElement(documentNode, 'div', 'button-row');
         for (const [shape, label] of [['circle', '圆形'], ['sector', '扇形'], ['rectangle', '矩形']]) {
           const button = createElement(documentNode, 'button', 'small-button', label);
+          if (shape === placingShape) button.className += ' primary';
           button.type = 'button'; button.dataset.newAreaShape = shape; row.append(button);
+        }
+        if (placingShape) {
+          const cancel = createElement(documentNode, 'button', 'small-button', '取消放置');
+          cancel.type = 'button';
+          cancel.addEventListener('click', cancelPlacement);
+          row.append(cancel);
         }
         create.append(row);
         panel.append(create);
@@ -295,7 +318,7 @@ export function createSceneAreaSystem() {
         const list = createElement(documentNode, 'div', 'section');
         list.append(createElement(documentNode, 'h2', '', `已保存范围 · ${areas().length}`));
         for (const item of areas()) {
-          const button = createElement(documentNode, 'button', `occupant-button${String(item.id) === String(selectedAreaId) ? ' selected' : ''}`, item.name || item.id);
+          const button = createElement(documentNode, 'button', `occupant-button${String(item.id) === String(selectedAreaId) ? ' selected' : ''}`, item.name || '未命名范围');
           button.type = 'button'; button.dataset.selectArea = item.id; list.append(button);
         }
         if (!areas().length) list.append(createElement(documentNode, 'div', 'empty-state compact', '暂无范围'));
@@ -446,11 +469,15 @@ export function createSceneAreaSystem() {
       };
       api.map.on('click', mapClick);
 
-      const keydown = event => {
-        if (event.key !== 'Escape' || !placingShape) return;
+      function cancelPlacement() {
+        if (!placingShape) return;
         placingShape = null;
         api.setTool?.('pan');
+        renderPanel();
         status('范围放置已取消');
+      }
+      const keydown = event => {
+        if (event.key === 'Escape') cancelPlacement();
       };
       documentNode.addEventListener('keydown', keydown);
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { escapeHtml } from '../src/ui/html.js';
 
 test('NPC and monster imports refresh visible templates on canonical Actor changes without interaction', async () => {
   // Run the real panel with a minimal map adapter; no browser layout is required.
@@ -9,7 +10,7 @@ test('NPC and monster imports refresh visible templates on canonical Actor chang
   const factory = vm.runInNewContext(source.replace(/^import .*;\r?\n/gm, '')
     .replace('export function createLightweightMarkerSystem', 'function createLightweightMarkerSystem')
     + '\ncreateLightweightMarkerSystem;', {
-    structuredClone,
+    structuredClone, escapeHtml,
     L: { layerGroup: () => ({ addTo() { return this; }, clearLayers() {} }) },
   });
   const handlers = new Map();

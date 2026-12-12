@@ -4,13 +4,10 @@
   --ui-bg: #f3f5f7;
   --ui-surface: #ffffff;
   --ui-surface-alt: #f5f7f9;
-  --ui-surface-muted: var(--ui-surface-alt);
-  --ui-ink: #222b33;
-  --ui-text: var(--ui-ink);
+  --ui-ink: #222c33;
   --ui-muted: #64717e;
   --ui-line: #dce3e8;
-  --ui-border: var(--ui-line);
-  --ui-accent: #087e8b;
+  --ui-accent: #087e85;
   --ui-accent-hover: #066775;
   --ui-accent-soft: #e7f3f5;
   --ui-danger: #b94143;

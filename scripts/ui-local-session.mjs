@@ -8,7 +8,7 @@ import { ManagedWorldStore } from '../deployment/local-server/managed-worlds.mjs
 import { assertWorldState } from '../deployment/local-server/world-schema.mjs';
 import { serverRuleset } from '../deployment/local-server/ruleset-authority.mjs';
 import { readUiReviewOptions } from './ui-review-options.mjs';
-import { cityArtFingerprint } from '../maps/lanzhou-25d/art-reference.js';
+import { resolveLanzhouExportPreset } from './map-export-presets.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { artReview, mapVersion, sessionName, archiveDirectory } = readUiReviewOptions(process.argv.slice(2));
@@ -22,11 +22,14 @@ await readFile(path.join(appDirectory, 'index.html'));
 const maps = await new MapPackageStore({ root: path.join(dataRoot, 'packages', 'maps') }).initialize();
 const mapReference = { id: 'northern-song-lanzhou-1104', version: mapVersion };
 if (!maps.list().some(map => map.id === mapReference.id && map.version === mapReference.version)) {
+  if (city && maps.list().length) {
+    throw new Error('This city room has a different map. Choose a new --run name to keep its data intact');
+  }
   const archive = artReview ? path.join(root, 'output', archiveDirectory, `北宋兰州城-${mapVersion}.rpgmap`)
     : path.join(root, 'output', 'ui-refresh', 'content-packages', '北宋兰州城-1.1.0.rpgmap');
   await maps.install(await readFile(archive));
 }
-if (city && !maps.list().some(map => map.id === mapReference.id && map.version === mapVersion && map.fingerprint === cityArtFingerprint)) {
+if (city && !maps.list().some(map => map.id === mapReference.id && map.version === mapVersion && map.fingerprint === resolveLanzhouExportPreset(mapVersion).fingerprint)) {
   throw new Error('The city room requires the exact approved archive; existing World data was not changed');
 }
 const rulesets = await new RulesetPackageStore({ root: path.join(dataRoot, 'packages', 'rulesets'), builtins: [serverRuleset] }).initialize();
@@ -69,13 +72,11 @@ child.stdout.on('data', async chunk => {
   await writeFile(path.join(output, 'session.json'), JSON.stringify({ origin, hostUrl, joinCode,
     ...(city || sessionName.startsWith('northgate-') ? { managerSecret } : {}),
     dataRoot, worldId: world.id, serverPid: child.pid, controllerPid: process.pid }, null, 2));
-  if (sessionName === 'northgate-play' || sessionName === 'city-play') {
+  if (sessionName === 'northgate-play' || /^city-play(?:-|$)/.test(sessionName)) {
     // These private launch cards stay outside the server's public directory.
     const head = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="referrer" content="no-referrer">';
-    const playHost = new URL(hostUrl);
-    playHost.searchParams.set('mapView', '25d');
-    await writeFile(path.join(output, '主持人入口.html'), head + '<title>主持人入口</title><h1>' + title + '</h1><a rel="noreferrer" href="' + playHost.href + '">以主持人身份进入房间</a><p>请勿将本文件转发给玩家。</p>');
-    await writeFile(path.join(output, '玩家邀请.html'), head + '<title>玩家邀请</title><h1>' + title + '</h1><p>本机房间加入码：<strong>' + joinCode + '</strong></p><a rel="noreferrer" href="' + origin + '/?mapView=25d">申请加入游戏</a>');
+    await writeFile(path.join(output, '主持人入口.html'), head + '<title>主持人入口</title><h1>' + title + '</h1><a rel="noreferrer" href="' + hostUrl + '">以主持人身份进入房间</a><p>请勿将本文件转发给玩家。</p>');
+    await writeFile(path.join(output, '玩家邀请.html'), head + '<title>玩家邀请</title><h1>' + title + '</h1><p>本机房间加入码：<strong>' + joinCode + '</strong></p><a rel="noreferrer" href="' + origin + '/">申请加入游戏</a>');
   }
   console.log(`UI session ready: ${origin}`);
 });

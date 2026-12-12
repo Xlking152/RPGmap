@@ -9,6 +9,7 @@ export async function registerInstalledMapPackages(registry, fetchImpl = globalT
     if (!loaded.ok) throw Object.assign(new Error('map_package_not_found'), { code: 'map_package_not_found' });
     const map = await loaded.json();
     if (map.fingerprint !== entry.fingerprint) throw new Error('map_package_fingerprint_changed');
+    if (entry.previewUrl === url + '/files/preview.webp') map.previewUrl = entry.previewUrl;
     return map;
   } });
   return catalog.maps || [];

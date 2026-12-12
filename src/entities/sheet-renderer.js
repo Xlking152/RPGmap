@@ -1,14 +1,11 @@
+import { escapeHtml as escapeEntityHtml } from '../ui/html.js';
 import { describeActor } from '../actor/index.js';
 import { normalizeActorClassification } from '../actor/classification.js';
 import { renderUiIcon } from '../ui/icons.js';
 
 const STYLE_ID = 'rpgmap-entity-system-style';
 
-export function escapeEntityHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[ch]);
-}
+export { escapeEntityHtml };
 
 export function editableEntityTarget(target) {
   return target instanceof HTMLElement
@@ -26,25 +23,21 @@ export function installEntityStyles(documentNode) {
   style.id = STYLE_ID;
   style.textContent = `
     [data-tool="marker"], [data-tool="marker-select"], [data-action="clear-markers"], [data-tab="markers"] { display:none !important; }
-    .entity-toolbar-button { white-space:nowrap; }
-    .entity-panel { display:grid; gap:10px; }
-    .entity-panel-head { display:flex; gap:7px; flex-wrap:wrap; align-items:center; }
-    .entity-help { font-size:12px; color:#687477; line-height:1.55; }
-    .entity-card { border:1px solid rgba(70,90,90,.2); border-radius:10px; padding:10px; background:rgba(255,255,255,.72); display:grid; gap:8px; }
+    .entity-panel,.entity-card { display:grid; }
+    .entity-panel-head,.entity-card-actions { display:flex; flex-wrap:wrap; align-items:center; }
+    .entity-help { font-size:12px; color:var(--ui-muted); line-height:1.55; }
     .entity-card-top { display:flex; align-items:center; gap:9px; }
     .entity-avatar, .entity-avatar img { width:42px; height:42px; border-radius:50%; object-fit:cover; }
     .entity-avatar { display:grid; place-items:center; background:#3d9b63; color:#fff; font-weight:800; overflow:hidden; flex:0 0 auto; }
     .entity-card-copy { min-width:0; flex:1; }
-    .entity-card-copy strong { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; }
-    .entity-card-copy small { color:#667477; }
-    .entity-card-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+    .entity-card-copy strong { display:block; overflow-wrap:anywhere; }
+    .entity-card-copy small { color:var(--ui-muted); }
     .entity-card-actions label { display:inline-flex; gap:5px; align-items:center; }
     .entity-card-actions input[type="number"] { width:72px; }
     .token-config { overflow:hidden; }
     .token-movement-adjudication { margin:6px 10px 0; padding:7px 9px; border-left:3px solid #a66b16; background:#fff4d8; color:#71470c; font-size:12px; overflow-wrap:anywhere; }
     .token-config-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-bottom:1px solid #dce3e0; }
-    .token-config-tabs button { min-width:0; border-top:1px solid #dce3e0; padding:9px 4px; cursor:pointer; font-weight:750; }
-    .token-config-tabs button.active { background:#fff; }
+    .token-config-tabs button { min-width:0; cursor:pointer; font-weight:600; }
     .token-config-body { min-width:0; }
     .token-config-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; }
     .token-config-grid label { min-width:0; display:grid; font-size:12px; }
@@ -61,11 +54,10 @@ export function installEntityStyles(documentNode) {
     .entity-sheet-window > .entity-sheet { position:fixed; pointer-events:auto; }
     .entity-sheet { width:min(880px,94vw); box-sizing:border-box; }
     .entity-sheet-header { position:sticky; top:0; z-index:3; display:flex; cursor:default; }
-    .entity-sheet-header .entity-avatar, .entity-sheet-header .entity-avatar img { width:64px; height:64px; }
     .entity-sheet-title { flex:1; }
-    .entity-sheet-title input { width:100%; font-size:20px; font-weight:800; border:0; border-bottom:1px solid #aab5b3; background:transparent; padding:3px 0; }
+    .entity-sheet-title input { width:100%; border:0; background:transparent; text-overflow:ellipsis; }
     .entity-formbar { display:flex; align-items:center; flex-wrap:wrap; }
-    .entity-formbar select { min-width:140px; }
+
     .entity-sheet-tabs { display:flex; min-width:0; overflow-x:auto; }
     .entity-sheet-tab { white-space:nowrap; border:0; background:transparent; cursor:pointer; }
     .entity-sheet-body { display:grid; }
@@ -113,11 +105,11 @@ export function installEntityStyles(documentNode) {
     .entity-template-runtime-readonly [data-actor-operation], .entity-template-runtime-readonly [data-form-select], .entity-template-runtime-readonly [data-sheet-action="cycle-form"] { pointer-events:none; opacity:.55; }
     @keyframes entity-indicator { 0%{opacity:0;transform:translate(-50%,-6px)} 15%,75%{opacity:1;transform:translate(-50%,0)} 100%{opacity:0;transform:translate(-50%,-8px)} }
     @media(max-width:760px){
-      .entity-sheet-v3{min-width:0;width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px);left:8px!important;top:8px!important;height:calc(100vh - 16px)!important;max-height:calc(100vh - 16px)}
+      .entity-sheet-v3{min-width:0;width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px);left:8px!important;top:8px!important;height:calc(100dvh - 16px)!important;max-height:calc(100dvh - 16px)}
       .entity-public-status-options{grid-template-columns:1fr}
       .entity-sheet-backdrop:not(.entity-sheet-window){padding:8px}
-      .entity-sheet-window > .entity-sheet{max-width:calc(100vw - 16px);max-height:calc(100vh - 16px)}
-      .entity-resource .entity-resource-edit{grid-column:1/-1}
+
+
       .token-config-grid{grid-template-columns:1fr}
       .token-config-feedback{grid-column:1}
       .token-config-tabs button{padding-inline:2px}

@@ -68,6 +68,30 @@ async function setup({ catalog = fixture(), storage = new Map(), desktop, post, 
   return { container, api, requests, panel, navigate, storage };
 }
 
+test('installed art follows the active scene and a map in any scene cannot be uninstalled', async () => {
+  const catalog = fixture();
+  catalog.worlds[0].activeSceneId = 'second';
+  catalog.worlds[0].scenes = [{ id: 'first', mapPackage: { id: 'another', version: '1' } },
+    { id: 'second', mapPackage: { id: 'lanzhou', version: '1.1.0' } }];
+  const ui = await setup({ catalog });
+  assert.equal(findClass(ui.panel('worlds'), 'setup-detail-preview').attributes.src, catalog.maps[0].previewUrl);
+  const remove = descendants(ui.panel('maps')).find(node => node.tag === 'button');
+  assert.ok(descendants(findClass(ui.panel('maps'), 'setup-map-card')).some(node => node.tag === 'button' && node.disabled));
+  assert.equal(remove.disabled, false);
+});
+
+test('recovery point search scopes matching records and hides stale restore actions', async () => {
+  const ui = await setup();
+  const backups = ui.panel('backups');
+  const query = fieldByLabel(backups, '搜索恢复点名称或日期');
+  query.value = '2026-10-15';
+  query.event('input');
+  assert.equal(findClass(backups, 'setup-detail').hidden, true);
+  query.value = '2026-10-16';
+  query.event('input');
+  assert.equal(findClass(backups, 'setup-detail').hidden, false);
+});
+
 test('management navigation persists its selected view and separates five work areas', async () => {
   const storage = new Map();
   const first = await setup({ storage });

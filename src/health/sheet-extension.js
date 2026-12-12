@@ -1,3 +1,4 @@
+import { escapeHtml } from '../ui/html.js';
 import { deriveActorDocument, describeActorSheet } from '../actor/index.js';
 import { resolveActorEffects } from '../status/model.js';
 import { describeHealth, healthModeOptions, healthOperationPresentation } from './model.js';
@@ -5,9 +6,6 @@ import { renderUiIcon } from '../ui/icons.js';
 
 const STYLE_ID = 'rpgmap-health-system-style';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-}
 
 function subjectFromSheet(api, sheet) {
   const actorId = sheet?.dataset.actorId;
@@ -53,23 +51,18 @@ function installStyles(documentNode) {
   const style = documentNode.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    .entity-health-panel { display:grid; gap:10px; }
-    .entity-health-head { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
-    .entity-health-head h3 { margin:0; display:flex; align-items:baseline; gap:9px; flex-wrap:wrap; }
-    .entity-health-compact { font-size:18px; color:#344548; letter-spacing:.2px; }
-    .entity-health-head label { display:flex; gap:6px; align-items:center; font-size:12px; color:#617073; }
-    .entity-health-values { display:grid; grid-template-columns:repeat(4,minmax(90px,1fr)); gap:7px; }
-    .entity-health-value { border:1px solid #dce3df; border-radius:8px; padding:8px; background:#f8faf8; }
-    .entity-health-value b { display:block; font-size:18px; margin-top:2px; }
-    .entity-health-value input { display:block; width:100%; box-sizing:border-box; margin-top:5px; padding:5px 6px; border:1px solid #cdd6d2; border-radius:6px; font:inherit; font-weight:800; }
-    .entity-health-bar { display:flex; height:9px; border-radius:8px; overflow:hidden; background:#e7ebe8; }
+    .entity-health-panel,.entity-health-values { display:grid; }
+    .entity-health-head,.entity-health-head h3,.entity-health-head label { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    .entity-health-head { justify-content:space-between; }
+    .entity-health-head label,.entity-health-status { font-size:12px; }
+    .entity-health-value b { display:block; }
+    .entity-health-value input { display:block; width:100%; margin-top:5px; }
+    .entity-health-bar { display:flex; overflow:hidden; }
     .entity-health-bar span { min-width:0; }
-    .entity-health-status { font-size:12px; font-weight:800; color:#59676a; }
-    .entity-health-status.is-danger { color:#a33c37; }
     .ui-health-mini { display:grid; gap:5px; padding:7px 8px; border-radius:7px; background:#f1f4f2; font-size:12px; }
     .ui-health-mini strong { color:#344548; }
     .ui-health-mini small { color:#697679; }
-    @media (max-width:760px) { .entity-health-values{grid-template-columns:1fr 1fr;} }
+
   `;
   documentNode.head.append(style);
 }
@@ -167,8 +160,8 @@ export function renderActorHealthPanel(api, actor, { actorId = actor.id, tokenId
     ${actionRows ? `<div class="entity-play-health-actions">${actionRows}</div><div class="entity-play-health-feedback" data-sheet-health-feedback role="status"></div>` : ''}
     ${view.status ? `<div class="entity-health-status ${view.danger ? 'is-danger' : ''}">${escapeHtml(view.status)}</div>` : ''}
     ${adjustments}
-    ${view.help ? `<div class="entity-help" data-sheet-edit-only>${escapeHtml(view.help)}</div>` : ''}
-    ${independentTemplate ? '<div class="entity-help">此设置只影响之后创建的独立 Token；现有实例的生命规则和当前生命不会改变。实例当前生命请从 Token 卡修改。</div>' : ''}
+    ${view.help && !String(view.help).includes('Health Runtime') ? `<div class="entity-help" data-sheet-edit-only>${escapeHtml(view.help)}</div>` : ''}
+    ${independentTemplate ? '<div class="entity-help">仅影响新建棋子，现有实例的生命规则和当前生命不会改变。</div>' : ''}
   </section>`;
 }
 

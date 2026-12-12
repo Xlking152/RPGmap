@@ -38,13 +38,20 @@ export function createMapGridRenderer({ map, mapPackage, layer, leaflet, getSpac
     lastViewport = null;
     layer.clearLayers();
     const options = { pane: 'gridPane', interactive: false, weight: 0.7, className: 'grid-minor' };
+    const vertical = [], horizontal = [];
     for (let x = Math.floor(minX / spacing) * spacing; x <= maxX + spacing; x += spacing) {
-      leaflet.polyline([worldToLatLng({ x, y: minY }, mapPackage.height),
-        worldToLatLng({ x, y: maxY }, mapPackage.height)], options).addTo(layer);
+      vertical.push([worldToLatLng({ x, y: minY }, mapPackage.height),
+        worldToLatLng({ x, y: maxY }, mapPackage.height)]);
     }
     for (let y = Math.floor(minY / spacing) * spacing; y <= maxY + spacing; y += spacing) {
-      leaflet.polyline([worldToLatLng({ x: minX, y }, mapPackage.height),
-        worldToLatLng({ x: maxX, y }, mapPackage.height)], options).addTo(layer);
+      horizontal.push([worldToLatLng({ x: minX, y }, mapPackage.height),
+        worldToLatLng({ x: maxX, y }, mapPackage.height)]);
+    }
+    // Dense grids use two Leaflet multi-polylines. Separate axes retain the
+    // original opacity at intersections without a layer per visible metre.
+    for (const axis of [vertical, horizontal]) {
+      if (axis.length > 16) leaflet.polyline(axis, options).addTo(layer);
+      else for (const line of axis) leaflet.polyline(line, options).addTo(layer);
     }
     lastViewport = viewport;
     return true;

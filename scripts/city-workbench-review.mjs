@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { readUiReviewOptions } from './ui-review-options.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const folder = path.join(root, 'output', 'city-workbench');
+const { sessionName, mapVersion } = readUiReviewOptions(['--city', 'workbench', ...process.argv.slice(2)]);
+const folder = path.join(root, 'output', sessionName);
 const session = JSON.parse(await readFile(path.join(folder, 'session.json'), 'utf8'));
 assert.equal(path.resolve(session.dataRoot), path.join(folder, 'data'));
 assert.equal(new URL(session.hostUrl).origin, session.origin);
 assert.equal(new URL(session.hostUrl).hostname, '127.0.0.1');
 const { world: hostedWorld } = await (await fetch(session.origin + '/api/health')).json();
 assert.equal(hostedWorld.worldId, session.worldId);
-assert.equal(hostedWorld.mapPackage.version, '1.2.0');
-const output = path.join(root, 'output', 'playwright', 'city-workbench');
+assert.equal(hostedWorld.mapPackage.version, mapVersion);
+const output = path.join(root, 'output', 'playwright', sessionName);
 await mkdir(output, { recursive: true });
 const { chromium } = createRequire(import.meta.url)(process.env.RPGMAP_PLAYWRIGHT_CORE || 'playwright-core');
 const browser = await chromium.launch({channel: 'chrome', headless: true});
@@ -26,7 +28,6 @@ const capture = async (name) => {
 page.on('pageerror', error=>errors.push(error.message));
 page.on('response', response=>{if(response.status()>=400)errors.push(response.status()+' '+new URL(response.url()).pathname);});
 try {
-  const url = new URL(session.hostUrl); url.searchParams.set('mapView','25d');
   const manager = await browser.newContext();
   await manager.addCookies([{ url:session.origin, name:'rpgmap_manager', value:session.managerSecret, httpOnly:true, sameSite:'Strict' }]);
   const setup = await manager.newPage();
@@ -45,10 +46,10 @@ try {
     await setup.screenshot({path:path.join(output,layout+'-setup.png'),mask:[setup.locator('.setup-connection')]});
   }
   await manager.close();
-  await page.goto(url.href);
+  await page.goto(session.hostUrl);
   await page.waitForFunction(()=>document.querySelector('#app')?.rpgMapApp?.multiplayer.getStatus()?.session?.role === 'gm');
   const portrait = 'data:image/webp;base64,' + (await readFile(path.join(root,'scripts/fixtures/ui-silver-portrait.webp'))).toString('base64');
-  await page.evaluate(async ({worldId, portrait}) => {
+  await page.evaluate(async ({worldId, portrait, start}) => {
     const api = document.querySelector('#app').rpgMapApp, world = api.world.get();
     if (world.id !== worldId) throw new Error('Review world changed');
     const actor = id => ({...api.ruleset.actor.createFromImport({formName:'普通',identity:{name:id==='city-runner'?'西市行旅':'州衙书记'},
@@ -58,7 +59,7 @@ try {
     for(const id of ['city-runner','city-clerk']) if(!world.actors.some(entry=>entry.id === id))
       ops.push({type:'actor.upsert',payload:{actor:actor(id)}});
     if(!api.tokens.get('city-runner-token'))ops.push({type:'token.create',payload:{sceneId:world.activeSceneId,token:{
-      id:'city-runner-token',name:'西市行旅',actorId:'city-runner',actorLink:true,placement:'map',x:3268.5,y:2195.5,
+      id:'city-runner-token',name:'西市行旅',actorId:'city-runner',actorLink:true,placement:'map',...start,
       diameterMeters:1,elevationMeters:0,visibility:{mode:'public',userIds:[]},effects:[]}}});
     if(ops.length)await api.world.performOperations(ops,{source:'city-workbench-review'});
     for(const [id,title,folder,mode,markdown] of [
@@ -69,8 +70,8 @@ try {
     }
     await api.chat.message('西市行旅已到北门。');
     await api.chat.combat('北门巡查 · 第一回合');
-  },{worldId:session.worldId,portrait});
-  await page.locator('[data-game-map25d] canvas').waitFor();
+  },{worldId:session.worldId,portrait,start:mapVersion === '1.1.2' ? {x:3268.5,y:2195.5} : {x:3370.5,y:1774.5}});
+  await page.locator('.leaflet-container .leaflet-pane svg [data-feature-id="gate-north"]').first().waitFor({state:'attached'});
   for (const [layout, width, height] of [['desktop',1440,900],['mobile',390,844]]) {
     await page.setViewportSize({width,height});
     const toggle=page.locator('[data-inspector-toggle]');
@@ -88,12 +89,21 @@ try {
     await page.getByLabel('筛选跑团记录').selectOption('combat');
     await page.locator('.chat-log .chat-entry.combat').first().waitFor();
     assert.equal(await page.locator('.chat-log .chat-entry.chat').count(),0); await capture(layout+'-history');
+    const commands = page.locator('[data-world-commands] > summary');
+    if (await commands.isVisible() && !await page.locator('[data-journal]').isVisible()) await commands.click();
     await page.locator('[data-journal]').click();
     const journal=page.locator('.journal-dialog[open]');
     const search=journal.getByLabel('搜索资料');await search.fill('城防');
     await journal.getByRole('button',{name:'北门交接簿'}).click();
     await journal.getByText('今日交接',{exact:true}).waitFor();
     assert.equal(await journal.getByRole('button',{name:'西市货单'}).count(),0);await capture(layout+'-journal');
+    const panes = await journal.evaluate(dialog => {
+      const rect = name => dialog.querySelector(name).getBoundingClientRect().toJSON();
+      return { index: rect('.journal-index'), reader: rect('.journal-main') };
+    });
+    assert(panes.reader.width > 120 && panes.reader.height > 90, 'Journal reader must remain usable');
+    assert(layout === 'desktop' ? panes.index.right <= panes.reader.left + 1 : panes.index.bottom <= panes.reader.top + 1,
+      'Journal navigation must not cover the reader');
     await journal.getByRole('button',{name:'编辑',exact:true}).click();
     await journal.getByLabel('可见范围').selectOption('party');await journal.getByLabel('队伍 ID').waitFor();
     assert.equal(await journal.getByLabel('用户 ID').count(),0);

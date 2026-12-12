@@ -1,3 +1,5 @@
+import { escapeHtml } from '../ui/html.js';
+import { inspectorLocation } from '../ui/object-inspector.js';
 import { latLngToWorld } from '../engine/geometry.js';
 import { TOKEN_DIAMETERS_METERS } from '../elevation/model.js';
 import { createActorTokenAtPoint, relocateActorTokenAtPoint } from '../token/placement.js';
@@ -20,11 +22,6 @@ function id(value) {
   return String(value ?? '').trim();
 }
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[ch]);
-}
 
 function confirmWith(documentNode, message) {
   const fn = documentNode?.defaultView?.confirm || globalThis.confirm;
@@ -39,13 +36,6 @@ function promptWith(documentNode, message, value) {
 function resolvedActorName(api, tokenId) {
   try { return api.tokens.resolveActor?.(tokenId)?.actor?.name || `Token ${tokenId}`; }
   catch { return `Token ${tokenId}`; }
-}
-
-function positionLabel(token) {
-  if (token?.placement === 'feature') return `建筑 ${token.featureId || '未知'}`;
-  const x = Number(token?.x);
-  const y = Number(token?.y);
-  return Number.isFinite(x) && Number.isFinite(y) ? `${Math.round(x)}, ${Math.round(y)}` : '未知';
 }
 
 export function createEntityTokenController({
@@ -146,7 +136,7 @@ export function createEntityTokenController({
     };
     pendingRelocationTokenId = null;
     closeSheet();
-    renderHud(`放置 Token：${pendingPlacementOptions.name} · ${pendingPlacementOptions.actorLink ? '共享角色数据' : '独立实例'}`);
+    renderHud(`放置棋子：${pendingPlacementOptions.name} · ${pendingPlacementOptions.actorLink ? '共享角色数据' : '独立实例'}`);
     setStatus(`放置 Token：请在地图上点击“${pendingPlacementOptions.name}”的位置`);
     return true;
   }
@@ -165,7 +155,7 @@ export function createEntityTokenController({
     pendingActorId = null;
     pendingRelocationTokenId = target;
     closeSheet();
-    renderHud(`重新放置 Token：点击地图移动“${resolvedActorName(api, target)}”`);
+    renderHud(`重新放置棋子：点击地图移动“${resolvedActorName(api, target)}”`);
     setStatus('重新放置 Token：请选择可通行的 1m 格子');
     return true;
   }
@@ -402,9 +392,18 @@ export function createEntityTokenController({
     return result;
   }
 
-  function renderActorTokenSection(actor) {
+  function renderActorTokenSection(actor, tokenId = null) {
     const structureAllowed = canManageStructure();
-    const cards = actorTokens(actor.id).map(token => {
+    const candidates = actorTokens(actor.id).filter(token => !token.audienceRestricted && (!tokenId || id(token.id) === id(tokenId)));
+    const cards = candidates.map(token => {
+      const location = inspectorLocation(api.mapPackage || {}, token, !structureAllowed);
+      const position = location.coordinates || location.name;
+      const subtitle = [token.actorLink === false ? '独立实例' : '共享角色', location.name || position,
+        `高度 ${Number(token.elevationMeters) || 0} m`].join(' · ');
+      const tokenName = token.name || actor.name || '未命名棋子';
+      if (!tokenId && candidates.length > 1) {
+        return `<button type="button" class="token-choice small-button" data-sheet-action="open-instance" data-token-id="${escapeHtml(token.id)}"><strong>${escapeHtml(tokenName)}</strong><small>${escapeHtml(subtitle)}</small></button>`;
+      }
       const tab = tokenTab(token.id);
       const userId = api.multiplayer?.getStatus?.()?.session?.userId || '';
       const visionAllowed = structureAllowed
@@ -413,7 +412,7 @@ export function createEntityTokenController({
       const diameter = Number(token.diameterMeters) || 1;
       const rotation = normalizeTokenRotation(token.rotation);
       const scene = api.world.getActiveScene?.() || {};
-      const tokenName = String(token.name || resolvedActorName(api, token.id));
+
       const movementMode = api.movement?.getPreferredMode?.(token.id) || token.movement?.mode || 'walk';
       const movementCapabilities = token.movement?.capabilities || {};
       const movementBudget = scene.settings?.movementBudgetMetersPerTurn;
@@ -421,8 +420,8 @@ export function createEntityTokenController({
       const basic = `<div class="token-config-grid">
         <label>实例名称 <input data-token-name data-token-id="${escapeHtml(token.id)}" maxlength="80" value="${escapeHtml(tokenName)}" ${structureAllowed ? '' : 'disabled'}></label>
         <label>数据模式 <select data-token-link data-token-id="${escapeHtml(token.id)}" ${structureAllowed && actor.type === 'pc' ? '' : 'disabled'}><option value="linked" ${token.actorLink !== false ? 'selected' : ''}>共享角色</option><option value="unlinked" ${token.actorLink === false ? 'selected' : ''}>独立实例</option></select></label>
-        <label>所在场景 <input value="${escapeHtml(scene.name || scene.id || '')}" disabled></label>
-        <label>坐标 <input value="${escapeHtml(positionLabel(token))}" disabled></label>
+        <label>所在场景 <input value="${escapeHtml(scene.name || '当前场景')}" disabled></label>
+        <label>当前位置 <input value="${escapeHtml(position)}" disabled></label>
         <label>高度 <button type="button" class="small-button" data-sheet-action="edit-token-elevation" data-token-id="${escapeHtml(token.id)}" ${elevationAllowed ? '' : 'disabled'}>${Number(token.elevationMeters) || 0} m</button></label>
         <label>直径 <select data-token-diameter data-token-id="${escapeHtml(token.id)}" ${structureAllowed ? '' : 'disabled'}>${TOKEN_DIAMETERS_METERS.map(value => `<option value="${value}" ${Number(value) === diameter ? 'selected' : ''}>${value} m</option>`).join('')}</select></label>
         <label>旋转 <input type="number" min="0" max="359" step="15" value="${rotation}" data-token-rotation data-token-id="${escapeHtml(token.id)}" ${structureAllowed ? '' : 'disabled'}></label>
@@ -469,13 +468,20 @@ export function createEntityTokenController({
         : '';
       let displayedActor = actor;
       try { displayedActor = api.tokens.resolveActor?.(token.id)?.actor || actor; } catch { /* Keep the available template portrait. */ }
-      return `<div class="entity-card token-config" data-token-id="${escapeHtml(token.id)}"><div class="entity-card-top">${entityAvatarHtml(displayedActor, api.ruleset)}<div class="entity-card-copy"><strong>${escapeHtml(tokenName)}</strong><small>${token.actorLink === false ? '独立实例' : '共享角色'} · ${escapeHtml(positionLabel(token))}</small></div></div>${adjudication}<nav class="token-config-tabs" aria-label="棋子设置">${[['basic','基础'],['vision','视野'],['permissions','权限'],['advanced','高级']].map(([value,label]) => `<button type="button" class="${tab === value ? 'active' : ''}" aria-current="${tab === value ? 'page' : 'false'}" data-sheet-action="token-config-tab" data-token-id="${escapeHtml(token.id)}" data-token-tab="${value}">${label}</button>`).join('')}</nav><div class="token-config-body">${content}</div></div>`;
+      return `<div class="entity-card token-config" data-token-id="${escapeHtml(token.id)}"><div class="entity-card-top">${entityAvatarHtml(displayedActor, api.ruleset)}<div class="entity-card-copy"><strong>${escapeHtml(tokenName)}</strong><small>${escapeHtml(subtitle)}</small></div></div>${adjudication}<nav class="token-config-tabs" aria-label="棋子设置">${[['basic','基础'],['vision','视野'],['permissions','权限'],['advanced','高级']].map(([value,label]) => `<button type="button" class="${tab === value ? 'active' : ''}" aria-current="${tab === value ? 'page' : 'false'}" data-sheet-action="token-config-tab" data-token-id="${escapeHtml(token.id)}" data-token-tab="${value}">${label}</button>`).join('')}</nav><div class="token-config-body">${content}</div></div>`;
     }).join('');
-    return `<section class="entity-section"><h3>地图棋子</h3>${cards || '<div class="entity-empty">当前角色尚未放置棋子。</div>'}<button type="button" class="small-button" data-sheet-action="place-token">放置到地图</button></section>`;
+    const place = !tokenId && canPlace(actor.id)
+      ? '<button type="button" class="small-button" data-sheet-action="place-token">放置到地图</button>' : '';
+    return `<section class="entity-section"><h3>${tokenId ? '当前棋子' : '本场棋子 · ' + candidates.length}</h3>${cards || '<div class="entity-empty">暂无可用棋子</div>'}${place}</section>`;
   }
 
   async function handleSheetAction(actionNode, actor) {
     const action = actionNode?.dataset?.sheetAction;
+    if (action === 'open-instance') {
+      const target = actorTokens(actor.id).find(item => id(item.id) === actionNode.dataset.tokenId && !item.audienceRestricted);
+      if (target) api.entities.openToken(target.id, 'token');
+      return true;
+    }
     if (action === 'place-token') { beginPlacement(actor.id); return true; }
     if (action === 'token-config-tab') {
       tokenTabs.set(String(actionNode.dataset.tokenId), String(actionNode.dataset.tokenTab || 'basic'));

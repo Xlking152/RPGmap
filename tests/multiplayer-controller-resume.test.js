@@ -360,6 +360,22 @@ async function confirmRequest(socket, client, operationId, revision, change = ()
   await socket.receive({ type: 'document.batch.ack', operationId, revision, results: [] });
 }
 
+test('the chat composer sends only ordinary player text immediately and after world updates', async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const message = { text: 'Market', event: 'chat', data: null };
+  const first = client.api.multiplayer.appendChat(message);
+  client.api.multiplayer.appendChatAfterWorld(message);
+  for (let i = 0; i < 2; ++i) {
+    const request = documentRequests(socket)[i];
+    assert.equal(request.writes[0].intent, 'chat.append');
+    assert.deepEqual(request.writes[0].data, { text: message.text });
+    await confirmRequest(socket, client, request.operationId, 5 + i);
+    await settle();
+  }
+  await first;
+  assert.equal(client.api.multiplayer.getStatus().pendingOperationCount, 0);
+});
+
 test('public chat waits for a confirmed conflict snapshot and retries the same intent with one confirmation timer', async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1), starts = [], ends = [], pending = new Map();
   let clock = 10, completed = false;

@@ -320,6 +320,24 @@ function normalizeFeature(feature, index, destructibleCategories) {
   return Object.freeze({ ...feature, id, category, capabilities });
 }
 
+function normalizeViewpoints(entries, width, height) {
+  const reject = () => {
+    throw Object.assign(new TypeError('Invalid MapPackage: invalid viewpoints'), { code: 'map_viewpoints_invalid' });
+  };
+  if (!Array.isArray(entries) || !entries.length || entries.length > 32) reject();
+  const ids = new Set();
+  return Object.freeze(Array.from(entries, entry => {
+    const { id, name, bounds } = entry || {};
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(id) || ids.has(id)
+      || typeof name !== 'string' || !name.trim() || name.length > 64 || /[\x00-\x1f\x7f]/.test(name)
+      || !Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite)
+      || !(0 <= bounds[0] && bounds[0] < bounds[2] && bounds[2] <= width
+        && 0 <= bounds[1] && bounds[1] < bounds[3] && bounds[3] <= height)) reject();
+    ids.add(id);
+    return Object.freeze({ ...entry, bounds: Object.freeze([...bounds]) });
+  }));
+}
+
 const preparedMapPackages = new WeakSet();
 
 // Receipt for the plain, frozen object produced here, never a caller's Proxy.
@@ -369,6 +387,7 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
     logicalLayers: Object.freeze(layerPlan.map((entry) => entry.id)),
     featureTaxonomy,
     features,
+    ...(rawPackage.viewpoints === undefined ? {} : { viewpoints: normalizeViewpoints(rawPackage.viewpoints, width, height) }),
     ...(ruins === undefined ? {} : { artAssets: Object.freeze({ ...rawPackage.artAssets, ruins }) }),
     occlusionShapes,
     lights: Object.freeze((Array.isArray(rawPackage.lights) ? rawPackage.lights : []).map(normalizeLightDescriptor)),

@@ -160,10 +160,10 @@ export function createCombatController({ selection } = {}) {
         }).addTo(turnLayer);
       }
 
-      function render() {
+      function render(selectionOnly = false) {
         const appState = api.getState();
         const combat = store.state.combat;
-        renderCombatTracker(tracker, combat, appState, resolveTokenView);
+        if (!selectionOnly) renderCombatTracker(tracker, combat, appState, resolveTokenView);
         renderCombatTopbar(top, combat, appState, selectedIds().length, addableSelectedCount(), resolveTokenView);
         renderTurn();
         applyPermissionUi();
@@ -309,6 +309,13 @@ export function createCombatController({ selection } = {}) {
       });
 
       tracker.addEventListener('click', event => {
+        const fold = event.target.closest?.('[data-combat-fold]');
+        if (fold) {
+          const list = tracker.querySelector('.combat-tracker-list');
+          list.hidden = !list.hidden;
+          fold.setAttribute('aria-expanded', String(!list.hidden));
+          return;
+        }
         const remove = event.target.closest?.('[data-combat-remove]');
         if (remove) {
           if (!requireCombatManager()) { event.preventDefault(); return; }
@@ -330,7 +337,7 @@ export function createCombatController({ selection } = {}) {
           }
           return;
         }
-        if (event.target.closest?.('input,.combatant-drag,button')) return;
+        if (event.target.closest?.('input,.combatant-drag,button:not([data-combat-focus])')) return;
         const row = event.target.closest?.('[data-token-id]');
         if (row) focusToken(row.dataset.tokenId);
       });
@@ -387,7 +394,7 @@ export function createCombatController({ selection } = {}) {
         tracker.querySelectorAll('.combatant-row.drag-over').forEach(node => node.classList.remove('drag-over'));
       });
 
-      selection?.subscribe?.(() => render());
+      selection?.subscribe?.(() => render(true));
       api.on('token:move', event => {
         const current = store.state.combat?.state === 'active' ? currentCombatant(store.state.combat) : null;
         if (current && String(current.tokenId) === String(event.detail?.tokenId || event.detail?.id || '')) renderTurn();

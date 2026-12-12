@@ -194,6 +194,35 @@ function validateData(data, svg, files, manifest) {
     if (!ids.has(decodeEntities(match[2]))) fail(`SVG references unknown Feature ${match[2]}`, 'map_archive_reference_invalid');
   }
   visitAssets(data.artAssets, files);
+  if (data.ambience !== undefined) {
+    const { sprites, routes } = data.ambience || {};
+    const reject = () => fail('Invalid street decoration', 'map_ambience_invalid');
+    if (!Array.isArray(sprites) || sprites.length !== 8 || !Array.isArray(routes)
+      || !routes.length || routes.length > 32) reject();
+    for (const name of sprites) {
+      if (typeof name !== 'string' || !name.endsWith('.webp')) reject();
+      assetPath(name, files, 'ambience.sprites');
+    }
+    let count = 0;
+    for (const route of routes) {
+      const { points, people, carts, barrierId, lane, stops } = route || {};
+      if (!Array.isArray(points) || points.length < 2 || points.length > 128
+        || (barrierId !== undefined && !ids.has(barrierId))
+        || (lane !== undefined && (!Number.isFinite(lane) || lane < 0 || lane > 3))
+        || (stops !== undefined && (!Array.isArray(stops) || stops.length > 8
+          || new Set(stops).size !== stops.length
+          || stops.some(index => !Number.isInteger(index) || index < 0 || index >= points.length)))
+        || ![people, carts].every(n => Number.isSafeInteger(n) && n >= 0)) reject();
+      count += people + carts;
+      if (count > 128) reject();
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)
+          || p[0] < 0 || p[1] < 0 || p[0] > data.width || p[1] > data.height
+          || (i && p[0] === points[i-1][0] && p[1] === points[i-1][1])) reject();
+      }
+    }
+  }
   return data;
 }
 
@@ -202,8 +231,8 @@ function allowedFile(path) {
   if (!path.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg|glb)$/i.test(path)) fail(`Unsupported map package file: ${path}`, 'map_archive_file_unsupported');
 }
 
-// The city renderer needs only a glTF 2 JSON chunk plus one embedded geometry buffer.
-// No extensions, URI references, image decoders or playable code are part of this profile.
+// Validate inert legacy model entries so a previously installed archive can still
+// be checked against its original fingerprint. They are not rendered or served.
 function validateModel(bytes, name) {
   const invalid = () => fail(`Unsupported embedded model: ${name}`, 'map_archive_model_invalid');
   if (bytes.length < 32 || bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2
@@ -330,7 +359,12 @@ export function buildMapArchive({ data, svg, assets = new Map(), metadata = {} }
   const { createSvg: _createSvg, svg: _svg, manifest: _manifest, fingerprint: _fingerprint, source: _source, ...sourceData } = data;
   const jsonData = JSON.parse(JSON.stringify(sourceData));
   const files = new Map(assets instanceof Map ? assets : Object.entries(assets));
-  for (const [path, bytes] of files) { validateMapArchivePath(path); allowedFile(path); files.set(path, Buffer.from(bytes)); }
+  for (const [path, bytes] of files) {
+    validateMapArchivePath(path);
+    allowedFile(path);
+    if (/\.glb$/i.test(path)) fail(`Unsupported map package file: ${path}`, 'map_archive_file_unsupported');
+    files.set(path, Buffer.from(bytes));
+  }
   if (files.has('manifest.json') || files.has('map.json') || files.has('map.svg')) fail('Assets cannot replace required package files');
   files.set('map.json', Buffer.from(JSON.stringify(jsonData)));
   files.set('map.svg', Buffer.from(svg ?? data.svg ?? data.createSvg?.() ?? ''));

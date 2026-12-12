@@ -4,32 +4,35 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { cityArtFingerprint, cityArtVersion } from '../maps/lanzhou-25d/art-reference.js';
-import { mapViewAdapter } from '../maps/lanzhou-25d/view-adapter.js';
+import { releaseMapFor } from '../scripts/release-map.mjs';
+import { resolveLanzhouExportPreset } from '../scripts/map-export-presets.mjs';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
-import { buildMapArchive, inspectMapArchive, rewriteMapArchiveResources } from '../src/packages/map-archive.js';
+import { buildMapArchive, inspectMapArchive, mapFileHash, rewriteMapArchiveResources, writeMapArchiveFiles } from '../src/packages/map-archive.js';
 
-test('the official city map carries all visual assets as inert, fingerprinted files', async () => {
+test('the official 2D city carries all SVG and WebP assets without bundled models or executable files', async () => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-city-export-'));
   try {
     const root = path.join(import.meta.dirname, '..');
-    execFileSync(process.execPath, ['scripts/export-map-packages.mjs','--map-version',cityArtVersion,'--out',out], { cwd: root });
-    const archive = inspectMapArchive(await readFile(path.join(out,`北宋兰州城-${cityArtVersion}.rpgmap`)));
-    assert.equal(archive.fingerprint, cityArtFingerprint);
+    const candidate = releaseMapFor('3.1.0');
+    assert.equal(candidate.version, '1.1.2');
+    assert.throws(() => resolveLanzhouExportPreset('1.2.0'), { code: 'map_export_version_unknown' });
+    execFileSync(process.execPath, ['scripts/export-map-packages.mjs','--map-version',candidate.version,'--out',out], { cwd: root });
+    const archive = inspectMapArchive(await readFile(path.join(out,candidate.localized)));
+    assert.equal(archive.fingerprint, '9679e39503f2ae13ba27e726ef10b1d45db860eb545929829cb2586841f87610');
     const ref = { id: archive.manifest.id, version: archive.manifest.version };
-    const map = { ...rewriteMapArchiveResources(archive, ref), fingerprint: archive.fingerprint };
-    assert(mapViewAdapter.supports(map));
-    assert(!mapViewAdapter.supports({ ...map, version: '1.1.0' }));
-    assert(!mapViewAdapter.supports({ ...map, fingerprint: 'other-content' }));
-    assert(!mapViewAdapter.supports({ ...map, artAssets: {} }));
-    const art = map.artAssets.city25d;
-    for (const name of ['architecture','villager','cart','roof','soil','street']) {
-      const member = archive.data.artAssets.city25d[name];
-      assert(archive.files.has(member), name);
-      assert.equal(art[name], '/api/packages/maps/' + ref.id + '/' + ref.version + '/files/' + member);
+    const map = rewriteMapArchiveResources(archive, ref);
+    assert.equal(map.features.length, 103);
+    assert.match(map.svg, /data-building-art-for/);
+    assert.match(map.svg, /data-tree-art-for/);
+    const assets = [...archive.files.keys()].filter(name => name.startsWith('assets/'));
+    assert.equal(assets.length, 32);
+    const urls = JSON.stringify(map.artAssets);
+    for (const name of assets) {
+      assert.match(name, /^assets\/[\w-]+\.webp$/);
+      assert.ok(urls.includes('/api/packages/maps/' + ref.id + '/' + ref.version + '/files/' + name));
     }
-    assert.equal([...archive.files.keys()].filter(name=>name.endsWith('.glb')).length, 3);
-    assert(![...archive.files.keys()].some(name=>/\.(?:[mc]?js|html|blend|py|wasm)$/i.test(name)));
+    assert.deepEqual([...archive.files.keys()].filter(name => !assets.includes(name)).sort(),
+      ['README.md', 'manifest.json', 'map.json', 'map.svg']);
   } finally { await rm(out, { recursive:true, force:true }); }
 });
 
@@ -43,13 +46,32 @@ function geometryContainer(model) {
   return data;
 }
 
-test('archive rejects external or malformed model resources before publication', () => {
-  const pack = bytes => buildMapArchive({ data:createMinimalReferencePackage(), assets:new Map([['assets/test.glb',bytes]]) });
+test('new map exports cannot include models even if the legacy reader accepts them', () => {
+  const bytes = geometryContainer({ asset: {version:'2.0'}, buffers: [{byteLength:4}] });
+  for (const name of ['assets/test.glb', 'assets/test.GLB']) {
+    assert.throws(() => buildMapArchive({ data: createMinimalReferencePackage(), assets: new Map([[name, bytes]]) }),
+      { code:'map_archive_file_unsupported' });
+  }
+});
+
+test('legacy map compatibility still rejects external or malformed embedded models', () => {
+  const current = inspectMapArchive(buildMapArchive({ data: createMinimalReferencePackage() }));
+  const inspectLegacy = bytes => {
+    const path = 'assets/test.glb';
+    const files = new Map(current.files);
+    const manifest = structuredClone(current.manifest);
+    manifest.files.push({ path, size: bytes.length, sha256: mapFileHash(bytes) });
+    files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+    files.set(path, bytes);
+    return inspectMapArchive(writeMapArchiveFiles(files));
+  };
   const asset = { version:'2.0' }, plain = { asset, buffers:[{ byteLength:4 }] };
-  assert.doesNotThrow(()=>pack(geometryContainer(plain)));
+  const legacy = inspectLegacy(geometryContainer(plain));
+  assert.deepEqual(legacy.data, current.data);
+  assert.equal(legacy.svg, current.svg);
   for (const data of [Buffer.from('not a model'), geometryContainer({asset, buffers:[{byteLength:4,uri:'external.bin'}]}),
     geometryContainer({...plain,images:[{uri:'extra.png'}]}), geometryContainer({...plain,extensionsUsed:['unknown']}),
     geometryContainer({asset,buffers:[{byteLength:5}]}), geometryContainer(plain).subarray(0,-4)]) {
-    assert.throws(()=>pack(data), { code:'map_archive_model_invalid' });
+    assert.throws(()=>inspectLegacy(data), { code:'map_archive_model_invalid' });
   }
 });

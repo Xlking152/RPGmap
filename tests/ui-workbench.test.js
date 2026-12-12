@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { workbenchConnectionLabel, workbenchWorldLabel } from '../src/ui/workbench.js';
+import { workbenchConnectionLabel, workbenchWorldLabel, workbenchScale } from '../src/ui/workbench.js';
+
+test('map readout keeps the actual length through fractional zoom and different map units', () => {
+  for (const units of [0.125, 0.3048, 1, 2.5]) {
+    for (const width of [62, 120]) {
+      for (let zoom = -4; zoom <= 5; zoom += 0.25) {
+        const scale = workbenchScale(zoom, units, width);
+        assert(scale.width > width / 3 && scale.width <= width);
+        assert(Math.abs(scale.width * units / 2 ** zoom - scale.meters) < 1e-8);
+        assert.equal(scale.percent, Math.round(2 ** zoom * 100));
+      }
+    }
+  }
+  assert.deepEqual(workbenchScale(2, 1), { meters: 20, width: 80, percent: 400 });
+});
 
 test('workbench connection summary reflects identity without claiming an offline session is connected', () => {
   assert.equal(workbenchConnectionLabel(), '本地模式');
@@ -42,10 +56,19 @@ test('low-frequency world commands stay permission guarded inside a dismissible 
 
 test('responsive workspace has fixed tool dimensions and separates desktop and mobile inspector tracks', () => {
   const css = readFileSync(new URL('../src/ui/workbench.css', import.meta.url), 'utf8');
-  assert(css.includes('grid-template-columns: 56px minmax(0, 1fr) 376px'));
+  assert(css.includes('grid-template-columns: 56px minmax(0, 1fr) 352px'));
+  assert(css.includes('grid-template-columns: 56px minmax(0, 1fr) 320px'));
   assert(css.includes('grid-template-rows: 54px minmax(100px, 1fr) minmax(0, 36dvh)'));
   assert(css.includes('is-inspector-collapsed'));
   assert(css.includes('white-space: nowrap; text-overflow: ellipsis'));
+});
+
+test('mobile sheet reserves separate grid cells for permissions and close and wraps the complete tab set', () => {
+  const css = readFileSync(new URL('../src/entities/sheet/presentation.css', import.meta.url), 'utf8').split('@media (max-width: 760px)')[1];
+  assert.match(css, /\.entity-sheet-close\s*\{[^}]*grid-area: 1\/3;[^}]*height: 44px;/);
+  assert.match(css, /\[data-actor-ownership-open\]\s*\{[^}]*grid-area: 2\/3;[^}]*height: 44px;/);
+  assert.match(css, /\.entity-sheet-tabs\s*\{[^}]*grid-template-columns: repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.entity-sheet-tab\s*\{[^}]*min-height: 44px;/);
 });
 
 test('routine network feedback keeps revision diagnostics in a tooltip instead of map copy', () => {

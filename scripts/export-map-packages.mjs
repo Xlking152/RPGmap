@@ -4,8 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMapArchive, inspectMapArchive, mapFileHash } from '../src/packages/map-archive.js';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
+import { createLanzhouSvg } from '../maps/lanzhou/package.js';
+import { createStreetAmbience, createStreetArt, streetResources } from '../maps/lanzhou/street-art.js';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
-import { cityAssetFiles } from '../maps/lanzhou-25d/art-reference.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const option = process.argv.indexOf('--out');
@@ -43,7 +44,30 @@ const data = JSON.parse(await readFile(path.join(source, 'runtime.json'), 'utf8'
 const sourceMapVersion = data.version;
 data.version = preset.version;
 data.artAssets = artAssets;
-const template = await readFile(path.join(snapshotSource || source, 'runtime.svg'), 'utf8');
+const quarters = preset.version === '1.1.5';
+const city = quarters || preset.version === '1.1.4';
+const street = city || preset.version === '1.1.3';
+const art = {};
+if (street) {
+  data.initialView = [3080, 1545, 3660, 1875];
+  data.features.find(feature => feature.id === 'gate-north').name = '北门（推定）';
+  if (!city) data.ambience = createStreetAmbience();
+}
+if (city) {
+  const { createCityArt } = await import('../maps/lanzhou/city-art.js');
+  const { createCityAmbience } = await import('../maps/lanzhou/city-life.js');
+  const { cityViewpoints } = await import('../maps/lanzhou/viewpoints.js');
+  art.cityArt = createCityArt();
+  if (quarters) {
+    const { withQuarterArt } = await import('../maps/lanzhou/quarter-art.js');
+    art.cityArt = withQuarterArt(art.cityArt);
+  }
+  data.ambience = createCityAmbience();
+  data.viewpoints = cityViewpoints;
+}
+if (street) art.streetArt = createStreetArt(art.cityArt?.contact);
+const template = street ? createLanzhouSvg({ ...artAssets, ...art })
+  : await readFile(path.join(snapshotSource || source, 'runtime.svg'), 'utf8');
 const svg = template.replace(/__RPGMAP_ASSET_([A-Za-z0-9.]+)__/g, (_token, key) => {
   const resource = key.split('.').reduce((value, part) => value?.[part], artAssets);
   if (typeof resource !== 'string') throw new Error(`Missing runtime SVG asset ${key}`);
@@ -56,14 +80,10 @@ function collect(value) {
 }
 collect(artAssets);
 const assets = new Map(await Promise.all([...resources].map(async resource => [resource, await readFile(path.join(source, ...resource.split('/')))])));
-if (preset.city25d) {
-  artAssets.city25d = { soil: artAssets.loessTerrainUrl, street: artAssets.streetPavingUrl };
-  for (const [slot, file] of Object.entries(cityAssetFiles)) {
-    const resource = 'assets/city25d/' + file;
-    artAssets.city25d[slot] = resource;
-    assets.set(resource, await readFile(path.join(root, 'maps', 'lanzhou-25d', 'assets', file)));
-  }
+for (const resource of [...(street ? streetResources : []), ...(art.cityArt?.resources ?? [])]) {
+  assets.set(resource, await readFile(path.join(source, 'art', ...resource.split('/').slice(1))));
 }
+if (quarters) assets.set('preview.webp', await readFile(path.join(source, 'art', 'cover-115.webp')));
 assets.set('README.md', snapshotSource ? await readFile(path.join(snapshotSource, 'README.md'))
   : Buffer.from(`北宋兰州城：${data.version} 地图内容。请在 RPGmap 启动器的地图管理页导入此文件；导入不会更改既有场景。\n`));
 

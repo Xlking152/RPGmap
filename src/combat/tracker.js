@@ -1,8 +1,7 @@
+import { escapeHtml } from '../ui/html.js';
+import { renderUiIcon } from '../ui/icons.js';
 const STYLE_ID = 'rpgmap-combat-tracker-style';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
-}
 
 export function installCombatStyles(documentNode) {
   if (documentNode.getElementById(STYLE_ID)) return;
@@ -10,38 +9,26 @@ export function installCombatStyles(documentNode) {
   style.id = STYLE_ID;
   style.textContent = `
     .combat-top-controls { display:flex; gap:5px; align-items:center; }
-    .combat-top-status { padding:0 7px; color:#526164; font-size:12px; font-weight:800; white-space:nowrap; }
-    .combat-top-controls .danger { color:#a43b34; border-color:rgba(164,59,52,.3); }
     .rpgmap-combat-tracker {
-      position:absolute; z-index:3350; left:12px; top:12px; width:250px; max-height:calc(100% - 24px);
-      display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden;
-      border:1px solid rgba(49,69,70,.28); border-radius:11px;
-      background:rgba(248,250,247,.96); box-shadow:0 12px 34px rgba(15,25,25,.24);
-      backdrop-filter:blur(5px);
+      position:absolute; z-index:805; right:12px; top:12px; max-height:calc(100% - 24px);
+      display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden; border:1px solid;
     }
-    .rpgmap-combat-tracker[hidden] { display:none !important; }
-    .combat-tracker-head { display:flex; align-items:center; gap:8px; padding:10px 11px; border-bottom:1px solid rgba(55,75,75,.16); }
+    .rpgmap-combat-tracker[hidden],.combat-tracker-list[hidden] { display:none; }
+    .combat-tracker-head { display:flex; align-items:center; gap:8px; border-bottom:1px solid; }
     .combat-tracker-head strong { flex:1; }
-    .combat-tracker-head small { color:#6d797b; }
-    .combat-tracker-list { overflow:auto; padding:6px; display:grid; gap:4px; }
-    .combatant-row {
-      display:grid; grid-template-columns:18px 34px minmax(0,1fr) 54px 24px; gap:6px; align-items:center;
-      min-height:46px; padding:5px; border:1px solid transparent; border-radius:8px; background:#fff;
-    }
-    .combatant-row:hover { border-color:rgba(23,109,118,.24); }
-    .combatant-row.current { border-color:#176d76; box-shadow:inset 3px 0 #176d76; background:#edf6f4; }
+    .combat-tracker-list { overflow:auto; display:grid; }
+    .combatant-row { display:grid; gap:6px; align-items:center; }
     .combatant-drag { cursor:grab; color:#829092; font-weight:900; text-align:center; user-select:none; }
     .combatant-drag:active { cursor:grabbing; }
-    .combatant-avatar, .combatant-avatar img { width:32px; height:32px; border-radius:50%; object-fit:cover; }
-    .combatant-avatar { display:grid; place-items:center; overflow:hidden; color:#fff; background:#3d7e84; font-weight:850; }
-    .combatant-name { min-width:0; cursor:pointer; }
-    .combatant-name strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
-    .combatant-name small { display:block; color:#788486; font-size:10px; }
-    .combatant-initiative { width:52px; min-width:0; padding:5px 4px; text-align:center; font-weight:850; }
-    .combatant-remove { border:0; background:transparent; color:#9a5450; cursor:pointer; font-size:17px; line-height:1; }
+    .combatant-avatar, .combatant-avatar img { border-radius:50%; object-fit:cover; }
+    .combatant-avatar { display:grid; place-items:center; overflow:hidden; color:#fff; background:var(--ui-accent); }
+    .rpgmap-combat-tracker button { background:none; border:0; color:inherit; font:inherit; padding:0; cursor:pointer; }
+    .combatant-name { min-width:0; text-align:left; }
+    .combatant-name strong,.combatant-name small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .combatant-initiative { min-width:0; text-align:center; }
     .combat-tracker-empty { padding:18px 12px; text-align:center; color:#778385; font-size:12px; line-height:1.55; }
     .combatant-row.drag-over { outline:2px dashed rgba(23,109,118,.55); outline-offset:-2px; }
-    @media (max-width:900px) { .rpgmap-combat-tracker { width:220px; } .combat-top-status { display:none; } }
+    .combatant-row:focus-within { outline:2px solid var(--ui-accent); outline-offset:-2px; }
   `;
   documentNode.head.append(style);
 }
@@ -66,20 +53,22 @@ export function combatantView(combatant, _appState, resolveTokenView = null) {
 export function renderCombatTracker(root, combat, appState, resolveTokenView = null) {
   if (!combat) { root.hidden = true; root.innerHTML = ''; return; }
   root.hidden = false;
+  const collapsed = root.querySelector?.('.combat-tracker-list')?.hidden === true;
   const currentId = combat.state === 'active' ? combat.combatants[combat.turnIndex]?.id : null;
   const rows = combat.combatants.map(combatant => {
     const view = combatantView(combatant, appState, resolveTokenView);
+    const name = escapeHtml(view.token ? view.name : '未知棋子');
     const avatar = view.avatar
       ? `<span class="combatant-avatar"><img ${contentImageAttributes(view.avatar, escapeHtml)} alt=""></span>`
-      : `<span class="combatant-avatar">${escapeHtml(view.name.trim()[0] || '?')}</span>`;
+      : `<span class="combatant-avatar">${escapeHtml(view.token && Array.from(view.name.trim())[0] || '?')}</span>`;
     return `<div class="combatant-row ${combatant.id === currentId ? 'current' : ''}" data-combatant-id="${escapeHtml(combatant.id)}" data-token-id="${escapeHtml(combatant.tokenId)}">
       <span class="combatant-drag" draggable="true" title="拖动调整顺序">⋮⋮</span>${avatar}
-      <span class="combatant-name" title="点击选择并定位 Token"><strong>${escapeHtml(view.name)}</strong><small>${combat.state === 'active' && combatant.id === currentId ? '当前回合' : (view.synthetic ? 'Token · 独立实例' : 'Token')}</small></span>
-      <input class="combatant-initiative" type="number" step="1" placeholder="—" value="${combatant.initiative ?? ''}" data-combat-initiative="${escapeHtml(combatant.id)}" aria-label="${escapeHtml(view.name)} 先攻">
-      <button type="button" class="combatant-remove" data-combat-remove="${escapeHtml(combatant.id)}" title="移出战斗">×</button>
+      <button type="button" class="combatant-name" data-combat-focus title="定位 · ${name}"><strong>${name}</strong><small>${combatant.id === currentId ? '当前回合' : (view.synthetic ? '独立实例' : '参战棋子')}</small></button>
+      <input class="combatant-initiative" type="number" step="1" placeholder="—" value="${combatant.initiative ?? ''}" data-combat-initiative="${escapeHtml(combatant.id)}" aria-label="${name} 先攻">
+      <button type="button" class="combatant-remove" data-combat-remove="${escapeHtml(combatant.id)}" title="移出战斗" aria-label="移出战斗 · ${name}">${renderUiIcon('x')}</button>
     </div>`;
   }).join('');
-  root.innerHTML = `<header class="combat-tracker-head"><strong>先攻表</strong><small>${combat.state === 'active' ? `第 ${combat.round} 轮` : '准备阶段'} · ${combat.combatants.length} 人</small></header><div class="combat-tracker-list">${rows || '<div class="combat-tracker-empty">尚无参战 Token。框选或选择 Token 后点击顶部“加入所选”。</div>'}</div>`;
+  root.innerHTML = `<header class="combat-tracker-head"><strong>先攻表</strong><small>${combat.state === 'active' ? `第 ${combat.round} 轮` : '准备阶段'} · ${combat.combatants.length} 人</small><button type="button" data-combat-fold title="收放先攻表" aria-label="收放先攻表" aria-expanded="${!collapsed}">${renderUiIcon('chevron-down')}</button></header><div class="combat-tracker-list"${collapsed ? ' hidden' : ''}>${rows || '<div class="combat-tracker-empty">尚无参战棋子</div>'}</div>`;
 }
 
 export function renderCombatTopbar(root, combat, appState, selectedCount = 0, addableCount = selectedCount, resolveTokenView = null) {
