@@ -31,6 +31,19 @@ test('World/Fog updates retain grid nodes while pan, zoom spacing and map metric
   assert.equal(render(), false);
 });
 
+test('dense viewport batches grid lines by axis without connecting adjacent segments', () => {
+  const {state, render} = fixture();
+  state.spacing = 1;
+  assert.equal(render(), true);
+  assert.equal(state.lines.length, 2);
+  const [vertical, horizontal] = state.lines.map(line => line.points);
+  assert.equal(vertical.length, 32);
+  assert.equal(horizontal.length, 17);
+  assert.ok(vertical.every(([a,b],i) => a.lng === b.lng && a.lng === 10+i && a.lat === 20 && b.lat === 5));
+  assert.ok(horizontal.every(([a,b],i) => a.lat === b.lat && a.lat === 20-i && a.lng === 10 && b.lng === 40));
+  assert.equal(render(), false);
+});
+
 test('failed grid replacement cannot leave an earlier viewport falsely cached', () => {
   const { state, render } = fixture(); render();
   state.west = 15; state.fail = true; assert.throws(render, /drawing failed/);

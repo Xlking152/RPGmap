@@ -116,6 +116,7 @@ export function createMovementController({ settings } = {}) {
           current: { x: Number(leader.x), y: Number(leader.y) },
           clientStart: client,
           dragged: false,
+          deferSelection: mode === 'drag' && api.renderer?.isTokenStacked?.(leader.id),
           members,
           waypoints: [],
           pending: false,
@@ -123,7 +124,15 @@ export function createMovementController({ settings } = {}) {
           validationSequence: 0,
           modifierSeen: false,
         };
-        api.selection.replace?.(members.map(member => member.tokenId), leader.id);
+        // A short press on a stack opens a picker, not a temporary vision source.
+        if (interaction.deferSelection) return true;
+        // Re-selecting the same group also requests vision and fog writes.
+        // Opening a move preview from the inspector must be read-only.
+        const selected = api.selection.getSelectedTokenIds?.() || [];
+        if (mode !== 'click' || api.selection.getPrimaryTokenId?.() !== leader.id ||
+            selected.length !== members.length || members.some((member, index) => member.tokenId !== selected[index])) {
+          api.selection.replace?.(members.map(member => member.tokenId), leader.id);
+        }
         return true;
       }
 
@@ -253,6 +262,7 @@ export function createMovementController({ settings } = {}) {
 
       function pointerDown(event) {
         if (destroyed || api.world?.isSceneTransitionPending?.() || event.button !== 0 || interaction?.pending) return;
+        if ((api.getTool?.() || 'pan') !== 'pan') return;
         const tokenId = tokenIdFromTarget(event.target);
         if (!tokenId) return;
         const token = mapToken(tokenId);
@@ -288,6 +298,9 @@ export function createMovementController({ settings } = {}) {
         if (!interaction.dragged) {
           if (distancePixels(interaction.clientStart, point) < DRAG_THRESHOLD_PX) return;
           interaction.dragged = true;
+          if (interaction.deferSelection) {
+            api.selection.replace(interaction.members.map(member => member.tokenId), interaction.tokenId);
+          }
         }
         event.preventDefault();
         event.stopPropagation();
@@ -517,7 +530,7 @@ export function createMovementController({ settings } = {}) {
           const token = mapToken(tokenId);
           if (!token) return false;
           settings.beginSession(api.map, api.mapPackage);
-          previousTool = api.getTool?.() || 'pan';
+          previousTool = ['ruler', 'token-move'].includes(api.getTool?.()) ? 'pan' : api.getTool?.() || 'pan';
           api.setTool?.('token-move');
           beginInteraction(token, { mode: 'click' });
           drawPreview(interaction.current, { valid: true });
@@ -539,7 +552,7 @@ export function createMovementController({ settings } = {}) {
           return result;
         },
         commit() { return interaction ? commitDirect(interaction.current) : false; },
-        cancel() { reset('已取消 Token 移动'); return true; },
+        cancel() { reset('已取消移动'); return true; },
         addWaypoint(point = interaction?.current) { return point ? addWaypoint(point) : false; },
         removeWaypoint,
         getState() {
@@ -553,6 +566,12 @@ export function createMovementController({ settings } = {}) {
         getGroupPreviewMembers() { return interaction?.members?.map(member => ({ ...member })) || []; },
       });
 
+      off.push(api.on?.('tool:change', event => {
+        if (interaction?.mode === 'click' && !interaction.pending && event.detail?.tool !== 'token-move') {
+          reset();
+          status('');
+        }
+      }));
       const selectionOff = api.selection.subscribe?.(snapshot => {
         if (!interaction || interaction.pending) return;
         const primary = snapshot?.primaryId || api.selection.getPrimaryTokenId?.() || null;

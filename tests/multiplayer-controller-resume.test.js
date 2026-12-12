@@ -101,7 +101,7 @@ async function runtime(t, { internalReader = false } = {}) {
   api.multiplayer.connect({ name: 'Player', requestedRole: 'player', playerKey: 'claim', joinCode: 'join' });
   const first = FakeWebSocket.instances.at(-1); first.open(); await first.receive(welcome(state, 4));
   events.length = 0;
-  return { api, imports, documentCommits, patchCommits, events, snapshots, view, get state() { return state; },
+  return { api, imports, documentCommits, patchCommits, events, snapshots, view, timers, dialog: document.body.children.at(-1), get state() { return state; },
     reconnect() {
       FakeWebSocket.instances.at(-1).close();
       assert.equal(api.multiplayer.getStatus().connected, false);
@@ -109,6 +109,30 @@ async function runtime(t, { internalReader = false } = {}) {
       const socket = FakeWebSocket.instances.at(-1); socket.open(); return socket;
     } };
 }
+
+test('a rejected join is actionable and cannot retry the same credentials in the background', async t => {
+  const client = await runtime(t);
+  client.api.multiplayer.disconnect();
+  client.api.multiplayer.connect({ name: 'Player', requestedRole: 'player', joinCode: 'wrong' });
+  const socket = FakeWebSocket.instances.at(-1);
+  socket.open();
+  await socket.receive({ type: 'error', code: 'invalid_join_code' });
+  assert.match(client.dialog.innerHTML, /房间码不正确/);
+  assert.equal(client.api.multiplayer.getStatus().connected, false);
+  assert.equal(client.timers.size, 0);
+});
+
+test('a silent initial room times out with an enabled join form', async t => {
+  const client = await runtime(t);
+  client.api.multiplayer.disconnect();
+  client.api.multiplayer.connect({ name: 'Player', requestedRole: 'player' });
+  const [id, timeout] = [...client.timers.entries()][0];
+  client.timers.delete(id); timeout();
+  assert.match(client.dialog.innerHTML, /连接超时/);
+  assert.doesNotMatch(client.dialog.innerHTML, /class="primary" disabled/);
+  assert.equal(client.api.multiplayer.getStatus().joining, false);
+  assert.equal(client.timers.size, 0);
+});
 
 test('cross-map server snapshots preserve one-tab identity without importing into the old Runtime', async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
@@ -335,6 +359,22 @@ async function confirmRequest(socket, client, operationId, revision, change = ()
     updatedAt: `revision-${revision}`, changes: createDocumentChanges(before, after) });
   await socket.receive({ type: 'document.batch.ack', operationId, revision, results: [] });
 }
+
+test('the chat composer sends only ordinary player text immediately and after world updates', async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const message = { text: 'Market', event: 'chat', data: null };
+  const first = client.api.multiplayer.appendChat(message);
+  client.api.multiplayer.appendChatAfterWorld(message);
+  for (let i = 0; i < 2; ++i) {
+    const request = documentRequests(socket)[i];
+    assert.equal(request.writes[0].intent, 'chat.append');
+    assert.deepEqual(request.writes[0].data, { text: message.text });
+    await confirmRequest(socket, client, request.operationId, 5 + i);
+    await settle();
+  }
+  await first;
+  assert.equal(client.api.multiplayer.getStatus().pendingOperationCount, 0);
+});
 
 test('public chat waits for a confirmed conflict snapshot and retries the same intent with one confirmation timer', async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1), starts = [], ends = [], pending = new Map();

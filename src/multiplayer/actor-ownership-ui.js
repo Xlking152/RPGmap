@@ -1,11 +1,7 @@
+import { escapeHtml } from '../ui/html.js';
 const STYLE_ID = 'rpgmap-actor-ownership-style';
 const LEVELS = Object.freeze(['none', 'limited', 'observer', 'owner']);
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[ch]);
-}
 
 function normalizeLevel(value) {
   const level = String(value || 'none').toLowerCase();

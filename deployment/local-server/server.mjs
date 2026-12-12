@@ -77,6 +77,7 @@ import {
   sendJson,
   servePublicFile,
 } from './http-runtime.mjs';
+import { sendInstalledMap } from './static-encoding.mjs';
 import {
   attachFrameReader as attachWebSocketReader,
   closeSocket as closeWebSocket,
@@ -764,17 +765,17 @@ function publicSession(session) {
     connectedAt: session.connectedAt,
   };
 }
-function presencePayload() {
-  return { type: 'presence', clients: [...sessions.values()].map(publicSession) };
+function canReadUserBindings(viewer, userId) {
+  return viewer.role === 'gm' || (viewer.identityStatus === 'active' && userId != null && viewer.userId === userId);
 }
-function broadcast(message, exceptSocket = null, predicate = null) {
-  for (const [socket, session] of sessions) {
-    if (socket === exceptSocket) continue;
-    if (predicate && !predicate(session)) continue;
-    sendSocket(socket, message);
+function broadcastPresence() {
+  const clients = [...sessions.values()].map(publicSession);
+  const roster = clients.map(({ defaultActorId, ...profile }) => profile);
+  for (const [socket, viewer] of sessions) {
+    sendSocket(socket, { type: 'presence', clients: clients.map((client, i) =>
+      canReadUserBindings(viewer, client.userId) ? client : roster[i]) });
   }
 }
-function broadcastPresence() { broadcast(presencePayload()); }
 function broadcastWorld(message, exceptSocket = null) {
   for (const [socket, session] of sessions) {
     if (socket === exceptSocket || (session.role !== 'gm' && session.identityStatus !== 'active')) continue;
@@ -1494,10 +1495,10 @@ function accessSnapshotFor(session) {
   const projection = session.audienceProjection || audienceStateFor(session);
   session.audienceProjection ||= projection;
   const users = access.users.map(user => {
-    const base = publicUser(user);
-    base.online = onlineForUser(user.id);
-    if (!gm && user.id !== session.userId) delete base.ownership;
-    return base;
+    const online = onlineForUser(user.id);
+    if (canReadUserBindings(session, user.id)) return { ...publicUser(user), online };
+    // Offline accounts can still own private actors or have template grants.
+    return { id: user.id, name: user.name, role: user.role, disabled: user.disabled === true, online };
   });
   return {
     type: 'access.snapshot',
@@ -1688,8 +1689,16 @@ async function handlePackageRequest(req, res, url) {
   const store = match[1] === 'maps' ? mapPackages : rulePackages;
   if (!match[2]) { sendJson(res, 200, { [match[1]]: store.list() }); return true; }
   const reference = { id: decodeURIComponent(match[2]), version: decodeURIComponent(match[3]) };
-  if (match[4]) await servePublicFile(req, res, store.file(reference, decodeURIComponent(match[4])));
-  else if (match[1] === 'maps') sendJson(res, 200, store.get(reference));
+  if (match[4]) {
+    const file = decodeURIComponent(match[4]);
+    // An older installed archive can still have models in its immutable inventory.
+    if (match[1] === 'maps' && /\.glb$/i.test(file)) {
+      sendJson(res, 404, { error: 'map_package_file_not_found' });
+      return true;
+    }
+    await servePublicFile(req, res, store.file(reference, file));
+  }
+  else if (match[1] === 'maps') await sendInstalledMap(req, res, store.get(reference));
   else sendJson(res, 200, store.list().find(entry => entry.id === reference.id && entry.version === reference.version));
   return true;
 }
@@ -1705,7 +1714,10 @@ async function handleManagementRequest(req, res, url) {
     const worlds = [];
     for (const entry of managedWorlds.list()) {
       const stored = entry.id === WORLD_ID ? world : JSON.parse(await readFile(path.join(managedWorlds.worldDirectory(entry.id), 'world.json'), 'utf8'));
-      worlds.push({ ...entry, sceneCount: stored.state?.preferences?.worldV2?.scenes?.length || 0,
+      const current = stored.state?.preferences?.worldV2;
+      // The manager only needs package references, never a second copy of scene contents.
+      worlds.push({ ...entry, sceneCount: current?.scenes?.length || 0, activeSceneId: current?.activeSceneId,
+        scenes: (current?.scenes || []).map(({ id, mapPackage }) => ({ id, mapPackage: { id: mapPackage?.id, version: mapPackage?.version } })),
         backups: backups.filter(item => item.record.worldId === entry.id).map(({ record }) => ({ id: record.id, createdAt: record.createdAt, reason: record.reason })) });
     }
     sendJson(res, 200, { maps: mapPackages.list(), rulesets: rulePackages.list(), worlds,
@@ -1748,6 +1760,9 @@ async function handleManagementRequest(req, res, url) {
       await persistChain; await accessPersistChain;
       if (world.state) await persistWorld(world);
       await managedWorlds.activate(input.worldId);
+      if (input.worldId === WORLD_ID) {
+        return { worldId: WORLD_ID, connection: managementConnection(), restartRequired: false };
+      }
       worldTransitionPending = true;
       return { worldId: input.worldId, connection: managementConnection(), restartRequired: true };
     }
@@ -1797,7 +1812,7 @@ const server = http.createServer(async (req, res) => {
     const candidate = resolvePublicPath(PUBLIC_DIR, req.url || '/');
     if (!candidate) return sendJson(res, 400, { error: 'bad_path' });
     try {
-      await servePublicFile(req, res, candidate);
+      await servePublicFile(req, res, candidate, { compress: /^\/assets\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(url.pathname) });
     } catch (error) {
       if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
       await servePublicFile(req, res, path.join(PUBLIC_DIR, 'index.html'));
@@ -2146,6 +2161,12 @@ server.on('upgrade', (req, socket) => {
     }
 
     if (message?.type === 'access.request') return sendAccessSnapshot(socket);
+    if (message?.type === 'access.invite.request') {
+      if (session.role !== 'gm') return sendSocket(socket, { type: 'error', code: 'gm_only', message: '只有主持人可查看邀请' });
+      const port = server.address().port;
+      const urls = HOST === '0.0.0.0' || HOST === '::' ? networkUrls(port) : [];
+      return sendSocket(socket, { type: 'access.invite', joinCode: PLAYER_JOIN_CODE, urls });
+    }
 
     if (message?.type === 'access.self.default') {
       if (session.role !== 'player' || session.identityStatus !== 'active') return sendSocket(socket, { type: 'error', code: 'identity_required', message: '需要正式 Player 身份' });
@@ -2208,10 +2229,15 @@ server.on('upgrade', (req, socket) => {
     if (message?.type?.startsWith('access.user.')) {
       if (session.role !== 'gm') return sendSocket(socket, { type: 'error', code: 'gm_only', message: '只有 GM 可以管理 Player 身份与角色权限' });
 
-      if (message.type === 'access.user.approve') {
+      if (message.type === 'access.user.decline' || message.type === 'access.user.approve') {
         const pendingSocket = socketForSessionId(String(message.sessionId || ''));
         const pendingSession = pendingSocket ? sessions.get(pendingSocket) : null;
         if (!pendingSession || pendingSession.identityStatus !== 'pending') return sendSocket(socket, { type: 'error', code: 'pending_not_found', message: '待批准玩家已离线或不存在' });
+        if (message.type === 'access.user.decline') {
+          sendSocket(pendingSocket, { type: 'error', code: 'join_declined', message: '主持人未批准这次申请。请联系主持人后重新加入。' });
+          closeSocket(pendingSocket, 1008, 'request declined');
+          return;
+        }
         const cleaned = cleanOwnershipForWorld(message.ownership, message.defaultActorId);
         const created = createBoundUser({
           name: uniqueUserName(message.name || pendingSession.name),

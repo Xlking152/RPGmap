@@ -1,3 +1,4 @@
+import { escapeHtml } from '../ui/html.js';
 import L from 'leaflet';
 import { worldToLatLng } from '../engine/geometry.js';
 import { tokenDiameterMeters } from '../elevation/model.js';
@@ -6,9 +7,6 @@ import { describeHealth } from './model.js';
 const PANE = 'healthBarPane';
 const STYLE_ID = 'rpgmap-token-healthbar-v2-style';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
-}
 
 function ensurePane(map) {
   let pane = map.getPane?.(PANE);
@@ -25,9 +23,9 @@ function installStyles(documentNode) {
   style.id = STYLE_ID;
   style.textContent = `
     .rpgmap-healthbar-marker { background:transparent !important; border:0 !important; pointer-events:none !important; }
-    .rpgmap-token-healthbar { position:relative; width:46px; height:10px; display:flex; overflow:hidden; border:1px solid rgba(20,28,28,.72); border-radius:4px; background:rgba(25,30,30,.5); box-shadow:0 1px 3px rgba(0,0,0,.45); }
-    .rpgmap-token-healthbar > span { height:100%; min-width:0; }
-    .rpgmap-token-healthbar-value { position:absolute; inset:0; display:grid; place-items:center; color:#fff; font:800 8px/10px system-ui,sans-serif; letter-spacing:.1px; text-shadow:0 1px 2px #000,0 0 2px #000; }
+    .rpgmap-token-healthbar { position:relative; width:54px; height:16px; display:flex; overflow:hidden; border:1px solid #182f28; border-radius:5px; background:#243536; box-shadow:0 1px 3px #0005; }
+    .rpgmap-token-healthbar > span { height:100%; min-width:0; filter:saturate(1.4) brightness(.86); }
+    .rpgmap-token-healthbar-value { position:absolute; inset:0; display:grid; place-items:center; color:#fff; font:700 11px/14px system-ui,sans-serif; text-shadow:0 1px 2px #000; }
   `;
   documentNode.head.append(style);
 }
@@ -93,15 +91,16 @@ export function createHealthTokenBars() {
         if (!id) return;
         const token = resolvedToken || api.tokens.get?.(id);
         if (!token || token.hidden === true || token.placement !== 'map') { removeToken(id); return; }
-        if (movingTokenIds.has(id) || api.renderer?.isTokenMoving?.(id)) { removeToken(id); return; }
+        if (token.audienceRestricted || token.audienceVisibility === 'vague' || api.renderer?.hasTokenDetails?.(id) === false
+          || movingTokenIds.has(id) || api.renderer?.isTokenMoving?.(id)) { removeToken(id); return; }
         const x = Number(token.x);
         const y = Number(token.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) { removeToken(id); return; }
         const health = resolvedHealth === undefined ? api.health?.resolveToken?.(id) : resolvedHealth;
         const html = barHtml(health, api.ruleset);
         if (!html) { removeToken(id); return; }
-        const tokenPixels = Math.max(18, Math.min(144, tokenDiameterMeters(token) * pixelsPerMeter()));
-        const barWidth = Math.max(28, Math.min(160, tokenPixels * 1.1));
+        const tokenPixels = Math.max(44, Math.min(144, tokenDiameterMeters(token) * pixelsPerMeter()));
+        const barWidth = Math.max(58, Math.min(160, tokenPixels * 1.1));
         const point = worldToLatLng({ x, y }, api.mapPackage.height);
         const signature = `${tokenPixels}:${barWidth}:${html}`;
         const existing = markers.get(id);
@@ -109,7 +108,7 @@ export function createHealthTokenBars() {
         const icon = L.divIcon({
           className: 'rpgmap-healthbar-marker',
           html: html.replace('class="rpgmap-token-healthbar"', `class="rpgmap-token-healthbar" style="width:${barWidth}px"`),
-          iconSize: [barWidth, 10],
+          iconSize: [barWidth, 16],
           iconAnchor: [barWidth / 2, -(tokenPixels / 2 + 6)],
         });
         signatures.set(id, signature);
@@ -185,9 +184,11 @@ export function createHealthTokenBars() {
       }
 
       off.push(api.on('token:create', event => scheduleTokenRender(tokenIdFromEvent(event))));
+      off.push(api.on('token:details', event => scheduleTokenRender(event.detail.id)));
       off.push(api.on('token:move', moveTokenBar));
       off.push(api.on('token:delete', event => removeToken(tokenIdFromEvent(event))));
       off.push(api.on('token:size-change', event => scheduleTokenRender(tokenIdFromEvent(event))));
+      off.push(api.on('token:property-change', event => scheduleTokenRender(tokenIdFromEvent(event))));
       for (const eventName of ['health:change', 'status:change', 'actor:change']) {
         off.push(api.on(eventName, event => {
           const ids = tokenIdsFromEvent(event);

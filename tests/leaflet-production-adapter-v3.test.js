@@ -25,6 +25,9 @@ test('production Leaflet adapter covers every application namespace API and pres
   const exports = adapter.body.find(node => node.type === 'ExportDefaultDeclaration').declaration;
   assert.equal(exports.type, 'ObjectExpression');
   const api = new Set(exports.properties.map(property => property.key.name));
+  const eventMethods = new Set(exports.properties.find(property => property.key.name === 'DomEvent')
+    .value.properties.map(property => property.key.name));
+  const eventReferences = new Set();
   const references = new Set();
   async function inspect(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -37,6 +40,11 @@ test('production Leaflet adapter covers every application namespace API and pres
             assert.equal(node.computed, false, `Dynamic CRS requires explicit adapter coverage: ${file}`);
             assert.equal(node.property.name, 'Simple', `Missing CRS ${node.property.name}: ${file}`);
           }
+          if (node.type === 'MemberExpression' && node.object?.object?.name === 'L'
+            && node.object.property?.name === 'DomEvent') {
+            assert.equal(node.computed, false, `Dynamic DOM event helper requires explicit coverage: ${file}`);
+            eventReferences.add(node.property.name);
+          }
           if (node.type !== 'MemberExpression' || !['L', 'leaflet'].includes(node.object?.name)) return;
           assert.equal(node.computed, false, `Dynamic Leaflet API requires explicit coverage: ${file}`);
           references.add(node.property.name);
@@ -47,6 +55,7 @@ test('production Leaflet adapter covers every application namespace API and pres
   }
   await inspect(path.join(root, 'src'));
   assert.deepEqual([...api].sort(), [...references].sort(), 'adapter must not collect unused namespace APIs');
+  assert.deepEqual([...eventMethods].sort(), [...eventReferences].sort(), 'only the event helpers the tabletop uses are exposed');
   const imports = adapter.body.filter(node => node.type === 'ImportDeclaration').map(node => node.source.value);
   for (const required of ['leaflet/src/map/index.js', 'leaflet/src/layer/marker/Marker.js',
     'leaflet/src/layer/Tooltip.js', 'leaflet/src/control/Control.Zoom.js']) {

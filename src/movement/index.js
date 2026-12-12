@@ -2,7 +2,7 @@ import { MovementSettings } from './settings.js';
 import { createMovementController } from './controller.js';
 import { createMovementFastPathSystem } from './fast-path.js';
 import { createMovementGhostRenderer } from './ghost-renderer.js';
-import { createMovementTokenRuntimeSystem } from './token-runtime.js';
+import { createMovementTokenRuntimeSystem, createOperationMovementTokenRuntimeSystem } from './token-runtime.js';
 
 export { MovementSession } from './session.js';
 export { calculateWaypointRoute } from './path.js';
@@ -31,12 +31,20 @@ export {
 } from './model.js';
 
 export function createMovementSystem(options = {}) {
+  return movementSystem(options, createMovementTokenRuntimeSystem);
+}
+
+export function createHostedMovementSystem(options = {}) {
+  return movementSystem(options, createOperationMovementTokenRuntimeSystem);
+}
+
+function movementSystem(options, createTokenRuntime) {
   const settings = new MovementSettings(options);
   return {
     settings,
     register(api) {
       settings.attach(api);
-      createMovementTokenRuntimeSystem().register(api);
+      createTokenRuntime().register(api);
       createMovementFastPathSystem().register(api);
       createMovementController({ settings }).register(api);
       createMovementGhostRenderer().register(api);

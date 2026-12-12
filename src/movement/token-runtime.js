@@ -7,20 +7,12 @@ import {
 } from '../engine/navigation.js';
 import { deriveSceneState } from '../engine/state.js';
 import { tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js';
-import { reduceStatusOperation } from '../status/model.js';
-import {
-  getActiveSceneToken,
-  moveSceneToken,
-  placeSceneTokenInFeature,
-} from '../token/model.js';
-import { applySyntheticActorStatusOperation } from '../token/synthetic-status.js';
+import { legacyMovementWrites } from './legacy-writes.js';
+export { applyMovementStatusMutations } from './legacy-writes.js';
 import { createMovementAuthority } from './authority.js';
 
 const clone = structuredClone;
 
-function object(value) {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-}
 
 function array(value) {
   return Array.isArray(value) ? value : [];
@@ -39,13 +31,6 @@ function samePoint(a, b) {
   return Boolean(a && b && Number(a.x) === Number(b.x) && Number(a.y) === Number(b.y));
 }
 
-function activeSceneIndex(world) {
-  const scenes = array(world?.scenes);
-  const activeId = String(world?.activeSceneId ?? '');
-  const index = scenes.findIndex(scene => String(scene?.id ?? '') === activeId);
-  if (index < 0) throw new Error(`World has no active Scene: ${activeId || '(missing)'}`);
-  return index;
-}
 
 function tokenMapPoint(token) {
   if (!token || token.placement !== 'map') return null;
@@ -67,21 +52,6 @@ function featurePoint(feature) {
   return null;
 }
 
-function updateAnchoredAreas(world, tokenId, point) {
-  if (!point) return world;
-  const next = clone(world);
-  const index = activeSceneIndex(next);
-  next.scenes[index].attackAreas = array(next.scenes[index].attackAreas).map(area => {
-    const anchor = area?.anchor || {};
-    if (anchor.type !== 'token' || String(anchor.tokenId) !== String(tokenId)) return area;
-    return {
-      ...area,
-      origin: { x: Number(point.x), y: Number(point.y) },
-      anchor: { type: 'token', tokenId: String(tokenId) },
-    };
-  });
-  return next;
-}
 
 function movementStatusContext(api, token) {
   try {
@@ -125,53 +95,28 @@ function activeCombatTokenId(api) {
   return combat.combatants[index]?.tokenId == null ? null : String(combat.combatants[index].tokenId);
 }
 
-function applyStatusOperationToWorld(rawWorld, operation, context = {}) {
-  const world = clone(rawWorld);
-  const sceneIndex = activeSceneIndex(world);
-  const entityState = {
-    schemaVersion: 3,
-    statusDefinitions: clone(array(world.statusDefinitions)),
-    actors: clone(array(world.actors)),
-    tokens: clone(array(world.scenes[sceneIndex]?.tokens)),
-  };
-  const reduced = reduceStatusOperation(entityState, operation, context);
-  world.statusDefinitions = clone(reduced.state.statusDefinitions);
-  world.actors = clone(reduced.state.actors);
-  world.scenes[sceneIndex].tokens = clone(reduced.state.tokens);
-  return world;
-}
-
-export function applyMovementStatusMutations(rawWorld, tokenId, mutations = [], context = {}) {
-  let world = clone(rawWorld);
-  for (const raw of array(mutations)) {
-    const operation = clone(object(raw));
-    if (!operation.type) continue;
-    const token = getActiveSceneToken(world, tokenId);
-    if (!token) throw new Error(`Unknown Token: ${tokenId}`);
-
-    if (operation.scope === 'actor' && token.actorLink === false
-      && String(operation.targetId ?? '') === String(token.actorId)) {
-      const applied = applySyntheticActorStatusOperation(world, {
-        ...operation,
-        scope: 'syntheticActor',
-        targetId: token.id,
-      }, context);
-      world = applied.world;
-      continue;
-    }
-
-    world = applyStatusOperationToWorld(world, operation, context);
-  }
-  return world;
-}
 
 export function createMovementTokenRuntimeSystem() {
+  return movementTokenRuntime(legacyMovementWrites);
+}
+
+export function createOperationMovementTokenRuntimeSystem() {
+  return movementTokenRuntime(null);
+}
+
+function movementTokenRuntime(legacyWrites) {
   return Object.freeze({
     register(api) {
       if (!api || api.movement?.canonicalSceneTokens === true) return;
-      if (!api.tokens?.get || !api.world?.get || !api.world?.commit) {
+      if (!api.tokens?.get || !api.world?.get || (legacyWrites && !api.world?.commit)) {
         throw new Error('Movement Token Runtime requires Token Runtime V2 and World V2');
       }
+      const operationPort = () => {
+        if (typeof api.world.performOperations === 'function') return true;
+        if (legacyWrites) return false;
+        throw Object.assign(new Error('Hosted movement requires the World operation port'), { code: 'world_operation_unavailable' });
+      };
+      operationPort();
 
       const staticBase = createNavigationBase(api.mapPackage);
       const authoritativeValidate = createMovementAuthority(() => api.mapPackage);
@@ -375,7 +320,7 @@ export function createMovementTokenRuntimeSystem() {
         requireContext(plan.context);
         if (!route.valid) throw movementError(route);
 
-        let world = api.world.get();
+        const world = api.world.get();
         let reason = 'token.move';
         let anchorPoint = route.destination || plan.destination;
         if (plan.arrival?.type === 'feature') {
@@ -385,14 +330,11 @@ export function createMovementTokenRuntimeSystem() {
           const action = api.interaction?.actionsForFeature?.(featureId, { tokenId: current.id })
             ?.find?.(entry => entry.id === 'enter');
           if (action?.enabled === false) throw new Error(action.reason || '当前无法进入 Feature');
-          if (!api.world.performOperations) world = placeSceneTokenInFeature(world, current.id, featureId).world;
           anchorPoint = featurePoint(feature) || anchorPoint;
           reason = `feature.enter:${featureId}`;
-        } else {
-          if (!api.world.performOperations) world = moveSceneToken(world, current.id, route.destination || plan.destination).world;
         }
 
-        if (api.world.performOperations) {
+        if (operationPort()) {
           const payload = { sceneId: world.activeSceneId, tokenId: current.id };
           await api.world.performOperations([plan.arrival?.type === 'feature'
             ? { type: 'token.move', payload: { ...payload, placement: 'feature', featureId: plan.arrival.featureId } }
@@ -401,17 +343,13 @@ export function createMovementTokenRuntimeSystem() {
               movementMode: plan.movementMode, verticalAction: plan.verticalAction } }],
           { source: reason.startsWith('feature.') ? 'feature:enter' : 'movement:token', kind: 'token' });
         } else {
-          if (array(plan.arrival?.statusMutations).length) {
-            world = applyMovementStatusMutations(world, current.id, plan.arrival.statusMutations, {
-              source: {
-                type: 'feature',
-                featureId: plan.arrival.featureId || null,
-                action: plan.arrival.featureAction || 'enter',
-              },
-            });
-          }
-          world = updateAnchoredAreas(world, current.id, anchorPoint);
-          await api.world.commit(world, {
+          const next = legacyWrites.move(world, current.id, {
+            position: route.destination || plan.destination, anchor: anchorPoint,
+            featureId: plan.arrival?.type === 'feature' ? String(plan.arrival.featureId) : null,
+            mutations: plan.arrival?.statusMutations,
+            statusSource: { type: 'feature', featureId: plan.arrival?.featureId || null, action: plan.arrival?.featureAction || 'enter' },
+          });
+          await api.world.commit(next, {
             source: reason.startsWith('feature.') ? 'feature:enter' : 'movement:token', reason, render: true,
           });
         }
@@ -517,13 +455,12 @@ export function createMovementTokenRuntimeSystem() {
           const target = points.at(-1);
           moves.push({ ...member, points, target });
           api.renderer?.prepareTokenVisualRoute?.(member.tokenId, points.slice(1));
-          if (!api.world.performOperations) {
-            world = moveSceneToken(world, member.tokenId, target).world;
-            world = updateAnchoredAreas(world, member.tokenId, target);
+          if (!operationPort()) {
+            world = legacyWrites.groupMember(world, member.tokenId, target);
           }
         }
         try {
-          if (api.world.performOperations) {
+          if (operationPort()) {
             await api.world.performOperations([{ type: 'token.movePath', payload: {
               sceneId: world.activeSceneId, tokenId: plan.leaderId, tokenIds: plan.members.map(member => member.tokenId),
               expectedOrigins: Object.fromEntries(plan.members.map(member => [member.tokenId, member.origin])),
@@ -572,18 +509,15 @@ export function createMovementTokenRuntimeSystem() {
         if (!safe) return false;
 
         try {
-          if (api.world.performOperations) {
+          if (operationPort()) {
             await api.world.performOperations([{ type: 'token.move', payload: {
               sceneId: api.world.get().activeSceneId, tokenId: token.id, placement: 'map', x: safe.x, y: safe.y,
             } }], { source: 'feature:exit', kind: 'token' });
           } else {
-            let world = moveSceneToken(api.world.get(), token.id, safe).world;
-            if (array(options.statusMutations).length) {
-              world = applyMovementStatusMutations(world, token.id, options.statusMutations, {
-                source: options.source || { type: 'feature', featureId: feature.id, action: 'exit' },
-              });
-            }
-            world = updateAnchoredAreas(world, token.id, safe);
+            const world = legacyWrites.move(api.world.get(), token.id, {
+              position: safe, anchor: safe, mutations: options.statusMutations,
+              statusSource: options.source || { type: 'feature', featureId: feature.id, action: 'exit' },
+            });
             await api.world.commit(world, { source: 'feature:exit', reason: `feature.exit:${feature.id}`, render: true });
           }
         } catch (error) {

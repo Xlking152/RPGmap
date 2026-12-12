@@ -194,12 +194,67 @@ function validateData(data, svg, files, manifest) {
     if (!ids.has(decodeEntities(match[2]))) fail(`SVG references unknown Feature ${match[2]}`, 'map_archive_reference_invalid');
   }
   visitAssets(data.artAssets, files);
+  if (data.ambience !== undefined) {
+    const { sprites, routes } = data.ambience || {};
+    const reject = () => fail('Invalid street decoration', 'map_ambience_invalid');
+    if (!Array.isArray(sprites) || sprites.length !== 8 || !Array.isArray(routes)
+      || !routes.length || routes.length > 32) reject();
+    for (const name of sprites) {
+      if (typeof name !== 'string' || !name.endsWith('.webp')) reject();
+      assetPath(name, files, 'ambience.sprites');
+    }
+    let count = 0;
+    for (const route of routes) {
+      const { points, people, carts, barrierId, lane, stops } = route || {};
+      if (!Array.isArray(points) || points.length < 2 || points.length > 128
+        || (barrierId !== undefined && !ids.has(barrierId))
+        || (lane !== undefined && (!Number.isFinite(lane) || lane < 0 || lane > 3))
+        || (stops !== undefined && (!Array.isArray(stops) || stops.length > 8
+          || new Set(stops).size !== stops.length
+          || stops.some(index => !Number.isInteger(index) || index < 0 || index >= points.length)))
+        || ![people, carts].every(n => Number.isSafeInteger(n) && n >= 0)) reject();
+      count += people + carts;
+      if (count > 128) reject();
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)
+          || p[0] < 0 || p[1] < 0 || p[0] > data.width || p[1] > data.height
+          || (i && p[0] === points[i-1][0] && p[1] === points[i-1][1])) reject();
+      }
+    }
+  }
   return data;
 }
 
 function allowedFile(path) {
   if (['manifest.json', 'map.json', 'map.svg', 'README.md', 'preview.webp'].includes(path)) return;
-  if (!path.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg)$/i.test(path)) fail(`Unsupported map package file: ${path}`, 'map_archive_file_unsupported');
+  if (!path.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg|glb)$/i.test(path)) fail(`Unsupported map package file: ${path}`, 'map_archive_file_unsupported');
+}
+
+// Validate inert legacy model entries so a previously installed archive can still
+// be checked against its original fingerprint. They are not rendered or served.
+function validateModel(bytes, name) {
+  const invalid = () => fail(`Unsupported embedded model: ${name}`, 'map_archive_model_invalid');
+  if (bytes.length < 32 || bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2
+    || bytes.readUInt32LE(8) !== bytes.length || bytes.readUInt32LE(16) !== 0x4e4f534a) invalid();
+  const jsonSize = bytes.readUInt32LE(12), end = 20 + jsonSize;
+  if (jsonSize % 4 || jsonSize > 2 * 1024 * 1024 || end + 8 > bytes.length) invalid();
+  const binSize = bytes.readUInt32LE(end);
+  if (bytes.readUInt32LE(end + 4) !== 0x004e4942 || binSize % 4 || end + 8 + binSize !== bytes.length) invalid();
+  const model = json(bytes.subarray(20, end), name);
+  graph(model, name);
+  if (model?.asset?.version !== '2.0' || !Array.isArray(model.buffers) || model.buffers.length !== 1
+    || model.images !== undefined || model.textures !== undefined) invalid();
+  const declared = model.buffers[0]?.byteLength;
+  if (!Number.isSafeInteger(declared) || declared < 1 || declared > binSize || binSize - declared > 3) invalid();
+  const visit = value => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'uri' || key === 'extensions' || key === 'extensionsUsed' || key === 'extensionsRequired') invalid();
+      visit(child);
+    }
+  };
+  visit(model);
 }
 
 /** ZIP Store/Deflate reader. Central and local records are cross-checked before unpacking. */
@@ -273,6 +328,7 @@ export function inspectMapArchive(input) {
     declared.add(name);
   }
   for (const [name, bytes] of files) if (/\.svg$/i.test(name)) validateStaticMapSvg(decode(bytes, name), files, name);
+  for (const [name, bytes] of files) if (/\.glb$/i.test(name)) validateModel(bytes, name);
   const svg = decode(files.get('map.svg'), 'map.svg');
   const data = validateData(json(files.get('map.json'), 'map.json'), svg, files, manifest);
   const fingerprint = packageContentFingerprint(manifest, files);
@@ -303,7 +359,12 @@ export function buildMapArchive({ data, svg, assets = new Map(), metadata = {} }
   const { createSvg: _createSvg, svg: _svg, manifest: _manifest, fingerprint: _fingerprint, source: _source, ...sourceData } = data;
   const jsonData = JSON.parse(JSON.stringify(sourceData));
   const files = new Map(assets instanceof Map ? assets : Object.entries(assets));
-  for (const [path, bytes] of files) { validateMapArchivePath(path); allowedFile(path); files.set(path, Buffer.from(bytes)); }
+  for (const [path, bytes] of files) {
+    validateMapArchivePath(path);
+    allowedFile(path);
+    if (/\.glb$/i.test(path)) fail(`Unsupported map package file: ${path}`, 'map_archive_file_unsupported');
+    files.set(path, Buffer.from(bytes));
+  }
   if (files.has('manifest.json') || files.has('map.json') || files.has('map.svg')) fail('Assets cannot replace required package files');
   files.set('map.json', Buffer.from(JSON.stringify(jsonData)));
   files.set('map.svg', Buffer.from(svg ?? data.svg ?? data.createSvg?.() ?? ''));

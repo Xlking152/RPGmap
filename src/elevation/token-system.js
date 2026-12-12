@@ -242,8 +242,7 @@ export function createTokenElevationSystem() {
         reset.disabled = !allowed || !hasOverride;
         controls.append(down, input, up, reset);
         editor.append(heading, summary, controls);
-        const actionRow = panel.querySelector('.button-row');
-        if (actionRow) actionRow.before(editor); else panel.append(editor);
+        (panel.querySelector('[data-feature-technical]') || panel).append(editor);
         input.addEventListener('change', () => void setFeatureHeight(feature.id, input.value));
         down.addEventListener('click', () => void setFeatureHeight(feature.id, Math.max(0, normalizeElevationMeters(input.value, effective || 0) - 5)));
         up.addEventListener('click', () => void setFeatureHeight(feature.id, normalizeElevationMeters(input.value, effective || 0) + 5));

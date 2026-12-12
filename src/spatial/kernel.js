@@ -202,7 +202,7 @@ function cross(ax, ay, bx, by) {
   return ax * by - ay * bx;
 }
 
-function segmentIntersectionT(from, to, first, second) {
+export function segmentIntersectionT(from, to, first, second) {
   const rx = to.x - from.x;
   const ry = to.y - from.y;
   const sx = second[0] - first[0];

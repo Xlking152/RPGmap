@@ -2608,6 +2608,27 @@ test('LAN movement and Fog fast path matches a fresh private Audience projection
   }
 });
 
+test('a host can retrieve a player-only invitation and decline a waiting guest without creating a user', async () => {
+  const runtime = await startServer({ RPGMAP_JOIN_CODE: '741852' });
+  try {
+    const gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const invite = waitForMessage(gm.ws, message => message.type === 'access.invite');
+    gm.ws.send(JSON.stringify({ type: 'access.invite.request' }));
+    const guestInvite = await invite;
+    assert.equal(guestInvite.joinCode, '741852');
+    assert.deepEqual(Object.keys(guestInvite).sort(), ['joinCode', 'type', 'urls']);
+    const guest = await openAndHello(runtime.url, { name: 'Guest', requestedRole: 'player', joinCode: guestInvite.joinCode });
+    assert.equal(guest.welcome.identity.status, 'pending');
+    const refused = waitForMessage(guest.ws, message => message.type === 'error');
+    gm.ws.send(JSON.stringify({ type: 'access.user.decline', sessionId: guest.welcome.session.id }));
+    assert.equal((await refused).code, 'join_declined');
+    const snapshot = waitForMessage(gm.ws, message => message.type === 'access.snapshot');
+    gm.ws.send(JSON.stringify({ type: 'access.request' }));
+    assert.equal((await snapshot).users.some(user => user.name === 'Guest'), false);
+    gm.ws.close();
+  } finally { await stopServer(runtime); }
+});
+
 test('GM can pre-create a User and Player can bind it with a reusable Player Key', async () => {
   const runtime = await startServer();
   try {
@@ -2627,6 +2648,106 @@ test('GM can pre-create a User and Player can bind it with a reusable Player Key
     assert.equal(player.welcome.session.name, 'Prepared Player');
     assert.equal(player.welcome.permissions.defaultActorId, 'actor-a');
     player.ws.close();
+    gm.ws.close();
+  } finally {
+    await stopServer(runtime);
+  }
+});
+
+async function claimRosterPlayer(runtime, gm, name, settings = {}) {
+  const claim = waitForMessage(gm.ws, m => m.type === 'access.claim' && m.user?.name === name);
+  gm.ws.send(JSON.stringify({ type: 'access.user.create', name, ...settings }));
+  return openAndClaim(runtime.url, { name, claimCode: (await claim).claimCode });
+}
+
+test('combat messages with token or actor lists remain audience safe in document commits and snapshots', async () => {
+  const runtime = await startServer();
+  try {
+    const gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const initialized = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state: initialWorldV2(), reason: 'init' }));
+    await initialized;
+    const observer = await claimRosterPlayer(runtime, gm, 'Unassigned');
+    const owner = await claimRosterPlayer(runtime, gm, 'Owner', { ownership: { 'actor-a': 'owner' } });
+    const peers = [gm, owner, observer];
+    const operationId = 'combat-roster-append';
+    const messages = [
+      { text: 'Public message' },
+      { text: 'Private combat arrival', event: 'combat', data: { event: 'enter', tokenIds: ['token-a'] } },
+      { text: 'Private combat addition', event: 'combat', data: { event: 'add', roster: { targetActorIds: ['actor-a'] } } },
+      { text: 'Deleted target', event: 'combat', data: { event: 'add', tokenIds: ['token-a','deleted-token'] } },
+    ];
+    const commits = peers.map(({ws}) => waitForMessage(ws, m =>
+      m.type === 'document.batch.committed' && m.operationId === operationId));
+    const ack = waitForMessage(gm.ws, m => m.type === 'document.batch.ack' && m.operationId === operationId);
+    gm.ws.send(JSON.stringify({
+      type: 'document.batch', operationSchema: WORLD_OPERATION_SCHEMA_VERSION, operationId, baseRevision: 1,
+      writes: messages.map((data, i) => ({
+        action: 'append', document: { type: 'ChatMessage', id: 'combat-' + i, parent: null },
+        intent: 'chat.append', data, precondition: {},
+      })),
+    }));
+    assert.equal((await ack).revision, 2);
+    const raw = await Promise.all(commits);
+    const snapshots = await Promise.all(peers.map(({ws}) => requestWorldSnapshot(ws)));
+    for (const [i,count] of [4,3,1].entries()) {
+      assert.equal(raw[i].revision, 2);
+      const expected = messages.slice(0,count).map(m => m.text);
+      const rows = raw[i].changes.filter(change => change.document.type === 'ChatMessage');
+      assert.deepEqual(rows.map(row => row.changed.text), expected);
+      assert.deepEqual(snapshots[i].state.preferences.chatSystem.messages.map(m => m.text), expected);
+    }
+    assert.doesNotMatch(JSON.stringify(raw[2]), /Private combat|token-a|actor-a|deleted-token/);
+    for (const peer of peers) peer.ws.close();
+  } finally {
+    await stopServer(runtime);
+  }
+});
+
+test('only GM and self receive actor bindings in online presence and offline access snapshots', async () => {
+  const runtime = await startServer();
+  try {
+    const gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const initialized = waitForMessage(gm.ws, message => message.type === 'world.snapshot' && message.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state: initialWorldV2(), reason: 'init' }));
+    await initialized;
+    const observer = await claimRosterPlayer(runtime, gm, 'Unassigned');
+    const owner = await claimRosterPlayer(runtime, gm, 'Owner', { ownership: { 'actor-a': 'owner' }, defaultActorId: 'actor-a',
+      placementGrants: { actorIds: ['actor-a'] } });
+    const id = owner.welcome.session.userId;
+    assert.ok(id);
+    assert.equal(owner.welcome.session.defaultActorId, 'actor-a');
+    assert.equal(observer.welcome.session.defaultActorId, null);
+    const findUser = snapshot => snapshot.users.find(user => user.id === id);
+    const findClient = message => message.clients.find(client => client.userId === id);
+    const nextRoster = ({ws}) => Promise.all([
+      waitForMessage(ws, m => m.type === 'presence' && findClient(m)),
+      waitForMessage(ws, m => m.type === 'access.snapshot' && findUser(m)?.online),
+    ]);
+    const rosters = [gm, owner, observer].map(nextRoster);
+    // Broadcast to all three current connections in one transaction.
+    owner.ws.send(JSON.stringify({ type: 'access.self.default', actorId: 'actor-a' }));
+    const [gmRoster, ownerRoster, observerRoster] = await Promise.all(rosters);
+    for (const [presence, access] of [gmRoster, ownerRoster]) {
+      assert.equal(findClient(presence).defaultActorId, 'actor-a');
+      assert.equal(findUser(access).defaultActorId, 'actor-a');
+      assert.equal(findUser(access).ownership['actor-a'], 'owner');
+    }
+    const limited = findClient(observerRoster[0]);
+    assert.equal(limited.name, 'Owner');
+    assert.equal(Object.hasOwn(limited,'defaultActorId'), false);
+    const offline = [gm, observer].map(({ws}) => waitForMessage(ws, m =>
+      m.type === 'access.snapshot' && findUser(m)?.online === false));
+    owner.ws.close();
+    const [gmOffline, observerOffline] = await Promise.all(offline);
+    assert.equal(findUser(gmOffline).defaultActorId, 'actor-a');
+    for (const snapshot of [observerRoster[1], observerOffline]) {
+      const profile = findUser(snapshot);
+      assert.equal(profile.name, 'Owner');
+      for (const key of ['defaultActorId','ownership','placementGrants']) assert.equal(Object.hasOwn(profile,key), false);
+      assert.doesNotMatch(JSON.stringify(profile), /actor-a/);
+    }
+    observer.ws.close();
     gm.ws.close();
   } finally {
     await stopServer(runtime);

@@ -1,9 +1,14 @@
 import 'leaflet/dist/leaflet.css';
 import '../styles.css';
+import '../ui/design-tokens.css';
+import '../ui/workbench.css';
+import '../ui/inspector-desk.css';
+import '../ui/panels.css';
+import '../ui/vision-panel.css';
+import '../entities/sheet/presentation.css';
 
 import { createRpgMapRuntime } from '../engine/runtime.js';
 import { createAppLifecycleSystem } from '../engine/lifecycle.js';
-import { createMovementSystem } from '../movement/index.js';
 import { createMeasurementSystem } from '../measurement/index.js';
 import { createEntitySystem } from '../entities/index.js';
 import { createAppShellUi } from '../ui/index.js';
@@ -50,12 +55,14 @@ export async function startMapRuntimeBase({
   runtimeAdapters,
   storageAdapter,
   createWorldSystem,
+  createMovementSystem,
   createContentSystem,
   bindRuntimeWorldCatalog = () => {},
 } = {}) {
   const ruleset = resolveRulesetReference(rulesetReference);
   setActiveRuleset({ id: ruleset.id, version: ruleset.version });
   const mapPackage = await mapPackageRegistry.load(mapReference);
+  const street = mapPackage.ambience ? await import('../render/street-life.js') : null;
   const initialLoad = await runtimeAdapters.prepare({ worldId, worldName, mapPackage, ruleset, storageAdapter,
     indexedDB: appContainer.ownerDocument.defaultView.indexedDB, raw: serverRuntime ? null : raw });
 
@@ -90,6 +97,7 @@ export async function startMapRuntimeBase({
       createVisionFogSystem(),
       createTokenRendererSystem(),
       createFeatureInteractionSystem(),
+      ...(street ? [street.createStreetSystem()] : []),
       createTokenElevationSystem(),
       createSceneAreaSystem(),
       createSceneAreaHandleSystem(),

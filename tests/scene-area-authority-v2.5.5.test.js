@@ -185,6 +185,43 @@ test('denied LAN damage leaves state and preview unchanged without reporting suc
   assert.equal(value.toasts.at(-1)[1], 'error');
 });
 
+for (const shape of ['circle', 'sector']) {
+  test(`interactive ${shape} draft is read-only until one guarded scene transaction`, async () => {
+    const value = fixture({ connected: true });
+    value.api.mapPackage.metersPerUnit = 2;
+    const areas = value.api.sceneAreas;
+    const before = structuredClone(value.state());
+    const draft = areas.previewDraft(areas.newDraft(shape, { x: 43, y: 51 }), {
+      distanceMeters: 20, headingDeg: 90, angleDeg: 75, severeDamage: false, craterEnabled: false,
+    });
+    assert.deepEqual(value.state(), before);
+    assert.equal(value.pending.length, 0);
+    assert.equal(draft.area.radius, 10);
+    assert.equal(draft.area.range, 10);
+    assert.deepEqual(draft.preview.clipHits.map(hit => hit.featureId), ['house']);
+    const accepted = areas.commitDraft('scene', draft);
+    assert.equal(value.pending.length, 1);
+    const [operation] = value.pending[0].values;
+    assert.equal(operation.payload.attackAreas.at(-1).id, draft.area.id);
+    const [hit] = draft.preview.clipHits;
+    assert.deepEqual(hit.polygon.at(-1), hit.polygon[0]);
+    assert.deepEqual(operation.payload.sceneEvents.at(-1).clipHits, [{ ...hit, polygon: hit.polygon.slice(0, -1) }]);
+    assert.deepEqual(value.state(), before);
+    await value.flush(); await accepted;
+    assert.equal(value.state().attackAreas.length, 2);
+    assert.equal(value.state().sceneEvents.length, 1);
+    const undo = areas.undoSceneEvent('scene');
+    assert.equal(value.pending.length, 1);
+    assert.equal(value.state().sceneEvents.length, 1);
+    await value.flush(); assert.equal(await undo, true);
+    assert.equal(value.state().sceneEvents.length, 0);
+    assert.equal(value.state().attackAreas.length, 2);
+    value.switchScene();
+    await assert.rejects(() => areas.commitDraft('scene', draft), /场景已切换/);
+    assert.equal(value.pending.length, 0);
+  });
+}
+
 test('actual geometry preflight failure rejects range damage atomically and identifies the object', async () => {
   const value = fixture();
   await value.api.sceneAreas.preview('area');

@@ -21,6 +21,61 @@ export function actorDisplayForm(actor, { ruleset } = {}) {
   return deriveActorDocument(actor, ruleset ? { ruleset } : {})?.form || null;
 }
 
+// Reserve screen cells, not map space. The primary selection always claims its
+// name and bar first. Never measure hundreds of live Leaflet nodes for a zoom.
+export function crowdedTokenDetails(models, primary, selected, project, stacks = null) {
+  const cells = new Set(), hidden = new Set(), portraits = new Map();
+  for (const id of new Set([primary,...selected,...models.keys()])) {
+    const model = models.get(id);
+    if (!model) continue;
+    if (model.audienceVisibility === 'vague') { hidden.add(id); continue; }
+    const {x,y,size} = project(model);
+    const w = Math.max(31, size*.56, Math.min(76, model.name.length*6 + (model.elevationMeters ? 31 : 8)));
+    const h = size/2 + 29;
+    const area = [];
+    for (let i = Math.floor((x-w)/16); i <= Math.floor((x+w)/16); i++) {
+      for (let j = Math.floor((y-h)/16); j <= Math.floor((y+h)/16); j++) area.push(i*1e6+j);
+    }
+    if (area.some(key=>cells.has(key))) hidden.add(id);
+    else for (const key of area) cells.add(key);
+    if (!stacks) continue;
+    // Labels are wider than portraits. Bucket portraits separately at their
+    // maximum on-screen diameter; a 500-token stack still uses one anchor.
+    const cell = Math.floor(x/144)*1e6 + Math.floor(y/144);
+    const owner = portraits.get(cell)?.find(p => Math.hypot(x-p.x,y-p.y) < (size+p.size)/2);
+    if (owner) {
+      if (!stacks.has(owner.id)) stacks.set(owner.id, [owner.id]);
+      stacks.get(owner.id).push(id);
+    } else {
+      const anchor = { id,x,y,size };
+      for (const dx of [-1e6,0,1e6]) for (const dy of [-1,0,1]) {
+        const key = cell + dx + dy;
+        if (!portraits.has(key)) portraits.set(key, []);
+        portraits.get(key).push(anchor);
+      }
+    }
+  }
+  return hidden;
+}
+
+// The map may still be waiting for its next paint after an audience patch.
+// Check current public tokens before using any cached presentation.
+export function tokenStackOptions(ids, models, lookup) {
+  const options = [];
+  for (const id of ids) {
+    const token = lookup(id), model = models.get(id);
+    if (!model || !token || token.placement !== 'map' || token.hidden
+      || token.audienceVisibility === 'vague' || model.audienceVisibility === 'vague'
+      || (token.visibility?.mode === 'gm' && !model.gmViewer)
+      || (token.audienceRestricted && !model.audienceRestricted)
+      || String(token.actorId) !== model.actorId) continue;
+    const name = text(token.name, model.name);
+    options.push({ id, label: model.showName && token.showName !== false && name !== id
+      ? name : `棋子 ${options.length + 1}` });
+  }
+  return options;
+}
+
 /**
  * Build the map-facing display model from a canonical Scene Token plus its
  * resolved Actor (Base Actor for linked Tokens; Synthetic Actor for unlinked
@@ -28,7 +83,7 @@ export function actorDisplayForm(actor, { ruleset } = {}) {
  * presentation override -> Core Actor prototype/img fallback.
  */
 export function createTokenViewModel({ token, actor, selected = false, ruleset, gmViewer = false, invisible = false } = {}) {
-  if (!token || !actor || token.placement !== 'map') return null;
+  if (!token || !actor || token.placement !== 'map' || token.hidden === true) return null;
   const x = finite(token.x);
   const y = finite(token.y);
   if (x === null || y === null) return null;

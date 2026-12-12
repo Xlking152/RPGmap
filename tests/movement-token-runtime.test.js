@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyMovementStatusMutations,
+  createOperationMovementTokenRuntimeSystem,
   createMovementTokenRuntimeSystem,
 } from '../src/movement/token-runtime.js';
 import { INFINITE_HORROR_STATUS_DEFINITIONS } from '../src/rulesets/infinite-horror/statuses.js';
@@ -113,7 +114,8 @@ function fixture({
     };
     api.world.commit = () => { throw new Error('Movement must not commit a full World'); };
   }
-  createMovementTokenRuntimeSystem().register(api);
+  const createRuntime = authoritative ? createOperationMovementTokenRuntimeSystem : createMovementTokenRuntimeSystem;
+  createRuntime().register(api);
   return { api, events, getWorld: () => structuredClone(currentWorld), state, operations };
 }
 
@@ -137,6 +139,13 @@ test('production movement and feature transitions submit intents without a full 
   assert.equal(await api.movement.exitFeature('token-a'), true);
   assert.equal(api.tokens.get('token-a').placement, 'map');
   assert.deepEqual(operations.slice(1).map(operation => operation.type), ['token.move', 'token.move']);
+});
+
+test('hosted movement cannot fall back to a full World commit when its operation port is missing', () => {
+  let commits = 0;
+  const api = { tokens: { get() {} }, world: { get() {}, commit() { commits++; } } };
+  assert.throws(() => createOperationMovementTokenRuntimeSystem().register(api), { code: 'world_operation_unavailable' });
+  assert.equal(commits, 0);
 });
 
 test('Movement Runtime commits map movement to Scene.tokens without mutating Character location directly', async () => {

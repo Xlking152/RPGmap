@@ -129,6 +129,12 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
     baseSvg.dataset.zoomTier = tier;
 
     labelNodes.forEach(resetLabel);
+    for (const node of labelNodes) {
+      if (node.localName !== 'text' || !node.style) continue;
+      node.style.fontSize = tier === 'detail' ? `${16 / pixelsPerWorldUnit}px` : '';
+      node.style.strokeWidth = tier === 'detail' ? `${3 / pixelsPerWorldUnit}px` : '';
+      node.style.letterSpacing = '0';
+    }
     const visibleLabels = labelNodes
       .filter(node => {
         const visible = tierAllows(tier, node.dataset.minZoomTier, node.dataset.maxZoomTier);
@@ -142,7 +148,9 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
     const viewport = rectBox(map.getContainer().getBoundingClientRect());
     const obstacleNodes = [...baseSvg.querySelectorAll('[data-label-obstacle="true"]')]
       .filter(node => !node.classList.contains('scene-destroyed'));
-    const occupied = [];
+    const occupied = [...(map.getContainer().querySelectorAll?.('.rpg-token-v2, .token-v2-tooltip') || [])]
+      .filter(node => node.style.visibility !== 'hidden')
+      .map(node => rectBox(node.getBoundingClientRect()));
 
     // Independent labels can be measured before any placement writes. Custom
     // Text/HTML flow and nested labels/obstacles need sequential reads because
@@ -167,8 +175,7 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
         viewport,
         padding: tier === 'detail' ? 3 : 5,
       });
-      const essential = Number(node.dataset.labelPriority || 0) >= 85;
-      if (placement.overflow > 0 || (placement.collisions > 0 && !essential)) {
+      if (placement.overflow > 0 || placement.collisions > 0) {
         node.classList.add('map-label-hidden', 'map-label-collided');
         return;
       }

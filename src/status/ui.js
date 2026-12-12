@@ -1,3 +1,4 @@
+import { escapeHtml as escapeStatusHtml } from '../ui/html.js';
 import { STATUS_SCHEMA_VERSION } from './model.js';
 import {
   Activity, Anchor, CircleAlert, CircleDot, CircleSlash, Droplet, EyeOff,
@@ -36,11 +37,7 @@ const LUCIDE_STATUS_ICONS = Object.freeze({
   sparkles: Sparkles,
   'triangle-alert': TriangleAlert,
 });
-export function escapeStatusHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
+export { escapeStatusHtml };
 
 function safeColor(value, fallback = '#59686b') {
   const color = String(value || '').trim();
@@ -674,29 +671,18 @@ export function installStatusUiStyles(documentNode) {
     .status-definition-list { display:grid; gap:5px; margin-top:8px; }
     .status-definition-list > div { display:flex; gap:6px; align-items:center; }
     .status-definition-list > div > span { flex:1; }
-    .status-definition-backdrop { position:fixed; inset:0; z-index:5600; display:grid; place-items:center; padding:18px; background:rgba(18,23,24,.54); }
-    .status-definition-dialog { width:min(720px,96vw); max-height:92vh; overflow:auto; box-sizing:border-box; display:grid; gap:12px; padding:17px; border:1px solid rgba(45,70,70,.25); border-radius:13px; background:#f8faf7; box-shadow:0 22px 70px rgba(0,0,0,.32); }
-    .status-definition-dialog header,.status-definition-dialog footer { display:flex; gap:10px; align-items:flex-start; justify-content:space-between; }
-    .status-definition-dialog header h2,.status-definition-dialog header p { margin:0; }
-    .status-definition-dialog > label,.status-definition-grid label,.status-capability-grid label { display:grid; gap:4px; color:#526164; font-size:12px; }
-    .status-definition-dialog input,.status-definition-dialog select,.status-definition-dialog textarea { box-sizing:border-box; width:100%; padding:7px 8px; border:1px solid #cbd5d2; border-radius:7px; background:#fff; color:#334144; font:inherit; }
-    .status-definition-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
-    .status-definition-dialog fieldset { display:flex; gap:10px; flex-wrap:wrap; margin:0; padding:9px; border:1px solid #d8e1dd; border-radius:8px; }
+    .status-definition-backdrop { position:fixed; inset:0; z-index:5600; display:grid; place-items:center; }
+    .status-definition-dialog { overflow:auto; display:grid; overscroll-behavior:contain; }
+    .status-definition-dialog header,.status-definition-dialog footer,.status-quick-hud header,.status-quick-hud footer { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+    .status-definition-dialog header p,.status-definition-dialog fieldset,.status-quick-derived h3 { margin:0; }
+    .status-definition-dialog > label,.status-definition-grid,.status-definition-grid label,.status-quick-grid,.status-quick-hud header div { display:grid; }
     .status-definition-dialog fieldset label { display:flex; align-items:center; gap:5px; }
-    .status-definition-dialog fieldset input { width:auto; }
     .status-definition-dialog footer { justify-content:flex-end; }
-    .status-quick-hud { position:fixed; z-index:5550; width:min(320px,calc(100vw - 16px)); max-height:min(420px,calc(100vh - 16px)); overflow:auto; box-sizing:border-box; padding:10px; border:1px solid rgba(45,70,70,.28); border-radius:8px; background:#f8faf7; box-shadow:0 16px 46px rgba(0,0,0,.3); display:grid; gap:9px; }
-    .status-quick-hud header,.status-quick-hud footer { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-    .status-quick-hud header div { display:grid; }
-    .status-quick-hud header small { color:#718083; }
-    .status-quick-hud header button { border:0; background:transparent; font-size:22px; cursor:pointer; }
-    .status-quick-group h3,.status-quick-derived h3 { margin:0 0 5px; font-size:12px; }
-    .status-quick-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
-    .status-quick-grid button { min-width:0; display:flex; justify-content:space-between; gap:5px; padding:7px; border:1px solid color-mix(in srgb,var(--status-color) 45%,#d8dfdc); border-left:4px solid var(--status-color); border-radius:6px; background:#fff; cursor:pointer; }
-    .status-quick-grid button[data-state="enabled"] { background:color-mix(in srgb,var(--status-color) 13%,#fff); }
-    .status-quick-grid button[data-state="disabled"] { opacity:.58; }
+    .status-quick-hud { position:fixed; z-index:5550; overflow:auto; display:grid; }
+    .status-quick-hud header { position:sticky; top:0; background:var(--ui-surface); z-index:1; }
+    .status-quick-hud header button { border:0; background:none; cursor:pointer; }
+    .status-quick-grid button { min-width:0; cursor:pointer; }
     .status-quick-grid button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .status-quick-grid button small { color:#718083; flex:0 0 auto; }
     .rpgmap-status-badge-marker { border:0 !important; background:transparent !important; pointer-events:none !important; overflow:visible !important; }
     .token-status-badges { display:flex; gap:2px; width:max-content; filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)); }
     .token-status-badge { --status-color:#59686b; position:relative; display:grid; place-items:center; width:18px; height:18px; box-sizing:border-box; border:1px solid rgba(255,255,255,.9); border-radius:50%; background:var(--status-color); color:#fff; font-size:9px; font-weight:900; line-height:1; }

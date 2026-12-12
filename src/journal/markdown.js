@@ -1,8 +1,4 @@
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
+import { escapeHtml } from '../ui/html.js';
 
 function safeUrl(value) {
   try {

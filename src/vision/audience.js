@@ -705,14 +705,24 @@ function vagueActor(token, opaqueIdFor) {
   return actor;
 }
 
-function referencesHiddenEntity(value, hiddenActorIds, hiddenTokenIds, depth = 0) {
-  if (depth > 5 || value == null) return false;
-  if (Array.isArray(value)) return value.some(item => referencesHiddenEntity(item, hiddenActorIds, hiddenTokenIds, depth + 1));
+function referencesHiddenEntity(value, hiddenActorIds, hiddenTokenIds, known = null, depth = 0) {
+  if (value == null || typeof value !== 'object') return false;
+  // Protected chat rejects uninspectable metadata. Scene events may carry
+  // deeply nested polygon coordinates, which are not identity references.
+  if (depth > 5) return known !== null;
+  const hidden = item => referencesHiddenEntity(item, hiddenActorIds, hiddenTokenIds, known, depth + 1);
+  if (Array.isArray(value)) return value.some(hidden);
   if (!plainObject(value)) return false;
   for (const [key, item] of Object.entries(value)) {
-    if (/tokenid$/i.test(key) && hiddenTokenIds.has(String(item))) return true;
-    if (/actorid$/i.test(key) && hiddenActorIds.has(String(item))) return true;
-    if (referencesHiddenEntity(item, hiddenActorIds, hiddenTokenIds, depth + 1)) return true;
+    if (item == null) continue;
+    const token = /tokenids?$/i.test(key);
+    if (token || /actorids?$/i.test(key)) {
+      const denied = token ? hiddenTokenIds : hiddenActorIds;
+      const available = token ? known?.tokens : known?.actors;
+      for (const id of Array.isArray(item) ? item : [item]) {
+        if (typeof id !== 'string' || denied.has(id) || (available && !available.has(id))) return true;
+      }
+    } else if (hidden(item)) return true;
   }
   return false;
 }
@@ -1040,7 +1050,10 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   }
   const chat = state.preferences?.chatSystem;
   if (plainObject(chat)) {
-    chat.messages = (chat.messages || []).filter(message => !referencesHiddenEntity(message.data, hiddenActorIds, hiddenTokenIds));
+    // Combat log text embeds names from an entire group. Reject the whole
+    // entry if even one binding is private or has since disappeared.
+    const known = { actors, tokens: visibleTokenIds };
+    chat.messages = (chat.messages || []).filter(message => !referencesHiddenEntity(message.data, hiddenActorIds, hiddenTokenIds, known));
   }
   state.preferences.audienceVision = {
     schemaVersion: 1,

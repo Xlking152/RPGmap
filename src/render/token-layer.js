@@ -1,20 +1,16 @@
+import { escapeHtml } from '../ui/html.js';
 import { readConnectionState } from "../multiplayer/connection-state.js";
 import L from 'leaflet';
 import { worldToLatLng } from '../engine/geometry.js';
 import { formatMeters } from '../elevation/model.js';
 import { resolveStatusUiSnapshot, renderTokenStatusBadges } from '../status/ui.js';
 import { interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration } from './token-motion.js';
-import { createTokenViewModel } from './token-view-model.js';
+import { createTokenViewModel, crowdedTokenDetails, tokenStackOptions } from './token-view-model.js';
 
 const TOKEN_PANE = 'tokenV2Pane';
 const STATUS_PANE = 'tokenStatusV2Pane';
 const STYLE_ID = 'rpgmap-token-v2-renderer-style';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
 
 function ensurePane(map, name, zIndex, { pointerEvents = null } = {}) {
   let pane = map.getPane?.(name);
@@ -32,20 +28,26 @@ function installStyles(documentNode) {
   style.id = STYLE_ID;
   style.textContent = `
     .rpg-token-v2 { background:transparent !important; border:0 !important; overflow:visible !important; }
-    .rpg-token-v2 .rpg-token-v2-core { position:relative; border-radius:50%; overflow:visible; transform:scale(1); transition:transform 140ms ease,filter 140ms ease; transform-origin:center; }
-    .rpg-token-v2 .rpg-token-v2-core.selected { transform:scale(1.16); filter:drop-shadow(0 4px 8px rgba(0,0,0,.34)); }
+    .rpg-token-v2 .rpg-token-v2-core { position:relative; border:2px solid white; overflow:visible; box-shadow:0 0 0 1px #243c3e,0 2px 5px #17292980; transition:box-shadow 140ms; }
+    .rpg-token-v2 .rpg-token-v2-core.selected { box-shadow:0 0 0 3px #007768,0 0 0 4px white,0 0 0 5px #0e453a,0 3px 8px #0007; }
+    .rpg-token-v2[data-stack]::after { content:attr(data-stack); position:absolute; bottom:0; right:-8px; min-width:18px; padding:0 3px; text-align:center; color:white; background:#15595b; border:1px solid white; border-radius:10px; font:700 11px/17px system-ui; pointer-events:none; }
+    .rpg-token-v2.crowded .rpg-token-v2-flags { display:none; }
+    .leaflet-tooltip.token-v2-tooltip { background:#fffe; color:#1e2e31; border-color:#0002; border-radius:4px; padding:3px 7px; }
+    .token-stack-picker { position:fixed; z-index:4100; width:min(176px,80vw); background:white; padding:4px; border:1px solid #c8d3d5; border-radius:6px; box-shadow:0 4px 18px #092c3033; overflow:auto; }
+    .token-stack-picker button { display:block; width:100%; text-align:left; padding:0 10px; height:42px; border:0; border-radius:3px; background:white; color:#203539; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .token-stack-picker button:is(:hover,:focus) { background:#e0f2f1; color:#006364; }
     .rpg-token-v2 .rpg-token-v2-portrait { width:100%; height:100%; display:grid; place-items:center; border-radius:inherit; overflow:hidden; }
     .rpg-token-v2,.rpg-token-v2 * { user-select:none; -webkit-user-select:none; -webkit-user-drag:none; touch-action:none; }
     .rpg-token-v2 .rpg-token-v2-portrait img { width:100%; height:100%; object-fit:cover; -webkit-user-drag:none; pointer-events:none; }
     .rpg-token-v2-core[data-audience-visibility="allied-invisible"] { opacity:.48; filter:saturate(.55); }
     .rpg-token-v2-core[data-audience-visibility="vague"] .rpg-token-v2-portrait { opacity:.62; border:2px dashed #d9e0df; background:#7b8587; filter:grayscale(1); }
     .rpg-token-v2-core[data-gm-private="true"] .rpg-token-v2-portrait { opacity:.48; filter:saturate(.55); }
-    .rpg-token-v2-flags { position:absolute; z-index:3; left:50%; bottom:calc(100% + 3px); transform:translateX(-50%); display:flex; gap:3px; white-space:nowrap; pointer-events:none; }
+    .rpg-token-v2-flags { position:absolute; z-index:3; right:calc(100% + 6px); top:25%; display:flex; gap:3px; white-space:nowrap; pointer-events:none; }
     .rpg-token-v2-flag { padding:2px 4px; border-radius:4px; color:#fff; background:rgba(39,52,55,.92); font:700 9px/1.2 "Microsoft YaHei",sans-serif; }
     .rpg-token-v2-flag.invisible { background:rgba(75,92,112,.92); }
     .token-v2-label-row { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
     .token-v2-elevation-label { display:inline-flex; align-items:center; min-height:17px; padding:1px 4px; border-radius:4px; color:#eaf6f7; background:rgba(42,67,72,.92); font-size:9px; font-weight:800; line-height:1.2; }
-    .token-v2-name-label { font-weight:750; }
+    .token-v2-name-label { font:700 12px/16px system-ui,sans-serif; max-width:108px; overflow:hidden; text-overflow:ellipsis; }
     .rpgmap-token-status-v2-marker { background:transparent !important; border:0 !important; pointer-events:auto !important; overflow:visible !important; cursor:pointer; }
     .selected-token-summary { position:absolute; right:12px; bottom:max(12px,env(safe-area-inset-bottom)); z-index:1600; width:210px; min-height:92px; box-sizing:border-box; display:flex; align-items:center; gap:11px; padding:10px; border:1px solid rgba(38,60,62,.28); border-radius:8px; background:rgba(248,250,247,.96); box-shadow:0 10px 28px rgba(18,27,29,.24); pointer-events:none; }
     .selected-token-summary[hidden] { display:none !important; }
@@ -67,7 +69,7 @@ function pixelsPerMeter(api) {
 }
 
 function renderSize(api, model) {
-  return Math.max(18, Math.min(144, model.diameterMeters * pixelsPerMeter(api)));
+  return Math.max(model.selected ? 44 : 36, Math.min(144, model.diameterMeters * pixelsPerMeter(api)));
 }
 
 export function tokenIcon(api, model) {
@@ -101,7 +103,8 @@ function setTooltip(api, documentNode, view, model) {
   const name = documentNode.createElement('span');
   name.className = 'token-v2-name-label';
   name.textContent = model.name;
-  row.append(elevation, name);
+  if (model.elevationMeters) row.append(elevation, name);
+  else row.append(name);
   const options = {
     permanent: true,
     direction: 'top',
@@ -137,6 +140,38 @@ export function createTokenRendererSystem() {
       const views = new Map();
       const statusViews = new Map();
       const models = new Map();
+      const stacks = new Map();
+      const stackFor = id => stacks.get(id) || [...stacks.values()].find(group => group.includes(id));
+      let crowded = new Set();
+      let layoutFrame = null;
+      function layoutDetails() {
+        if (layoutFrame !== null) return;
+        layoutFrame = requestFrame(() => {
+          layoutFrame = null;
+          const previous = crowded;
+          const prior = [...stacks.keys()];
+          stacks.clear();
+          crowded = models.size < 2 ? new Set() : crowdedTokenDetails(models, api.selection?.getPrimaryTokenId?.(), selectedIds, model => ({
+            ...api.map.latLngToContainerPoint(worldToLatLng(model,api.mapPackage.height)),
+            size:views.get(model.id).options.icon.options.iconSize[0],
+          }), stacks);
+          for (const id of new Set([...previous,...crowded,...prior,...stacks.keys()])) {
+            const hidden = crowded.has(id);
+            const view = views.get(id), marker = view?.getElement();
+            if (!marker) continue;
+            marker.classList.toggle('crowded', hidden);
+            if (stacks.has(id)) marker.dataset.stack = stacks.get(id).length;
+            else delete marker.dataset.stack;
+            const offset = (selectedIds.has(id) ? 10000 : 0) + (stacks.has(id) ? 1000 : 0);
+            if (view.options.zIndexOffset !== offset) view.setZIndexOffset(offset);
+            const node = view.getTooltip()?.getElement?.();
+            if (node) node.style.visibility = hidden ? 'hidden' : '';
+            const badges = statusViews.get(id)?.getElement();
+            if (badges) badges.style.visibility = hidden ? 'hidden' : '';
+            if (previous.has(id) !== hidden) api.emit?.('token:details', { id });
+          }
+        });
+      }
       const visualPoints = new Map();
       const animations = new Map();
       const preparedRoutes = new Map();
@@ -154,12 +189,111 @@ export function createTokenRendererSystem() {
       if (summaryHost && windowNode.getComputedStyle?.(summaryHost).position === 'static') summaryHost.style.position = 'relative';
       summaryHost.append(summary);
 
+      const container = api.map.getContainer();
+      let picker, press;
+      function closePicker() {
+        picker?.remove();
+        picker = null;
+      }
+
+      function select(id) {
+        const token = api.tokens.get(id);
+        if (!token || token.placement !== 'map' || token.hidden || token.audienceVisibility === 'vague'
+          || !models.has(id) || (token.visibility?.mode === 'gm' && !models.get(id).gmViewer)) return;
+        api.emit?.('token:select', { id, tokenId: id, actorId: token.actorId });
+      }
+
+      function iconId(event) {
+        return event.target.closest?.('.rpg-token-v2')?.querySelector('[data-token-id]')?.dataset.tokenId;
+      }
+      function openPicker(event) {
+        const down = press;
+        press = null;
+        if (!stacks.size || (!down && event.type === 'click' && event.detail)
+          || !['pan','inspect'].includes(api.getTool?.()) || api.world?.isSceneTransitionPending?.()
+          || event.altKey || event.shiftKey || event.ctrlKey || event.metaKey
+          || (down && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 3)) return;
+        const id = down?.id || iconId(event);
+        if (!views.has(id)) return;
+        const ids = stackFor(id);
+        if (!ids) return;
+        const connection = readConnectionState(api);
+        if (connection?.retainsServerState && !connection.connected) return;
+        const items = tokenStackOptions(ids, models, key => !animations.has(key) && api.tokens.get(key));
+        if (items.length < 2) return;
+        if (event.type !== 'pointerup') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        closePicker();
+        const box = container.getBoundingClientRect();
+        const anchor = views.get(id).getElement().getBoundingClientRect();
+        picker = documentNode.createElement('div');
+        picker.className = 'token-stack-picker';
+        picker.setAttribute('role', 'group');
+        picker.setAttribute('aria-label', '选择棋子');
+        items.forEach(({ id: key, label }) => {
+          const button = documentNode.createElement('button');
+          button.type = 'button';
+          button.textContent = label;
+          button.onclick = () => { closePicker(); select(key); };
+          picker.append(button);
+        });
+        documentNode.body.append(picker);
+        picker.style.maxHeight = Math.min(224, box.height - 12) + 'px';
+        picker.style.left = Math.max(box.left + 6, anchor.right + picker.offsetWidth + 14 < box.right
+          ? anchor.right + 8 : anchor.left - picker.offsetWidth - 8) + 'px';
+        picker.style.top = Math.max(box.top + 6, Math.min(anchor.top, box.bottom - picker.offsetHeight - 6)) + 'px';
+        picker.onfocusout = e => { if (e.relatedTarget && !picker?.contains(e.relatedTarget)) closePicker(); };
+        picker.firstChild.focus({ preventScroll: true });
+      }
+
+      function listen(target, type, fn) {
+        target.addEventListener?.(type, fn, true);
+        off.push(() => target.removeEventListener?.(type, fn, true));
+      }
+      listen(documentNode, 'pointerdown', e => {
+        if (!picker?.contains(e.target)) closePicker();
+        press = stacks.size && e.button === 0 && container.contains(e.target) && iconId(e)
+          ? { id: iconId(e), pointer:e.pointerId, clientX:e.clientX, clientY:e.clientY } : null;
+      });
+      listen(documentNode, 'pointermove', e => {
+        if (press && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > 3) press = null;
+      });
+      listen(documentNode, 'pointercancel', () => { press = null; });
+      // Map pointer capture may suppress click. Let the movement controller
+      // finish and the native click consume the press first if one arrives.
+      listen(documentNode, 'pointerup', e => {
+        const down = press;
+        if (down && e.pointerId === down.pointer) requestFrame(() => {
+          if (press === down && !destroyed) openPicker(e);
+        });
+      });
+      listen(container, 'click', openPicker);
+      listen(container, 'keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { press = null; openPicker(e); }
+      });
+      for (const name of ['tool:change','multiplayer:status','multiplayer:capabilities','vision:source-change',
+        'token:visual-move-start','state:import','scene:switch-starting','scene:reset-starting','scene:activate','app:destroy']) {
+        off.push(api.on(name, closePicker));
+      }
+      listen(documentNode, 'keydown', e => {
+        if (picker && e.key === 'Escape') {
+          e.stopImmediatePropagation();
+          closePicker();
+          container.focus({ preventScroll:true });
+        }
+      });
+      api.map.on('movestart resize', closePicker);
+      off.push(() => api.map.off('movestart resize', closePicker));
+
       function resolveModel(token) {
         try {
           const resolved = api.tokens.resolveActor(token.id);
           const statusSnapshot = resolveStatusUiSnapshot(api, { actorId: token.actorId, tokenId: token.id });
           const multiplayer = readConnectionState(api) || {};
-          const gmViewer = !multiplayer.connected || multiplayer.session?.role === 'gm' || multiplayer.role === 'gm';
+          const gmViewer = (!multiplayer.connected && !multiplayer.retainsServerState) || multiplayer.session?.role === 'gm' || multiplayer.role === 'gm';
+          if (token.visibility?.mode === 'gm' && !gmViewer) return null;
           return { model: createTokenViewModel({
             token,
             actor: resolved.actor,
@@ -194,12 +328,15 @@ export function createTokenRendererSystem() {
           removeStatus(model?.id || token?.id);
           return;
         }
-        const badgeHtml = renderTokenStatusBadges(snapshot.statuses, { limit: 4 });
+        // The fourth slot is reserved for a count when more than three are active.
+        const badgeHtml = snapshot.statuses.length > 3
+          ? renderTokenStatusBadges(snapshot.statuses, { limit: 3 })
+          : renderTokenStatusBadges(snapshot.statuses, { limit: 4 });
         if (!badgeHtml) {
           removeStatus(model.id);
           return;
         }
-        const tokenPixels = renderSize(api, { ...model, selected: false });
+        const tokenPixels = renderSize(api, model);
         const icon = L.divIcon({
           className: 'rpgmap-token-status-v2-marker',
           html: `<span data-token-id="${escapeHtml(token.id)}">${badgeHtml}</span>`,
@@ -336,6 +473,7 @@ export function createTokenRendererSystem() {
 
       function renderToken(tokenId, { summary: updateSummary = true } = {}) {
         if (destroyed) return;
+        layoutDetails();
         const id = String(tokenId || '');
         const token = api.tokens.get?.(id);
         const resolved = token ? resolveModel(token) : null;
@@ -356,12 +494,7 @@ export function createTokenRendererSystem() {
           visualPoints.set(id, point);
           view.on('click', event => {
             L.DomEvent.stopPropagation(event);
-            const current = models.get(id);
-            if (current?.audienceVisibility === 'vague') return;
-            const selected = api.tokens.get(id);
-            if (!selected) return;
-            api.selection?.replace?.([id], id);
-            api.emit?.('token:select', { id, tokenId: id, actorId: selected.actorId });
+            if (models.get(id)?.audienceVisibility !== 'vague') select(id);
           });
           view.on('contextmenu', event => {
             L.DomEvent.preventDefault(event);
@@ -372,8 +505,9 @@ export function createTokenRendererSystem() {
           views.set(id, view);
         }
         moveView(model, view);
-        view.setIcon(tokenIcon(api, model));
+        view.setZIndexOffset?.(model.selected ? 10000 : 0);
         view.options.title = model.showName ? model.name : 'Token';
+        view.setIcon(tokenIcon(api, model));
         setTooltip(api, documentNode, view, model);
         renderStatus(model, token, resolved.statusSnapshot);
         if (updateSummary) renderSummary();
@@ -390,6 +524,7 @@ export function createTokenRendererSystem() {
         }
         const moved = { ...model, x: Number(token.x), y: Number(token.y) };
         models.set(id, moved);
+        layoutDetails();
         moveView(moved, view);
       }
 
@@ -419,6 +554,7 @@ export function createTokenRendererSystem() {
         const detail = event?.detail || {};
         const address = detail.document || {};
         if (address.type && !['Actor', 'Token', 'StatusDefinition'].includes(address.type)) return;
+        closePicker();
         if (address.type === 'Token' && address.parent?.id !== api.tokens.getActiveSceneId?.()) return;
         const ids = new Set([
           detail.tokenId, detail.id, ...(detail.tokenIds || []),
@@ -486,6 +622,7 @@ export function createTokenRendererSystem() {
         api.map.off('resize', render);
         for (const id of [...animations.keys()]) cancelMotion(id);
         if (eventRenderFrame !== null) cancelFrame(eventRenderFrame);
+        if (layoutFrame !== null) cancelFrame(layoutFrame);
         eventRenderFrame = null;
         preparedRoutes.clear();
         tokenLayer.clearLayers();
@@ -499,10 +636,12 @@ export function createTokenRendererSystem() {
 
       api.renderer = Object.freeze({
         canonicalSceneTokens: true,
+        hasTokenDetails: id => models.has(id) && !crowded.has(id) && !models.get(id).audienceRestricted,
         renderTokens: render,
         getVisibleTokenIds() { return [...views.keys()]; },
         getVisualTokenPoint(tokenId) { return normalizeTokenPoint(visualPoints.get(String(tokenId))); },
         isTokenMoving(tokenId) { return animations.has(String(tokenId)); },
+        isTokenStacked(tokenId) { return Boolean(stackFor(String(tokenId))); },
         prepareTokenVisualRoute(tokenId, points = []) {
           const id = String(tokenId || '');
           if (!id) return false;
