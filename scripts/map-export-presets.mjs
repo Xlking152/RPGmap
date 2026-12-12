@@ -20,7 +20,7 @@ export const LANZHOU_EXPORT_PRESETS = Object.freeze({
     fingerprint: '91a7eb42da7d0e2a6b050f4fd30d6da2a17563ba42ee13bd0dd4f349b70e69e6',
   }),
   '1.1.5': Object.freeze({
-    version: '1.1.5', published: false, snapshot: null,
+    version: '1.1.5', published: true, snapshot: null, sourceMapVersion: '1.1.0',
     fingerprint: '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3',
   }),
 });

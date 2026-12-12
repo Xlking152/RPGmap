@@ -63,17 +63,30 @@ async function fixture(version = '3.0.0', mapContent = mapBytes) {
 }
 const verify = f => verifyDesktopRelease({ ...f, directory: f.output, receipt: f.frozenReceipt });
 
+test('the desktop release-map CLI and verifier agree on pinned packages and reject unknown versions', () => {
+  for (const appVersion of ['3.0.0', '3.1.0', '3.1.0-rc.2']) {
+    const output = execFileSync(process.execPath, ['scripts/release-map.mjs', appVersion], { cwd: root, windowsHide: true, encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(output), releaseMapFor(appVersion));
+  }
+  assert.throws(() => releaseMapFor('3.1.1'), /未登记/);
+});
+
 test('the city candidate freezes its own map and refuses a legacy map under the new release identity', async () => {
   const map = releaseMapFor('3.1.0');
   const dest = path.join(temporary, 'city-export');
   execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', map.version], { cwd: root, windowsHide: true, stdio: 'pipe' });
   const f = await fixture('3.1.0', await readFile(path.join(dest, map.localized)));
   const receipt = await assembleDesktopRelease(f);
+  assert.equal(receipt.map.version, '1.1.5');
+  assert.equal(map.localized, '北宋兰州城-1.1.5.rpgmap');
   assert.equal(receipt.map.fingerprint, map.fingerprint);
   assert.deepEqual(await verify(f), receipt);
-  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.2.rpgmap', 'README.md', 'RPGmap-Setup-3.1.0.exe', 'SHA256SUMS.txt']);
+  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.5.rpgmap', 'README.md', 'RPGmap-Setup-3.1.0.exe', 'SHA256SUMS.txt']);
   const stale = await fixture('3.1.0');
   await assert.rejects(assembleDesktopRelease(stale), /地图身份|Map identity|version|版本/);
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', '1.1.2'], { cwd: root, windowsHide: true, stdio: 'pipe' });
+  const previous = await fixture('3.1.0', await readFile(path.join(dest, '北宋兰州城-1.1.2.rpgmap')));
+  await assert.rejects(assembleDesktopRelease(previous), /地图身份/);
 });
 
 test('the official assembler freezes exactly four independent files and validates their stage and map content', async () => {

@@ -51,20 +51,26 @@ jobs:
       - name: Verify actual installed payload
         run: npm run check:desktop -- --installed=artifact/desktop/win-unpacked
       - name: Export the independent preset map
-        run: npm run export:maps -- --out artifact/content-packages --map-version 1.1.2
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $map = node scripts/release-map.mjs $version | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$map.localized) { throw 'Unregistered release map' }
+          "RPGMAP_MAP_FILE=artifact/content-packages/$($map.localized)" >> $env:GITHUB_ENV
+          npm run export:maps -- --out artifact/content-packages --map-version $map.version
       - name: Install, update and launch the actual installer
         shell: pwsh
         env:
           RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT: ${{ github.sha }}
         run: |
           $version = node -p "require('./package.json').version"
-          & ./scripts/desktop-installer-smoke.ps1 -Installer "artifact/desktop/RPGmap-Setup-$version.exe" -Map 'artifact/content-packages/北宋兰州城-1.1.2.rpgmap'
+          & ./scripts/desktop-installer-smoke.ps1 -Installer "artifact/desktop/RPGmap-Setup-$version.exe" -Map $env:RPGMAP_MAP_FILE
           if ($LASTEXITCODE -ne 0) { throw 'Actual desktop installer smoke failed.' }
       - name: Freeze four-file candidate
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
-          & node scripts/desktop-release.mjs assemble "--version=$version" "--commit=${{ github.sha }}" "--installer=artifact/desktop/RPGmap-Setup-$version.exe" --map=artifact/content-packages/北宋兰州城-1.1.2.rpgmap --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
+          & node scripts/desktop-release.mjs assemble "--version=$version" "--commit=${{ github.sha }}" "--installer=artifact/desktop/RPGmap-Setup-$version.exe" "--map=$env:RPGMAP_MAP_FILE" --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
           if ($LASTEXITCODE -ne 0) { throw 'Four-file candidate assembly failed.' }
       - uses: actions/upload-artifact@v7
         with:

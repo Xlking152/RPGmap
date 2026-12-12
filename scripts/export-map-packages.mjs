@@ -18,7 +18,7 @@ const preset = resolveLanzhouExportPreset(versionOption >= 0 ? requestedVersion 
 let sourceCommit = 'uncommitted';
 try { sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } catch {}
 
-// Published content is immutable. New art is available only as the explicit candidate version.
+// Published content is immutable. New art requires an explicit export version.
 const source = path.join(root, 'maps', 'lanzhou');
 const snapshotSource = preset.snapshot ? path.join(source, 'published', preset.snapshot) : null;
 const artAssets = snapshotSource ? JSON.parse(await readFile(path.join(snapshotSource, 'art-assets.json'), 'utf8')) : {};
@@ -41,7 +41,8 @@ if (!snapshotSource) {
   artAssets.rubbleAtlas = { url: imported.get('rubbleAtlasUrl'), width: 1536, height: 1024, columns: 3, rows: 2 };
 }
 const data = JSON.parse(await readFile(path.join(source, 'runtime.json'), 'utf8'));
-const sourceMapVersion = data.version;
+// Source map provenance is part of the content fingerprint, even after promotion.
+const sourceMapVersion = preset.sourceMapVersion ?? (preset.published ? null : data.version);
 data.version = preset.version;
 data.artAssets = artAssets;
 const quarters = preset.version === '1.1.5';
@@ -96,7 +97,7 @@ const packages = [
 const receipts = [];
 const prepared = packages.map(candidate => {
   const isLanzhou = candidate.data.id === data.id;
-  const metadata = { author: 'RPGmap', sourceCommit, ...(isLanzhou && !preset.published ? { sourceMapVersion } : {}) };
+  const metadata = { author: 'RPGmap', sourceCommit, ...(isLanzhou && sourceMapVersion ? { sourceMapVersion } : {}) };
   const bytes = buildMapArchive({ ...candidate, metadata });
   const inspected = inspectMapArchive(bytes);
   if (isLanzhou) verifyLanzhouExportReceipt(inspected, preset);

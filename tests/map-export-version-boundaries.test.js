@@ -23,7 +23,8 @@ test('map export accepts only the frozen published and art candidate identities'
   assert.equal(resolveLanzhouExportPreset('1.1.2').snapshot, null);
   assert.equal(resolveLanzhouExportPreset('1.1.3').published, false);
   assert.equal(resolveLanzhouExportPreset('1.1.4').published, false);
-  assert.equal(resolveLanzhouExportPreset('1.1.5').published, false);
+  assert.equal(resolveLanzhouExportPreset('1.1.5').published, true);
+  assert.equal(resolveLanzhouExportPreset('1.1.5').sourceMapVersion, '1.1.0');
   for (const version of ['1.1.6', '3.0.0', 'latest', '', '__proto__']) {
     assert.throws(() => resolveLanzhouExportPreset(version), { code: 'map_export_version_unknown' });
   }
@@ -33,6 +34,8 @@ test('fingerprint validation rejects changed published content and relabeled can
   const published = resolveLanzhouExportPreset('1.1.0'), candidate = resolveLanzhouExportPreset('1.1.1');
   const identity = version => ({ id: 'northern-song-lanzhou-1104', version });
   assert.throws(() => verifyLanzhouExportReceipt({ manifest: identity('1.1.0'), fingerprint: candidate.fingerprint }, published),
+    { code: 'map_release_fingerprint_mismatch' });
+  assert.throws(() => verifyLanzhouExportReceipt({ manifest: identity('1.1.5'), fingerprint: published.fingerprint }, resolveLanzhouExportPreset('1.1.5')),
     { code: 'map_release_fingerprint_mismatch' });
   assert.throws(() => verifyLanzhouExportReceipt({ manifest: identity('1.1.1'), fingerprint: candidate.fingerprint }, published),
     { code: 'map_export_identity_mismatch' });
