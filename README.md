@@ -6,19 +6,19 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 ## 安装与游玩
 
-请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一版本的四份文件。此分支是 v3.1.0 全城候选，以下是该候选对应的文件名，并不表示已经发布：
+请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.1.0 对应以下四份下载，实际可用版本以发布页为准：
 
 - RPGmap-Setup-3.1.0.exe
-- Lanzhou-1.1.2.rpgmap
+- Lanzhou-1.1.5.rpgmap
 - SHA256SUMS.txt
 - README.md（使用说明）
 
-1. 运行安装器，再打开桌面 RPGmap 图标。
-2. 在管理首页点击“导入地图 / 随附兰州地图”，选择地图文件并确认。
-3. 选择规则和起始地图，创建 World，再点击“启动”。
-4. 将管理首页显示的玩家地址和加入码提供给玩家，在游戏“联机”面板批准身份和分配权限。
+1. 核对 `SHA256SUMS.txt`。已有存档时，先“保存并退出”并备份完整的 `%LOCALAPPDATA%\RPGmap\UserData`，再运行安装器。
+2. 打开桌面 RPGmap，在“地图”中点“导入地图”，选择 `Lanzhou-1.1.5.rpgmap` 并确认版本。
+3. 在“世界”中点“新建世界”，选择规则和起始地图，创建后启动世界。已有世界可以单独创建使用新版地图的场景。
+4. 把玩家地址和加入码发给玩家，在游戏顶栏打开“房间与玩家”，批准申请并分配角色。不要分享主持人入口或密钥。
 
-游戏直接打开 2D 战术地图。主持人与玩家按各自权限看到棋子、城门和战争迷雾。兰州 1.1.2 保留全城建筑和街巷美术；已有场景继续使用其安装时的地图版本，不会自动替换。
+游戏使用纯 2D 战术地图。兰州 1.1.5 提供 18 处地点跳转、街区布景和街景动画。主持人可以在“场景与地点”切换镜头，玩家用“找到我的棋子”定位角色。街景动画和本机天气不影响战斗、寻路或其他玩家的画面。世界升级不会替换旧场景的地图版本。
 
 同一 World 固定规则版本，包含多个独立 Scene；GM 可带全体玩家切换。角色模板在 World 共享，Token、门、破坏、探索和场景设置分别保存。World schema 仍为 4。
 
@@ -50,11 +50,11 @@ npm ci
 npm test
 npm run dev
 npm run build
-npm run check:bundle -- . --strict-budget
-npm run package:desktop
-npm run export:maps -- --map-version 1.1.2
+npm run check:bundle
+npm run package:desktop -- --skip-client-build
+npm run export:maps -- --map-version 1.1.5
 ~~~
 
-地图默认导出到 artifact/content-packages。兰州 SVG 与 WebP 只随地图包交付。桌面运行库单独统计，原应用 JS/CSS 门槛继续执行。完整构建、汇总和校验命令见开发说明。
+地图默认导出到 artifact/content-packages。使用显式地图版本，避免把旧版兼容导出当作本次交付。兰州 SVG 与 WebP 只随地图包交付。桌面运行库单独统计，应用体积按仓库的预算脚本检查。完整构建、汇总和校验命令见开发说明。
 
-v3.0.0 的发布范围是分层整理、桌面启动和独立内容包交付；多人后端尾延迟与七浏览器长任务超标仍保留为已知问题，按用户决定暂缓优化。没有特殊说明时只测本地 GM 单人操作延迟，浏览器默认 Chrome；多人功能回归继续保留。干净 Windows、真实 VPN 多机及安装中断等未测范围见 CHANGELOG。源码中不保留候选包、截图、性能 trace 或阶段验收报告。
+性能默认使用本机 Chrome 的单主持人会话测量；多人功能、权限与持久化另做回归。历史多人延迟、浏览器长任务及未测环境见 CHANGELOG。安装器、截图、性能记录和测试房数据不提交到源码仓库。

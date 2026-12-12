@@ -6,10 +6,11 @@
 
 - `node scripts/package-desktop.mjs --stage-only`：构建并校验桌面程序载荷。
 - `node scripts/package-desktop.mjs --dir`：生成可运行的桌面程序目录。
-- `node scripts/package-desktop.mjs`：构建 Windows x64 NSIS 安装器，放入 artifact/desktop/；独立地图导出到 artifact/content-packages/。
+- `node scripts/package-desktop.mjs`：构建 Windows x64 NSIS 安装器，放入 artifact/desktop/。
+- `npm run export:maps -- --map-version 1.1.5`：独立导出 3.1.0 配套地图到 artifact/content-packages/。
 - `node scripts/verify-desktop-package.mjs --installed=artifact/desktop/win-unpacked`：核对静态载荷、ASAR、资源白名单与全部哈希。
-- `powershell -NoProfile -File scripts/desktop-installer-smoke.ps1`：在隔离的 `artifact/` 目录实际执行安装、同版本升级、卸载和重装，记录证据。检测到其他安装位置时拒绝运行。
-- `node scripts/desktop-browser-smoke.mjs --reuse-data --screenshots`：显示测试窗口并保存管理首页、游戏截图；默认测试使用隐藏窗口，不依赖截图接口。
+- `powershell -NoProfile -File scripts/desktop-installer-smoke.ps1 -Installer artifact/desktop/RPGmap-Setup-3.1.0.exe -Map artifact/content-packages/北宋兰州城-1.1.5.rpgmap`：在隔离的 `artifact/` 目录实际执行安装、同版本升级、卸载和重装，记录证据。检测到其他安装位置时拒绝运行。
+- `node scripts/desktop-browser-smoke.mjs --reuse-data --screenshots`：复用已有隔离测试数据并保存管理首页、游戏截图。测试会打开桌面窗口，不能使用真实用户数据。
 
 构建器读取根 `package.json` 的应用版本及精确 Electron/electron-builder 版本。`INSTALL-MANIFEST.json` 记录源提交、是否有工作区改动、工具版本和应用载荷校验；完整程序清单 `PROGRAM-FILES.txt` 用于卸载及更新清理。地图由独立导出脚本产生，不进入安装器。
 
@@ -48,6 +49,6 @@ NSIS 更新仅按旧程序的 `PROGRAM-FILES.txt` 删除程序文件，并先完
 
 ## 正式发布
 
-Release 仅提供安装器、Lanzhou-1.1.2.rpgmap、SHA256SUMS.txt 和 README.md（使用说明），地图和说明使用中文显示标签。node scripts/desktop-release.mjs assemble 汇总正式文件并写冻结凭据，verify 校验清单、源提交和载荷；构建记录保留在 artifact/，不作为下载资产。完整参数见[开发与制图说明](../文档/RPGmap-v3.0.0-开发与制图说明.md)。
+3.1.0 仅提供 `RPGmap-Setup-3.1.0.exe`、`Lanzhou-1.1.5.rpgmap`、`SHA256SUMS.txt` 和 `README.md`（使用说明），地图和说明使用中文显示标签。`node scripts/desktop-release.mjs assemble` 汇总正式文件并写冻结凭据，`verify` 校验清单、源提交和载荷；构建记录保留在 artifact/，不作为下载资产。完整参数见[开发与制图说明](../文档/RPGmap-v3.0.0-开发与制图说明.md)。
 
 程序包不复制 maps/、素材库、测试、候选报告或用户存档。正式发布使用验收后的相同字节，不能在上传前重新构建或改名复用 RC 安装器。
