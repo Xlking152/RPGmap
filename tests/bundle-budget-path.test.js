@@ -49,6 +49,31 @@ test('explicit build paths do not bypass a budget failure', async () => {
   });
 });
 
+test('desktop 3.1.0 has fixed whole-app gates and the unchanged bootstrap gate for both output paths', async () => {
+  await fixture(async root => {
+    const project = path.join(root, 'package.json');
+    await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.1.0' }));
+    const check = (...args) => execute(process.execPath, [script, root, '--strict-budget', ...args]);
+    const limits = { initialJsGzip: 11726, totalJsGzip: 355000, totalCssGzip: 18500 };
+    for (const args of [[], ['--dist', 'app']]) {
+      assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits);
+    }
+    for (const [file, metric] of [['lazy.css', 'totalCssGzip'], ['worker.js', 'totalJsGzip'], ['index.js', 'initialJsGzip']]) {
+      const target = path.join(root, 'app', file);
+      await writeFile(target, randomBytes(limits[metric] + 1000).toString('base64'));
+      await assert.rejects(check('--dist', 'app'), error => {
+        assert.ok(error.stderr.includes('exceeds budget ' + limits[metric]));
+        assert.ok(JSON.parse(error.stdout).measured[metric] > limits[metric]);
+        return true;
+      });
+      await writeFile(target, '');
+    }
+    await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.0.0' }));
+    assert.deepEqual(JSON.parse((await check()).stdout).limits,
+      { initialJsGzip: 11726, totalJsGzip: 328432, totalCssGzip: 7429 });
+  });
+});
+
 test('an empty build directory option fails instead of measuring a different directory', async () => {
   await assert.rejects(execute(process.execPath, [script, '.', '--dist', '--strict-budget']), /requires a build directory/);
 });
