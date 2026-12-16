@@ -1,0 +1,23 @@
+{
+  "name": "rpgmap-mcp",
+  "version": "1.0.0",
+  "description": "Standalone zero-dependency Model Context Protocol (MCP) package for controlling RPGmap tabletop maps",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./runtime": "./src/runtime.mjs",
+    "./http": "./src/http-handler.mjs",
+    "./stdio": "./src/stdio.mjs"
+  },
+  "bin": {
+    "rpgmap-mcp": "./src/stdio.mjs"
+  },
+  "scripts": {
+    "start": "node ./src/stdio.mjs",
+    "test": "node --test ./tests/mcp-server.test.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

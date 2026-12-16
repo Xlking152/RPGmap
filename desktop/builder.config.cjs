@@ -37,6 +37,7 @@ module.exports = {
   extraResources: [
     { from: 'artifact/desktop-stage/resources/server', to: 'server', filter: ['**/*'] },
     { from: 'artifact/desktop-stage/resources/app', to: 'app', filter: ['**/*', '!.vite/**'] },
+    { from: 'artifact/desktop-stage/resources/mcp', to: 'mcp', filter: ['**/*'] },
     { from: 'artifact/desktop-stage/INSTALL-MANIFEST.json', to: 'INSTALL-MANIFEST.json' },
   ],
   win: { target: [{ target: 'nsis', arch: ['x64'] }], artifactName: 'RPGmap-Setup-${version}.${ext}', signExecutable: false },

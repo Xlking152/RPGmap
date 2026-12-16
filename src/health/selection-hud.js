@@ -1,10 +1,8 @@
+import { escapeHtml } from '../ui/html.js';
 import { describeHealth, healthOperationPresentation } from './model.js';
 
 const STYLE_ID = 'rpgmap-health-selection-hud-style';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
-}
 
 function installStyles(documentNode) {
   if (documentNode.getElementById(STYLE_ID)) return;

@@ -11,6 +11,7 @@ import {
   tokensInsideFeature,
 } from './ui-model.js';
 import { describeActor } from '../actor/index.js';
+import { renderUiIcon } from '../ui/icons.js';
 import { createOcclusionEditor } from './occlusion-editor.js';
 
 const CORE_BUTTON_CLASS = 'core-interaction-action';
@@ -28,10 +29,15 @@ function installStyles(documentNode) {
     [data-feature-id].interaction-open { opacity:.68; }
     [data-feature-id].interaction-closed { opacity:1; }
     .${CORE_BUTTON_CLASS}[data-interaction-action="damage"] { border-color:rgba(170,60,50,.45); color:#9d352f; }
-    .${CORE_BUTTON_CLASS}[data-interaction-action="open"],
-    .${CORE_BUTTON_CLASS}[data-interaction-action="close"] { border-color:rgba(35,105,115,.38); }
     .feature-generic-details, .feature-generic-occupants { margin-top:12px; }
-    .feature-detail-row { display:grid; grid-template-columns:minmax(58px,auto) 1fr; gap:10px; margin-top:6px; }
+    .feature-detail-row { display:grid; grid-template-columns:64px minmax(0,1fr); gap:12px; padding:9px 0; border-top:1px solid var(--ui-line); overflow-wrap:anywhere; line-height:1.6; }
+    [data-panel="areas"] :is(input:not([type=checkbox]),select,button),[data-damaged-objects] :is(select,button) { min-height:40px; }
+    [data-damaged-objects] { display:grid; gap:10px; }
+    [data-damaged-objects] select { max-width:100%; }
+    .area-targets { max-height:160px; overflow:auto; }
+    [data-panel="areas"] .button-row button { flex:auto; }
+    [data-panel="areas"] .selected { color:var(--ui-accent); background:var(--ui-accent-soft); }
+    [data-panel="areas"] h2,.feature-name { overflow-wrap:anywhere; }
     .feature-detail-row strong { font-weight:650; }
     .feature-token-copy { display:flex; flex-direction:column; min-width:0; }
     .feature-token-copy small { color:#6e7b7d; }
@@ -57,13 +63,13 @@ function tokenDisplay(api, token) {
     const actor = resolved.actor;
     const presentation = describeActor(actor, { ruleset: api.ruleset }) || {};
     return {
-      name: String(presentation.name || actor?.name || token.id),
+      name: String(token.name || presentation.name || actor?.name || '未命名棋子'),
       avatarDataUrl: presentation.avatarDataUrl || null,
       color: presentation.color || '#3d9b63',
       synthetic: resolved.synthetic === true,
     };
   } catch {
-    return { name: String(token.id), avatarDataUrl: null, color: '#3d9b63', synthetic: false };
+    return { name: '未知棋子', avatarDataUrl: null, color: '#3d9b63', synthetic: false };
   }
 }
 
@@ -291,23 +297,28 @@ export function createFeatureInteractionSystem() {
         if (!panel || destroyed) return;
         const prepared = operations.readContext();
         const renderedContext = { revision: committedRevision(), featureId: selectedFeatureId, tokenId: selectedTokenId() };
+        const keepAdvanced = inspectionContext?.featureId === selectedFeatureId && panel.querySelector?.('[data-feature-technical]')?.open;
         panel.replaceChildren();
         const section = createElement(documentNode, 'div', 'section');
-        section.append(createElement(documentNode, 'h2', '', 'Feature 检查'));
+        const advanced = createElement(documentNode, 'details', 'ui-token-debug');
+        advanced.dataset.featureTechnical = '';
+        advanced.open = Boolean(keepAdvanced);
+        advanced.append(createElement(documentNode, 'summary', '', '地物参数'));
         if (api.occlusionEditor?.canEdit()) {
-          const editOcclusion = createElement(documentNode, 'button', 'small-button', '编辑遮挡 Tag 与轮廓');
+          const editOcclusion = createElement(documentNode, 'button', 'small-button', '编辑遮挡标签与轮廓');
           editOcclusion.type = 'button';
           editOcclusion.dataset.occlusionOpen = '';
           editOcclusion.addEventListener('click', () => api.occlusionEditor.open().catch(error => api.showToast?.(error.message, 'error')));
-          section.append(editOcclusion);
+          advanced.append(editOcclusion);
         }
         const damagedSection = renderDamagedObjects(prepared);
         if (!selectedFeatureId) {
-          section.append(createElement(documentNode, 'p', '', '启用检查工具后，点击任何声明 inspect Capability 的地图 Feature。'));
+          section.append(createElement(documentNode, 'h2', '', '地物检查'));
           const enable = createElement(documentNode, 'button', 'small-button primary', '启用检查工具');
           enable.type = 'button';
           enable.addEventListener('click', () => api.setTool?.('inspect'));
           section.append(enable);
+          if (api.occlusionEditor?.canEdit()) section.append(advanced);
           panel.append(section);
           if (damagedSection) panel.append(damagedSection);
           inspectionContext = renderedContext;
@@ -318,11 +329,15 @@ export function createFeatureInteractionSystem() {
         if (!feature) { inspectionContext = renderedContext; return; }
         const featureState = operations.stateForFeature(feature.id, prepared);
         const heading = createElement(documentNode, 'div', 'feature-heading');
+        const openable = feature.capabilities?.openable || feature.capabilities?.actions?.open || feature.capabilities?.actions?.close;
+        const condition = featureState?.destroyed ? '已摧毁' : featureState?.damaged ? '局部破坏' : '完整';
+        const label = openable && !featureState?.destroyed ? (featureState?.open ? '已打开' : '已关闭') : condition;
         heading.append(
-          createElement(documentNode, 'div', 'feature-name', feature.name || feature.id),
-          createElement(documentNode, 'span', `feature-status ${featureState?.status || 'intact'}`, featureState?.status || 'intact'),
+          createElement(documentNode, 'div', 'feature-name', feature.name || featureCategoryLabel(api.mapPackage, feature)),
+          createElement(documentNode, 'span', `feature-status ${featureState?.status || 'intact'}`, label),
         );
-        section.append(heading);
+        const actions = createElement(documentNode, 'div', 'button-row');
+        section.append(heading, actions);
 
         const details = createElement(documentNode, 'dl', 'feature-details');
         const center = Array.isArray(feature.center) ? feature.center : [0, 0];
@@ -335,14 +350,15 @@ export function createFeatureInteractionSystem() {
         for (const [term, value] of rows) {
           details.append(createElement(documentNode, 'dt', '', term), createElement(documentNode, 'dd', '', value));
         }
-        section.append(details);
+        if (openable && featureState?.damaged && !featureState?.destroyed) heading.append(createElement(documentNode, 'span', 'feature-status damaged', condition));
+        advanced.append(details);
 
         const extraRows = [...featureDetailRows(api.mapPackage, feature)];
         const entranceText = featureEntranceText(feature);
         if (entranceText) extraRows.push({ label: '入口', value: entranceText });
         if (extraRows.length) {
           const extra = createElement(documentNode, 'div', 'feature-generic-details');
-          extra.append(createElement(documentNode, 'h3', '', 'Feature 详情'));
+          extra.append(createElement(documentNode, 'h3', '', '地物详情'));
           for (const row of extraRows) {
             const item = createElement(documentNode, 'div', 'feature-detail-row');
             item.append(createElement(documentNode, 'strong', '', row.label), createElement(documentNode, 'span', '', row.value));
@@ -355,7 +371,7 @@ export function createFeatureInteractionSystem() {
         if (feature.capabilities?.enterable || occupants.length) {
           const occupantSection = createElement(documentNode, 'div', 'feature-generic-occupants');
           occupantSection.dataset.occupantSource = 'api.tokens.list+resolveActor';
-          occupantSection.append(createElement(documentNode, 'h3', '', `内部 Token · ${occupants.length}`));
+          occupantSection.append(createElement(documentNode, 'h3', '', `内部角色 · ${occupants.length}`));
           if (!occupants.length) occupantSection.append(createElement(documentNode, 'div', 'empty-state compact', '当前无人'));
           for (const token of occupants) {
             const view = tokenDisplay(api, token);
@@ -373,15 +389,32 @@ export function createFeatureInteractionSystem() {
           section.append(occupantSection);
         }
 
-        const actions = createElement(documentNode, 'div', 'button-row');
-        const focus = createElement(documentNode, 'button', 'small-button primary', '定位对象');
+        const focus = createElement(documentNode, 'button', 'small-button');
+        focus.innerHTML = renderUiIcon('map-pin');
+        focus.title = '定位对象';
+        focus.setAttribute('aria-label', focus.title);
         focus.type = 'button';
         focus.addEventListener('click', () => api.focusFeature?.(feature.id));
-        actions.append(focus);
+        heading.append(focus);
         for (const descriptor of actionsForFeature(feature.id, { readContext: prepared }).filter(entry => entry.id !== 'inspect')) {
-          actions.append(createActionButton(descriptor, feature.id));
+          const button = createActionButton(descriptor, feature.id);
+          if (descriptor.id === 'open' || descriptor.id === 'close') {
+            if (featureState.destroyed || descriptor.id !== (featureState.open ? 'close' : 'open')) continue;
+            button.className += ' primary';
+            button.textContent = featureState.open ? '关门' : '开门';
+            if (!descriptor.enabled && descriptor.reason) section.append(createElement(documentNode, 'p', '', descriptor.reason));
+          }
+          if (descriptor.id === 'damage' || descriptor.id === 'restore') {
+            button.hidden = !actionPermission(descriptor.id).ok
+              || (descriptor.id === 'damage' ? featureState.destroyed : !featureState.damaged);
+            if (descriptor.id === 'damage' && openable) {
+              advanced.append(button);
+              continue;
+            }
+          }
+          actions.append(button);
         }
-        section.append(actions);
+        section.append(advanced);
         panel.append(section);
         if (damagedSection) panel.append(damagedSection);
         inspectionContext = renderedContext;
@@ -410,7 +443,10 @@ export function createFeatureInteractionSystem() {
         const inspect = createElement(documentNode, 'button', 'small-button', '检查／恢复此对象');
         inspect.type = 'button';
         inspect.dataset.damagedFeatureInspect = '';
-        inspect.addEventListener('click', () => api.selectFeature?.(select.value, { switchTab: true }));
+        inspect.addEventListener('click', () => {
+          api.selectFeature?.(select.value, { switchTab: true });
+          api.focusFeature?.(select.value);
+        });
         section.append(select, inspect);
         return section;
       }

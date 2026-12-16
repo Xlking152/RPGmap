@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as viteBuild } from 'vite';
+import { verifyCityClient } from './verify-city-client.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const execFileAsync = promisify(execFile);
@@ -33,6 +34,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   await mkdir(path.join(stage, 'resources', 'server'), { recursive: true });
   await mkdir(path.join(stage, 'application', 'desktop'), { recursive: true });
   if (buildClient) await viteBuild();
+  await verifyCityClient(path.join(root, 'dist'));
   await cp(path.join(root, 'dist'), path.join(stage, 'resources', 'app'), { recursive: true });
   await rm(path.join(stage, 'resources', 'app', '.vite'), { recursive: true, force: true });
   const entries = [
@@ -52,6 +54,10 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
         lib: { entry: path.join(root, source), formats: ['es'], fileName: () => destination },
       },
     });
+  }
+  await mkdir(path.join(stage, 'resources', 'mcp'), { recursive: true });
+  for (const mcpItem of ['package.json', 'index.mjs', 'README.md', 'src']) {
+    await cp(path.join(root, 'mcp', mcpItem), path.join(stage, 'resources', 'mcp', mcpItem), { recursive: true });
   }
   for (const filename of ['main.cjs', 'preload.cjs', 'runtime-paths.cjs']) {
     await cp(path.join(root, 'desktop', filename), path.join(stage, 'application', 'desktop', filename));

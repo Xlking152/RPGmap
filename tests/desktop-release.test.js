@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { assembleDesktopRelease, assertChecksumManifest, assertReleaseIdentity, releaseFiles, verifyDesktopRelease,
   LANZHOU_FINGERPRINT } from '../scripts/desktop-release.mjs';
 import { inspectMapArchive, writeMapArchiveFiles } from '../src/packages/map-archive.js';
+import { releaseMapFor } from '../scripts/release-map.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -22,10 +23,10 @@ execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', path
 const mapBytes = await readFile(path.join(temporary, 'export', '北宋兰州城-1.1.0.rpgmap'));
 let sequence = 0;
 
-async function fixture() {
+async function fixture(version = '3.0.0', mapContent = mapBytes) {
   const directory = path.join(temporary, String(++sequence));
   const stage = path.join(directory, 'stage');
-  const version = '3.0.0', commit = sourceCommit;
+  const commit = sourceCommit;
   const source = { app: 'RPGmap', version, releaseTag: `v${version}`, commit, sourceDirty: false,
     worldSchema: 4, operationSchema: 4, statusSchema: 4, accessSchema: 4, occlusionSchema: 1, mapArchiveFormat: 1 };
   const sources = {
@@ -55,12 +56,38 @@ async function fixture() {
     installer: { file: `RPGmap-Setup-${version}.exe`, bytes: installerBytes.length, sha256: hash(installerBytes) },
     stage: { version, sourceCommit: commit, sourceDirty: false, verified: true, installManifestSha256: hash(manifest) },
     checks: { desktopStage: 'passed', desktopInstallation: 'passed' } };
-  await Promise.all([writeFile(installer, installerBytes), writeFile(map, mapBytes), writeFile(instructions, '# RPGmap v3.0.0\n安装并导入随附地图。\n'),
+  await Promise.all([writeFile(installer, installerBytes), writeFile(map, mapContent), writeFile(instructions, `# RPGmap v${version}\n安装并导入随附地图。\n`),
     writeFile(receipt, JSON.stringify(build))]);
   return { directory, installer, map, instructions, receipt, stage, version, commit,
     output: path.join(directory, 'delivery'), frozenReceipt: path.join(directory, 'freeze.json'), build };
 }
 const verify = f => verifyDesktopRelease({ ...f, directory: f.output, receipt: f.frozenReceipt });
+
+test('the desktop release-map CLI and verifier agree on pinned packages and reject unknown versions', () => {
+  for (const appVersion of ['3.0.0', '3.1.0', '3.1.0-rc.2']) {
+    const output = execFileSync(process.execPath, ['scripts/release-map.mjs', appVersion], { cwd: root, windowsHide: true, encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(output), releaseMapFor(appVersion));
+  }
+  assert.throws(() => releaseMapFor('3.1.1'), /未登记/);
+});
+
+test('the city candidate freezes its own map and refuses a legacy map under the new release identity', async () => {
+  const map = releaseMapFor('3.1.0');
+  const dest = path.join(temporary, 'city-export');
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', map.version], { cwd: root, windowsHide: true, stdio: 'pipe' });
+  const f = await fixture('3.1.0', await readFile(path.join(dest, map.localized)));
+  const receipt = await assembleDesktopRelease(f);
+  assert.equal(receipt.map.version, '1.1.5');
+  assert.equal(map.localized, '北宋兰州城-1.1.5.rpgmap');
+  assert.equal(receipt.map.fingerprint, map.fingerprint);
+  assert.deepEqual(await verify(f), receipt);
+  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.5.rpgmap', 'README.md', 'RPGmap-Setup-3.1.0.exe', 'SHA256SUMS.txt']);
+  const stale = await fixture('3.1.0');
+  await assert.rejects(assembleDesktopRelease(stale), /地图身份|Map identity|version|版本/);
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', '1.1.2'], { cwd: root, windowsHide: true, stdio: 'pipe' });
+  const previous = await fixture('3.1.0', await readFile(path.join(dest, '北宋兰州城-1.1.2.rpgmap')));
+  await assert.rejects(assembleDesktopRelease(previous), /地图身份/);
+});
 
 test('the official assembler freezes exactly four independent files and validates their stage and map content', async () => {
   const f = await fixture();

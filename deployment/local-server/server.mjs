@@ -77,6 +77,7 @@ import {
   sendJson,
   servePublicFile,
 } from './http-runtime.mjs';
+import { sendInstalledMap } from './static-encoding.mjs';
 import {
   attachFrameReader as attachWebSocketReader,
   closeSocket as closeWebSocket,
@@ -94,6 +95,8 @@ import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.m
 import { emptyExploration, validateExploration, enqueueExploration, explorationDelta,
   invalidateExploration, finishExplorationChunk, selectExplorationJob } from './exploration-queue.mjs';
 import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
+import { createMcpHttpHandler } from '../../mcp/index.mjs';
+import { createDamagePreview, commitDamageEvent } from '../../src/engine/state.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const MANAGEMENT_ROOT = path.resolve(process.env.RPGMAP_DATA_DIR || process.env.RPGMAP_PACKAGE_DATA_DIR || path.join(ROOT, 'data'));
@@ -117,6 +120,8 @@ const WORLD_OPERATIONS_FILE = STORAGE.operationsFile;
 const ACCESS_FILE = STORAGE.usersFile;
 const PLAYER_JOIN_CODE = String(process.env.RPGMAP_JOIN_CODE || '').trim();
 const GM_SECRET = String(process.env.RPGMAP_GM_SECRET || randomBytes(4).toString('hex').toUpperCase());
+const MCP_SECRET = String(process.env.RPGMAP_MCP_SECRET || '').trim();
+const MCP_ALLOW_LOOPBACK = process.env.RPGMAP_MCP_ALLOW_LOOPBACK !== '0';
 const MAX_WS_PAYLOAD = 8 * 1024 * 1024;
 const BACKUP_RETENTION = 10;
 const TEST_ALLOW_MISSING_ORIGIN = process.env.NODE_ENV === 'test' && process.env.RPGMAP_TEST_ALLOW_MISSING_ORIGIN === '1';
@@ -764,17 +769,17 @@ function publicSession(session) {
     connectedAt: session.connectedAt,
   };
 }
-function presencePayload() {
-  return { type: 'presence', clients: [...sessions.values()].map(publicSession) };
+function canReadUserBindings(viewer, userId) {
+  return viewer.role === 'gm' || (viewer.identityStatus === 'active' && userId != null && viewer.userId === userId);
 }
-function broadcast(message, exceptSocket = null, predicate = null) {
-  for (const [socket, session] of sessions) {
-    if (socket === exceptSocket) continue;
-    if (predicate && !predicate(session)) continue;
-    sendSocket(socket, message);
+function broadcastPresence() {
+  const clients = [...sessions.values()].map(publicSession);
+  const roster = clients.map(({ defaultActorId, ...profile }) => profile);
+  for (const [socket, viewer] of sessions) {
+    sendSocket(socket, { type: 'presence', clients: clients.map((client, i) =>
+      canReadUserBindings(viewer, client.userId) ? client : roster[i]) });
   }
 }
-function broadcastPresence() { broadcast(presencePayload()); }
 function broadcastWorld(message, exceptSocket = null) {
   for (const [socket, session] of sessions) {
     if (socket === exceptSocket || (session.role !== 'gm' && session.identityStatus !== 'active')) continue;
@@ -1494,10 +1499,10 @@ function accessSnapshotFor(session) {
   const projection = session.audienceProjection || audienceStateFor(session);
   session.audienceProjection ||= projection;
   const users = access.users.map(user => {
-    const base = publicUser(user);
-    base.online = onlineForUser(user.id);
-    if (!gm && user.id !== session.userId) delete base.ownership;
-    return base;
+    const online = onlineForUser(user.id);
+    if (canReadUserBindings(session, user.id)) return { ...publicUser(user), online };
+    // Offline accounts can still own private actors or have template grants.
+    return { id: user.id, name: user.name, role: user.role, disabled: user.disabled === true, online };
   });
   return {
     type: 'access.snapshot',
@@ -1665,6 +1670,7 @@ function managementConnection() {
   const hash = new URLSearchParams({ 'rpgmap-host': '1', gmSecret: GM_SECRET });
   const localUrl = `http://127.0.0.1:${port}/#${hash}`;
   return { localUrl, hostUrl: localUrl, port, lanUrls: listNetworkUrls(port), joinCode: PLAYER_JOIN_CODE,
+    mcpUrl: `http://127.0.0.1:${port}/mcp`, mcpEnabled: true,
     dataDirectory: MANAGEMENT_ROOT, version: packageVersion };
 }
 function managementTransaction(task) {
@@ -1688,8 +1694,16 @@ async function handlePackageRequest(req, res, url) {
   const store = match[1] === 'maps' ? mapPackages : rulePackages;
   if (!match[2]) { sendJson(res, 200, { [match[1]]: store.list() }); return true; }
   const reference = { id: decodeURIComponent(match[2]), version: decodeURIComponent(match[3]) };
-  if (match[4]) await servePublicFile(req, res, store.file(reference, decodeURIComponent(match[4])));
-  else if (match[1] === 'maps') sendJson(res, 200, store.get(reference));
+  if (match[4]) {
+    const file = decodeURIComponent(match[4]);
+    // An older installed archive can still have models in its immutable inventory.
+    if (match[1] === 'maps' && /\.glb$/i.test(file)) {
+      sendJson(res, 404, { error: 'map_package_file_not_found' });
+      return true;
+    }
+    await servePublicFile(req, res, store.file(reference, file));
+  }
+  else if (match[1] === 'maps') await sendInstalledMap(req, res, store.get(reference));
   else sendJson(res, 200, store.list().find(entry => entry.id === reference.id && entry.version === reference.version));
   return true;
 }
@@ -1705,7 +1719,10 @@ async function handleManagementRequest(req, res, url) {
     const worlds = [];
     for (const entry of managedWorlds.list()) {
       const stored = entry.id === WORLD_ID ? world : JSON.parse(await readFile(path.join(managedWorlds.worldDirectory(entry.id), 'world.json'), 'utf8'));
-      worlds.push({ ...entry, sceneCount: stored.state?.preferences?.worldV2?.scenes?.length || 0,
+      const current = stored.state?.preferences?.worldV2;
+      // The manager only needs package references, never a second copy of scene contents.
+      worlds.push({ ...entry, sceneCount: current?.scenes?.length || 0, activeSceneId: current?.activeSceneId,
+        scenes: (current?.scenes || []).map(({ id, mapPackage }) => ({ id, mapPackage: { id: mapPackage?.id, version: mapPackage?.version } })),
         backups: backups.filter(item => item.record.worldId === entry.id).map(({ record }) => ({ id: record.id, createdAt: record.createdAt, reason: record.reason })) });
     }
     sendJson(res, 200, { maps: mapPackages.list(), rulesets: rulePackages.list(), worlds,
@@ -1728,6 +1745,22 @@ async function handleManagementRequest(req, res, url) {
       return (route.endsWith('maps') ? mapPackages : rulePackages).remove(ref, { references });
     }
     if (route === '/api/manage/worlds' && method === 'POST') return managedWorlds.create(input);
+    if (route === '/api/manage/worlds' && method === 'DELETE') {
+      const targetWorldId = String(url.searchParams.get('id') || input?.worldId || '').trim();
+      if (!targetWorldId) throw Object.assign(new Error('invalid_world_id'), { code: 'invalid_world_id' });
+      await persistChain; await accessPersistChain;
+      const deletingActive = targetWorldId === WORLD_ID;
+      if (deletingActive) {
+        explorationClosed = true;
+        worldCheckpoint.close();
+        worldTransitionPending = true;
+      }
+      const removed = await managedWorlds.remove(targetWorldId);
+      if (deletingActive) {
+        world = { ...world, state: null, exploration: emptyExploration(), recentStatusOperations: [] };
+      }
+      return { ...removed, restartRequired: deletingActive };
+    }
     if (route === '/api/manage/worlds/import' && method === 'POST') {
       const incoming = input?.state || input;
       const content = await prepareContentUpgrade(incoming, path.join(STORAGE.uploadsDir, 'content'));
@@ -1748,6 +1781,9 @@ async function handleManagementRequest(req, res, url) {
       await persistChain; await accessPersistChain;
       if (world.state) await persistWorld(world);
       await managedWorlds.activate(input.worldId);
+      if (input.worldId === WORLD_ID) {
+        return { worldId: WORLD_ID, connection: managementConnection(), restartRequired: false };
+      }
       worldTransitionPending = true;
       return { worldId: input.worldId, connection: managementConnection(), restartRequired: true };
     }
@@ -1771,11 +1807,123 @@ async function handleManagementRequest(req, res, url) {
   });
   sendJson(res, 200, output);
   if (output.restartRequired) setTimeout(() => {
-    process.parentPort?.postMessage({ type: 'rpgmap:restart', worldId: output.worldId || WORLD_ID, port: output.port || PORT });
+    process.parentPort?.postMessage({ type: 'rpgmap:restart', worldId: output.deleted ? null : (output.worldId || WORLD_ID), port: output.port || PORT });
     shutdown();
   }, 150);
   return true;
 }
+
+const mcpHandler = createMcpHttpHandler({
+  enabled: process.env.RPGMAP_MCP_ENABLED !== '0',
+  endpoint: '/mcp',
+  mcpSecret: MCP_SECRET,
+  gmSecret: GM_SECRET,
+  managerSecret: MANAGER_SECRET,
+  allowLoopback: MCP_ALLOW_LOOPBACK,
+  appVersion: packageVersion,
+  getWorld: () => world,
+  getWorldInfo: () => ({ worldId: WORLD_ID }),
+  getMapForScene: scene => visionMapForScene(scene),
+  createDamagePreview,
+  commitDamageEvent,
+  readBody: (req, limit) => requestBody(req, limit),
+  sendJson,
+  async commitOperations({ operations, operationId, sourceLabel = 'MCP' }) {
+    return managementTransaction(async () => {
+      if (worldTransitionPending) {
+        throw Object.assign(new Error('世界正在切换中，请稍后重试'), { code: 'world_transition_pending' });
+      }
+      if (!world.state) {
+        throw Object.assign(new Error('World 尚未初始化，请先在 RPGmap 中启动世界'), { code: 'world_uninitialized' });
+      }
+      const now = new Date().toISOString();
+      const explorationCapture = createExplorationOperationCapture({
+        sourceIds: [...sessions.values()].filter(viewer => viewer.visionSourceTokenId
+          && sessionControlsToken(viewer, viewer.visionSourceTokenId)).map(viewer => viewer.visionSourceTokenId),
+        ruleset: serverRuleset, mapForScene: visionMapForScene, describeVision: describeServerVision,
+      });
+      const applied = await applyWorldOperationsAsync(world.state, operations, {
+        now,
+        isCanonicalData: assertCanonicalWorldState.isImmutableData,
+        trustedOperationHooks: true,
+        prepareMovementAdjudicationActor,
+        ruleset: serverRuleset,
+        mapMetrics: visionMapForScene(canonicalScene(world.state?.preferences?.worldV2?.activeSceneId)) || { metersPerUnit: 1 },
+        mapPackage: visionMapForScene(canonicalScene(world.state?.preferences?.worldV2?.activeSceneId)),
+        mapForScene: visionMapForScene,
+        userId: 'mcp-agent',
+        sessionId: 'mcp-agent',
+        source: { role: 'gm', userId: 'mcp-agent', label: sourceLabel },
+        prepareOperation: explorationCapture.prepareOperation,
+        onOperationApplied: explorationCapture.onOperationApplied,
+        validateTokenMovePath: args => validateAuthoritativeTokenMovePath({
+          ...args,
+          ruleset: serverRuleset,
+          canonicalMovementRuleset: serverRuleset,
+          isCanonicalData: assertCanonicalWorldState.isImmutableData,
+        }),
+        applyStatus(state, statusMessage) {
+          return applyStatusMessage(state, statusMessage, {
+            now, mutate: true, assumeNormalized: true,
+            userId: 'mcp-agent',
+            sessionId: 'mcp-agent',
+          });
+        },
+        createChatMessage(input) {
+          const typeByEvent = {
+            chat: 'chat', system: 'system', combat: 'combat', damage: 'damage', healing: 'healing', roll: 'roll',
+          };
+          const event = String(input.event || 'combat');
+          return {
+            id: randomUUID(),
+            type: typeByEvent[event] || 'combat',
+            text: input.text,
+            createdAt: now,
+            sender: {
+              id: 'mcp-agent',
+              name: sourceLabel || 'AI 主持人 (MCP)',
+              role: 'gm',
+            },
+            data: input.data && typeof input.data === 'object' ? structuredClone(input.data) : null,
+          };
+        },
+      });
+      assertCanonicalWorldState(applied.state);
+      const nextExploration = explorationAfterOperations(explorationCapture.events, operationId, world.revision + 1);
+      const nextRevision = world.revision + 1;
+      const nextWorld = {
+        schemaVersion: 1,
+        worldId: WORLD_ID,
+        revision: nextRevision,
+        updatedAt: new Date().toISOString(),
+        state: applied.state,
+        exploration: nextExploration,
+        recentStatusOperations: recentStatusOperationsWith(operationId, nextRevision, applied.results),
+      };
+      await persistWorldCommit(nextWorld, world.state, operationId);
+      const baseRevision = world.revision;
+      const beforeState = world.state;
+      world = nextWorld;
+      rememberStatusOperation(operationId, world.revision, applied.results);
+      broadcastOperationCommit({
+        beforeState,
+        afterState: world.state,
+        operationId,
+        baseRevision,
+        revision: world.revision,
+        updatedAt: world.updatedAt,
+        results: applied.results,
+        originSessionId: null,
+        operations,
+        documentBatch: false,
+      });
+      kickExploration();
+      return { revision: world.revision, results: applied.results };
+    });
+  },
+});
+
+const handleMcpRequest = (req, res, url) => mcpHandler.handleRequest(req, res, url);
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -1783,6 +1931,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (await handlePackageRequest(req, res, url)) return;
     if (await handleManagementRequest(req, res, url)) return;
+    if (await handleMcpRequest(req, res, url)) return;
     if (await contentStorage.handle(req, res, sendJson)) return;
     if (!['GET', 'HEAD'].includes(req.method || 'GET')) return sendJson(res, 405, { error: 'method_not_allowed' });
     if (req.url === '/api/health') return sendJson(res, 200, {
@@ -1797,7 +1946,7 @@ const server = http.createServer(async (req, res) => {
     const candidate = resolvePublicPath(PUBLIC_DIR, req.url || '/');
     if (!candidate) return sendJson(res, 400, { error: 'bad_path' });
     try {
-      await servePublicFile(req, res, candidate);
+      await servePublicFile(req, res, candidate, { compress: /^\/assets\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(url.pathname) });
     } catch (error) {
       if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
       await servePublicFile(req, res, path.join(PUBLIC_DIR, 'index.html'));
@@ -2146,6 +2295,12 @@ server.on('upgrade', (req, socket) => {
     }
 
     if (message?.type === 'access.request') return sendAccessSnapshot(socket);
+    if (message?.type === 'access.invite.request') {
+      if (session.role !== 'gm') return sendSocket(socket, { type: 'error', code: 'gm_only', message: '只有主持人可查看邀请' });
+      const port = server.address().port;
+      const urls = HOST === '0.0.0.0' || HOST === '::' ? networkUrls(port) : [];
+      return sendSocket(socket, { type: 'access.invite', joinCode: PLAYER_JOIN_CODE, urls });
+    }
 
     if (message?.type === 'access.self.default') {
       if (session.role !== 'player' || session.identityStatus !== 'active') return sendSocket(socket, { type: 'error', code: 'identity_required', message: '需要正式 Player 身份' });
@@ -2208,10 +2363,15 @@ server.on('upgrade', (req, socket) => {
     if (message?.type?.startsWith('access.user.')) {
       if (session.role !== 'gm') return sendSocket(socket, { type: 'error', code: 'gm_only', message: '只有 GM 可以管理 Player 身份与角色权限' });
 
-      if (message.type === 'access.user.approve') {
+      if (message.type === 'access.user.decline' || message.type === 'access.user.approve') {
         const pendingSocket = socketForSessionId(String(message.sessionId || ''));
         const pendingSession = pendingSocket ? sessions.get(pendingSocket) : null;
         if (!pendingSession || pendingSession.identityStatus !== 'pending') return sendSocket(socket, { type: 'error', code: 'pending_not_found', message: '待批准玩家已离线或不存在' });
+        if (message.type === 'access.user.decline') {
+          sendSocket(pendingSocket, { type: 'error', code: 'join_declined', message: '主持人未批准这次申请。请联系主持人后重新加入。' });
+          closeSocket(pendingSocket, 1008, 'request declined');
+          return;
+        }
         const cleaned = cleanOwnershipForWorld(message.ownership, message.defaultActorId);
         const created = createBoundUser({
           name: uniqueUserName(message.name || pendingSession.name),
@@ -2651,6 +2811,7 @@ server.listen(PORT, HOST, () => {
   console.log('');
   console.log('============================================================');
   console.log(` RPGmap Multiplayer Server  |  ${packageVersion}`);
+  console.log(` Native MCP Endpoint        |  http://127.0.0.1:${actualPort}/mcp`);
   console.log('============================================================');
   console.log(` Local     : http://127.0.0.1:${actualPort}`);
   for (const url of listNetworkUrls(actualPort)) console.log(` Network   : ${url}`);

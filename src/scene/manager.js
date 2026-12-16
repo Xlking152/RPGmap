@@ -1,3 +1,6 @@
+import { renderUiIcon } from '../ui/icons.js';
+import { createViewpointNavigation } from './viewpoints.js';
+
 const clone = structuredClone;
 
 function currentMapId(api) {
@@ -20,7 +23,7 @@ function canManageScenes(api) {
 
 function requireSceneManager(api) {
   if (!canManageScenes(api)) {
-    throw Object.assign(new Error('只有 GM 可以创建或切换场景'), { code: 'scene_manager_gm_only' });
+    throw Object.assign(new Error('只有 GM 可以创建、切换或删除场景'), { code: 'scene_manager_gm_only' });
   }
 }
 
@@ -33,12 +36,16 @@ function installSceneSelector(api, sceneApi) {
 
   const wrap = documentNode.createElement('div');
   wrap.dataset.sceneManager = 'true';
-  wrap.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:11px;color:#5d696a';
-  wrap.innerHTML = '<span>场景</span><select aria-label="当前场景" data-scene-manager-select style="max-width:180px;padding:5px 6px;border:1px solid #c8d1ce;border-radius:6px;background:#fff"></select><select aria-label="新场景的地图" data-scene-manager-map style="max-width:180px;padding:5px 6px;border:1px solid #c8d1ce;border-radius:6px;background:#fff"></select><button type="button" data-scene-manager-create>＋ 场景</button>';
+  wrap.innerHTML = `<span>/</span><select aria-label="当前场景" data-scene-manager-select></select><details class="ui-command-menu" data-scene-create-menu><summary aria-label="创建场景" title="创建场景">${renderUiIcon('plus')}</summary><div class="ui-command-popover ui-scene-create"><label>起始地图<select aria-label="新场景的地图" data-scene-manager-map></select></label><button type="button" data-scene-manager-create>创建场景</button><button type="button" class="ui-danger" data-scene-manager-delete>删除当前场景</button></div></details>`;
   toolbar.prepend(wrap);
   const select = wrap.querySelector('select');
   const mapSelect = wrap.querySelector('[data-scene-manager-map]');
   const createButton = wrap.querySelector('[data-scene-manager-create]');
+  const deleteButton = wrap.querySelector('[data-scene-manager-delete]');
+  const menu = wrap.querySelector('[data-scene-create-menu]');
+  const summary = menu.querySelector('summary');
+  const views = createViewpointNavigation(api);
+  let locations = null;
   let maps = [];
   let pending = false;
 
@@ -48,9 +55,50 @@ function installSceneSelector(api, sceneApi) {
     return node;
   }
 
+  function renderLocations() {
+    const items = views.list();
+    if (!items.length && !locations) return;
+    if (!items.length) {
+      locations.remove();
+      locations = null;
+      menu.open = false;
+      summary.title = '创建场景';
+      summary.setAttribute('aria-label', summary.title);
+      summary.innerHTML = renderUiIcon('plus');
+      return;
+    }
+    if (!locations) {
+      summary.title = '场景与地点';
+      summary.setAttribute('aria-label', summary.title);
+      summary.innerHTML = renderUiIcon('map-pin');
+      locations = documentNode.createElement('div');
+      locations.innerHTML = `<label>地点跳转<select data-scene-viewpoint></select></label><button type="button" data-scene-return>${renderUiIcon('undo-2')}返回上一视角</button>`;
+      const selector = locations.querySelector('select');
+      const back = locations.querySelector('button');
+      selector.replaceChildren(option('', '选择地点'), ...items.map(item => option(item.id, item.name)));
+      function close() {
+        selector.value = '';
+        back.disabled = !views.canReturn;
+        menu.open = false;
+        summary.focus();
+      }
+      selector.addEventListener('change', () => {
+        if (!pending && views.jump(selector.value)) close();
+      });
+      back.addEventListener('click', () => {
+        if (!pending && views.back()) close();
+      });
+      menu.querySelector('.ui-scene-create').prepend(locations);
+    }
+    locations.querySelector('select').disabled = pending;
+    locations.querySelector('button').disabled = pending || !views.canReturn;
+  }
+
   function render() {
+    const scenes = sceneApi.list();
     const active = sceneApi.active();
-    select.replaceChildren(...sceneApi.list().map(scene => option(String(scene.id), String(scene.name || scene.id), String(scene.id) === String(active?.id))));
+    select.title = active?.name || '当前场景';
+    select.replaceChildren(...scenes.map(scene => option(String(scene.id), String(scene.name || scene.id), String(scene.id) === String(active?.id))));
     const previousMap = maps[Number(mapSelect.value)];
     maps = sceneApi.availableMapPackages();
     mapSelect.replaceChildren(...maps.map((map, index) => option(String(index), `${map.title || map.id} · ${map.version || '1'}`,
@@ -59,11 +107,19 @@ function installSceneSelector(api, sceneApi) {
     select.disabled = pending || !manager;
     mapSelect.hidden = !manager;
     createButton.hidden = !manager;
+    deleteButton.hidden = !manager;
+    menu.hidden = !manager;
+    renderLocations();
     mapSelect.disabled = pending || !maps.length;
     createButton.disabled = pending || !maps.length;
+    deleteButton.disabled = pending || scenes.length <= 1 || !active;
+    deleteButton.title = scenes.length <= 1 ? '世界至少需要保留一个场景' : `删除当前场景「${active?.name || active?.id || ''}」`;
   }
   render();
   const off = ['world:ready', 'state:commit', 'multiplayer:capabilities', 'packages:changed'].map(event => api.on?.(event, render));
+  for (const event of ['state:import', 'scene:activate', 'scene:switch-starting', 'scene:switch-complete', 'scene:switch-failed']) {
+    off.push(api.on?.(event, () => { views.reset(); render(); }));
+  }
   off.push(api.on?.('app:destroy', () => { off.splice(0).forEach(dispose => dispose?.()); wrap.remove(); }));
   select.addEventListener('change', async () => {
     if (pending) return;
@@ -90,6 +146,24 @@ function installSceneSelector(api, sceneApi) {
       api.showToast?.(`创建场景失败：${error?.message || error}`, 'error');
     } finally { pending = false; render(); }
   });
+  deleteButton.addEventListener('click', async () => {
+    if (pending || !canManageScenes(api)) return;
+    const active = sceneApi.active();
+    const scenes = sceneApi.list();
+    if (!active || scenes.length <= 1) return;
+    const confirmed = documentNode.defaultView?.confirm
+      ? documentNode.defaultView.confirm(`删除场景「${active.name || active.id}」？此操作不可撤销。`)
+      : true;
+    if (!confirmed) return;
+    pending = true; render();
+    try {
+      await sceneApi.delete(active.id);
+      menu.open = false;
+      api.showToast?.(`场景「${active.name || active.id}」已删除`, 'success');
+    } catch (error) {
+      api.showToast?.(`删除场景失败：${error?.message || error}`, 'error');
+    } finally { pending = false; render(); }
+  });
 }
 
 export function createSceneManagerSystem({
@@ -112,6 +186,38 @@ export function createSceneManagerSystem({
           requireSceneManager(api);
           const target = await mapPackages.load(mapPackage || { id: currentMapId(api), version: mapVersion(api.mapPackage) });
           return api.world.createScene({ name, mapPackage: target });
+        },
+        async delete(sceneId) {
+          requireSceneManager(api);
+          const world = api.world.get();
+          const scenes = world?.scenes || [];
+          if (scenes.length <= 1) {
+            throw Object.assign(new Error('世界至少需要保留一个场景'), { code: 'last_scene_cannot_delete' });
+          }
+          const target = scenes.find(scene => String(scene.id) === String(sceneId));
+          if (!target) throw new Error(`Unknown Scene: ${sceneId}`);
+          if (typeof api.world.performOperations === 'function') {
+            const ops = [];
+            const deletingActive = String(target.id) === String(world.activeSceneId);
+            const fallback = deletingActive ? scenes.find(scene => String(scene.id) !== String(target.id)) : null;
+            if (deletingActive && fallback) {
+              ops.push({ type: 'scene.activate', payload: { sceneId: String(fallback.id) } });
+            }
+            ops.push({ type: 'scene.delete', payload: { sceneId: String(target.id) } });
+            await api.world.performOperations(ops, {
+              source: 'scene:delete',
+              render: true,
+              kind: 'world',
+            });
+            if (deletingActive && fallback && (sceneMapId(fallback) !== currentMapId(api) || mapVersion(fallback.mapPackage) !== mapVersion(api.mapPackage))) {
+              reload();
+            }
+          } else if (typeof api.world.deleteScene === 'function') {
+            await api.world.deleteScene(target.id);
+          } else {
+            throw new Error('当前运行环境不支持删除场景');
+          }
+          return clone(target);
         },
         async activate(sceneId) {
           requireSceneManager(api);

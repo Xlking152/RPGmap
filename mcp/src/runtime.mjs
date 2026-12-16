@@ -1,0 +1,1718 @@
+import { randomUUID } from 'node:crypto';
+
+export const MCP_PROTOCOL_VERSION = '2025-03-26';
+const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
+
+const AREA_COLORS = ['#d63d32', '#e48a28', '#7652a8', '#258a83', '#3f70c5'];
+const STATUS_CATEGORIES = ['buff', 'debuff', 'neutral', 'trait', 'status'];
+const STATUS_ICONS = [
+  'activity', 'anchor', 'ban', 'bomb', 'building', 'building-2', 'circle-alert',
+  'circle-dot', 'circle-slash', 'door-closed', 'droplet', 'eye', 'eye-off',
+  'flame', 'footprints', 'ghost', 'heart-pulse', 'lock', 'lock-keyhole', 'moon',
+  'shield', 'shield-alert', 'skull', 'snowflake', 'sparkles', 'swords',
+  'star', 'triangle-alert', 'unlock', 'unlock-keyhole', 'waves',
+];
+const MOVE_MODES = ['walk', 'jump', 'fly', 'teleport', 'forced'];
+const DESTRUCTION_TARGETS = ['building', 'wall', 'vegetation', 'bridge', 'terrain'];
+const ACTOR_TYPES = ['pc', 'npc', 'monster', 'summon', 'other'];
+const WRITE_TOOLS = [
+  'move_token',
+  'cast_area_attack',
+  'clear_area_attacks',
+  'add_buff',
+  'update_buff',
+  'remove_buff',
+  'apply_hp_change',
+  'start_combat',
+  'next_turn',
+  'end_combat',
+  'spawn_token',
+  'remove_token',
+  'use_door',
+  'switch_scene',
+];
+
+function fail(message, code = 'mcp_invalid_params') {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+function asObject(value, label) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw fail(`${label} 必须是对象`);
+  }
+  return value;
+}
+
+function asString(value, label, { required = true, maxLength = 4000 } = {}) {
+  if (value === undefined || value === null) {
+    if (required) throw fail(`${label} 不能为空`);
+    return '';
+  }
+  if (typeof value !== 'string') throw fail(`${label} 必须是字符串`);
+  const trimmed = value.trim();
+  if (required && !trimmed) throw fail(`${label} 不能为空`);
+  if (trimmed.length > maxLength) throw fail(`${label} 长度超出限制`);
+  return trimmed;
+}
+
+function asFiniteNumber(value, label, { min = -Infinity, max = Infinity } = {}) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw fail(`${label} 必须是有限数值`);
+  }
+  if (value < min || value > max) {
+    throw fail(`${label} 超出允许范围 [${min}, ${max}]`);
+  }
+  return value;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function safeHexColor(value, fallback = AREA_COLORS[0]) {
+  return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : fallback;
+}
+
+function bearingVector(degrees) {
+  const radians = (degrees * Math.PI) / 180;
+  return { x: Math.sin(radians), y: -Math.cos(radians) };
+}
+
+function pointOnBearing(origin, distance, degrees) {
+  const dir = bearingVector(degrees);
+  return [origin.x + dir.x * distance, origin.y + dir.y * distance];
+}
+
+export function computeAreaPolygon(area, segments = 32) {
+  const shape = String(area.shape || '').toLowerCase();
+  const origin = { x: Number(area.origin?.x), y: Number(area.origin?.y) };
+  if (!Number.isFinite(origin.x) || !Number.isFinite(origin.y)) {
+    throw fail('范围起点坐标无效');
+  }
+  const heading = Number.isFinite(Number(area.headingDeg)) ? Number(area.headingDeg) : 0;
+
+  if (shape === 'circle') {
+    const radius = asFiniteNumber(Number(area.radius ?? area.range), 'radius', { min: 0.0001 });
+    const points = [];
+    for (let i = 0; i < segments; i += 1) {
+      points.push(pointOnBearing(origin, radius, heading + (i * 360) / segments));
+    }
+    return points;
+  }
+
+  if (shape === 'sector') {
+    const range = asFiniteNumber(Number(area.range ?? area.radius), 'range', { min: 0.0001 });
+    const angle = asFiniteNumber(Number(area.angleDeg), 'angleDeg', { min: 0.1, max: 360 });
+    if (angle >= 359.999) {
+      return computeAreaPolygon({ ...area, shape: 'circle', radius: range }, segments);
+    }
+    const arcSegments = Math.max(2, Math.ceil((segments * angle) / 360));
+    const startHeading = heading - angle / 2;
+    const points = [[origin.x, origin.y]];
+    for (let i = 0; i <= arcSegments; i += 1) {
+      points.push(pointOnBearing(origin, range, startHeading + (i * angle) / arcSegments));
+    }
+    return points;
+  }
+
+  if (shape === 'rect' || shape === 'rectangle') {
+    const length = asFiniteNumber(Number(area.length ?? area.range), 'length', { min: 0.0001 });
+    const width = asFiniteNumber(Number(area.width), 'width', { min: 0.0001 });
+    const forward = bearingVector(heading);
+    const right = { x: -forward.y, y: forward.x };
+    const halfWidth = width / 2;
+    const end = { x: origin.x + forward.x * length, y: origin.y + forward.y * length };
+    return [
+      [origin.x - right.x * halfWidth, origin.y - right.y * halfWidth],
+      [origin.x + right.x * halfWidth, origin.y + right.y * halfWidth],
+      [end.x + right.x * halfWidth, end.y + right.y * halfWidth],
+      [end.x - right.x * halfWidth, end.y - right.y * halfWidth],
+    ];
+  }
+
+  throw fail(`不支持的范围形状：${shape}（支持 circle / sector / rect）`);
+}
+
+function pointOnSegment(px, py, ax, ay, bx, by, eps = 1e-6) {
+  const cross = (py - ay) * (bx - ax) - (px - ax) * (by - ay);
+  if (Math.abs(cross) > eps * Math.max(1, Math.hypot(bx - ax, by - ay))) return false;
+  const dot = (px - ax) * (bx - ax) + (py - ay) * (by - ay);
+  if (dot < -eps) return false;
+  const lenSq = (bx - ax) ** 2 + (by - ay) ** 2;
+  return dot <= lenSq + eps;
+}
+
+export function isPointInPolygon(point, polygon) {
+  const px = Number(point.x);
+  const py = Number(point.y);
+  if (!Number.isFinite(px) || !Number.isFinite(py) || !Array.isArray(polygon) || polygon.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i];
+    const [xj, yj] = polygon[j];
+    if (pointOnSegment(px, py, xi, yi, xj, yj)) return true;
+    const intersects = ((yi > py) !== (yj > py))
+      && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi);
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+function activeWorldV2(state) {
+  const worldV2 = state?.preferences?.worldV2;
+  if (!worldV2 || !Array.isArray(worldV2.scenes)) {
+    throw fail('当前世界尚未初始化，请先在 RPGmap 中创建或启动世界', 'world_uninitialized');
+  }
+  return worldV2;
+}
+
+function findScene(state, sceneId = null) {
+  const worldV2 = activeWorldV2(state);
+  const targetId = sceneId || worldV2.activeSceneId || worldV2.scenes[0]?.id;
+  const scene = worldV2.scenes.find(item => String(item.id) === String(targetId));
+  if (!scene) throw fail(`找不到场景：${targetId}`, 'scene_not_found');
+  return scene;
+}
+
+function findToken(scene, tokenId, draftState = null) {
+  const allTokens = [
+    ...(scene.tokens || []),
+    ...((draftState?.spawnedTokens || []).filter(item => String(item.sceneId) === String(scene.id)).map(item => item.token)),
+  ];
+  const token = allTokens.find(item => String(item.id) === String(tokenId));
+  if (!token) throw fail(`在场景「${scene.name || scene.id}」中找不到棋子：${tokenId}`, 'token_not_found');
+  return token;
+}
+
+function findActor(worldV2, actorId, draftState = null) {
+  const allActors = [
+    ...(worldV2.actors || []),
+    ...(draftState?.spawnedActors || []),
+  ];
+  return allActors.find(item => String(item.id) === String(actorId)) || null;
+}
+
+function formatCombatSummary(combat, scene, worldV2) {
+  if (!combat || typeof combat !== 'object') {
+    return { active: false, state: 'inactive', round: 0, turnIndex: 0, currentCombatant: null, combatants: [] };
+  }
+  const tokensById = new Map((scene?.tokens || []).map(item => [String(item.id), item]));
+  const actorsById = new Map((worldV2?.actors || []).map(item => [String(item.id), item]));
+  const combatants = (combat.combatants || []).map((entry, idx) => {
+    const token = entry.tokenId ? tokensById.get(String(entry.tokenId)) : null;
+    const actor = entry.actorId ? actorsById.get(String(entry.actorId)) : null;
+    return {
+      id: String(entry.id),
+      tokenId: entry.tokenId ? String(entry.tokenId) : null,
+      actorId: entry.actorId ? String(entry.actorId) : null,
+      name: token?.name || actor?.name || String(entry.tokenId || entry.id),
+      initiative: Number(entry.initiative) || 0,
+      order: Number.isFinite(Number(entry.order)) ? Number(entry.order) : idx,
+    };
+  });
+  const turnIndex = Math.max(0, Math.min(Math.max(0, combatants.length - 1), Number(combat.turnIndex) || 0));
+  return {
+    active: combat.state === 'active',
+    id: combat.id || null,
+    state: combat.state || 'setup',
+    round: Number(combat.round) || 1,
+    turnIndex,
+    currentCombatant: combatants[turnIndex] || null,
+    combatants,
+  };
+}
+
+function listSceneDoors(scene, map) {
+  const featureStates = scene?.featureStates || {};
+  const doors = [];
+  const seen = new Set();
+  const isDoorLike = feature => {
+    if (!feature || typeof feature !== 'object') return false;
+    if (feature.door === true) return true;
+    const meta = [feature.kind, feature.type, feature.category, feature.subtype, feature.name].filter(Boolean).join(' ').toLowerCase();
+    if (/door|gate|portal|门/.test(meta)) return true;
+    if (Array.isArray(feature.tags) && feature.tags.some(tag => /door|gate|portal|门/i.test(String(tag)))) return true;
+    const state = featureStates[String(feature.id)];
+    return Boolean(state && typeof state.open === 'boolean');
+  };
+  for (const feature of map?.features || []) {
+    if (!isDoorLike(feature)) continue;
+    const fid = String(feature.id);
+    seen.add(fid);
+    const state = featureStates[fid] || {};
+    doors.push({
+      featureId: fid,
+      name: feature.name || feature.label || fid,
+      open: Boolean(state.open),
+      center: Array.isArray(feature.center) && feature.center.length >= 2
+        ? { x: Number(feature.center[0]), y: Number(feature.center[1]) }
+        : null,
+    });
+  }
+  for (const [fid, state] of Object.entries(featureStates)) {
+    if (seen.has(fid) || !state || typeof state.open !== 'boolean') continue;
+    doors.push({ featureId: fid, name: fid, open: Boolean(state.open), center: null });
+  }
+  return doors;
+}
+
+function tokenPosition(token, map) {
+  if (token.placement === 'map' && Number.isFinite(Number(token.x)) && Number.isFinite(Number(token.y))) {
+    return { x: Number(token.x), y: Number(token.y), elevationMeters: Number(token.elevationMeters) || 0 };
+  }
+  if (token.placement === 'feature' && map?.features) {
+    const feature = map.features.find(item => String(item.id) === String(token.featureId));
+    if (Array.isArray(feature?.center) && feature.center.length >= 2) {
+      return { x: Number(feature.center[0]), y: Number(feature.center[1]), elevationMeters: Number(token.elevationMeters) || 0 };
+    }
+  }
+  return null;
+}
+
+function extractHealthSummary(actor, token) {
+  const deltaHealth = token?.actorLink === false ? token?.actorDelta?.system?.health || token?.actorDelta?.health : null;
+  const baseHealth = actor?.system?.health || actor?.health || null;
+  const source = deltaHealth || baseHealth;
+  if (!source || typeof source !== 'object') return null;
+  const current = source.current ?? source.value ?? source.hp;
+  const max = source.max ?? source.maxHp;
+  if (current === undefined && max === undefined) return null;
+  return {
+    ...(current !== undefined ? { current: Number(current) } : {}),
+    ...(max !== undefined ? { max: Number(max) } : {}),
+    ...(source.temp !== undefined ? { temp: Number(source.temp) } : {}),
+  };
+}
+
+function resolveStatusCatalog(state) {
+  const entitySystem = state?.preferences?.entitySystem || {};
+  const definitions = entitySystem.statusDefinitions || [];
+  const byId = new Map(definitions.map(def => [String(def.id), def]));
+  return { definitions, byId };
+}
+
+function formatEffects(effects = [], byId = new Map()) {
+  return (effects || []).map(effect => {
+    const def = byId.get(String(effect.definitionId));
+    return {
+      id: effect.id,
+      statusId: effect.definitionId,
+      name: def?.name || effect.definitionId,
+      category: def?.category || 'status',
+      stacks: Number(effect.stacks) || 1,
+      enabled: effect.enabled !== false,
+      note: effect.note || '',
+    };
+  });
+}
+
+function resolveBuffTarget(state, scene, args) {
+  const worldV2 = activeWorldV2(state);
+  const explicitScope = args.scope ? String(args.scope) : null;
+  if (args.tokenId) {
+    const token = findToken(scene, args.tokenId);
+    if (explicitScope === 'token') {
+      return { scope: 'token', targetId: String(token.id), token, actor: findActor(worldV2, token.actorId) };
+    }
+    if (explicitScope === 'syntheticActor' || (token.actorLink === false && explicitScope !== 'actor')) {
+      return { scope: 'syntheticActor', targetId: String(token.id), token, actor: findActor(worldV2, token.actorId) };
+    }
+    if (token.actorId) {
+      return { scope: 'actor', targetId: String(token.actorId), token, actor: findActor(worldV2, token.actorId) };
+    }
+    return { scope: 'token', targetId: String(token.id), token, actor: null };
+  }
+  if (args.actorId) {
+    const actor = findActor(worldV2, args.actorId);
+    if (!actor) throw fail(`找不到角色：${args.actorId}`, 'actor_not_found');
+    return { scope: 'actor', targetId: String(actor.id), token: null, actor };
+  }
+  throw fail('请提供 tokenId 或 actorId');
+}
+
+function resolveAreaSpec(state, scene, map, args, existingCount = 0) {
+  const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
+  const shapeRaw = asString(args.shape || 'circle', 'shape').toLowerCase();
+  const shape = shapeRaw === 'rectangle' ? 'rect' : shapeRaw;
+  if (!['circle', 'sector', 'rect'].includes(shape)) {
+    throw fail(`shape 必须是 circle、sector 或 rect，收到：${shapeRaw}`);
+  }
+
+  let origin = null;
+  let anchor = { type: 'free', markerId: null };
+  if (args.anchorTokenId) {
+    const anchorToken = findToken(scene, args.anchorTokenId);
+    const pos = tokenPosition(anchorToken, map);
+    if (!pos) throw fail(`锚点棋子 ${args.anchorTokenId} 当前没有地图坐标`);
+    origin = { x: pos.x, y: pos.y };
+    if (args.attachToToken === true) {
+      anchor = { type: 'token', tokenId: String(anchorToken.id) };
+    }
+  } else if (args.origin && typeof args.origin === 'object') {
+    origin = {
+      x: asFiniteNumber(Number(args.origin.x), 'origin.x'),
+      y: asFiniteNumber(Number(args.origin.y), 'origin.y'),
+    };
+  } else if (args.x !== undefined && args.y !== undefined) {
+    origin = {
+      x: asFiniteNumber(Number(args.x), 'x'),
+      y: asFiniteNumber(Number(args.y), 'y'),
+    };
+  } else {
+    throw fail('请提供范围起点 origin ({ x, y }) 或 anchorTokenId');
+  }
+
+  const toUnits = (metersValue, unitsValue, fallbackUnits, label) => {
+    if (metersValue !== undefined) {
+      return asFiniteNumber(Number(metersValue), `${label}Meters`, { min: 0.01 }) / scale;
+    }
+    if (unitsValue !== undefined) {
+      return asFiniteNumber(Number(unitsValue), label, { min: 0.01 });
+    }
+    return fallbackUnits;
+  };
+
+  const radius = toUnits(args.radiusMeters, args.radius, 100 / scale, 'radius');
+  const range = toUnits(args.rangeMeters ?? args.radiusMeters, args.range ?? args.radius, radius, 'range');
+  const length = toUnits(args.lengthMeters ?? args.rangeMeters, args.length ?? args.range, 200 / scale, 'length');
+  const width = toUnits(args.widthMeters, args.width, 60 / scale, 'width');
+  const headingDeg = args.headingDeg !== undefined
+    ? ((asFiniteNumber(Number(args.headingDeg), 'headingDeg') % 360) + 360) % 360
+    : 0;
+  const angleDeg = args.angleDeg !== undefined
+    ? asFiniteNumber(Number(args.angleDeg), 'angleDeg', { min: 1, max: 360 })
+    : 60;
+
+  // If a targetPoint is provided for sector/rect and headingDeg was omitted, compute compass bearing automatically.
+  let computedHeading = headingDeg;
+  if (args.headingDeg === undefined && args.targetPoint && typeof args.targetPoint === 'object') {
+    const tx = asFiniteNumber(Number(args.targetPoint.x), 'targetPoint.x');
+    const ty = asFiniteNumber(Number(args.targetPoint.y), 'targetPoint.y');
+    const dx = tx - origin.x;
+    const dy = ty - origin.y;
+    if (Math.hypot(dx, dy) > 1e-6) {
+      computedHeading = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+    }
+  }
+
+  const defaultName = shape === 'circle' ? '圆形范围攻击' : shape === 'sector' ? '扇形范围攻击' : '矩形范围攻击';
+  const area = {
+    id: `area-${randomUUID()}`,
+    name: asString(args.name || defaultName, 'name', { required: false, maxLength: 120 }) || defaultName,
+    shape,
+    origin,
+    anchor,
+    radius,
+    range,
+    angleDeg,
+    length,
+    width,
+    headingDeg: computedHeading,
+    color: safeHexColor(args.color, AREA_COLORS[existingCount % AREA_COLORS.length]),
+    opacity: clamp(Number(args.opacity ?? 0.22), 0.05, 0.55),
+    visible: args.visible !== false,
+    destructionEnabled: args.destructionEnabled === true,
+    severeDamage: args.severeDamage === true,
+    craterEnabled: args.craterEnabled === true,
+    destructionTargets: Array.isArray(args.destructionTargets)
+      ? args.destructionTargets.filter(item => DESTRUCTION_TARGETS.includes(item))
+      : [...DESTRUCTION_TARGETS],
+  };
+
+  return { area, scale };
+}
+
+function findTokensInArea(state, scene, map, area, { excludeTokenIds = [] } = {}) {
+  const worldV2 = activeWorldV2(state);
+  const { byId } = resolveStatusCatalog(state);
+  const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
+  const polygon = computeAreaPolygon(area);
+  const excluded = new Set((excludeTokenIds || []).map(String));
+  const hits = [];
+
+  for (const token of scene.tokens || []) {
+    if (excluded.has(String(token.id))) continue;
+    const pos = tokenPosition(token, map);
+    if (!pos) continue;
+    if (!isPointInPolygon(pos, polygon)) continue;
+    const actor = findActor(worldV2, token.actorId);
+    const distUnits = Math.hypot(pos.x - area.origin.x, pos.y - area.origin.y);
+    const actorEffects = token.actorLink === false
+      ? (token.actorDelta?.effects || [])
+      : (actor?.effects || []);
+    hits.push({
+      tokenId: String(token.id),
+      actorId: token.actorId ? String(token.actorId) : null,
+      name: token.name || actor?.name || '未命名棋子',
+      actorType: actor?.type || null,
+      position: pos,
+      distanceMeters: Number((distUnits * scale).toFixed(2)),
+      health: extractHealthSummary(actor, token),
+      statuses: [
+        ...formatEffects(actorEffects, byId),
+        ...formatEffects(token.effects || [], byId),
+      ],
+    });
+  }
+  hits.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  return { polygon, hits };
+}
+
+function slugifyStatusId(name) {
+  const ascii = String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return ascii ? `mcp-${ascii}` : `mcp-buff-${randomUUID().slice(0, 8)}`;
+}
+
+function buildBuffOperations(state, scene, args) {
+  const target = resolveBuffTarget(state, scene, args);
+  const { byId } = resolveStatusCatalog(state);
+  const ops = [];
+
+  let statusId = args.statusId ? asString(args.statusId, 'statusId', { maxLength: 160 }) : '';
+  let definition = statusId ? byId.get(statusId) : null;
+
+  if (!definition) {
+    const name = asString(args.name || statusId, 'name', { maxLength: 120 });
+    statusId = statusId || slugifyStatusId(name);
+    definition = byId.get(statusId);
+    if (!definition) {
+      const category = STATUS_CATEGORIES.includes(args.category) ? args.category : 'buff';
+      const icon = STATUS_ICONS.includes(args.icon) ? args.icon : (category === 'debuff' ? 'flame' : 'sparkles');
+      const color = safeHexColor(args.color, category === 'debuff' ? '#d63d32' : '#258a83');
+      const maxStacks = args.maxStacks !== undefined
+        ? Math.round(asFiniteNumber(Number(args.maxStacks), 'maxStacks', { min: 1, max: 99 }))
+        : 99;
+      const changes = Array.isArray(args.changes)
+        ? args.changes.map(item => ({
+          attribute: asString(item?.attribute, 'changes[].attribute', { maxLength: 120 }),
+          mode: ['add', 'set', 'multiply', 'min', 'max'].includes(item?.mode) ? item.mode : 'add',
+          value: asFiniteNumber(Number(item?.value), 'changes[].value'),
+        }))
+        : [];
+      const scopes = target.scope === 'token' && !changes.length
+        ? ['actor', 'token']
+        : ['actor'];
+      ops.push({
+        type: 'status.definition.upsert',
+        payload: {
+          definition: {
+            id: statusId,
+            name,
+            description: asString(args.description || '', 'description', { required: false, maxLength: 1000 }),
+            category,
+            icon,
+            color,
+            scopes,
+            maxStacks,
+            changes,
+            capabilities: args.capabilities && typeof args.capabilities === 'object' ? args.capabilities : {},
+          },
+        },
+      });
+    }
+  }
+
+  const stacks = args.stacks !== undefined
+    ? Math.round(asFiniteNumber(Number(args.stacks), 'stacks', { min: 1, max: 99 }))
+    : 1;
+  const noteParts = [];
+  if (args.remainingRounds !== undefined && args.remainingRounds !== null) {
+    noteParts.push(`剩余 ${args.remainingRounds} 轮`);
+  }
+  if (args.note) noteParts.push(asString(args.note, 'note', { required: false, maxLength: 1000 }));
+  const note = noteParts.join(' · ');
+
+  ops.push({
+    type: 'status.apply',
+    payload: {
+      scope: target.scope,
+      targetId: target.targetId,
+      statusId,
+      stacks,
+      ...(note ? { note } : {}),
+      ...(args.sourceName ? { source: { label: asString(args.sourceName, 'sourceName', { required: false, maxLength: 120 }) } } : {}),
+    },
+  });
+
+  return { ops, target, statusId };
+}
+
+export const MCP_TOOLS = [
+  {
+    name: 'get_map_state',
+    description: '读取当前 RPGmap 世界与活动场景的完整态势：地图尺寸与比例尺、场景列表、角色目录、所有棋子（坐标/生命值/当前 Buff 状态）、当前战斗回合与先攻顺序、可交互门列表、现有范围攻击覆盖层以及可用状态定义目录。执行移动、攻击、召唤、开门或回合推进前应先调用此工具获取准确 ID。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sceneId: { type: 'string', description: '可选，指定查询的场景 ID；省略时查询当前活动场景。' },
+      },
+    },
+  },
+  {
+    name: 'move_token',
+    description: '将指定棋子移动到地图上的目标坐标 (x, y)，并实时同步给所有已连接的浏览器与桌面地图客户端。支持普通移动（走权威路径校验）或传送/强行位移（reposition=true，跳过碰撞阻挡），也支持多段 waypoints 路径移动。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['tokenId'],
+      properties: {
+        tokenId: { type: 'string', description: '要移动的棋子 ID（可从 get_map_state 获取）。' },
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        x: { type: 'number', description: '目标横坐标（地图单位）。未传 waypoints 时必填。' },
+        y: { type: 'number', description: '目标纵坐标（地图单位）。未传 waypoints 时必填。' },
+        elevationMeters: { type: 'number', description: '可选，目标高度（米）。' },
+        waypoints: {
+          type: 'array',
+          description: '可选，多段路径途经点数组 [{ x, y, elevationMeters? }]；提供时按路径移动。',
+          items: {
+            type: 'object',
+            required: ['x', 'y'],
+            properties: {
+              x: { type: 'number' },
+              y: { type: 'number' },
+              elevationMeters: { type: 'number' },
+            },
+          },
+        },
+        movementMode: {
+          type: 'string',
+          enum: MOVE_MODES,
+          description: '移动方式：walk（默认步行）、jump（跳跃）、fly（飞行）、teleport（传送）、forced（击退/强制位移）。',
+        },
+        reposition: {
+          type: 'boolean',
+          description: '为 true 时使用 GM 直接重定位（跳过碰撞/阻挡校验，适合 teleport / forced 或自由摆位）。',
+        },
+        narration: { type: 'string', description: '可选，移动后写入跑团聊天记录的简短战报。' },
+      },
+    },
+  },
+  {
+    name: 'query_area_targets',
+    description: '只读范围查询：按 RPGmap 几何规则（circle 圆形 / sector 扇形 / rect 矩形）预览某个范围攻击会覆盖哪些棋子，返回命中棋子列表、距离与当前血量状态，不修改世界状态。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['shape'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle（圆形）、sector（扇形）、rect（矩形）。' },
+        origin: {
+          type: 'object',
+          required: ['x', 'y'],
+          properties: { x: { type: 'number' }, y: { type: 'number' } },
+          description: '范围起点坐标 { x, y }（与 anchorTokenId 二选一）。',
+        },
+        anchorTokenId: { type: 'string', description: '以指定棋子当前位置作为起点（与 origin 二选一）。' },
+        targetPoint: {
+          type: 'object',
+          required: ['x', 'y'],
+          properties: { x: { type: 'number' }, y: { type: 'number' } },
+          description: '可选，扇形/矩形的朝向目标点；未传 headingDeg 时自动计算朝向角。',
+        },
+        headingDeg: { type: 'number', description: '朝向方位角（度，0=正北/-y，90=正东/+x，180=正南/+y，270=正西/-x）。' },
+        radiusMeters: { type: 'number', description: '圆形半径（米）。' },
+        radius: { type: 'number', description: '圆形半径（地图坐标单位，若已传 radiusMeters 则以米为准）。' },
+        rangeMeters: { type: 'number', description: '扇形射程（米）。' },
+        angleDeg: { type: 'number', description: '扇形张角（度，1–360，默认 60）。' },
+        lengthMeters: { type: 'number', description: '矩形长度（米）。' },
+        widthMeters: { type: 'number', description: '矩形宽度（米）。' },
+        excludeTokenIds: { type: 'array', items: { type: 'string' }, description: '可选，排除在命中名单外的棋子 ID（如施法者自己）。' },
+      },
+    },
+  },
+  {
+    name: 'cast_area_attack',
+    description: '在地图上释放范围攻击（AOE）：绘制可视化范围覆盖层（circle / sector / rect），自动判定范围内命中的棋子，并可在同一次原子提交中对命中目标造成伤害、附加 Buff/Debuff 状态、可选触发地形破坏，以及发送战报到聊天栏。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['shape'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        name: { type: 'string', description: '技能或范围攻击名称，例如「火球术」「烈焰吐息」。' },
+        shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle / sector / rect。' },
+        origin: {
+          type: 'object',
+          required: ['x', 'y'],
+          properties: { x: { type: 'number' }, y: { type: 'number' } },
+          description: '范围起点坐标 { x, y }（与 anchorTokenId 二选一）。',
+        },
+        anchorTokenId: { type: 'string', description: '以指定棋子作为范围起点（如施法者）。' },
+        attachToToken: { type: 'boolean', description: '为 true 时将范围锚定跟随该棋子（适合光环类效果）。' },
+        targetPoint: {
+          type: 'object',
+          required: ['x', 'y'],
+          properties: { x: { type: 'number' }, y: { type: 'number' } },
+          description: '可选，扇形/矩形指向的目标点坐标；未提供 headingDeg 时自动计算朝向。',
+        },
+        headingDeg: { type: 'number', description: '朝向角（度，0=北，90=东，180=南，270=西）。' },
+        radiusMeters: { type: 'number', description: '圆形半径（米）。' },
+        radius: { type: 'number', description: '圆形半径（地图坐标单位）。' },
+        rangeMeters: { type: 'number', description: '扇形射程（米）。' },
+        angleDeg: { type: 'number', description: '扇形角度（度，默认 60）。' },
+        lengthMeters: { type: 'number', description: '矩形长度（米）。' },
+        widthMeters: { type: 'number', description: '矩形宽度（米）。' },
+        color: { type: 'string', description: '可选十六进制颜色，例如 #d63d32。' },
+        opacity: { type: 'number', description: '可选填充透明度（0.05–0.55）。' },
+        excludeTokenIds: { type: 'array', items: { type: 'string' }, description: '排除不受影响的棋子 ID 列表。' },
+        targetTokenIds: { type: 'array', items: { type: 'string' }, description: '可选，手动覆盖受伤害/状态的棋子 ID 列表；省略时自动取几何范围内所有命中棋子。' },
+        damageAmount: { type: 'number', description: '可选，对每个命中目标造成的生命值伤害（正数）。' },
+        damageType: { type: 'string', description: '可选，伤害类型（如 fire / physical / psychic）。' },
+        applyStatus: {
+          type: 'object',
+          description: '可选，对每个命中目标附加的状态/Debuff（如灼烧、减速、眩晕）。',
+          properties: {
+            statusId: { type: 'string' },
+            name: { type: 'string' },
+            description: { type: 'string' },
+            category: { type: 'string', enum: STATUS_CATEGORIES },
+            icon: { type: 'string', enum: STATUS_ICONS },
+            color: { type: 'string' },
+            stacks: { type: 'integer', minimum: 1, maximum: 99 },
+            remainingRounds: { type: 'integer', minimum: 0 },
+            note: { type: 'string' },
+          },
+        },
+        destructionEnabled: { type: 'boolean', description: '为 true 时尝试对范围内地物施加破坏事件。' },
+        severeDamage: { type: 'boolean', description: '配合 destructionEnabled 使用，是否重度破坏。' },
+        craterEnabled: { type: 'boolean', description: '配合 destructionEnabled 使用，是否生成弹坑。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的战斗描述。' },
+      },
+    },
+  },
+  {
+    name: 'clear_area_attacks',
+    description: '移除当前场景中指定 ID 的范围攻击覆盖层，或清空全部范围攻击标记。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        areaId: { type: 'string', description: '要删除的单个范围 ID；省略时清空当前场景的所有范围覆盖层。' },
+      },
+    },
+  },
+  {
+    name: 'add_buff',
+    description: '为棋子或角色添加/叠加 Buff 或 Debuff 状态。如果 statusId 尚未定义，会自动创建自定义状态定义并立即生效，同时广播到前端地图与状态栏。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        tokenId: { type: 'string', description: '目标棋子 ID（与 actorId 二选一，推荐传 tokenId）。' },
+        actorId: { type: 'string', description: '目标角色 ID（与 tokenId 二选一）。' },
+        scope: { type: 'string', enum: ['actor', 'token', 'syntheticActor'], description: '可选作用域；省略时根据棋子是否独立实例自动判断。' },
+        statusId: { type: 'string', description: '状态定义 ID（已有内置或自定义 ID；省略时按 name 自动生成）。' },
+        name: { type: 'string', description: '状态显示名称（新状态必填，如「加速」「灼烧」「护盾」）。' },
+        description: { type: 'string', description: '状态效果说明。' },
+        category: { type: 'string', enum: STATUS_CATEGORIES, description: '分类：buff / debuff / neutral / trait / status，默认 buff。' },
+        icon: { type: 'string', enum: STATUS_ICONS, description: '可选状态图标名称（如 flame、shield、sparkles、snowflake、skull）。' },
+        color: { type: 'string', description: '可选状态颜色（#RRGGBB）。' },
+        stacks: { type: 'integer', minimum: 1, maximum: 99, description: '添加层数，默认 1。' },
+        maxStacks: { type: 'integer', minimum: 1, maximum: 99, description: '新状态最大叠层数，默认 99。' },
+        remainingRounds: { type: 'integer', minimum: 0, description: '可选，记录在状态备注中的剩余轮数。' },
+        note: { type: 'string', description: '可选，附加说明或来源备注。' },
+        changes: {
+          type: 'array',
+          description: '可选，新状态的数值修正项列表 [{ attribute, mode, value }]。',
+          items: {
+            type: 'object',
+            required: ['attribute', 'value'],
+            properties: {
+              attribute: { type: 'string' },
+              mode: { type: 'string', enum: ['add', 'set', 'multiply', 'min', 'max'] },
+              value: { type: 'number' },
+            },
+          },
+        },
+        narration: { type: 'string', description: '可选，写入聊天栏的状态附加说明。' },
+      },
+    },
+  },
+  {
+    name: 'update_buff',
+    description: '更新棋子或角色上已存在 Buff/Debuff 的层数、启用状态或备注/剩余轮数。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['statusId', 'stacks'],
+      properties: {
+        sceneId: { type: 'string' },
+        tokenId: { type: 'string', description: '目标棋子 ID（与 actorId 二选一）。' },
+        actorId: { type: 'string', description: '目标角色 ID（与 tokenId 二选一）。' },
+        scope: { type: 'string', enum: ['actor', 'token', 'syntheticActor'] },
+        statusId: { type: 'string', description: '已存在的状态定义 ID。' },
+        stacks: { type: 'integer', minimum: 1, maximum: 99, description: '更新后的目标层数。' },
+        enabled: { type: 'boolean', description: '可选，是否启用该状态。' },
+        remainingRounds: { type: 'integer', minimum: 0, description: '可选，新的剩余轮数（写入备注）。' },
+        note: { type: 'string', description: '可选，新的状态备注。' },
+      },
+    },
+  },
+  {
+    name: 'remove_buff',
+    description: '移除棋子或角色上指定的 Buff/Debuff 状态。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['statusId'],
+      properties: {
+        sceneId: { type: 'string' },
+        tokenId: { type: 'string', description: '目标棋子 ID（与 actorId 二选一）。' },
+        actorId: { type: 'string', description: '目标角色 ID（与 tokenId 二选一）。' },
+        scope: { type: 'string', enum: ['actor', 'token', 'syntheticActor'] },
+        statusId: { type: 'string', description: '要移除的状态定义 ID。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的解除说明。' },
+      },
+    },
+  },
+  {
+    name: 'apply_hp_change',
+    description: '对一个或多个棋子造成伤害或进行治疗，并同步更新生命条。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['tokenIds', 'mode', 'amount'],
+      properties: {
+        sceneId: { type: 'string' },
+        tokenIds: { type: 'array', minItems: 1, items: { type: 'string' }, description: '目标棋子 ID 数组。' },
+        mode: { type: 'string', enum: ['damage', 'heal'], description: 'damage（造成伤害）或 heal（治疗恢复）。' },
+        amount: { type: 'number', minimum: 0, description: '伤害或治疗数值（非负数）。' },
+        damageType: { type: 'string', description: '可选，伤害类型。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的战报描述。' },
+      },
+    },
+  },
+  {
+    name: 'start_combat',
+    description: '开启战斗并设置先攻顺序（按 initiative 从高到低自动排序，默认进入第 1 轮第 1 位行动者）。未指定 combatants 或 tokenIds 时，自动将当前场景全部棋子纳入战斗。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        combatants: {
+          type: 'array',
+          description: '可选，自定义参战棋子与先攻值列表 [{ tokenId, initiative }]；提供后按先攻从高到低排序。',
+          items: {
+            type: 'object',
+            required: ['tokenId'],
+            properties: {
+              tokenId: { type: 'string' },
+              initiative: { type: 'number', description: '先攻值，默认 10。' },
+            },
+          },
+        },
+        tokenIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '可选，简化指定参战棋子 ID 列表（默认先攻均为 10）。',
+        },
+        narration: { type: 'string', description: '可选，写入聊天栏的开战播报。' },
+      },
+    },
+  },
+  {
+    name: 'next_turn',
+    description: '推进到战斗中的下一位行动者（到达末尾时自动进入下一轮并触发 RPGmap 轮次状态持续时间结算）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的回合切换说明。' },
+      },
+    },
+  },
+  {
+    name: 'end_combat',
+    description: '结束当前战斗并清空先攻条。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        narration: { type: 'string', description: '可选，写入聊天栏的战斗结束战报。' },
+      },
+    },
+  },
+  {
+    name: 'spawn_token',
+    description: '在地图指定坐标 (x, y) 召唤或放置一个新棋子（如召唤物、援军、怪物或 NPC）。可复用已有 actorId，也可省略 actorId 自动创建新角色模板并立即落盘上阵。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['x', 'y'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        tokenId: { type: 'string', description: '可选，自定义新棋子 ID；省略时自动生成。' },
+        actorId: { type: 'string', description: '可选，关联已有角色 ID；若该角色不存在则按 name/actorType/maxHp 自动创建。' },
+        name: { type: 'string', description: '棋子与新角色名称（创建新角色时推荐填写，如「火元素」「伏兵」）。' },
+        actorType: { type: 'string', enum: ACTOR_TYPES, description: '新角色类型：pc / npc / monster / summon / other，默认 summon。' },
+        x: { type: 'number', description: '放置横坐标（地图单位）。' },
+        y: { type: 'number', description: '放置纵坐标（地图单位）。' },
+        elevationMeters: { type: 'number', description: '可选，初始高度（米），默认 0。' },
+        maxHp: { type: 'number', minimum: 1, description: '可选，新角色最大生命值，默认 20。' },
+        currentHp: { type: 'number', minimum: 0, description: '可选，新角色当前生命值，默认等于 maxHp。' },
+        actorLink: { type: 'boolean', description: '可选，是否与角色卡联动（pc 默认 true，monster/npc/summon 默认 false）。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的召唤/登场描述。' },
+      },
+    },
+  },
+  {
+    name: 'remove_token',
+    description: '从当前场景中移除指定棋子（如召唤物消失、目标退场）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['tokenId'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        tokenId: { type: 'string', description: '要移除的棋子 ID。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的退场描述。' },
+      },
+    },
+  },
+  {
+    name: 'use_door',
+    description: '打开或关闭场景中指定门/闸门（同步更新视野遮挡与通道状态）。featureId 可从 get_map_state 的 doors 列表获取。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['featureId', 'action'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        featureId: { type: 'string', description: '门的地物 ID（来自 get_map_state.doors）。' },
+        action: { type: 'string', enum: ['open', 'close'], description: 'open（开门）或 close（关门）。' },
+        tokenId: { type: 'string', description: '可选，执行开门动作的棋子 ID（GM 权限下可省略）。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的开关门描述。' },
+      },
+    },
+  },
+  {
+    name: 'switch_scene',
+    description: '切换当前世界的活动场景（sceneId 可从 get_map_state.scenes 获取）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['sceneId'],
+      properties: {
+        sceneId: { type: 'string', description: '目标场景 ID。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的场景切换说明。' },
+      },
+    },
+  },
+  {
+    name: 'execute_operations',
+    description: '参考 AIRPCombat 的原子批量执行工具：按顺序在一个原子事务中组合执行多个地图操控动作（移动、范围攻击、Buff、生命值、战斗回合、召唤/移除棋子、开关门、切换场景），任一步骤失败则整批不提交。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['calls'],
+      properties: {
+        name: { type: 'string', description: '可选，本次组合动作的名称。' },
+        narration: { type: 'string', description: '可选，整批动作完成后发送到聊天栏的汇总战报。' },
+        calls: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 24,
+          items: {
+            type: 'object',
+            required: ['tool', 'arguments'],
+            properties: {
+              tool: {
+                type: 'string',
+                enum: WRITE_TOOLS,
+              },
+              arguments: { type: 'object' },
+            },
+          },
+        },
+      },
+    },
+  },
+];
+
+function toolJsonResult(data, isError = false) {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+    ...(isError ? { isError: true } : {}),
+  };
+}
+
+export function createMcpRuntime({
+  getWorld,
+  getMapForScene,
+  commitOperations,
+  createDamagePreview = null,
+  commitDamageEvent = null,
+  appVersion = '3.1.0',
+}) {
+  function compileSingleAction(state, toolName, rawArgs, draftState = null) {
+    const args = asObject(rawArgs || {}, `${toolName}.arguments`);
+    const scene = findScene(state, args.sceneId || null);
+    const map = getMapForScene(scene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
+    const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
+    const ops = [];
+    let summary = {};
+
+    if (toolName === 'move_token') {
+      const tokenId = asString(args.tokenId, 'tokenId');
+      const token = findToken(scene, tokenId, draftState);
+      const origin = tokenPosition(token, map) || { x: 0, y: 0, elevationMeters: 0 };
+      const movementMode = MOVE_MODES.includes(args.movementMode) ? args.movementMode : 'walk';
+      const useReposition = args.reposition === true || movementMode === 'teleport' || movementMode === 'forced';
+
+      if (Array.isArray(args.waypoints) && args.waypoints.length > 0 && !useReposition) {
+        const waypoints = args.waypoints.map((pt, idx) => ({
+          x: asFiniteNumber(Number(pt?.x), `waypoints[${idx}].x`),
+          y: asFiniteNumber(Number(pt?.y), `waypoints[${idx}].y`),
+          ...(pt?.elevationMeters !== undefined
+            ? { elevationMeters: asFiniteNumber(Number(pt.elevationMeters), `waypoints[${idx}].elevationMeters`) }
+            : {}),
+        }));
+        const dest = waypoints.at(-1);
+        ops.push({
+          type: 'token.movePath',
+          payload: {
+            sceneId: String(scene.id),
+            tokenId,
+            tokenIds: [tokenId],
+            expectedOrigins: { [tokenId]: { x: origin.x, y: origin.y, elevationMeters: origin.elevationMeters } },
+            waypoints,
+            method: 'drag',
+            movementMode,
+          },
+        });
+        summary = {
+          tool: 'move_token',
+          tokenId,
+          name: token.name || tokenId,
+          from: origin,
+          to: { x: dest.x, y: dest.y, elevationMeters: dest.elevationMeters ?? origin.elevationMeters },
+          movementMode,
+          waypointsCount: waypoints.length,
+        };
+      } else {
+        const x = asFiniteNumber(Number(args.x), 'x');
+        const y = asFiniteNumber(Number(args.y), 'y');
+        const elevationMeters = args.elevationMeters !== undefined
+          ? asFiniteNumber(Number(args.elevationMeters), 'elevationMeters')
+          : origin.elevationMeters;
+        ops.push({
+          type: useReposition ? 'token.reposition' : 'token.move',
+          payload: {
+            sceneId: String(scene.id),
+            tokenId,
+            placement: 'map',
+            x,
+            y,
+            elevationMeters,
+            movementMode,
+          },
+        });
+        const distMeters = Number((Math.hypot(x - origin.x, y - origin.y) * scale).toFixed(2));
+        summary = {
+          tool: 'move_token',
+          tokenId,
+          name: token.name || tokenId,
+          from: origin,
+          to: { x, y, elevationMeters },
+          distanceMeters: distMeters,
+          movementMode,
+          reposition: useReposition,
+        };
+      }
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      return { ops, summary };
+    }
+
+    if (toolName === 'cast_area_attack') {
+      const currentAreas = draftState?.attackAreas ?? (scene.attackAreas || []);
+      const currentSceneEvents = draftState?.sceneEvents ?? (scene.sceneEvents || []);
+      const { area } = resolveAreaSpec(state, scene, map, args, currentAreas.length);
+      const { hits } = findTokensInArea(state, scene, map, area, { excludeTokenIds: args.excludeTokenIds });
+      const nextAreas = [...currentAreas, area];
+
+      let nextSceneEvents = null;
+      let destructionApplied = false;
+      if (area.destructionEnabled && typeof createDamagePreview === 'function' && typeof commitDamageEvent === 'function') {
+        try {
+          const preview = createDamagePreview(area, map.features || [], area.destructionTargets, map);
+          const before = { sceneEvents: currentSceneEvents };
+          const after = commitDamageEvent(before, area, preview);
+          if (after !== before && Array.isArray(after.sceneEvents)) {
+            nextSceneEvents = after.sceneEvents;
+            destructionApplied = true;
+          }
+        } catch {
+          destructionApplied = false;
+        }
+      }
+
+      ops.push({
+        type: 'scene.content.replace',
+        payload: {
+          sceneId: String(scene.id),
+          expectedActiveSceneId: String(scene.id),
+          expectedAttackAreas: structuredClone(currentAreas),
+          attackAreas: nextAreas,
+          ...(nextSceneEvents ? { expectedSceneEvents: structuredClone(currentSceneEvents), sceneEvents: nextSceneEvents } : {}),
+        },
+      });
+      if (draftState) {
+        draftState.attackAreas = nextAreas;
+        if (nextSceneEvents) draftState.sceneEvents = nextSceneEvents;
+      }
+
+      const targetIds = Array.isArray(args.targetTokenIds)
+        ? args.targetTokenIds.map(String)
+        : hits.map(item => item.tokenId);
+
+      if (args.damageAmount !== undefined && Number(args.damageAmount) > 0) {
+        const amount = asFiniteNumber(Number(args.damageAmount), 'damageAmount', { min: 0 });
+        for (const tid of targetIds) {
+          ops.push({
+            type: 'actor.runtime.perform',
+            payload: {
+              sceneId: String(scene.id),
+              tokenId: tid,
+              operation: {
+                type: 'damage',
+                amount,
+                ...(args.damageType ? { damageType: asString(args.damageType, 'damageType', { required: false }) } : {}),
+              },
+            },
+          });
+        }
+      }
+
+      const appliedStatuses = [];
+      if (args.applyStatus && typeof args.applyStatus === 'object') {
+        let definitionQueued = false;
+        for (const tid of targetIds) {
+          const built = buildBuffOperations(state, scene, { ...args.applyStatus, tokenId: tid });
+          for (const op of built.ops) {
+            if (op.type === 'status.definition.upsert') {
+              if (definitionQueued) continue;
+              definitionQueued = true;
+            }
+            ops.push(op);
+          }
+          appliedStatuses.push({ tokenId: tid, statusId: built.statusId });
+        }
+      }
+
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'damage', text: asString(args.narration, 'narration') } });
+      }
+
+      summary = {
+        tool: 'cast_area_attack',
+        areaId: area.id,
+        name: area.name,
+        shape: area.shape,
+        origin: area.origin,
+        headingDeg: area.headingDeg,
+        hitTargets: hits,
+        affectedTokenIds: targetIds,
+        damageAmount: args.damageAmount !== undefined ? Number(args.damageAmount) : null,
+        appliedStatuses,
+        destructionApplied,
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'clear_area_attacks') {
+      const currentAreas = draftState?.attackAreas ?? (scene.attackAreas || []);
+      const areaId = args.areaId ? asString(args.areaId, 'areaId') : null;
+      const nextAreas = areaId ? currentAreas.filter(item => String(item.id) !== areaId) : [];
+      const removedCount = currentAreas.length - nextAreas.length;
+      ops.push({
+        type: 'scene.content.replace',
+        payload: {
+          sceneId: String(scene.id),
+          expectedActiveSceneId: String(scene.id),
+          expectedAttackAreas: structuredClone(currentAreas),
+          attackAreas: nextAreas,
+        },
+      });
+      if (draftState) draftState.attackAreas = nextAreas;
+      summary = { tool: 'clear_area_attacks', removedCount, remainingCount: nextAreas.length };
+      return { ops, summary };
+    }
+
+    if (toolName === 'add_buff') {
+      const built = buildBuffOperations(state, scene, args);
+      ops.push(...built.ops);
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'add_buff',
+        scope: built.target.scope,
+        targetId: built.target.targetId,
+        statusId: built.statusId,
+        stacks: args.stacks ?? 1,
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'update_buff') {
+      const target = resolveBuffTarget(state, scene, args);
+      const statusId = asString(args.statusId, 'statusId');
+      const stacks = Math.round(asFiniteNumber(Number(args.stacks), 'stacks', { min: 1, max: 99 }));
+      const noteParts = [];
+      if (args.remainingRounds !== undefined && args.remainingRounds !== null) {
+        noteParts.push(`剩余 ${args.remainingRounds} 轮`);
+      }
+      if (args.note !== undefined) noteParts.push(asString(args.note, 'note', { required: false, maxLength: 1000 }));
+      ops.push({
+        type: 'status.setStacks',
+        payload: {
+          scope: target.scope,
+          targetId: target.targetId,
+          statusId,
+          stacks,
+          ...(args.enabled !== undefined ? { enabled: Boolean(args.enabled) } : {}),
+          ...(noteParts.length ? { note: noteParts.join(' · ') } : {}),
+        },
+      });
+      summary = { tool: 'update_buff', scope: target.scope, targetId: target.targetId, statusId, stacks };
+      return { ops, summary };
+    }
+
+    if (toolName === 'remove_buff') {
+      const target = resolveBuffTarget(state, scene, args);
+      const statusId = asString(args.statusId, 'statusId');
+      ops.push({
+        type: 'status.remove',
+        payload: {
+          scope: target.scope,
+          targetId: target.targetId,
+          statusId,
+        },
+      });
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = { tool: 'remove_buff', scope: target.scope, targetId: target.targetId, statusId };
+      return { ops, summary };
+    }
+
+    if (toolName === 'apply_hp_change') {
+      if (!Array.isArray(args.tokenIds) || !args.tokenIds.length) throw fail('tokenIds 不能为空');
+      const mode = args.mode === 'heal' ? 'heal' : args.mode === 'damage' ? 'damage' : null;
+      if (!mode) throw fail('mode 必须是 damage 或 heal');
+      const amount = asFiniteNumber(Number(args.amount), 'amount', { min: 0 });
+      const targets = args.tokenIds.map(tid => {
+        const token = findToken(scene, tid);
+        return String(token.id);
+      });
+      for (const tid of targets) {
+        ops.push({
+          type: 'actor.runtime.perform',
+          payload: {
+            sceneId: String(scene.id),
+            tokenId: tid,
+            operation: {
+              type: mode,
+              amount,
+              ...(mode === 'damage' && args.damageType ? { damageType: asString(args.damageType, 'damageType', { required: false }) } : {}),
+            },
+          },
+        });
+      }
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: mode === 'heal' ? 'healing' : 'damage', text: asString(args.narration, 'narration') } });
+      }
+      summary = { tool: 'apply_hp_change', mode, amount, tokenIds: targets };
+      return { ops, summary };
+    }
+
+    if (toolName === 'start_combat') {
+      const worldV2 = activeWorldV2(state);
+      let entries = [];
+      if (Array.isArray(args.combatants) && args.combatants.length > 0) {
+        entries = args.combatants.map((item, idx) => {
+          const obj = asObject(item, `combatants[${idx}]`);
+          const tokenId = asString(obj.tokenId, `combatants[${idx}].tokenId`);
+          const token = findToken(scene, tokenId, draftState);
+          const initiative = obj.initiative !== undefined
+            ? asFiniteNumber(Number(obj.initiative), `combatants[${idx}].initiative`)
+            : 10;
+          return { token, initiative, idx };
+        });
+      } else if (Array.isArray(args.tokenIds) && args.tokenIds.length > 0) {
+        entries = args.tokenIds.map((tid, idx) => ({
+          token: findToken(scene, asString(tid, `tokenIds[${idx}]`), draftState),
+          initiative: 10,
+          idx,
+        }));
+      } else {
+        const allSceneTokens = [
+          ...(scene.tokens || []),
+          ...((draftState?.spawnedTokens || []).filter(item => String(item.sceneId) === String(scene.id)).map(item => item.token)),
+        ];
+        entries = allSceneTokens.map((token, idx) => ({ token, initiative: 10, idx }));
+      }
+      if (!entries.length) throw fail('当前场景没有可参战的棋子，无法开启战斗', 'combat_empty');
+      entries.sort((a, b) => (b.initiative - a.initiative) || (a.idx - b.idx));
+      const combatants = entries.map((entry, order) => ({
+        id: `combatant-${randomUUID().slice(0, 8)}`,
+        tokenId: String(entry.token.id),
+        actorId: entry.token.actorId ? String(entry.token.actorId) : null,
+        initiative: entry.initiative,
+        order,
+      }));
+      const combat = {
+        id: `combat-${randomUUID().slice(0, 8)}`,
+        state: 'active',
+        round: 1,
+        turnIndex: 0,
+        combatants,
+        turnOrigin: null,
+      };
+      ops.push({
+        type: 'combat.replace',
+        payload: { combatSystem: { schemaVersion: 2, combat } },
+      });
+      if (draftState) draftState.combat = structuredClone(combat);
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'start_combat',
+        combat: formatCombatSummary(combat, scene, worldV2),
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'next_turn') {
+      const worldV2 = activeWorldV2(state);
+      const currentCombat = draftState ? draftState.combat : (state?.preferences?.combatSystem?.combat || null);
+      if (!currentCombat || currentCombat.state !== 'active' || !Array.isArray(currentCombat.combatants) || !currentCombat.combatants.length) {
+        throw fail('当前没有进行中的战斗，请先调用 start_combat', 'combat_not_active');
+      }
+      let nextTurnIndex = (Number(currentCombat.turnIndex) || 0) + 1;
+      let nextRound = Number(currentCombat.round) || 1;
+      if (nextTurnIndex >= currentCombat.combatants.length) {
+        nextTurnIndex = 0;
+        nextRound += 1;
+      }
+      const nextCombat = { ...currentCombat, round: nextRound, turnIndex: nextTurnIndex };
+      ops.push({ type: 'combat.advance', payload: {} });
+      if (draftState) draftState.combat = structuredClone(nextCombat);
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'next_turn',
+        combat: formatCombatSummary(nextCombat, scene, worldV2),
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'end_combat') {
+      ops.push({
+        type: 'combat.replace',
+        payload: { combatSystem: { schemaVersion: 2, combat: null } },
+      });
+      if (draftState) draftState.combat = null;
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = { tool: 'end_combat', active: false };
+      return { ops, summary };
+    }
+
+    if (toolName === 'spawn_token') {
+      const worldV2 = activeWorldV2(state);
+      const x = asFiniteNumber(Number(args.x), 'x');
+      const y = asFiniteNumber(Number(args.y), 'y');
+      const elevationMeters = args.elevationMeters !== undefined
+        ? asFiniteNumber(Number(args.elevationMeters), 'elevationMeters')
+        : 0;
+      const requestedActorId = args.actorId ? asString(args.actorId, 'actorId', { maxLength: 120 }) : null;
+      let actor = requestedActorId ? findActor(worldV2, requestedActorId, draftState) : null;
+      let createdActor = false;
+      if (!actor) {
+        const actorId = requestedActorId || `actor-${randomUUID().slice(0, 8)}`;
+        const actorName = asString(args.name || '召唤单位', 'name', { maxLength: 80 });
+        const actorType = ACTOR_TYPES.includes(args.actorType) ? args.actorType : 'summon';
+        const maxHp = args.maxHp !== undefined
+          ? asFiniteNumber(Number(args.maxHp), 'maxHp', { min: 1, max: 99999 })
+          : 20;
+        const currentHp = args.currentHp !== undefined
+          ? asFiniteNumber(Number(args.currentHp), 'currentHp', { min: 0, max: maxHp })
+          : maxHp;
+        actor = {
+          id: actorId,
+          name: actorName,
+          type: actorType,
+          system: { health: { current: currentHp, max: maxHp } },
+          effects: [],
+        };
+        ops.push({ type: 'actor.upsert', payload: { actor } });
+        createdActor = true;
+        if (draftState) draftState.spawnedActors.push(actor);
+      }
+      const tokenId = args.tokenId ? asString(args.tokenId, 'tokenId', { maxLength: 120 }) : `tok-${randomUUID().slice(0, 8)}`;
+      const tokenName = args.name ? asString(args.name, 'name', { maxLength: 80 }) : (actor.name || '新棋子');
+      const actorLink = typeof args.actorLink === 'boolean' ? args.actorLink : actor.type === 'pc';
+      const token = {
+        id: tokenId,
+        actorId: String(actor.id),
+        name: tokenName,
+        placement: 'map',
+        x,
+        y,
+        elevationMeters,
+        actorLink,
+        effects: [],
+      };
+      ops.push({
+        type: 'token.create',
+        payload: { sceneId: String(scene.id), token },
+      });
+      if (draftState) draftState.spawnedTokens.push({ sceneId: String(scene.id), token });
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'spawn_token',
+        sceneId: String(scene.id),
+        tokenId,
+        actorId: String(actor.id),
+        name: tokenName,
+        actorType: actor.type,
+        createdActor,
+        position: { x, y, elevationMeters },
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'remove_token') {
+      const tokenId = asString(args.tokenId, 'tokenId');
+      const token = findToken(scene, tokenId, draftState);
+      ops.push({
+        type: 'token.delete',
+        payload: { sceneId: String(scene.id), tokenId: String(token.id) },
+      });
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'remove_token',
+        sceneId: String(scene.id),
+        tokenId: String(token.id),
+        name: token.name || String(token.id),
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'use_door') {
+      const featureId = asString(args.featureId, 'featureId');
+      const action = args.action === 'open' || args.action === 'close' ? args.action : null;
+      if (!action) throw fail('action 必须是 open 或 close');
+      let tokenId = null;
+      if (args.tokenId) {
+        const token = findToken(scene, asString(args.tokenId, 'tokenId'), draftState);
+        tokenId = String(token.id);
+      }
+      ops.push({
+        type: 'scene.door.use',
+        payload: {
+          sceneId: String(scene.id),
+          featureId,
+          action,
+          ...(tokenId ? { tokenId } : {}),
+        },
+      });
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'use_door',
+        sceneId: String(scene.id),
+        featureId,
+        action,
+        open: action === 'open',
+        ...(tokenId ? { tokenId } : {}),
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'switch_scene') {
+      const targetSceneId = asString(args.sceneId, 'sceneId');
+      const targetScene = findScene(state, targetSceneId);
+      ops.push({
+        type: 'scene.activate',
+        payload: { sceneId: String(targetScene.id) },
+      });
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'switch_scene',
+        sceneId: String(targetScene.id),
+        name: targetScene.name || String(targetScene.id),
+      };
+      return { ops, summary };
+    }
+
+    throw fail(`不支持的写入工具：${toolName}`);
+  }
+
+  async function callTool(name, rawArgs = {}) {
+    const worldSnapshot = getWorld();
+    const state = worldSnapshot?.state;
+
+    if (name === 'get_map_state') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const worldV2 = activeWorldV2(state);
+      const scene = findScene(state, args.sceneId || null);
+      const map = getMapForScene(scene) || {};
+      const { definitions, byId } = resolveStatusCatalog(state);
+      const tokens = (scene.tokens || []).map(token => {
+        const actor = findActor(worldV2, token.actorId);
+        const pos = tokenPosition(token, map);
+        const actorEffects = token.actorLink === false
+          ? (token.actorDelta?.effects || [])
+          : (actor?.effects || []);
+        return {
+          tokenId: String(token.id),
+          actorId: token.actorId ? String(token.actorId) : null,
+          name: token.name || actor?.name || '未命名棋子',
+          actorType: actor?.type || null,
+          actorLink: token.actorLink !== false,
+          placement: token.placement || 'map',
+          position: pos,
+          health: extractHealthSummary(actor, token),
+          statuses: [
+            ...formatEffects(actorEffects, byId),
+            ...formatEffects(token.effects || [], byId),
+          ],
+        };
+      });
+      return toolJsonResult({
+        worldId: worldSnapshot.worldId,
+        worldName: worldV2.name || worldSnapshot.worldId,
+        revision: worldSnapshot.revision,
+        activeSceneId: String(worldV2.activeSceneId || scene.id),
+        scene: {
+          id: String(scene.id),
+          name: scene.name || scene.id,
+          mapPackage: scene.mapPackage || null,
+          width: Number(map.width) || null,
+          height: Number(map.height) || null,
+          metersPerUnit: Number(map.metersPerUnit) || 1,
+        },
+        scenes: worldV2.scenes.map(item => ({ id: String(item.id), name: item.name || item.id, active: String(item.id) === String(worldV2.activeSceneId) })),
+        actors: (worldV2.actors || []).map(actor => ({
+          actorId: String(actor.id),
+          name: actor.name || String(actor.id),
+          type: actor.type || 'other',
+          health: extractHealthSummary(actor, null),
+        })),
+        combat: formatCombatSummary(state?.preferences?.combatSystem?.combat || null, scene, worldV2),
+        doors: listSceneDoors(scene, map),
+        tokens,
+        attackAreas: (scene.attackAreas || []).map(area => ({
+          id: area.id,
+          name: area.name,
+          shape: area.shape,
+          origin: area.origin,
+          radius: area.radius,
+          range: area.range,
+          angleDeg: area.angleDeg,
+          length: area.length,
+          width: area.width,
+          headingDeg: area.headingDeg,
+          color: area.color,
+          visible: area.visible !== false,
+        })),
+        statusDefinitions: definitions.map(def => ({
+          id: def.id,
+          name: def.name,
+          category: def.category || 'status',
+          maxStacks: def.maxStacks || 1,
+          scopes: def.scopes || ['actor'],
+        })),
+      });
+    }
+
+    if (name === 'query_area_targets') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const scene = findScene(state, args.sceneId || null);
+      const map = getMapForScene(scene) || { metersPerUnit: 1, features: [] };
+      const { area, scale } = resolveAreaSpec(state, scene, map, args);
+      const { hits } = findTokensInArea(state, scene, map, area, { excludeTokenIds: args.excludeTokenIds });
+      return toolJsonResult({
+        sceneId: String(scene.id),
+        metersPerUnit: scale,
+        area: {
+          shape: area.shape,
+          origin: area.origin,
+          headingDeg: area.headingDeg,
+          radiusMeters: Number((area.radius * scale).toFixed(2)),
+          rangeMeters: Number((area.range * scale).toFixed(2)),
+          angleDeg: area.angleDeg,
+          lengthMeters: Number((area.length * scale).toFixed(2)),
+          widthMeters: Number((area.width * scale).toFixed(2)),
+        },
+        hitCount: hits.length,
+        hitTargets: hits,
+      });
+    }
+
+    if (name === 'execute_operations') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      if (!Array.isArray(args.calls) || !args.calls.length) {
+        throw fail('calls 必须是非空数组');
+      }
+      if (args.calls.length > 24) {
+        throw fail('单次 execute_operations 最多包含 24 个子动作');
+      }
+      const activeScene = findScene(state, null);
+      const draftState = {
+        attackAreas: structuredClone(activeScene.attackAreas || []),
+        sceneEvents: structuredClone(activeScene.sceneEvents || []),
+        combat: state?.preferences?.combatSystem?.combat ? structuredClone(state.preferences.combatSystem.combat) : null,
+        spawnedTokens: [],
+        spawnedActors: [],
+      };
+      const allOps = [];
+      const summaries = [];
+      for (let i = 0; i < args.calls.length; i += 1) {
+        const step = asObject(args.calls[i], `calls[${i}]`);
+        const stepTool = asString(step.tool, `calls[${i}].tool`);
+        try {
+          const compiled = compileSingleAction(state, stepTool, step.arguments, draftState);
+          allOps.push(...compiled.ops);
+          summaries.push(compiled.summary);
+        } catch (error) {
+          throw fail(`第 ${i + 1} 步 (${stepTool}) 参数校验失败：${error.message}`, error.code || 'mcp_batch_failed');
+        }
+      }
+      if (args.narration) {
+        allOps.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      const committed = await commitOperations({
+        operations: allOps,
+        operationId: `mcp-${randomUUID()}`,
+        sourceLabel: args.name ? `MCP:${args.name}` : 'MCP:execute_operations',
+      });
+      return toolJsonResult({
+        status: 'committed',
+        name: args.name || null,
+        revision: committed.revision,
+        steps: summaries,
+      });
+    }
+
+    if (WRITE_TOOLS.includes(name)) {
+      const compiled = compileSingleAction(state, name, rawArgs);
+      const committed = await commitOperations({
+        operations: compiled.ops,
+        operationId: `mcp-${randomUUID()}`,
+        sourceLabel: `MCP:${name}`,
+      });
+      return toolJsonResult({
+        status: 'committed',
+        revision: committed.revision,
+        ...compiled.summary,
+      });
+    }
+
+    throw fail(`未知工具：${name}`, 'mcp_tool_not_found');
+  }
+
+  async function handleRpcMessage(message) {
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid JSON-RPC request' } };
+    }
+    const { id = null, method, params } = message;
+    const isNotification = message.id === undefined;
+
+    if (method === 'notifications/initialized' || method === 'notifications/cancelled') {
+      return isNotification ? null : { jsonrpc: '2.0', id, result: {} };
+    }
+
+    if (method === 'ping') {
+      return { jsonrpc: '2.0', id, result: {} };
+    }
+
+    if (method === 'initialize') {
+      const requested = params?.protocolVersion;
+      const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requested) ? requested : MCP_PROTOCOL_VERSION;
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion,
+          capabilities: {
+            tools: { listChanged: false },
+          },
+          serverInfo: {
+            name: 'rpgmap-mcp',
+            version: appVersion,
+          },
+          instructions: 'RPGmap 原生跑团地图 MCP 服务。调用前建议先调用 get_map_state 获取当前场景、棋子、战斗先攻与门 ID，再执行 move_token、query_area_targets、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene 或原子组合 execute_operations。',
+        },
+      };
+    }
+
+    if (method === 'tools/list') {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: { tools: MCP_TOOLS },
+      };
+    }
+
+    if (method === 'tools/call') {
+      const toolName = params?.name;
+      const toolArgs = params?.arguments ?? {};
+      if (typeof toolName !== 'string' || !toolName) {
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: 'tools/call requires params.name' } };
+      }
+      try {
+        const result = await callTool(toolName, toolArgs);
+        return { jsonrpc: '2.0', id, result };
+      } catch (error) {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolJsonResult({
+            status: 'error',
+            code: error?.code || 'mcp_tool_error',
+            message: error?.message || String(error),
+          }, true),
+        };
+      }
+    }
+
+    if (isNotification) return null;
+    return {
+      jsonrpc: '2.0',
+      id,
+      error: { code: -32601, message: `Method not found: ${method}` },
+    };
+  }
+
+  return {
+    tools: MCP_TOOLS,
+    callTool,
+    handleRpcMessage,
+  };
+}

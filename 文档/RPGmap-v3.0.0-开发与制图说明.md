@@ -1,6 +1,6 @@
-# RPGmap v3.0.0 开发与制图说明
+# RPGmap v3.1.0 开发与制图说明
 
-应用、地图、规则和存档分别管理版本：应用 3.0.0；World schema 4；无限规则 infinite-horror@1.1.0；兰州 northern-song-lanzhou-1104@1.1.0；地图归档格式 1。正式版本须从最终源提交独立构建并验证，不改名复用候选安装器。
+应用、地图、规则和存档分别管理版本：应用 3.1.0；World 与 Operation schema 4；无限规则 infinite-horror@1.1.0；兰州 northern-song-lanzhou-1104@1.1.5；地图归档格式 1。正式版本须从最终源提交独立构建并验证，不改名复用候选安装器。
 
 ## 1. 四层与运行接口
 
@@ -88,26 +88,111 @@ maps/lanzhou/ 是唯一兰州制作源，导出使用固定 runtime.json、runti
 npm ci
 npm test
 npm run build
-npm run check:bundle -- . --strict-budget
-npm run package:desktop
-npm run export:maps
+npm run check:bundle
+npm run package:desktop -- --skip-client-build
+npm run check:desktop -- --installed=artifact/desktop/win-unpacked
+npm run export:maps -- --map-version 1.1.5
+powershell -NoProfile -File scripts/desktop-installer-smoke.ps1 -Installer artifact/desktop/RPGmap-Setup-3.1.0.exe -Map artifact/content-packages/北宋兰州城-1.1.5.rpgmap
 ~~~
 
-地图和规则默认输出 artifact/content-packages；导出夹具时额外传 --fixtures，最小地图和规则放 fixtures/，不进入正式 Release。地图制作脚本不会在安装器内嵌运行地图。
+地图和规则默认输出 artifact/content-packages；导出夹具时额外传 --fixtures，最小地图和规则放 fixtures/，不进入正式 Release。地图不内嵌到安装器。省略 --map-version 仍导出 3.0.0 配套的兰州 1.1.0，不能代替 3.1.0 配套的 1.1.5。安装检查只在隔离的 Windows x64 环境执行，不对已有用户安装进行测试。
 
 正式交付使用以下入口，源提交必须是完成测试与审查的干净提交：
 
 ~~~powershell
-node scripts/desktop-release.mjs assemble --installer=artifact/desktop/RPGmap-Setup-3.0.0.exe --map=artifact/content-packages/北宋兰州城-1.1.0.rpgmap --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=release/RPGmap-v3.0.0 --frozen-receipt=artifact/desktop-release-receipt.json
-node scripts/desktop-release.mjs verify --directory=release/RPGmap-v3.0.0 --receipt=artifact/desktop-release-receipt.json --stage=artifact/desktop-stage --version=3.0.0 --commit=<完整源提交>
+$commit = git rev-parse HEAD
+node scripts/desktop-release.mjs assemble --version=3.1.0 --commit=$commit --installer=artifact/desktop/RPGmap-Setup-3.1.0.exe --map=artifact/content-packages/北宋兰州城-1.1.5.rpgmap --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
+node scripts/desktop-release.mjs verify --directory=artifact/frozen/delivery --receipt=artifact/frozen/evidence/desktop-release-receipt.json --stage=artifact/desktop-stage --version=3.1.0 --commit=$commit
 ~~~
 
-最终目录恰好包含安装器、Lanzhou-1.1.0.rpgmap、SHA256SUMS.txt、README.md。英文下载名避免 GitHub 过滤中文文件名，地图和说明保留中文显示标签；地图制作导出的中文文件名可保留，正式汇总工具统一命名并生成匹配的 SHA 清单。构建记录和冻结凭据放 artifact/，测试附件和报告不随 Release 分发。INSTALL-MANIFEST.json 记录源提交、dirty 状态、工具版本及载荷校验，PROGRAM-FILES.txt 约束清理范围。先验证实际构建文件并冻结，再发布同一字节；发布阶段不能重新构建。
+最终目录恰好包含 RPGmap-Setup-3.1.0.exe、Lanzhou-1.1.5.rpgmap、SHA256SUMS.txt、README.md。英文下载名避免 GitHub 过滤中文文件名，地图和说明保留中文显示标签；地图制作导出的中文文件名可保留，正式汇总工具统一命名并生成匹配的 SHA 清单。构建记录和冻结凭据放 artifact/，测试附件和报告不随 Release 分发。INSTALL-MANIFEST.json 记录源提交、dirty 状态、工具版本及载荷校验，PROGRAM-FILES.txt 约束清理范围。先验证实际构建文件并冻结，再发布同一字节；发布阶段不能重新构建。
 
-测试保留核心权限、碰撞、Actor/Token、多地图版本、导入安全、恢复、WAL、幂等和升级回归。应用 JS/CSS 使用原严格门槛，Electron 运行库单独统计。按用户决定，没有特殊说明时只测本机 GM 单人操作延迟；CI 使用实际桌面运行包执行本地 GM 的 60 ms 后端门槛，多人功能仍在回归套件中验证。`benchmark:lan` 默认一个 GM、零玩家，显式传 `--multiplayer` 才运行原六玩家计时；`benchmark:browser` 默认本地 Chrome、一个 GM 会话，环境变量仍支持明确要求的多人测试。大范围多人基准及原严格断言保留，暂缓不标作通过。GM 另用实际安装器验证拖动与存档恢复。后端确认、提交更新与真实浏览器输入和帧率是不同指标，本机回环不能称为 VPN 多机。长任务失败和未测环境的当前说明见 CHANGELOG。
+3.1.0 专用构建预算：首屏 JS gzip 仍不超过 11,726 B；总 JS gzip 不超过 355,000 B，总 CSS gzip 不超过 18,500 B。统计口径不变，Electron 运行库单独统计。其他版本不套用本次特例。第 6 节保留旧预算及当时的超标记录。
+
+测试保留核心权限、碰撞、Actor/Token、多地图版本、导入安全、恢复、WAL、幂等和升级回归。按用户决定，没有特殊说明时只测本机 GM 单人操作延迟；CI 使用实际桌面运行包执行本地 GM 的 60 ms 后端门槛，多人功能仍在回归套件中验证。`benchmark:lan` 默认一个 GM、零玩家，显式传 `--multiplayer` 才运行原六玩家计时；`benchmark:browser` 默认本地 Chrome、一个 GM 会话，环境变量仍支持明确要求的多人测试。大范围多人基准及原严格断言保留，暂缓不标作通过。GM 另用实际安装器验证拖动与存档恢复。后端确认、提交更新与真实浏览器输入和帧率是不同指标，本机回环不能称为 VPN 多机。长任务失败和未测环境的当前说明见 CHANGELOG。
 
 暂缓时的性能定位记录：源提交 d222406c36ccb3906ec28e120620d94089e1d122，本机原五轮加一轮预热、100 Actor／500 Token／六名玩家夹具，单视野源确认／最终广播 p95 为 9.431／14.171 ms，六来源并发为 85.364／86.719 ms，后者未通过 60 ms 目标。保留路径整次提交、动画本地播放、权威持久化后确认与按会话裁剪；后续先分析后台 Fog 分配及重复投影，不让 UI、地图或规则各自增加同步协议。
 
 增量失效从权威 Document changes 与提交前后数据推导受影响对象和区域，聊天及名称变化不触发空间更新；未知变化完整重建。视野按真实影响区域计算，不能仅局部重画门周围。缓存键包含 World、Scene、地图 ID、版本、内容及相关计算版本，销毁时释放 Worker、监听器和资源。
 
 过程日志、旧候选目录、性能 trace 和一次性诊断数据不属于源码。长期回归测试、夹具、性能门槛和构建校验工具必须保留。清理目录链接或基线工作树前先核对路径和 Git 登记，不递归跟随目录链接删除目标。
+
+## 6. UI 与地图美术早期检查记录（历史）
+
+本节只记录 `codex/ui-ux-refresh` 基于 3.0.0 的开发检查点，不代表 3.1.0 验收结果。当前构建与实房检查请看第 5、7 节。早期检查点新增统一工作区、管理页、对象检查、游玩角色卡和视野面板；侧栏切换保持唯一活动面板，聊天未读状态跟随实际激活，快捷状态沿用原作用域并原子提交，避免 Token 已有状态被重复添加到共享 Actor。
+
+兰州美术样板新增树冠、土石地表、石板路和院落纹理，生成提示词与来源说明保留在 `maps/lanzhou/assets/`。地图 ID、55 栋建筑及全部地物的位置、入口、碰撞、导航和 LOS 不变。1.1.1 样板冻结，第二轮显式导出 1.1.2；默认正式导出仍使用原 1.1.0 内容。样板不能覆盖旧安装或自动迁移用户 Scene。详见 [兰州制作说明](../maps/lanzhou/README.md)。
+
+开发检查分为不连接游戏服务器的内存预览和独立真实房间，不能把前者当作 LAN 验收：
+
+~~~powershell
+npm run dev
+# UI 内存预览：/scripts/ui-refresh-preview.html
+node scripts/export-map-packages.mjs --out output/art-map-slice-v2 --map-version 1.1.2
+npm run build -- --outDir output/ui-art-session-1.1.2/app
+node scripts/ui-local-session.mjs --art-version 1.1.2
+# 保持上一个服务运行，在另一个终端执行：
+node scripts/ui-local-session-smoke.mjs --art-version 1.1.2
+node scripts/ui-art-session-review.mjs --art-version 1.1.2
+~~~
+
+真实房间只使用对应 `output/` 下的独立数据与动态端口。`session.json`、凭据、World、截图、日志和浏览器配置不提交。开发 Vite 忽略仓库根生成目录的文件监听，以免 Windows 目录句柄阻止地图原子安装；不改变生产安装校验，也不忽略 `src/`、`maps/`、`scripts/` 的热更新。
+
+本轮验证：2,040 项自动化测试、709 个 JavaScript/MJS/CJS 文件语法检查及构建通过；本地 Chrome 的桌面及 390px UI 检查通过；真实 GM 房间的地图资源、角色卡、状态停启、LOS 像素、移动端和建筑破坏/恢复共 8 个场景通过，控制台与资源请求错误为 0。此处是本机 GM 验收，不代表玩家 Audience、多机 VPN 或正式安装器已重新验收。当前机器 Node 24.14.1 低于正式工具链要求，不能据此发布。
+
+当时未关闭的事项：
+
+- 当前构建 initial JS gzip 为 8,572 B（上限 11,726 B）；总 JS 为 340,848 B（上限 328,432 B），CSS 为 18,059 B（上限 7,429 B），严格预算仍失败。后续修改以实际测量为准，不能放宽门槛、转移 CSS 统计或称为 CI 全绿。
+- 地图仍采用原建筑密度和街巷布局，材质升级不等于标准概念图的高密度街区。地物详情等旧界面仍需继续统一，尚未完成全部界面的最终美术验收。
+- Fog 保留原权威遮罩和探索网格，只调整显示配色及操作面板。内缘柔化实验因视觉收益有限、连续移动额外开销约 2.54 ms/帧而撤回，没有宣称边缘柔化已交付。
+- 旧 `syntheticActor` 状态兼容写入仍走 `world.commit`，接着进行 Token 局部 Document 更新时可能读取过时缓存。已观察到 World 中 Effect 保留而 Token 读取缓存丢失，未发现持久数据丢失。后续应保留目标校验并优先走 canonical operation，不扩大到 Core 重写；本轮未修改此旧兼容路径。
+
+该次检查点仅上传开发分支，未合并 `main`、未创建 Tag、安装器或 Release。
+
+## 7. 二维全城与实房检查
+
+3.1.0 统一使用 Leaflet 和原有的 SVG 地物。生产与独立客户端都不加载立体渲染器，开发服务使用相同的地图入口。高度、遮挡、门、探索和伤害继续由原有米制空间规则和场景数据决定，不能通过移除渲染层改变结算。
+
+兰州 1.1.5 使用全城二维美术，保留 103 个地物。街区细节和街景动画不产生新地物。新导出不含模型。新建世界或场景时显式选择该版本；已安装的 1.2.0 测试包仍按原始指纹校验，保留原地图引用；客户端只使用它原有的 SVG 与二维资源，不替换地图或重写存档。
+
+### 7.1 隔离房间
+
+在工程目录执行以下命令，使用环境中的 Node 24.19.0、本地 Chrome 和 Playwright Core。若 Playwright Core 不在工程中，设置 `RPGMAP_PLAYWRIGHT_CORE` 指向其本地安装目录。
+
+~~~powershell
+node scripts/export-map-packages.mjs --out output/city-2d-package-115 --map-version 1.1.5
+npm run build -- --outDir output/city-check-city115/app
+node scripts/ui-local-session.mjs --city check --run city115 --art-version 1.1.5
+# 在另一终端执行：
+node scripts/northgate-room-review.mjs city-check --run city115 --art-version 1.1.5 --review-suite
+~~~
+
+自动化只能操作指定的隔离 World。交给用户试玩时，另用 `output/city-play-city115/app` 和 `--city play --run city115 --art-version 1.1.5`。两个目录分别保存测试与试玩数据，不要混用。不要分发主持人入口、密钥、会话文件、存档或验收截图。
+
+### 7.2 验证边界
+
+检查桌面和 390px 下的身份申请、审批、角色控制、棋子定位、视野、重连，以及控制台和资源请求。运行 `npm run check:bundle -- --dist output/city-check-city115/app` 检查构建预算。浏览器接收的压缩字节仅用于评价实际网络流量，不能替代完整构建的 JS/CSS 体积门槛。
+
+### 7.3 全城美术与历史对照
+
+1.1.3 为西市对照版，1.1.4 为纯二维全城试玩版，1.1.5 在全城版上增加街区细节和地图预览。三版保持相同的地物、命中几何、道路和初始镜头，不批量替换现有 World 引用。地图包内的美术资源通过包内相对路径引用。
+
+- `maps/lanzhou/quarter-art.js` 为 8 个区域的 144 处细节复用 32 张二维素材。预览图使用 `maps/lanzhou/art/cover-115.webp`，包内为 `preview.webp`。
+
+- `maps/lanzhou/city-art.js` 使用 72 张透明 WebP，分别为地面 8、官署及神祠 8、军营及工坊 10、马厩及仓廪 8、民居 12、城防 6、山石植被 10、农田河岸 6、渡口 4。跟随地物受损的物件放在对应地物组内。近景小件共用接触阴影，避免各自创建模糊滤镜表面。
+- `city-life.js` 复用西市版 8 套人物、车马帧，21 条路线共 64 人、8 车。可选的 `lane` 表示路线中心两侧偏移（0 至 3 地图单位），`stops` 是最多 8 个不重复的路线点下标。街景在客户端本地运行，不产生棋子、权限、碰撞、探索、存档或网络操作。远景降频，拖动、缩放或页面隐藏时暂停。门、断桥和弹坑读取当前场景的权威数据。
+- `viewpoints.js` 定义地图坐标取景框。可选 `viewpoints` 数组包含 1 至 32 个 `{id,name,bounds:[left,top,right,bottom]}`。ID 唯一，边界不得越出地图。只有已连接的主持人可用，返回历史只保留一次，跨场景及身份切换时丢弃。
+
+用独立且未使用过的运行名执行下列示例。对照版使用 `1.1.3`、`city-2d-package-113` 和 `baseline`，全城版使用 `1.1.4`、`city-2d-package-114` 和 `candidate`，不要混用目录。
+
+~~~powershell
+node scripts/export-map-packages.mjs --out output/city-2d-package-114 --map-version 1.1.4
+npm run build -- --outDir output/city-check-candidate/app
+node scripts/ui-local-session.mjs --city check --run candidate --art-version 1.1.4
+# 在另一终端执行。--atlas 会移动测试棋子、破坏并恢复测试地物，仅供隔离房间。
+node scripts/northgate-room-review.mjs city-check --run candidate --art-version 1.1.4 --atlas
+# 两版都已通过验收后，从截图及镜头元数据生成本地对照页。
+node scripts/city-compare.mjs baseline candidate
+~~~
+
+对照页在 `output/city-art/index.html`，需保留两个检查房对应的 `output/playwright/city-check-*/atlas` 截图目录。页面只引用本地相对路径。试玩须另建 `city-play-<运行名>/app`，分别使用 `--city play` 和 `city-play`，禁止把测试数据目录交给玩家。

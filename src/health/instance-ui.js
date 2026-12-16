@@ -1,12 +1,8 @@
+import { escapeHtml } from '../ui/html.js';
 import { describeHealth, healthModeOptions, healthOperationPresentation } from './model.js';
 
 const STYLE_ID = 'rpgmap-ruleset-health-instance-ui-style';
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
 
 function installStyles(documentNode) {
   if (!documentNode?.head || documentNode.getElementById(STYLE_ID)) return;

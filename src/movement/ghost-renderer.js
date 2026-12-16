@@ -1,3 +1,4 @@
+import { escapeHtml } from '../ui/html.js';
 import L from 'leaflet';
 import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
 import { createTokenViewModel } from '../render/token-view-model.js';
@@ -8,11 +9,6 @@ const STYLE_ID = 'rpgmap-token-movement-ghost-v2-style';
 const BLOCKED_ROUTE_COLOR = '#b52f2a';
 const HIDE_DELAY_MS = 90;
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
-}
 
 function ensurePane(map) {
   let pane = map.getPane?.(PANE);

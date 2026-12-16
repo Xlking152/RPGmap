@@ -100,7 +100,7 @@ export class ManagedWorldStore {
     this.catalog = { schemaVersion: 1, activeWorldId: null, worlds: [] };
     this.mutationChain = Promise.resolve();
     // Public store callers also receive atomic catalogue mutations, even outside HTTP.
-    for (const name of ['create', 'import', 'activate', 'restore']) {
+    for (const name of ['create', 'import', 'activate', 'restore', 'remove']) {
       const mutation = this[name].bind(this);
       this[name] = (...args) => {
         const pending = this.mutationChain.then(() => mutation(...args));
@@ -201,6 +201,31 @@ export class ManagedWorldStore {
     await this.validateDependencies(snapshot.state);
     await this.persistCatalog({ ...this.catalog, activeWorldId: id });
     return snapshot;
+  }
+  async remove(id) {
+    const targetId = safeId(id);
+    const existing = this.catalog.worlds.find(world => world.id === targetId);
+    if (!existing) fail('world_not_found');
+    const nextWorlds = this.catalog.worlds.filter(world => world.id !== targetId);
+    const nextActiveWorldId = this.catalog.activeWorldId === targetId ? null : this.catalog.activeWorldId;
+    await this.persistCatalog({ ...this.catalog, activeWorldId: nextActiveWorldId, worlds: nextWorlds });
+    await rm(this.worldDirectory(targetId), { recursive: true, force: true });
+    const backupsDir = path.join(this.root, 'backups');
+    let removedBackups = 0;
+    try {
+      const files = await readdir(backupsDir);
+      for (const file of files.filter(name => name.endsWith('.json'))) {
+        const fullPath = path.join(backupsDir, file);
+        const item = await readJson(fullPath);
+        if (item?.record?.worldId === targetId) {
+          await rm(fullPath, { force: true });
+          removedBackups += 1;
+        }
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+    return { id: targetId, name: existing.name, deleted: true, removedBackups };
   }
   async backup({ worldId, snapshot, access, reason = 'manual', sceneId = null }) {
     const id = `${Date.now()}-${randomUUID()}`;

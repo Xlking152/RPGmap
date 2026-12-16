@@ -78,7 +78,8 @@ export function createRulerController() {
         restoreDragging = api.map.dragging.enabled();
         if (restoreDragging) api.map.dragging.disable();
         rulerButton.classList.add('active');
-        status('距离尺：左键设起点/终点 · Ctrl/Cmd+左键添加拐点 · 右键撤销 · Esc 清除 · R 退出');
+        tokenRulerButton.hidden = false;
+        status('距离尺');
         return true;
       }
 
@@ -88,9 +89,12 @@ export function createRulerController() {
         if (restoreDragging) api.map.dragging.enable();
         restoreDragging = false;
         rulerButton.classList.remove('active');
+        tokenRulerButton.hidden = true;
         if (clearRuler) clear('');
-        api.setTool?.('pan');
-        status('浏览模式');
+        if (api.getTool?.() === 'ruler') {
+          api.setTool?.('pan');
+          status('浏览模式');
+        }
         return true;
       }
 
@@ -102,22 +106,22 @@ export function createRulerController() {
         if (api.world?.isSceneTransitionPending?.()) return false;
         const token = mapToken(tokenId);
         if (!token) {
-          status('无法从该 Token 测距：Token 当前不在地图上');
+          status('当前棋子不在地图上');
           return false;
         }
         activate();
         session.begin({ x: Number(token.x), y: Number(token.y) });
         render();
-        let name = '所选 Token';
+        let name = '所选棋子';
         try { name = api.tokens.resolveActor?.(token.id)?.actor?.name || name; } catch {}
-        status(`从 ${name} 开始测距 · 移动鼠标预览；Ctrl/Cmd+左键添加拐点，普通左键结束`);
+        status(`测距起点：${name}`);
         return true;
       }
 
       function startFromPrimarySelection() {
         const tokenId = api.selection.getPrimaryTokenId?.();
         if (!tokenId) {
-          status('请先选择一个 Token，再使用 Token 测距');
+          status('未选择棋子');
           return false;
         }
         return startFromToken(tokenId);
@@ -125,12 +129,20 @@ export function createRulerController() {
 
       const toolbar = shell.querySelector('.toolbar');
       const rulerButton = button(documentNode, '测量', 'ui-primary-tool ui-ruler-tool');
-      rulerButton.title = '距离尺 · R';
-      const tokenRulerButton = button(documentNode, 'Token测距', 'ui-primary-tool ui-token-ruler-tool');
-      tokenRulerButton.title = '从当前主选择 Token 开始测距 · Shift+R';
+      rulerButton.dataset.mainTool = 'ruler';
+      rulerButton.title = '测距';
+      const tokenRulerButton = button(documentNode, '从所选棋子测距', 'tool-button ui-token-ruler-tool');
+      tokenRulerButton.hidden = true;
       rulerButton.addEventListener('click', toggle);
       tokenRulerButton.addEventListener('click', startFromPrimarySelection);
-      toolbar?.append(rulerButton, tokenRulerButton);
+      toolbar?.append(rulerButton);
+      shell.querySelector('.map-card')?.append(tokenRulerButton);
+      off.push(api.on?.('tool:change', event => {
+        if (event.detail?.tool !== 'ruler' && enabled) {
+          deactivate({ clearRuler: true });
+          status('');
+        }
+      }));
 
       function syncTokenButton() {
         const tokenId = api.selection.getPrimaryTokenId?.();
@@ -157,7 +169,7 @@ export function createRulerController() {
         if (!session.active || session.finished) {
           session.begin(point);
           render();
-          status('距离尺已开始 · 移动鼠标预览；Ctrl/Cmd+左键添加拐点，普通左键结束');
+          status('测量中');
           return;
         }
         session.update(point);

@@ -31,6 +31,19 @@ test('main and pull requests build the Windows desktop candidate with the locked
   assert.doesNotMatch(candidate, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
 });
 
+test('Windows export, smoke, assembly and publication use the same registered map and localized label', () => {
+  assert.match(candidate, /node scripts\/release-map\.mjs \$version/);
+  assert.match(candidate, /--map-version \$map\.version/);
+  assert.match(candidate, /RPGMAP_MAP_FILE=artifact\/content-packages\/\$\(\$map\.localized\)/);
+  assert.match(candidate, /-Map \$env:RPGMAP_MAP_FILE/);
+  assert.match(candidate, /--map=\$env:RPGMAP_MAP_FILE/);
+  assert.match(publish, /releaseMapFor\(process\.argv\[1\]\)/);
+  assert.match(publish, /candidate\/frozen\/delivery\/\$MAP_FILE#\$MAP_LABEL/);
+  assert.match(publish, /releaseFiles\(process\.env\.RELEASE_VERSION\)/);
+  assert.match(publish, /process\.env\.MAP_FILE,process\.env\.MAP_LABEL/);
+  assert.doesNotMatch(candidate + publish, /(?:北宋兰州城|Lanzhou)-1\.1\.2\.rpgmap/);
+});
+
 test('release publication only promotes an immutable successful main artifact after checking the exact four downloaded files', () => {
   assert.match(publish, /workflow_dispatch:/);
   assert.doesNotMatch(publish, /\n  push:|\n  release:/);

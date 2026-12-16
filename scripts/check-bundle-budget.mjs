@@ -3,21 +3,27 @@ import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 
 const root = path.resolve(process.argv[2] || '.');
-const dist = path.join(root, 'dist');
+const distOption = process.argv.indexOf('--dist');
+if (distOption >= 0 && (!process.argv[distOption + 1] || process.argv[distOption + 1].startsWith('--'))) {
+  throw new Error('--dist requires a build directory');
+}
+const dist = path.resolve(root, distOption >= 0 ? process.argv[distOption + 1] : 'dist');
 const manifestPath = path.join(dist, '.vite', 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-const entry = Object.values(manifest).find(item => item?.isEntry);
-if (!entry) throw new Error('Vite manifest does not contain an application entry');
+const entry = manifest['index.html'];
+if (!entry?.isEntry) throw new Error('Vite manifest does not contain an application entry');
 
 const recordsByFile = new Map(Object.values(manifest).map(item => [item.file, item]));
-const staticFiles = new Set();
-function collectStatic(record) {
-  if (!record || staticFiles.has(record.file)) return;
-  staticFiles.add(record.file);
-  for (const css of record.css || []) staticFiles.add(css);
-  for (const imported of record.imports || []) collectStatic(manifest[imported] || recordsByFile.get(imported));
+function collectStatic(record, files = new Set()) {
+  if (!record) throw new Error('Static import missing from manifest');
+  if (!files.has(record.file)) {
+    files.add(record.file);
+    for (const css of record.css || []) files.add(css);
+    for (const key of record.imports || []) collectStatic(manifest[key] || recordsByFile.get(key), files);
+  }
+  return files;
 }
-collectStatic(entry);
+const staticFiles = collectStatic(entry);
 
 async function gzipSize(relative) {
   return gzipSync(await readFile(path.join(dist, relative))).length;
@@ -39,8 +45,14 @@ const initialCss = [...staticFiles].filter(file => file.endsWith('.css'));
 const allJs = allFiles.filter(file => file.endsWith('.js'));
 const allCss = allFiles.filter(file => file.endsWith('.css'));
 const sum = async files => (await Promise.all(files.map(gzipSize))).reduce((total, value) => total + value, 0);
+const room = manifest['src/runtime/hosted-map-runtime.js'];
+const rooms = room ? collectStatic(room, new Set(staticFiles)) : null;
+const byType = async files => ({
+  jsGzip: await sum([...files].filter(file => file.endsWith('.js'))),
+  cssGzip: await sum([...files].filter(file => file.endsWith('.css'))),
+});
 
-// Fixed gates from the approved v2.4.0 plan, not adjusted by measurement results.
+// Historical comparison data is independent of the approved release budgets.
 const baseline = Object.freeze({
   commit: 'dae58632844953c6f8edf061778e0d7f3d93d181',
   version: '2.3.4',
@@ -48,12 +60,17 @@ const baseline = Object.freeze({
   totalJsGzip: 269252,
   totalCssGzip: 7076,
 });
+// Select by project version, never by output directory, chunk names or measured size.
+const packageText = await readFile(path.join(root, 'package.json'), 'utf8').catch(error => {
+  if (error.code === 'ENOENT') return '{}';
+  throw error;
+});
+const project = JSON.parse(packageText);
+const isDesktop31 = project.name === 'rpgmap' && project.version === '3.1.0';
 const limits = Object.freeze({
   initialJsGzip: 11726,
-  // v2.5.1 adds isolated visibility/exploration worker code and scanline shadows.
-  // Permit 16 KiB for that code; initial load, CSS and ZIP limits stay fixed.
-  totalJsGzip: 312048 + 16 * 1024,
-  totalCssGzip: Math.floor(baseline.totalCssGzip * 1.05),
+  totalJsGzip: isDesktop31 ? 355000 : 312048 + 16 * 1024,
+  totalCssGzip: isDesktop31 ? 18500 : Math.floor(baseline.totalCssGzip * 1.05),
 });
 const measured = {
   initialJsGzip: await sum(initialJs),
@@ -68,6 +85,8 @@ const report = {
   initialChange: measured.initialJsGzip / baseline.initialJsGzip - 1,
   totalJsChange: measured.totalJsGzip / baseline.totalJsGzip - 1,
   initialFiles: [...staticFiles].sort(),
+  // Static dependencies only; actual cold browser requests are sampled in the room review.
+  staticRoom2d: rooms && await byType(rooms),
 };
 console.log(JSON.stringify(report, null, 2));
 

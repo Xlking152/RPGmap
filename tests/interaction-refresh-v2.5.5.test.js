@@ -102,6 +102,27 @@ test('canonical commits cover local damage/restore notifications, execute and th
     'canonical notifications still force rendering even at the same revision');
 });
 
+test('gate inspector exposes only the current door action and separates destructive actions from it', t => {
+  const value = fixture(t);
+  value.features[0].capabilities.openable = true;
+  value.api.selectFeature('a');
+  assert.equal(value.button('open').textContent, '开门');
+  assert.match(value.button('open').className, /primary/);
+  assert.equal(value.button('close'), null);
+  const technical = find(value.panel, item => Object.hasOwn(item.dataset, 'featureTechnical'));
+  assert.equal(technical.open, false);
+  assert.ok(technical.children.includes(value.button('damage')));
+  assert.equal(value.button('restore').hidden, true);
+  value.state().preferences.worldV2.scenes[0].featureStates.a = { open: true };
+  value.api.emit('feature:state-change', { sceneId: 'scene', featureId: 'a' });
+  assert.equal(value.button('open'), null);
+  assert.equal(value.button('close').textContent, '关门');
+  value.setRole('player');
+  value.api.emit('multiplayer:capabilities');
+  assert.equal(value.button('damage').hidden, true);
+  assert.equal(value.button('close').disabled, true);
+});
+
 test('modern damage and restore buttons do not request unrelated public World snapshots', async t => {
   const value = fixture(t); value.api.selectFeature('a'); value.rejectPublicRead(true);
   assert.equal((await value.click('damage')).ok, true);

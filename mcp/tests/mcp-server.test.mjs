@@ -1,0 +1,424 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMcpRuntime, createMcpHttpHandler, computeAreaPolygon, isPointInPolygon } from '../index.mjs';
+
+function createFixtureWorld() {
+  return {
+    worldId: 'world-test',
+    revision: 3,
+    state: {
+      preferences: {
+        combatSystem: { schemaVersion: 2, combat: null },
+        entitySystem: {
+          statusDefinitions: [
+            { id: 'builtin-burning', name: '灼烧', category: 'debuff', scopes: ['actor', 'token'], maxStacks: 5 },
+          ],
+        },
+        worldV2: {
+          id: 'world-test',
+          name: '北宋战局',
+          activeSceneId: 'scene-1',
+          actors: [
+            { id: 'actor-hero', name: '林风', type: 'pc', system: { health: { current: 40, max: 40 } }, effects: [] },
+            { id: 'actor-goblin', name: '斥候', type: 'monster', system: { health: { current: 20, max: 20 } }, effects: [] },
+          ],
+          scenes: [
+            {
+              id: 'scene-1',
+              name: '北门广场',
+              mapPackage: { id: 'lanzhou', version: '1.1.0' },
+              tokens: [
+                { id: 'tok-hero', actorId: 'actor-hero', actorLink: true, name: '林风', placement: 'map', x: 100, y: 100, elevationMeters: 0, effects: [] },
+                { id: 'tok-e1', actorId: 'actor-goblin', actorLink: false, name: '斥候甲', placement: 'map', x: 100, y: 70, elevationMeters: 0, actorDelta: { system: { health: { current: 20, max: 20 } }, effects: [] }, effects: [] },
+                { id: 'tok-e2', actorId: 'actor-goblin', actorLink: false, name: '斥候乙', placement: 'map', x: 240, y: 240, elevationMeters: 0, actorDelta: { system: { health: { current: 20, max: 20 } }, effects: [] }, effects: [] },
+              ],
+              featureStates: {
+                'door-north': { open: false },
+              },
+              attackAreas: [],
+              sceneEvents: [],
+            },
+            {
+              id: 'scene-2',
+              name: '城内军营',
+              mapPackage: { id: 'lanzhou', version: '1.1.0' },
+              tokens: [],
+              featureStates: {},
+              attackAreas: [],
+              sceneEvents: [],
+            },
+          ],
+        },
+      },
+    },
+  };
+}
+
+function createHarness() {
+  const world = createFixtureWorld();
+  const commits = [];
+  const runtime = createMcpRuntime({
+    getWorld: () => world,
+    getMapForScene: () => ({
+      width: 500,
+      height: 500,
+      metersPerUnit: 0.5,
+      features: [
+        { id: 'door-north', name: '北城门', kind: 'door', center: [100, 40] },
+      ],
+    }),
+    async commitOperations({ operations, operationId, sourceLabel }) {
+      commits.push({ operations, operationId, sourceLabel });
+      const worldV2 = world.state.preferences.worldV2;
+      const getScene = sceneId => worldV2.scenes.find(s => s.id === (sceneId || worldV2.activeSceneId)) || worldV2.scenes[0];
+      for (const op of operations) {
+        if (op.type === 'token.move' || op.type === 'token.reposition') {
+          const scene = getScene(op.payload.sceneId);
+          const tok = scene.tokens.find(t => t.id === op.payload.tokenId);
+          tok.x = op.payload.x;
+          tok.y = op.payload.y;
+        } else if (op.type === 'scene.content.replace') {
+          const scene = getScene(op.payload.sceneId);
+          scene.attackAreas = structuredClone(op.payload.attackAreas);
+        } else if (op.type === 'status.definition.upsert') {
+          world.state.preferences.entitySystem.statusDefinitions.push(op.payload.definition);
+        } else if (op.type === 'status.apply') {
+          const defId = op.payload.statusId;
+          if (op.payload.scope === 'actor') {
+            const actor = worldV2.actors.find(a => a.id === op.payload.targetId);
+            actor.effects.push({ id: `eff-${defId}`, definitionId: defId, stacks: op.payload.stacks, note: op.payload.note || '' });
+          } else {
+            const scene = getScene(null);
+            const tok = scene.tokens.find(t => t.id === op.payload.targetId);
+            const list = op.payload.scope === 'syntheticActor' ? tok.actorDelta.effects : tok.effects;
+            list.push({ id: `eff-${defId}`, definitionId: defId, stacks: op.payload.stacks, note: op.payload.note || '' });
+          }
+        } else if (op.type === 'actor.upsert') {
+          const idx = worldV2.actors.findIndex(a => a.id === op.payload.actor.id);
+          if (idx >= 0) worldV2.actors[idx] = structuredClone(op.payload.actor);
+          else worldV2.actors.push(structuredClone(op.payload.actor));
+        } else if (op.type === 'token.create') {
+          const scene = getScene(op.payload.sceneId);
+          scene.tokens.push(structuredClone(op.payload.token));
+        } else if (op.type === 'token.delete') {
+          const scene = getScene(op.payload.sceneId);
+          scene.tokens = scene.tokens.filter(t => t.id !== op.payload.tokenId);
+        } else if (op.type === 'scene.door.use') {
+          const scene = getScene(op.payload.sceneId);
+          scene.featureStates[op.payload.featureId] = { open: op.payload.action === 'open' };
+        } else if (op.type === 'scene.activate') {
+          worldV2.activeSceneId = op.payload.sceneId;
+        } else if (op.type === 'combat.replace') {
+          world.state.preferences.combatSystem = structuredClone(op.payload.combatSystem);
+        } else if (op.type === 'combat.advance') {
+          const combat = world.state.preferences.combatSystem.combat;
+          combat.turnIndex += 1;
+          if (combat.turnIndex >= combat.combatants.length) {
+            combat.turnIndex = 0;
+            combat.round += 1;
+          }
+        }
+      }
+      world.revision += 1;
+      return { revision: world.revision, results: operations.map(op => ({ action: op.type })) };
+    },
+  });
+  return { world, commits, runtime };
+}
+
+test('MCP initialize and tools/list expose all 17 native map control tools', async () => {
+  const { runtime } = createHarness();
+  const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
+  assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
+  assert.equal(init.result.protocolVersion, '2025-03-26');
+  const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  const names = listed.result.tools.map(tool => tool.name);
+  for (const required of [
+    'get_map_state', 'move_token', 'query_area_targets', 'cast_area_attack', 'clear_area_attacks',
+    'add_buff', 'update_buff', 'remove_buff', 'apply_hp_change',
+    'start_combat', 'next_turn', 'end_combat', 'spawn_token', 'remove_token', 'use_door', 'switch_scene',
+    'execute_operations',
+  ]) {
+    assert.ok(names.includes(required), `missing tool ${required}`);
+  }
+});
+
+test('get_map_state returns tokens, actors, combat, doors, health and status catalog', async () => {
+  const { runtime } = createHarness();
+  const reply = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_map_state', arguments: {} } });
+  const data = JSON.parse(reply.result.content[0].text);
+  assert.equal(data.worldName, '北宋战局');
+  assert.equal(data.scene.metersPerUnit, 0.5);
+  assert.equal(data.tokens.length, 3);
+  assert.equal(data.actors.length, 2);
+  assert.equal(data.combat.active, false);
+  assert.equal(data.doors.length, 1);
+  assert.equal(data.doors[0].featureId, 'door-north');
+  assert.equal(data.doors[0].open, false);
+  assert.equal(data.tokens[0].health.current, 40);
+  assert.equal(data.statusDefinitions[0].id, 'builtin-burning');
+});
+
+test('move_token commits authoritative movement and supports teleport reposition', async () => {
+  const { runtime, commits, world } = createHarness();
+  const reply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 4, method: 'tools/call',
+    params: { name: 'move_token', arguments: { tokenId: 'tok-hero', x: 140, y: 100, movementMode: 'teleport', narration: '林风闪现突进' } },
+  });
+  const data = JSON.parse(reply.result.content[0].text);
+  assert.equal(data.status, 'committed');
+  assert.equal(data.reposition, true);
+  assert.equal(data.distanceMeters, 20);
+  assert.equal(world.state.preferences.worldV2.scenes[0].tokens[0].x, 140);
+  assert.equal(commits[0].operations[0].type, 'token.reposition');
+  assert.equal(commits[0].operations[1].type, 'chat.append');
+});
+
+test('query_area_targets accurately detects tokens in circle, sector, and rect shapes', async () => {
+  const { runtime } = createHarness();
+  const reply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 5, method: 'tools/call',
+    params: { name: 'query_area_targets', arguments: { shape: 'sector', anchorTokenId: 'tok-hero', headingDeg: 0, rangeMeters: 20, angleDeg: 60, excludeTokenIds: ['tok-hero'] } },
+  });
+  const data = JSON.parse(reply.result.content[0].text);
+  assert.equal(data.hitCount, 1);
+  assert.equal(data.hitTargets[0].tokenId, 'tok-e1');
+
+  const rectPoly = computeAreaPolygon({ shape: 'rect', origin: { x: 0, y: 0 }, headingDeg: 90, length: 100, width: 20 });
+  assert.equal(isPointInPolygon({ x: 50, y: 0 }, rectPoly), true);
+  assert.equal(isPointInPolygon({ x: 50, y: 25 }, rectPoly), false);
+});
+
+test('cast_area_attack atomically creates attack area, deals damage, applies status, and logs narration', async () => {
+  const { runtime, commits, world } = createHarness();
+  const reply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 6, method: 'tools/call',
+    params: {
+      name: 'cast_area_attack',
+      arguments: {
+        name: '火球术',
+        shape: 'circle',
+        origin: { x: 100, y: 70 },
+        radiusMeters: 10,
+        excludeTokenIds: ['tok-hero'],
+        damageAmount: 12,
+        damageType: 'fire',
+        applyStatus: { name: '烈焰灼烧', category: 'debuff', remainingRounds: 2, stacks: 1 },
+        narration: '火球轰击北门！',
+      },
+    },
+  });
+  const data = JSON.parse(reply.result.content[0].text);
+  assert.equal(data.status, 'committed');
+  assert.deepEqual(data.affectedTokenIds, ['tok-e1']);
+  assert.equal(world.state.preferences.worldV2.scenes[0].attackAreas.length, 1);
+  const opTypes = commits[0].operations.map(op => op.type);
+  assert.deepEqual(opTypes, ['scene.content.replace', 'actor.runtime.perform', 'status.definition.upsert', 'status.apply', 'chat.append']);
+});
+
+test('add_buff auto-creates custom definitions and update_buff/remove_buff target correct scope', async () => {
+  const { runtime, commits } = createHarness();
+  const addReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 7, method: 'tools/call',
+    params: { name: 'add_buff', arguments: { tokenId: 'tok-hero', name: '疾风步', category: 'buff', stacks: 2, remainingRounds: 3 } },
+  });
+  const added = JSON.parse(addReply.result.content[0].text);
+  assert.equal(added.scope, 'actor');
+  assert.equal(added.targetId, 'actor-hero');
+  assert.equal(commits[0].operations[0].type, 'status.definition.upsert');
+  assert.equal(commits[0].operations[1].type, 'status.apply');
+
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 8, method: 'tools/call',
+    params: { name: 'update_buff', arguments: { tokenId: 'tok-hero', statusId: added.statusId, stacks: 1, remainingRounds: 2 } },
+  });
+  assert.equal(commits[1].operations[0].type, 'status.setStacks');
+
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 9, method: 'tools/call',
+    params: { name: 'remove_buff', arguments: { tokenId: 'tok-hero', statusId: added.statusId } },
+  });
+  assert.equal(commits[2].operations[0].type, 'status.remove');
+});
+
+test('start_combat, next_turn, and end_combat manage initiative order and round progression', async () => {
+  const { runtime, world } = createHarness();
+  const startReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 20, method: 'tools/call',
+    params: {
+      name: 'start_combat',
+      arguments: {
+        combatants: [
+          { tokenId: 'tok-e1', initiative: 8 },
+          { tokenId: 'tok-hero', initiative: 18 },
+        ],
+        narration: '北门遭遇战开始！',
+      },
+    },
+  });
+  const started = JSON.parse(startReply.result.content[0].text);
+  assert.equal(started.status, 'committed');
+  assert.equal(started.combat.round, 1);
+  assert.equal(started.combat.currentCombatant.tokenId, 'tok-hero');
+
+  const next1 = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 21, method: 'tools/call',
+    params: { name: 'next_turn', arguments: {} },
+  })).result.content[0].text);
+  assert.equal(next1.combat.round, 1);
+  assert.equal(next1.combat.currentCombatant.tokenId, 'tok-e1');
+
+  const next2 = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 22, method: 'tools/call',
+    params: { name: 'next_turn', arguments: {} },
+  })).result.content[0].text);
+  assert.equal(next2.combat.round, 2);
+  assert.equal(next2.combat.currentCombatant.tokenId, 'tok-hero');
+
+  const ended = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 23, method: 'tools/call',
+    params: { name: 'end_combat', arguments: { narration: '战斗结束' } },
+  })).result.content[0].text);
+  assert.equal(ended.active, false);
+  assert.equal(world.state.preferences.combatSystem.combat, null);
+});
+
+test('spawn_token creates summon actor + token and remove_token deletes it', async () => {
+  const { runtime, commits, world } = createHarness();
+  const spawnReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 30, method: 'tools/call',
+    params: {
+      name: 'spawn_token',
+      arguments: { name: '火元素', actorType: 'summon', x: 120, y: 110, maxHp: 35, narration: '林风召唤出火元素！' },
+    },
+  });
+  const spawned = JSON.parse(spawnReply.result.content[0].text);
+  assert.equal(spawned.status, 'committed');
+  assert.equal(spawned.createdActor, true);
+  assert.equal(spawned.actorType, 'summon');
+  assert.deepEqual(commits[0].operations.map(op => op.type), ['actor.upsert', 'token.create', 'chat.append']);
+  assert.equal(commits[0].operations[1].payload.token.actorLink, false);
+  assert.equal(world.state.preferences.worldV2.scenes[0].tokens.length, 4);
+
+  const removeReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 31, method: 'tools/call',
+    params: { name: 'remove_token', arguments: { tokenId: spawned.tokenId } },
+  });
+  const removed = JSON.parse(removeReply.result.content[0].text);
+  assert.equal(removed.status, 'committed');
+  assert.equal(world.state.preferences.worldV2.scenes[0].tokens.length, 3);
+});
+
+test('use_door and switch_scene commit authoritative door and scene operations', async () => {
+  const { runtime, commits, world } = createHarness();
+  const doorReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 40, method: 'tools/call',
+    params: { name: 'use_door', arguments: { featureId: 'door-north', action: 'open', tokenId: 'tok-hero', narration: '推开北城门' } },
+  });
+  const doorData = JSON.parse(doorReply.result.content[0].text);
+  assert.equal(doorData.open, true);
+  assert.equal(world.state.preferences.worldV2.scenes[0].featureStates['door-north'].open, true);
+  assert.equal(commits[0].operations[0].type, 'scene.door.use');
+
+  const switchReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 41, method: 'tools/call',
+    params: { name: 'switch_scene', arguments: { sceneId: 'scene-2', narration: '转入城内军营' } },
+  });
+  const switchData = JSON.parse(switchReply.result.content[0].text);
+  assert.equal(switchData.sceneId, 'scene-2');
+  assert.equal(world.state.preferences.worldV2.activeSceneId, 'scene-2');
+  assert.equal(commits[1].operations[0].type, 'scene.activate');
+});
+
+test('execute_operations commits multi-tool combos atomically including spawn + start_combat + door', async () => {
+  const { runtime, commits } = createHarness();
+  const badReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 10, method: 'tools/call',
+    params: {
+      name: 'execute_operations',
+      arguments: {
+        name: '无效连招',
+        calls: [
+          { tool: 'move_token', arguments: { tokenId: 'tok-hero', x: 110, y: 100 } },
+          { tool: 'move_token', arguments: { tokenId: 'non-existent', x: 120, y: 100 } },
+        ],
+      },
+    },
+  });
+  assert.equal(badReply.result.isError, true);
+  assert.equal(commits.length, 0, 'failed batch must not commit partial operations');
+
+  const okReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 11, method: 'tools/call',
+    params: {
+      name: 'execute_operations',
+      arguments: {
+        name: '破门召唤开战',
+        narration: '林风推开城门、召唤狼灵并进入战斗！',
+        calls: [
+          { tool: 'use_door', arguments: { featureId: 'door-north', action: 'open' } },
+          { tool: 'spawn_token', arguments: { tokenId: 'tok-wolf', name: '狼灵', actorType: 'summon', x: 105, y: 95, maxHp: 18 } },
+          { tool: 'start_combat', arguments: { combatants: [{ tokenId: 'tok-hero', initiative: 16 }, { tokenId: 'tok-wolf', initiative: 14 }, { tokenId: 'tok-e1', initiative: 10 }] } },
+        ],
+      },
+    },
+  });
+  const okData = JSON.parse(okReply.result.content[0].text);
+  assert.equal(okData.status, 'committed');
+  assert.equal(okData.steps.length, 3);
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0].operations.at(-1).type, 'chat.append');
+});
+
+test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled flag', async () => {
+  const { world } = createHarness();
+  const responses = [];
+  const makeRes = () => ({
+    status: null,
+    headers: null,
+    body: null,
+    writeHead(status, headers) { this.status = status; this.headers = headers || {}; },
+    end(chunk) { this.body = chunk ?? null; },
+  });
+  const sendJson = (res, status, data) => {
+    res.status = status;
+    res.body = data;
+    responses.push({ status, data });
+  };
+
+  const handler = createMcpHttpHandler({
+    enabled: true,
+    mcpSecret: 'top-secret',
+    allowLoopback: false,
+    getWorld: () => world,
+    getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
+    commitOperations: async () => ({ revision: world.revision + 1, results: [] }),
+    readBody: async req => Buffer.from(req.rawBody || ''),
+    sendJson,
+  });
+
+  // Unauthorized request returns 403
+  const res403 = makeRes();
+  await handler.handleRequest({ method: 'GET', headers: {}, socket: { remoteAddress: '10.0.0.5' } }, res403, new URL('http://localhost/mcp'));
+  assert.equal(res403.status, 403);
+
+  // Authorized GET returns server info & tool names
+  const resGet = makeRes();
+  await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
+  assert.equal(resGet.status, 200);
+  assert.equal(resGet.body.name, 'rpgmap-mcp');
+  assert.equal(resGet.body.tools.length, 17);
+
+  // Disabled handler returns 404
+  const disabledHandler = createMcpHttpHandler({
+    enabled: false,
+    getWorld: () => world,
+    getMapForScene: () => ({}),
+    commitOperations: async () => ({ revision: 1, results: [] }),
+    readBody: async () => Buffer.from(''),
+    sendJson,
+  });
+  const res404 = makeRes();
+  await disabledHandler.handleRequest({ method: 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' } }, res404, new URL('http://localhost/mcp'));
+  assert.equal(res404.status, 404);
+});
