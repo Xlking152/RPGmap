@@ -7,8 +7,8 @@ import {
   isPointInPolygon,
   rollDiceExpression,
   READONLY_TOOLS,
-  forwardStdioLine,
 } from '../index.mjs';
+import { forwardStdioLine } from '../src/stdio.mjs';
 
 function createFixtureWorld() {
   return {

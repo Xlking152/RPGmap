@@ -311,6 +311,22 @@ test('NSIS uninstaller cleans packaged mcp directories without touching user dat
   assert.match(nsh, /RMDir "\$INSTDIR\\resources\\mcp"/);
 });
 
+test('mcp library entry never re-exports the CLI stdio bridge into bundled server.mjs', async () => {
+  const indexSource = await readFile(path.join(root, 'mcp', 'index.mjs'), 'utf8');
+  assert.doesNotMatch(indexSource, /stdio\.mjs|startStdioBridge/);
+  const directory = await mkdtemp(path.join(tmpdir(), 'rpgmap-desktop-no-stdio-'));
+  try {
+    const serverBytes = Buffer.from('function startStdioBridge() {} startStdioBridge();');
+    await mkdir(path.join(directory, 'resources', 'server'), { recursive: true });
+    await writeFile(path.join(directory, 'resources', 'server', 'server.mjs'), serverBytes);
+    await writeFile(path.join(directory, 'INSTALL-MANIFEST.json'), JSON.stringify({
+      format: 1, appId: 'org.rpgmap.desktop', version: '3.2.0', source: { commit: 'a'.repeat(40) },
+      files: { 'resources/server/server.mjs': { bytes: serverBytes.length, sha256: createHash('sha256').update(serverBytes).digest('hex') } },
+    }));
+    await assert.rejects(verifyDesktopStage(directory), /Stdio CLI/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
 test('setup distinguishes built-in rules and handles reference-protected external rule removal', async () => {
   class Element {
     constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.style = {}; this.attributes = {}; this.listeners = new Map(); }

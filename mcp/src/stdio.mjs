@@ -149,7 +149,12 @@ export function startStdioBridge({
   return { rl, getQueue: () => queue };
 }
 
-const isEntry = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const currentFile = fileURLToPath(import.meta.url);
+const isEntry = Boolean(
+  process.argv[1]
+  && path.basename(currentFile) === 'stdio.mjs'
+  && path.resolve(process.argv[1]) === currentFile,
+);
 if (isEntry) {
   startStdioBridge();
 }

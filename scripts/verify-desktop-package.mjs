@@ -33,6 +33,7 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
     if (/\.(?:js|mjs|cjs|css|html)$/.test(relative)) {
       const source = bytes.toString('utf8');
       if (/sourceMappingURL=|reference[\\/]maps[\\/]lanzhou|lanzhouRuntimeJson|lanzhouRuntimeSvg/.test(source)) fail(`程序文件携带源码映射或内置兰州资源：${relative}`);
+      if (relative === 'resources/server/server.mjs' && /\bstartStdioBridge\b/.test(source)) fail('服务端打包文件不应内联 MCP Stdio CLI 入口');
     }
   }
   const requiredFiles = [

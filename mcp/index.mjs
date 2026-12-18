@@ -12,9 +12,3 @@ export {
   isMcpAuthorized,
   createMcpHttpHandler,
 } from './src/http-handler.mjs';
-
-export {
-  parseStdioArgs,
-  forwardStdioLine,
-  startStdioBridge,
-} from './src/stdio.mjs';
