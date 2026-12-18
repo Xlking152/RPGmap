@@ -203,8 +203,30 @@ test('desktop main frame validates IPC sender and keeps browser privileges disab
 });
 
 test('desktop package allowlist excludes campaign data, raw maps and source maps', () => {
-  for (const permitted of ['application/desktop/main.cjs', 'resources/server/server.mjs', 'resources/app/assets/index-A123.js', 'resources/app/index.html']) assert.doesNotThrow(() => assertDesktopPayloadPath(permitted));
-  for (const forbidden of ['resources/app/assets/runtime.svg', 'resources/app/assets/lanzhou-123.json', 'resources/app/assets/file.js.map', 'resources/server/map/world.json', 'resources/maps/lanzhou.rpgmap', 'application/node_modules/library/a.js', '../escape.mjs']) assert.throws(() => assertDesktopPayloadPath(forbidden));
+  for (const permitted of [
+    'application/desktop/main.cjs',
+    'resources/server/server.mjs',
+    'resources/app/assets/index-A123.js',
+    'resources/app/index.html',
+    'resources/mcp/package.json',
+    'resources/mcp/index.mjs',
+    'resources/mcp/README.md',
+    'resources/mcp/src/runtime.mjs',
+    'resources/mcp/src/http-handler.mjs',
+    'resources/mcp/src/stdio.mjs',
+  ]) assert.doesNotThrow(() => assertDesktopPayloadPath(permitted), permitted);
+  for (const forbidden of [
+    'resources/app/assets/runtime.svg',
+    'resources/app/assets/lanzhou-123.json',
+    'resources/app/assets/file.js.map',
+    'resources/server/map/world.json',
+    'resources/maps/lanzhou.rpgmap',
+    'application/node_modules/library/a.js',
+    'resources/mcp/tests/mcp-server.test.mjs',
+    'resources/app/src/main.js',
+    'application/src/secret.js',
+    '../escape.mjs',
+  ]) assert.throws(() => assertDesktopPayloadPath(forbidden), forbidden);
 });
 
 test('desktop stage checksum catches modified program payloads', async () => {
@@ -281,6 +303,12 @@ test('installer retains user data and uses a stable per-user identity', () => {
   assert.equal(configuration.win.signExecutable, false, 'unsigned development releases retain PE resource editing');
   assert.notEqual(configuration.win.signAndEditExecutable, false, 'disabling resource editing would retain Electron product metadata');
   assert.notEqual(configuration.forceCodeSigning, true, 'building the launcher must not require a signing certificate');
+});
+
+test('NSIS uninstaller cleans packaged mcp directories without touching user data', async () => {
+  const nsh = await readFile(path.join(root, 'desktop', 'installer.nsh'), 'utf8');
+  assert.match(nsh, /RMDir "\$INSTDIR\\resources\\mcp\\src"/);
+  assert.match(nsh, /RMDir "\$INSTDIR\\resources\\mcp"/);
 });
 
 test('setup distinguishes built-in rules and handles reference-protected external rule removal', async () => {

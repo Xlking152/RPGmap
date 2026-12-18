@@ -245,7 +245,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
         button(state[1] === 'active' ? '进入游戏' : '启动世界', () => launch(worldId(world)), { primary: true, symbol: () => Play, disabled: state[1] === 'warning' }),
         button('建立恢复点', () => request('worlds/backup', { method: 'POST', body: { worldId: worldId(world) } }), { symbol: () => History }),
         ...(backups.length ? [button('查看恢复点', () => { backupWorldId = worldId(world); render(); switchView('backups'); }, { local: true, symbol: () => History })] : []),
-        button('删除世界', () => deleteWorld(world), { danger: true, symbol: () => Trash2, message: result => result?.restartRequired ? '世界已删除，服务正在重启。' : '世界已删除。' }),
+        button('删除世界', () => deleteWorld(world), { danger: true, symbol: () => Trash2, message: result => result?.restartRequired ? (desktop ? '世界已删除，服务正在重启。' : '世界已删除，服务已停止，请重新启动服务器。') : '世界已删除。' }),
         ...(world.missingDependencies?.length ? [element('p', { className: 'setup-warning', text: `缺少内容：${world.missingDependencies.map(referenceLabel).join('、')}` })] : []),
         element('details', { className: 'setup-technical' }, [element('summary', { text: '技术信息' }), facts([['世界编号', worldId(world)], ['规则引用', referenceLabel(world.ruleset)]])]),
       );
@@ -260,7 +260,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
       ]);
       const rowActions = element('div', { className: 'setup-world-row-actions' }, [
         button(state[1] === 'active' ? '进入游戏' : '启动', () => launch(worldId(world)), { primary: state[1] === 'active', disabled: state[1] === 'warning', symbol: () => Play }),
-        button('', () => deleteWorld(world), { danger: true, symbol: () => Trash2, title: `删除世界 ${displayName(world)}`, message: result => result?.restartRequired ? '世界已删除，服务正在重启。' : '世界已删除。' }),
+        button('', () => deleteWorld(world), { danger: true, symbol: () => Trash2, title: `删除世界 ${displayName(world)}`, message: result => result?.restartRequired ? (desktop ? '世界已删除，服务正在重启。' : '世界已删除，服务已停止，请重新启动服务器。') : '世界已删除。' }),
       ]);
       const node = element('article', { className: 'setup-world-row' }, [selectButton, stateBadge(...state), rowActions]);
       rows.push({ world, node, id: worldId(world), select: selectButton, text: `${displayName(world)} ${ruleLabel ? displayName(ruleLabel) : ''} ${referenceLabel(world.ruleset)}`.toLocaleLowerCase() }); list.append(node);
@@ -417,12 +417,17 @@ export async function startDesktopSetup({ container = document.getElementById('a
       }, result => result?.restartRequired ? '端口已保存。请重新启动服务器，并使用新的加入地址。' : '端口已保存。');
     } }, [field('服务端口', portInput), element('button', { type: 'submit', className: 'setup-button', text: '保存端口并重启' })]);
     group('网络与连接', [network, portForm]);
-    const mcpSection = element('div', { className: 'setup-connection' }, [
-      element('h3', { text: '原生 MCP 端点（Streamable HTTP）' }),
-      element('div', { className: 'setup-copy-row' }, [element('code', { text: mcpUrl }), button('', () => copy(mcpUrl), { symbol: () => Copy, title: '复制 MCP 地址', message: '已复制 MCP 地址。' })]),
-      element('h3', { text: '本地 Stdio 启动命令' }),
-      element('div', { className: 'setup-copy-row' }, [element('code', { text: mcpStdioCmd }), button('', () => copy(mcpStdioCmd), { symbol: () => Copy, title: '复制 MCP Stdio 命令', message: '已复制 MCP Stdio 命令。' })]),
-    ]);
+    const mcpEnabled = connection.mcpEnabled !== false;
+    const mcpReadOnly = connection.mcpReadOnly === true;
+    const mcpSection = mcpEnabled
+      ? element('div', { className: 'setup-connection' }, [
+        ...(mcpReadOnly ? [element('p', { className: 'setup-warning', text: '当前为只读模式（RPGMAP_MCP_READONLY=1），仅开放查询与纯掷骰工具。' })] : []),
+        element('h3', { text: '原生 MCP 端点（Streamable HTTP）' }),
+        element('div', { className: 'setup-copy-row' }, [element('code', { text: mcpUrl }), button('', () => copy(mcpUrl), { symbol: () => Copy, title: '复制 MCP 地址', message: '已复制 MCP 地址。' })]),
+        element('h3', { text: '本地 Stdio 启动命令' }),
+        element('div', { className: 'setup-copy-row' }, [element('code', { text: mcpStdioCmd }), button('', () => copy(mcpStdioCmd), { symbol: () => Copy, title: '复制 MCP Stdio 命令', message: '已复制 MCP Stdio 命令。' })]),
+      ])
+      : element('p', { className: 'setup-warning', text: '原生 MCP 服务已禁用（RPGMAP_MCP_ENABLED=0）。' });
     group('AI MCP 接入', [mcpSection]);
     const dataPath = catalog.dataDirectory || connection.dataDirectory;
     group('用户数据', [...(dataPath ? [facts([['数据目录', dataPath]])] : []), element('div', { className: 'setup-actions' }, [

@@ -92,6 +92,8 @@
     Delete "$INSTDIR\${UNINSTALL_FILENAME}"
     RMDir "$INSTDIR\resources\app\assets"
     RMDir "$INSTDIR\resources\app"
+    RMDir "$INSTDIR\resources\mcp\src"
+    RMDir "$INSTDIR\resources\mcp"
     RMDir "$INSTDIR\resources\server"
     RMDir "$INSTDIR\resources"
     RMDir "$INSTDIR\locales"

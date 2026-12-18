@@ -12,8 +12,10 @@ const fail = message => { throw new Error(`桌面包校验失败：${message}`);
 
 export function assertDesktopPayloadPath(relative) {
   const normalized = relative.replaceAll('\\', '/');
-  if (!/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json))$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
-  if (/\.(?:map|rpgmap|rpgrules)$|(?:^|\/)(?:reference|maps|素材库|tests|node_modules|src)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized)) fail(`程序包混入地图或制作数据：${relative}`);
+  const isPackagedMcpSource = /^resources\/mcp\/src\/[^/]+\.mjs$/.test(normalized);
+  if (!/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs))$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
+  if (/\.(?:map|rpgmap|rpgrules)$|(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized)
+    || (!isPackagedMcpSource && /(?:^|\/)src(?:\/|$)/i.test(normalized))) fail(`程序包混入地图或制作数据：${relative}`);
 }
 
 export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact', 'desktop-stage')) {
@@ -33,7 +35,25 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
       if (/sourceMappingURL=|reference[\\/]maps[\\/]lanzhou|lanzhouRuntimeJson|lanzhouRuntimeSvg/.test(source)) fail(`程序文件携带源码映射或内置兰州资源：${relative}`);
     }
   }
-  for (const required of ['application/desktop/main.cjs', 'application/desktop/preload.cjs', 'resources/app/index.html', 'resources/server/server.mjs', 'resources/server/exploration-worker.mjs', 'resources/server/VERSION.json']) {
+  const requiredFiles = [
+    'application/desktop/main.cjs',
+    'application/desktop/preload.cjs',
+    'resources/app/index.html',
+    'resources/server/server.mjs',
+    'resources/server/exploration-worker.mjs',
+    'resources/server/VERSION.json',
+  ];
+  const versionMatch = /^(\d+)\.(\d+)\./.exec(String(manifest.version || ''));
+  if (versionMatch && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 2))) {
+    requiredFiles.push(
+      'resources/mcp/package.json',
+      'resources/mcp/index.mjs',
+      'resources/mcp/src/runtime.mjs',
+      'resources/mcp/src/http-handler.mjs',
+      'resources/mcp/src/stdio.mjs',
+    );
+  }
+  for (const required of requiredFiles) {
     if (!manifest.files[required]) fail(`缺少 ${required}`);
   }
   const version = JSON.parse(await readFile(path.join(stage, 'resources', 'server', 'VERSION.json'), 'utf8'));
@@ -55,7 +75,7 @@ export async function verifyDesktopInstallation(installationRoot, stageRoot = pa
   const manifest = JSON.parse(await readFile(path.join(stageRoot, 'INSTALL-MANIFEST.json'), 'utf8'));
   const resources = path.join(installation, 'resources');
   const entries = (await readdir(resources)).sort();
-  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar', 'server'];
+  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar', 'mcp', 'server'];
   if (JSON.stringify(entries) !== JSON.stringify(expected)) fail(`resources 中有意外载荷：${entries.join(', ')}`);
   const installedManifest = JSON.parse(await readFile(path.join(resources, 'INSTALL-MANIFEST.json'), 'utf8'));
   if (JSON.stringify(installedManifest) !== JSON.stringify(manifest)) fail('安装清单不匹配。');

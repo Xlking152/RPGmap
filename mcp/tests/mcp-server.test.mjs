@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMcpRuntime, createMcpHttpHandler, computeAreaPolygon, isPointInPolygon } from '../index.mjs';
+import {
+  createMcpRuntime,
+  createMcpHttpHandler,
+  computeAreaPolygon,
+  isPointInPolygon,
+  rollDiceExpression,
+  READONLY_TOOLS,
+  forwardStdioLine,
+} from '../index.mjs';
 
 function createFixtureWorld() {
   return {
@@ -90,6 +98,10 @@ function createHarness() {
           } else {
             const scene = getScene(null);
             const tok = scene.tokens.find(t => t.id === op.payload.targetId);
+            if (op.payload.scope === 'syntheticActor') {
+              tok.actorDelta ||= { effects: [] };
+              tok.actorDelta.effects ||= [];
+            }
             const list = op.payload.scope === 'syntheticActor' ? tok.actorDelta.effects : tok.effects;
             list.push({ id: `eff-${defId}`, definitionId: defId, stacks: op.payload.stacks, note: op.payload.note || '' });
           }
@@ -126,15 +138,17 @@ function createHarness() {
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 17 native map control tools', async () => {
+test('MCP initialize and tools/list expose all 19 native map control tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
   assert.equal(init.result.protocolVersion, '2025-03-26');
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
+  assert.equal(names.length, 19);
   for (const required of [
-    'get_map_state', 'move_token', 'query_area_targets', 'cast_area_attack', 'clear_area_attacks',
+    'get_map_state', 'query_area_targets', 'preview_move_path', 'roll_dice',
+    'move_token', 'cast_area_attack', 'clear_area_attacks',
     'add_buff', 'update_buff', 'remove_buff', 'apply_hp_change',
     'start_combat', 'next_turn', 'end_combat', 'spawn_token', 'remove_token', 'use_door', 'switch_scene',
     'execute_operations',
@@ -214,6 +228,59 @@ test('cast_area_attack atomically creates attack area, deals damage, applies sta
   assert.equal(world.state.preferences.worldV2.scenes[0].attackAreas.length, 1);
   const opTypes = commits[0].operations.map(op => op.type);
   assert.deepEqual(opTypes, ['scene.content.replace', 'actor.runtime.perform', 'status.definition.upsert', 'status.apply', 'chat.append']);
+  assert.equal(commits[0].operations[1].payload.operation.type, 'health.damage');
+  assert.equal(commits[0].operations[1].payload.operation.damageType, 'L');
+});
+
+test('cast_area_attack with Chinese custom status hitting multiple targets reuses one deterministic statusId', async () => {
+  const { runtime, commits } = createHarness();
+  const reply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 60, method: 'tools/call',
+    params: {
+      name: 'cast_area_attack',
+      arguments: {
+        name: '范围灼烧',
+        shape: 'circle',
+        origin: { x: 100, y: 100 },
+        radiusMeters: 200,
+        damageAmount: 5,
+        damageType: 'A',
+        applyStatus: { name: '炼狱业火', category: 'debuff', stacks: 1 },
+      },
+    },
+  });
+  const data = JSON.parse(reply.result.content[0].text);
+  assert.equal(data.status, 'committed');
+  assert.equal(data.appliedStatuses.length, 3);
+  const upserts = commits[0].operations.filter(op => op.type === 'status.definition.upsert');
+  const applies = commits[0].operations.filter(op => op.type === 'status.apply');
+  assert.equal(upserts.length, 1);
+  assert.equal(applies.length, 3);
+  for (const applyOp of applies) {
+    assert.equal(applyOp.payload.statusId, upserts[0].payload.definition.id);
+  }
+});
+
+test('add_buff normalizes changes.target and caps maxStacks to 1 for non-additive changes', async () => {
+  const { runtime, commits } = createHarness();
+  const reply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 61, method: 'tools/call',
+    params: {
+      name: 'add_buff',
+      arguments: {
+        tokenId: 'tok-hero',
+        name: '钢躯固定',
+        stacks: 3,
+        changes: [{ attribute: 'system.health.max', mode: 'set', value: 60 }],
+      },
+    },
+  });
+  const data = JSON.parse(reply.result.content[0].text);
+  assert.equal(data.status, 'committed');
+  assert.equal(data.stacks, 1);
+  const def = commits[0].operations[0].payload.definition;
+  assert.equal(def.maxStacks, 1);
+  assert.deepEqual(def.changes, [{ target: 'system.health.max', mode: 'set', value: 60 }]);
 });
 
 test('add_buff auto-creates custom definitions and update_buff/remove_buff target correct scope', async () => {
@@ -368,6 +435,108 @@ test('execute_operations commits multi-tool combos atomically including spawn + 
   assert.equal(okData.steps.length, 3);
   assert.equal(commits.length, 1);
   assert.equal(commits[0].operations.at(-1).type, 'chat.append');
+
+  // Draft state propagation: spawn -> add_buff -> apply_hp_change -> move -> cast_area_attack -> switch_scene
+  const chainReply = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 12, method: 'tools/call',
+    params: {
+      name: 'execute_operations',
+      arguments: {
+        name: '草稿态连招',
+        calls: [
+          { tool: 'spawn_token', arguments: { tokenId: 'tok-draft', name: '影分身', actorType: 'summon', x: 130, y: 130, maxHp: 25 } },
+          { tool: 'add_buff', arguments: { tokenId: 'tok-draft', name: '影护', category: 'buff' } },
+          { tool: 'apply_hp_change', arguments: { tokenIds: ['tok-draft'], mode: 'damage', amount: 6, damageType: 'B' } },
+          { tool: 'move_token', arguments: { tokenId: 'tok-draft', x: 150, y: 150, reposition: true } },
+          { tool: 'cast_area_attack', arguments: { shape: 'circle', anchorTokenId: 'tok-draft', radiusMeters: 10, name: '暗影爆破' } },
+          { tool: 'switch_scene', arguments: { sceneId: 'scene-2' } },
+        ],
+      },
+    },
+  });
+  const chainData = JSON.parse(chainReply.result.content[0].text);
+  assert.equal(chainData.status, 'committed');
+  assert.equal(chainData.steps.length, 6);
+  assert.deepEqual(chainData.steps[4].origin, { x: 150, y: 150 });
+  assert.equal(chainData.steps[2].operationType, 'health.damage');
+  assert.equal(chainData.steps[2].damageType, 'B');
+});
+
+test('preview_move_path, roll_dice, and readOnly mode work as expected', async () => {
+  const { world, commits } = createHarness();
+  const runtime = createMcpRuntime({
+    getWorld: () => world,
+    getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
+    commitOperations: async ({ operations }) => {
+      commits.push(operations);
+      return { revision: world.revision + 1, results: [] };
+    },
+    validateTokenMovePath: ({ waypoints }) => {
+      const dest = waypoints.at(-1);
+      if (dest.x > 300) return { valid: false, code: 'path_blocked', reason: '前面有墙' };
+      return { valid: true, movementMode: 'walk', costMeters: 25 };
+    },
+  });
+
+  const okMove = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 70, method: 'tools/call',
+    params: { name: 'preview_move_path', arguments: { tokenId: 'tok-hero', x: 150, y: 100 } },
+  })).result.content[0].text);
+  assert.equal(okMove.reachable, true);
+  assert.equal(okMove.costMeters, 25);
+  assert.equal(commits.length, 0);
+
+  const blockedMove = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 71, method: 'tools/call',
+    params: { name: 'preview_move_path', arguments: { tokenId: 'tok-hero', x: 350, y: 100 } },
+  })).result.content[0].text);
+  assert.equal(blockedMove.reachable, false);
+  assert.equal(blockedMove.blockedCode, 'path_blocked');
+
+  const deterministic = rollDiceExpression('2d6+3', () => 4);
+  assert.deepEqual(deterministic.rolls, [4, 4]);
+  assert.equal(deterministic.total, 11);
+
+  const rolledChat = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 72, method: 'tools/call',
+    params: { name: 'roll_dice', arguments: { expression: '1d20+5', label: '先攻', postToChat: true } },
+  })).result.content[0].text);
+  assert.equal(rolledChat.status, 'committed');
+  assert.equal(rolledChat.postedToChat, true);
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0][0].type, 'chat.append');
+  assert.equal(commits[0][0].payload.event, 'roll');
+
+  // Read-only mode exposes only 4 read-only tools and rejects write operations & postToChat
+  const readonlyRuntime = createMcpRuntime({
+    readOnly: true,
+    getWorld: () => world,
+    getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
+    commitOperations: async () => { throw new Error('must not commit in readonly mode'); },
+  });
+  const roList = await readonlyRuntime.handleRpcMessage({ jsonrpc: '2.0', id: 73, method: 'tools/list' });
+  assert.deepEqual(roList.result.tools.map(t => t.name).sort(), [...READONLY_TOOLS].sort());
+
+  const roWrite = await readonlyRuntime.handleRpcMessage({
+    jsonrpc: '2.0', id: 74, method: 'tools/call',
+    params: { name: 'move_token', arguments: { tokenId: 'tok-hero', x: 120, y: 100 } },
+  });
+  assert.equal(roWrite.result.isError, true);
+  assert.equal(JSON.parse(roWrite.result.content[0].text).code, 'mcp_readonly');
+
+  const roDiceChat = await readonlyRuntime.handleRpcMessage({
+    jsonrpc: '2.0', id: 75, method: 'tools/call',
+    params: { name: 'roll_dice', arguments: { expression: '1d20', postToChat: true } },
+  });
+  assert.equal(roDiceChat.result.isError, true);
+  assert.equal(JSON.parse(roDiceChat.result.content[0].text).code, 'mcp_readonly');
+
+  const roDicePure = await readonlyRuntime.handleRpcMessage({
+    jsonrpc: '2.0', id: 76, method: 'tools/call',
+    params: { name: 'roll_dice', arguments: { expression: '2d6+1' } },
+  });
+  assert.equal(roDicePure.result.isError, undefined);
+  assert.equal(JSON.parse(roDicePure.result.content[0].text).status, 'rolled');
 });
 
 test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled flag', async () => {
@@ -407,7 +576,31 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 17);
+  assert.equal(resGet.body.tools.length, 19);
+  assert.equal(resGet.body.readOnly, false);
+
+  // Untrusted browser Origin is rejected on loopback without secret
+  const loopbackHandler = createMcpHttpHandler({
+    enabled: true,
+    allowLoopback: true,
+    getWorld: () => world,
+    getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
+    commitOperations: async () => ({ revision: world.revision + 1, results: [] }),
+    readBody: async req => Buffer.from(req.rawBody || ''),
+    sendJson,
+  });
+  const resEvilOrigin = makeRes();
+  await loopbackHandler.handleRequest({ method: 'GET', headers: { origin: 'https://evil.example' }, socket: { remoteAddress: '127.0.0.1' } }, resEvilOrigin, new URL('http://localhost/mcp'));
+  assert.equal(resEvilOrigin.status, 403);
+
+  const resEvilOptions = makeRes();
+  await loopbackHandler.handleRequest({ method: 'OPTIONS', headers: { origin: 'https://evil.example' }, socket: { remoteAddress: '127.0.0.1' } }, resEvilOptions, new URL('http://localhost/mcp'));
+  assert.equal(resEvilOptions.status, 403);
+
+  const resLocalOptions = makeRes();
+  await loopbackHandler.handleRequest({ method: 'OPTIONS', headers: { origin: 'http://127.0.0.1:30000' }, socket: { remoteAddress: '127.0.0.1' } }, resLocalOptions, new URL('http://localhost/mcp'));
+  assert.equal(resLocalOptions.status, 204);
+  assert.equal(resLocalOptions.headers['Access-Control-Allow-Origin'], 'http://127.0.0.1:30000');
 
   // Disabled handler returns 404
   const disabledHandler = createMcpHttpHandler({
@@ -421,4 +614,23 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   const res404 = makeRes();
   await disabledHandler.handleRequest({ method: 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' } }, res404, new URL('http://localhost/mcp'));
   assert.equal(res404.status, 404);
+});
+
+test('stdio bridge wraps non-200 HTTP errors as valid JSON-RPC 2.0 error responses', async () => {
+  const reply = await forwardStdioLine(
+    JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'tools/list' }),
+    {
+      endpointUrl: 'http://127.0.0.1:30000/mcp',
+      fetchImpl: async () => ({
+        ok: false,
+        status: 403,
+        text: async () => JSON.stringify({ error: 'mcp_auth_required', message: 'MCP 访问需要本机连接或提供有效的 GM/MCP 密钥' }),
+      }),
+    },
+  );
+  assert.equal(reply.jsonrpc, '2.0');
+  assert.equal(reply.id, 99);
+  assert.equal(reply.error.code, -32001);
+  assert.match(reply.error.message, /403/);
+  assert.equal(reply.error.data.error, 'mcp_auth_required');
 });

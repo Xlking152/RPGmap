@@ -33,6 +33,7 @@ jobs:
       - run: npm audit --registry=https://registry.npmjs.org --audit-level=high
       - run: npm audit --registry=https://registry.npmjs.org --omit=dev --audit-level=high
       - run: npm test
+      - run: npm run test:mcp
       - name: Verify the vision raster oracle
         run: node scripts/vision-mask-raster-check.mjs
       - name: Check tracked JavaScript syntax

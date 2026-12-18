@@ -49,14 +49,16 @@ test('explicit build paths do not bypass a budget failure', async () => {
   });
 });
 
-test('desktop 3.1.0 has fixed whole-app gates and the unchanged bootstrap gate for both output paths', async () => {
+test('desktop 3.1.0+ has fixed whole-app gates and the unchanged bootstrap gate for both output paths', async () => {
   await fixture(async root => {
     const project = path.join(root, 'package.json');
-    await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.1.0' }));
     const check = (...args) => execute(process.execPath, [script, root, '--strict-budget', ...args]);
     const limits = { initialJsGzip: 11726, totalJsGzip: 355000, totalCssGzip: 18500 };
-    for (const args of [[], ['--dist', 'app']]) {
-      assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits);
+    for (const version of ['3.1.0', '3.2.0']) {
+      await writeFile(project, JSON.stringify({ name: 'rpgmap', version }));
+      for (const args of [[], ['--dist', 'app']]) {
+        assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits);
+      }
     }
     for (const [file, metric] of [['lazy.css', 'totalCssGzip'], ['worker.js', 'totalJsGzip'], ['index.js', 'initialJsGzip']]) {
       const target = path.join(root, 'app', file);

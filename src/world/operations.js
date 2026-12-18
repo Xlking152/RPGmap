@@ -1396,6 +1396,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
   const state = cloneOperationInput(rawState, operations, context, privateEvents);
   worldFromState(state);
   const results = [];
+  let entityProjectionDirty = false;
   let immutableFogResetScope = null, immutableFogResetReceipt = null, immutableFogResetRuleset = null;
   for (let index = 0; index < operations.length; index += 1) {
     const operation = operations[index];
@@ -1403,6 +1404,17 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
     const resultOffset = results.length;
     if (STATUS_TYPES.has(operation.type)) {
       if (typeof context.applyStatus !== 'function') fail('Status operation handler is unavailable', 'status_handler_unavailable');
+      if (entityProjectionDirty) {
+        const canonical = worldFromState(state);
+        state.preferences.entitySystem = {
+          ...state.preferences.entitySystem,
+          schemaVersion: STATUS_SCHEMA_VERSION,
+          actors: clone(canonical.actors),
+          tokens: clone(activeScene(canonical).tokens),
+          statusDefinitions: clone(canonical.statusDefinitions || []),
+        };
+        entityProjectionDirty = false;
+      }
       const applied = context.applyStatus(state, { type: operation.type, ...clone(operation.payload) }, context);
       if (!plainObject(applied?.state)) fail('Status operation handler returned invalid state', 'status_handler_invalid');
       if (applied.state !== state) {
@@ -1434,6 +1446,10 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
         operationContext[immutableFogResetScopeKey] = immutableFogResetScope;
       }
       results.push(applyCanonicalOperation(state, operation, operationContext));
+      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.')
+        || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear'].includes(operation.type)) {
+        entityProjectionDirty = true;
+      }
       if (generated.length) {
         if (operations.length + generated.length > WORLD_OPERATION_BATCH_LIMIT) fail('Generated operations exceed batch limit', 'world_operation_limit');
         // Feature effects use the just-committed canonical placement, not an old Entity projection.
@@ -1442,6 +1458,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
           schemaVersion: STATUS_SCHEMA_VERSION, actors: clone(canonical.actors),
           tokens: clone(activeScene(canonical).tokens), statusDefinitions: clone(canonical.statusDefinitions || []),
         };
+        entityProjectionDirty = false;
         operations.splice(index + 1, 0, ...generated);
       }
     }

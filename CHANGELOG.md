@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.2.0
+
+### 世界与场景管理
+
+- 管理首页新增世界删除入口（世界列表快捷删除与详情页删除按钮，需二次确认），同步清理对应世界目录与历史恢复点；删除当前运行中的世界时安全停服并重启回到管理首页。地图库在地图仍被引用时提示先删除对应世界再卸载。
+- 游戏顶栏“场景与地点”菜单新增“删除当前场景”按钮（至少保留 1 个场景，需二次确认）；删除当前活动场景时自动切换至其他场景，跨地图包回退前校验目标地图包并重新加载 Runtime。
+
+### 独立原生 MCP 子项目（`rpgmap-mcp`）
+
+- 新增零第三方依赖独立模块 `mcp/`（`rpgmap-mcp`），嵌入本地服务端提供 `/mcp` Streamable HTTP 端点，同时提供 `mcp/src/stdio.mjs` Stdio CLI 桥接，并在桌面安装器中随包分发至 `resources/mcp/`。管理首页“设置 → AI MCP 接入”直接展示并可一键复制 HTTP 地址与 Stdio 启动命令。
+- 开放 19 个原生跑团地图工具：4 个只读工具（`get_map_state`、`query_area_targets`、`preview_move_path`、`roll_dice`）、14 个权威写入工具（移动、范围攻击与清理、Buff 增改删、生命伤害/治疗、开战/推进回合/结束战斗、召唤与移除棋子、开关门、切换场景）以及原子批量组合工具 `execute_operations`。
+- 完整对接无限规则（`infinite-horror@1.1.0`）的普通 HP 与 B/L/A 伤势槽、权威碰撞/地形/预算寻路、状态修正项校验以及实时 WebSocket 广播与 WAL 落盘。
+- 支持环境变量控制：`RPGMAP_MCP_ENABLED=0` 一键关闭 `/mcp`、`RPGMAP_MCP_READONLY=1` 启用只读模式（仅开放 4 个只读工具且禁止写聊天栏）、`RPGMAP_MCP_SECRET` 配置密钥鉴权并阻止不受信任外部网页 Origin 的跨站调用。
+
+### 安装与交付
+
+- Windows x64 正式下载文件仍为四件套：`RPGmap-Setup-3.2.0.exe`、`Lanzhou-1.1.5.rpgmap`、`SHA256SUMS.txt` 和 `README.md`（使用说明）。World schema 保持 4，无限规则保持 1.1.0，配套兰州地图仍为 1.1.5；升级前先保存退出并备份完整的 `%LOCALAPPDATA%\RPGmap\UserData`。
+
 ## v3.1.0
 
 ### 全城与游戏桌面

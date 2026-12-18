@@ -29,6 +29,8 @@ async function fixture(version = '3.0.0', mapContent = mapBytes) {
   const commit = sourceCommit;
   const source = { app: 'RPGmap', version, releaseTag: `v${version}`, commit, sourceDirty: false,
     worldSchema: 4, operationSchema: 4, statusSchema: 4, accessSchema: 4, occlusionSchema: 1, mapArchiveFormat: 1 };
+  const versionParts = /^(\d+)\.(\d+)\./.exec(String(version || ''));
+  const requiresMcp = Boolean(versionParts) && (Number(versionParts[1]) > 3 || (Number(versionParts[1]) === 3 && Number(versionParts[2]) >= 2));
   const sources = {
     'application/desktop/main.cjs': "'use strict';",
     'application/desktop/preload.cjs': "'use strict';",
@@ -38,6 +40,14 @@ async function fixture(version = '3.0.0', mapContent = mapBytes) {
     'resources/server/server.mjs': 'export const server = true;',
     'resources/server/exploration-worker.mjs': 'export const worker = true;',
     'resources/server/VERSION.json': JSON.stringify(source),
+    ...(requiresMcp ? {
+      'resources/mcp/package.json': JSON.stringify({ name: 'rpgmap-mcp', version: '1.0.0', type: 'module' }),
+      'resources/mcp/index.mjs': 'export const mcp = true;',
+      'resources/mcp/README.md': '# rpgmap-mcp\n',
+      'resources/mcp/src/runtime.mjs': 'export const runtime = true;',
+      'resources/mcp/src/http-handler.mjs': 'export const handler = true;',
+      'resources/mcp/src/stdio.mjs': 'export const stdio = true;',
+    } : {}),
   };
   const files = {};
   for (const [name, content] of Object.entries(sources).sort()) {
@@ -64,11 +74,23 @@ async function fixture(version = '3.0.0', mapContent = mapBytes) {
 const verify = f => verifyDesktopRelease({ ...f, directory: f.output, receipt: f.frozenReceipt });
 
 test('the desktop release-map CLI and verifier agree on pinned packages and reject unknown versions', () => {
-  for (const appVersion of ['3.0.0', '3.1.0', '3.1.0-rc.2']) {
+  for (const appVersion of ['3.0.0', '3.1.0', '3.1.0-rc.2', '3.2.0', '3.2.0-rc.1']) {
     const output = execFileSync(process.execPath, ['scripts/release-map.mjs', appVersion], { cwd: root, windowsHide: true, encoding: 'utf8' });
     assert.deepEqual(JSON.parse(output), releaseMapFor(appVersion));
   }
   assert.throws(() => releaseMapFor('3.1.1'), /未登记/);
+  assert.throws(() => releaseMapFor('3.2.1'), /未登记/);
+});
+
+test('3.2.0 freezes four official files with Lanzhou 1.1.5 and verifies packaged MCP stage payload', async () => {
+  const map = releaseMapFor('3.2.0');
+  const dest = path.join(temporary, 'city-export-320');
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', map.version], { cwd: root, windowsHide: true, stdio: 'pipe' });
+  const f = await fixture('3.2.0', await readFile(path.join(dest, map.localized)));
+  const receipt = await assembleDesktopRelease(f);
+  assert.equal(receipt.map.version, '1.1.5');
+  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.5.rpgmap', 'README.md', 'RPGmap-Setup-3.2.0.exe', 'SHA256SUMS.txt']);
+  assert.deepEqual(await verify(f), receipt);
 });
 
 test('the city candidate freezes its own map and refuses a legacy map under the new release identity', async () => {

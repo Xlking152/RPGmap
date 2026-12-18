@@ -4,6 +4,7 @@ export const legacyFingerprint = resolveLanzhouExportPreset('1.1.0').fingerprint
 const maps = new Map([
   ['3.0.0', '1.1.0'],
   ['3.1.0', '1.1.5'],
+  ['3.2.0', '1.1.5'],
 ]);
 export function releaseMapFor(appVersion) {
   const version = maps.get(String(appVersion).replace(/-rc\.\d+$/, ''));

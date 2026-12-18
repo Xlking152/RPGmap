@@ -1,6 +1,6 @@
-# RPGmap v3.1.0 开发与制图说明
+# RPGmap v3.2.0 开发与制图说明
 
-应用、地图、规则和存档分别管理版本：应用 3.1.0；World 与 Operation schema 4；无限规则 infinite-horror@1.1.0；兰州 northern-song-lanzhou-1104@1.1.5；地图归档格式 1。正式版本须从最终源提交独立构建并验证，不改名复用候选安装器。
+应用、地图、规则和存档分别管理版本：应用 3.2.0；World 与 Operation schema 4；无限规则 infinite-horror@1.1.0；兰州 northern-song-lanzhou-1104@1.1.5；地图归档格式 1。正式版本须从最终源提交独立构建并验证，不改名复用候选安装器。
 
 ## 1. 四层与运行接口
 
@@ -87,27 +87,28 @@ maps/lanzhou/ 是唯一兰州制作源，导出使用固定 runtime.json、runti
 ~~~powershell
 npm ci
 npm test
+npm run test:mcp
 npm run build
 npm run check:bundle
 npm run package:desktop -- --skip-client-build
 npm run check:desktop -- --installed=artifact/desktop/win-unpacked
 npm run export:maps -- --map-version 1.1.5
-powershell -NoProfile -File scripts/desktop-installer-smoke.ps1 -Installer artifact/desktop/RPGmap-Setup-3.1.0.exe -Map artifact/content-packages/北宋兰州城-1.1.5.rpgmap
+powershell -NoProfile -File scripts/desktop-installer-smoke.ps1 -Installer artifact/desktop/RPGmap-Setup-3.2.0.exe -Map artifact/content-packages/北宋兰州城-1.1.5.rpgmap
 ~~~
 
-地图和规则默认输出 artifact/content-packages；导出夹具时额外传 --fixtures，最小地图和规则放 fixtures/，不进入正式 Release。地图不内嵌到安装器。省略 --map-version 仍导出 3.0.0 配套的兰州 1.1.0，不能代替 3.1.0 配套的 1.1.5。安装检查只在隔离的 Windows x64 环境执行，不对已有用户安装进行测试。
+地图和规则默认输出 artifact/content-packages；导出夹具时额外传 --fixtures，最小地图和规则放 fixtures/，不进入正式 Release。地图不内嵌到安装器。省略 --map-version 仍导出 3.0.0 配套的兰州 1.1.0，不能代替 3.2.0 配套的 1.1.5。安装检查只在隔离的 Windows x64 环境执行，不对已有用户安装进行测试。
 
 正式交付使用以下入口，源提交必须是完成测试与审查的干净提交：
 
 ~~~powershell
 $commit = git rev-parse HEAD
-node scripts/desktop-release.mjs assemble --version=3.1.0 --commit=$commit --installer=artifact/desktop/RPGmap-Setup-3.1.0.exe --map=artifact/content-packages/北宋兰州城-1.1.5.rpgmap --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
-node scripts/desktop-release.mjs verify --directory=artifact/frozen/delivery --receipt=artifact/frozen/evidence/desktop-release-receipt.json --stage=artifact/desktop-stage --version=3.1.0 --commit=$commit
+node scripts/desktop-release.mjs assemble --version=3.2.0 --commit=$commit --installer=artifact/desktop/RPGmap-Setup-3.2.0.exe --map=artifact/content-packages/北宋兰州城-1.1.5.rpgmap --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
+node scripts/desktop-release.mjs verify --directory=artifact/frozen/delivery --receipt=artifact/frozen/evidence/desktop-release-receipt.json --stage=artifact/desktop-stage --version=3.2.0 --commit=$commit
 ~~~
 
-最终目录恰好包含 RPGmap-Setup-3.1.0.exe、Lanzhou-1.1.5.rpgmap、SHA256SUMS.txt、README.md。英文下载名避免 GitHub 过滤中文文件名，地图和说明保留中文显示标签；地图制作导出的中文文件名可保留，正式汇总工具统一命名并生成匹配的 SHA 清单。构建记录和冻结凭据放 artifact/，测试附件和报告不随 Release 分发。INSTALL-MANIFEST.json 记录源提交、dirty 状态、工具版本及载荷校验，PROGRAM-FILES.txt 约束清理范围。先验证实际构建文件并冻结，再发布同一字节；发布阶段不能重新构建。
+最终目录恰好包含 RPGmap-Setup-3.2.0.exe、Lanzhou-1.1.5.rpgmap、SHA256SUMS.txt、README.md。英文下载名避免 GitHub 过滤中文文件名，地图和说明保留中文显示标签；地图制作导出的中文文件名可保留，正式汇总工具统一命名并生成匹配的 SHA 清单。构建记录和冻结凭据放 artifact/，测试附件和报告不随 Release 分发。INSTALL-MANIFEST.json 记录源提交、dirty 状态、工具版本及载荷校验，PROGRAM-FILES.txt 约束清理范围。先验证实际构建文件并冻结，再发布同一字节；发布阶段不能重新构建。
 
-3.1.0 专用构建预算：首屏 JS gzip 仍不超过 11,726 B；总 JS gzip 不超过 355,000 B，总 CSS gzip 不超过 18,500 B。统计口径不变，Electron 运行库单独统计。其他版本不套用本次特例。第 6 节保留旧预算及当时的超标记录。
+3.1.0 及以上构建预算：首屏 JS gzip 仍不超过 11,726 B；总 JS gzip 不超过 355,000 B，总 CSS gzip 不超过 18,500 B。统计口径不变，Electron 运行库单独统计。第 6 节保留旧预算及当时的超标记录。
 
 测试保留核心权限、碰撞、Actor/Token、多地图版本、导入安全、恢复、WAL、幂等和升级回归。按用户决定，没有特殊说明时只测本机 GM 单人操作延迟；CI 使用实际桌面运行包执行本地 GM 的 60 ms 后端门槛，多人功能仍在回归套件中验证。`benchmark:lan` 默认一个 GM、零玩家，显式传 `--multiplayer` 才运行原六玩家计时；`benchmark:browser` 默认本地 Chrome、一个 GM 会话，环境变量仍支持明确要求的多人测试。大范围多人基准及原严格断言保留，暂缓不标作通过。GM 另用实际安装器验证拖动与存档恢复。后端确认、提交更新与真实浏览器输入和帧率是不同指标，本机回环不能称为 VPN 多机。长任务失败和未测环境的当前说明见 CHANGELOG。
 

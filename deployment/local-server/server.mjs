@@ -120,6 +120,8 @@ const WORLD_OPERATIONS_FILE = STORAGE.operationsFile;
 const ACCESS_FILE = STORAGE.usersFile;
 const PLAYER_JOIN_CODE = String(process.env.RPGMAP_JOIN_CODE || '').trim();
 const GM_SECRET = String(process.env.RPGMAP_GM_SECRET || randomBytes(4).toString('hex').toUpperCase());
+const MCP_ENABLED = process.env.RPGMAP_MCP_ENABLED !== '0';
+const MCP_READONLY = process.env.RPGMAP_MCP_READONLY === '1';
 const MCP_SECRET = String(process.env.RPGMAP_MCP_SECRET || '').trim();
 const MCP_ALLOW_LOOPBACK = process.env.RPGMAP_MCP_ALLOW_LOOPBACK !== '0';
 const MAX_WS_PAYLOAD = 8 * 1024 * 1024;
@@ -1670,7 +1672,7 @@ function managementConnection() {
   const hash = new URLSearchParams({ 'rpgmap-host': '1', gmSecret: GM_SECRET });
   const localUrl = `http://127.0.0.1:${port}/#${hash}`;
   return { localUrl, hostUrl: localUrl, port, lanUrls: listNetworkUrls(port), joinCode: PLAYER_JOIN_CODE,
-    mcpUrl: `http://127.0.0.1:${port}/mcp`, mcpEnabled: true,
+    mcpUrl: `http://127.0.0.1:${port}/mcp`, mcpEnabled: MCP_ENABLED, mcpReadOnly: MCP_READONLY,
     dataDirectory: MANAGEMENT_ROOT, version: packageVersion };
 }
 function managementTransaction(task) {
@@ -1748,6 +1750,9 @@ async function handleManagementRequest(req, res, url) {
     if (route === '/api/manage/worlds' && method === 'DELETE') {
       const targetWorldId = String(url.searchParams.get('id') || input?.worldId || '').trim();
       if (!targetWorldId) throw Object.assign(new Error('invalid_world_id'), { code: 'invalid_world_id' });
+      if (!managedWorlds.list().some(entry => entry.id === targetWorldId)) {
+        throw Object.assign(new Error('world_not_found'), { code: 'world_not_found' });
+      }
       await persistChain; await accessPersistChain;
       const deletingActive = targetWorldId === WORLD_ID;
       if (deletingActive) {
@@ -1755,7 +1760,16 @@ async function handleManagementRequest(req, res, url) {
         worldCheckpoint.close();
         worldTransitionPending = true;
       }
-      const removed = await managedWorlds.remove(targetWorldId);
+      let removed;
+      try {
+        removed = await managedWorlds.remove(targetWorldId);
+      } catch (error) {
+        if (deletingActive) {
+          worldTransitionPending = false;
+          explorationClosed = false;
+        }
+        throw error;
+      }
       if (deletingActive) {
         world = { ...world, state: null, exploration: emptyExploration(), recentStatusOperations: [] };
       }
@@ -1814,7 +1828,8 @@ async function handleManagementRequest(req, res, url) {
 }
 
 const mcpHandler = createMcpHttpHandler({
-  enabled: process.env.RPGMAP_MCP_ENABLED !== '0',
+  enabled: MCP_ENABLED,
+  readOnly: MCP_READONLY,
   endpoint: '/mcp',
   mcpSecret: MCP_SECRET,
   gmSecret: GM_SECRET,
@@ -1824,6 +1839,12 @@ const mcpHandler = createMcpHttpHandler({
   getWorld: () => world,
   getWorldInfo: () => ({ worldId: WORLD_ID }),
   getMapForScene: scene => visionMapForScene(scene),
+  validateTokenMovePath: args => validateAuthoritativeTokenMovePath({
+    ...args,
+    ruleset: serverRuleset,
+    canonicalMovementRuleset: serverRuleset,
+    isCanonicalData: assertCanonicalWorldState.isImmutableData,
+  }),
   createDamagePreview,
   commitDamageEvent,
   readBody: (req, limit) => requestBody(req, limit),
@@ -1835,6 +1856,10 @@ const mcpHandler = createMcpHttpHandler({
       }
       if (!world.state) {
         throw Object.assign(new Error('World 尚未初始化，请先在 RPGmap 中启动世界'), { code: 'world_uninitialized' });
+      }
+      for (const operation of operations.filter(operation => operation.type === 'scene.activate')) {
+        const target = canonicalScene(operation.payload?.sceneId);
+        visionMapForScene(target);
       }
       const now = new Date().toISOString();
       const explorationCapture = createExplorationOperationCapture({
@@ -1904,6 +1929,12 @@ const mcpHandler = createMcpHttpHandler({
       const baseRevision = world.revision;
       const beforeState = world.state;
       world = nextWorld;
+      const actorCatalogChanged = operations.some(operation =>
+        operation.type === 'actor.upsert' || operation.type === 'actor.delete');
+      if (actorCatalogChanged) {
+        try { await pruneAccessForCurrentWorld(); }
+        catch (error) { console.error('[RPGmap] failed to prune Actor access references:', error); }
+      }
       rememberStatusOperation(operationId, world.revision, applied.results);
       broadcastOperationCommit({
         beforeState,
@@ -1918,6 +1949,9 @@ const mcpHandler = createMcpHttpHandler({
         documentBatch: false,
       });
       kickExploration();
+      if (actorCatalogChanged) {
+        broadcastAccessSnapshots();
+      }
       return { revision: world.revision, results: applied.results };
     });
   },

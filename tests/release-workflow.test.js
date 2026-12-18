@@ -14,7 +14,7 @@ test('main and pull requests build the Windows desktop candidate with the locked
     assert.match(workflow, /node-version: '24\.19\.0'/);
     assert.match(workflow, /npm install --global npm@11\.17\.0/);
   }
-  for (const command of ['npm ci --no-audit --no-fund', 'npm test', 'npm run build', 'npm run check:bundle',
+  for (const command of ['npm ci --no-audit --no-fund', 'npm test', 'npm run test:mcp', 'npm run build', 'npm run check:bundle',
     'npm run package:desktop', 'npm run check:desktop', 'npm run export:maps']) assert.ok(candidate.includes(command), command);
   assert.equal((candidate.match(/npm audit --registry=https:\/\/registry\.npmjs\.org/g) || []).length, 2);
   assert.match(candidate, /desktop-release\.mjs assemble/);

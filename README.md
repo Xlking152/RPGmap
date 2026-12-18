@@ -6,9 +6,9 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 ## 安装与游玩
 
-请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.1.0 对应以下四份下载，实际可用版本以发布页为准：
+请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.2.0 对应以下四份下载，实际可用版本以发布页为准：
 
-- RPGmap-Setup-3.1.0.exe
+- RPGmap-Setup-3.2.0.exe
 - Lanzhou-1.1.5.rpgmap
 - SHA256SUMS.txt
 - README.md（使用说明）
@@ -36,6 +36,7 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 | maps/ | 地图制作源与实际依赖资源 |
 | 素材库/ | 公共制图素材和稳定资源索引 |
 | src/contracts/、src/adapters/、deployment/local-server/ | 共享契约、环境适配、网络与存储 |
+| mcp/ | 零依赖独立原生 MCP 子项目（19 个地图工具、`/mcp` HTTP 与 Stdio 桥接） |
 | tests/、scripts/ | 回归测试、必要夹具和构建检查 |
 | 文档/ | 当前用户和开发说明 |
 
@@ -48,6 +49,7 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 ~~~powershell
 npm ci
 npm test
+npm run test:mcp
 npm run dev
 npm run build
 npm run check:bundle

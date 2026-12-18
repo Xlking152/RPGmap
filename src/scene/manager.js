@@ -36,7 +36,7 @@ function installSceneSelector(api, sceneApi) {
 
   const wrap = documentNode.createElement('div');
   wrap.dataset.sceneManager = 'true';
-  wrap.innerHTML = `<span>/</span><select aria-label="当前场景" data-scene-manager-select></select><details class="ui-command-menu" data-scene-create-menu><summary aria-label="创建场景" title="创建场景">${renderUiIcon('plus')}</summary><div class="ui-command-popover ui-scene-create"><label>起始地图<select aria-label="新场景的地图" data-scene-manager-map></select></label><button type="button" data-scene-manager-create>创建场景</button><button type="button" class="ui-danger" data-scene-manager-delete>删除当前场景</button></div></details>`;
+  wrap.innerHTML = `<span>/</span><select aria-label="当前场景" data-scene-manager-select></select><details class="ui-command-menu" data-scene-create-menu><summary aria-label="创建场景" title="创建场景">${renderUiIcon('plus')}</summary><div class="ui-command-popover ui-scene-create"><label>起始地图<select aria-label="新场景的地图" data-scene-manager-map></select></label><button type="button" data-scene-manager-create>创建场景</button><button type="button" class="danger" data-scene-manager-delete>删除当前场景</button></div></details>`;
   toolbar.prepend(wrap);
   const select = wrap.querySelector('select');
   const mapSelect = wrap.querySelector('[data-scene-manager-map]');
@@ -189,6 +189,9 @@ export function createSceneManagerSystem({
         },
         async delete(sceneId) {
           requireSceneManager(api);
+          if (switching || api.world.isSceneTransitionPending?.()) {
+            throw Object.assign(new Error('场景正在切换或重置，请等待完成'), { code: 'scene_transition_pending' });
+          }
           const world = api.world.get();
           const scenes = world?.scenes || [];
           if (scenes.length <= 1) {
@@ -196,28 +199,50 @@ export function createSceneManagerSystem({
           }
           const target = scenes.find(scene => String(scene.id) === String(sceneId));
           if (!target) throw new Error(`Unknown Scene: ${sceneId}`);
-          if (typeof api.world.performOperations === 'function') {
-            const ops = [];
-            const deletingActive = String(target.id) === String(world.activeSceneId);
-            const fallback = deletingActive ? scenes.find(scene => String(scene.id) !== String(target.id)) : null;
-            if (deletingActive && fallback) {
-              ops.push({ type: 'scene.activate', payload: { sceneId: String(fallback.id) } });
+          switching = true;
+          let reloading = false;
+          try {
+            if (typeof api.world.performOperations === 'function') {
+              const ops = [];
+              const deletingActive = String(target.id) === String(world.activeSceneId);
+              const fallback = deletingActive ? scenes.find(scene => String(scene.id) !== String(target.id)) : null;
+              const needsReload = Boolean(
+                deletingActive
+                && fallback
+                && (sceneMapId(fallback) !== currentMapId(api) || mapVersion(fallback.mapPackage) !== mapVersion(api.mapPackage)),
+              );
+              if (deletingActive && fallback) {
+                await mapPackages.load(fallback.mapPackage);
+                ops.push({ type: 'scene.activate', payload: { sceneId: String(fallback.id) } });
+              }
+              ops.push({ type: 'scene.delete', payload: { sceneId: String(target.id) } });
+              await api.world.performOperations(ops, {
+                source: 'scene:delete',
+                render: !needsReload,
+                kind: 'world',
+              });
+              if (needsReload) {
+                api.emit?.('scene:reload-required', {
+                  sceneId: fallback.id,
+                  mapPackage: clone(fallback.mapPackage),
+                });
+                reloading = true;
+                reload();
+              } else if (deletingActive && fallback) {
+                api.emit?.('scene:activate', {
+                  sceneId: fallback.id,
+                  mapPackage: clone(fallback.mapPackage),
+                });
+              }
+            } else if (typeof api.world.deleteScene === 'function') {
+              await api.world.deleteScene(target.id);
+            } else {
+              throw new Error('当前运行环境不支持删除场景');
             }
-            ops.push({ type: 'scene.delete', payload: { sceneId: String(target.id) } });
-            await api.world.performOperations(ops, {
-              source: 'scene:delete',
-              render: true,
-              kind: 'world',
-            });
-            if (deletingActive && fallback && (sceneMapId(fallback) !== currentMapId(api) || mapVersion(fallback.mapPackage) !== mapVersion(api.mapPackage))) {
-              reload();
-            }
-          } else if (typeof api.world.deleteScene === 'function') {
-            await api.world.deleteScene(target.id);
-          } else {
-            throw new Error('当前运行环境不支持删除场景');
+            return clone(target);
+          } finally {
+            if (!reloading) switching = false;
           }
-          return clone(target);
         },
         async activate(sceneId) {
           requireSceneManager(api);

@@ -66,11 +66,13 @@ const packageText = await readFile(path.join(root, 'package.json'), 'utf8').catc
   throw error;
 });
 const project = JSON.parse(packageText);
-const isDesktop31 = project.name === 'rpgmap' && project.version === '3.1.0';
+const versionMatch = /^(\d+)\.(\d+)\.(\d+)/.exec(String(project.version || ''));
+const isDesktop31OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
+  && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 1));
 const limits = Object.freeze({
   initialJsGzip: 11726,
-  totalJsGzip: isDesktop31 ? 355000 : 312048 + 16 * 1024,
-  totalCssGzip: isDesktop31 ? 18500 : Math.floor(baseline.totalCssGzip * 1.05),
+  totalJsGzip: isDesktop31OrLater ? 355000 : 312048 + 16 * 1024,
+  totalCssGzip: isDesktop31OrLater ? 18500 : Math.floor(baseline.totalCssGzip * 1.05),
 });
 const measured = {
   initialJsGzip: await sum(initialJs),
