@@ -43,10 +43,15 @@ test('Windows smoke, assembly and publication use the three-file bundled release
   assert.doesNotMatch(candidate + publish, /(?:北宋兰州城|Lanzhou)-1\.1\.2\.rpgmap/);
 });
 
-test('release publication only promotes an immutable successful main artifact after checking the exact three downloaded files', () => {
+test('release publication supports tag push and workflow_dispatch while only promoting an immutable successful main artifact after checking the exact three downloaded files', () => {
+  assert.match(publish, /push:\s*\n\s*tags:\s*\n\s*-\s*'v\*'/);
   assert.match(publish, /workflow_dispatch:/);
-  assert.doesNotMatch(publish, /\n  push:|\n  release:/);
-  assert.match(publish, /if: github\.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(publish, /\n  release:/);
+  assert.match(publish, /if: github\.ref == 'refs\/heads\/main' \|\| startsWith\(github\.ref, 'refs\/tags\/v'\)/);
+  assert.match(publish, /actions\/workflows\/desktop-candidate\.yml\/runs\?branch=main&event=push&head_sha=\$RELEASE_COMMIT/);
+  assert.match(publish, /RELEASE_COMMIT="\$RELEASE_COMMIT" node --input-type=module/);
+  assert.match(publish, /seq 1 40/);
+  assert.match(publish, /attempt" -le 4/);
   assert.match(publish, /\^\[a-f0-9\]\{40\}\$/);
   assert.match(publish, /test "\$\(git rev-parse HEAD\)" = "\$RELEASE_COMMIT"/);
   for (const field of ['head_sha', 'head_branch', 'event', 'status', 'conclusion', 'path']) assert.ok(publish.includes(`r.${field}`));

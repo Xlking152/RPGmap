@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "actions",
+  "packId": "pf1e-starter-actions",
+  "name": "PF1e 武器与战技动作包",
+  "version": "1.0.0",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "items": [
+    {
+      "id": "pf1e-longsword",
+      "name": "长剑",
+      "description": "标准单手军用武器（19–20/×2，挥砍）。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "长剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-greatsword",
+      "name": "巨剑",
+      "description": "双手重型军用武器（19–20/×2，挥砍）。力量加值通常 ×1.5。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "巨剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-longbow",
+      "name": "长弓",
+      "description": "远程军用弓（20/×3，穿刺，射程增量 100 ft / 30 m）。",
+      "category": "attack",
+      "rangeMeters": 30,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 30,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "长弓伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-dagger",
+      "name": "匕首",
+      "description": "轻型简单武器（19–20/×2，穿刺或挥砍，可投掷 10 ft）。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "匕首伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-unarmed-strike",
+      "name": "徒手打击",
+      "description": "默认造成非致命钝击伤害（20/×2）。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "钝击/非致命",
+            "woundType": "B",
+            "label": "徒手打击",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-power-attack",
+      "name": "猛力攻击",
+      "description": "战斗专长：近战攻击承受 -1 减值换取 +2 伤害（双手武器通常为 +3；BAB 每 +4 递增）。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack-1",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod+2",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "猛力攻击伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-sneak-attack",
+      "name": "偷袭",
+      "description": "目标处于「措手不及」或「倒地」等状态时，额外造成 2d6 精确伤害（重击不翻倍）。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "基础武器伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [
+          {
+            "label": "偷袭额外伤害",
+            "whenTargetHasStatus": [
+              "pf1e-flat-footed",
+              "措手不及",
+              "pf1e-prone",
+              "倒地"
+            ],
+            "extraDamage": [
+              {
+                "formula": "2d6",
+                "damageType": "精确",
+                "woundType": "L",
+                "label": "偷袭伤害",
+                "multiplyOnCrit": false
+              }
+            ],
+            "applyStatuses": [],
+            "removeStatuses": []
+          }
+        ],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-trip",
+      "name": "战技：绊摔",
+      "description": "CMB 对抗目标 CMD；命中后挂「倒地」状态。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-prone",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "onHit",
+            "note": "被绊摔倒地"
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    }
+  ]
+}

@@ -363,6 +363,8 @@ export function renderModernSheetHero({
       <div class="sheet-hero-btn-group">
         ${sheetContext.canToggleMode ? `<button type="button" class="small-button entity-sheet-v3-mode-toggle${editable ? ' active' : ''}" data-sheet-mode-toggle>${editable ? '返回游玩' : '编辑角色'}</button>` : ''}
         ${runtimeAllowed ? '<button type="button" class="small-button" data-sheet-action="long-rest" title="长休恢复生命与资源">长休恢复</button>' : ''}
+        <button type="button" class="small-button" data-sheet-action="export-json" title="导出标准角色卡 JSON">导出 JSON</button>
+        ${(editable || sheetContext.owner || isGm) ? '<button type="button" class="small-button" data-sheet-action="import-json" title="导入标准角色卡 JSON（按当前权限直改或提交审批）">导入 JSON</button>' : ''}
         ${canManageOwnership ? `<button type="button" class="small-button" data-actor-ownership-open data-actor-id="${escapeEntityHtml(actor?.id || '')}" title="配置角色归属与可见权限">归属权限</button>` : ''}
       </div>
     </div>

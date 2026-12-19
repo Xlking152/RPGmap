@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "infinite-horror",
+  "category": "features",
+  "packId": "ih-starter-features",
+  "name": "无限跑团血统与特质包",
+  "version": "1.1.0",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "items": [
+    {
+      "id": "preset-ih-genelock-1",
+      "name": "第一阶基因锁",
+      "category": "feat",
+      "enabled": false,
+      "description": "开启时战斗直觉与神经反射大幅提升。",
+      "modifiers": [
+        {
+          "target": "combat.initiative",
+          "value": 2,
+          "bonusType": "bloodline",
+          "mode": "add",
+          "label": "第一阶基因锁"
+        }
+      ]
+    },
+    {
+      "id": "preset-ih-quick-draw",
+      "name": "快速拔枪",
+      "category": "feat",
+      "enabled": true,
+      "description": "先攻检定获得 +2 加值。",
+      "modifiers": [
+        {
+          "target": "combat.initiative",
+          "value": 2,
+          "bonusType": "untyped",
+          "mode": "add",
+          "label": "快速拔枪"
+        }
+      ]
+    }
+  ]
+}

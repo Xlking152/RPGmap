@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "infinite-horror",
+  "category": "actors",
+  "packId": "ih-starter-actors",
+  "name": "无限跑团预设轮回者包",
+  "version": "1.1.0",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "items": [
+    {
+      "id": "ih-sample-pc",
+      "name": "资深轮回者（示例）",
+      "type": "pc",
+      "system": {
+        "schemaVersion": 3,
+        "currentFormId": "form-1b67bab2-e10d-4725-af85-314439cbe201",
+        "forms": [
+          {
+            "id": "form-1b67bab2-e10d-4725-af85-314439cbe201",
+            "name": "默认形态",
+            "avatarDataUrl": null,
+            "identity": {
+              "name": "资深轮回者（示例）"
+            },
+            "description": {},
+            "healthBase": {
+              "baseMax": 0
+            },
+            "resourceBases": {
+              "stamina": {
+                "id": "stamina",
+                "name": "精力",
+                "kind": "stamina",
+                "baseMax": 0
+              },
+              "willpower": {
+                "id": "willpower",
+                "name": "意志",
+                "kind": "willpower",
+                "baseMax": 0
+              }
+            },
+            "attributes": [],
+            "checks": {
+              "skills": [],
+              "saves": []
+            },
+            "badStatuses": [
+              {
+                "id": "bad-status-32",
+                "name": "冻结点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-33",
+                "name": "失速点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-34",
+                "name": "燃烧点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-35",
+                "name": "纠缠点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-36",
+                "name": "恶心点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-37",
+                "name": "晶化点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-38",
+                "name": "麻痹点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-39",
+                "name": "剧痛点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-40",
+                "name": "眩晕点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-41",
+                "name": "肢体妨碍",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-42",
+                "name": "流血点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-43",
+                "name": "疲乏点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-44",
+                "name": "耳鸣点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-45",
+                "name": "目眩点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-46",
+                "name": "沮丧点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-47",
+                "name": "亢奋点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-48",
+                "name": "恐惧点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-49",
+                "name": "仇恨点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-50",
+                "name": "欲眠点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-51",
+                "name": "精神束缚",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              },
+              {
+                "id": "bad-status-52",
+                "name": "魅惑点数",
+                "light": 0,
+                "severe": 0,
+                "destruction": 0
+              }
+            ],
+            "combat": {
+              "attacks": [],
+              "defenses": []
+            },
+            "detection": {
+              "configured": false,
+              "preciseRangeMeters": 0,
+              "vagueRangeMeters": 0,
+              "senses": {
+                "trueSight": false,
+                "xrayVision": false,
+                "spiritSight": false,
+                "lowLightVision": false,
+                "darkvision": false
+              }
+            },
+            "tokenAppearance": {
+              "color": "#3d9b63",
+              "scale": 1
+            },
+            "source": {
+              "type": "manual"
+            }
+          }
+        ],
+        "runtime": {
+          "resources": {
+            "stamina": {
+              "current": 0,
+              "maxOverride": null,
+              "policy": "preserve"
+            },
+            "willpower": {
+              "current": 0,
+              "maxOverride": null,
+              "policy": "preserve"
+            }
+          },
+          "customResources": [],
+          "attributeAdjustments": {},
+          "detectionOverrides": {},
+          "badStatuses": {
+            "bad-status-32": 0,
+            "bad-status-33": 0,
+            "bad-status-34": 0,
+            "bad-status-35": 0,
+            "bad-status-36": 0,
+            "bad-status-37": 0,
+            "bad-status-38": 0,
+            "bad-status-39": 0,
+            "bad-status-40": 0,
+            "bad-status-41": 0,
+            "bad-status-42": 0,
+            "bad-status-43": 0,
+            "bad-status-44": 0,
+            "bad-status-45": 0,
+            "bad-status-46": 0,
+            "bad-status-47": 0,
+            "bad-status-48": 0,
+            "bad-status-49": 0,
+            "bad-status-50": 0,
+            "bad-status-51": 0,
+            "bad-status-52": 0
+          },
+          "health": {
+            "mode": "simple",
+            "maxOverride": null,
+            "wounds": {
+              "bashing": 0,
+              "lethal": 0,
+              "aggravated": 0
+            },
+            "current": 0
+          }
+        }
+      }
+    }
+  ]
+}

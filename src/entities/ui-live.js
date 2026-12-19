@@ -55,6 +55,12 @@ import { createActorTokenAtPoint } from '../token/placement.js';
 import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
 import { normalizeActorDocument } from '../actor/index.js';
 import {
+  exportActorCardJson,
+  parseActorCardJson,
+  exportCompendiumPackJson,
+  parseCompendiumPackJson,
+} from '../content/exchange-format.js';
+import {
   renderModernChecksTab,
   renderModernFeaturesTab,
   renderModernInventoryTab,
@@ -161,6 +167,41 @@ export function createEntityUiTool(options = {}) {
       avatarInput.accept = 'image/png,image/jpeg,image/webp';
       avatarInput.hidden = true;
       toolbar?.append(avatarInput);
+
+      const actorJsonInput = documentNode.createElement('input');
+      actorJsonInput.type = 'file';
+      actorJsonInput.dataset.entityActorJsonFile = '';
+      actorJsonInput.accept = '.json,application/json';
+      actorJsonInput.hidden = true;
+      toolbar?.append(actorJsonInput);
+      let pendingActorJsonSheetKey = null;
+
+      const compendiumJsonInput = documentNode.createElement('input');
+      compendiumJsonInput.type = 'file';
+      compendiumJsonInput.dataset.entityCompendiumJsonFile = '';
+      compendiumJsonInput.accept = '.json,application/json';
+      compendiumJsonInput.hidden = true;
+      toolbar?.append(compendiumJsonInput);
+
+      const importedCompendiumActors = [];
+      const importedCompendiumActions = [];
+      const importedCompendiumItems = [];
+      const importedCompendiumFeatures = [];
+
+      function downloadJsonFile(filename, data) {
+        const text = JSON.stringify(data, null, 2);
+        const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+        const url = windowNode.URL?.createObjectURL?.(blob);
+        if (!url) return false;
+        const link = documentNode.createElement('a');
+        link.href = url;
+        link.download = filename;
+        documentNode.body?.append(link);
+        link.click();
+        link.remove();
+        windowNode.setTimeout?.(() => windowNode.URL?.revokeObjectURL?.(url), 1000);
+        return true;
+      }
 
       function entityState() { return store.state; }
       function canonicalTokens() { return api.tokens?.list?.() || []; }
@@ -678,8 +719,10 @@ export function createEntityUiTool(options = {}) {
         const worldActions = Array.isArray(world.actions) ? world.actions : [];
         const activeScene = (world.scenes || []).find(item => String(item.id) === String(world.activeSceneId)) || null;
         const sceneMarkers = Array.isArray(activeScene?.markers) ? activeScene.markers : (api.markers?.list?.() || []);
-        const actorPresets = Array.isArray(api.ruleset?.actor?.templates?.presets) ? api.ruleset.actor.templates.presets : [];
-        const actionPresets = Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [];
+        const builtInActorPresets = Array.isArray(api.ruleset?.actor?.templates?.presets) ? api.ruleset.actor.templates.presets : [];
+        const builtInActionPresets = Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [];
+        const actorPresets = [...builtInActorPresets, ...importedCompendiumActors];
+        const actionPresets = [...builtInActionPresets, ...importedCompendiumActions];
         const worldModel = buildCampaignDirectoryModel({
           actors,
           worldActions,
@@ -692,6 +735,8 @@ export function createEntityUiTool(options = {}) {
         const compendiumModel = buildCompendiumModel({
           actorPresets,
           actionPresets,
+          itemPresets: importedCompendiumItems,
+          featurePresets: importedCompendiumFeatures,
           query: actorSearch,
         });
         const hasSelectedToken = Boolean(currentSelectedActorContext());
@@ -1176,8 +1221,9 @@ export function createEntityUiTool(options = {}) {
               : await imageToAvatarDataUrl(imported.avatarImage);
           }
           let actor = actorId ? store.actor(actorId) : null;
-          if (!actor) {
-            const sameName = entityState().actors.find(item => item.name === imported.identity.name);
+          const supportsMultiForm = api.ruleset?.ui?.features?.forms === true;
+          if (!actor && supportsMultiForm && imported.formName) {
+            const sameName = entityState().actors.find(item => item.name === imported.identity?.name);
             if (sameName && windowNode.confirm?.(`检测到已有角色“${sameName.name}”。是否把“${imported.formName}”添加为该角色的新形态？`)) actor = sameName;
           }
           if (actor) {
@@ -1334,12 +1380,55 @@ export function createEntityUiTool(options = {}) {
           } catch (error) { setStatus(`删除子文件夹失败：${error?.message || error}`); }
           return;
         }
+        if (event.target.closest('[data-compendium-pack-import]')) {
+          if (!requireStructure('只有 GM 可以导入合集 JSON 包')) return;
+          compendiumJsonInput.value = '';
+          compendiumJsonInput.click();
+          return;
+        }
+        if (event.target.closest('[data-compendium-pack-export]')) {
+          const rulesetId = api.ruleset?.id || 'unknown';
+          const builtInActors = Array.isArray(api.ruleset?.actor?.templates?.presets) ? api.ruleset.actor.templates.presets : [];
+          const builtInActions = Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [];
+          const worldActions = Array.isArray(api.world?.get?.()?.actions) ? api.world.get().actions : [];
+          const exportItems = [
+            ...[...builtInActors, ...importedCompendiumActors].map(item => ({
+              ...structuredClone(item),
+              packCategory: item?.type === 'pc' ? 'actors' : 'monsters',
+            })),
+            ...[...builtInActions, ...importedCompendiumActions, ...worldActions].map(item => ({
+              ...structuredClone(item),
+              packCategory: item?.category === 'spell' ? 'spells' : 'actions',
+            })),
+            ...importedCompendiumItems.map(item => ({ ...structuredClone(item), packCategory: 'items' })),
+            ...importedCompendiumFeatures.map(item => ({ ...structuredClone(item), packCategory: 'features' })),
+          ];
+          const pack = exportCompendiumPackJson({
+            rulesetId,
+            category: 'mixed',
+            packId: `${rulesetId}-compendium-export`,
+            name: `${api.ruleset?.title || rulesetId} 通用合集包`,
+            version: api.ruleset?.version || '1.0.0',
+            items: exportItems,
+          });
+          downloadJsonFile(`${rulesetId}-compendium-pack.json`, pack);
+          setStatus(`已导出当前合集包（共 ${exportItems.length} 项）`);
+          return;
+        }
         const compendiumImportActor = event.target.closest('[data-compendium-import-actor]');
         if (compendiumImportActor) {
           const presetId = compendiumImportActor.dataset.compendiumImportActor;
-          const preset = (api.ruleset?.actor?.templates?.presets || []).find(item => item.id === presetId);
+          const builtInPreset = (api.ruleset?.actor?.templates?.presets || []).find(item => item.id === presetId);
+          const customPreset = !builtInPreset ? importedCompendiumActors.find(item => String(item.id) === String(presetId)) : null;
+          const preset = builtInPreset || customPreset;
           try {
-            const actorId = await importPresetActor(presetId);
+            let actorId = null;
+            if (builtInPreset) {
+              actorId = await importPresetActor(presetId);
+            } else if (customPreset) {
+              const created = classifyNewImportedActor(createActorFromImport(customPreset, { ruleset: api.ruleset }), customPreset.type || 'pc');
+              if (await persistActorAndRender(created, { source: 'compendium:pack-actor.import' })) actorId = created.id;
+            }
             if (!actorId) return;
             renderPanelNow();
             setStatus(`已从通用合集导入「${preset?.name || presetId}」到当前战役`);
@@ -1350,9 +1439,17 @@ export function createEntityUiTool(options = {}) {
         const compendiumPlaceActor = event.target.closest('[data-compendium-place-actor]');
         if (compendiumPlaceActor) {
           const presetId = compendiumPlaceActor.dataset.compendiumPlaceActor;
-          const preset = (api.ruleset?.actor?.templates?.presets || []).find(item => item.id === presetId);
+          const builtInPreset = (api.ruleset?.actor?.templates?.presets || []).find(item => item.id === presetId);
+          const customPreset = !builtInPreset ? importedCompendiumActors.find(item => String(item.id) === String(presetId)) : null;
+          const preset = builtInPreset || customPreset;
           try {
-            const actorId = await importPresetActor(presetId);
+            let actorId = null;
+            if (builtInPreset) {
+              actorId = await importPresetActor(presetId);
+            } else if (customPreset) {
+              const created = classifyNewImportedActor(createActorFromImport(customPreset, { ruleset: api.ruleset }), customPreset.type || 'pc');
+              if (await persistActorAndRender(created, { source: 'compendium:pack-actor.place' })) actorId = created.id;
+            }
             if (!actorId) return;
             renderPanelNow();
             tokenController.beginPlacement(actorId, { actorLink: preset?.type === 'pc' });
@@ -1363,7 +1460,8 @@ export function createEntityUiTool(options = {}) {
         if (compendiumImportAction) {
           if (!requireStructure('只有 GM 可以导入共享技能')) return;
           const actionId = compendiumImportAction.dataset.compendiumImportAction;
-          const preset = (api.ruleset?.actions?.presets || []).find(item => String(item.id) === String(actionId));
+          const allCompendiumActions = [...(api.ruleset?.actions?.presets || []), ...importedCompendiumActions];
+          const preset = allCompendiumActions.find(item => String(item.id) === String(actionId));
           if (!preset) return;
           try {
             await api.world.performOperations([{
@@ -1384,7 +1482,7 @@ export function createEntityUiTool(options = {}) {
             ? grantActionBtn.dataset.compendiumGrantAction
             : grantActionBtn.dataset.dirActionGrant;
           const sourceList = isCompendium
-            ? (api.ruleset?.actions?.presets || [])
+            ? [...(api.ruleset?.actions?.presets || []), ...importedCompendiumActions]
             : (api.world?.get?.()?.actions || []);
           const action = sourceList.find(item => String(item?.id) === String(actionId));
           if (!action) return;
@@ -1395,6 +1493,42 @@ export function createEntityUiTool(options = {}) {
             await api.world.performOperations([{ type: 'actor.action.upsert', payload }], { source: 'directory:action.grant' });
             setStatus(`已将「${action.name}」添加到选中角色`);
           } catch (error) { setStatus(`添加技能失败：${error?.message || error}`); }
+          return;
+        }
+        const grantItemBtn = event.target.closest('[data-compendium-grant-item]');
+        if (grantItemBtn) {
+          const selected = currentSelectedActorContext();
+          if (!selected) { setStatus('请先在地图上选中一个可控制的棋子'); return; }
+          const itemId = grantItemBtn.dataset.compendiumGrantItem;
+          const item = importedCompendiumItems.find(entry => String(entry?.id || entry?.name) === String(itemId));
+          if (!item) return;
+          try {
+            await performCanonicalRuntimeOperation({ type: 'inventory.upsert', item: structuredClone(item) }, {
+              source: 'compendium:item.grant',
+              actorId: selected.actorId,
+              tokenId: selected.synthetic ? selected.token.id : null,
+              sceneId: selected.sceneId,
+            });
+            setStatus(`已将物品「${item.name}」添加到选中角色`);
+          } catch (error) { setStatus(`添加物品失败：${error?.message || error}`); }
+          return;
+        }
+        const grantFeatureBtn = event.target.closest('[data-compendium-grant-feature]');
+        if (grantFeatureBtn) {
+          const selected = currentSelectedActorContext();
+          if (!selected) { setStatus('请先在地图上选中一个可控制的棋子'); return; }
+          const featId = grantFeatureBtn.dataset.compendiumGrantFeature;
+          const feature = importedCompendiumFeatures.find(entry => String(entry?.id || entry?.name) === String(featId));
+          if (!feature) return;
+          try {
+            await performCanonicalRuntimeOperation({ type: 'feature.upsert', feature: structuredClone(feature) }, {
+              source: 'compendium:feature.grant',
+              actorId: selected.actorId,
+              tokenId: selected.synthetic ? selected.token.id : null,
+              sceneId: selected.sceneId,
+            });
+            setStatus(`已将专长/特性「${feature.name}」添加到选中角色`);
+          } catch (error) { setStatus(`添加专长/特性失败：${error?.message || error}`); }
           return;
         }
         if (event.target.closest('[data-dir-action-new]')) {
@@ -1814,6 +1948,17 @@ export function createEntityUiTool(options = {}) {
           });
         } else if (action === 'add-form') {
           if (requireActorStructureEdit(record)) api.entities.requestImport({ actorId: record.actorId, actorType: 'pc' });
+        }
+        else if (action === 'export-json') {
+          const envelope = exportActorCardJson(actor, api.ruleset?.id || actor.rulesetId || 'unknown');
+          const safeName = String(actor.name || 'actor').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'actor';
+          downloadJsonFile(`${safeName}.actor.json`, envelope);
+          setStatus(`已导出角色卡「${actor.name}」JSON`);
+        }
+        else if (action === 'import-json') {
+          pendingActorJsonSheetKey = record.key;
+          actorJsonInput.value = '';
+          actorJsonInput.click();
         }
         else if (action === 'avatar') {
           if (!record.tokenId && requireActorStructureEdit(record)) {
@@ -2413,6 +2558,137 @@ export function createEntityUiTool(options = {}) {
         } finally {
           avatarInput.value = '';
           pendingAvatarSheetKey = null;
+        }
+      });
+
+      actorJsonInput.addEventListener('change', async () => {
+        const record = sheetManager.get(pendingActorJsonSheetKey);
+        const context = record ? resolveSheetRecord(record) : null;
+        const actor = context?.actor || null;
+        const file = actorJsonInput.files?.[0];
+        if (!record || !actor || !file) {
+          actorJsonInput.value = '';
+          pendingActorJsonSheetKey = null;
+          return;
+        }
+        try {
+          const text = await file.text();
+          const parsed = parseActorCardJson(text, api.ruleset?.id || null);
+          if (!parsed.ok) {
+            windowNode.alert?.(parsed.error);
+            setStatus(parsed.error);
+            return;
+          }
+          const runtimeAllowed = context.token
+            ? (!api.multiplayer?.getStatus?.()?.connected || api.permissions?.can?.('token.control', { token: context.token }) === true)
+            : api.permissions?.can?.('actor.edit', { actorId: actor.id, actor }) === true;
+          const sheet = createLiveActorSheet(actor, context.token, record, { canRuntimeEdit: runtimeAllowed });
+          const importedSystem = typeof api.ruleset?.actor?.normalizeSystem === 'function'
+            ? api.ruleset.actor.normalizeSystem(parsed.actor.system)
+            : structuredClone(parsed.actor.system);
+          const patch = {
+            name: parsed.actor.name,
+            ...importedSystem,
+          };
+          if (sheet.context.requiresApproval) {
+            await stageOrApplyEdit(record, context, {
+              operation: { type: 'stats.patch', patch },
+              summaryLine: `导入角色卡 JSON：${parsed.actor.name}`,
+              source: 'entities:actor.json-import',
+            });
+          } else if (!record.tokenId && isCurrentUserGm()) {
+            const current = store.actor(actor.id);
+            if (!current) throw new Error('角色已删除');
+            current.name = parsed.actor.name;
+            if (parsed.actor.img) current.img = parsed.actor.img;
+            current.system = importedSystem;
+            if (Array.isArray(parsed.actor.effects)) current.effects = structuredClone(parsed.actor.effects);
+            if (parsed.actor.prototypeToken) current.prototypeToken = structuredClone(parsed.actor.prototypeToken);
+            await persistActorAndRender(current, { source: 'entities:actor.json-import' });
+            setStatus(`已导入角色卡 JSON：${parsed.actor.name}`);
+          } else {
+            await stageOrApplyEdit(record, context, {
+              operation: { type: 'stats.patch', patch },
+              summaryLine: `导入角色卡 JSON：${parsed.actor.name}`,
+              source: 'entities:actor.json-import',
+            });
+          }
+        } catch (error) {
+          windowNode.alert?.(`角色卡 JSON 导入失败：${error?.message || error}`);
+          setStatus(`角色卡 JSON 导入失败：${error?.message || error}`);
+        } finally {
+          actorJsonInput.value = '';
+          pendingActorJsonSheetKey = null;
+        }
+      });
+
+      compendiumJsonInput.addEventListener('change', async () => {
+        const file = compendiumJsonInput.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = parseCompendiumPackJson(text, api.ruleset?.id || null);
+          if (!parsed.ok) {
+            windowNode.alert?.(parsed.error);
+            setStatus(parsed.error);
+            return;
+          }
+          const { buckets } = parsed;
+          let addedActors = 0;
+          let addedActions = 0;
+          let addedItems = 0;
+          let addedFeatures = 0;
+
+          for (const actorEntry of [...buckets.actors, ...buckets.monsters]) {
+            const entryId = String(actorEntry.id || `pack-actor-${Date.now()}-${addedActors + 1}`);
+            const normalizedEntry = { ...actorEntry, id: entryId };
+            const existingIdx = importedCompendiumActors.findIndex(item => String(item.id) === entryId);
+            if (existingIdx >= 0) importedCompendiumActors[existingIdx] = normalizedEntry;
+            else importedCompendiumActors.push(normalizedEntry);
+            addedActors += 1;
+          }
+          const worldOps = [];
+          for (const actionEntry of [...buckets.actions, ...buckets.spells]) {
+            const entryId = String(actionEntry.id || `pack-action-${Date.now()}-${addedActions + 1}`);
+            const normalizedEntry = { ...actionEntry, id: entryId };
+            const existingIdx = importedCompendiumActions.findIndex(item => String(item.id) === entryId);
+            if (existingIdx >= 0) importedCompendiumActions[existingIdx] = normalizedEntry;
+            else importedCompendiumActions.push(normalizedEntry);
+            worldOps.push({ type: 'world.action.upsert', payload: { action: structuredClone(normalizedEntry) } });
+            addedActions += 1;
+          }
+          for (const itemEntry of buckets.items) {
+            const entryId = String(itemEntry.id || itemEntry.name || `pack-item-${Date.now()}-${addedItems + 1}`);
+            const normalizedEntry = { ...itemEntry, id: entryId };
+            const existingIdx = importedCompendiumItems.findIndex(item => String(item.id) === entryId);
+            if (existingIdx >= 0) importedCompendiumItems[existingIdx] = normalizedEntry;
+            else importedCompendiumItems.push(normalizedEntry);
+            addedItems += 1;
+          }
+          for (const featEntry of buckets.features) {
+            const entryId = String(featEntry.id || featEntry.name || `pack-feat-${Date.now()}-${addedFeatures + 1}`);
+            const normalizedEntry = { ...featEntry, id: entryId };
+            const existingIdx = importedCompendiumFeatures.findIndex(item => String(item.id) === entryId);
+            if (existingIdx >= 0) importedCompendiumFeatures[existingIdx] = normalizedEntry;
+            else importedCompendiumFeatures.push(normalizedEntry);
+            addedFeatures += 1;
+          }
+          if (worldOps.length && api.world?.performOperations) {
+            await api.world.performOperations(worldOps, { source: 'compendium:pack.import' });
+          }
+          renderPanelNow();
+          const summary = [
+            addedActors ? `角色/怪物 ${addedActors}` : '',
+            addedActions ? `动作/法术 ${addedActions}` : '',
+            addedItems ? `物品 ${addedItems}` : '',
+            addedFeatures ? `专长/特性 ${addedFeatures}` : '',
+          ].filter(Boolean).join('、');
+          setStatus(`已导入合集包「${parsed.name}」（${summary || '0 项'}）`);
+        } catch (error) {
+          windowNode.alert?.(`合集包 JSON 导入失败：${error?.message || error}`);
+          setStatus(`合集包 JSON 导入失败：${error?.message || error}`);
+        } finally {
+          compendiumJsonInput.value = '';
         }
       });
 

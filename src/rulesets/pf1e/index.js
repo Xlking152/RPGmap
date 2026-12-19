@@ -11,6 +11,7 @@ import {
 } from './actions.js';
 import { PF1E_ACTOR_PRESETS, createPf1eActorFromPreset } from './presets.js';
 import { PF1E_UI_CONFIG } from './ui-config.js';
+import { parsePf1eDnnActorSheets, importPf1eDnnActorXlsx } from './importers/xlsx.js';
 
 export const pf1eRuleset = prepareRuleset({
   apiVersion: 1,
@@ -86,6 +87,14 @@ export const pf1eRuleset = prepareRuleset({
     evaluateActionCheck: evaluatePf1eActionCheck,
   },
   ui: PF1E_UI_CONFIG,
+  importers: {
+    xlsx: {
+      id: 'dnn-pf1e-v2',
+      title: 'PF1e【DNN】Excel 人物卡 v2.0',
+      parse: parsePf1eDnnActorSheets,
+      importFile: importPf1eDnnActorXlsx,
+    },
+  },
   metadata: {
     builtIn: true,
     defaultDistanceUnit: 'ft',

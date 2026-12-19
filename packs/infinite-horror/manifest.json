@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "rulesetId": "infinite-horror",
+  "version": "1.1.0",
+  "generatedAt": "2026-12-19T00:00:00.000Z",
+  "packs": [
+    {
+      "file": "actors.json",
+      "packId": "ih-starter-actors",
+      "category": "actors",
+      "name": "无限跑团预设轮回者包",
+      "count": 1
+    },
+    {
+      "file": "monsters.json",
+      "packId": "ih-starter-monsters",
+      "category": "monsters",
+      "name": "无限跑团预设怪物包",
+      "count": 1
+    },
+    {
+      "file": "actions.json",
+      "packId": "ih-starter-actions",
+      "category": "actions",
+      "name": "无限跑团招式与攻击包",
+      "count": 3
+    },
+    {
+      "file": "items.json",
+      "packId": "ih-starter-items",
+      "category": "items",
+      "name": "无限跑团常用道具包",
+      "count": 4
+    },
+    {
+      "file": "features.json",
+      "packId": "ih-starter-features",
+      "category": "features",
+      "name": "无限跑团血统与特质包",
+      "count": 2
+    }
+  ]
+}

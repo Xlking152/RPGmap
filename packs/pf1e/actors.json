@@ -1,0 +1,2745 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "actors",
+  "packId": "pf1e-starter-actors",
+  "name": "PF1e 预设 PC 角色包",
+  "version": "1.0.0",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "items": [
+    {
+      "id": "pf1e-preset-human-fighter-1",
+      "name": "人类战士（1级）",
+      "type": "pc",
+      "img": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2229%22%20fill%3D%22%231e3a8a%22%20stroke%3D%22%23f8fafc%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2223%22%20fill%3D%22none%22%20stroke%3D%22%2393c5fd%22%20stroke-width%3D%222%22%20opacity%3D%220.85%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-size%3D%2228%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3E%E6%88%98%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "summary": "HP 12 · AC 19 · 鳞甲+重盾 · 长剑/巨剑/猛力攻击/绊摔/长弓",
+      "tags": [
+        "PC",
+        "战士",
+        "1级",
+        "近战",
+        "前排"
+      ],
+      "system": {
+        "identity": {
+          "race": "人类",
+          "className": "战士",
+          "level": 1,
+          "alignment": "守序中立",
+          "size": "medium",
+          "subtitle": "人类战士",
+          "cr": "",
+          "background": ""
+        },
+        "tokenAppearance": {
+          "color": "#1e3a8a",
+          "diameterMeters": 1
+        },
+        "attributes": {
+          "str": 16,
+          "dex": 13,
+          "con": 14,
+          "int": 10,
+          "wis": 12,
+          "cha": 8
+        },
+        "health": {
+          "max": 12
+        },
+        "defense": {
+          "armorBonus": 5,
+          "shieldBonus": 2,
+          "naturalArmorBonus": 0,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 1,
+          "miscInitiative": 4,
+          "speedFeet": 30,
+          "speedMeters": 9,
+          "reachFeet": 5,
+          "miscAttack": 0,
+          "miscCmb": 0,
+          "miscCmd": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": true,
+            "waterWalk": false,
+            "fly": false,
+            "flySpeedFeet": 0,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 2,
+          "baseRef": 0,
+          "baseWill": 0,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "resources": [
+          {
+            "id": "second-wind",
+            "name": "战术调整（每日提醒）",
+            "max": 1,
+            "current": 1
+          }
+        ],
+        "skills": [
+          {
+            "id": "climb",
+            "name": "攀爬",
+            "ability": "str",
+            "ranks": 1,
+            "classSkill": true,
+            "misc": 0
+          },
+          {
+            "id": "intimidate",
+            "name": "威吓",
+            "ability": "cha",
+            "ranks": 1,
+            "classSkill": true,
+            "misc": 0
+          },
+          {
+            "id": "perception",
+            "name": "察觉",
+            "ability": "wis",
+            "ranks": 1,
+            "classSkill": false,
+            "misc": 0
+          }
+        ],
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": false,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "notes": "专长：猛力攻击、精通先攻、武器专攻（长剑）。鳞甲(5)+重盾(2)提供高前排 AC。",
+        "actions": [
+          {
+            "id": "pf1e-longsword",
+            "name": "长剑",
+            "description": "标准单手军用武器（19–20/×2，挥砍）。",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.meleeAttack+1",
+              "critThreatMin": 19,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d8+@abilities.str.mod",
+                  "damageType": "挥砍",
+                  "woundType": "L",
+                  "label": "长剑伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-greatsword",
+            "name": "巨剑",
+            "description": "双手重型军用武器（19–20/×2，挥砍）。力量加值通常 ×1.5。",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.meleeAttack",
+              "critThreatMin": 19,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "2d6+@abilities.str.mod",
+                  "damageType": "挥砍",
+                  "woundType": "L",
+                  "label": "巨剑伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-power-attack",
+            "name": "猛力攻击",
+            "description": "战斗专长：近战攻击承受 -1 减值换取 +2 伤害（双手武器通常为 +3；BAB 每 +4 递增）。",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.meleeAttack-1",
+              "critThreatMin": 19,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d8+@abilities.str.mod+2",
+                  "damageType": "挥砍",
+                  "woundType": "L",
+                  "label": "猛力攻击伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-trip",
+            "name": "战技：绊摔",
+            "description": "CMB 对抗目标 CMD；命中后挂「倒地」状态。",
+            "category": "ability",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.cmb",
+              "critThreatMin": 20,
+              "critMultiplier": 1,
+              "confirmCrit": false,
+              "defenseStat": "cmd",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-prone",
+                  "stacks": 1,
+                  "duration": null,
+                  "trigger": "onHit",
+                  "note": "被绊摔倒地"
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-longbow",
+            "name": "长弓",
+            "description": "远程军用弓（20/×3，穿刺，射程增量 100 ft / 30 m）。",
+            "category": "attack",
+            "rangeMeters": 30,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 30,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "ranged",
+              "bonusFormula": "@combat.rangedAttack",
+              "critThreatMin": 20,
+              "critMultiplier": 3,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d8",
+                  "damageType": "穿刺",
+                  "woundType": "L",
+                  "label": "长弓伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "spellcasting": {
+          "casterLevel": 0,
+          "ability": null,
+          "concentrationMisc": 0,
+          "spellSlots": {
+            "0": {
+              "current": 0,
+              "max": 0
+            },
+            "1": {
+              "current": 0,
+              "max": 0
+            },
+            "2": {
+              "current": 0,
+              "max": 0
+            },
+            "3": {
+              "current": 0,
+              "max": 0
+            },
+            "4": {
+              "current": 0,
+              "max": 0
+            },
+            "5": {
+              "current": 0,
+              "max": 0
+            },
+            "6": {
+              "current": 0,
+              "max": 0
+            },
+            "7": {
+              "current": 0,
+              "max": 0
+            },
+            "8": {
+              "current": 0,
+              "max": 0
+            },
+            "9": {
+              "current": 0,
+              "max": 0
+            }
+          }
+        },
+        "classes": [],
+        "features": [],
+        "inventory": [],
+        "currency": {
+          "pp": 0,
+          "gp": 0,
+          "sp": 0,
+          "cp": 0
+        },
+        "runtime": {
+          "attributeAdjustments": {},
+          "resources": {
+            "second-wind": {
+              "current": 1,
+              "maxOverride": null
+            }
+          },
+          "customResources": [],
+          "spellSlots": {
+            "0": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "1": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "2": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "3": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "4": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "5": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "6": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "7": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "8": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "9": {
+              "current": 0,
+              "maxOverride": null
+            }
+          },
+          "health": {
+            "mode": "hp",
+            "maxOverride": null,
+            "current": 12,
+            "temp": 0,
+            "nonlethal": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "pf1e-preset-elf-wizard-5",
+      "name": "精灵法师（5级）",
+      "type": "pc",
+      "img": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2229%22%20fill%3D%22%234c1d95%22%20stroke%3D%22%23f8fafc%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2223%22%20fill%3D%22none%22%20stroke%3D%22%23c4b5fd%22%20stroke-width%3D%222%22%20opacity%3D%220.85%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-size%3D%2228%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3E%E6%B3%95%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "summary": "HP 22 · AC 12（法师护甲16）· CL 5 · 0–3环法术位 · 火球/闪电/加速",
+      "tags": [
+        "PC",
+        "法师",
+        "5级",
+        "奥术",
+        "施法者"
+      ],
+      "system": {
+        "identity": {
+          "race": "精灵",
+          "className": "法师",
+          "level": 5,
+          "alignment": "中立善良",
+          "size": "medium",
+          "subtitle": "精灵法师",
+          "cr": "",
+          "background": ""
+        },
+        "tokenAppearance": {
+          "color": "#4c1d95",
+          "diameterMeters": 1
+        },
+        "attributes": {
+          "str": 8,
+          "dex": 14,
+          "con": 12,
+          "int": 18,
+          "wis": 12,
+          "cha": 10
+        },
+        "health": {
+          "max": 22
+        },
+        "defense": {
+          "armorBonus": 0,
+          "shieldBonus": 0,
+          "naturalArmorBonus": 0,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 2,
+          "miscInitiative": 0,
+          "speedFeet": 30,
+          "speedMeters": 9,
+          "reachFeet": 5,
+          "miscAttack": 0,
+          "miscCmb": 0,
+          "miscCmd": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": true,
+            "waterWalk": false,
+            "fly": false,
+            "flySpeedFeet": 0,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 1,
+          "baseRef": 1,
+          "baseWill": 4,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "spellcasting": {
+          "casterLevel": 5,
+          "ability": "int",
+          "concentrationMisc": 0,
+          "spellSlots": {
+            "0": {
+              "current": 4,
+              "max": 4
+            },
+            "1": {
+              "current": 4,
+              "max": 4
+            },
+            "2": {
+              "current": 3,
+              "max": 3
+            },
+            "3": {
+              "current": 2,
+              "max": 2
+            },
+            "4": {
+              "current": 0,
+              "max": 0
+            },
+            "5": {
+              "current": 0,
+              "max": 0
+            },
+            "6": {
+              "current": 0,
+              "max": 0
+            },
+            "7": {
+              "current": 0,
+              "max": 0
+            },
+            "8": {
+              "current": 0,
+              "max": 0
+            },
+            "9": {
+              "current": 0,
+              "max": 0
+            }
+          }
+        },
+        "resources": [
+          {
+            "id": "arcane-bond",
+            "name": "奥术联结（每日1次）",
+            "max": 1,
+            "current": 1
+          },
+          {
+            "id": "school-power",
+            "name": "学派能力",
+            "max": 7,
+            "current": 7
+          }
+        ],
+        "skills": [
+          {
+            "id": "spellcraft",
+            "name": "法术辨识",
+            "ability": "int",
+            "ranks": 5,
+            "classSkill": true,
+            "misc": 0
+          },
+          {
+            "id": "knowledge-arcana",
+            "name": "知识（奥秘）",
+            "ability": "int",
+            "ranks": 5,
+            "classSkill": true,
+            "misc": 0
+          },
+          {
+            "id": "perception",
+            "name": "察觉",
+            "ability": "wis",
+            "ranks": 5,
+            "classSkill": false,
+            "misc": 2
+          }
+        ],
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": true,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "notes": "开战前常驻法师护甲(+4护甲)与护盾术(+4盾牌)；具备精灵昏暗视觉。",
+        "actions": [
+          {
+            "id": "pf1e-fireball",
+            "name": "火球术（3环）",
+            "description": "20 ft（6 m）半径爆炎，反射豁免减半（默认 5d6 火焰，并附带可选地形破坏）。",
+            "category": "spell",
+            "rangeMeters": 120,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 3,
+              "amount": 1,
+              "label": "3 环法术位"
+            },
+            "targeting": {
+              "mode": "circle",
+              "sizeMeters": 6,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "save",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": "ref",
+              "dc": 16,
+              "saveOutcome": "half",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "5d6",
+                  "damageType": "火焰",
+                  "woundType": "L",
+                  "label": "火球术",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": true,
+              "damageValue": 18,
+              "affectsDoors": true,
+              "affectsWalls": false,
+              "affectsDestructible": true,
+              "severeDamage": false,
+              "craterEnabled": true,
+              "categories": [
+                "door",
+                "terrain",
+                "vegetation",
+                "bridge"
+              ]
+            }
+          },
+          {
+            "id": "pf1e-lightning-bolt",
+            "name": "闪电束（3环）",
+            "description": "120 ft（36 m）× 5 ft（1.5 m）线状雷电，反射豁免减半（默认 5d6 闪电）。",
+            "category": "spell",
+            "rangeMeters": 36,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 3,
+              "amount": 1,
+              "label": "3 环法术位"
+            },
+            "targeting": {
+              "mode": "line",
+              "sizeMeters": 36,
+              "widthMeters": 1.5,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "save",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": "ref",
+              "dc": 16,
+              "saveOutcome": "half",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "5d6",
+                  "damageType": "闪电",
+                  "woundType": "L",
+                  "label": "闪电束",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-haste",
+            "name": "加速术（3环）",
+            "description": "群体增益：范围内友军挂「加速」（攻击 +1 / 反射 +1 / AC +1 闪避）。",
+            "category": "spell",
+            "rangeMeters": 10.5,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 3,
+              "amount": 1,
+              "label": "3 环法术位"
+            },
+            "targeting": {
+              "mode": "circle",
+              "sizeMeters": 4.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-haste",
+                  "stacks": 1,
+                  "duration": {
+                    "unit": "rounds",
+                    "value": 5
+                  },
+                  "trigger": "always",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-magic-missile",
+            "name": "魔法飞弹（1环）",
+            "description": "必中力场飞弹（默认按 5 级施法者计 3 枚飞弹共 3d4+3；护盾术可免疫）。",
+            "category": "spell",
+            "rangeMeters": 45,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 45,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "3d4+3",
+                  "damageType": "力场",
+                  "woundType": "L",
+                  "label": "魔法飞弹",
+                  "multiplyOnCrit": false
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-burning-hands",
+            "name": "燃烧之手（1环）",
+            "description": "15 ft（4.5 m）锥形火焰，反射豁免减半（默认按 3d4 火焰）。",
+            "category": "spell",
+            "rangeMeters": 4.5,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "cone",
+              "sizeMeters": 4.5,
+              "widthMeters": 0,
+              "angleDeg": 90,
+              "includeAllies": true,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "save",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": "ref",
+              "dc": 14,
+              "saveOutcome": "half",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "3d4",
+                  "damageType": "火焰",
+                  "woundType": "L",
+                  "label": "燃烧之手",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-grease",
+            "name": "油腻术（1环）",
+            "description": "10 ft × 10 ft（3 m × 3 m）油脂区域，反射豁免失败者立即挂「倒地」。",
+            "category": "spell",
+            "rangeMeters": 9,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "rect",
+              "sizeMeters": 3,
+              "widthMeters": 3,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "save",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": "ref",
+              "dc": 15,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-prone",
+                  "stacks": 1,
+                  "duration": null,
+                  "trigger": "onSaveFail",
+                  "note": "滑倒"
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-web",
+            "name": "蛛网术（2环）",
+            "description": "20 ft（6 m）半径蛛网区域，反射豁免失败者挂「纠缠」。",
+            "category": "spell",
+            "rangeMeters": 45,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 2,
+              "amount": 1,
+              "label": "2 环法术位"
+            },
+            "targeting": {
+              "mode": "circle",
+              "sizeMeters": 6,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "save",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": "ref",
+              "dc": 16,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-entangled",
+                  "stacks": 1,
+                  "duration": {
+                    "unit": "rounds",
+                    "value": 10
+                  },
+                  "trigger": "onSaveFail",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-mage-armor",
+            "name": "法师护甲（1环）",
+            "description": "为目标提供 +4 护甲 AC 加值（与普通护甲同类取高不叠加）。",
+            "category": "spell",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-mage-armor",
+                  "stacks": 1,
+                  "duration": null,
+                  "trigger": "always",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-shield",
+            "name": "护盾术（1环）",
+            "description": "自身获得 +4 盾牌 AC 加值并免疫魔法飞弹（持续 1 分钟/CL）。",
+            "category": "spell",
+            "rangeMeters": 0,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "self",
+              "sizeMeters": 0,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-shield",
+                  "stacks": 1,
+                  "duration": {
+                    "unit": "rounds",
+                    "value": 10
+                  },
+                  "trigger": "always",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-dagger",
+            "name": "匕首",
+            "description": "轻型简单武器（19–20/×2，穿刺或挥砍，可投掷 10 ft）。",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.meleeAttack",
+              "critThreatMin": 19,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d4+@abilities.str.mod",
+                  "damageType": "穿刺",
+                  "woundType": "L",
+                  "label": "匕首伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "classes": [],
+        "features": [],
+        "inventory": [],
+        "currency": {
+          "pp": 0,
+          "gp": 0,
+          "sp": 0,
+          "cp": 0
+        },
+        "runtime": {
+          "attributeAdjustments": {},
+          "resources": {
+            "arcane-bond": {
+              "current": 1,
+              "maxOverride": null
+            },
+            "school-power": {
+              "current": 7,
+              "maxOverride": null
+            }
+          },
+          "customResources": [],
+          "spellSlots": {
+            "0": {
+              "current": 4,
+              "maxOverride": null
+            },
+            "1": {
+              "current": 4,
+              "maxOverride": null
+            },
+            "2": {
+              "current": 3,
+              "maxOverride": null
+            },
+            "3": {
+              "current": 2,
+              "maxOverride": null
+            },
+            "4": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "5": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "6": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "7": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "8": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "9": {
+              "current": 0,
+              "maxOverride": null
+            }
+          },
+          "health": {
+            "mode": "hp",
+            "maxOverride": null,
+            "current": 22,
+            "temp": 0,
+            "nonlethal": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "pf1e-preset-dwarf-cleric-3",
+      "name": "矮人牧师（3级）",
+      "type": "pc",
+      "img": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2229%22%20fill%3D%22%230f766e%22%20stroke%3D%22%23f8fafc%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2223%22%20fill%3D%22none%22%20stroke%3D%22%235eead4%22%20stroke-width%3D%222%22%20opacity%3D%220.85%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-size%3D%2228%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3E%E7%89%A7%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "summary": "HP 24 · AC 18 · CL 3 · 引导正能量 4/日 · 治疗/祝福/定身/防护邪恶",
+      "tags": [
+        "PC",
+        "牧师",
+        "3级",
+        "神术",
+        "治疗"
+      ],
+      "system": {
+        "identity": {
+          "race": "矮人",
+          "className": "牧师",
+          "level": 3,
+          "alignment": "守序善良",
+          "size": "medium",
+          "subtitle": "矮人牧师",
+          "cr": "",
+          "background": ""
+        },
+        "tokenAppearance": {
+          "color": "#0f766e",
+          "diameterMeters": 1
+        },
+        "attributes": {
+          "str": 14,
+          "dex": 10,
+          "con": 14,
+          "int": 10,
+          "wis": 16,
+          "cha": 12
+        },
+        "health": {
+          "max": 24
+        },
+        "defense": {
+          "armorBonus": 6,
+          "shieldBonus": 2,
+          "naturalArmorBonus": 0,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 2,
+          "miscInitiative": 0,
+          "speedFeet": 20,
+          "speedMeters": 6,
+          "reachFeet": 5,
+          "miscAttack": 0,
+          "miscCmb": 0,
+          "miscCmd": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": true,
+            "waterWalk": false,
+            "fly": false,
+            "flySpeedFeet": 0,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 3,
+          "baseRef": 1,
+          "baseWill": 3,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "spellcasting": {
+          "casterLevel": 3,
+          "ability": "wis",
+          "concentrationMisc": 0,
+          "spellSlots": {
+            "0": {
+              "current": 4,
+              "max": 4
+            },
+            "1": {
+              "current": 3,
+              "max": 3
+            },
+            "2": {
+              "current": 2,
+              "max": 2
+            },
+            "3": {
+              "current": 0,
+              "max": 0
+            },
+            "4": {
+              "current": 0,
+              "max": 0
+            },
+            "5": {
+              "current": 0,
+              "max": 0
+            },
+            "6": {
+              "current": 0,
+              "max": 0
+            },
+            "7": {
+              "current": 0,
+              "max": 0
+            },
+            "8": {
+              "current": 0,
+              "max": 0
+            },
+            "9": {
+              "current": 0,
+              "max": 0
+            }
+          }
+        },
+        "resources": [
+          {
+            "id": "channel-energy",
+            "name": "引导正能量（2d6）",
+            "max": 4,
+            "current": 4
+          }
+        ],
+        "skills": [
+          {
+            "id": "heal",
+            "name": "医疗",
+            "ability": "wis",
+            "ranks": 3,
+            "classSkill": true,
+            "misc": 0
+          },
+          {
+            "id": "sense-motive",
+            "name": "察言观色",
+            "ability": "wis",
+            "ranks": 3,
+            "classSkill": true,
+            "misc": 0
+          },
+          {
+            "id": "religion",
+            "name": "知识（宗教）",
+            "ability": "int",
+            "ranks": 3,
+            "classSkill": true,
+            "misc": 0
+          }
+        ],
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": false,
+          "darkvisionFeet": 60,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "notes": "矮人暗视 60 ft，穿胸甲速度保持 20 ft (6 m)；对抗毒素/法术/类法术豁免 +2 种族加值。",
+        "actions": [
+          {
+            "id": "pf1e-cure-light-wounds",
+            "name": "治疗轻伤（1环）",
+            "description": "正能量触及治疗，默认恢复 1d8+3 HP（同步消除等量非致命伤害）。",
+            "category": "spell",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": {
+                "formula": "1d8+3",
+                "woundType": "L",
+                "label": "治疗轻伤"
+              },
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-cure-moderate-wounds",
+            "name": "治疗中伤（2环）",
+            "description": "正能量触及治疗，恢复 2d8+3 HP（同步消除等量非致命伤害）。",
+            "category": "spell",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 2,
+              "amount": 1,
+              "label": "2 环法术位"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": {
+                "formula": "2d8+3",
+                "woundType": "L",
+                "label": "治疗中伤"
+              },
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-bless",
+            "name": "祝福术（1环）",
+            "description": "群体增益：50 ft（15 m）内所有友军获得「祝福」（攻击 +1 士气）。",
+            "category": "spell",
+            "rangeMeters": 15,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "circle",
+              "sizeMeters": 15,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-bless",
+                  "stacks": 1,
+                  "duration": {
+                    "unit": "rounds",
+                    "value": 10
+                  },
+                  "trigger": "always",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-protection-from-evil",
+            "name": "防护邪恶（1环）",
+            "description": "目标获得 +2 偏斜 AC 与 +2 抗力豁免（持续 1 分钟/CL）。",
+            "category": "spell",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 1,
+              "amount": 1,
+              "label": "1 环法术位"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-protection-from-evil",
+                  "stacks": 1,
+                  "duration": {
+                    "unit": "rounds",
+                    "value": 10
+                  },
+                  "trigger": "always",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-hold-person",
+            "name": "定身术（2环）",
+            "description": "对类人生物施放，意志豁免失败则挂「麻痹」状态。",
+            "category": "spell",
+            "rangeMeters": 45,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 2,
+              "amount": 1,
+              "label": "2 环法术位"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 45,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "save",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": "will",
+              "dc": 16,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-paralyzed",
+                  "stacks": 1,
+                  "duration": {
+                    "unit": "rounds",
+                    "value": 3
+                  },
+                  "trigger": "onSaveFail",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-barkskin",
+            "name": "树肤术（2环）",
+            "description": "使目标皮肤化为坚韧树皮，获得 +2 天生护甲 AC（高 CL 可递增）。",
+            "category": "spell",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "spellSlot",
+              "spellLevel": 2,
+              "amount": 1,
+              "label": "2 环法术位"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": true,
+              "includeSelf": true,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "none",
+              "attackType": null,
+              "bonusFormula": "",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-barkskin",
+                  "stacks": 1,
+                  "duration": {
+                    "unit": "rounds",
+                    "value": 10
+                  },
+                  "trigger": "always",
+                  "note": ""
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-warhammer",
+            "name": "战锤",
+            "description": "标准单手军用武器（19–20/×2，挥砍）。",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.meleeAttack",
+              "critThreatMin": 20,
+              "critMultiplier": 3,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d8+@abilities.str.mod",
+                  "damageType": "钝击",
+                  "woundType": "L",
+                  "label": "战锤伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "classes": [],
+        "features": [],
+        "inventory": [],
+        "currency": {
+          "pp": 0,
+          "gp": 0,
+          "sp": 0,
+          "cp": 0
+        },
+        "runtime": {
+          "attributeAdjustments": {},
+          "resources": {
+            "channel-energy": {
+              "current": 4,
+              "maxOverride": null
+            }
+          },
+          "customResources": [],
+          "spellSlots": {
+            "0": {
+              "current": 4,
+              "maxOverride": null
+            },
+            "1": {
+              "current": 3,
+              "maxOverride": null
+            },
+            "2": {
+              "current": 2,
+              "maxOverride": null
+            },
+            "3": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "4": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "5": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "6": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "7": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "8": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "9": {
+              "current": 0,
+              "maxOverride": null
+            }
+          },
+          "health": {
+            "mode": "hp",
+            "maxOverride": null,
+            "current": 24,
+            "temp": 0,
+            "nonlethal": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "pf1e-preset-halfling-rogue-3",
+      "name": "半身人游荡者（3级）",
+      "type": "pc",
+      "img": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2229%22%20fill%3D%22%23b45309%22%20stroke%3D%22%23f8fafc%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2223%22%20fill%3D%22none%22%20stroke%3D%22%23fcd34d%22%20stroke-width%3D%222%22%20opacity%3D%220.85%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-size%3D%2228%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3E%E8%B4%BC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "summary": "HP 21 · AC 17 · 小型 · 偷袭 +2d6 · 高敏捷/反射/绊摔缴械",
+      "tags": [
+        "PC",
+        "游荡者",
+        "3级",
+        "小型",
+        "偷袭"
+      ],
+      "system": {
+        "identity": {
+          "race": "半身人",
+          "className": "游荡者",
+          "level": 3,
+          "alignment": "混乱中立",
+          "size": "small",
+          "subtitle": "半身人游荡者",
+          "cr": "",
+          "background": ""
+        },
+        "tokenAppearance": {
+          "color": "#b45309",
+          "diameterMeters": 1
+        },
+        "attributes": {
+          "str": 10,
+          "dex": 18,
+          "con": 12,
+          "int": 14,
+          "wis": 10,
+          "cha": 12
+        },
+        "health": {
+          "max": 21
+        },
+        "defense": {
+          "armorBonus": 2,
+          "shieldBonus": 0,
+          "naturalArmorBonus": 0,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 2,
+          "miscInitiative": 0,
+          "speedFeet": 20,
+          "speedMeters": 6,
+          "reachFeet": 5,
+          "miscAttack": 0,
+          "miscCmb": 0,
+          "miscCmd": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": true,
+            "waterWalk": false,
+            "fly": false,
+            "flySpeedFeet": 0,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 1,
+          "baseRef": 3,
+          "baseWill": 1,
+          "miscFort": 1,
+          "miscRef": 1,
+          "miscWill": 1
+        },
+        "resources": [
+          {
+            "id": "rogue-talent",
+            "name": "反射闪避标记",
+            "max": 1,
+            "current": 1
+          }
+        ],
+        "skills": [
+          {
+            "id": "stealth",
+            "name": "潜行",
+            "ability": "dex",
+            "ranks": 3,
+            "classSkill": true,
+            "misc": 4
+          },
+          {
+            "id": "acrobatics",
+            "name": "特技",
+            "ability": "dex",
+            "ranks": 3,
+            "classSkill": true,
+            "misc": 2
+          },
+          {
+            "id": "disable-device",
+            "name": "解除装置",
+            "ability": "dex",
+            "ranks": 3,
+            "classSkill": true,
+            "misc": 0
+          },
+          {
+            "id": "perception",
+            "name": "察觉",
+            "ability": "wis",
+            "ranks": 3,
+            "classSkill": true,
+            "misc": 2
+          }
+        ],
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": false,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "notes": "半身人全豁免 +1、潜行 +4、察觉 +2；目标带「措手不及」或「倒地」时偷袭触发额外 2d6 精确伤害。",
+        "actions": [
+          {
+            "id": "pf1e-sneak-attack",
+            "name": "偷袭",
+            "description": "目标处于「措手不及」或「倒地」等状态时，额外造成 2d6 精确伤害（重击不翻倍）。",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.bab+@abilities.dex.mod+@combat.attack+1",
+              "critThreatMin": 19,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d4+@abilities.str.mod",
+                  "damageType": "穿刺",
+                  "woundType": "L",
+                  "label": "基础武器伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [
+                {
+                  "label": "偷袭额外伤害",
+                  "whenTargetHasStatus": [
+                    "pf1e-flat-footed",
+                    "措手不及",
+                    "pf1e-prone",
+                    "倒地"
+                  ],
+                  "extraDamage": [
+                    {
+                      "formula": "2d6",
+                      "damageType": "精确",
+                      "woundType": "L",
+                      "label": "偷袭伤害",
+                      "multiplyOnCrit": false
+                    }
+                  ],
+                  "applyStatuses": [],
+                  "removeStatuses": []
+                }
+              ],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-dagger",
+            "name": "匕首",
+            "description": "轻型简单武器（19–20/×2，穿刺或挥砍，可投掷 10 ft）。",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.bab+@abilities.dex.mod+@combat.attack+1",
+              "critThreatMin": 19,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d4+@abilities.str.mod",
+                  "damageType": "穿刺",
+                  "woundType": "L",
+                  "label": "匕首伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-longbow",
+            "name": "短弓",
+            "description": "远程军用弓（20/×3，穿刺，射程增量 100 ft / 30 m）。",
+            "category": "attack",
+            "rangeMeters": 18,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 30,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "ranged",
+              "bonusFormula": "@combat.rangedAttack",
+              "critThreatMin": 20,
+              "critMultiplier": 3,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d6",
+                  "damageType": "穿刺",
+                  "woundType": "L",
+                  "label": "短弓伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-disarm",
+            "name": "战技：缴械",
+            "description": "CMB 对抗目标 CMD；成功击落目标手持的一件武器，超出 10 点可击飞更远。",
+            "category": "ability",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.cmb",
+              "critThreatMin": 20,
+              "critMultiplier": 1,
+              "confirmCrit": false,
+              "defenseStat": "cmd",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          },
+          {
+            "id": "pf1e-trip",
+            "name": "战技：绊摔",
+            "description": "CMB 对抗目标 CMD；命中后挂「倒地」状态。",
+            "category": "ability",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "@combat.cmb",
+              "critThreatMin": 20,
+              "critMultiplier": 1,
+              "confirmCrit": false,
+              "defenseStat": "cmd",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": 2,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [
+                {
+                  "statusId": "pf1e-prone",
+                  "stacks": 1,
+                  "duration": null,
+                  "trigger": "onHit",
+                  "note": "被绊摔倒地"
+                }
+              ],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "spellcasting": {
+          "casterLevel": 0,
+          "ability": null,
+          "concentrationMisc": 0,
+          "spellSlots": {
+            "0": {
+              "current": 0,
+              "max": 0
+            },
+            "1": {
+              "current": 0,
+              "max": 0
+            },
+            "2": {
+              "current": 0,
+              "max": 0
+            },
+            "3": {
+              "current": 0,
+              "max": 0
+            },
+            "4": {
+              "current": 0,
+              "max": 0
+            },
+            "5": {
+              "current": 0,
+              "max": 0
+            },
+            "6": {
+              "current": 0,
+              "max": 0
+            },
+            "7": {
+              "current": 0,
+              "max": 0
+            },
+            "8": {
+              "current": 0,
+              "max": 0
+            },
+            "9": {
+              "current": 0,
+              "max": 0
+            }
+          }
+        },
+        "classes": [],
+        "features": [],
+        "inventory": [],
+        "currency": {
+          "pp": 0,
+          "gp": 0,
+          "sp": 0,
+          "cp": 0
+        },
+        "runtime": {
+          "attributeAdjustments": {},
+          "resources": {
+            "rogue-talent": {
+              "current": 1,
+              "maxOverride": null
+            }
+          },
+          "customResources": [],
+          "spellSlots": {
+            "0": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "1": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "2": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "3": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "4": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "5": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "6": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "7": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "8": {
+              "current": 0,
+              "maxOverride": null
+            },
+            "9": {
+              "current": 0,
+              "maxOverride": null
+            }
+          },
+          "health": {
+            "mode": "hp",
+            "maxOverride": null,
+            "current": 21,
+            "temp": 0,
+            "nonlethal": 0
+          }
+        }
+      }
+    }
+  ]
+}

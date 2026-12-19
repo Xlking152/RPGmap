@@ -16,6 +16,8 @@ export const COMPENDIUM_CATEGORIES = Object.freeze([
   Object.freeze({ id: 'bestiary', label: '怪物图鉴', icon: 'swords' }),
   Object.freeze({ id: 'pc-presets', label: 'PC 角色卡预设', icon: 'user' }),
   Object.freeze({ id: 'rule-actions', label: '规则技能与法术库', icon: 'book-open' }),
+  Object.freeze({ id: 'pack-items', label: '合集物品与装备库', icon: 'package' }),
+  Object.freeze({ id: 'pack-features', label: '合集专长与特性库', icon: 'sparkles' }),
 ]);
 
 const VALID_FOLDER_CATEGORY_SET = new Set(WORLD_FOLDER_CATEGORIES.map(item => item.id));
@@ -212,10 +214,14 @@ export function buildCampaignDirectoryModel({
 export function buildCompendiumModel({
   actorPresets = [],
   actionPresets = [],
+  itemPresets = [],
+  featurePresets = [],
   query = '',
 } = {}) {
   const presets = Array.isArray(actorPresets) ? actorPresets : [];
   const actions = Array.isArray(actionPresets) ? actionPresets : [];
+  const items = Array.isArray(itemPresets) ? itemPresets : [];
+  const features = Array.isArray(featurePresets) ? featurePresets : [];
 
   const bestiary = presets.filter(item => item && item.type !== 'pc' && matchesSearch(
     `${item.name || ''} ${item.summary || ''} ${(item.tags || []).join(' ')}`,
@@ -229,16 +235,30 @@ export function buildCompendiumModel({
     `${item.name || ''} ${item.description || ''} ${item.category || ''}`,
     query,
   ));
+  const packItems = items.filter(item => item && item.name && matchesSearch(
+    `${item.name || ''} ${item.description || ''} ${item.category || ''}`,
+    query,
+  ));
+  const packFeatures = features.filter(item => item && item.name && matchesSearch(
+    `${item.name || ''} ${item.description || ''} ${item.featureType || ''} ${item.source || ''}`,
+    query,
+  ));
 
   const categories = [
     { ...COMPENDIUM_CATEGORIES[0], items: bestiary, totalCount: bestiary.length },
     { ...COMPENDIUM_CATEGORIES[1], items: pcPresets, totalCount: pcPresets.length },
     { ...COMPENDIUM_CATEGORIES[2], items: ruleActions, totalCount: ruleActions.length },
   ];
+  if (items.length > 0) {
+    categories.push({ ...COMPENDIUM_CATEGORIES[3], items: packItems, totalCount: packItems.length });
+  }
+  if (features.length > 0) {
+    categories.push({ ...COMPENDIUM_CATEGORIES[4], items: packFeatures, totalCount: packFeatures.length });
+  }
 
   return {
     categories,
-    totalItems: bestiary.length + pcPresets.length + ruleActions.length,
+    totalItems: bestiary.length + pcPresets.length + ruleActions.length + packItems.length + packFeatures.length,
   };
 }
 
@@ -383,6 +403,34 @@ function renderCompendiumActionCard(action, { unit = 'm', canManageStructure = f
   </article>`;
 }
 
+function renderCompendiumItemCard(item, { hasSelectedToken = false } = {}) {
+  const metaParts = [item.category, item.usable ? '可使用' : '', item.useEffect, item.description].filter(Boolean);
+  const id = String(item.id || item.name || '');
+  return `<article class="directory-entry-row" data-compendium-item-id="${escapeHtml(id)}">
+    <div class="entity-card-copy">
+      <strong>${escapeHtml(item.name || id)}</strong>
+      <small class="directory-entry-meta">${escapeHtml(metaParts.join(' · ').slice(0, 120))}</small>
+    </div>
+    <div class="entity-card-actions">
+      ${hasSelectedToken ? `<button type="button" class="small-button primary" data-compendium-grant-item="${escapeHtml(id)}">给选中角色</button>` : ''}
+    </div>
+  </article>`;
+}
+
+function renderCompendiumFeatureCard(feature, { hasSelectedToken = false } = {}) {
+  const metaParts = [feature.featureType, feature.source, feature.description].filter(Boolean);
+  const id = String(feature.id || feature.name || '');
+  return `<article class="directory-entry-row" data-compendium-feature-id="${escapeHtml(id)}">
+    <div class="entity-card-copy">
+      <strong>${escapeHtml(feature.name || id)}</strong>
+      <small class="directory-entry-meta">${escapeHtml(metaParts.join(' · ').slice(0, 120))}</small>
+    </div>
+    <div class="entity-card-actions">
+      ${hasSelectedToken ? `<button type="button" class="small-button primary" data-compendium-grant-feature="${escapeHtml(id)}">给选中角色</button>` : ''}
+    </div>
+  </article>`;
+}
+
 export function renderCompendiumHtml(model, {
   foldedKeys = new Set(),
   forceExpand = false,
@@ -394,11 +442,12 @@ export function renderCompendiumHtml(model, {
     const folderKey = `compendium:${category.id}`;
     const isOpen = forceExpand ? category.totalCount > 0 : !foldedKeys.has(folderKey);
     const body = category.items.length
-      ? category.items.map(item => (
-        category.id === 'rule-actions'
-          ? renderCompendiumActionCard(item, { unit, canManageStructure, hasSelectedToken })
-          : renderCompendiumActorCard(item, { canManageStructure })
-      )).join('')
+      ? category.items.map(item => {
+        if (category.id === 'rule-actions') return renderCompendiumActionCard(item, { unit, canManageStructure, hasSelectedToken });
+        if (category.id === 'pack-items') return renderCompendiumItemCard(item, { hasSelectedToken });
+        if (category.id === 'pack-features') return renderCompendiumFeatureCard(item, { hasSelectedToken });
+        return renderCompendiumActorCard(item, { canManageStructure });
+      }).join('')
       : '<div class="directory-empty-note">当前规则包暂无匹配预设</div>';
     return `<details class="directory-folder" data-directory-fold-key="${escapeHtml(folderKey)}" data-compendium-folder="${escapeHtml(category.id)}"${isOpen ? ' open' : ''}>
       <summary class="directory-folder-summary">
@@ -450,6 +499,8 @@ export function renderDirectoryPanelHtml({
     <div class="entity-panel-head">
       ${!isCompendium && canManageStructure && canImportXlsx ? '<button type="button" class="small-button primary" data-entity-action="import">导入角色卡</button>' : ''}
       ${!isCompendium && canManageStructure ? '<button type="button" class="small-button" data-entity-action="new">新建角色</button>' : ''}
+      ${isCompendium && canManageStructure ? '<button type="button" class="small-button primary" data-compendium-pack-import>导入合集 JSON 包</button>' : ''}
+      ${isCompendium ? '<button type="button" class="small-button" data-compendium-pack-export>导出当前合集</button>' : ''}
       ${canManageStructure && hasPresets ? '<button type="button" class="small-button" data-entity-action="presets">资料库弹窗</button>' : ''}
       ${!isCompendium ? '<button type="button" class="small-button" data-entity-action="markers">角色模板</button>' : ''}
       ${!isCompendium && canManageStructure && legacyMarkerCount ? `<button type="button" class="small-button" data-entity-action="migrate-markers">迁移 ${legacyMarkerCount} 个旧标记</button>` : ''}

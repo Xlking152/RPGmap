@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "features",
+  "packId": "pf1e-starter-features",
+  "name": "PF1e 常用专长与特性包",
+  "version": "1.0.0",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "items": [
+    {
+      "id": "preset-improved-init",
+      "name": "精通先攻",
+      "category": "feat",
+      "enabled": true,
+      "description": "先攻检定获得 +4 加值。",
+      "modifiers": [
+        {
+          "target": "combat.initiative",
+          "value": 4,
+          "bonusType": "untyped",
+          "mode": "add",
+          "label": "精通先攻"
+        }
+      ]
+    },
+    {
+      "id": "preset-iron-will",
+      "name": "钢铁意志",
+      "category": "feat",
+      "enabled": true,
+      "description": "意志豁免获得 +2 加值。",
+      "modifiers": [
+        {
+          "target": "saves.will",
+          "value": 2,
+          "bonusType": "untyped",
+          "mode": "add",
+          "label": "钢铁意志"
+        }
+      ]
+    },
+    {
+      "id": "preset-lightning-reflexes",
+      "name": "闪电反射",
+      "category": "feat",
+      "enabled": true,
+      "description": "反射豁免获得 +2 加值。",
+      "modifiers": [
+        {
+          "target": "saves.ref",
+          "value": 2,
+          "bonusType": "untyped",
+          "mode": "add",
+          "label": "闪电反射"
+        }
+      ]
+    },
+    {
+      "id": "preset-great-fortitude",
+      "name": "强壮体魄",
+      "category": "feat",
+      "enabled": true,
+      "description": "强韧豁免获得 +2 加值。",
+      "modifiers": [
+        {
+          "target": "saves.fort",
+          "value": 2,
+          "bonusType": "untyped",
+          "mode": "add",
+          "label": "强壮体魄"
+        }
+      ]
+    },
+    {
+      "id": "preset-dodge",
+      "name": "闪避",
+      "category": "feat",
+      "enabled": true,
+      "description": "AC 获得 +1 闪避加值。",
+      "modifiers": [
+        {
+          "target": "defense.ac",
+          "value": 1,
+          "bonusType": "dodge",
+          "mode": "add",
+          "label": "闪避"
+        }
+      ]
+    },
+    {
+      "id": "preset-toughness",
+      "name": "健壮",
+      "category": "feat",
+      "enabled": true,
+      "description": "最大生命值 +3（4 级起每级额外 +1）。",
+      "modifiers": [
+        {
+          "target": "health.max",
+          "value": 3,
+          "bonusType": "untyped",
+          "mode": "add",
+          "label": "健壮"
+        }
+      ]
+    },
+    {
+      "id": "preset-power-attack",
+      "name": "强力攻击（开关）",
+      "category": "feat",
+      "enabled": false,
+      "description": "开启时近战攻击 -1，近战伤害 +2（随 BAB 成长可自行调整数值）。",
+      "modifiers": [
+        {
+          "target": "combat.meleeAttack",
+          "value": -1,
+          "bonusType": "penalty",
+          "mode": "add",
+          "label": "强力攻击"
+        },
+        {
+          "target": "combat.damage",
+          "value": 2,
+          "bonusType": "untyped",
+          "mode": "add",
+          "label": "强力攻击"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "rulesetId": "pf1e",
+  "version": "1.0.0",
+  "generatedAt": "2026-12-19T00:00:00.000Z",
+  "packs": [
+    {
+      "file": "actors.json",
+      "packId": "pf1e-starter-actors",
+      "category": "actors",
+      "name": "PF1e 预设 PC 角色包",
+      "count": 4
+    },
+    {
+      "file": "monsters.json",
+      "packId": "pf1e-starter-monsters",
+      "category": "monsters",
+      "name": "PF1e 预设怪物图鉴包",
+      "count": 4
+    },
+    {
+      "file": "actions.json",
+      "packId": "pf1e-starter-actions",
+      "category": "actions",
+      "name": "PF1e 武器与战技动作包",
+      "count": 8
+    },
+    {
+      "file": "spells.json",
+      "packId": "pf1e-starter-spells",
+      "category": "spells",
+      "name": "PF1e 经典法术包",
+      "count": 8
+    },
+    {
+      "file": "items.json",
+      "packId": "pf1e-starter-items",
+      "category": "items",
+      "name": "PF1e 常用装备与药水包",
+      "count": 7
+    },
+    {
+      "file": "features.json",
+      "packId": "pf1e-starter-features",
+      "category": "features",
+      "name": "PF1e 常用专长与特性包",
+      "count": 7
+    }
+  ]
+}

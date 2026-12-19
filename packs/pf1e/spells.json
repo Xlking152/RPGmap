@@ -1,0 +1,527 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "spells",
+  "packId": "pf1e-starter-spells",
+  "name": "PF1e 经典法术包",
+  "version": "1.0.0",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "items": [
+    {
+      "id": "pf1e-acid-splash",
+      "name": "酸液飞溅（0环）",
+      "description": "近距（25 ft + 5 ft/2CL）远程接触攻击，造成 1d3 强酸伤害。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "none",
+        "spellLevel": 0,
+        "label": "0 环戏法"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged_touch",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "touchAc",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3",
+            "damageType": "强酸",
+            "woundType": "L",
+            "label": "酸液飞溅",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-ray-of-frost",
+      "name": "冻结射线（0环）",
+      "description": "远程接触攻击，造成 1d3 寒冷伤害。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "none",
+        "spellLevel": 0,
+        "label": "0 环戏法"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged_touch",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "touchAc",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3",
+            "damageType": "寒冷",
+            "woundType": "L",
+            "label": "冻结射线",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-daze",
+      "name": "眩晕术（0环）",
+      "description": "目标通过意志豁免则无效，失败则晕眩 1 轮。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "none",
+        "spellLevel": 0,
+        "label": "0 环戏法"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "will",
+        "dc": 13,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-stunned",
+            "stacks": 1,
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            },
+            "trigger": "onSaveFail",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-magic-missile",
+      "name": "魔法飞弹（1环）",
+      "description": "必中力场飞弹（默认按 5 级施法者计 3 枚飞弹共 3d4+3；护盾术可免疫）。",
+      "category": "spell",
+      "rangeMeters": 45,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 45,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "3d4+3",
+            "damageType": "力场",
+            "woundType": "L",
+            "label": "魔法飞弹",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-burning-hands",
+      "name": "燃烧之手（1环）",
+      "description": "15 ft（4.5 m）锥形火焰，反射豁免减半（默认按 3d4 火焰）。",
+      "category": "spell",
+      "rangeMeters": 4.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "cone",
+        "sizeMeters": 4.5,
+        "widthMeters": 0,
+        "angleDeg": 90,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "ref",
+        "dc": 14,
+        "saveOutcome": "half",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "3d4",
+            "damageType": "火焰",
+            "woundType": "L",
+            "label": "燃烧之手",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-grease",
+      "name": "油腻术（1环）",
+      "description": "10 ft × 10 ft（3 m × 3 m）油脂区域，反射豁免失败者立即挂「倒地」。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "rect",
+        "sizeMeters": 3,
+        "widthMeters": 3,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "ref",
+        "dc": 15,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-prone",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "onSaveFail",
+            "note": "滑倒"
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-mage-armor",
+      "name": "法师护甲（1环）",
+      "description": "为目标提供 +4 护甲 AC 加值（与普通护甲同类取高不叠加）。",
+      "category": "spell",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-mage-armor",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "pf1e-shield",
+      "name": "护盾术（1环）",
+      "description": "自身获得 +4 盾牌 AC 加值并免疫魔法飞弹（持续 1 分钟/CL）。",
+      "category": "spell",
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "self",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-shield",
+            "stacks": 1,
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            },
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    }
+  ]
+}

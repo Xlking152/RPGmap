@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "infinite-horror",
+  "category": "items",
+  "packId": "ih-starter-items",
+  "name": "无限跑团常用道具包",
+  "version": "1.1.0",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "items": [
+    {
+      "id": "preset-ih-medkit",
+      "name": "主神空间止血喷雾",
+      "category": "consumable",
+      "quantity": 2,
+      "weight": 0.3,
+      "equipped": false,
+      "usable": true,
+      "charges": null,
+      "useEffect": "恢复 2 点轻伤或 1 点严重伤害",
+      "description": "主神兑换的高效战地医疗喷雾。",
+      "modifiers": []
+    },
+    {
+      "id": "preset-ih-t-serum",
+      "name": "高纯度恢复药剂",
+      "category": "magic",
+      "quantity": 1,
+      "weight": 0.2,
+      "equipped": false,
+      "usable": true,
+      "charges": {
+        "current": 3,
+        "max": 3
+      },
+      "useEffect": "快速稳定伤势并恢复 1 点恶性/严重伤害",
+      "description": "可分次注射 3 剂的便携强化注射器。",
+      "modifiers": []
+    },
+    {
+      "id": "preset-ih-kevlar",
+      "name": "战术防弹衣",
+      "category": "gear",
+      "quantity": 1,
+      "weight": 4,
+      "equipped": true,
+      "usable": false,
+      "description": "提供基础物理/枪械防护。",
+      "modifiers": [
+        {
+          "target": "combat.defense",
+          "value": 1,
+          "bonusType": "equipment",
+          "mode": "add",
+          "label": "战术防弹衣"
+        }
+      ]
+    },
+    {
+      "id": "preset-ih-flashlight",
+      "name": "强光战术手电",
+      "category": "gear",
+      "quantity": 1,
+      "weight": 0.4,
+      "equipped": false,
+      "usable": false,
+      "description": "普通照明装备，无需消耗次数。",
+      "modifiers": []
+    }
+  ]
+}
