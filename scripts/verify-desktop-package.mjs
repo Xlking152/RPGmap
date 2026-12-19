@@ -13,8 +13,10 @@ const fail = message => { throw new Error(`桌面包校验失败：${message}`);
 export function assertDesktopPayloadPath(relative) {
   const normalized = relative.replaceAll('\\', '/');
   const isPackagedMcpSource = /^resources\/mcp\/src\/[^/]+\.mjs$/.test(normalized);
-  if (!/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs))$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
-  if (/\.(?:map|rpgmap|rpgrules)$|(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized)
+  const isBundledMapArchive = /^resources\/bundled-maps\/[^/]+\.rpgmap$/.test(normalized);
+  if (!/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
+  if ((!isBundledMapArchive && /\.(?:map|rpgmap|rpgrules)$/.test(normalized))
+    || /(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized)
     || (!isPackagedMcpSource && /(?:^|\/)src(?:\/|$)/i.test(normalized))) fail(`程序包混入地图或制作数据：${relative}`);
 }
 
@@ -54,6 +56,9 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
       'resources/mcp/src/stdio.mjs',
     );
   }
+  if (versionMatch && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 3))) {
+    requiredFiles.push('resources/bundled-maps/Lanzhou-1.1.5.rpgmap');
+  }
   for (const required of requiredFiles) {
     if (!manifest.files[required]) fail(`缺少 ${required}`);
   }
@@ -76,7 +81,7 @@ export async function verifyDesktopInstallation(installationRoot, stageRoot = pa
   const manifest = JSON.parse(await readFile(path.join(stageRoot, 'INSTALL-MANIFEST.json'), 'utf8'));
   const resources = path.join(installation, 'resources');
   const entries = (await readdir(resources)).sort();
-  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar', 'mcp', 'server'];
+  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar', 'bundled-maps', 'mcp', 'server'];
   if (JSON.stringify(entries) !== JSON.stringify(expected)) fail(`resources 中有意外载荷：${entries.join(', ')}`);
   const installedManifest = JSON.parse(await readFile(path.join(resources, 'INSTALL-MANIFEST.json'), 'utf8'));
   if (JSON.stringify(installedManifest) !== JSON.stringify(manifest)) fail('安装清单不匹配。');

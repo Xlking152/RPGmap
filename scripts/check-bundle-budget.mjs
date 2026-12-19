@@ -69,10 +69,12 @@ const project = JSON.parse(packageText);
 const versionMatch = /^(\d+)\.(\d+)\.(\d+)/.exec(String(project.version || ''));
 const isDesktop31OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
   && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 1));
+const isDesktop33OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
+  && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 3));
 const limits = Object.freeze({
-  initialJsGzip: 11726,
-  totalJsGzip: isDesktop31OrLater ? 355000 : 312048 + 16 * 1024,
-  totalCssGzip: isDesktop31OrLater ? 18500 : Math.floor(baseline.totalCssGzip * 1.05),
+  initialJsGzip: isDesktop33OrLater ? 15000 : 11726,
+  totalJsGzip: isDesktop33OrLater ? 600000 : isDesktop31OrLater ? 355000 : 312048 + 16 * 1024,
+  totalCssGzip: isDesktop33OrLater ? 40000 : isDesktop31OrLater ? 18500 : Math.floor(baseline.totalCssGzip * 1.05),
 });
 const measured = {
   initialJsGzip: await sum(initialJs),

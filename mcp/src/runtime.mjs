@@ -1,4 +1,5 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
@@ -259,76 +260,15 @@ function normalizeDamageType(rawType) {
 }
 
 export function rollDiceExpression(rawExpression, rng = randomInt) {
-  const original = asString(rawExpression, 'expression', { maxLength: 120 });
-  const compact = original.replace(/\s+/g, '');
-  if (!compact) throw fail('骰子表达式不能为空');
-
-  const tokenPattern = /([+-]?)(\d*d\d+|\d+)/gi;
-  const terms = [];
-  let cursor = 0;
-  let match;
-  while ((match = tokenPattern.exec(compact)) !== null) {
-    if (match.index !== cursor) {
-      throw fail(`无效的骰子表达式：「${original}」`);
-    }
-    cursor = tokenPattern.lastIndex;
-    if (terms.length > 0 && !match[1]) {
-      throw fail(`无效的骰子表达式（缺少运算符）：「${original}」`);
-    }
-    const sign = match[1] === '-' ? -1 : 1;
-    const token = match[2].toLowerCase();
-    if (token.includes('d')) {
-      const [countRaw, sidesRaw] = token.split('d');
-      const count = countRaw ? Number(countRaw) : 1;
-      const sides = Number(sidesRaw);
-      if (!Number.isInteger(count) || count < 1 || count > 100) {
-        throw fail(`骰子数量必须在 1–100 之间：${match[2]}`);
-      }
-      if (!Number.isInteger(sides) || sides < 2 || sides > 1000) {
-        throw fail(`骰子面数必须在 2–1000 之间：${match[2]}`);
-      }
-      const rolls = [];
-      let rawSum = 0;
-      for (let i = 0; i < count; i += 1) {
-        const value = rng(1, sides + 1);
-        rolls.push(value);
-        rawSum += value;
-      }
-      terms.push({
-        kind: 'dice',
-        sign,
-        count,
-        sides,
-        rolls,
-        subtotal: sign * rawSum,
-      });
-    } else {
-      const modifier = Number(token);
-      if (!Number.isSafeInteger(modifier) || modifier > 1_000_000) {
-        throw fail(`修正值超出范围：${match[2]}`);
-      }
-      terms.push({
-        kind: 'modifier',
-        sign,
-        value: modifier,
-        subtotal: sign * modifier,
-      });
-    }
-    if (terms.length > 20) {
-      throw fail('单条骰子表达式最多支持 20 项');
-    }
-  }
-  if (cursor !== compact.length || !terms.length) {
-    throw fail(`无效的骰子表达式：「${original}」`);
-  }
-  const total = terms.reduce((sum, term) => sum + term.subtotal, 0);
-  const allRolls = terms.filter(t => t.kind === 'dice').flatMap(t => t.rolls);
+  const rolled = rollDice(rawExpression, { rng });
   return {
-    expression: original,
-    normalized: compact.toLowerCase(),
-    terms,
-    rolls: allRolls,
-    total,
+    expression: rolled.expression,
+    normalized: rolled.normalized,
+    terms: rolled.terms,
+    rolls: rolled.rolls,
+    keptRolls: rolled.keptRolls,
+    isSuccessCount: rolled.isSuccessCount,
+    total: rolled.total,
   };
 }
 
@@ -794,12 +734,12 @@ export const MCP_TOOLS = [
   },
   {
     name: 'roll_dice',
-    description: '掷骰检定：支持标准骰子表达式（如 1d20+5、2d6-1、d100、2d6+1d4+3）或批量多组表达式，返回每颗骰子点数明细与总和。可选将掷骰结果写入跑团聊天栏（只读模式下仅允许纯计算，禁止写入聊天栏）。',
+    description: '掷骰检定：支持标准与进阶骰子表达式（如 1d20+5、5d5、2d20kh1、2d20kl1、10d10cs>=7、10d10x=10、括号与加减乘除）或批量多组表达式，返回每颗骰子明细、规则判定与总值。可选将掷骰结果写入跑团聊天栏（只读模式下仅允许纯计算，禁止写入聊天栏）。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        expression: { type: 'string', description: '单条骰子表达式，例如 "1d20+5" 或 "2d6"。与 expressions 二选一。' },
+        expression: { type: 'string', description: '单条骰子表达式，例如 "1d20+5"、"2d20kh1+7" 或 "8d10cs>=7"。与 expressions 二选一。' },
         expressions: {
           type: 'array',
           minItems: 1,
@@ -820,6 +760,11 @@ export const MCP_TOOLS = [
           },
         },
         label: { type: 'string', description: '可选，本次掷骰用途说明（如「先攻检定」「火球术伤害」）。' },
+        mode: { type: 'string', enum: ['auto', ...DICE_MODES], description: '可选，结算模式：auto（默认沿用当前规则集）、raw、high-roll、low-roll、infinite-horror。' },
+        target: { type: 'number', description: '可选，目标值（DC / AC / 技能值 / 所需成功数）。' },
+        threshold: { type: 'number', description: '可选，无限成功数模式下单颗 d10 成功阈值（默认 7）。' },
+        explodeOnTen: { type: 'boolean', description: '可选，无限成功数模式下是否启用 10 重骰。' },
+        extraSuccessOnTen: { type: 'boolean', description: '可选，无限成功数模式下是否启用 10 附加 1 成功。' },
         postToChat: { type: 'boolean', description: '为 true 时将掷骰结果写入跑团聊天栏（event=roll）；默认 false。只读模式下不可为 true。' },
       },
     },
@@ -1222,11 +1167,12 @@ export function createMcpRuntime({
   getWorld,
   getMapForScene,
   commitOperations,
+  getRuleset = () => null,
   validateTokenMovePath = null,
   createDamagePreview = null,
   commitDamageEvent = null,
   readOnly = false,
-  appVersion = '3.2.0',
+  appVersion = '3.3.0',
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
@@ -1863,28 +1809,56 @@ export function createMcpRuntime({
         throw fail('请提供 expression 或 expressions');
       }
 
-      const results = items.map(item => ({
-        ...(item.label ? { label: item.label } : {}),
-        ...rollDiceExpression(item.expression),
-      }));
+      const requestedMode = typeof args.mode === 'string' && args.mode.trim() ? args.mode.trim() : 'auto';
+      const target = args.target === undefined || args.target === null ? null : asFiniteNumber(Number(args.target), 'target');
+      const threshold = args.threshold === undefined || args.threshold === null ? null : asFiniteNumber(Number(args.threshold), 'threshold');
+      const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
+      const results = items.map(item => {
+        const rolled = rollWithRules(item.expression, {
+          ruleset: activeRuleset,
+          mode: requestedMode,
+          target,
+          threshold,
+          explodeOnTen: args.explodeOnTen === true,
+          extraSuccessOnTen: args.extraSuccessOnTen === true,
+          rng: randomInt,
+        });
+        return {
+          ...(item.label ? { label: item.label } : {}),
+          ...rolled,
+        };
+      });
       const grandTotal = results.reduce((sum, r) => sum + r.total, 0);
       const label = args.label ? asString(args.label, 'label', { required: false, maxLength: 120 }) : null;
 
       let revision = null;
       if (postToChat) {
-        const parts = results.map(r => {
-          const prefix = r.label ? `${r.label} ` : '';
-          const diceDetail = r.rolls.length ? ` [${r.rolls.join(', ')}]` : '';
-          return `${prefix}${r.expression}${diceDetail} = ${r.total}`;
-        });
+        const parts = results.map(r => formatRollSummary(r, { label: r.label || '' }));
         const chatText = `${label && results.length > 1 ? `${label}：` : ''}${parts.join('；')}${results.length > 1 ? `（总计 ${grandTotal}）` : ''}`;
+        const chatData = results.length === 1
+          ? {
+            kind: 'dice-roll',
+            visibility: 'public',
+            ...(label ? { label } : {}),
+            roll: results[0],
+            evaluation: results[0].evaluation,
+            results,
+            grandTotal,
+          }
+          : {
+            kind: 'dice-roll-batch',
+            visibility: 'public',
+            ...(label ? { label } : {}),
+            results,
+            grandTotal,
+          };
         const committed = await commitOperations({
           operations: [{
             type: 'chat.append',
             payload: {
               event: 'roll',
               text: chatText,
-              data: { label, results, grandTotal },
+              data: chatData,
             },
           }],
           operationId: `mcp-${randomUUID()}`,

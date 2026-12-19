@@ -1,5 +1,5 @@
 import {
-  BookOpen, Check, ChevronDown, ChevronRight, Circle, CircleDashed, Download, Droplet, Eye, Info, Layers, Map,
+  BookOpen, Check, ChevronDown, ChevronRight, Circle, CircleDashed, Dices, Download, Droplet, Eye, Info, Layers, Map,
   LocateFixed, MapPin, Minus, MoreHorizontal, MousePointer2, Move, PanelRightClose, PanelRightOpen,
   Plus, RotateCcw, Ruler, Search, Settings, Shield, SlidersHorizontal, Sparkles, Trash2,
   Undo2, Upload, User, Users, X,
@@ -12,6 +12,7 @@ const ICONS = Object.freeze({
   'chevron-right': ChevronRight,
   circle: Circle,
   'circle-dashed': CircleDashed,
+  dices: Dices,
   download: Download,
   droplet: Droplet,
   eye: Eye,

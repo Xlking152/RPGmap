@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$Installer = '',
   [string]$Map = ''
 )
@@ -9,15 +9,9 @@ $applicationVersion = (Get-Content -LiteralPath (Join-Path $taskRoot 'package.js
 $installDirectory = [IO.Path]::GetFullPath((Join-Path $artifactRoot 'desktop-install-smoke/program'))
 if (-not $installDirectory.StartsWith($artifactRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe test installation directory.' }
 if (-not $Installer) { $Installer = Join-Path $artifactRoot ('desktop/RPGmap-Setup-' + $applicationVersion + '.exe') }
-if (-not $Map) {
-  $releaseMap = node (Join-Path $PSScriptRoot 'release-map.mjs') $applicationVersion | ConvertFrom-Json
-  if ($LASTEXITCODE -ne 0 -or !$releaseMap.version) { throw 'No release map registered for this application.' }
-  $mapCandidates = @((Join-Path $artifactRoot "content-packages/北宋兰州城-$($releaseMap.version).rpgmap"), (Join-Path $taskRoot "release/RPGmap-v$applicationVersion/$($releaseMap.filename)"))
-  $Map = $mapCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-  if (-not $Map) { throw 'No release map package found. Supply -Map explicitly.' }
-}
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
-$Map = (Resolve-Path -LiteralPath $Map).Path
+$explicitMap = $Map
+if ($explicitMap) { $explicitMap = (Resolve-Path -LiteralPath $explicitMap).Path }
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\44512149-81ce-5f49-845b-bb30cdfa714c'
 if (Test-Path -LiteralPath $uninstallKey) { throw 'An RPGmap installation is already registered. Uninstall the previous test installation first; this test never replaces an existing user installation.' }
 $evidenceDirectory = Join-Path $artifactRoot 'desktop-smoke/evidence'
@@ -49,9 +43,29 @@ try {
   Remove-Item -LiteralPath (Join-Path $evidenceDirectory 'installer-smoke.json') -Force -ErrorAction SilentlyContinue
   Invoke-TestInstaller
   Assert-Test $true 'NSIS silent installation into the isolated program directory'
-  $browserArguments = @('scripts/desktop-browser-smoke.mjs', ('--exe=' + $program), ('--map=' + $Map), ('--installer=' + $Installer))
+  $bundledMapsDir = Join-Path $installDirectory 'resources/bundled-maps'
+  $hasBundledMaps = (Test-Path -LiteralPath $bundledMapsDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $bundledMapsDir -Filter '*.rpgmap' -File).Count -gt 0)
+  $browserArguments = @('scripts/desktop-browser-smoke.mjs', ('--exe=' + $program), ('--installer=' + $Installer))
+  if ($explicitMap) {
+    $browserArguments += ('--map=' + $explicitMap)
+  } elseif ($hasBundledMaps) {
+    $browserArguments += '--verify-bundled-lifecycle'
+  } else {
+    $releaseMap = node (Join-Path $PSScriptRoot 'release-map.mjs') $applicationVersion | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or !$releaseMap.version) { throw 'No release map registered for this application.' }
+    $mapCandidates = @((Join-Path $artifactRoot "content-packages/北宋兰州城-$($releaseMap.version).rpgmap"), (Join-Path $taskRoot "release/RPGmap-v$applicationVersion/$($releaseMap.filename)"))
+    $fallbackMap = $mapCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $fallbackMap) { throw 'No bundled or external release map package found. Supply -Map explicitly.' }
+    $browserArguments += ('--map=' + (Resolve-Path -LiteralPath $fallbackMap).Path)
+  }
   & node @browserArguments
   if ($LASTEXITCODE -ne 0) { throw 'Installed desktop browser smoke failed.' }
+  $bundledContentFile = Join-Path $dataDirectory 'config/bundled-content.json'
+  $bundledContentHash = $null
+  if ($hasBundledMaps) {
+    if (-not (Test-Path -LiteralPath $bundledContentFile -PathType Leaf)) { throw 'Bundled seed record config/bundled-content.json was not persisted.' }
+    $bundledContentHash = (Get-FileHash -LiteralPath $bundledContentFile -Algorithm SHA256).Hash
+  }
   $catalog = Get-Content -LiteralPath (Join-Path $dataDirectory 'config/catalog.json') -Raw | ConvertFrom-Json
   $worldFile = Join-Path $dataDirectory ('worlds/' + $catalog.activeWorldId + '/world.json')
   if (-not (Test-Path -LiteralPath $worldFile)) { throw 'The created World was not persisted.' }
@@ -77,6 +91,9 @@ try {
   Assert-Test ((Get-FileHash -LiteralPath $usersFile -Algorithm SHA256).Hash -eq $usersHash) 'Same-version update preserves approved Player permissions'
   foreach ($file in $contentHashes.Keys) { if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $contentHashes[$file]) { throw 'Installed content was changed by program update.' } }
   Assert-Test $true 'Same-version update preserves every installed content file hash'
+  if ($bundledContentHash) {
+    Assert-Test ((Test-Path -LiteralPath $bundledContentFile -PathType Leaf) -and (Get-FileHash -LiteralPath $bundledContentFile -Algorithm SHA256).Hash -eq $bundledContentHash) 'Same-version update preserves bundled-content seed record'
+  }
   $newRecovery = @(Get-ChildItem -LiteralPath $recoveryRoot -Directory | Where-Object { $_.Name -notin $previousRecovery })
   Assert-Test ([bool]($newRecovery | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'resources/app/assets/obsolete-program-canary.js') })) 'Update makes a complete previous-program recovery copy before removal'
   Invoke-TestUninstaller

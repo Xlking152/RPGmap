@@ -18,6 +18,7 @@ function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = proce
     serverDir: path.join(resolvedRuntime, 'server'),
     serverEntry: path.join(resolvedRuntime, 'server', 'server.mjs'),
     staticDir: path.join(resolvedRuntime, 'app'),
+    bundledMapsDir: path.join(resolvedRuntime, 'bundled-maps'),
     dataRoot,
     logsDir: path.join(dataRoot, 'logs'),
     configurationDir: path.join(dataRoot, 'config'),

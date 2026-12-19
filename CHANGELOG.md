@@ -1,5 +1,26 @@
 # Changelog
 
+## v3.3.0
+
+### 通用掷骰模拟器与规则感知结算
+
+- 新增零外部依赖通用掷骰引擎 `src/dice/`（仿 FVTT 词法/AST 解析与求值），支持任意面数与组合（如 `d2`–`d100`、`5d5`、`2d10+1d6+3`）、括号与加减乘除，以及 `kh`/`kl`/`dh`/`dl`/`cs`/`x`（保留/丢弃、成功数统计、爆骰重骰与安全上限）修饰符；输出结构化 `RollResult` 与每颗骰子原始点数及状态标记。
+- 在规则契约（保持 `RULESET_API_VERSION = 1` 向后兼容）中新增可选 `dice` 分区，提供四种结算模式：**无限成功数**（`infinite-horror` 默认 `d10 >= 7`，支持自定义阈值、10 重骰与 10 双成功）、**高者胜**（`high-roll`，供 D&D/PF 使用，自动标注 d20 自然 20/自然 1 与 DC/AC 判定）、**低者胜**（`low-roll`，供 CoC 使用，自动标注常规/困难/极难/大成功/大失败）与**纯掷骰**（`raw`）。
+- 服务端新增权威 WebSocket `dice.roll` 通道（由 `node:crypto.randomInt` 生成随机数、WAL 持久化、按会话权限投影广播并拦截玩家伪造 `roll` 事件），支持公开掷骰与仅 GM 可见的暗骰隔离（玩家盲投回执脱敏）。
+- 聊天栏 `type: 'roll'` 升级为可展开的富文本掷骰结果卡片，展示公式、暗骰与规则判定徽章、总值/成功数及每颗骰子明细；游戏内主工具栏与记录栏旁新增轻量可收起**快捷骰盘**（`d2`/`d4`/`d6`/`d8`/`d10`/`d12`/`d20`/`d100` 左键连点累加、右键/长按递减、一键清空、自定义公式与修正值、模式与目标值切换）。
+- `mcp/src/runtime.mjs` 的 `roll_dice` 复用同一套 `src/dice/` 解析器与规则结算器（保持旧入参完全向后兼容，新增可选 `mode`/`target`/`threshold`/`explodeOnTen`/`extraSuccessOnTen`），并在桌面打包阶段内联至 `resources/mcp/src/runtime.mjs` 以保持独立零依赖加载。
+
+### 内置兰州 1.1.5 地图与三件套交付
+
+- 将北宋兰州城 1.1.5 以 `.rpgmap` 归档形态内置于安装包 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`（严禁混入 `resources/app/` 或散装地图源码），并纳入 `INSTALL-MANIFEST.json` 校验与 NSIS 卸载清理范围。
+- 首次启动自动将内置地图 seed 至 `%LOCALAPPDATA%\RPGmap\UserData\packages\maps` 并在 `config/bundled-content.json` 登记指纹；老用户升级（如 3.2.0 → 3.3.0）若已安装同版本同指纹地图仅补记 `preexisting`，不改动 `UserData/packages` 字节；用户卸载无引用内置地图后，重启或覆盖升级不会回流，可在管理首页“地图”页签点击 **“重装内置地图（北宋兰州城 1.1.5）”** 一键恢复。
+- Windows x64 Release 交付与 CI 流水线由四件套精简为三件套：`RPGmap-Setup-3.3.0.exe`、`SHA256SUMS.txt` 与 `README.md`（使用说明），发布汇总直接校验暂存目录内的内置地图归档并记录至冻结凭据。World schema 保持 `4`，无限规则保持 `infinite-horror@1.1.0`，建议升级前先“保存并退出”并备份完整的 `%LOCALAPPDATA%\RPGmap\UserData`。
+
+### 底座瘦身与预算调整
+
+- 移除 `1.1.0–1.1.4` 历史快照、一次性美术审阅脚本以及旧离线入口 `standalone.html` / `src/main.js`，统一参考地图基线至兰州 1.1.5。
+- 调整 v3.3.0 及以上前端构建体积预算为 `initialJsGzip <= 15,000 B`、`totalJsGzip <= 600,000 B`、`totalCssGzip <= 40,000 B`（`3.1.0–3.2.x` 预算保持不变）。
+
 ## v3.2.0
 
 ### 世界与场景管理

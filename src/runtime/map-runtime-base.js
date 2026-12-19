@@ -5,6 +5,7 @@ import '../ui/workbench.css';
 import '../ui/inspector-desk.css';
 import '../ui/panels.css';
 import '../ui/vision-panel.css';
+import '../ui/dice-tray.css';
 import '../entities/sheet/presentation.css';
 
 import { createRpgMapRuntime } from '../engine/runtime.js';
@@ -17,6 +18,7 @@ import { createFeatureInteractionSystem } from '../interaction/index.js';
 import { createTokenElevationSystem } from '../elevation/index.js';
 import { createHealthSystem } from '../health/index.js';
 import { createChatSystem } from '../chat/index.js';
+import { createDiceTraySystem } from '../ui/dice-tray.js';
 import { createDamageSystem } from '../damage/index.js';
 import { createHealingSystem } from '../healing/index.js';
 import { createCombatSystem } from '../combat/index.js';
@@ -113,6 +115,7 @@ export async function startMapRuntimeBase({
       createMeasurementSystem(),
       createHealthSystem(),
       createChatSystem({ selection: selectionSystem }),
+      createDiceTraySystem(),
       createDamageSystem({ selection: selectionSystem }),
       createHealingSystem({ selection: selectionSystem }),
       createCombatSystem({ selection: selectionSystem }),

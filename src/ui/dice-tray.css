@@ -1,0 +1,436 @@
+.rpgmap-dice-tray {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1200;
+  width: min(372px, calc(100vw - 24px));
+  max-height: calc(100dvh - 88px);
+  overflow: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 0 14px 36px rgb(21 31 43 / 18%);
+  font-size: 13px;
+}
+
+.rpgmap-dice-tray[hidden] {
+  display: none;
+}
+
+.dice-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface-alt);
+}
+
+.dice-tray-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+
+.dice-tray-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dice-tray-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.dice-tray-ghost:hover {
+  background: rgb(21 31 43 / 8%);
+  color: var(--ui-ink);
+}
+
+.dice-tray-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.dice-tray-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.dice-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ui-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dice-chip:hover {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.dice-chip small {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dice-chip small[hidden] {
+  display: none;
+}
+
+.dice-tray-hint {
+  margin: -3px 0 0;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.dice-tray-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.dice-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+.dice-field-grow {
+  flex: 1;
+}
+
+.dice-field-mod {
+  width: 72px;
+}
+
+.dice-field-target {
+  width: 82px;
+}
+
+.dice-tray-body input[type="text"],
+.dice-tray-body input[type="number"],
+.dice-tray-body select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.dice-tray-body input:focus-visible,
+.dice-tray-body select:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+
+.dice-tray-ih-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--ui-surface-alt);
+  font-size: 12px;
+}
+
+.dice-tray-ih-options[hidden] {
+  display: none;
+}
+
+.dice-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-muted);
+}
+
+.dice-inline-field input {
+  width: 54px;
+  min-height: 28px;
+}
+
+.dice-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-ink);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dice-blind-check {
+  min-height: 34px;
+  padding: 0 4px;
+}
+
+.dice-tray-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.dice-tray-status {
+  flex: 1;
+  min-width: 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.dice-tray-status[data-error="true"] {
+  color: var(--ui-danger);
+}
+
+.dice-roll-submit {
+  min-height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--ui-accent);
+  border-radius: 6px;
+  background: var(--ui-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dice-roll-submit:hover {
+  background: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
+}
+
+.dice-roll-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 聊天栏可展开掷骰卡片 */
+.chat-roll-list {
+  display: grid;
+  gap: 6px;
+}
+
+.chat-roll-card {
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: var(--ui-surface);
+  overflow: hidden;
+}
+
+.chat-roll-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+  list-style: none;
+  background: var(--ui-surface-alt);
+}
+
+.chat-roll-summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-roll-formula {
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--ui-ink);
+  overflow-wrap: anywhere;
+}
+
+.chat-roll-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-ink);
+}
+
+.chat-roll-total {
+  margin-left: auto;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ui-accent);
+  line-height: 1.1;
+}
+
+.chat-roll-total small {
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-muted);
+}
+
+.chat-roll-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #e9eef2;
+  color: var(--ui-ink);
+}
+
+.chat-roll-badge.is-blind {
+  background: #3d3448;
+  color: #f3eafb;
+}
+
+.chat-roll-badge.is-success,
+.chat-roll-badge.is-hard_success,
+.chat-roll-badge.is-extreme_success {
+  background: #e4f4ec;
+  color: #1f6f4f;
+}
+
+.chat-roll-badge.is-critical_success {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.chat-roll-badge.is-failure {
+  background: #fbeef0;
+  color: #a6343c;
+}
+
+.chat-roll-badge.is-critical_failure {
+  background: #a6343c;
+  color: #fff;
+}
+
+.chat-roll-badge.is-info {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.chat-roll-details {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--ui-line);
+  font-size: 12px;
+}
+
+.chat-roll-term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.chat-roll-term-expr {
+  font-family: Consolas, ui-monospace, monospace;
+  color: var(--ui-muted);
+  margin-right: 2px;
+}
+
+.chat-die {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ui-ink);
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chat-die.is-dropped {
+  opacity: 0.45;
+  text-decoration: line-through;
+  background: var(--ui-surface-alt);
+}
+
+.chat-die.is-success {
+  border-color: #2b8a63;
+  background: #edf7f2;
+  color: #1f6f4f;
+}
+
+.chat-die.is-crit-success {
+  border-color: #c2820a;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.chat-die.is-crit-fail {
+  border-color: #c0444d;
+  background: #fbeef0;
+  color: #a6343c;
+}
+
+.chat-die.is-exploded {
+  box-shadow: 0 0 0 1px #d97706 inset;
+}
+
+.chat-die.is-exploded-roll {
+  border-style: dashed;
+}
+
+.chat-roll-meta {
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+@media (max-width: 760px) {
+  .rpgmap-dice-tray {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+}

@@ -18,6 +18,7 @@ test('desktop data is per-user and cannot share the program resources directory'
   const configuration = resolveDesktopPaths({ packaged: true, resourcesPath: path.join(tmpdir(), 'installed-program', 'resources'), projectRoot: root, env: { LOCALAPPDATA: path.join(tmpdir(), 'account') } });
   assert.equal(configuration.dataRoot, path.join(tmpdir(), 'account', 'RPGmap', 'UserData'));
   assert.equal(configuration.serverEntry, path.join(tmpdir(), 'installed-program', 'resources', 'server', 'server.mjs'));
+  assert.equal(configuration.bundledMapsDir, path.join(tmpdir(), 'installed-program', 'resources', 'bundled-maps'));
   assert.throws(() => resolveDesktopPaths({ packaged: true, resourcesPath: path.join(tmpdir(), 'program', 'resources'), projectRoot: root, env: { RPGMAP_DATA_DIR: path.join(tmpdir(), 'program', 'user') } }), /不能位于程序资源目录/);
 });
 
@@ -214,13 +215,18 @@ test('desktop package allowlist excludes campaign data, raw maps and source maps
     'resources/mcp/src/runtime.mjs',
     'resources/mcp/src/http-handler.mjs',
     'resources/mcp/src/stdio.mjs',
+    'resources/bundled-maps/Lanzhou-1.1.5.rpgmap',
   ]) assert.doesNotThrow(() => assertDesktopPayloadPath(permitted), permitted);
   for (const forbidden of [
     'resources/app/assets/runtime.svg',
     'resources/app/assets/lanzhou-123.json',
+    'resources/app/Lanzhou-1.1.5.rpgmap',
     'resources/app/assets/file.js.map',
     'resources/server/map/world.json',
     'resources/maps/lanzhou.rpgmap',
+    'resources/bundled-maps/runtime.svg',
+    'resources/bundled-maps/lanzhou-1.1.5.json',
+    'resources/bundled-maps/nested/Lanzhou-1.1.5.rpgmap',
     'application/node_modules/library/a.js',
     'resources/mcp/tests/mcp-server.test.mjs',
     'resources/app/src/main.js',
@@ -305,8 +311,49 @@ test('installer retains user data and uses a stable per-user identity', () => {
   assert.notEqual(configuration.forceCodeSigning, true, 'building the launcher must not require a signing certificate');
 });
 
-test('NSIS uninstaller cleans packaged mcp directories without touching user data', async () => {
+test('desktop stage requires bundled Lanzhou archive for 3.3.0 and later', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'rpgmap-desktop-bundled-req-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const source = { app: 'RPGmap', version: '3.3.0', releaseTag: 'v3.3.0', commit: 'a'.repeat(40),
+    worldSchema: 4, operationSchema: 4, statusSchema: 4, accessSchema: 4, occlusionSchema: 1, mapArchiveFormat: 1 };
+  const writeStage = async (includeBundled) => {
+    const payload = {
+      'application/package.json': JSON.stringify({ version: '3.3.0', main: 'desktop/main.cjs' }),
+      'application/desktop/main.cjs': 'module.exports = {};',
+      'application/desktop/preload.cjs': 'module.exports = {};',
+      'resources/app/index.html': '<!doctype html><title>RPGmap</title>',
+      'resources/server/server.mjs': 'export const server = true;',
+      'resources/server/exploration-worker.mjs': 'export const worker = true;',
+      'resources/server/VERSION.json': JSON.stringify(source),
+      'resources/mcp/package.json': JSON.stringify({ name: 'rpgmap-mcp', version: '1.0.0' }),
+      'resources/mcp/index.mjs': 'export const mcp = true;',
+      'resources/mcp/README.md': '# mcp',
+      'resources/mcp/src/runtime.mjs': 'export const r = 1;',
+      'resources/mcp/src/http-handler.mjs': 'export const h = 1;',
+      'resources/mcp/src/stdio.mjs': 'export const s = 1;',
+      ...(includeBundled ? { 'resources/bundled-maps/Lanzhou-1.1.5.rpgmap': 'archive-bytes' } : {}),
+    };
+    await rm(directory, { recursive: true, force: true });
+    const files = {};
+    for (const [file, text] of Object.entries(payload)) {
+      const bytes = Buffer.from(text), target = path.join(directory, ...file.split('/'));
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, bytes);
+      files[file] = { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    }
+    await writeFile(path.join(directory, 'INSTALL-MANIFEST.json'), JSON.stringify({
+      format: 1, appId: 'org.rpgmap.desktop', version: '3.3.0', source, files,
+    }));
+  };
+  await writeStage(false);
+  await assert.rejects(verifyDesktopStage(directory), /缺少 resources\/bundled-maps\/Lanzhou-1\.1\.5\.rpgmap/);
+  await writeStage(true);
+  assert.equal((await verifyDesktopStage(directory)).version, '3.3.0');
+});
+
+test('NSIS uninstaller cleans packaged mcp and bundled-maps directories without touching user data', async () => {
   const nsh = await readFile(path.join(root, 'desktop', 'installer.nsh'), 'utf8');
+  assert.match(nsh, /RMDir "\$INSTDIR\\resources\\bundled-maps"/);
   assert.match(nsh, /RMDir "\$INSTDIR\\resources\\mcp\\src"/);
   assert.match(nsh, /RMDir "\$INSTDIR\\resources\\mcp"/);
 });

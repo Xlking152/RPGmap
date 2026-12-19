@@ -1,4 +1,5 @@
 import { prepareRuleset } from '../../ruleset/contract.js';
+import { evaluateDiceCheck } from '../../dice/modes.js';
 import { canonicalizeInfiniteHorrorAttributePath, INFINITE_HORROR_ACTOR } from './actor.js';
 import { INFINITE_HORROR_HEALTH } from './health.js';
 import { deriveInfiniteHorrorStatuses, INFINITE_HORROR_STATUS_DEFINITIONS } from './statuses.js';
@@ -46,6 +47,17 @@ export const infiniteHorrorRuleset = prepareRuleset({
   },
   calculations: {
     explain: INFINITE_HORROR_ACTOR.explainCalculation,
+  },
+  dice: {
+    defaultMode: 'infinite-horror',
+    defaultThreshold: 7,
+    evaluateCheck(rollResult, options = {}) {
+      return evaluateDiceCheck(rollResult, {
+        ...options,
+        mode: 'infinite-horror',
+        threshold: options.threshold ?? 7,
+      });
+    },
   },
   importers: {
     xlsx: {

@@ -15,7 +15,8 @@ test('main and pull requests build the Windows desktop candidate with the locked
     assert.match(workflow, /npm install --global npm@11\.17\.0/);
   }
   for (const command of ['npm ci --no-audit --no-fund', 'npm test', 'npm run test:mcp', 'npm run build', 'npm run check:bundle',
-    'npm run package:desktop', 'npm run check:desktop', 'npm run export:maps']) assert.ok(candidate.includes(command), command);
+    'npm run package:desktop', 'npm run check:desktop']) assert.ok(candidate.includes(command), command);
+  assert.doesNotMatch(candidate, /npm run export:maps|--map=/);
   assert.equal((candidate.match(/npm audit --registry=https:\/\/registry\.npmjs\.org/g) || []).length, 2);
   assert.match(candidate, /desktop-release\.mjs assemble/);
   assert.match(candidate, /--receipt=artifact\/desktop-build-receipt\.json/);
@@ -31,20 +32,18 @@ test('main and pull requests build the Windows desktop candidate with the locked
   assert.doesNotMatch(candidate, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
 });
 
-test('Windows export, smoke, assembly and publication use the same registered map and localized label', () => {
-  assert.match(candidate, /node scripts\/release-map\.mjs \$version/);
-  assert.match(candidate, /--map-version \$map\.version/);
-  assert.match(candidate, /RPGMAP_MAP_FILE=artifact\/content-packages\/\$\(\$map\.localized\)/);
-  assert.match(candidate, /-Map \$env:RPGMAP_MAP_FILE/);
-  assert.match(candidate, /--map=\$env:RPGMAP_MAP_FILE/);
-  assert.match(publish, /releaseMapFor\(process\.argv\[1\]\)/);
-  assert.match(publish, /candidate\/frozen\/delivery\/\$MAP_FILE#\$MAP_LABEL/);
+test('Windows smoke, assembly and publication use the three-file bundled release contract', () => {
+  assert.doesNotMatch(candidate, /release-map\.mjs|--map-version|-Map \$env:RPGMAP_MAP_FILE|--map=\$env:RPGMAP_MAP_FILE/);
+  assert.doesNotMatch(publish, /releaseMapFor|MAP_FILE|MAP_LABEL/);
+  assert.match(candidate, /Freeze three-file candidate/);
+  assert.match(publish, /three-file asset allowlist mismatch/);
   assert.match(publish, /releaseFiles\(process\.env\.RELEASE_VERSION\)/);
-  assert.match(publish, /process\.env\.MAP_FILE,process\.env\.MAP_LABEL/);
+  assert.match(publish, /candidate\/frozen\/delivery\/README\.md#使用说明\.md/);
+  assert.match(publish, /\[\["README\.md","使用说明\.md"\]\]/);
   assert.doesNotMatch(candidate + publish, /(?:北宋兰州城|Lanzhou)-1\.1\.2\.rpgmap/);
 });
 
-test('release publication only promotes an immutable successful main artifact after checking the exact four downloaded files', () => {
+test('release publication only promotes an immutable successful main artifact after checking the exact three downloaded files', () => {
   assert.match(publish, /workflow_dispatch:/);
   assert.doesNotMatch(publish, /\n  push:|\n  release:/);
   assert.match(publish, /if: github\.ref == 'refs\/heads\/main'/);

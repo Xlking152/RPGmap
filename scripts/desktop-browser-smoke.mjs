@@ -30,13 +30,18 @@ const captureScreenshots = argumentsByName.has('--screenshots');
 const legacyDirectory = argumentsByName.get('--legacy-directory') ? path.resolve(argumentsByName.get('--legacy-directory')) : null;
 const prepareUpgradeFixture = argumentsByName.has('--prepare-upgrade-fixture');
 const exerciseExistingInput = argumentsByName.has('--exercise-input');
+const verifyBundledLifecycle = argumentsByName.has('--verify-bundled-lifecycle');
 const sceneAudit = argumentsByName.has('--scene-audit');
 const sceneLifecycleAudit = argumentsByName.has('--scene-lifecycle-audit');
 const playerBrowserAudit = argumentsByName.has('--player-browser-audit');
 const minimalMapFile = argumentsByName.get('--minimal-map') ? path.resolve(argumentsByName.get('--minimal-map')) : null;
 const expectedSource = argumentsByName.get('--expected-source') || process.env.RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT;
-if (installer && !reuseData && !mapFile) throw new Error('A running-application installer smoke requires --map to exercise a persisted World.');
-if (prepareUpgradeFixture && (reuseData || installer || legacyDirectory)) throw new Error('Upgrade preparation is a separate, normally closed fixture run.');
+const bundledMapsDir = path.join(path.dirname(executable), 'resources', 'bundled-maps');
+const bundledMapFiles = await readdir(bundledMapsDir).then(entries => entries.filter(name => name.endsWith('.rpgmap'))).catch(() => []);
+const hasBundledMaps = bundledMapFiles.length > 0;
+if (installer && !reuseData && !mapFile && !hasBundledMaps) throw new Error('A running-application installer smoke requires --map or bundled maps to exercise a persisted World.');
+if (prepareUpgradeFixture && (reuseData || installer || legacyDirectory || verifyBundledLifecycle)) throw new Error('Upgrade preparation is a separate, normally closed fixture run.');
+if (verifyBundledLifecycle && (reuseData || sceneAudit || legacyDirectory || !hasBundledMaps)) throw new Error('--verify-bundled-lifecycle requires fresh disposable data and bundled maps.');
 if (sceneAudit && (!mapFile || !minimalMapFile || reuseData || prepareUpgradeFixture)) throw new Error('--scene-audit requires --map and --minimal-map in a new disposable World.');
 if (minimalMapFile && !sceneAudit) throw new Error('--minimal-map requires --scene-audit; it cannot be silently ignored.');
 validateSceneLifecycleOptions({ enabled: sceneLifecycleAudit, sceneAudit, reuseData, installer, legacyDirectory, prepareUpgradeFixture });
@@ -647,6 +652,46 @@ async function closeDesktop(upgradeInstaller) {
   }
 }
 
+async function clickSetupButton(labelSubstring) {
+  const target = await debuggerClient.evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find(node => (node.textContent || '').includes(${JSON.stringify(labelSubstring)}));
+    if (!button) return null;
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const rect = button.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, disabled: button.disabled, width: rect.width, height: rect.height };
+  })()`);
+  assert.ok(target && !target.disabled && target.width > 0 && target.height > 0, `Expected visible enabled button containing: ${labelSubstring}`);
+  await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: target.x, y: target.y });
+  await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: target.x, y: target.y, button: 'left', buttons: 1, clickCount: 1 });
+  await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: target.x, y: target.y, button: 'left', buttons: 0, clickCount: 1 });
+}
+
+async function runBundledMapLifecycle(initial, upgradeInstaller) {
+  assert.ok(Array.isArray(initial.bundledMaps) && initial.bundledMaps.length > 0, 'Bundled desktop build must report bundledMaps in catalog');
+  assert.equal(initial.maps.length, initial.bundledMaps.length, 'Fresh launch must auto-seed all bundled maps');
+  assert.equal(initial.worlds.length, 0, 'Fresh launch must start with zero Worlds');
+  const bundled = initial.bundledMaps[0];
+  assert.equal(bundled.installed, true, 'Bundled map must be reported installed after first launch');
+  const removed = await debuggerClient.evaluate(`fetch('/api/manage/maps?id='+encodeURIComponent(${JSON.stringify(bundled.id)})+'&version='+encodeURIComponent(${JSON.stringify(bundled.version)}),{method:'DELETE'}).then(async response=>{if(!response.ok)throw new Error(await response.text());return response.json();})`);
+  assert.equal(removed.removed, true, 'Unreferenced bundled map must be uninstallable');
+  const afterDelete = await catalogue();
+  assert.equal(afterDelete.maps.length, 0, 'Uninstalling the bundled map must leave maps empty');
+  assert.equal(afterDelete.bundledMaps.find(item => item.id === bundled.id && item.version === bundled.version)?.installed, false);
+  await closeDesktop(upgradeInstaller);
+  await launch();
+  const afterRestart = await catalogue();
+  assert.equal(afterRestart.maps.length, 0, 'Restart or in-place update must not re-seed an uninstalled bundled map');
+  assert.equal(afterRestart.bundledMaps.find(item => item.id === bundled.id && item.version === bundled.version)?.installed, false);
+  await clickSetupButton('地图');
+  await eventually(() => debuggerClient.evaluate(`[...document.querySelectorAll('button')].some(node => (node.textContent || '').includes('重装内置地图'))`));
+  const restoreLabel = await debuggerClient.evaluate(`[...document.querySelectorAll('button')].find(node => (node.textContent || '').includes('重装内置地图'))?.textContent?.trim()`);
+  assert.match(restoreLabel || '', /重装内置地图（.+1\.1\.5）/);
+  await clickSetupButton('重装内置地图');
+  await eventually(() => debuggerClient.evaluate(`fetch('/api/manage/catalog').then(r=>r.json()).then(c=>c.maps.length===${initial.bundledMaps.length}&&c.bundledMaps.every(item=>item.installed))`));
+  await eventually(() => debuggerClient.evaluate(`![...document.querySelectorAll('button')].some(node => (node.textContent || '').includes('重装内置地图'))`));
+  findings.push({ test: 'bundled map auto-seeds on first launch, stays removed across update/restart, and restores via one-click UI button', passed: true, map: `${bundled.id}@${bundled.version}`, restoreLabel, updateExercised: Boolean(upgradeInstaller) });
+}
+
 try {
   await launch();
   const privileges = await debuggerClient.evaluate(`({node: typeof require, process: typeof process, cookieVisible: document.cookie.includes('rpgmap_manager'), launcher: Object.keys(window.rpgmapDesktop)})`);
@@ -660,31 +705,35 @@ try {
     await writeFile(path.join(evidenceRoot, sceneAudit ? `${mode}-setup.png` : reuseData ? 'desktop-setup-restored.png' : 'desktop-setup.png'), Buffer.from(setupScreenshot.data, 'base64'));
   }
   if (!reuseData) {
-    assert.equal(initial.maps.length, 0);
+    assert.equal(initial.maps.length, hasBundledMaps ? bundledMapFiles.length : 0);
     assert.equal(initial.worlds.length, 0);
   } else {
     assert.ok(initial.maps.length);
     assert.ok(initial.worlds.length);
   }
-  findings.push({ test: reuseData ? 'desktop reads the existing package and World catalogue' : 'real desktop opens /setup without any map installed', passed: true });
+  findings.push({ test: reuseData ? 'desktop reads the existing package and World catalogue' : hasBundledMaps ? 'real desktop opens /setup with bundled map auto-seeded' : 'real desktop opens /setup without any map installed', passed: true });
+  if (verifyBundledLifecycle) await runBundledMapLifecycle(initial, installer);
   let worldId = reuseData ? initial.activeWorldId : null;
   let minimalReference = null, sceneAuditResult = null;
-  if (mapFile && !reuseData) {
-    const importStartedAt = performance.now();
-    let installed;
-    if (sceneAudit) installed = await importAuditMap(mapFile, mapSha256);
-    else {
-      const archive = (await readFile(mapFile)).toString('base64');
-      installed = await debuggerClient.evaluate(`fetch('/api/manage/maps', {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:Uint8Array.from(atob(${JSON.stringify(archive)}), c => c.charCodeAt(0))}).then(async response => { if(!response.ok) throw new Error(await response.text()); return response.json(); })`);
+  if ((mapFile || hasBundledMaps) && !reuseData) {
+    if (mapFile) {
+      const importStartedAt = performance.now();
+      let installed;
+      if (sceneAudit) installed = await importAuditMap(mapFile, mapSha256);
+      else {
+        const archive = (await readFile(mapFile)).toString('base64');
+        installed = await debuggerClient.evaluate(`fetch('/api/manage/maps', {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:Uint8Array.from(atob(${JSON.stringify(archive)}), c => c.charCodeAt(0))}).then(async response => { if(!response.ok) throw new Error(await response.text()); return response.json(); })`);
+      }
+      assert.ok(installed.id || installed.map?.id);
+      findings.push({ test: 'measured formal map import request through completed installation', passed: true, milliseconds: Math.round(performance.now() - importStartedAt) });
     }
-    assert.ok(installed.id || installed.map?.id);
-    findings.push({ test: 'measured formal map import request through completed installation', passed: true, milliseconds: Math.round(performance.now() - importStartedAt) });
     const updated = await catalogue();
     const map = updated.maps[0]; const rule = updated.rulesets[0];
+    assert.ok(map, 'A map must be installed before creating a World');
     const created = await debuggerClient.evaluate(`fetch('/api/manage/worlds', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(${JSON.stringify({ name: '桌面验收 World', ruleset: { id: rule.id, version: rule.version }, mapPackage: { id: map.id, version: map.version } })})}).then(async response => {if(!response.ok) throw new Error(await response.text()); return response.json();})`);
     worldId = created.id || created.world?.id || created.worldId;
     assert.ok(worldId);
-    findings.push({ test: 'official map import and World creation', passed: true, worldId, map: `${map.id}@${map.version}` });
+    findings.push({ test: mapFile ? 'official map import and World creation' : 'bundled map out-of-the-box World creation', passed: true, worldId, map: `${map.id}@${map.version}` });
     if (sceneAudit) {
       await importAuditMap(minimalMapFile, minimalMapSha256);
       const installedMaps = (await catalogue()).maps;
@@ -781,11 +830,11 @@ try {
     assert.deepEqual(await sourceInventory(legacyDirectory), original, 'the actual old data directory must remain byte-for-byte unchanged');
     findings.push({ test: 'official actual legacy-directory import and packaged map launch preserve all original bytes', passed: true, worldId, sourceFiles: original.length, sourceInventorySha256: createHash('sha256').update(JSON.stringify(original)).digest('hex') });
   }
-  await closeDesktop(installer);
+  await closeDesktop(verifyBundledLifecycle ? undefined : installer);
   findings.push({ test: 'normal exit closes main process and server HTTP listener', passed: true });
   await launch();
   const recovered = await catalogue();
-  assert.equal(recovered.maps.length, sceneLifecycleAudit ? lifecycleResult.expectedMapCount : reuseData ? initial.maps.length : sceneAudit ? 2 : mapFile ? 1 : 0);
+  assert.equal(recovered.maps.length, sceneLifecycleAudit ? lifecycleResult.expectedMapCount : reuseData ? initial.maps.length : sceneAudit ? 2 : (mapFile || hasBundledMaps) ? initial.maps.length || 1 : 0);
   if (worldId) assert.equal(recovered.activeWorldId, worldId);
   findings.push({ test: 'process restart preserves imported package and active World', passed: true });
   await closeDesktop();

@@ -2,6 +2,7 @@ import './desktop-setup.css';
 import { createElement, Layers, BookOpen, Check, Copy, Download, ExternalLink, FolderOpen, Globe, History, Map as MapIcon, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Trash2, Upload, X } from 'lucide';
 
 const displayName = item => item?.name || item?.title || item?.manifest?.name || item?.id || '未命名';
+const bundledShortName = item => String(displayName(item)).replace(/（[^（）]*）$/, '');
 const referenceLabel = item => item ? `${item.id}@${item.version}` : '未指定';
 const reference = item => ({ id: item.id, version: item.version });
 const worldId = world => world.id || world.worldId;
@@ -187,6 +188,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
     create.disabled = !maps.length || !rulesets.length;
     const errorMessage = element('p', { className: 'setup-warning', role: 'alert' });
     errorMessage.hidden = true;
+    const missingBundled = (catalog.bundledMaps || []).filter(item => !item.installed && !item.conflict);
     const form = element('form', { className: 'setup-create-world', onsubmit: async event => {
       event.preventDefault();
       errorMessage.hidden = true;
@@ -201,7 +203,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
       if (succeeded) close();
       else { errorMessage.textContent = status.textContent; errorMessage.hidden = false; }
     } }, [field('世界名称', name), field('规则包', ruleSelect), field('起始地图', mapSelect),
-      ...(!maps.length || !rulesets.length ? [element('p', { className: 'setup-warning', text: !maps.length ? '尚未安装地图包。' : '尚未安装规则包。' })] : []),
+      ...(!maps.length || !rulesets.length ? [element('p', { className: 'setup-warning', text: !maps.length ? (missingBundled.length ? '尚未安装地图包，可在「地图」页一键重装内置地图。' : '尚未安装地图包。') : '尚未安装规则包。' })] : []),
       errorMessage,
       element('div', { className: 'setup-dialog-actions' }, [button('取消', close, { local: true }), create]),
     ]);
@@ -280,7 +282,27 @@ export async function startDesktopSetup({ container = document.getElementById('a
 
   function renderMaps() {
     const maps = catalog.maps || [];
-    const body = page('maps', '地图库', maps.length, [button('导入地图', () => importFile('map'), { primary: true, symbol: () => Upload })]);
+    const bundledMaps = catalog.bundledMaps || [];
+    const missingBundled = bundledMaps.filter(item => !item.installed && !item.conflict);
+    const conflictingBundled = bundledMaps.filter(item => item.conflict);
+    const body = page('maps', '地图库', maps.length, [button('导入地图', () => importFile('map'), { primary: !missingBundled.length, symbol: () => Upload })]);
+    if (missingBundled.length) {
+      const restoreButtons = missingBundled.map(item => {
+        const label = `${bundledShortName(item)} ${item.version}`;
+        return button(`重装内置地图（${label}）`, () => request('maps/restore-bundled', { method: 'POST', body: { id: item.id, version: item.version } }),
+          { primary: true, symbol: () => Download, message: `已重装内置地图：${label}。` });
+      });
+      body.append(element('div', { className: 'setup-bundled-banner' }, [
+        element('div', { className: 'setup-row-copy' }, [
+          element('h3', { text: '检测到尚未安装的内置地图' }),
+          element('p', { text: '内置参考地图随程序提供，卸载后不会自动恢复，点击即可一键重新安装。' }),
+        ]),
+        element('div', { className: 'setup-actions' }, restoreButtons),
+      ]));
+    }
+    for (const item of conflictingBundled) {
+      body.append(element('p', { className: 'setup-warning', text: `内置地图 ${bundledShortName(item)} ${item.version} 与本地已安装的同版本地图内容不同，未自动覆盖。` }));
+    }
     const grid = element('div', { className: 'setup-map-grid' }), rows = [];
     for (const item of maps) {
       const worlds = (catalog.worlds || []).filter(world =>

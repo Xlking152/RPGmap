@@ -64,6 +64,7 @@ export function createMultiplayerController() {
       let clients = [];
       let access = { revision: 0, users: [], pending: [], actors: [], canManage: false, selfUserId: null };
       let pendingActorOwnership = null;
+      const pendingDiceRolls = new Map();
       let inFlight = false;
       let pendingPush = false;
       let intentionalClose = false;
@@ -606,6 +607,16 @@ export function createMultiplayerController() {
         pending.reject(new Error(message));
       }
 
+      function rejectPendingDiceRolls(message = '掷骰请求因联机中断而取消') {
+        if (!pendingDiceRolls.size) return;
+        const error = new Error(message);
+        for (const pending of pendingDiceRolls.values()) {
+          clearTimeout(pending.timer);
+          pending.reject(error);
+        }
+        pendingDiceRolls.clear();
+      }
+
       function rejectQueuedOperations(error) {
         const queued = operationQueue;
         operationQueue = [];
@@ -1061,6 +1072,28 @@ export function createMultiplayerController() {
           return;
         }
 
+        if (message.type === 'dice.roll.ack') {
+          const pending = pendingDiceRolls.get(message.operationId);
+          if (pending) {
+            clearTimeout(pending.timer);
+            pendingDiceRolls.delete(message.operationId);
+            pending.resolve(message);
+          }
+          return;
+        }
+
+        if (message.type === 'dice.roll.denied') {
+          const pending = pendingDiceRolls.get(message.operationId);
+          if (pending) {
+            clearTimeout(pending.timer);
+            pendingDiceRolls.delete(message.operationId);
+            const error = new Error(message.message || '掷骰被服务器拒绝');
+            error.code = message.code || 'dice_roll_denied';
+            pending.reject(error);
+          }
+          return;
+        }
+
         if (message.type === 'vision.source.ack') {
           audienceRevision = Math.max(audienceRevision, Number(message.audienceRevision) || 0);
           const source = message.tokenId == null ? '' : String(message.tokenId);
@@ -1378,6 +1411,7 @@ export function createMultiplayerController() {
         if (!resume) setActiveVisionSource(null);
         if (!resume) rejectVisionSource('Reconnecting to the Local/LAN server');
         if (!resume) rejectActorOwnership('正在重新连接局域网服务器，未确认的 Actor 权限更新已取消');
+        if (!resume) rejectPendingDiceRolls('正在重新连接局域网服务器，未确认的掷骰请求已取消');
         session = null;
         inFlight = false;
         pendingPush = false;
@@ -1441,6 +1475,7 @@ export function createMultiplayerController() {
           pendingPush = false;
           rejectVisionSource('Local/LAN connection closed');
           rejectActorOwnership('局域网连接已断开，未确认的 Actor 权限更新已取消');
+          rejectPendingDiceRolls('局域网连接已断开，未确认的掷骰请求已取消');
           activeWorldOperationId = null;
           rejectAtomicWorldOperations('局域网连接已断开，未确认的 World 操作已取消');
           if (activeOperation) {
@@ -1472,6 +1507,7 @@ export function createMultiplayerController() {
         session = null;
         rejectVisionSource('Local/LAN connection closed');
         rejectActorOwnership('已主动断开局域网连接，未确认的 Actor 权限更新已取消');
+        rejectPendingDiceRolls('已主动断开局域网连接，未确认的掷骰请求已取消');
         inFlight = false;
         pendingPush = false;
         deferredChat = [];
@@ -1663,6 +1699,22 @@ export function createMultiplayerController() {
         },
         appendChat,
         appendChatAfterWorld,
+        rollDice(payload = {}) {
+          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
+          const operationId = createOperationId('dice');
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingDiceRolls.delete(operationId)) return;
+              reject(new Error('掷骰确认超时'));
+            }, 15_000);
+            pendingDiceRolls.set(operationId, { resolve, reject, timer });
+            if (!send({ type: 'dice.roll', operationId, ...payload })) {
+              clearTimeout(timer);
+              pendingDiceRolls.delete(operationId);
+              reject(new Error('掷骰请求发送失败'));
+            }
+          });
+        },
         performStatusOperation,
         performOperations,
         performDocumentBatch,

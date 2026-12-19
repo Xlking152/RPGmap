@@ -1,11 +1,15 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as viteBuild } from 'vite';
 import { verifyCityClient } from './verify-city-client.mjs';
+import { releaseMapFor } from './release-map.mjs';
+import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
+import { inspectMapArchive } from '../src/packages/map-archive.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const execFileAsync = promisify(execFile);
@@ -58,6 +62,34 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   await mkdir(path.join(stage, 'resources', 'mcp'), { recursive: true });
   for (const mcpItem of ['package.json', 'index.mjs', 'README.md', 'src']) {
     await cp(path.join(root, 'mcp', mcpItem), path.join(stage, 'resources', 'mcp', mcpItem), { recursive: true });
+  }
+  // 将零依赖 src/dice/ 内联进打包后的独立 mcp/src/runtime.mjs，确保 resources/mcp 可脱离仓库加载。
+  await viteBuild({
+    configFile: false,
+    logLevel: 'warn',
+    ssr: { noExternal: true },
+    build: {
+      ssr: true,
+      target: 'es2022', outDir: path.join(stage, 'resources', 'mcp', 'src'), emptyOutDir: false,
+      minify: false, sourcemap: false,
+      rollupOptions: { external: id => id.startsWith('node:'), output: { entryFileNames: 'runtime.mjs' } },
+      lib: { entry: path.join(root, 'mcp', 'src', 'runtime.mjs'), formats: ['es'], fileName: () => 'runtime.mjs' },
+    },
+  });
+  const bundledMap = releaseMapFor(pkg.version);
+  const bundledMapsDir = path.join(stage, 'resources', 'bundled-maps');
+  await mkdir(bundledMapsDir, { recursive: true });
+  const exportTemp = await mkdtemp(path.join(tmpdir(), 'rpgmap-bundled-map-'));
+  try {
+    await execFileAsync(process.execPath, [path.join(root, 'scripts', 'export-map-packages.mjs'), '--out', exportTemp, '--map-version', bundledMap.version], { cwd: root, windowsHide: true });
+    const exportedBytes = await readFile(path.join(exportTemp, bundledMap.localized));
+    const inspected = inspectMapArchive(exportedBytes);
+    const preset = resolveLanzhouExportPreset(bundledMap.version);
+    verifyLanzhouExportReceipt(inspected, preset);
+    if (inspected.manifest.sourceCommit !== head.toLowerCase()) throw new Error('内置地图源提交与实际检出的 HEAD 不一致。');
+    await writeFile(path.join(bundledMapsDir, bundledMap.filename), exportedBytes);
+  } finally {
+    await rm(exportTemp, { recursive: true, force: true });
   }
   for (const filename of ['main.cjs', 'preload.cjs', 'runtime-paths.cjs']) {
     await cp(path.join(root, 'desktop', filename), path.join(stage, 'application', 'desktop', filename));

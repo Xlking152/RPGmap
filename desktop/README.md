@@ -1,18 +1,18 @@
 # RPGmap 桌面构建与服务契约
 
-桌面壳将应用界面、无地图数据的服务端及独立 MCP 桥接模块分别打包进 `resources/app`、`resources/server`、`resources/mcp`。主进程和受限 preload 放入 ASAR。应用自身的前端依赖已构建成静态文件，安装版无需系统 Node.js。
+桌面壳将应用界面、无散装地图数据的服务端、独立 MCP 桥接模块及内置参考地图归档分别打包进 `resources/app`、`resources/server`、`resources/mcp` 和 `resources/bundled-maps`。主进程和受限 preload 放入 ASAR。应用自身的前端依赖已构建成静态文件，安装版无需系统 Node.js。
 
 ## 构建
 
 - `node scripts/package-desktop.mjs --stage-only`：构建并校验桌面程序载荷。
 - `node scripts/package-desktop.mjs --dir`：生成可运行的桌面程序目录。
 - `node scripts/package-desktop.mjs`：构建 Windows x64 NSIS 安装器，放入 artifact/desktop/。
-- `npm run export:maps -- --map-version 1.1.5`：独立导出 3.2.0 配套地图到 artifact/content-packages/。
+- `npm run export:maps -- --map-version 1.1.5`：按需独立导出 1.1.5 地图归档到 artifact/content-packages/（桌面构建已自动导出并校验内置到 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`）。
 - `node scripts/verify-desktop-package.mjs --installed=artifact/desktop/win-unpacked`：核对静态载荷、ASAR、资源白名单与全部哈希。
-- `powershell -NoProfile -File scripts/desktop-installer-smoke.ps1 -Installer artifact/desktop/RPGmap-Setup-3.2.0.exe -Map artifact/content-packages/北宋兰州城-1.1.5.rpgmap`：在隔离的 `artifact/` 目录实际执行安装、同版本升级、卸载和重装，记录证据。检测到其他安装位置时拒绝运行。
+- `powershell -NoProfile -File scripts/desktop-installer-smoke.ps1 -Installer artifact/desktop/RPGmap-Setup-3.3.0.exe`：在隔离的 `artifact/` 目录实际执行安装、开箱自带地图、卸载不回流与重装闭环、同版本升级、卸载和重装，记录证据。检测到其他安装位置时拒绝运行。
 - `node scripts/desktop-browser-smoke.mjs --reuse-data --screenshots`：复用已有隔离测试数据并保存管理首页、游戏截图。测试会打开桌面窗口，不能使用真实用户数据。
 
-构建器读取根 `package.json` 的应用版本及精确 Electron/electron-builder 版本。`INSTALL-MANIFEST.json` 记录源提交、是否有工作区改动、工具版本和应用载荷校验；完整程序清单 `PROGRAM-FILES.txt` 用于卸载及更新清理。地图由独立导出脚本产生，不进入安装器。
+构建器读取根 `package.json` 的应用版本及精确 Electron/electron-builder 版本。`INSTALL-MANIFEST.json` 记录源提交、是否有工作区改动、工具版本和应用载荷校验（含 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`）；完整程序清单 `PROGRAM-FILES.txt` 用于卸载及更新清理。
 
 Electron 44 的 npm 包不自动下载运行库。`package:desktop` 会调用其内置安装入口，按锁定版本与校验信息准备运行库，干净检出后无需手工补文件；首次构建需要网络或已有运行库缓存。
 
@@ -23,6 +23,7 @@ Electron 44 的 npm 包不自动下载运行库。`package:desktop` 会调用其
 - `RPGMAP_DATA_DIR`：独立用户数据目录，默认 `%LOCALAPPDATA%\RPGmap\UserData`。
 - `RPGMAP_STATIC_DIR` / `RPGMAP_PUBLIC_DIR`：安装后的前端目录。
 - `RPGMAP_PACKAGE_ROOT`：安装后的服务目录。
+- `RPGMAP_BUNDLED_MAPS_DIR`：安装后的内置地图归档目录（`resources/bundled-maps`），首次启动自动 seed 并记录于 `UserData/config/bundled-content.json`，卸载后不强制重装。
 - `RPGMAP_MANAGER_SECRET` / `RPGMAP_GM_SECRET`：每次启动生成的不同随机秘密。
 - `RPGMAP_DESKTOP=1`、`HOST=0.0.0.0`、`PORT`：本地服务及 LAN 接入。首页可保存端口到 `UserData/config/settings.json` 并重启服务。`RPGMAP_PORT` 可覆盖启动器端口，默认 30000，测试可以设为 0。
 - `RPGMAP_WORLD_ID`：启动指定 World；没有覆盖时由持久化目录恢复活动 World。
@@ -49,6 +50,6 @@ NSIS 更新仅按旧程序的 `PROGRAM-FILES.txt` 删除程序文件，并先完
 
 ## 正式发布
 
-3.2.0 仅提供 `RPGmap-Setup-3.2.0.exe`、`Lanzhou-1.1.5.rpgmap`、`SHA256SUMS.txt` 和 `README.md`（使用说明），地图和说明使用中文显示标签。`node scripts/desktop-release.mjs assemble` 汇总正式文件并写冻结凭据，`verify` 校验清单、源提交和载荷；构建记录保留在 artifact/，不作为下载资产。完整参数见[开发与制图说明](../文档/开发与制图说明.md)。
+3.3.0 仅提供 `RPGmap-Setup-3.3.0.exe`、`SHA256SUMS.txt` 和 `README.md`（使用说明），说明文件使用中文显示标签；兰州 1.1.5 归档内置于安装包 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`。`node scripts/desktop-release.mjs assemble` 直接从 `stage` 校验内置地图、汇总正式三件套并写冻结凭据，`verify` 校验清单、源提交和载荷；构建记录保留在 artifact/，不作为下载资产。完整参数见[开发与制图说明](../文档/开发与制图说明.md)。
 
 程序包不复制 maps/、素材库、测试、候选报告或用户存档。正式发布使用验收后的相同字节，不能在上传前重新构建或改名复用 RC 安装器。

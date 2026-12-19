@@ -1,6 +1,6 @@
-param(
+﻿param(
   [Parameter(Mandatory)][string]$Installer,
-  [Parameter(Mandatory)][string]$Map,
+  [string]$Map = '',
   [Parameter(Mandatory)][string]$ExpectedInstallerSha256,
   [Parameter(Mandatory)][string]$ExpectedSourceCommit,
   [Parameter(Mandatory)][string]$PreviousInstaller,
@@ -95,6 +95,22 @@ function Get-FixtureHashes {
   $hashes['config/catalog.json'] = (Get-FileHash -LiteralPath $catalogFile -Algorithm SHA256).Hash
   return $hashes
 }
+function Get-PackageHashes {
+  $hashes = @{}
+  $packagesDirectory = Join-Path $dataDirectory 'packages'
+  if (Test-Path -LiteralPath $packagesDirectory -PathType Container) {
+    Get-ChildItem -LiteralPath $packagesDirectory -Recurse -File | ForEach-Object {
+      $relative = [IO.Path]::GetRelativePath($dataDirectory, $_.FullName)
+      $hashes[$relative] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+    }
+  }
+  return $hashes
+}
+function Assert-PackageHashes([hashtable]$Before, [string]$Message) {
+  $after = Get-PackageHashes
+  if ($Before.Count -ne $after.Count) { throw $Message }
+  foreach ($file in $Before.Keys) { if ($after[$file] -ne $Before[$file]) { throw $Message } }
+}
 function Assert-FixtureHashes([hashtable]$Before) {
   $after = Get-FixtureHashes
   if ($Before.Count -ne $after.Count) { throw 'Cross-version installer changed the fixture file set.' }
@@ -107,7 +123,7 @@ try {
   foreach ($key in $registryKeys) { if (Test-Path -LiteralPath $key) { throw 'An RPGmap installation is already registered. This driver never replaces an existing user installation.' } }
   Assert-NoOtherDesktop
   $Installer = (Resolve-Path -LiteralPath $Installer).Path
-  $Map = (Resolve-Path -LiteralPath $Map).Path
+  if ($Map) { $Map = (Resolve-Path -LiteralPath $Map).Path }
   $PreviousInstaller = (Resolve-Path -LiteralPath $PreviousInstaller).Path
   if (-not $UnpackedExecutable) { $UnpackedExecutable = Join-Path $artifactRoot 'desktop/win-unpacked/RPGmap.exe' }
   $UnpackedExecutable = (Resolve-Path -LiteralPath $UnpackedExecutable).Path
@@ -118,8 +134,23 @@ try {
 
   Install-IntoTestDirectory $PreviousInstaller
   $previousApplicationVersion = (Get-Content -LiteralPath (Join-Path $installDirectory 'resources/INSTALL-MANIFEST.json') -Raw | ConvertFrom-Json).version
-  Invoke-BrowserAcceptance $program $PreviousSourceCommit @(('--map=' + $Map), '--prepare-upgrade-fixture')
+  $previousBundledDir = Join-Path $installDirectory 'resources/bundled-maps'
+  $previousHasBundled = (Test-Path -LiteralPath $previousBundledDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $previousBundledDir -Filter '*.rpgmap' -File).Count -gt 0)
+  $previousMapArgs = @('--prepare-upgrade-fixture')
+  if ($Map) {
+    $previousMapArgs = @(('--map=' + $Map)) + $previousMapArgs
+  } elseif (-not $previousHasBundled) {
+    $prevMap = node (Join-Path $PSScriptRoot 'release-map.mjs') $previousApplicationVersion | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or !$prevMap.version) { throw 'No release map registered for the previous application version.' }
+    $mapCandidates = @((Join-Path $artifactRoot "content-packages/北宋兰州城-$($prevMap.version).rpgmap"), (Join-Path $taskRoot "release/RPGmap-v$previousApplicationVersion/$($prevMap.filename)"))
+    $resolvedPrevMap = $mapCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $resolvedPrevMap) { throw 'Previous installer has no bundled map and no external map archive was found. Supply -Map explicitly.' }
+    $Map = (Resolve-Path -LiteralPath $resolvedPrevMap).Path
+    $previousMapArgs = @(('--map=' + $Map)) + $previousMapArgs
+  }
+  Invoke-BrowserAcceptance $program $PreviousSourceCommit $previousMapArgs
   $fixtureHashes = Get-FixtureHashes
+  $fixturePackageHashes = Get-PackageHashes
   $catalog = Get-Content -LiteralPath (Join-Path $dataDirectory 'config/catalog.json') -Raw | ConvertFrom-Json
   $fixtureUsersFile = Join-Path $dataDirectory ('worlds/' + $catalog.activeWorldId + '/users.json')
   $fixtureUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw | ConvertFrom-Json).users
@@ -128,19 +159,25 @@ try {
   Assert-FixtureHashes $fixtureHashes
   Assert-Acceptance $true "Actual $previousApplicationVersion to $currentApplicationVersion installer upgrade preserves World, WAL, Player permissions, packages and catalogue bytes before the new runtime opens"
   Invoke-BrowserAcceptance $program $ExpectedSourceCommit @('--reuse-data', '--exercise-input', '--screenshots')
+  Assert-PackageHashes $fixturePackageHashes "Upgraded $currentApplicationVersion runtime kept existing UserData/packages byte-for-byte unchanged"
+  Assert-Acceptance $true "$currentApplicationVersion runtime preserves existing UserData/packages bytes after startup and restart"
   $recoveredUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw | ConvertFrom-Json).users
   foreach ($user in $fixtureUsers) {
     $recovered = @($recoveredUsers | Where-Object { $_.id -eq $user.id })
     if ($recovered.Count -ne 1 -or ($recovered[0] | ConvertTo-Json -Depth 32 -Compress) -ne ($user | ConvertTo-Json -Depth 32 -Compress)) { throw 'An existing approved Player identity changed after RC.2 restart and first drag.' }
   }
   Assert-Acceptance $true "$currentApplicationVersion performs a real first Token drag and normal restart after cross-version upgrade while retaining the existing Player identity"
+  $newHasBundled = (Test-Path -LiteralPath (Join-Path $installDirectory 'resources/bundled-maps') -PathType Container) -and (@(Get-ChildItem -LiteralPath (Join-Path $installDirectory 'resources/bundled-maps') -Filter '*.rpgmap' -File).Count -gt 0)
   Remove-OwnedInstallation
 
   $env:RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT = $ExpectedSourceCommit
-  & (Join-Path $PSScriptRoot 'desktop-installer-smoke.ps1') -Installer $Installer -Map $Map
+  $smokeParams = @{ Installer = $Installer }
+  if (-not $newHasBundled -and $Map) { $smokeParams.Map = $Map }
+  & (Join-Path $PSScriptRoot 'desktop-installer-smoke.ps1') @smokeParams
   Assert-Acceptance $true "$currentApplicationVersion clean installation, active update with normal shutdown, program cleanup, UserData preservation and uninstall/reinstall complete"
   if ($LegacyDirectory) {
-    $legacyArguments = @(('--map=' + $Map), ('--legacy-directory=' + $LegacyDirectory), '--screenshots')
+    $legacyArguments = @(('--legacy-directory=' + $LegacyDirectory), '--screenshots')
+    if (-not $newHasBundled -and $Map) { $legacyArguments = @(('--map=' + $Map)) + $legacyArguments }
     if ($MinimalMap) { $legacyArguments += '--scene-audit'; $legacyArguments += ('--minimal-map=' + $MinimalMap) }
     Invoke-BrowserAcceptance $UnpackedExecutable $ExpectedSourceCommit $legacyArguments
     Assert-Acceptance $true 'Actual old data is copied through the formal import API into temporary UserData and the source inventory remains unchanged'

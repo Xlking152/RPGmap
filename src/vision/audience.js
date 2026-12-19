@@ -1053,7 +1053,10 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     // Combat log text embeds names from an entire group. Reject the whole
     // entry if even one binding is private or has since disappeared.
     const known = { actors, tokens: visibleTokenIds };
-    chat.messages = (chat.messages || []).filter(message => !referencesHiddenEntity(message.data, hiddenActorIds, hiddenTokenIds, known));
+    chat.messages = (chat.messages || []).filter(message => (
+      !(message?.data?.visibility === 'gm' && context.role !== 'gm')
+      && !referencesHiddenEntity(message.data, hiddenActorIds, hiddenTokenIds, known)
+    ));
   }
   state.preferences.audienceVision = {
     schemaVersion: 1,

@@ -88,15 +88,98 @@ export async function sendChatDraft(input, append) {
   }
 }
 
+function dieClasses(die) {
+  const classes = ['chat-die'];
+  if (die?.dropped) classes.push('is-dropped');
+  if (die?.exploded) classes.push('is-exploded');
+  if (die?.isExplodedRoll) classes.push('is-exploded-roll');
+  if (die?.success) classes.push('is-success');
+  if (die?.critSuccess) classes.push('is-crit-success');
+  if (die?.critFail) classes.push('is-crit-fail');
+  return classes.join(' ');
+}
+
+function renderSingleRollCard(roll, evaluation, { label = '', blind = false } = {}) {
+  const formula = roll?.normalized || roll?.expression || '';
+  const isSuccessPool = evaluation?.successCount !== null && evaluation?.successCount !== undefined;
+  const displayTotal = isSuccessPool ? evaluation.successCount : roll?.total;
+  const totalUnit = isSuccessPool ? '<small>成功</small>' : '';
+  const badge = evaluation?.badge;
+  const badgeText = evaluation?.label && !(evaluation.mode === 'infinite-horror' && !evaluation.target && evaluation.outcome === 'success_pool')
+    ? evaluation.label
+    : '';
+  const metaParts = [];
+  if (evaluation?.modeLabel) metaParts.push(evaluation.modeLabel);
+  if (evaluation?.detail) metaParts.push(evaluation.detail);
+  const terms = Array.isArray(roll?.terms) ? roll.terms : [];
+  const termsHtml = terms.map(term => {
+    if (term?.kind === 'dice') {
+      const prefix = term.sign < 0 ? '-' : '';
+      const expr = `${prefix}${term.expression || `${term.count}d${term.sides}`}`;
+      const diceList = Array.isArray(term.dice) && term.dice.length
+        ? term.dice.map(die => `<span class="${dieClasses(die)}" title="${escapeHtml([
+          die.dropped ? '已丢弃' : '已保留',
+          die.exploded ? '触发爆骰' : '',
+          die.isExplodedRoll ? '爆骰重掷' : '',
+          die.success ? '成功' : '',
+          die.critSuccess ? '最大点数' : '',
+          die.critFail ? '最小点数' : '',
+        ].filter(Boolean).join(' · '))}">${escapeHtml(String(die.value))}${die.exploded ? '!' : ''}</span>`).join('')
+        : (Array.isArray(term.rolls) ? term.rolls : []).map(val => `<span class="chat-die">${escapeHtml(String(val))}</span>`).join('');
+      return `<div class="chat-roll-term"><span class="chat-roll-term-expr">${escapeHtml(expr)}</span>${diceList}</div>`;
+    }
+    if (term?.kind === 'modifier') {
+      const signed = `${term.sign < 0 ? '-' : '+'}${Math.abs(Number(term.value ?? term.subtotal) || 0)}`;
+      return `<div class="chat-roll-term"><span class="chat-roll-term-expr">修正 ${escapeHtml(signed)}</span></div>`;
+    }
+    return '';
+  }).join('');
+
+  return `<details class="chat-roll-card">
+    <summary class="chat-roll-summary">
+      ${blind ? '<span class="chat-roll-badge is-blind">暗骰</span>' : ''}
+      ${label ? `<span class="chat-roll-label">${escapeHtml(label)}</span>` : ''}
+      <code class="chat-roll-formula">${escapeHtml(formula)}</code>
+      ${badgeText ? `<span class="chat-roll-badge ${badge ? `is-${escapeHtml(badge)}` : ''}">${escapeHtml(badgeText)}</span>` : ''}
+      <strong class="chat-roll-total">${escapeHtml(String(displayTotal ?? ''))}${totalUnit}</strong>
+    </summary>
+    <div class="chat-roll-details">
+      ${termsHtml || (Array.isArray(roll?.rolls) && roll.rolls.length ? `<div class="chat-roll-term">${roll.rolls.map(val => `<span class="chat-die">${escapeHtml(String(val))}</span>`).join('')}</div>` : '')}
+      ${metaParts.length ? `<div class="chat-roll-meta">${escapeHtml(metaParts.join(' · '))}</div>` : ''}
+    </div>
+  </details>`;
+}
+
+export function rollCardsHtml(data) {
+  if (!data || typeof data !== 'object') return '';
+  const blind = data.visibility === 'gm';
+  if (data.roll && typeof data.roll === 'object') {
+    return renderSingleRollCard(data.roll, data.evaluation || data.roll.evaluation || null, {
+      label: data.label || data.roll.label || '',
+      blind,
+    });
+  }
+  if (Array.isArray(data.results) && data.results.length) {
+    const cards = data.results.map(item => renderSingleRollCard(item, item.evaluation || null, {
+      label: item.label || data.label || '',
+      blind,
+    })).join('');
+    return `<div class="chat-roll-list">${cards}</div>`;
+  }
+  return '';
+}
+
 function messageHtml(message) {
+  const rollHtml = message.type === 'roll' ? rollCardsHtml(message.data) : '';
   const detail = message.type === 'damage'
     ? healthTargetsHtml(message.data)
     : message.type === 'healing'
       ? healthTargetsHtml(message.data)
-      : '';
+      : rollHtml;
+  const showText = message.text && !rollHtml;
   return `<article class="chat-entry ${escapeHtml(message.type)}" data-chat-message-id="${escapeHtml(message.id)}">
     <div class="chat-entry-head"><strong>${escapeHtml(entryLabel(message.type))}</strong><span>${escapeHtml(message.sender?.name || '')}</span><span>${escapeHtml(timeLabel(message.createdAt))}</span></div>
-    ${message.text ? `<div class="chat-entry-text">${escapeHtml(message.text)}</div>` : ''}${detail}
+    ${showText ? `<div class="chat-entry-text">${escapeHtml(message.text)}</div>` : ''}${detail}
   </article>`;
 }
 
@@ -137,7 +220,7 @@ export function createChatController({ selection } = {}) {
       panel.className = 'panel';
       panel.dataset.panel = 'chat';
       panel.innerHTML = `<div class="rpgmap-chat-panel">
-        <header class="chat-panel-head"><strong>跑团记录</strong><select data-chat-channel aria-label="筛选跑团记录"><option value="all">全部记录</option><option value="chat">玩家消息</option><option value="combat">战斗与检定</option><option value="system">系统记录</option></select><button type="button" data-chat-action="clear" title="清空共享聊天记录（仅 GM）">清空</button></header>
+        <header class="chat-panel-head"><strong>跑团记录</strong><button type="button" data-chat-action="dice" title="打开/收起掷骰模拟器" aria-expanded="false">掷骰</button><select data-chat-channel aria-label="筛选跑团记录"><option value="all">全部记录</option><option value="chat">玩家消息</option><option value="combat">战斗与检定</option><option value="system">系统记录</option></select><button type="button" data-chat-action="clear" title="清空共享聊天记录（仅 GM）">清空</button></header>
         <div class="chat-log" data-chat-log role="log" aria-label="跑团记录" tabindex="0"></div>
         <div class="chat-composer">
           <div class="chat-composer-tabs"><button type="button" data-chat-mode="message">消息</button><button type="button" data-chat-mode="damage">伤害</button><button type="button" data-chat-mode="healing">恢复</button></div>
@@ -274,6 +357,10 @@ export function createChatController({ selection } = {}) {
         if (mode) {
           composerMode = composerMode === mode ? null : mode;
           renderComposer();
+          return;
+        }
+        if (event.target.closest?.('[data-chat-action="dice"]')) {
+          api.dice?.toggle?.();
           return;
         }
         if (event.target.closest?.('[data-chat-action="clear"]')) {

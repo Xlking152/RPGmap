@@ -47,7 +47,7 @@ Damage、Restore、Undo、Feature State、Scene State、Interaction、Movement�
 
 ## 全城二维地图 1.1.5
 
-应用 3.1.0 / 3.2.0 使用 `npm run export:maps`（省略 `--map-version` 默认即为 `1.1.5`，也可显式传 `--map-version 1.1.5`）单独导出地图。产出文件名为 `北宋兰州城-1.1.5.rpgmap`，并校对 `1.1.5` 内容指纹（`6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3`）；正式汇总工具按下载名 `Lanzhou-1.1.5.rpgmap` 生成校验清单，不改包内数据。
+应用 3.3.0 将 `Lanzhou-1.1.5.rpgmap` 内置于安装包 `resources/bundled-maps/`（桌面构建自动导出并校对指纹 `6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3`）；如需单独导出归档，仍可使用 `npm run export:maps`（省略 `--map-version` 默认即为 `1.1.5`，产出 `北宋兰州城-1.1.5.rpgmap`）。正式汇总工具按三件套交付，直接校验暂存目录中的内置地图归档。
 
 - `city-art.js` 与 `quarter-art.js` 负责全城和分区装饰；`art/cover-115.webp` 作为包内 `preview.webp`。贴图和预览都在包内，不依赖模型或外部服务。
 - `city-life.js` 负责人物与车马路线，`viewpoints.js` 提供主持人取景位置。街景不是 Token，不获得视野、碰撞、状态或操作权限。

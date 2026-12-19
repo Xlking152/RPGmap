@@ -178,6 +178,17 @@ function prepareCalculations(raw = {}) {
   });
 }
 
+function prepareDice(raw = {}) {
+  const defaultThreshold = Number(raw.defaultThreshold);
+  return Object.freeze({
+    defaultMode: text(raw.defaultMode, 'raw'),
+    defaultThreshold: raw.defaultThreshold !== null && raw.defaultThreshold !== undefined && raw.defaultThreshold !== '' && Number.isFinite(defaultThreshold)
+      ? defaultThreshold
+      : null,
+    evaluateCheck: optionalFunction(raw.evaluateCheck),
+  });
+}
+
 function presentationOptions(value) {
   return Object.freeze((Array.isArray(value) ? value : []).map(option => Object.freeze({ ...option })));
 }
@@ -210,6 +221,7 @@ export function prepareRuleset(raw = {}) {
   const vision = raw.vision && typeof raw.vision === 'object' ? raw.vision : {};
   const movement = raw.movement && typeof raw.movement === 'object' ? raw.movement : {};
   const calculations = raw.calculations && typeof raw.calculations === 'object' ? raw.calculations : {};
+  const dice = raw.dice && typeof raw.dice === 'object' ? raw.dice : {};
 
   return Object.freeze({
     apiVersion,
@@ -274,6 +286,7 @@ export function prepareRuleset(raw = {}) {
     vision: prepareVision(vision),
     movement: prepareMovement(movement),
     calculations: prepareCalculations(calculations),
+    dice: prepareDice(dice),
     importers: Object.freeze({ ...importers }),
     metadata: Object.freeze({ ...(raw.metadata || {}) }),
   });

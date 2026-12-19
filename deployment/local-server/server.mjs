@@ -1,10 +1,11 @@
 import http from 'node:http';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { readFile, stat, writeFile, rename, copyFile, readdir, rm, open } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { MapPackageStore } from './package-store.mjs';
+import { createBundledMapManager } from './bundled-maps.mjs';
 import { RulesetPackageStore } from './ruleset-store.mjs';
 import { ManagedWorldStore, writeManagedJson, ensureManagedDirectory } from './managed-worlds.mjs';
 import { importLegacyDirectory } from './legacy-import.mjs';
@@ -97,12 +98,19 @@ import { emptyExploration, validateExploration, enqueueExploration, explorationD
 import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
 import { createMcpHttpHandler } from '../../mcp/index.mjs';
 import { createDamagePreview, commitDamageEvent } from '../../src/engine/state.js';
+import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/index.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const MANAGEMENT_ROOT = path.resolve(process.env.RPGMAP_DATA_DIR || process.env.RPGMAP_PACKAGE_DATA_DIR || path.join(ROOT, 'data'));
 const MANAGED = Boolean(process.env.RPGMAP_DATA_DIR);
 const MANAGER_SECRET = String(process.env.RPGMAP_MANAGER_SECRET || '');
 const mapPackages = await new MapPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'maps') }).initialize();
+const bundledMaps = createBundledMapManager({
+  bundledDir: process.env.RPGMAP_BUNDLED_MAPS_DIR || '',
+  stateFile: path.join(MANAGEMENT_ROOT, 'config', 'bundled-content.json'),
+  mapPackages,
+});
+await bundledMaps.seedMissing();
 const rulePackages = await new RulesetPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'rulesets'), builtins: [serverRuleset] }).initialize();
 const managedWorlds = await new ManagedWorldStore({ root: MANAGEMENT_ROOT, maps: mapPackages, rulesets: rulePackages, validateState: assertWorldState }).initialize();
 if (MANAGED) await ensureManagedDirectory(MANAGEMENT_ROOT, 'uploads/content');
@@ -1727,7 +1735,7 @@ async function handleManagementRequest(req, res, url) {
         scenes: (current?.scenes || []).map(({ id, mapPackage }) => ({ id, mapPackage: { id: mapPackage?.id, version: mapPackage?.version } })),
         backups: backups.filter(item => item.record.worldId === entry.id).map(({ record }) => ({ id: record.id, createdAt: record.createdAt, reason: record.reason })) });
     }
-    sendJson(res, 200, { maps: mapPackages.list(), rulesets: rulePackages.list(), worlds,
+    sendJson(res, 200, { maps: mapPackages.list(), bundledMaps: await bundledMaps.listStatus(), rulesets: rulePackages.list(), worlds,
       activeWorldId: managedWorlds.activeId(), connection: managementConnection() });
     return true;
   }
@@ -1736,10 +1744,11 @@ async function handleManagementRequest(req, res, url) {
     sendJson(res, 200, inspectContentPackage(route.includes('/maps/') ? 'map' : 'ruleset', bytes));
     return true;
   }
-  const input = bytes && !['/api/manage/maps', '/api/manage/rulesets', '/api/manage/maps/inspect', '/api/manage/rulesets/inspect'].includes(route) ? JSON.parse(bytes.toString('utf8')) : null;
+  const input = bytes && bytes.length && !['/api/manage/maps', '/api/manage/rulesets', '/api/manage/maps/inspect', '/api/manage/rulesets/inspect'].includes(route) ? JSON.parse(bytes.toString('utf8')) : null;
   const output = await managementTransaction(async () => {
     if (worldTransitionPending) throw Object.assign(new Error('world_transition_pending'), { code: 'world_transition_pending' });
     if (route === '/api/manage/maps' && method === 'POST') return mapPackages.install(bytes);
+    if (route === '/api/manage/maps/restore-bundled' && method === 'POST') return bundledMaps.restore(input || {});
     if (route === '/api/manage/rulesets' && method === 'POST') return rulePackages.install(bytes);
     if (['/api/manage/maps', '/api/manage/rulesets'].includes(route) && method === 'DELETE') {
       const ref = { id: url.searchParams.get('id'), version: url.searchParams.get('version') };
@@ -1838,6 +1847,7 @@ const mcpHandler = createMcpHttpHandler({
   appVersion: packageVersion,
   getWorld: () => world,
   getWorldInfo: () => ({ worldId: WORLD_ID }),
+  getRuleset: () => serverRuleset,
   getMapForScene: scene => visionMapForScene(scene),
   validateTokenMovePath: args => validateAuthoritativeTokenMovePath({
     ...args,
@@ -2210,6 +2220,12 @@ server.on('upgrade', (req, socket) => {
       if (['world.operation', 'document.batch'].includes(message?.type)) {
         return sendWorldOperationDenied(socket, message, 'world_transition_pending', 'World 正在切换，请等待重新连接');
       }
+      if (message?.type === 'dice.roll') {
+        return sendSocket(socket, {
+          type: 'dice.roll.denied', operationId: message?.operationId || null,
+          code: 'world_transition_pending', message: 'World 正在切换，请等待重新连接',
+        });
+      }
       return sendSocket(socket, { type: message?.type === 'world.push' ? 'world.denied' : 'error',
         operationId: message?.operationId || null, code: 'world_transition_pending',
         message: 'World 正在切换，请等待重新连接' });
@@ -2527,6 +2543,152 @@ server.on('upgrade', (req, socket) => {
       sendAudienceSnapshot(socket, session, 'vision.source.set');
       kickExploration();
       return;
+    }
+
+    if (message?.type === 'dice.roll') {
+      const operationId = String(message.operationId || '').trim().slice(0, 160) || `dice-${randomUUID()}`;
+      const denyDice = (code, detail) => sendSocket(socket, {
+        type: 'dice.roll.denied', operationId, code, message: detail,
+      });
+      if (session.role !== 'gm' && session.identityStatus !== 'active') {
+        return denyDice('identity_pending', '等待 GM 批准身份后才能掷骰');
+      }
+      if (!world.state) {
+        return denyDice('world_uninitialized', 'World 尚未初始化，无法执行掷骰');
+      }
+      const completed = completedStatusOperations.get(operationId);
+      if (completed) {
+        const blindDuplicate = message.blind === true;
+        return sendSocket(socket, {
+          type: 'dice.roll.ack',
+          operationId,
+          blind: blindDuplicate,
+          revision: world.revision,
+          committedRevision: completed.revision,
+          duplicate: true,
+          ...(blindDuplicate && session.role !== 'gm' ? { redacted: true } : {}),
+        });
+      }
+      const expression = typeof message.expression === 'string' ? message.expression.trim() : '';
+      if (!expression || expression.length > 200) {
+        return denyDice('invalid_dice_expression', '骰子表达式不能为空或超过 200 字符');
+      }
+      const requestedMode = typeof message.mode === 'string' ? message.mode.trim() : 'auto';
+      const mode = requestedMode === 'auto' || DICE_MODES.includes(requestedMode) ? requestedMode : 'auto';
+      const parseOptionalNumber = (raw, min, max, labelText) => {
+        if (raw === null || raw === undefined || raw === '') return null;
+        const num = Number(raw);
+        if (!Number.isFinite(num) || num < min || num > max) {
+          throw Object.assign(new Error(`${labelText}超出允许范围`), { code: 'invalid_dice_options' });
+        }
+        return num;
+      };
+      let rollResult;
+      let label;
+      let blind;
+      let chatText;
+      let chatData;
+      try {
+        const target = parseOptionalNumber(message.target, -1_000_000, 1_000_000, '目标值');
+        const rawThreshold = parseOptionalNumber(message.threshold, 2, 10, '成功阈值');
+        const threshold = rawThreshold !== null ? Math.floor(rawThreshold) : null;
+        const explodeOnTen = message.explodeOnTen === true;
+        const extraSuccessOnTen = message.extraSuccessOnTen === true;
+        label = typeof message.label === 'string'
+          ? message.label.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80)
+          : '';
+        blind = message.blind === true;
+        rollResult = rollWithRules(expression, {
+          ruleset: serverRuleset,
+          mode,
+          target,
+          threshold,
+          explodeOnTen,
+          extraSuccessOnTen,
+          rng: randomInt,
+        });
+        chatText = formatRollSummary(rollResult, { label, blind });
+        chatData = {
+          kind: 'dice-roll',
+          visibility: blind ? 'gm' : 'public',
+          ...(label ? { label } : {}),
+          roll: rollResult,
+          evaluation: rollResult.evaluation,
+        };
+      } catch (error) {
+        return denyDice(error?.code || 'invalid_dice_expression', error?.message || '掷骰失败');
+      }
+
+      let applied;
+      try {
+        const now = new Date().toISOString();
+        applied = await applyWorldOperationsAsync(world.state, [{
+          type: 'chat.append',
+          payload: { event: 'roll', text: chatText, data: chatData },
+        }], {
+          now,
+          isCanonicalData: assertCanonicalWorldState.isImmutableData,
+          trustedOperationHooks: true,
+          ruleset: serverRuleset,
+          userId: session.userId,
+          sessionId: session.id,
+          source: { role: session.role, userId: session.userId, authoritativeDice: true },
+          createChatMessage(input) {
+            return {
+              id: randomUUID(),
+              type: 'roll',
+              text: input.text,
+              createdAt: now,
+              sender: {
+                id: session.userId || session.id,
+                name: publicSession(session).name,
+                role: session.role,
+              },
+              data: structuredClone(chatData),
+            };
+          },
+        });
+        assertCanonicalWorldState(applied.state);
+      } catch (error) {
+        return denyDice(error?.code || 'dice_commit_failed', error?.message || '掷骰记录保存失败');
+      }
+
+      const nextRevision = world.revision + 1;
+      const nextWorld = {
+        schemaVersion: 1,
+        worldId: WORLD_ID,
+        revision: nextRevision,
+        updatedAt: new Date().toISOString(),
+        state: applied.state,
+        exploration: world.exploration,
+        recentStatusOperations: recentStatusOperationsWith(operationId, nextRevision, applied.results),
+      };
+      try {
+        await persistWorldCommit(nextWorld, world.state, operationId);
+      } catch (error) {
+        return denyDice(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '掷骰结果未保存');
+      }
+      const baseRevision = world.revision;
+      const beforeState = world.state;
+      world = nextWorld;
+      rememberStatusOperation(operationId, world.revision, applied.results);
+      broadcastOperationCommit({
+        beforeState,
+        afterState: world.state,
+        operationId,
+        baseRevision,
+        revision: world.revision,
+        updatedAt: world.updatedAt,
+        results: applied.results,
+        originSessionId: session.id,
+      });
+      return sendSocket(socket, {
+        type: 'dice.roll.ack',
+        operationId,
+        blind,
+        revision: world.revision,
+        ...(blind && session.role !== 'gm' ? { redacted: true } : { result: rollResult }),
+      });
     }
 
     if (message?.type === 'world.operation') {
