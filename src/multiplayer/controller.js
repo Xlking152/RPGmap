@@ -1105,7 +1105,10 @@ export function createMultiplayerController() {
           return;
         }
 
-        if (message.type === 'action.cast.ack' || message.type === 'action.resolve.ack' || message.type === 'action.undo.ack') {
+        if ([
+          'action.cast.ack', 'action.resolve.ack', 'action.undo.ack',
+          'actor.edit.request.ack', 'actor.edit.review.ack',
+        ].includes(message.type)) {
           const pending = pendingActionRequests.get(message.operationId);
           if (pending) {
             clearTimeout(pending.timer);
@@ -1115,12 +1118,15 @@ export function createMultiplayerController() {
           return;
         }
 
-        if (message.type === 'action.cast.denied' || message.type === 'action.resolve.denied' || message.type === 'action.undo.denied') {
+        if ([
+          'action.cast.denied', 'action.resolve.denied', 'action.undo.denied',
+          'actor.edit.request.denied', 'actor.edit.review.denied',
+        ].includes(message.type)) {
           const pending = pendingActionRequests.get(message.operationId);
           if (pending) {
             clearTimeout(pending.timer);
             pendingActionRequests.delete(message.operationId);
-            const error = new Error(message.message || '技能操作被服务器拒绝');
+            const error = new Error(message.message || '操作被服务器拒绝');
             error.code = message.code || 'action_denied';
             pending.reject(error);
           }
@@ -1796,6 +1802,38 @@ export function createMultiplayerController() {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能撤回请求发送失败'));
+            }
+          });
+        },
+        requestActorEdit(payload = {}) {
+          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
+          const operationId = createOperationId('actor-edit');
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingActionRequests.delete(operationId)) return;
+              reject(new Error('角色卡修改请求确认超时'));
+            }, 15_000);
+            pendingActionRequests.set(operationId, { resolve, reject, timer });
+            if (!send({ type: 'actor.edit.request', operationId, ...payload })) {
+              clearTimeout(timer);
+              pendingActionRequests.delete(operationId);
+              reject(new Error('角色卡修改请求发送失败'));
+            }
+          });
+        },
+        reviewActorEdit(payload = {}) {
+          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
+          const operationId = createOperationId('actor-review');
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingActionRequests.delete(operationId)) return;
+              reject(new Error('角色卡审批确认超时'));
+            }, 15_000);
+            pendingActionRequests.set(operationId, { resolve, reject, timer });
+            if (!send({ type: 'actor.edit.review', operationId, ...payload })) {
+              clearTimeout(timer);
+              pendingActionRequests.delete(operationId);
+              reject(new Error('角色卡审批请求发送失败'));
             }
           });
         },

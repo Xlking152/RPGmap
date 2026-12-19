@@ -10,6 +10,7 @@ import {
   resolvePf1eActionModifier,
 } from './actions.js';
 import { PF1E_ACTOR_PRESETS, createPf1eActorFromPreset } from './presets.js';
+import { PF1E_UI_CONFIG } from './ui-config.js';
 
 export const pf1eRuleset = prepareRuleset({
   apiVersion: 1,
@@ -84,6 +85,7 @@ export const pf1eRuleset = prepareRuleset({
     resolveActionModifier: resolvePf1eActionModifier,
     evaluateActionCheck: evaluatePf1eActionCheck,
   },
+  ui: PF1E_UI_CONFIG,
   metadata: {
     builtIn: true,
     defaultDistanceUnit: 'ft',

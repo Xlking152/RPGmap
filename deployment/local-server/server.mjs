@@ -11,6 +11,7 @@ import { ManagedWorldStore, writeManagedJson, ensureManagedDirectory } from './m
 import { importLegacyDirectory } from './legacy-import.mjs';
 import { inspectContentPackage } from './package-inspection.mjs';
 import { listRulesets, rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
+import { applyActorEditPatchToState, summarizeActorEditPatch } from '../../src/actor/edit-patch.js';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { canPermission, canPlaceActorTemplate } from './permissions-model.mjs';
@@ -2256,7 +2257,7 @@ server.on('upgrade', (req, socket) => {
           code: 'world_transition_pending', message: 'World 正在切换，请等待重新连接',
         });
       }
-      if (message?.type === 'action.cast' || message?.type === 'action.resolve' || message?.type === 'action.undo') {
+      if (['action.cast', 'action.resolve', 'action.undo', 'actor.edit.request', 'actor.edit.review'].includes(message?.type)) {
         return sendSocket(socket, {
           type: `${message.type}.denied`, operationId: message?.operationId || null,
           code: 'world_transition_pending', message: 'World 正在切换，请等待重新连接',
@@ -3259,6 +3260,314 @@ server.on('upgrade', (req, socket) => {
         revision: world.revision,
         resolution: finalResolution,
         summary,
+      });
+    }
+
+    if (message?.type === 'actor.edit.request') {
+      const operationId = String(message.operationId || '').trim().slice(0, 160) || `edit-req-${randomUUID()}`;
+      const denyEdit = (code, detail) => sendSocket(socket, {
+        type: 'actor.edit.request.denied', operationId, code, message: detail,
+      });
+      if (!world.state) {
+        return denyEdit('world_uninitialized', 'World 尚未初始化');
+      }
+      const completed = completedStatusOperations.get(operationId);
+      if (completed) {
+        const record = completed.results?.[0] || {};
+        return sendSocket(socket, {
+          type: 'actor.edit.request.ack',
+          operationId,
+          duplicate: true,
+          revision: world.revision,
+          committedRevision: completed.revision,
+          status: record.status || 'applied',
+          ...(record.requestId ? { requestId: record.requestId } : {}),
+          actorId: record.actorId || null,
+          tokenId: record.tokenId || null,
+        });
+      }
+
+      const rawActorId = String(message.actorId || '').trim();
+      const rawTokenId = String(message.tokenId || '').trim();
+      const patch = message.patch;
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+        return denyEdit('invalid_patch', 'patch 必须为对象');
+      }
+      if (!rawActorId && !rawTokenId) {
+        return denyEdit('actor_target_required', '必须指定 actorId 或 tokenId');
+      }
+
+      const canonicalWorld = world.state.preferences?.worldV2;
+      const user = session.role === 'gm' ? null : (access.users || []).find(item => String(item.id) === String(session.userId));
+      if (session.role !== 'gm') {
+        if (session.identityStatus !== 'active') {
+          return denyEdit('identity_pending', '等待 GM 批准身份后才能修改角色卡');
+        }
+        if (rawTokenId) {
+          if (!sessionControlsToken(session, rawTokenId)) {
+            return denyEdit('actor_edit_forbidden', '无权修改未控制棋子的角色卡');
+          }
+          let foundToken = null;
+          for (const scene of (canonicalWorld?.scenes || [])) {
+            const match = (scene?.tokens || []).find(item => String(item?.id) === rawTokenId);
+            if (match) { foundToken = match; break; }
+          }
+          if (foundToken && rawActorId && String(foundToken.actorId || '') !== rawActorId) {
+            return denyEdit('actor_token_mismatch', 'tokenId 与 actorId 不匹配');
+          }
+        } else {
+          const actor = canonicalWorld?.actors?.find(item => String(item?.id ?? '') === rawActorId);
+          if (!actor || actor.type !== 'pc' || user?.ownership?.[rawActorId] !== OWNERSHIP.OWNER) {
+            return denyEdit('actor_edit_forbidden', '只能修改自己拥有控制权的玩家角色卡');
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      const requester = {
+        id: session.userId || session.id,
+        name: publicSession(session).name,
+        role: session.role === 'gm' ? 'gm' : 'player',
+      };
+      const editMode = canonicalWorld?.settings?.playerSheetEditMode === 'direct' ? 'direct' : 'approval';
+      const directApply = session.role === 'gm' || editMode === 'direct';
+
+      let preview;
+      try {
+        preview = applyActorEditPatchToState(world.state, {
+          actorId: rawActorId || null,
+          tokenId: rawTokenId || null,
+          patch,
+        }, { ruleset: serverRuleset });
+      } catch (error) {
+        return denyEdit(error?.code || 'actor_edit_failed', error?.message || '角色卡修改校验失败');
+      }
+
+      let finalState;
+      let requestId = null;
+      let finalStatus = 'applied';
+      try {
+        if (directApply) {
+          finalState = preview.state;
+          finalStatus = 'applied';
+        } else {
+          finalState = structuredClone(world.state);
+          requestId = `edit-${randomUUID()}`;
+          finalStatus = 'pending';
+          const diffLines = summarizeActorEditPatch(patch, message.summaryLines);
+          finalState.preferences ||= {};
+          finalState.preferences.chatSystem = finalState.preferences.chatSystem && typeof finalState.preferences.chatSystem === 'object'
+            ? finalState.preferences.chatSystem
+            : { messages: [] };
+          const chatMessages = Array.isArray(finalState.preferences.chatSystem.messages)
+            ? finalState.preferences.chatSystem.messages
+            : [];
+          chatMessages.push({
+            id: `chat-${randomUUID()}`,
+            type: 'system',
+            createdAt: now,
+            sender: requester,
+            text: `${requester.name} 提交了【${preview.actorName}】的角色卡修改申请（待 GM 审批）`,
+            data: {
+              kind: 'actor-edit-request',
+              requestId,
+              status: 'pending',
+              actorId: preview.actorId,
+              tokenId: preview.tokenId,
+              actorName: preview.actorName,
+              requester,
+              patch: structuredClone(patch),
+              diffLines,
+              createdAt: now,
+            },
+          });
+          if (chatMessages.length > 500) chatMessages.splice(0, chatMessages.length - 500);
+          finalState.preferences.chatSystem.messages = chatMessages;
+        }
+        assertCanonicalWorldState(finalState);
+      } catch (error) {
+        return denyEdit(error?.code || 'actor_edit_failed', error?.message || '角色卡修改失败');
+      }
+
+      const opResults = [{
+        action: 'actor.edit.request',
+        status: finalStatus,
+        ...(requestId ? { requestId } : {}),
+        actorId: preview.actorId,
+        tokenId: preview.tokenId,
+      }];
+      const nextRevision = world.revision + 1;
+      const nextWorld = {
+        schemaVersion: 1,
+        worldId: WORLD_ID,
+        revision: nextRevision,
+        updatedAt: now,
+        state: finalState,
+        exploration: world.exploration,
+        recentStatusOperations: recentStatusOperationsWith(operationId, nextRevision, opResults),
+      };
+      try {
+        await persistWorldCommit(nextWorld, world.state, operationId);
+      } catch (error) {
+        return denyEdit(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '角色卡修改未保存');
+      }
+      const baseRevision = world.revision;
+      const beforeState = world.state;
+      world = nextWorld;
+      rememberStatusOperation(operationId, world.revision, opResults);
+      broadcastOperationCommit({
+        beforeState,
+        afterState: world.state,
+        operationId,
+        baseRevision,
+        revision: world.revision,
+        updatedAt: world.updatedAt,
+        results: opResults,
+        originSessionId: session.id,
+      });
+      return sendSocket(socket, {
+        type: 'actor.edit.request.ack',
+        operationId,
+        status: finalStatus,
+        ...(requestId ? { requestId } : {}),
+        actorId: preview.actorId,
+        tokenId: preview.tokenId,
+        targetKind: preview.targetKind,
+        revision: world.revision,
+      });
+    }
+
+    if (message?.type === 'actor.edit.review') {
+      const operationId = String(message.operationId || '').trim().slice(0, 160) || `edit-rev-${randomUUID()}`;
+      const denyReview = (code, detail) => sendSocket(socket, {
+        type: 'actor.edit.review.denied', operationId, code, message: detail,
+      });
+      if (session.role !== 'gm') {
+        return denyReview('actor_edit_review_gm_only', '只有 GM 可以审批角色卡修改申请');
+      }
+      if (!world.state) {
+        return denyReview('world_uninitialized', 'World 尚未初始化');
+      }
+      const completed = completedStatusOperations.get(operationId);
+      if (completed) {
+        const record = completed.results?.[0] || {};
+        return sendSocket(socket, {
+          type: 'actor.edit.review.ack',
+          operationId,
+          duplicate: true,
+          revision: world.revision,
+          committedRevision: completed.revision,
+          requestId: record.requestId || null,
+          decision: record.decision || null,
+          status: record.status || null,
+        });
+      }
+
+      const requestId = String(message.requestId || '').trim();
+      const decision = String(message.decision || '').trim();
+      const note = typeof message.note === 'string' ? message.note.trim().slice(0, 300) : '';
+      if (!requestId) return denyReview('invalid_request_id', '缺少 requestId');
+      if (!['approve', 'reject'].includes(decision)) {
+        return denyReview('invalid_decision', 'decision 必须为 approve 或 reject');
+      }
+
+      const existingMessages = world.state.preferences?.chatSystem?.messages || [];
+      const targetMessageIndex = existingMessages.findIndex(item => (
+        item?.data?.kind === 'actor-edit-request'
+        && String(item?.data?.requestId || '') === requestId
+      ));
+      if (targetMessageIndex < 0) {
+        return denyReview('edit_request_not_found', `未找到角色卡修改申请：${requestId}`);
+      }
+      const targetMessage = existingMessages[targetMessageIndex];
+      if (targetMessage.data?.status !== 'pending') {
+        return denyReview('edit_request_already_finalized', `该申请已处理（当前状态：${targetMessage.data?.status}），禁止重复审批`);
+      }
+
+      const now = new Date().toISOString();
+      const gmInfo = {
+        id: session.userId || session.id,
+        name: publicSession(session).name,
+        role: 'gm',
+      };
+
+      let finalState;
+      let finalData;
+      try {
+        if (decision === 'approve') {
+          const applied = applyActorEditPatchToState(world.state, {
+            actorId: targetMessage.data.actorId,
+            tokenId: targetMessage.data.tokenId || null,
+            patch: targetMessage.data.patch,
+          }, { ruleset: serverRuleset });
+          finalState = applied.state;
+          const msg = finalState.preferences.chatSystem.messages.find(item => String(item?.id) === String(targetMessage.id));
+          finalData = {
+            ...structuredClone(targetMessage.data),
+            status: 'approved',
+            reviewedAt: now,
+            reviewedBy: gmInfo,
+            ...(note ? { reviewNote: note } : {}),
+          };
+          if (msg) {
+            msg.data = finalData;
+            msg.text = `GM ${gmInfo.name} 已批准【${finalData.actorName || '角色'}】的角色卡修改申请`;
+          }
+        } else {
+          finalState = structuredClone(world.state);
+          const msg = finalState.preferences.chatSystem.messages[targetMessageIndex];
+          finalData = {
+            ...structuredClone(msg.data),
+            status: 'rejected',
+            reviewedAt: now,
+            reviewedBy: gmInfo,
+            ...(note ? { reviewNote: note } : {}),
+          };
+          msg.data = finalData;
+          msg.text = `GM ${gmInfo.name} 已驳回【${finalData.actorName || '角色'}】的角色卡修改申请`;
+        }
+        assertCanonicalWorldState(finalState);
+      } catch (error) {
+        return denyReview(error?.code || 'actor_edit_review_failed', error?.message || '角色卡审批处理失败');
+      }
+
+      const opResults = [{ action: 'actor.edit.review', requestId, decision, status: finalData.status }];
+      const nextRevision = world.revision + 1;
+      const nextWorld = {
+        schemaVersion: 1,
+        worldId: WORLD_ID,
+        revision: nextRevision,
+        updatedAt: now,
+        state: finalState,
+        exploration: world.exploration,
+        recentStatusOperations: recentStatusOperationsWith(operationId, nextRevision, opResults),
+      };
+      try {
+        await persistWorldCommit(nextWorld, world.state, operationId);
+      } catch (error) {
+        return denyReview(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '角色卡审批结果未保存');
+      }
+      const baseRevision = world.revision;
+      const beforeState = world.state;
+      world = nextWorld;
+      rememberStatusOperation(operationId, world.revision, opResults);
+      broadcastOperationCommit({
+        beforeState,
+        afterState: world.state,
+        operationId,
+        baseRevision,
+        revision: world.revision,
+        updatedAt: world.updatedAt,
+        results: opResults,
+        originSessionId: session.id,
+      });
+      return sendSocket(socket, {
+        type: 'actor.edit.review.ack',
+        operationId,
+        requestId,
+        decision,
+        status: finalData.status,
+        revision: world.revision,
       });
     }
 

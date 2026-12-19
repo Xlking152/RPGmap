@@ -1,5 +1,7 @@
 import { escapeHtml as escapeStatusHtml } from '../ui/html.js';
 import { STATUS_SCHEMA_VERSION } from './model.js';
+import { openInputDialog } from '../ui/input-dialog.js';
+import { getActiveRuleset } from '../ruleset/index.js';
 import {
   Activity, Anchor, CircleAlert, CircleDot, CircleSlash, Droplet, EyeOff,
   Flame, Ghost, Moon, Skull, Sparkles, TriangleAlert,
@@ -239,24 +241,123 @@ function statusMutationKey(scope, targetId, definitionId) {
   return `${scope}:${targetId}:${definitionId}`;
 }
 
-function statusCards(statuses, { canManage, pendingKeys, scope, targetId } = {}) {
-  if (!statuses.length) return '<div class="status-empty">暂无状态</div>';
-  return `<div class="status-card-list">${statuses.map(status => {
-    const actualScope = status.scope === 'token' ? 'token' : scope;
-    const actualTarget = status.targetId || targetId;
+const STATUS_TARGET_LABELS = {
+  'abilities.str': '力量', 'abilities.dex': '敏捷', 'abilities.con': '体质',
+  'abilities.int': '智力', 'abilities.wis': '感知', 'abilities.cha': '魅力',
+  'attributes.str': '力量', 'attributes.dex': '敏捷', 'attributes.con': '体质',
+  'attributes.int': '智力', 'attributes.wis': '感知', 'attributes.cha': '魅力',
+  'defense.ac': 'AC', 'defense.touchAc': '接触 AC', 'defense.flatFootedAc': '措手不及 AC',
+  'defense.meleeAc': '近战 AC', 'defense.rangedAc': '远程 AC',
+  'defense.loseDexToAc': '失去敏捷 AC',
+  'defense.armor': '护甲 AC', 'defense.shield': '盾牌 AC',
+  'defense.natural': '天生护甲', 'defense.deflection': '偏斜 AC', 'defense.dodge': '闪避 AC',
+  'saves.fort': '强韧', 'saves.ref': '反射', 'saves.will': '意志', 'saves.all': '全豁免',
+  'checks.skills': '全技能', 'checks.ability': '属性检定', 'checks.perception': '察觉',
+  'combat.attack': '攻击', 'combat.meleeAttack': '近战攻击', 'combat.rangedAttack': '远程攻击',
+  'combat.damage': '伤害', 'combat.meleeDamage': '近战伤害', 'combat.rangedDamage': '远程伤害',
+  'combat.initiative': '先攻', 'combat.cmb': 'CMB', 'combat.cmd': 'CMD',
+  'combat.speedFeet': '速度', 'health.max': '最大 HP', 'resources.hp.max': '最大 HP',
+  'health.temp': '临时 HP', 'resources.hp.temp': '临时 HP',
+};
+const STATUS_BONUS_LABELS = {
+  enhancement: '增强', morale: '士气', armor: '护甲', shield: '盾牌', natural: '天生',
+  naturalArmor: '天生', deflection: '偏斜', dodge: '闪避', resistance: '抗力', competence: '能力',
+  luck: '幸运', insight: '洞察', sacred: '神圣', profane: '亵渎', circumstance: '环境',
+  size: '体型', racial: '种族', trait: '特质', alchemical: '炼金', penalty: '减值',
+};
+
+function normalizeStatusTargetKey(rawTarget) {
+  return String(rawTarget || '').trim().replace(/^system\./, '');
+}
+
+function lookupRulesetStatusLabel(rawTarget, normKey, customLabels = null) {
+  const sources = [customLabels, getActiveRuleset()?.ui?.statusChangeLabels];
+  for (const map of sources) {
+    if (!map || typeof map !== 'object') continue;
+    if (rawTarget && map[rawTarget]) return map[rawTarget];
+    if (normKey && map[normKey]) return map[normKey];
+    if (normKey && map[`system.${normKey}`]) return map[`system.${normKey}`];
+  }
+  return STATUS_TARGET_LABELS[normKey] || null;
+}
+
+export function translateStatusChange(ch, stacks = 1, customLabels = null) {
+  const rawTarget = String(ch?.target || '').trim();
+  const normKey = normalizeStatusTargetKey(rawTarget);
+  const mult = Math.max(1, Number(stacks) || 1);
+  const rawVal = Number(ch?.value ?? 0);
+  const effVal = ch?.mode === 'add' ? rawVal * mult : rawVal;
+  const bt = ch?.bonusType && STATUS_BONUS_LABELS[ch.bonusType] ? `（${STATUS_BONUS_LABELS[ch.bonusType]}）` : '';
+
+  if (normKey === 'defense.loseDexToAc') {
+    return { text: effVal ? '失去敏捷 AC' : '保留敏捷 AC', tone: effVal ? 'neg' : 'pos', key: normKey, effVal, bt };
+  }
+
+  const target = lookupRulesetStatusLabel(rawTarget, normKey, customLabels) || '属性修正';
+  const valText = ch?.mode === 'set'
+    ? `=${effVal}`
+    : ch?.mode === 'multiply'
+      ? `×${effVal}`
+      : (effVal >= 0 ? `+${effVal}` : `${effVal}`);
+  const tone = effVal < 0 ? 'neg' : 'pos';
+  return { text: `${target} ${valText}${bt}`, tone, key: normKey, effVal, bt };
+}
+
+function summarizeStatusChanges(changes = [], stacks = 1) {
+  const list = Array.isArray(changes) ? changes : [];
+  if (!list.length) return [];
+  const items = list.map(ch => translateStatusChange(ch, stacks));
+  // Collapse identical fort/ref/will save modifiers into a single "全豁免" entry for readability.
+  const saveKeys = ['saves.fort', 'saves.ref', 'saves.will'];
+  const saveItems = saveKeys.map(k => items.find(it => it.key === k)).filter(Boolean);
+  if (saveItems.length === 3 && saveItems.every(it => it.effVal === saveItems[0].effVal && it.bt === saveItems[0].bt)) {
+    const val = saveItems[0].effVal;
+    const valText = val >= 0 ? `+${val}` : `${val}`;
+    const merged = { text: `全豁免 ${valText}${saveItems[0].bt}`, tone: val < 0 ? 'neg' : 'pos' };
+    const rest = items.filter(it => !saveKeys.includes(it.key));
+    return [...rest, merged];
+  }
+  return items;
+}
+
+function formatStatusChangeTags(changes = [], stacks = 1) {
+  const summary = summarizeStatusChanges(changes, stacks);
+  if (!summary.length) return '';
+  return `<div class="status-mod-tags">${summary.map(item => `<span class="status-mod-tag ${item.tone}">${escapeStatusHtml(item.text)}</span>`).join('')}</div>`;
+}
+
+function formatStatusBriefDescription(definition, stacks = 1) {
+  const desc = String(definition?.description || '').trim();
+  if (desc && !/\bsystem\./i.test(desc)) return desc;
+  const summary = summarizeStatusChanges(definition?.changes, stacks);
+  if (summary.length) return summary.map(item => item.text).join('、');
+  return CATEGORY_LABELS[definition?.category] || '常规状态';
+}
+
+function statusCards(statuses, { canManage, pendingKeys, scope, targetId, definitionsById = new Map() } = {}) {
+  if (!statuses.length) return '<div class="status-empty">当前无生效状态</div>';
+  return `<div class="status-card-wall status-card-list">${statuses.map(status => {
+    const actualScope = status._scope || (status.scope === 'token' ? 'token' : scope);
+    const actualTarget = status._targetId || status.targetId || targetId;
+    const itemCanManage = status._canManage !== undefined ? status._canManage : (canManage && !status.derived);
     const key = statusMutationKey(actualScope, actualTarget, status.definitionId);
     const pending = pendingKeys?.has(key);
-    const controls = canManage && !status.derived ? `<span class="status-card-controls">
-      <button type="button" class="small-button" data-status-action="decrement" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" ${pending ? 'disabled' : ''}>−</button>
-      <b>${status.stacks}</b>
-      <button type="button" class="small-button" data-status-action="increment" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-max="${status.maxStacks}" ${pending || status.stacks >= status.maxStacks ? 'disabled' : ''}>+</button>
-      <button type="button" class="small-button" data-status-action="toggle" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-enabled="${status.enabled !== false}" ${pending ? 'disabled' : ''}>${status.enabled === false ? '启用' : '停用'}</button>
+    const def = definitionsById.get(String(status.definitionId)) || null;
+    const changes = Array.isArray(status.changes) ? status.changes : (Array.isArray(def?.changes) ? def.changes : []);
+    const modTagsHtml = formatStatusChangeTags(changes, status.stacks);
+    const briefDesc = formatStatusBriefDescription({ ...def, ...status, changes }, status.stacks);
+    const sourceBadge = status._badge ? `<span class="status-source-badge">${escapeStatusHtml(status._badge)}</span>` : '';
+    const durationHtml = status.duration ? `<span class="status-duration-pill">${itemCanManage ? `<button type="button" class="small-button" data-status-action="duration-dec" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-duration="${escapeStatusHtml(JSON.stringify(status.duration))}" ${pending ? 'disabled' : ''} title="减少剩余时间">−</button>` : ''}<b>${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}</b>${itemCanManage ? `<button type="button" class="small-button" data-status-action="duration-inc" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-duration="${escapeStatusHtml(JSON.stringify(status.duration))}" ${pending ? 'disabled' : ''} title="增加剩余时间">+</button>` : ''}</span>` : '';
+    const controls = itemCanManage ? `<span class="status-card-controls">
+      <span class="status-stack-stepper"><button type="button" class="small-button" data-status-action="decrement" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" ${pending ? 'disabled' : ''}>−</button><b>×${status.stacks}</b><button type="button" class="small-button" data-status-action="increment" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-max="${status.maxStacks}" ${pending || status.stacks >= status.maxStacks ? 'disabled' : ''}>+</button></span>
+      ${durationHtml}
+      <button type="button" class="small-button" data-status-action="toggle" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-enabled="${status.enabled !== false}" ${pending ? 'disabled' : ''}>${status.enabled === false ? '启用' : '暂停'}</button>
       <button type="button" class="small-button" data-status-action="details" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-label="${escapeStatusHtml(status.label)}" data-status-max="${status.maxStacks}" data-status-stacks="${status.stacks}" data-status-enabled="${status.enabled !== false}" data-status-note="${escapeStatusHtml(status.note || '')}" data-status-duration="${escapeStatusHtml(JSON.stringify(status.duration || null))}" ${pending ? 'disabled' : ''}>详情</button>
       <button type="button" class="small-button danger" data-status-action="remove" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" ${pending ? 'disabled' : ''}>移除</button>
     </span>` : `<small class="status-readonly">${status.derived ? '自动派生' : '仅 GM 可修改'}</small>`;
-    return `<article class="status-card${pending ? ' pending' : ''}${status.enabled === false ? ' disabled' : ''}" style="--status-color:${safeColor(status.color)}">
+    return `<article class="status-card${pending ? ' pending' : ''}${status.enabled === false ? ' disabled' : ''}" style="--status-color:${safeColor(status.color)}" data-active-status-card="${escapeStatusHtml(status.definitionId)}">
       <span class="status-card-icon" aria-hidden="true">${statusIconHtml(status)}</span>
-      <span class="status-card-copy"><strong>${escapeStatusHtml(status.label)}${status.enabled === false ? ' · 已停用' : ''}</strong><small>${escapeStatusHtml(CATEGORY_LABELS[status.category] || status.category)}${status.duration ? ` · 剩余 ${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}` : ''}${status.description ? ` · ${escapeStatusHtml(status.description)}` : ''}${status.note ? ` · 备注：${escapeStatusHtml(status.note)}` : ''}</small>${pending ? '<em>正在等待服务器确认…</em>' : ''}</span>
+      <span class="status-card-copy"><strong>${escapeStatusHtml(status.label)}${status.stacks > 1 ? ` <em class="status-stack-pill">×${status.stacks}</em>` : ''}${sourceBadge}${status.enabled === false ? ' · 已暂停' : ''}</strong><small>${escapeStatusHtml(briefDesc)}${status.duration ? ` · 剩余 ${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}` : ''}${status.note ? ` · 备注：${escapeStatusHtml(status.note)}` : ''}</small>${modTagsHtml}${pending ? '<em>正在等待服务器确认…</em>' : ''}</span>
       ${controls}
     </article>`;
   }).join('')}</div>`;
@@ -269,27 +370,110 @@ function definitionOptions(definitions, scope) {
     : '<option value="">暂无可用状态</option>';
 }
 
-export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = tokens, selectedTokenIds = [], canManage = false, canManageDefinitions = false, pendingKeys = new Set() } = {}) {
+function statusLibraryCategory(definition) {
+  const cat = String(definition?.category || '').toLowerCase();
+  if (cat === 'buff' || cat === 'positive') return 'buff';
+  if (cat === 'control' || cat === 'condition' || cat === 'movement') return 'control';
+  if (cat === 'debuff' || cat === 'negative' || cat === 'damage') return 'debuff';
+  const changes = Array.isArray(definition?.changes) ? definition.changes : [];
+  if (changes.some(c => Number(c?.value) > 0 && normalizeStatusTargetKey(c?.target) !== 'defense.loseDexToAc')) return 'buff';
+  if (changes.some(c => Number(c?.value) < 0 || normalizeStatusTargetKey(c?.target) === 'defense.loseDexToAc')) return 'debuff';
+  return 'control';
+}
+
+export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = tokens, selectedTokenIds = [], canManage = false, canManageDefinitions = false, pendingKeys = new Set(), libraryFilter = 'all', libraryQuery = '' } = {}) {
   const actorSnapshot = resolveStatusUiSnapshot(api, { actorId: actor?.id });
   const independent = ['monster', 'npc', 'summon'].includes(String(actor?.type || ''));
+  const definitions = actorSnapshot.definitions;
+  const definitionsById = new Map(definitions.map(def => [String(def.id), def]));
   const selectedIds = new Set((selectedTokenIds || []).map(String));
   const selectedTargets = (allTokens || []).filter(token => selectedIds.has(String(token?.id)));
-  const tokenRows = tokens.map(token => {
+
+  // Merge Actor, Token, Synthetic, and Derived statuses into ONE compact active status wall (never exposing raw token-UUID).
+  const unifiedActive = [];
+  for (const s of actorSnapshot.actorStatuses || []) {
+    unifiedActive.push({
+      ...s,
+      _scope: 'actor',
+      _targetId: actor?.id,
+      _canManage: canManage && !independent,
+      _badge: independent ? '模板继承' : '',
+    });
+  }
+  for (const token of tokens) {
     const snapshot = resolveStatusUiSnapshot(api, { actorId: actor?.id, tokenId: token.id });
-    const synthetic = token.actorLink === false;
-    const syntheticRows = synthetic
-      ? `<section class="entity-section status-target-section"><h3>独立角色实例 · 棋子 ${escapeStatusHtml(token.id)}</h3>${statusCards(snapshot.actorStatuses, { canManage, pendingKeys, scope: 'syntheticActor', targetId: token.id })}${statusCards(snapshot.derivedStatuses, { canManage: false, pendingKeys, scope: 'syntheticActor', targetId: token.id })}</section>`
-      : '';
-    return `${syntheticRows}<section class="entity-section status-target-section"><h3>Token · ${escapeStatusHtml(token.id)}</h3>${statusCards(snapshot.tokenStatuses, { canManage, pendingKeys, scope: 'token', targetId: token.id })}</section>`;
-  }).join('');
-  const definitions = actorSnapshot.definitions;
+    if (token.actorLink === false) {
+      for (const s of snapshot.actorStatuses || []) {
+        unifiedActive.push({ ...s, _scope: 'syntheticActor', _targetId: token.id, _canManage: canManage, _badge: '独立实例' });
+      }
+      for (const s of snapshot.derivedStatuses || []) {
+        unifiedActive.push({ ...s, _scope: 'syntheticActor', _targetId: token.id, _canManage: false, _badge: '派生' });
+      }
+    }
+    for (const s of snapshot.tokenStatuses || []) {
+      unifiedActive.push({ ...s, _scope: 'token', _targetId: token.id, _canManage: canManage, _badge: '场景棋子' });
+    }
+  }
+  for (const s of actorSnapshot.derivedStatuses || []) {
+    unifiedActive.push({ ...s, _scope: 'actor', _targetId: actor?.id, _canManage: false, _badge: '派生' });
+  }
+
   const selectedActorIds = [...new Set(selectedTargets.map(token => String(token?.actorId || '')).filter(Boolean))];
   const selectedActorTargets = tokens.filter(token => selectedIds.has(String(token?.id)));
   const defaultTargets = selectedActorTargets.length ? selectedActorTargets : tokens.slice(0, 1);
   const pendingDefinition = [...pendingKeys].some(key => key.startsWith('definition:'));
   const pendingStatus = [...pendingKeys].some(key => key.startsWith('actor:') || key.startsWith('token:') || key.startsWith('syntheticActor:'));
-  const palette = canManage ? `<section class="entity-section status-palette">
-    <h3>GM 状态管理</h3>
+  const quickTargetScope = independent && tokens[0] ? (tokens[0].actorLink === false ? 'syntheticActor' : 'token') : 'actor';
+  const quickTargetId = independent && tokens[0] ? tokens[0].id : actor?.id;
+  const q = String(libraryQuery || '').trim().toLowerCase();
+  const filteredDefs = definitions.filter(def => {
+    const cat = statusLibraryCategory(def);
+    if (libraryFilter === 'buff' && cat !== 'buff') return false;
+    if (libraryFilter === 'debuff' && cat === 'buff') return false;
+    if (libraryFilter === 'control' && cat !== 'control') return false;
+    const brief = formatStatusBriefDescription(def, 1);
+    if (q && !`${def.label || ''} ${def.id || ''} ${brief}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const buffDefs = filteredDefs.filter(def => statusLibraryCategory(def) === 'buff');
+  const debuffDefs = filteredDefs.filter(def => statusLibraryCategory(def) !== 'buff');
+
+  const renderLibItem = def => {
+    const brief = formatStatusBriefDescription(def, 1);
+    return `<div class="status-lib-item" style="--status-color:${safeColor(def.color)}">
+      <span class="status-card-icon" aria-hidden="true">${statusIconHtml(def)}</span>
+      <div class="status-lib-copy"><strong>${escapeStatusHtml(def.label)}</strong><small>${escapeStatusHtml(brief)}</small></div>
+      <button type="button" class="small-button status-lib-apply-btn" data-status-action="quick-apply" data-status-scope="${escapeStatusHtml(quickTargetScope)}" data-status-target="${escapeStatusHtml(quickTargetId || '')}" data-status-definition="${escapeStatusHtml(def.id)}" ${pendingStatus || !quickTargetId ? 'disabled' : ''}>施加</button>
+    </div>`;
+  };
+
+  const groupsHtml = filteredDefs.length
+    ? `<div class="status-lib-groups">
+        ${buffDefs.length ? `<details class="status-lib-group" data-status-lib-group="buff" open>
+          <summary><strong>增益 Buff</strong><span class="status-lib-count">${buffDefs.length}</span></summary>
+          <div class="status-lib-grid">${buffDefs.map(renderLibItem).join('')}</div>
+        </details>` : ''}
+        ${debuffDefs.length ? `<details class="status-lib-group" data-status-lib-group="debuff" open>
+          <summary><strong>减益与控制 Debuff</strong><span class="status-lib-count">${debuffDefs.length}</span></summary>
+          <div class="status-lib-grid">${debuffDefs.map(renderLibItem).join('')}</div>
+        </details>` : ''}
+      </div>`
+    : '<div class="status-empty">没有匹配的状态定义</div>';
+
+  const quickLibrary = canManage ? `<section class="entity-section status-quick-library" data-status-quick-library>
+    <div class="status-lib-head">
+      <h3>快捷状态库（一键施加）</h3>
+      <div class="status-lib-controls">
+        <input type="search" class="sheet-search-input" data-status-lib-search value="${escapeStatusHtml(libraryQuery)}" placeholder="搜索状态或 Buff…">
+        <label class="status-lib-dur">持续轮数<input type="number" min="0" max="999" value="" placeholder="永久" data-status-lib-duration></label>
+        ${canManageDefinitions ? `<button type="button" class="small-button primary" data-status-action="definition-new" ${pendingDefinition ? 'disabled' : ''}>+ 自定义状态</button>` : ''}
+      </div>
+    </div>
+    ${groupsHtml}
+  </section>` : '';
+
+  const palette = canManage ? `<details class="entity-section status-palette">
+    <summary><strong>GM 批量状态控制与定义管理</strong></summary>
     <div class="status-palette-row">
       <label>作用范围 <select data-status-palette-scope>${independent ? '<option value="token">Token 实例（支持批量）</option>' : `<option value="actor">Actor（所有 Linked Token）</option>${tokens.length ? '<option value="token">Token（支持批量）</option>' : ''}`}</select></label>
       <label>操作 <select data-status-palette-mode><option value="apply">施加 / 叠加</option><option value="remove">移除</option></select></label>
@@ -300,16 +484,17 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
     <label class="status-map-selection" data-status-palette-actor-wrap ${independent ? 'hidden' : ''}><input type="checkbox" data-status-use-actor-map-selection ${selectedActorIds.length ? '' : 'disabled'}> 使用地图当前选中的 ${selectedActorIds.length} 个 Actor${selectedActorIds.length > 1 ? '（批量）' : ''}</label>
     <div class="status-token-targets" data-status-palette-token-wrap ${independent ? '' : 'hidden'}>
       <strong>Token 目标</strong>
-      ${tokens.length ? `<div class="status-token-checklist">${tokens.map(token => `<label><input type="checkbox" data-status-token-target value="${escapeStatusHtml(token.id)}" ${defaultTargets.includes(token) ? 'checked' : ''}>${escapeStatusHtml(token.id)}</label>`).join('')}</div>` : '<small>当前 Actor 没有 Token。</small>'}
+      ${tokens.length ? `<div class="status-token-checklist">${tokens.map((token, idx) => `<label><input type="checkbox" data-status-token-target value="${escapeStatusHtml(token.id)}" ${defaultTargets.includes(token) ? 'checked' : ''}>${escapeStatusHtml(token.name || `场景棋子 #${idx + 1}`)}</label>`).join('')}</div>` : '<small>当前 Actor 没有 Token。</small>'}
       <label class="status-map-selection"><input type="checkbox" data-status-use-map-selection ${selectedTargets.length ? 'checked' : 'disabled'}> 使用地图当前选中的 ${selectedTargets.length} 个 Token${selectedTargets.length > 1 ? '（批量）' : ''}</label>
     </div>
-    ${canManageDefinitions ? `<div class="status-definition-actions"><button type="button" class="small-button" data-status-action="definition-new" ${pendingDefinition ? 'disabled' : ''}>+ 自定义状态</button><button type="button" class="small-button" data-status-action="definition-import" ${pendingDefinition ? 'disabled' : ''}>导入 JSON</button><button type="button" class="small-button" data-status-action="definition-export">导出 JSON</button><small>自定义状态只允许白名单机械能力，不执行脚本。</small></div>` : ''}
+    ${canManageDefinitions ? `<div class="status-definition-actions"><button type="button" class="small-button" data-status-action="definition-import" ${pendingDefinition ? 'disabled' : ''}>导入 JSON</button><button type="button" class="small-button" data-status-action="definition-export">导出 JSON</button><small>自定义状态只允许白名单机械能力，不执行脚本。</small></div>` : ''}
     ${canManageDefinitions && definitions.filter(definition => !definition.builtIn).length ? `<details><summary>管理自定义定义</summary><div class="status-definition-list">${definitions.filter(definition => !definition.builtIn).map(definition => {
       const pending = pendingKeys.has(`definition:${definition.id}`);
       return `<div class="${pending ? 'pending' : ''}"><span>${escapeStatusHtml(definition.label)}${pending ? ' · 等待确认…' : ''}</span><button type="button" class="small-button" data-status-action="definition-edit" data-status-definition="${escapeStatusHtml(definition.id)}" ${pending ? 'disabled' : ''}>编辑</button><button type="button" class="small-button danger" data-status-action="definition-delete" data-status-definition="${escapeStatusHtml(definition.id)}" ${pending ? 'disabled' : ''}>删除</button></div>`;
     }).join('')}</div></details>` : ''}
-  </section>` : '<section class="entity-section"><p class="entity-help">状态为服务器权威数据。当前会话只读，只有 GM 可以施加、调整或移除机械状态。</p></section>';
-  return `${palette}<section class="entity-section status-target-section"><h3>${independent ? '模板初始状态 · 实例只读继承' : 'Actor 状态 · 影响 Linked Token'}</h3>${statusCards(actorSnapshot.actorStatuses, { canManage: canManage && !independent, pendingKeys, scope: 'actor', targetId: actor?.id })}</section>${tokenRows || '<section class="entity-section"><h3>Token 状态</h3><div class="status-empty">当前 Actor 尚未放置 Token。</div></section>'}<section class="entity-section status-target-section"><h3>派生状态 · 由生命与不良状态自动计算</h3>${statusCards(actorSnapshot.derivedStatuses, { canManage: false, pendingKeys, scope: 'actor', targetId: actor?.id })}</section>`;
+  </details>` : '<section class="entity-section"><p class="entity-help">状态为服务器权威数据。当前会话只读，只有 GM 可以施加、调整或移除机械状态。</p></section>';
+
+  return `<section class="entity-section status-target-section status-active-compact"><h3>当前生效状态${unifiedActive.length ? ` <span class="status-lib-count">${unifiedActive.length}</span>` : ''}</h3>${statusCards(unifiedActive, { canManage: canManage && !independent, pendingKeys, scope: 'actor', targetId: actor?.id, definitionsById })}</section>${quickLibrary}${palette}`;
 }
 
 export function parseStatusDefinitionChanges(value) {
@@ -482,11 +667,32 @@ export function createStatusUiController({ api, documentNode, getContext, render
     const payload = { scope, targetId, definitionId };
     if (action === 'increment') { method = 'setStacks'; payload.stacks = current + 1; }
     if (action === 'decrement') { method = current <= 1 ? 'remove' : 'setStacks'; if (current > 1) payload.stacks = current - 1; }
+    if (action === 'duration-inc' || action === 'duration-dec') {
+      const dur = parseDurationData(actionNode.dataset.statusDuration);
+      if (!dur) return;
+      const nextRemaining = Math.max(0, Number(dur.remaining || 0) + (action === 'duration-inc' ? 1 : -1));
+      if (nextRemaining <= 0) { method = 'remove'; }
+      else { method = 'setStacks'; payload.stacks = current; payload.duration = { ...dur, remaining: nextRemaining, initial: Math.max(Number(dur.initial || nextRemaining), nextRemaining) }; }
+    }
+    if (action === 'quick-apply') {
+      const sheet = actionNode.closest?.('.entity-sheet');
+      const durVal = Math.floor(Number(sheet?.querySelector?.('[data-status-lib-duration]')?.value || 0));
+      method = 'apply';
+      payload.stacks = 1;
+      if (durVal > 0) payload.duration = { unit: 'rounds', initial: durVal, remaining: durVal };
+    }
     if (action === 'toggle') { method = 'setEnabled'; payload.stacks = current; payload.enabled = actionNode.dataset.statusEnabled !== 'true'; }
     if (action === 'note') {
-      const note = documentNode?.defaultView?.prompt?.('填写状态备注（留空可清除）', String(actionNode.dataset.statusNote || ''));
-      if (note === null || note === undefined) return;
-      method = 'setNote'; payload.stacks = current; payload.note = String(note).trim();
+      void openInputDialog(documentNode, {
+        title: '编辑状态备注',
+        message: '填写状态备注（留空可清除）：',
+        defaultValue: String(actionNode.dataset.statusNote || ''),
+        confirmLabel: '保存',
+      }).then(note => {
+        if (note === null || note === undefined) return;
+        void perform(key, () => statusApiCall(api, 'setNote', { ...payload, stacks: current, note: String(note).trim() }), '状态变更已获服务器确认');
+      });
+      return;
     }
     void perform(key, () => statusApiCall(api, method, payload), '状态变更已获服务器确认');
   }
@@ -523,7 +729,7 @@ export function createStatusUiController({ api, documentNode, getContext, render
     else if (action === 'definition-export') exportDefinitions();
     else if (action === 'details') openDetailEditor(actionNode);
     else if (action === 'palette-submit') submitPalette(actionNode);
-    else if (['increment', 'decrement', 'toggle', 'note', 'remove'].includes(action)) mutateStatus(actionNode, action);
+    else if (['increment', 'decrement', 'duration-inc', 'duration-dec', 'quick-apply', 'toggle', 'note', 'remove'].includes(action)) mutateStatus(actionNode, action);
     else return false;
     return true;
   }

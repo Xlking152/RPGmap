@@ -204,8 +204,13 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
     const next = api.selection.getPrimaryTokenId?.() || null;
     if (next !== lastPrimary) {
       lastPrimary = next;
-      if (next && ['pan','inspect'].includes(api.getTool?.() || 'pan')) api.setActivePanel?.('current');
-      else if (!next && sidebar.querySelector('[data-panel="current"].active')) setInspectorVisible(false);
+      if (api.__preservePanelOnce) {
+        api.__preservePanelOnce = false;
+      } else if (next && ['pan','inspect'].includes(api.getTool?.() || 'pan')) {
+        api.setActivePanel?.('current');
+      } else if (!next && sidebar.querySelector('[data-panel="current"].active')) {
+        setInspectorVisible(false);
+      }
     }
     updateFooter();
   }), api.on?.('multiplayer:capabilities', updateFooter),

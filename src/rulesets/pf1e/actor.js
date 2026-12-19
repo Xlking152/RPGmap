@@ -266,13 +266,68 @@ function normalizeMovementCapabilities(raw) {
   };
 }
 
+const PF1E_FEATURE_CATEGORIES = new Set(['feat', 'trait', 'classFeature', 'background']);
+const PF1E_ITEM_CATEGORIES = new Set(['gear', 'consumable', 'magic', 'valuable']);
+const PF1E_FEATURE_PREFIX = Object.freeze({
+  feat: '专长',
+  trait: '特质',
+  classFeature: '职业特性',
+  background: '背景',
+});
+const PF1E_ITEM_PREFIX = Object.freeze({
+  magic: '魔法物品',
+  gear: '装备',
+  consumable: '消耗品',
+  valuable: '物品',
+});
+
+const PF1E_HEAVY_LOAD_TABLE = Object.freeze([
+  0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100,
+  115, 130, 150, 175, 200, 230, 260, 300, 350, 400,
+  460, 520, 600, 700, 800, 920, 1040, 1200, 1400,
+]);
+
+export function pf1eHeavyLoadForStrength(strScore) {
+  const score = Math.max(0, Math.floor(finite(strScore, 0)));
+  if (score <= 0) return 0;
+  if (score < PF1E_HEAVY_LOAD_TABLE.length) return PF1E_HEAVY_LOAD_TABLE[score];
+  let reduced = score;
+  let multiplier = 1;
+  while (reduced >= 30) {
+    reduced -= 10;
+    multiplier *= 4;
+  }
+  return (PF1E_HEAVY_LOAD_TABLE[reduced] || 0) * multiplier;
+}
+
+export function computePf1eEncumbrance(strScore, inventory = []) {
+  const heavyMax = pf1eHeavyLoadForStrength(strScore);
+  const lightMax = Math.floor(heavyMax / 3);
+  const mediumMax = Math.floor((heavyMax * 2) / 3);
+  let rawWeight = 0;
+  for (const item of (Array.isArray(inventory) ? inventory : [])) {
+    if (!item || typeof item !== 'object') continue;
+    const qty = nonNegInt(item.quantity, 0);
+    const weight = Math.max(0, finite(item.weight, 0));
+    rawWeight += qty * weight;
+  }
+  const totalWeight = Math.round(rawWeight * 100) / 100;
+  let loadLevel = 'light';
+  if (totalWeight > heavyMax) loadLevel = 'overloaded';
+  else if (totalWeight > mediumMax) loadLevel = 'heavy';
+  else if (totalWeight > lightMax) loadLevel = 'medium';
+  return { totalWeight, lightMax, mediumMax, heavyMax, loadLevel };
+}
+
 export function canonicalizePf1eAttributePath(path) {
   const raw = cleanText(String(path ?? ''));
   if (!raw) return '';
   if (PF1E_ABILITY_IDS.includes(raw)) return `system.attributes.${raw}`;
+  const abilityScoreMatch = /^(?:system\.)?(?:abilities|attributes)\.(str|dex|con|int|wis|cha)(?:\.score)?$/i.exec(raw);
+  if (abilityScoreMatch) return `system.attributes.${abilityScoreMatch[1].toLowerCase()}`;
   const abilityModMatch = /^(?:abilities\.)?(str|dex|con|int|wis|cha)\.mod$/i.exec(raw);
   if (abilityModMatch) return `system.abilities.${abilityModMatch[1].toLowerCase()}.mod`;
-  const combatShortMatch = /^(meleeAttack|rangedAttack|bab|cmb|cmd|attack|damage|initiative)$/i.exec(raw);
+  const combatShortMatch = /^(meleeAttack|rangedAttack|bab|cmb|cmd|attack|damage|initiative|speedFeet|speed)$/i.exec(raw);
   if (combatShortMatch) {
     const key = {
       meleeattack: 'meleeAttack',
@@ -283,14 +338,131 @@ export function canonicalizePf1eAttributePath(path) {
       attack: 'attack',
       damage: 'damage',
       initiative: 'initiative',
+      speedfeet: 'speedFeet',
+      speed: 'speedFeet',
     }[combatShortMatch[1].toLowerCase()];
     if (key) return `system.combat.${key}`;
   }
+  const defenseShortMatch = /^(ac|touchAc|flatFootedAc|meleeAc|rangedAc)$/i.exec(raw);
+  if (defenseShortMatch) {
+    const key = {
+      ac: 'ac',
+      touchac: 'touchAc',
+      flatfootedac: 'flatFootedAc',
+      meleeac: 'meleeAc',
+      rangedac: 'rangedAc',
+    }[defenseShortMatch[1].toLowerCase()];
+    if (key) return `system.defense.${key}`;
+  }
+  const saveShortMatch = /^(fort|ref|will)$/i.exec(raw);
+  if (saveShortMatch) return `system.saves.${saveShortMatch[1].toLowerCase()}`;
   if (raw.startsWith('system.')) return raw;
-  if (/^(attributes|abilities|defense|combat|saves|health|spellcasting|resources|checks)\./.test(raw)) {
+  if (/^(attributes|abilities|defense|combat|saves|health|spellcasting|resources|checks|skills)\./.test(raw)) {
     return `system.${raw}`;
   }
   return raw;
+}
+
+export function normalizePf1eModifier(raw = {}, index = 0) {
+  const src = plainObject(raw);
+  const target = canonicalizePf1eAttributePath(src.target);
+  if (!target) return null;
+  return {
+    id: cleanText(src.id, `mod-${index + 1}`),
+    target,
+    value: finite(src.value, 0),
+    bonusType: normalizeBonusType(src.bonusType) || 'untyped',
+    mode: src.mode === 'set' ? 'set' : 'add',
+    label: cleanText(src.label, ''),
+  };
+}
+
+export function normalizePf1eModifiers(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(item => item && typeof item === 'object')
+    .map((item, index) => normalizePf1eModifier(item, index))
+    .filter(Boolean);
+}
+
+function normalizePf1eClasses(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(item => item && typeof item === 'object').map((item, index) => {
+    const id = cleanText(item.id, `class-${index + 1}`);
+    return {
+      id,
+      name: cleanText(item.name, id),
+      level: nonNegInt(item.level, 1),
+      hitDie: cleanText(String(item.hitDie ?? 'd8'), 'd8'),
+      babBonus: intOr(item.babBonus, 0),
+      fortBonus: intOr(item.fortBonus, 0),
+      refBonus: intOr(item.refBonus, 0),
+      willBonus: intOr(item.willBonus, 0),
+      notes: typeof item.notes === 'string' ? item.notes : '',
+      modifiers: normalizePf1eModifiers(item.modifiers),
+    };
+  });
+}
+
+function normalizePf1eFeatures(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(item => item && typeof item === 'object').map((item, index) => {
+    const id = cleanText(item.id, `feature-${index + 1}`);
+    const category = PF1E_FEATURE_CATEGORIES.has(String(item.category)) ? String(item.category) : 'feat';
+    return {
+      id,
+      category,
+      name: cleanText(item.name, id),
+      description: typeof item.description === 'string' ? item.description : '',
+      enabled: item.enabled !== false,
+      modifiers: normalizePf1eModifiers(item.modifiers),
+    };
+  });
+}
+
+function normalizeItemCharges(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const max = nonNegInt(raw.max, 0);
+  if (max <= 0) return null;
+  const current = Math.min(max, nonNegInt(raw.current ?? max, max));
+  return { current, max };
+}
+
+function normalizePf1eInventory(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(item => item && typeof item === 'object').map((item, index) => {
+    const id = cleanText(item.id, `item-${index + 1}`);
+    const category = PF1E_ITEM_CATEGORIES.has(String(item.category)) ? String(item.category) : 'gear';
+    const actionId = cleanText(item.actionId, '') || null;
+    const usable = typeof item.usable === 'boolean' ? item.usable : category === 'consumable';
+    const charges = normalizeItemCharges(item.charges);
+    const useEffect = typeof item.useEffect === 'string' ? item.useEffect.trim() : '';
+    return {
+      id,
+      name: cleanText(item.name, id),
+      category,
+      quantity: nonNegInt(item.quantity, 1),
+      weight: Math.max(0, finite(item.weight, 0)),
+      valueGp: Math.max(0, finite(item.valueGp, 0)),
+      equipped: item.equipped === true,
+      usable,
+      charges,
+      useEffect,
+      description: typeof item.description === 'string' ? item.description : '',
+      ...(actionId ? { actionId } : {}),
+      modifiers: normalizePf1eModifiers(item.modifiers),
+    };
+  });
+}
+
+function normalizePf1eCurrency(raw) {
+  const src = plainObject(raw);
+  return {
+    pp: nonNegInt(src.pp, 0),
+    gp: nonNegInt(src.gp, 0),
+    sp: nonNegInt(src.sp, 0),
+    cp: nonNegInt(src.cp, 0),
+  };
 }
 
 export function normalizePf1eSystem(rawSystem = {}) {
@@ -382,6 +554,7 @@ export function normalizePf1eSystem(rawSystem = {}) {
     level: nonNegInt(source.identity?.level, 0),
     cr: cleanText(source.identity?.cr, ''),
     alignment: cleanText(source.identity?.alignment, ''),
+    background: cleanText(source.identity?.background, ''),
     size,
     subtitle: cleanText(source.identity?.subtitle, ''),
   };
@@ -403,6 +576,10 @@ export function normalizePf1eSystem(rawSystem = {}) {
     spellcasting,
     resources: resourceDefs,
     skills: normalizeSkills(source.skills),
+    classes: normalizePf1eClasses(source.classes),
+    features: normalizePf1eFeatures(source.features),
+    inventory: normalizePf1eInventory(source.inventory),
+    currency: normalizePf1eCurrency(source.currency),
     senses: normalizeSenses(source.senses),
     actions: Array.isArray(source.actions) ? clone(source.actions) : [],
     tokenAppearance,
@@ -545,10 +722,86 @@ export function copyPf1eTemplateSystem(actor) {
   return system;
 }
 
+function formatPassiveLabel(prefix, entryLabel, ownerName) {
+  const base = cleanText(entryLabel, cleanText(ownerName, prefix));
+  if (!prefix) return base;
+  if (base.startsWith(`${prefix}·`)) return base;
+  return `${prefix}·${base}`;
+}
+
+function passiveModifierSourcesFor(actor, canonicalTarget) {
+  const system = actor?.system;
+  if (!system || typeof system !== 'object') return [];
+  const result = [];
+
+  const pushMod = (sourceId, label, mod, priority) => {
+    const modTarget = canonicalizePf1eAttributePath(mod?.target);
+    if (modTarget !== canonicalTarget) return;
+    const entry = {
+      sourceId,
+      label,
+      priority,
+      mode: mod?.mode === 'set' ? 'set' : 'add',
+      value: finite(mod?.value, 0),
+      enabled: true,
+      target: modTarget,
+    };
+    const bonusType = normalizeBonusType(mod?.bonusType);
+    if (bonusType) entry.bonusType = bonusType;
+    result.push(entry);
+  };
+
+  if (Array.isArray(system.classes)) {
+    for (const cls of system.classes) {
+      if (!cls || !Array.isArray(cls.modifiers)) continue;
+      for (const mod of cls.modifiers) {
+        pushMod(
+          `class:${cls.id}:${mod.id}`,
+          formatPassiveLabel('职业', mod.label, cls.name),
+          mod,
+          -30,
+        );
+      }
+    }
+  }
+
+  if (Array.isArray(system.features)) {
+    for (const feat of system.features) {
+      if (!feat || feat.enabled === false || !Array.isArray(feat.modifiers)) continue;
+      const prefix = PF1E_FEATURE_PREFIX[feat.category] || '专长';
+      for (const mod of feat.modifiers) {
+        pushMod(
+          `feature:${feat.id}:${mod.id}`,
+          formatPassiveLabel(prefix, mod.label, feat.name),
+          mod,
+          -25,
+        );
+      }
+    }
+  }
+
+  if (Array.isArray(system.inventory)) {
+    for (const item of system.inventory) {
+      if (!item || item.equipped !== true || nonNegInt(item.quantity, 0) <= 0 || !Array.isArray(item.modifiers)) continue;
+      const prefix = PF1E_ITEM_PREFIX[item.category] || '装备';
+      for (const mod of item.modifiers) {
+        pushMod(
+          `item:${item.id}:${mod.id}`,
+          formatPassiveLabel(prefix, mod.label, item.name),
+          mod,
+          -20,
+        );
+      }
+    }
+  }
+
+  return result;
+}
+
 function effectSourcesFor(actor, target, context = {}) {
   const effects = Array.isArray(context.effects) ? context.effects : (Array.isArray(actor?.effects) ? actor.effects : []);
   const canonicalTarget = canonicalizePf1eAttributePath(target);
-  return effects
+  const statusSources = effects
     .flatMap(effect => (effect?.changes || []).map(change => {
       const entry = {
         sourceId: String(effect.id || effect.definitionId || effect.statusId || ''),
@@ -566,6 +819,8 @@ function effectSourcesFor(actor, target, context = {}) {
       return entry;
     }))
     .filter(change => change.target === canonicalTarget);
+  const passiveSources = passiveModifierSourcesFor(actor, canonicalTarget);
+  return [...passiveSources, ...statusSources];
 }
 
 function aggregateFor(actor, target, baseValue, initialSources = [], context = {}, minimum = null) {
@@ -911,13 +1166,15 @@ export function derivePf1eActor(actor, context = {}) {
   const skills = system.skills.map(skill => {
     const abMod = abilities[skill.ability]?.mod ?? 0;
     const classBonus = skill.classSkill && skill.ranks > 0 ? 3 : 0;
-    const total = abMod + skill.ranks + classBonus + skill.misc + skillGlobalPenalty;
+    const baseTotal = abMod + skill.ranks + classBonus + skill.misc + skillGlobalPenalty;
+    const skillCalc = aggregateFor(normalizedActor, `system.skills.${skill.id}`, baseTotal, [], effectCtx);
     return {
       ...skill,
       abilityMod: abMod,
       classBonus,
       statusPenalty: skillGlobalPenalty,
-      total,
+      total: skillCalc.result,
+      calculation: skillCalc,
     };
   });
 
@@ -925,8 +1182,10 @@ export function derivePf1eActor(actor, context = {}) {
   const lighting = context.lighting || context.scene?.settings?.lighting || 'normal';
   const detection = resolvePf1eVision(system.senses, lighting);
 
-  const speedFeet = system.combat.speedFeet;
+  const speedFeetCalc = aggregateFor(normalizedActor, 'system.combat.speedFeet', system.combat.speedFeet, [], effectCtx, 0);
+  const speedFeet = speedFeetCalc.result;
   const speedMeters = feetToMeters(speedFeet);
+  const encumbrance = computePf1eEncumbrance(abilities.str.score, system.inventory);
 
   return {
     id: String(actor.id || ''),
@@ -981,6 +1240,7 @@ export function derivePf1eActor(actor, context = {}) {
         rangedAttack: rangedAttackCalc,
         cmb: cmbCalc,
         cmd: cmdCalc,
+        speedFeet: speedFeetCalc,
       },
     },
     saves: {
@@ -1008,6 +1268,11 @@ export function derivePf1eActor(actor, context = {}) {
       dc: spellDc,
     },
     resources,
+    classes: clone(system.classes),
+    features: clone(system.features),
+    inventory: clone(system.inventory),
+    currency: clone(system.currency),
+    encumbrance,
     movement: {
       walk: system.combat.movementCapabilities.walk,
       swim: system.combat.movementCapabilities.swim,
@@ -1041,6 +1306,7 @@ export function explainPf1eCalculation(actor, request = {}) {
   if (target === 'system.combat.rangedAttack') return clone(derived.combat.calculations.rangedAttack);
   if (target === 'system.combat.cmb') return clone(derived.combat.calculations.cmb);
   if (target === 'system.combat.cmd') return clone(derived.combat.calculations.cmd);
+  if (target === 'system.combat.speedFeet') return clone(derived.combat.calculations.speedFeet);
 
   let match = /^system\.attributes\.([a-z]+)$/.exec(target);
   if (match && derived.abilities[match[1]]) return clone(derived.abilities[match[1]].calculation);
@@ -1132,15 +1398,23 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
   delete delta.prototypeToken;
   delete delta.type;
   delete delta.partyId;
+  const baseSystem = normalizePf1eSystem(baseActor?.system);
+  const diffFields = {};
+  for (const key of [
+    'identity', 'attributes', 'health', 'defense', 'combat', 'saves', 'spellcasting',
+    'skills', 'classes', 'features', 'inventory', 'currency', 'senses', 'notes',
+  ]) {
+    if (JSON.stringify(system[key]) !== JSON.stringify(baseSystem[key])) {
+      diffFields[key] = clone(system[key]);
+    }
+  }
+  if (Array.isArray(resolvedActor?.system?.actions) && JSON.stringify(resolvedActor.system.actions) !== JSON.stringify(baseSystem.actions)) {
+    diffFields.actions = clone(resolvedActor.system.actions);
+  }
   delta.system = {
     ...clone(plainObject(prior.system)),
+    ...diffFields,
     runtime: clone(system.runtime),
-    ...(resolvedActor?.system?.senses && JSON.stringify(resolvedActor.system.senses) !== JSON.stringify(baseActor?.system?.senses)
-      ? { senses: clone(system.senses) }
-      : {}),
-    ...(Array.isArray(resolvedActor?.system?.actions) && resolvedActor.system.actions !== baseActor?.system?.actions
-      ? { actions: clone(resolvedActor.system.actions) }
-      : {}),
   };
   delta.effects = clone(Array.isArray(resolvedActor?.effects) ? resolvedActor.effects : []);
   return delta;
@@ -1351,13 +1625,22 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
         changed = true;
       }
     }
-    if (!changed) return { changed: false, blocked: 'already_rested', value: { hpCurrent: maxHp, hpMax: maxHp, slotsRestored: 0, resourcesRestored: 0 } };
+    let chargesRestored = 0;
+    for (const item of actor.system.inventory || []) {
+      if (item?.charges && item.charges.max > 0 && item.charges.current < item.charges.max) {
+        chargesRestored += item.charges.max - item.charges.current;
+        item.charges.current = item.charges.max;
+        changed = true;
+      }
+    }
+    if (!changed) return { changed: false, blocked: 'already_rested', value: { hpCurrent: maxHp, hpMax: maxHp, slotsRestored: 0, resourcesRestored: 0, chargesRestored: 0 } };
     return {
       changed: true,
       value: {
         hpBefore: prevHp,
         hpCurrent: maxHp,
         hpMax: maxHp,
+        chargesRestored,
         nonlethalCleared: prevNonlethal,
         slotsRestored,
         resourcesRestored,
@@ -1369,6 +1652,208 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     actor.img = ref;
     if (actor.prototypeToken?.texture) actor.prototypeToken.texture.src = ref;
     return { changed: true, value: ref };
+  }
+  if (type === 'profile.patch') {
+    const patch = plainObject(operation.patch ?? operation);
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      actor.name = patch.name.trim().slice(0, 120);
+    }
+    const idPatch = plainObject(patch.identity ?? patch);
+    const idKeys = ['race', 'className', 'level', 'cr', 'size', 'alignment', 'background', 'subtitle'];
+    for (const key of idKeys) {
+      if (!Object.hasOwn(idPatch, key)) continue;
+      if (key === 'level') actor.system.identity.level = nonNegInt(idPatch.level, actor.system.identity.level);
+      else if (key === 'size') {
+        const nextSize = String(idPatch.size || '').trim();
+        if (PF1E_SIZES[nextSize]) actor.system.identity.size = nextSize;
+      } else {
+        actor.system.identity[key] = cleanText(idPatch[key], '');
+      }
+    }
+    if (Object.hasOwn(patch, 'notes') && typeof patch.notes === 'string') {
+      actor.system.notes = patch.notes;
+    }
+    actor.system = normalizePf1eSystem(actor.system);
+    return { changed: true, value: { name: actor.name, identity: clone(actor.system.identity), notes: actor.system.notes } };
+  }
+  if (type === 'stats.patch') {
+    const patch = plainObject(operation.patch ?? operation);
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      actor.name = patch.name.trim().slice(0, 120);
+    }
+    if (patch.identity && typeof patch.identity === 'object') {
+      applyPf1eActorOperation(actor, { type: 'profile.patch', patch: { identity: patch.identity } }, context);
+    }
+    if (Object.hasOwn(patch, 'notes') && typeof patch.notes === 'string') {
+      actor.system.notes = patch.notes;
+    }
+    if (patch.attributes && typeof patch.attributes === 'object') {
+      for (const id of PF1E_ABILITY_IDS) {
+        if (Object.hasOwn(patch.attributes, id)) {
+          actor.system.attributes[id] = Math.max(0, intOr(patch.attributes[id], actor.system.attributes[id]));
+        }
+      }
+    }
+    if (patch.health && typeof patch.health === 'object' && Object.hasOwn(patch.health, 'max')) {
+      actor.system.health.max = nonNegInt(patch.health.max, actor.system.health.max);
+    }
+    if (patch.defense && typeof patch.defense === 'object') {
+      const d = patch.defense;
+      for (const key of ['armorBonus', 'shieldBonus', 'naturalArmorBonus', 'deflectionBonus', 'dodgeBonus', 'miscAcBonus']) {
+        if (Object.hasOwn(d, key)) actor.system.defense[key] = intOr(d[key], actor.system.defense[key]);
+      }
+      if (Object.hasOwn(d, 'dr')) actor.system.defense.dr = cleanText(d.dr, '');
+      if (Object.hasOwn(d, 'sr')) actor.system.defense.sr = nonNegInt(d.sr, 0);
+      if (d.resistances && typeof d.resistances === 'object') {
+        actor.system.defense.resistances = normalizeResistances({ ...actor.system.defense.resistances, ...d.resistances });
+      }
+    }
+    if (patch.combat && typeof patch.combat === 'object') {
+      const c = patch.combat;
+      for (const key of ['bab', 'miscInitiative', 'miscAttack', 'miscCmb', 'miscCmd']) {
+        if (Object.hasOwn(c, key)) actor.system.combat[key] = intOr(c[key], actor.system.combat[key]);
+      }
+      if (Object.hasOwn(c, 'speedFeet')) {
+        actor.system.combat.speedFeet = nonNegInt(c.speedFeet, actor.system.combat.speedFeet);
+        actor.system.combat.speedMeters = feetToMeters(actor.system.combat.speedFeet);
+      }
+      if (Object.hasOwn(c, 'reachFeet')) {
+        actor.system.combat.reachFeet = nonNegInt(c.reachFeet, actor.system.combat.reachFeet);
+      }
+    }
+    if (patch.saves && typeof patch.saves === 'object') {
+      const s = patch.saves;
+      if (Object.hasOwn(s, 'baseFort') || Object.hasOwn(s, 'fort')) actor.system.saves.baseFort = intOr(s.baseFort ?? s.fort, actor.system.saves.baseFort);
+      if (Object.hasOwn(s, 'baseRef') || Object.hasOwn(s, 'ref')) actor.system.saves.baseRef = intOr(s.baseRef ?? s.ref, actor.system.saves.baseRef);
+      if (Object.hasOwn(s, 'baseWill') || Object.hasOwn(s, 'will')) actor.system.saves.baseWill = intOr(s.baseWill ?? s.will, actor.system.saves.baseWill);
+      if (Object.hasOwn(s, 'miscFort')) actor.system.saves.miscFort = intOr(s.miscFort, actor.system.saves.miscFort);
+      if (Object.hasOwn(s, 'miscRef')) actor.system.saves.miscRef = intOr(s.miscRef, actor.system.saves.miscRef);
+      if (Object.hasOwn(s, 'miscWill')) actor.system.saves.miscWill = intOr(s.miscWill, actor.system.saves.miscWill);
+    }
+    if (patch.spellcasting && typeof patch.spellcasting === 'object') {
+      const sp = patch.spellcasting;
+      if (Object.hasOwn(sp, 'ability')) {
+        actor.system.spellcasting.ability = PF1E_ABILITY_IDS.includes(String(sp.ability)) ? String(sp.ability) : null;
+      }
+      if (Object.hasOwn(sp, 'casterLevel')) {
+        actor.system.spellcasting.casterLevel = nonNegInt(sp.casterLevel, 0);
+      }
+      if (Object.hasOwn(sp, 'concentrationMisc')) {
+        actor.system.spellcasting.concentrationMisc = intOr(sp.concentrationMisc, 0);
+      }
+      if (sp.spellSlots && typeof sp.spellSlots === 'object') {
+        const mergedSlots = clone(actor.system.spellcasting.spellSlots);
+        for (const [lvl, entry] of Object.entries(sp.spellSlots)) {
+          if (!mergedSlots[lvl]) continue;
+          const nextMax = typeof entry === 'number' ? nonNegInt(entry, 0) : nonNegInt(entry?.max, mergedSlots[lvl].max);
+          mergedSlots[lvl] = { current: Math.min(nextMax, nonNegInt(entry?.current, nextMax)), max: nextMax };
+          if (actor.system.runtime.spellSlots[lvl]) {
+            actor.system.runtime.spellSlots[lvl].current = Math.min(nextMax, actor.system.runtime.spellSlots[lvl].current);
+          }
+        }
+        actor.system.spellcasting.spellSlots = mergedSlots;
+      }
+    }
+    if (patch.currency && typeof patch.currency === 'object') {
+      actor.system.currency = normalizePf1eCurrency({ ...actor.system.currency, ...patch.currency });
+    }
+    actor.system = normalizePf1eSystem(actor.system);
+    return { changed: true, value: derivePf1eActor(actor, context) };
+  }
+  if (type === 'skill.upsert') {
+    const raw = plainObject(operation.skill ?? operation);
+    const id = cleanText(raw.id, (context.idFactory || defaultIdFactory)('skill'));
+    const next = normalizeSkills([{ ...raw, id }])[0];
+    const index = actor.system.skills.findIndex(item => item.id === id);
+    if (index < 0) actor.system.skills.push(next);
+    else actor.system.skills[index] = next;
+    return { changed: true, value: clone(next) };
+  }
+  if (type === 'skill.delete') {
+    const id = cleanText(operation.skillId ?? operation.id, '');
+    if (!id) return { changed: false, blocked: 'invalid_skill_id' };
+    const before = actor.system.skills.length;
+    actor.system.skills = actor.system.skills.filter(item => item.id !== id);
+    return { changed: actor.system.skills.length !== before };
+  }
+  if (type === 'class.upsert') {
+    const raw = plainObject(operation.classEntry ?? operation.item ?? operation);
+    const id = cleanText(raw.id, (context.idFactory || defaultIdFactory)('class'));
+    const next = normalizePf1eClasses([{ ...raw, id }])[0];
+    const index = actor.system.classes.findIndex(item => item.id === id);
+    if (index < 0) actor.system.classes.push(next);
+    else actor.system.classes[index] = next;
+    return { changed: true, value: clone(next) };
+  }
+  if (type === 'class.delete') {
+    const id = cleanText(operation.classId ?? operation.id, '');
+    if (!id) return { changed: false, blocked: 'invalid_class_id' };
+    const before = actor.system.classes.length;
+    actor.system.classes = actor.system.classes.filter(item => item.id !== id);
+    return { changed: actor.system.classes.length !== before };
+  }
+  if (type === 'feature.upsert') {
+    const raw = plainObject(operation.feature ?? operation.item ?? operation);
+    const id = cleanText(raw.id, (context.idFactory || defaultIdFactory)('feature'));
+    const next = normalizePf1eFeatures([{ ...raw, id }])[0];
+    const index = actor.system.features.findIndex(item => item.id === id);
+    if (index < 0) actor.system.features.push(next);
+    else actor.system.features[index] = next;
+    return { changed: true, value: clone(next) };
+  }
+  if (type === 'feature.delete') {
+    const id = cleanText(operation.featureId ?? operation.id, '');
+    if (!id) return { changed: false, blocked: 'invalid_feature_id' };
+    const before = actor.system.features.length;
+    actor.system.features = actor.system.features.filter(item => item.id !== id);
+    return { changed: actor.system.features.length !== before };
+  }
+  if (type === 'item.upsert') {
+    const raw = plainObject(operation.item ?? operation);
+    const id = cleanText(raw.id, (context.idFactory || defaultIdFactory)('item'));
+    const next = normalizePf1eInventory([{ ...raw, id }])[0];
+    const index = actor.system.inventory.findIndex(item => item.id === id);
+    if (index < 0) actor.system.inventory.push(next);
+    else actor.system.inventory[index] = next;
+    return { changed: true, value: clone(next) };
+  }
+  if (type === 'item.delete') {
+    const id = cleanText(operation.itemId ?? operation.id, '');
+    if (!id) return { changed: false, blocked: 'invalid_item_id' };
+    const before = actor.system.inventory.length;
+    actor.system.inventory = actor.system.inventory.filter(item => item.id !== id);
+    return { changed: actor.system.inventory.length !== before };
+  }
+  if (type === 'item.toggle-equip') {
+    const id = cleanText(operation.itemId ?? operation.id, '');
+    const item = actor.system.inventory.find(entry => entry.id === id);
+    if (!item) return { changed: false, blocked: 'item_not_found' };
+    const nextEquipped = typeof operation.equipped === 'boolean' ? operation.equipped : !item.equipped;
+    item.equipped = nextEquipped;
+    return { changed: true, value: clone(item) };
+  }
+  if (type === 'item.consume') {
+    const id = cleanText(operation.itemId ?? operation.id, '');
+    const item = actor.system.inventory.find(entry => entry.id === id);
+    if (!item) return { changed: false, blocked: 'item_not_found' };
+    const amount = Math.max(1, nonNegInt(operation.amount, 1));
+    if (item.charges && item.charges.max > 0) {
+      if (item.charges.current < amount) return { changed: false, blocked: 'insufficient_charges', value: clone(item) };
+      item.charges.current = Math.max(0, item.charges.current - amount);
+      return { changed: true, value: clone(item), consumed: amount, mode: 'charges' };
+    }
+    if (item.quantity < amount) return { changed: false, blocked: 'insufficient_quantity', value: clone(item) };
+    item.quantity -= amount;
+    if (item.quantity <= 0) {
+      item.quantity = 0;
+      item.equipped = false;
+    }
+    return { changed: true, value: clone(item), consumed: amount, mode: 'quantity' };
+  }
+  if (type === 'currency.patch') {
+    const patch = plainObject(operation.currency ?? operation.patch ?? operation);
+    actor.system.currency = normalizePf1eCurrency({ ...actor.system.currency, ...patch });
+    return { changed: true, value: clone(actor.system.currency) };
   }
   return { changed: false, blocked: 'unknown_actor_operation' };
 }

@@ -681,7 +681,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
 
   if (type === 'world.settings.patch') {
     const patch = object(payload.patch, 'world.settings.patch.patch');
-    const allowed = new Set(['combatResolutionMode', 'distanceUnit']);
+    const allowed = new Set(['combatResolutionMode', 'distanceUnit', 'playerSheetEditMode']);
     for (const key of Object.keys(patch)) {
       if (!allowed.has(key)) fail(`Unsupported World setting: ${key}`, 'world_setting_forbidden');
     }
@@ -699,6 +699,13 @@ function applyCanonicalOperation(state, operation, context = {}) {
         fail('distanceUnit must be m or ft', 'world_setting_invalid');
       }
       next.distanceUnit = unit;
+    }
+    if (Object.hasOwn(patch, 'playerSheetEditMode')) {
+      const editMode = String(patch.playerSheetEditMode || '').trim();
+      if (!['approval', 'direct'].includes(editMode)) {
+        fail('playerSheetEditMode must be approval or direct', 'world_setting_invalid');
+      }
+      next.playerSheetEditMode = editMode;
     }
     world.settings = next;
     return { action: type, worldId: String(world.id), settings: clone(next) };

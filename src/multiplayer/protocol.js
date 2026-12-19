@@ -19,3 +19,5 @@ export function normalizeRequestedRole(value) {
 }
 
 export const ACTION_UNDO_MESSAGE_TYPE = 'action.undo';
+export const ACTOR_EDIT_REQUEST_MESSAGE_TYPE = 'actor.edit.request';
+export const ACTOR_EDIT_REVIEW_MESSAGE_TYPE = 'actor.edit.review';

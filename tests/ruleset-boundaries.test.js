@@ -48,6 +48,23 @@ test('Core and local server sources do not embed Infinite Horror health or statu
   }
 });
 
+test('UI and presentation layers stay 100% ruleset-agnostic (no hardcoded pf1e/infinite-horror branches)', async () => {
+  const uiFiles = [
+    path.join(repositoryRoot, 'src', 'entities', 'sheet', 'radar-chart.js'),
+    path.join(repositoryRoot, 'src', 'entities', 'sheet', 'modern-tabs.js'),
+    path.join(repositoryRoot, 'src', 'entities', 'ui-live.js'),
+    path.join(repositoryRoot, 'src', 'status', 'ui.js'),
+    path.join(repositoryRoot, 'src', 'chat', 'controller.js'),
+  ];
+  const forbidden = [/\bpf1e\b/i, /\binfinite-horror\b/i, /\bPF1E_/];
+  for (const file of uiFiles) {
+    const source = await readFile(file, 'utf8');
+    for (const pattern of forbidden) {
+      assert.doesNotMatch(source, pattern, `${path.relative(repositoryRoot, file)} must not hardcode ruleset IDs`);
+    }
+  }
+});
+
 test('minimal ruleset controls runtime operations, presentation, and derived statuses without Core defaults', () => {
   const originalId = getActiveRuleset().id;
   const fakeId = 'contract-boundary-test';

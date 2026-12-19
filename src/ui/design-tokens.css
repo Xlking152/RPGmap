@@ -12,7 +12,12 @@
   --ui-accent-soft: #e7f3f5;
   --ui-danger: #b94143;
   --ui-success: #27815b;
+  --ui-line-strong: #c5cfd7;
+  --ui-radius-sm: 4px;
   --ui-radius: 6px;
+  --ui-radius-lg: 10px;
+  --ui-btn-h: 32px;
+  --ui-btn-h-sm: 28px;
   --ui-shadow: 0 8px 30px #17293218;
 }
 

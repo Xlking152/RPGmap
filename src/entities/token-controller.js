@@ -1,4 +1,5 @@
 import { escapeHtml } from '../ui/html.js';
+import { openInputDialog, openConfirmDialog } from '../ui/input-dialog.js';
 import { inspectorLocation } from '../ui/object-inspector.js';
 import { latLngToWorld } from '../engine/geometry.js';
 import { TOKEN_DIAMETERS_METERS } from '../elevation/model.js';
@@ -26,11 +27,6 @@ function id(value) {
 function confirmWith(documentNode, message) {
   const fn = documentNode?.defaultView?.confirm || globalThis.confirm;
   return typeof fn === 'function' ? fn(message) : true;
-}
-
-function promptWith(documentNode, message, value) {
-  const fn = documentNode?.defaultView?.prompt || globalThis.prompt;
-  return typeof fn === 'function' ? fn(message, value) : value;
 }
 
 function resolvedActorName(api, tokenId) {
@@ -99,12 +95,19 @@ export function createEntityTokenController({
     return capabilities().canPlaceActor?.(actorId) !== false;
   }
 
-  function renderHud(message) {
+  function renderHud(message, { showHiddenToggle = false, hidden = false } = {}) {
     documentNode.querySelector?.('.entity-placement-hud')?.remove();
     const hud = documentNode.createElement('div');
     hud.className = 'entity-placement-hud';
     hud.setAttribute('role', 'status');
-    hud.innerHTML = `<span>${escapeHtml(message)}</span><button type="button" class="small-button" data-entity-placement-cancel>取消</button>`;
+    const hiddenToggleHtml = showHiddenToggle
+      ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="checkbox" data-entity-placement-hidden ${hidden ? 'checked' : ''}>隐藏放置（仅GM可见）</label>`
+      : '';
+    hud.innerHTML = `<span>${escapeHtml(message)}</span>${hiddenToggleHtml}<button type="button" class="small-button" data-entity-placement-cancel>取消</button>`;
+    const hiddenBox = hud.querySelector('[data-entity-placement-hidden]');
+    hiddenBox?.addEventListener('change', () => {
+      pendingPlacementOptions.hidden = hiddenBox.checked;
+    });
     documentNode.body.append(hud);
   }
 
@@ -132,12 +135,16 @@ export function createEntityTokenController({
     pendingPlacementOptions = {
       actorLink: actor.type === 'pc' ? options.actorLink !== false : false,
       diameterMeters: options.diameterMeters ?? actor.prototypeToken?.diameterMeters ?? 1,
+      hidden: Boolean(options.hidden),
       name: String(options.name || nextTokenInstanceName(tokens(), actor)).trim().slice(0, 80)
         || nextTokenInstanceName(tokens(), actor),
     };
     pendingRelocationTokenId = null;
     closeSheet();
-    renderHud(`放置棋子：${pendingPlacementOptions.name} · ${pendingPlacementOptions.actorLink ? '共享角色数据' : '独立实例'}`);
+    renderHud(`放置棋子：${pendingPlacementOptions.name} · ${pendingPlacementOptions.actorLink ? '共享角色数据' : '独立实例'}`, {
+      showHiddenToggle: canManageStructure(),
+      hidden: pendingPlacementOptions.hidden,
+    });
     setStatus(`放置 Token：请在地图上点击“${pendingPlacementOptions.name}”的位置`);
     return true;
   }
@@ -214,13 +221,21 @@ export function createEntityTokenController({
         clearPlacement({ message: '当前没有该 Actor 的 Token 放置权限' });
         return true;
       }
+      const placeHidden = Boolean(pendingPlacementOptions.hidden && canManageStructure());
       const result = await createActorTokenAtPoint(api, actorId, point, pendingPlacementOptions);
       if (!result.ok || !result.token) {
         setStatus('该位置不可放置 Token；请选择地图中的可通行位置，或点击取消');
         return true;
       }
-      const token = result.token;
+      let token = result.token;
+      if (placeHidden) {
+        try {
+          token = await setTokenHidden(api, token.id, true);
+          api.emit?.('token:visibility-change', { tokenId: token.id, hidden: true });
+        } catch { /* ignore visibility toggle error */ }
+      }
       clearPlacement({ restoreTool: true });
+      api.__preservePanelOnce = true;
       api.selection?.replace?.([token.id], token.id);
       onSelectToken(token.id);
       api.emit?.('token:create', {
@@ -229,7 +244,7 @@ export function createEntityTokenController({
       });
       renderPanel();
       renderSheet();
-      setStatus(`Token 已创建并加入当前 Scene：${resolvedActorName(api, token.id)}`);
+      setStatus(`Token 已创建并加入当前 Scene：${resolvedActorName(api, token.id)}${placeHidden ? '（已对玩家隐藏）' : ''}`);
       return true;
     } catch (error) {
       console.error('[RPGmap Entity Token Controller] placement failed', error);
@@ -323,7 +338,13 @@ export function createEntityTokenController({
       setStatus('当前无法修改该 Token 高度：需要该 Actor 的 OWNER 权限，并遵守战斗回合限制');
       return true;
     }
-    const value = promptWith(documentNode, 'Token 高度（m）：', String(Number(token.elevationMeters) || 0));
+    const value = await openInputDialog(documentNode, {
+      title: '设置棋子高度',
+      message: 'Token 高度（m）：',
+      defaultValue: String(Number(token.elevationMeters) || 0),
+      inputType: 'number',
+      confirmLabel: '保存',
+    });
     if (value === null) return true;
     try {
       const updated = await setTokenElevationMeters(api, target, value);
@@ -379,11 +400,25 @@ export function createEntityTokenController({
     const sceneNames = new Map((world.scenes || []).map(scene => [id(scene.id), scene.name || scene.id]));
     const detail = [...counts].map(([sceneId, count]) => `${sceneNames.get(sceneId) || sceneId}：${count} 个`).join('\n') || '无已放置实例';
     const actorName = String(actor.name || actor.id);
-    const confirmation = promptWith(documentNode,
-      `危险操作：将删除模板“${actorName}”及所有场景中的 ${refs.length} 个 Token。\n${detail}\n\n绑定范围会转为自由锚点，战斗引用会被清理。请输入模板名称以确认：`, '');
-    if (confirmation !== actorName) {
-      if (confirmation !== null) setStatus('模板名称不匹配，已取消删除');
-      return null;
+    if (refs.length > 0) {
+      const typed = await openInputDialog(documentNode, {
+        title: `删除角色“${actorName}”`,
+        message: `将永久删除“${actorName}”及所有场景中的 ${refs.length} 个棋子：\n${detail}\n\n绑定范围会转为自由锚点，战斗引用会被清理。请输入模板名称以确认：`,
+        placeholder: actorName,
+        confirmLabel: '确认删除',
+      });
+      if (typed === null || String(typed).trim() !== actorName.trim()) {
+        if (typed !== null) setStatus('输入的名称不匹配，已取消删除');
+        return null;
+      }
+    } else {
+      const confirmed = await openConfirmDialog(documentNode, {
+        title: `删除角色“${actorName}”`,
+        message: `确定要删除“${actorName}”吗？（当前无已放置的地图棋子）`,
+        confirmLabel: '确认删除',
+        danger: true,
+      });
+      if (!confirmed) return null;
     }
     const result = await deleteCanonicalActor(api, target);
     clearPlacement({ restoreTool: false });

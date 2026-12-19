@@ -1,5 +1,6 @@
 import { escapeHtml } from '../ui/html.js';
 import { describeHealth, healthOperationPresentation } from './model.js';
+import { setTokenHidden } from '../token/properties.js';
 
 const STYLE_ID = 'rpgmap-health-selection-hud-style';
 
@@ -119,8 +120,14 @@ export function createHealthSelectionHud() {
           ? `<div>${escapeHtml(single.view.summary || '—')}</div><div class="${single.view.danger ? 'danger' : ''}">${escapeHtml(single.view.status || '')}</div>`
           : '<div>批量操作会让每个实例按自己的生命规则分别结算，不会把所有实例覆盖成同一个绝对值。</div>';
 
+        const isGmViewer = api.multiplayer?.getCapabilities?.()?.canManageStructure !== false;
+        const allHidden = tokens.every(t => t.visibility?.mode === 'gm');
+        const hideBtnHtml = isGmViewer
+          ? `<button type="button" class="small-button" data-selection-toggle-hidden="${allHidden ? 'show' : 'hide'}" title="${allHidden ? '对玩家显示选中的棋子' : '对玩家隐藏选中的棋子（仅 GM 可见）'}">${allHidden ? '显形' : '隐藏'}</button>`
+          : '';
+
         hud.innerHTML = `
-          <div class="health-selection-head"><strong>${escapeHtml(title)}</strong><span class="health-selection-count">${entries.length} Token</span></div>
+          <div class="health-selection-head"><strong>${escapeHtml(title)}</strong>${hideBtnHtml}<span class="health-selection-count">${entries.length} Token</span></div>
           <div class="health-selection-summary">${summary}</div>
           <div class="health-selection-mode-row">${modeHtml}</div>
           <div class="health-batch-controls">
@@ -132,6 +139,28 @@ export function createHealthSelectionHud() {
       }
 
       hud.addEventListener('click', async event => {
+        const hideBtn = event.target.closest?.('[data-selection-toggle-hidden]');
+        if (hideBtn) {
+          event.preventDefault();
+          const nextHidden = hideBtn.dataset.selectionToggleHidden === 'hide';
+          const list = selectedTokens();
+          if (!list.length) return;
+          hideBtn.disabled = true;
+          try {
+            for (const token of list) {
+              const updated = await setTokenHidden(api, token.id, nextHidden);
+              api.emit?.('token:visibility-change', { tokenId: updated.id, hidden: nextHidden });
+              api.emit?.('token:property-change', { id: updated.id, tokenId: updated.id, actorId: updated.actorId, property: 'hidden', token: updated, source: 'selection-hud' });
+            }
+            api.setStatus?.(`${nextHidden ? '已对玩家隐藏' : '已向玩家显形'} ${list.length} 个棋子`);
+            render();
+          } catch (error) {
+            api.setStatus?.(`切换显隐失败：${error?.message || error}`);
+          } finally {
+            hideBtn.disabled = false;
+          }
+          return;
+        }
         const button = event.target.closest?.('[data-health-batch]');
         if (!button) return;
         event.preventDefault();

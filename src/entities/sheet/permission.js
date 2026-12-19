@@ -12,19 +12,25 @@ export function normalizeSheetPermissionLevel(value) {
 export function createSheetContext({
   permissionLevel = 'none', mode = 'play', target = 'template',
   canRuntimeEdit = false, canTokenEdit = false,
+  sheetEditMode = 'direct',
 } = {}) {
   const level = normalizeSheetPermissionLevel(permissionLevel);
-  const owner = level === ACTOR_PERMISSION_LEVELS.OWNER || level === ACTOR_PERMISSION_LEVELS.GM;
-  const interactionMode = mode === 'edit' && owner && target === 'template' ? 'edit' : 'play';
+  const isGm = level === ACTOR_PERMISSION_LEVELS.GM;
+  const owner = level === ACTOR_PERMISSION_LEVELS.OWNER || isGm;
+  const canEditStructure = owner && (target === 'template' || canRuntimeEdit === true);
+  const interactionMode = mode === 'edit' && canEditStructure ? 'edit' : 'play';
+  const requiresApproval = !isGm && owner && sheetEditMode === 'approval';
   return Object.freeze({
-    level, mode: interactionMode, target,
+    level, isGm, mode: interactionMode, target,
     visible: level !== ACTOR_PERMISSION_LEVELS.NONE,
     limited: level === ACTOR_PERMISSION_LEVELS.LIMITED,
     observable: [ACTOR_PERMISSION_LEVELS.OBSERVER, ACTOR_PERMISSION_LEVELS.OWNER, ACTOR_PERMISSION_LEVELS.GM].includes(level),
     owner,
-    editable: owner && interactionMode === 'edit' && target === 'template',
+    editable: canEditStructure && interactionMode === 'edit',
     runtimeInteractive: owner && canRuntimeEdit === true,
     tokenEditable: canTokenEdit === true,
-    canToggleMode: owner && target === 'template',
+    canToggleMode: canEditStructure,
+    sheetEditMode: sheetEditMode === 'approval' ? 'approval' : 'direct',
+    requiresApproval,
   });
 }

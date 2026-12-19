@@ -1,4 +1,5 @@
 import { renderUiIcon } from '../ui/icons.js';
+import { openInputDialog, openConfirmDialog } from '../ui/input-dialog.js';
 import { createViewpointNavigation } from './viewpoints.js';
 
 const clone = structuredClone;
@@ -136,7 +137,12 @@ function installSceneSelector(api, sceneApi) {
     if (pending || !canManageScenes(api)) return;
     const map = maps[Number(mapSelect.value)];
     if (!map) return;
-    const name = documentNode.defaultView?.prompt?.('新场景名称', map.title || map.id);
+    const name = await openInputDialog(documentNode, {
+      title: '新建场景',
+      label: '新场景名称',
+      defaultValue: map.title || map.id,
+      confirmText: '创建',
+    });
     if (name == null) return;
     pending = true; render();
     try {
@@ -151,9 +157,12 @@ function installSceneSelector(api, sceneApi) {
     const active = sceneApi.active();
     const scenes = sceneApi.list();
     if (!active || scenes.length <= 1) return;
-    const confirmed = documentNode.defaultView?.confirm
-      ? documentNode.defaultView.confirm(`删除场景「${active.name || active.id}」？此操作不可撤销。`)
-      : true;
+    const confirmed = await openConfirmDialog(documentNode, {
+      title: '删除场景',
+      message: `删除场景「${active.name || active.id}」？此操作不可撤销。`,
+      confirmText: '确认删除',
+      danger: true,
+    });
     if (!confirmed) return;
     pending = true; render();
     try {

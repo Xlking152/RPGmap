@@ -16,10 +16,10 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .app-shell.runtime-v2-shell .topbar { padding: 0 16px; gap: 18px; min-height: 0; position: relative; z-index: 1100; border-bottom: 1px solid var(--ui-line); background: var(--ui-surface); }
 .brand { min-width: 0; gap: 9px; flex-shrink: 0; }
 .brand-mark { display: grid; place-items: center; width: 28px; height: 30px; flex: 0 0 28px; color: var(--ui-ink); }
-.app-shell.runtime-v2-shell .brand-copy h1 { margin: 0; line-height: 1.2; white-space: nowrap; font-size: 19px; font-weight: 750; }
-.workspace-context { min-width: 0; padding-left: 18px; border-left: 1px solid var(--ui-line); font-size: 14px; font-weight: 550; }
+.app-shell.runtime-v2-shell .brand-copy h1 { margin: 0; line-height: 1.2; white-space: nowrap; font-size: 17px; font-weight: 700; color: var(--ui-ink); }
+.workspace-context { min-width: 0; padding-left: 16px; border-left: 1px solid var(--ui-line); font-size: 13px; font-weight: 600; color: var(--ui-ink); }
 .workspace-context > span { display: block; max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.app-shell.runtime-v2-shell .toolbar-right { flex: 1; min-width: 0; margin-left: auto; justify-content: flex-end; gap: 8px; }
+.app-shell.runtime-v2-shell .toolbar-right { flex: 1; min-width: 0; margin-left: auto; justify-content: flex-end; gap: 6px; }
 .app-shell.runtime-v2-shell .workspace { display: grid; grid-template-columns: 56px minmax(0, 1fr) 352px; overflow: hidden; min-height: 0; height: 100%; }
 .tool-rail { background: var(--ui-ink); z-index: 810; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #65727c transparent; }
 .app-shell.runtime-v2-shell .tool-rail .toolbar { display: flex; flex-direction: column; padding: 10px 6px; gap: 8px; }
@@ -72,15 +72,15 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .ui-token-debug { border-top: 1px solid var(--ui-line); padding-top: 12px; color: var(--ui-muted); font-size: 12px; }
 .ui-token-debug summary { cursor: pointer; }
 .ui-token-debug p { overflow-wrap: anywhere; margin: 8px 0 0; }
-.app-shell.runtime-v2-shell :is(.ui-primary-tool, .tool-button, .small-button) { border-radius: 6px; font-weight: 550; }
-.app-shell.runtime-v2-shell .toolbar-right > button { min-width: 44px; min-height: 44px; font-size: 14px; border: 0; }
+.app-shell.runtime-v2-shell :is(.ui-primary-tool, .tool-button, .small-button) { border-radius: var(--ui-radius); font-weight: 550; }
+.app-shell.runtime-v2-shell .toolbar-right > button { min-width: 36px; min-height: 36px; padding: 0 10px; font-size: 13px; border: 0; border-radius: var(--ui-radius); }
 .ui-command-menu { position: relative; flex-shrink: 0; }
-.ui-command-menu > summary { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; border-radius: 5px; list-style: none; cursor: pointer; }
+.ui-command-menu > summary { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 8px; border-radius: var(--ui-radius); font-size: 13px; list-style: none; cursor: pointer; }
 [data-place]::before { content: attr(data-place); margin-right: 6px; max-width: 9em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ui-command-menu > summary::-webkit-details-marker { display: none; }
 .ui-command-menu[open] > summary, .ui-command-menu > summary:hover { color: var(--ui-accent); background: var(--ui-accent-soft); }
-.ui-command-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 2200; width: 220px; max-width: calc(100vw - 24px); padding: 7px; border: 1px solid var(--ui-line); border-radius: 6px; background: white; box-shadow: var(--ui-shadow); }
-.app-shell.runtime-v2-shell .ui-command-popover button { display: flex; justify-content: flex-start; width: 100%; min-height: 37px; border: 0; background: none; gap: 10px; font-size: 12px; text-align: left; padding: 8px; color: var(--ui-ink); }
+.ui-command-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 2200; width: 220px; max-width: calc(100vw - 24px); padding: 6px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-surface); box-shadow: var(--ui-shadow); }
+.app-shell.runtime-v2-shell .ui-command-popover button { display: flex; justify-content: flex-start; width: 100%; min-height: 34px; border: 0; border-radius: var(--ui-radius-sm); background: none; gap: 10px; font-size: 12px; text-align: left; padding: 6px 8px; color: var(--ui-ink); }
 .app-shell.runtime-v2-shell .ui-command-popover button:hover { background: var(--ui-surface-alt); }
 .app-shell.runtime-v2-shell .ui-command-popover .danger { color: var(--ui-danger); }
 [data-scene-manager] { display: flex; align-items: center; gap: 4px; min-width: 0; order: -2; margin-right: auto; }

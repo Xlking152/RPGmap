@@ -7,11 +7,11 @@ function changedPaths(value, path = []) {
 }
 
 export class ActorSheet {
-  constructor({ actor, token = null, permissionLevel, mode = 'play', canRuntimeEdit = false, canTokenEdit = false } = {}) {
+  constructor({ actor, token = null, permissionLevel, mode = 'play', canRuntimeEdit = false, canTokenEdit = false, sheetEditMode = 'direct' } = {}) {
     this.actor = actor;
     this.token = token;
     this.context = createSheetContext({
-      permissionLevel, mode, target: token ? 'token' : 'template', canRuntimeEdit, canTokenEdit,
+      permissionLevel, mode, target: token ? 'token' : 'template', canRuntimeEdit, canTokenEdit, sheetEditMode,
     });
     this.parts = new Map();
     this.definePart('badges', {

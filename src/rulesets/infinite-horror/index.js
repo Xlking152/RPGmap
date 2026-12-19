@@ -13,6 +13,7 @@ import {
   evaluateInfiniteHorrorActionCheck,
   resolveInfiniteHorrorActionModifier,
 } from './actions.js';
+import { INFINITE_HORROR_UI_CONFIG } from './ui-config.js';
 
 export const infiniteHorrorRuleset = prepareRuleset({
   apiVersion: 1,
@@ -69,6 +70,7 @@ export const infiniteHorrorRuleset = prepareRuleset({
     resolveActionModifier: resolveInfiniteHorrorActionModifier,
     evaluateActionCheck: evaluateInfiniteHorrorActionCheck,
   },
+  ui: INFINITE_HORROR_UI_CONFIG,
   importers: {
     xlsx: {
       id: 'character-card-v1',

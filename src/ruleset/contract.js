@@ -223,6 +223,41 @@ function prepareHealthPresentation(raw = {}) {
   });
 }
 
+function prepareUiConfig(raw = {}) {
+  const source = plainObject(raw);
+  const radar = plainObject(source.radar);
+  const features = plainObject(source.features);
+  return Object.freeze({
+    sheetStyle: text(source.sheetStyle, 'rating'),
+    healthStyle: text(source.healthStyle, 'track'),
+    skillPresetLabel: text(source.skillPresetLabel, '快捷添加技能…'),
+    radar: Object.freeze({
+      scaleBase: Number.isFinite(Number(radar.scaleBase)) ? Number(radar.scaleBase) : null,
+      scaleStep: Number.isFinite(Number(radar.scaleStep)) ? Number(radar.scaleStep) : null,
+      showModifier: radar.showModifier === true,
+      axisDefs: Array.isArray(radar.axisDefs) ? Object.freeze(radar.axisDefs.map(a => Object.freeze({ ...a }))) : null,
+    }),
+    features: Object.freeze({
+      saves: features.saves === true,
+      resistances: features.resistances === true,
+      spellSlots: features.spellSlots === true,
+      classes: features.classes === true,
+      forms: features.forms === true,
+      currency: features.currency === true,
+      sensesRow: features.sensesRow === true,
+      fullEditGrid: features.fullEditGrid === true,
+      defaultRollMode: text(features.defaultRollMode, 'pool-d10'),
+    }),
+    modifierTargetOptions: frozenArray(source.modifierTargetOptions),
+    bonusTypeOptions: frozenArray(source.bonusTypeOptions),
+    resistanceOptions: frozenArray(source.resistanceOptions),
+    skillPresets: frozenArray(source.skillPresets),
+    itemPresets: frozenArray(source.itemPresets),
+    featPresets: frozenArray(source.featPresets),
+    statusChangeLabels: Object.freeze({ ...plainObject(source.statusChangeLabels) }),
+  });
+}
+
 export function prepareRuleset(raw = {}) {
   const apiVersion = Number(raw.apiVersion ?? RULESET_API_VERSION);
   if (apiVersion !== RULESET_API_VERSION) {
@@ -309,6 +344,7 @@ export function prepareRuleset(raw = {}) {
     calculations: prepareCalculations(calculations),
     dice: prepareDice(dice),
     actions: prepareActions(actions),
+    ui: prepareUiConfig(raw.ui),
     importers: Object.freeze({ ...importers }),
     metadata: Object.freeze({ ...(raw.metadata || {}) }),
   });

@@ -285,6 +285,124 @@ function currentFormFromSystem(system) {
   return forms.find(form => String(form?.id) === String(system?.currentFormId)) || forms[0] || null;
 }
 
+const IH_FEATURE_PREFIX = Object.freeze({
+  bloodline: '血统',
+  geneLock: '基因锁',
+  feat: '专长',
+  trait: '特质',
+  background: '背景',
+});
+const IH_ITEM_CATEGORIES = new Set(['gear', 'consumable', 'magic', 'valuable']);
+const IH_ITEM_PREFIX = Object.freeze({
+  magic: '主神物品',
+  gear: '装备',
+  consumable: '消耗品',
+  valuable: '贵重物品',
+});
+
+function normalizeInfiniteHorrorModifier(raw = {}, index = 0) {
+  const src = object(raw);
+  const target = canonicalizeInfiniteHorrorAttributePath(src.target);
+  if (!target) return null;
+  return {
+    id: identifier(src.id, `mod-${index + 1}`),
+    target,
+    value: finite(src.value, 0),
+    bonusType: normalizeBonusType(src.bonusType) || 'untyped',
+    mode: src.mode === 'set' ? 'set' : 'add',
+    label: text(src.label, ''),
+  };
+}
+
+function normalizeInfiniteHorrorModifiers(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(item => item && typeof item === 'object')
+    .map((item, index) => normalizeInfiniteHorrorModifier(item, index))
+    .filter(Boolean);
+}
+
+function normalizeInfiniteHorrorFeatures(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(item => item && typeof item === 'object').map((item, index) => {
+    const id = identifier(item.id, `feature-${index + 1}`);
+    const category = text(item.category, 'feat');
+    return {
+      id,
+      category,
+      name: text(item.name, id),
+      description: typeof item.description === 'string' ? item.description : '',
+      enabled: item.enabled !== false,
+      modifiers: normalizeInfiniteHorrorModifiers(item.modifiers),
+    };
+  });
+}
+
+function normalizeInfiniteHorrorCharges(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const max = Math.max(0, Math.trunc(finite(raw.max, 0)));
+  if (max <= 0) return null;
+  const current = Math.min(max, Math.max(0, Math.trunc(finite(raw.current ?? max, max))));
+  return { current, max };
+}
+
+function normalizeInfiniteHorrorInventory(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(item => item && typeof item === 'object').map((item, index) => {
+    const id = identifier(item.id, `item-${index + 1}`);
+    const category = IH_ITEM_CATEGORIES.has(String(item.category)) ? String(item.category) : 'gear';
+    const actionId = text(item.actionId, '') || null;
+    const usable = typeof item.usable === 'boolean' ? item.usable : category === 'consumable';
+    const charges = normalizeInfiniteHorrorCharges(item.charges);
+    const useEffect = typeof item.useEffect === 'string' ? item.useEffect.trim() : '';
+    return {
+      id,
+      name: text(item.name, id),
+      category,
+      quantity: Math.max(0, Math.trunc(finite(item.quantity, 1))),
+      weight: Math.max(0, finite(item.weight, 0)),
+      valuePoints: Math.max(0, finite(item.valuePoints ?? item.valueGp, 0)),
+      equipped: item.equipped === true,
+      usable,
+      charges,
+      useEffect,
+      description: typeof item.description === 'string' ? item.description : '',
+      ...(actionId ? { actionId } : {}),
+      modifiers: normalizeInfiniteHorrorModifiers(item.modifiers),
+    };
+  });
+}
+
+function computeInfiniteHorrorEncumbrance(inventory = [], attributes = []) {
+  let rawWeight = 0;
+  let itemCount = 0;
+  let equippedCount = 0;
+  for (const item of (Array.isArray(inventory) ? inventory : [])) {
+    if (!item || typeof item !== 'object') continue;
+    const qty = Math.max(0, Math.trunc(finite(item.quantity, 0)));
+    const weight = Math.max(0, finite(item.weight, 0));
+    rawWeight += qty * weight;
+    itemCount += qty;
+    if (item.equipped === true && qty > 0) equippedCount += 1;
+  }
+  const totalWeight = Math.round(rawWeight * 100) / 100;
+  const strAttr = (Array.isArray(attributes) ? attributes : []).find(attr => {
+    const id = String(attr?.id || '').toLowerCase();
+    return id === 'strength' || id === 'str';
+  });
+  if (!strAttr) {
+    return { totalWeight, itemCount, equippedCount, lightMax: null, mediumMax: null, heavyMax: null, loadLevel: 'light' };
+  }
+  const heavyMax = Math.max(0, Math.floor(finite(strAttr.value, 0) * 15));
+  const lightMax = Math.floor(heavyMax / 3);
+  const mediumMax = Math.floor((heavyMax * 2) / 3);
+  let loadLevel = 'light';
+  if (totalWeight > heavyMax) loadLevel = 'overloaded';
+  else if (totalWeight > mediumMax) loadLevel = 'heavy';
+  else if (totalWeight > lightMax) loadLevel = 'medium';
+  return { totalWeight, itemCount, equippedCount, lightMax, mediumMax, heavyMax, loadLevel };
+}
+
 export function normalizeInfiniteHorrorSystem(rawSystem = {}) {
   const source = clone(object(rawSystem));
   const forms = Array.isArray(source.forms) ? source.forms.filter(Boolean).map(normalizeForm) : [];
@@ -338,11 +456,16 @@ export function normalizeInfiniteHorrorSystem(rawSystem = {}) {
     finite(storedWounds.bashing) + finite(storedWounds.lethal) + finite(storedWounds.aggravated),
   );
 
+  const features = normalizeInfiniteHorrorFeatures(source.features);
+  const inventory = normalizeInfiniteHorrorInventory(source.inventory);
+
   return {
     ...source,
     schemaVersion: INFINITE_HORROR_ACTOR_SYSTEM_VERSION,
     currentFormId: current?.id || null,
     forms,
+    ...(source.features !== undefined || features.length ? { features } : {}),
+    ...(source.inventory !== undefined || inventory.length ? { inventory } : {}),
     runtime: {
       ...runtimeSource,
       resources,
@@ -370,8 +493,17 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
   delete delta.prototypeToken;
   delete delta.type;
   delete delta.partyId;
+  const baseSystem = normalizeInfiniteHorrorSystem(baseActor?.system);
+  const extraDelta = {};
+  if (JSON.stringify(system.features || []) !== JSON.stringify(baseSystem.features || [])) {
+    extraDelta.features = clone(system.features || []);
+  }
+  if (JSON.stringify(system.inventory || []) !== JSON.stringify(baseSystem.inventory || [])) {
+    extraDelta.inventory = clone(system.inventory || []);
+  }
   delta.system = {
     ...clone(object(prior.system)),
+    ...extraDelta,
     currentFormId: system.currentFormId,
     runtime: clone(system.runtime),
   };
@@ -465,9 +597,58 @@ export function canonicalizeInfiniteHorrorAttributePath(path) {
   return value;
 }
 
+function formatInfinitePassiveLabel(prefix, entryLabel, ownerName) {
+  const base = text(entryLabel, text(ownerName, prefix));
+  if (!prefix) return base;
+  if (base.startsWith(`${prefix}·`)) return base;
+  return `${prefix}·${base}`;
+}
+
+function passiveInfiniteSourcesFor(actor, canonicalTarget) {
+  const system = actor?.system;
+  if (!system || typeof system !== 'object') return [];
+  const result = [];
+  const pushMod = (sourceId, label, mod, priority) => {
+    const modTarget = canonicalizeInfiniteHorrorAttributePath(mod?.target);
+    if (modTarget !== canonicalTarget) return;
+    const entry = {
+      sourceId,
+      label,
+      priority,
+      mode: mod?.mode === 'set' ? 'set' : 'add',
+      value: finite(mod?.value, 0),
+      enabled: true,
+      target: modTarget,
+    };
+    const bonusType = normalizeBonusType(mod?.bonusType);
+    if (bonusType) entry.bonusType = bonusType;
+    result.push(entry);
+  };
+  if (Array.isArray(system.features)) {
+    for (const feat of system.features) {
+      if (!feat || feat.enabled === false || !Array.isArray(feat.modifiers)) continue;
+      const prefix = IH_FEATURE_PREFIX[feat.category] || '专长';
+      for (const mod of feat.modifiers) {
+        pushMod(`feature:${feat.id}:${mod.id}`, formatInfinitePassiveLabel(prefix, mod.label, feat.name), mod, -25);
+      }
+    }
+  }
+  if (Array.isArray(system.inventory)) {
+    for (const item of system.inventory) {
+      if (!item || item.equipped !== true || Math.trunc(finite(item.quantity, 0)) <= 0 || !Array.isArray(item.modifiers)) continue;
+      const prefix = IH_ITEM_PREFIX[item.category] || '装备';
+      for (const mod of item.modifiers) {
+        pushMod(`item:${item.id}:${mod.id}`, formatInfinitePassiveLabel(prefix, mod.label, item.name), mod, -20);
+      }
+    }
+  }
+  return result;
+}
+
 function calculationEffectSources(actor, target, context = {}) {
+  const canonicalTarget = canonicalizeInfiniteHorrorAttributePath(target);
   const effects = Array.isArray(context.effects) ? context.effects : (Array.isArray(actor?.effects) ? actor.effects : []);
-  return effects
+  const statusSources = effects
     .flatMap(effect => (effect.changes || []).map(change => {
       const entry = {
         sourceId: String(effect.id || effect.definitionId || effect.statusId || ''),
@@ -484,7 +665,9 @@ function calculationEffectSources(actor, target, context = {}) {
       if (bonusType) entry.bonusType = bonusType;
       return entry;
     }))
-    .filter(change => change.target === canonicalizeInfiniteHorrorAttributePath(target))
+    .filter(change => change.target === canonicalTarget);
+  const passiveSources = passiveInfiniteSourcesFor(actor, canonicalTarget);
+  return [...passiveSources, ...statusSources]
     .sort((left, right) => left.priority - right.priority || left.sourceId.localeCompare(right.sourceId));
 }
 
@@ -634,6 +817,9 @@ export function deriveInfiniteHorrorActor(actor, context = {}) {
   const attributes = (form.attributes || [])
     .map(item => resolveAttributeValue(normalizedActor, form, item.id, context)).filter(Boolean);
   const perception = attributes.find(attribute => String(attribute.id) === 'perception')?.value ?? null;
+  const features = clone(Array.isArray(system.features) ? system.features : []);
+  const inventory = clone(Array.isArray(system.inventory) ? system.inventory : []);
+  const encumbrance = computeInfiniteHorrorEncumbrance(inventory, attributes);
   return {
     id: actor.id,
     name: actor.name,
@@ -652,6 +838,9 @@ export function deriveInfiniteHorrorActor(actor, context = {}) {
     checks: clone(form.checks || { skills: [], saves: [] }),
     badStatuses: (form.badStatuses || []).map(item => resolveBadStatus(normalizedActor, form, item.id)).filter(Boolean),
     combat: clone(form.combat || { attacks: [], defenses: [] }),
+    features,
+    inventory,
+    encumbrance,
   };
 }
 
@@ -923,6 +1112,138 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
   }
   if (type === 'avatar.set') {
     return updateInfiniteHorrorPortrait(actor, typeof operation.avatarDataUrl === 'string' ? operation.avatarDataUrl : null);
+  }
+  if (type === 'profile.patch') {
+    const patch = object(operation.patch ?? operation);
+    const form = currentFormFromSystem(actor.system);
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      actor.name = patch.name.trim().slice(0, 120);
+      if (form) form.identity.name = actor.name;
+    }
+    if (form) {
+      const idPatch = object(patch.identity);
+      for (const [k, v] of Object.entries(idPatch)) {
+        if (typeof v === 'string' || typeof v === 'number') form.identity[k] = typeof v === 'string' ? v.trim() : v;
+      }
+      const descPatch = object(patch.description);
+      for (const [k, v] of Object.entries(descPatch)) {
+        if (typeof v === 'string') form.description[k] = v;
+      }
+      if (Object.hasOwn(patch, 'notes') && typeof patch.notes === 'string') {
+        form.description.notes = patch.notes;
+      }
+    }
+    return { changed: true, value: { name: actor.name, identity: clone(form?.identity || {}), description: clone(form?.description || {}) } };
+  }
+  if (type === 'stats.patch') {
+    const patch = object(operation.patch ?? operation);
+    const form = currentFormFromSystem(actor.system);
+    if (!form) return { changed: false, blocked: 'variant_not_found' };
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      actor.name = patch.name.trim().slice(0, 120);
+      form.identity.name = actor.name;
+    }
+    if (patch.identity && typeof patch.identity === 'object') {
+      applyInfiniteHorrorActorOperation(actor, { type: 'profile.patch', patch: { identity: patch.identity } }, context);
+    }
+    if (patch.description && typeof patch.description === 'object') {
+      applyInfiniteHorrorActorOperation(actor, { type: 'profile.patch', patch: { description: patch.description } }, context);
+    }
+    if (patch.attributes && typeof patch.attributes === 'object' && !Array.isArray(patch.attributes)) {
+      for (const [attrId, val] of Object.entries(patch.attributes)) {
+        const num = finite(val, NaN);
+        if (!Number.isFinite(num)) continue;
+        const existing = form.attributes.find(item => String(item?.id) === String(attrId));
+        if (existing) {
+          existing.base = num;
+          existing.value = num;
+        } else {
+          form.attributes.push({ id: attrId, name: attrId, base: num, value: num });
+        }
+      }
+    }
+    if (patch.health && typeof patch.health === 'object' && Object.hasOwn(patch.health, 'max')) {
+      form.healthBase.baseMax = Math.max(0, finite(patch.health.max, form.healthBase.baseMax));
+    }
+    if (patch.healthBase && typeof patch.healthBase === 'object' && Object.hasOwn(patch.healthBase, 'baseMax')) {
+      form.healthBase.baseMax = Math.max(0, finite(patch.healthBase.baseMax, form.healthBase.baseMax));
+    }
+    if (patch.resources && typeof patch.resources === 'object') {
+      for (const [resId, resVal] of Object.entries(patch.resources)) {
+        if (resId === 'hp') continue;
+        const nextMax = typeof resVal === 'number' ? Math.max(0, finite(resVal)) : Math.max(0, finite(resVal?.baseMax ?? resVal?.max, 0));
+        if (form.resourceBases[resId]) form.resourceBases[resId].baseMax = nextMax;
+      }
+    }
+    if (patch.combat && typeof patch.combat === 'object') {
+      if (Array.isArray(patch.combat.attacks)) form.combat.attacks = clone(patch.combat.attacks);
+      if (Array.isArray(patch.combat.defenses)) form.combat.defenses = clone(patch.combat.defenses);
+    }
+    actor.system = normalizeInfiniteHorrorSystem(actor.system);
+    return { changed: true, value: deriveInfiniteHorrorActor(actor, context) };
+  }
+  if (type === 'feature.upsert') {
+    const raw = object(operation.feature ?? operation.item ?? operation);
+    const id = identifier(raw.id, (context.idFactory || defaultIdFactory)('feature'));
+    const next = normalizeInfiniteHorrorFeatures([{ ...raw, id }])[0];
+    actor.system.features = Array.isArray(actor.system.features) ? actor.system.features : [];
+    const index = actor.system.features.findIndex(item => item.id === id);
+    if (index < 0) actor.system.features.push(next);
+    else actor.system.features[index] = next;
+    return { changed: true, value: clone(next) };
+  }
+  if (type === 'feature.delete') {
+    const id = identifier(operation.featureId ?? operation.id, '');
+    if (!id) return { changed: false, blocked: 'invalid_feature_id' };
+    actor.system.features = Array.isArray(actor.system.features) ? actor.system.features : [];
+    const before = actor.system.features.length;
+    actor.system.features = actor.system.features.filter(item => item.id !== id);
+    return { changed: actor.system.features.length !== before };
+  }
+  if (type === 'item.upsert') {
+    const raw = object(operation.item ?? operation);
+    const id = identifier(raw.id, (context.idFactory || defaultIdFactory)('item'));
+    const next = normalizeInfiniteHorrorInventory([{ ...raw, id }])[0];
+    actor.system.inventory = Array.isArray(actor.system.inventory) ? actor.system.inventory : [];
+    const index = actor.system.inventory.findIndex(item => item.id === id);
+    if (index < 0) actor.system.inventory.push(next);
+    else actor.system.inventory[index] = next;
+    return { changed: true, value: clone(next) };
+  }
+  if (type === 'item.delete') {
+    const id = identifier(operation.itemId ?? operation.id, '');
+    if (!id) return { changed: false, blocked: 'invalid_item_id' };
+    actor.system.inventory = Array.isArray(actor.system.inventory) ? actor.system.inventory : [];
+    const before = actor.system.inventory.length;
+    actor.system.inventory = actor.system.inventory.filter(item => item.id !== id);
+    return { changed: actor.system.inventory.length !== before };
+  }
+  if (type === 'item.toggle-equip') {
+    const id = identifier(operation.itemId ?? operation.id, '');
+    const list = Array.isArray(actor.system.inventory) ? actor.system.inventory : [];
+    const item = list.find(entry => entry.id === id);
+    if (!item) return { changed: false, blocked: 'item_not_found' };
+    item.equipped = typeof operation.equipped === 'boolean' ? operation.equipped : !item.equipped;
+    return { changed: true, value: clone(item) };
+  }
+  if (type === 'item.consume') {
+    const id = identifier(operation.itemId ?? operation.id, '');
+    const list = Array.isArray(actor.system.inventory) ? actor.system.inventory : [];
+    const item = list.find(entry => entry.id === id);
+    if (!item) return { changed: false, blocked: 'item_not_found' };
+    const amount = Math.max(1, Math.trunc(finite(operation.amount, 1)));
+    if (item.charges && item.charges.max > 0) {
+      if (item.charges.current < amount) return { changed: false, blocked: 'insufficient_charges', value: clone(item) };
+      item.charges.current = Math.max(0, item.charges.current - amount);
+      return { changed: true, value: clone(item), consumed: amount, mode: 'charges' };
+    }
+    if (item.quantity < amount) return { changed: false, blocked: 'insufficient_quantity', value: clone(item) };
+    item.quantity -= amount;
+    if (item.quantity <= 0) {
+      item.quantity = 0;
+      item.equipped = false;
+    }
+    return { changed: true, value: clone(item), consumed: amount, mode: 'quantity' };
   }
   return { changed: false, blocked: 'unknown_actor_operation' };
 }

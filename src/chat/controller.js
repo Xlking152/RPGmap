@@ -8,6 +8,7 @@ import {
   refundCasterResourceInState,
   revertActionResolutionInState,
 } from '../actions/resolution.js';
+import { applyActorEditPatchToState } from '../actor/edit-patch.js';
 
 const STYLE_ID = 'rpgmap-chat-system-style';
 
@@ -38,31 +39,61 @@ function installStyles(documentNode) {
     .chat-composer button.primary { border:1px solid; padding:7px 12px; color:#fff; cursor:pointer; }
     .chat-composer button:disabled { opacity:.48; cursor:not-allowed; }
     .chat-composer .wide,.chat-selection-hint { grid-column:1/-1; font-size:12px; }
-    .chat-action-card { border:1px solid var(--ui-line,#dce3e8); border-radius:6px; background:var(--ui-surface,#fff); overflow:hidden; margin-top:4px; }
+    .chat-action-card { border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius,6px); background:var(--ui-surface,#fff); overflow:hidden; margin-top:4px; }
     .chat-action-card.is-pending { border-color:#d5a85d; }
-    .chat-action-card.is-dismissed, .chat-action-card.is-reverted { opacity:.72; background:var(--ui-surface-alt,#f3f5f7); }
-    .chat-action-summary { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px 9px; cursor:pointer; background:var(--ui-surface-alt,#f5f7f9); list-style:none; }
+    .chat-action-card.is-dismissed, .chat-action-card.is-reverted { opacity:.72; background:var(--ui-surface-alt,#f5f7f9); }
+    .chat-action-summary { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px 10px; cursor:pointer; background:var(--ui-surface-alt,#f5f7f9); list-style:none; font-size:13px; }
     .chat-action-summary::-webkit-details-marker { display:none; }
-    .chat-action-badge { display:inline-flex; align-items:center; padding:1px 6px; border-radius:9px; font-size:10px; font-weight:700; color:#fff; background:var(--ui-muted,#64717e); }
+    .chat-action-badge { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:700; color:#fff; background:var(--ui-muted,#64717e); }
     .chat-action-badge.is-pending { background:#b77716; }
     .chat-action-badge.is-applied { background:var(--ui-success,#27815b); }
-    .chat-action-badge.is-dismissed, .chat-action-badge.is-reverted { background:#7b858d; }
+    .chat-action-badge.is-dismissed, .chat-action-badge.is-reverted { background:var(--ui-muted,#64717e); }
     .chat-action-badge.is-cost { background:#5c6bc0; }
     .chat-action-undo-box { border-top:1px dashed var(--ui-line,#dce3e8); padding:6px 0 2px; display:grid; gap:6px; font-size:12px; }
-    .chat-roll-init-btn { margin-top:4px; padding:3px 8px; border-radius:5px; border:1px solid var(--ui-accent,#087e85); background:var(--ui-accent-soft,#e7f3f5); color:var(--ui-accent,#087e85); font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
+    .chat-roll-init-btn { margin-top:4px; min-height:var(--ui-btn-h-sm,28px); padding:3px 9px; border-radius:var(--ui-radius,6px); border:1px solid var(--ui-accent,#087e85); background:var(--ui-accent-soft,#e7f3f5); color:var(--ui-accent,#087e85); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
     .chat-roll-init-btn:hover { background:var(--ui-accent,#087e85); color:#fff; }
-    .chat-action-badge.is-crit { background:#b94143; }
-    .chat-action-badge.is-buff { background:#087e85; }
+    .chat-action-badge.is-crit { background:var(--ui-danger,#b94143); }
+    .chat-action-badge.is-buff { background:var(--ui-accent,#087e85); }
     .chat-action-badge.is-remove { background:#7c6370; }
-    .chat-action-body { display:grid; gap:7px; padding:8px 9px; border-top:1px solid var(--ui-line,#dce3e8); font-size:12px; }
-    .chat-action-target { border:1px solid var(--ui-line,#dce3e8); border-radius:5px; padding:6px 7px; display:grid; gap:4px; }
-    .chat-action-target-head { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
-    .chat-action-meta { color:var(--ui-muted,#64717e); font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
-    .chat-action-formula { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; line-height:1.45; color:var(--ui-ink,#222c33); background:var(--ui-surface-alt,#f5f7f9); border:1px solid var(--ui-line,#dce3e8); border-radius:4px; padding:3px 6px; overflow-wrap:anywhere; }
-    .chat-action-route { font-weight:600; font-size:11px; color:var(--ui-ink,#222c33); }
-    .chat-action-breakdown { font-size:11px; line-height:1.45; color:var(--ui-muted,#52606d); padding:2px 6px 2px 8px; border-left:2px solid var(--ui-line,#cbd5e1); display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; overflow-wrap:anywhere; }
-    .chat-action-breakdown-chip { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:10px; background:var(--ui-surface-alt,#f1f5f9); border:1px solid var(--ui-line,#dce3e8); border-radius:3px; padding:0 4px; color:var(--ui-ink,#334155); }
-    .chat-action-health { font-size:11px; font-weight:600; color:var(--ui-ink,#222c33); }
+    .chat-action-body { display:grid; gap:7px; padding:8px 10px; border-top:1px solid var(--ui-line,#dce3e8); font-size:12px; }
+    .chat-action-target { border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius,6px); padding:8px 10px; display:grid; gap:6px; }
+    .chat-action-target-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .chat-action-outcome-badge { display:inline-flex; align-items:center; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:800; letter-spacing:.02em; color:#fff; }
+    .chat-action-outcome-badge.is-hit { background:#16a34a; }
+    .chat-action-outcome-badge.is-crit { background:linear-gradient(135deg,#b91c1c,#d97706); box-shadow:0 1px 4px rgba(185,28,28,.35); font-size:13px; padding:3px 10px; }
+    .chat-action-outcome-badge.is-miss { background:var(--ui-muted,#64717e); border:1px solid var(--ui-danger,#b94143); }
+    .chat-action-outcome-badge.is-save-pass { background:#0284c7; }
+    .chat-action-outcome-badge.is-save-fail { background:var(--ui-danger,#b94143); }
+    .chat-action-impact-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:4px 0 2px; }
+    .chat-action-dmg-hero { font-size:19px; font-weight:800; line-height:1.15; color:#dc2626; font-variant-numeric:tabular-nums; }
+    .chat-action-heal-hero { font-size:19px; font-weight:800; line-height:1.15; color:#16a34a; font-variant-numeric:tabular-nums; }
+    .chat-action-hp-pill { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; background:var(--ui-accent-soft,#e7f3f5); color:var(--ui-ink,#222c33); border:1px solid var(--ui-line,#dce3e8); font-variant-numeric:tabular-nums; }
+    .chat-action-details-box { display:grid; gap:5px; padding-top:4px; border-top:1px dashed var(--ui-line,#dce3e8); }
+    .chat-fvtt-roll { border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius,6px); background:var(--ui-surface-alt,#f5f7f9); overflow:hidden; }
+    .chat-fvtt-roll-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 8px; cursor:pointer; list-style:none; user-select:none; }
+    .chat-fvtt-roll-summary::-webkit-details-marker { display:none; }
+    .chat-fvtt-roll-summary:hover { background:var(--ui-accent-soft,#e7f3f5); }
+    .chat-fvtt-roll-label { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:var(--ui-ink,#222c33); min-width:0; }
+    .chat-fvtt-roll-caret { display:inline-block; font-size:10px; color:var(--ui-muted,#64717e); transition:transform .14s ease; }
+    .chat-fvtt-roll[open] .chat-fvtt-roll-caret { transform:rotate(90deg); }
+    .chat-fvtt-roll-sub { font-size:11px; font-weight:500; color:var(--ui-muted,#64717e); }
+    .chat-fvtt-total { display:inline-flex; align-items:center; justify-content:center; min-width:34px; padding:2px 8px; border-radius:var(--ui-radius-sm,4px); border:1px solid var(--ui-line,#dce3e8); background:var(--ui-surface,#fff); font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:15px; font-weight:800; color:var(--ui-ink,#222c33); font-variant-numeric:tabular-nums; }
+    .chat-fvtt-total.is-crit { border-color:#16a34a; color:#15803d; background:#f0fdf4; }
+    .chat-fvtt-total.is-fumble { border-color:#dc2626; color:#b91c1c; background:#fef2f2; }
+    .chat-fvtt-total.is-damage { border-color:#fecaca; color:#b91c1c; background:#fff5f5; }
+    .chat-fvtt-roll-detail { display:grid; gap:5px; padding:6px 8px 7px; border-top:1px dashed var(--ui-line,#dce3e8); background:var(--ui-surface,#fff); }
+    .chat-fvtt-dice-tray { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+    .chat-fvtt-die-group-label { font-size:11px; font-weight:600; color:var(--ui-muted,#64717e); }
+    .chat-fvtt-die { display:inline-flex; align-items:center; justify-content:center; gap:3px; min-width:26px; height:24px; padding:0 6px; border-radius:var(--ui-radius-sm,4px); border:1px solid var(--ui-line-strong,#c5cfd7); background:var(--ui-surface-alt,#f5f7f9); font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; font-weight:800; color:var(--ui-ink,#222c33); box-shadow:inset 0 -1px 0 rgba(15,23,42,.08); }
+    .chat-fvtt-die-sides { font-size:10px; font-weight:600; color:var(--ui-muted,#64717e); }
+    .chat-fvtt-die.is-max { border-color:#16a34a; background:#dcfce7; color:#15803d; }
+    .chat-fvtt-die.is-min { border-color:#dc2626; background:#fee2e2; color:#b91c1c; }
+    .chat-action-meta { color:var(--ui-muted,#64717e); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+    .chat-action-formula { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; line-height:1.45; color:var(--ui-ink,#222c33); background:var(--ui-surface-alt,#f5f7f9); border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius-sm,4px); padding:4px 7px; overflow-wrap:anywhere; }
+    .chat-action-route { font-weight:700; font-size:13px; color:var(--ui-ink,#222c33); }
+    .chat-action-breakdown { font-size:12px; line-height:1.45; color:var(--ui-muted,#64717e); padding:3px 6px 3px 8px; border-left:2px solid var(--ui-line,#dce3e8); display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; overflow-wrap:anywhere; }
+    .chat-action-breakdown-chip { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; background:var(--ui-surface-alt,#f5f7f9); border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius-sm,4px); padding:1px 5px; color:var(--ui-ink,#222c33); }
+    .chat-action-health { font-size:12px; font-weight:700; color:var(--ui-ink,#222c33); }
     .chat-action-badges { display:flex; flex-wrap:wrap; gap:4px; }
     .chat-action-review-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px; font-size:11px; }
     .chat-action-review-row input[type="number"] { width:68px; padding:2px 5px; border:1px solid var(--ui-line,#dce3e8); border-radius:4px; font:inherit; }
@@ -144,7 +175,7 @@ function renderSingleRollCard(roll, evaluation, { label = '', blind = false, tok
   const displayTotal = isSuccessPool ? evaluation.successCount : roll?.total;
   const totalUnit = isSuccessPool ? '<small>成功</small>' : '';
   const badge = evaluation?.badge;
-  const badgeText = evaluation?.label && !(evaluation.mode === 'infinite-horror' && !evaluation.target && evaluation.outcome === 'success_pool')
+  const badgeText = evaluation?.label && !(isSuccessPool && !evaluation.target && evaluation.outcome === 'success_pool')
     ? evaluation.label
     : '';
   const metaParts = [];
@@ -394,6 +425,68 @@ function formatCheckBreakdownHtml(check) {
   return `<div class="chat-action-breakdown">${parts.join('')}</div>`;
 }
 
+function inferDieSides(formula, fallback = null) {
+  const text = String(formula || '');
+  const match = text.match(/\d*d(\d+)/i);
+  if (match) return Number(match[1]);
+  return fallback;
+}
+
+function renderFvttDiceTrayHtml(rolls, sides, label = '各骰点数') {
+  const list = Array.isArray(rolls) ? rolls.filter(v => Number.isFinite(Number(v))).map(Number) : [];
+  if (!list.length) return '';
+  const dieSides = Number.isFinite(Number(sides)) && Number(sides) > 1 ? Number(sides) : null;
+  const diceHtml = list.map((val, idx) => {
+    const cls = dieSides && val === dieSides ? ' is-max' : (val === 1 ? ' is-min' : '');
+    const sidesTag = dieSides ? `<span class="chat-fvtt-die-sides">d${dieSides}</span>` : '';
+    return `<span class="chat-fvtt-die${cls}" data-fvtt-die-index="${idx}" data-fvtt-die-value="${val}">${sidesTag}<span>${escapeHtml(String(val))}</span></span>`;
+  }).join('');
+  return `<div class="chat-fvtt-dice-tray" data-fvtt-dice-tray><span class="chat-fvtt-die-group-label">${escapeHtml(label)}</span>${diceHtml}</div>`;
+}
+
+function renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml) {
+  if (!checkLines.length && !checkBreakdownHtml) return '';
+  const natural = check.natural ?? (Array.isArray(check.roll?.rolls) ? check.roll.rolls[0] : null);
+  const total = check.total ?? check.roll?.total;
+  const isAttack = check.kind === 'attack';
+  const isSave = check.kind === 'save';
+  const rollTitle = isAttack
+    ? '攻击检定'
+    : isSave
+      ? `${SAVE_ABILITY_LABELS[check.saveAbility] || check.saveAbility || '豁免'}检定`
+      : (check.label || '检定');
+  const targetHint = isAttack && check.targetValue !== undefined && check.targetValue !== null
+    ? `vs ${check.defenseLabel || DEFENSE_STAT_LABELS[check.defenseStat] || 'AC'} ${check.targetValue}`
+    : isSave && (check.dc ?? check.targetValue) !== undefined && (check.dc ?? check.targetValue) !== null
+      ? `vs DC ${check.dc ?? check.targetValue}`
+      : '';
+  const rolls = Array.isArray(check.roll?.rolls) && check.roll.rolls.length
+    ? check.roll.rolls
+    : (natural !== null && natural !== undefined ? [natural] : []);
+  const sides = inferDieSides(check.roll?.normalized || check.roll?.expression, (isAttack || isSave) ? 20 : null);
+  const totalCls = (sides === 20 && Number(natural) === 20) || check.isCrit
+    ? ' is-crit'
+    : (sides === 20 && Number(natural) === 1 ? ' is-fumble' : '');
+  const totalText = total !== undefined && total !== null ? String(total) : (check.label || '—');
+  const primaryDiceTray = renderFvttDiceTrayHtml(rolls, sides, '检定骰面');
+  const confirmRolls = Array.isArray(check.confirmRoll?.rolls) && check.confirmRoll.rolls.length
+    ? check.confirmRoll.rolls
+    : (check.confirmNatural !== undefined && check.confirmNatural !== null ? [check.confirmNatural] : []);
+  const confirmTray = confirmRolls.length ? renderFvttDiceTrayHtml(confirmRolls, 20, '重击确认骰面') : '';
+  return `<details class="chat-fvtt-roll" data-fvtt-roll="check">
+    <summary class="chat-fvtt-roll-summary" title="点击展开查看每颗骰子点数与加值明细">
+      <span class="chat-fvtt-roll-label"><span class="chat-fvtt-roll-caret" aria-hidden="true">▸</span><span>${escapeHtml(rollTitle)}</span>${targetHint ? `<span class="chat-fvtt-roll-sub">${escapeHtml(targetHint)}</span>` : ''}</span>
+      <span class="chat-fvtt-total${totalCls}" data-fvtt-roll-total>${escapeHtml(totalText)}</span>
+    </summary>
+    <div class="chat-fvtt-roll-detail">
+      ${primaryDiceTray}
+      ${confirmTray}
+      ${checkLines.map(line => `<div class="chat-action-formula">${escapeHtml(line)}</div>`).join('')}
+      ${checkBreakdownHtml}
+    </div>
+  </details>`;
+}
+
 function formatDamageBreakdownHtml(seg) {
   if (!seg || typeof seg !== 'object') return '';
   const parts = [];
@@ -411,6 +504,31 @@ function formatDamageBreakdownHtml(seg) {
   }
   if (!parts.length) return '';
   return `<div class="chat-action-breakdown">${parts.join('')}</div>`;
+}
+
+function renderFvttDamageRollHtml(seg) {
+  const line = formatDamageSegmentLine(seg);
+  const breakdown = formatDamageBreakdownHtml(seg);
+  const label = seg.label || '伤害';
+  const formula = seg.roll?.normalized || seg.roll?.expression || seg.formula || '';
+  const tags = [seg.damageType, seg.woundType && seg.woundType !== 'L' ? seg.woundType : ''].filter(Boolean).join('/');
+  const rolls = Array.isArray(seg.roll?.rolls) ? seg.roll.rolls : [];
+  const sides = inferDieSides(formula, null);
+  const diceTray = renderFvttDiceTrayHtml(rolls, sides, '伤害骰面');
+  const finalAmount = seg.amount ?? seg.rawTotal ?? seg.roll?.total ?? 0;
+  const multHint = Number(seg.critMultiplier) > 1 ? `×${seg.critMultiplier} 重击` : (Number(seg.saveMultiplier) !== 1 && Number.isFinite(Number(seg.saveMultiplier)) ? `×${seg.saveMultiplier} 豁免` : '');
+  const subParts = [tags, multHint].filter(Boolean).join(' · ');
+  return `<details class="chat-fvtt-roll" data-fvtt-roll="damage">
+    <summary class="chat-fvtt-roll-summary" title="点击展开查看每颗骰子点数与伤害明细">
+      <span class="chat-fvtt-roll-label"><span class="chat-fvtt-roll-caret" aria-hidden="true">▸</span><span>${escapeHtml(label)}</span>${subParts ? `<span class="chat-fvtt-roll-sub">${escapeHtml(subParts)}</span>` : ''}</span>
+      <span class="chat-fvtt-total is-damage" data-fvtt-roll-total>${escapeHtml(String(finalAmount))}</span>
+    </summary>
+    <div class="chat-fvtt-roll-detail">
+      ${diceTray}
+      <div class="chat-action-formula">${escapeHtml(line)}</div>
+      ${breakdown}
+    </div>
+  </details>`;
 }
 
 export function actionCardHtml(data, { isGm = false } = {}) {
@@ -438,11 +556,7 @@ export function actionCardHtml(data, { isGm = false } = {}) {
     const checkBreakdownHtml = formatCheckBreakdownHtml(check);
 
     const segments = Array.isArray(target.damageSegments) ? target.damageSegments : [];
-    const damageHtml = segments.map(seg => {
-      const line = formatDamageSegmentLine(seg);
-      const breakdown = formatDamageBreakdownHtml(seg);
-      return `<div class="chat-action-formula">${escapeHtml(line)}</div>${breakdown}`;
-    }).join('');
+    const damageHtml = segments.map(seg => renderFvttDamageRollHtml(seg)).join('');
 
     const conditionalLines = (Array.isArray(target.conditionalTriggers) ? target.conditionalTriggers : [])
       .map(item => `联动：${item.label || '触发'}（命中状态：${item.matchedStatusLabel || item.matchedStatusId}）`);
@@ -458,14 +572,31 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       ...removeList.map(op => `<span class="chat-action-badge is-remove">-${escapeHtml(op.label || op.statusId)}</span>`),
     ].join('');
 
-    const dmgValue = target.appliedDamage ?? target.totalDamage ?? 0;
-    const healValue = target.appliedHealing ?? target.totalHealing ?? 0;
+    const dmgValue = Math.max(0, Number(target.appliedDamage ?? target.totalDamage ?? 0) || 0);
+    const healValue = Math.max(0, Number(target.appliedHealing ?? target.totalHealing ?? 0) || 0);
     const isHpFormat = target.beforeHealth && (/^\s*-?\d+\s*\/\s*\d+/.test(String(target.beforeHealth)) || /^\s*-?\d+\s*$/.test(String(target.beforeHealth)));
-    const healthDiff = target.beforeHealth && target.afterHealth
-      ? `<div class="chat-action-health">${isHpFormat ? 'HP ' : '生命：'}${escapeHtml(target.beforeHealth)} → ${escapeHtml(target.afterHealth)}</div>`
+    const healthPill = target.beforeHealth && target.afterHealth
+      ? `<span class="chat-action-hp-pill">${isHpFormat ? 'HP ' : '生命 '}${escapeHtml(target.beforeHealth)} → ${escapeHtml(target.afterHealth)}</span>`
       : '';
     const skipTag = target.skipped ? '<span class="chat-action-badge is-dismissed">已跳过</span>' : '';
-    const critTag = check.isCrit ? `<span class="chat-action-badge is-crit">重击 ×${escapeHtml(String(check.critMultiplier || 2))}</span>` : '';
+    let outcomeBadge = '';
+    if (check.isCrit) {
+      outcomeBadge = `<span class="chat-action-outcome-badge is-crit" data-action-outcome="crit">重击 ×${escapeHtml(String(check.critMultiplier || 2))}</span>`;
+    } else if (check.kind === 'attack' || typeof check.hit === 'boolean') {
+      outcomeBadge = check.hit
+        ? '<span class="chat-action-outcome-badge is-hit" data-action-outcome="hit">命中</span>'
+        : '<span class="chat-action-outcome-badge is-miss" data-action-outcome="miss">未命中</span>';
+    } else if (check.kind === 'save' || typeof check.saveSucceeded === 'boolean' || check.saveOutcome) {
+      const passed = check.saveSucceeded === true || check.saveOutcome === 'success' || check.saveOutcome === 'pass';
+      outcomeBadge = passed
+        ? '<span class="chat-action-outcome-badge is-save-pass" data-action-outcome="save-pass">豁免通过</span>'
+        : '<span class="chat-action-outcome-badge is-save-fail" data-action-outcome="save-fail">豁免失败</span>';
+    }
+    const impactParts = [];
+    if (dmgValue > 0) impactParts.push(`<span class="chat-action-dmg-hero" data-action-dmg-hero>-${escapeHtml(String(dmgValue))} 伤害</span>`);
+    if (healValue > 0) impactParts.push(`<span class="chat-action-heal-hero" data-action-heal-hero>+${escapeHtml(String(healValue))} 治疗</span>`);
+    if (healthPill) impactParts.push(healthPill);
+    const impactRow = impactParts.length ? `<div class="chat-action-impact-row">${impactParts.join('')}</div>` : '';
 
     const reviewControls = pending && isGm ? `<div class="chat-action-review-row" data-action-target-row="${targetId}">
       <label><input type="checkbox" data-action-skip="${targetId}" ${target.skipped ? 'checked' : ''}> 跳过</label>
@@ -477,13 +608,18 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       ? `<div class="chat-action-meta">${escapeHtml(target.statusWarnings.join(' · '))}</div>`
       : '';
 
-    return `<div class="chat-action-target">
-      <div class="chat-action-target-head"><strong class="chat-action-route">${casterName} → ${targetDisplayName}</strong><span>${critTag}${skipTag} 伤害 ${escapeHtml(String(dmgValue))}${healValue > 0 ? ` · 治疗 ${escapeHtml(String(healValue))}` : ''}</span></div>
-      ${checkLines.map(line => `<div class="chat-action-formula">${escapeHtml(line)}</div>`).join('')}
-      ${checkBreakdownHtml}
+    const checkRollHtml = renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml);
+    const hasDetailLines = Boolean(checkRollHtml) || Boolean(damageHtml);
+    const detailsBox = hasDetailLines ? `<div class="chat-action-details-box">
+      ${checkRollHtml}
       ${damageHtml}
+    </div>` : '';
+
+    return `<div class="chat-action-target">
+      <div class="chat-action-target-head"><strong class="chat-action-route">${casterName} → ${targetDisplayName}</strong><span>${outcomeBadge}${skipTag}</span></div>
+      ${impactRow}
+      ${detailsBox}
       ${conditionalLines.length ? `<div class="chat-action-meta">${escapeHtml(conditionalLines.join('；'))}</div>` : ''}
-      ${healthDiff}
       ${buffBadges ? `<div class="chat-action-badges">${buffBadges}</div>` : ''}
       ${warningHtml}
       ${reviewControls}
@@ -553,9 +689,53 @@ export function actionCardHtml(data, { isGm = false } = {}) {
   </details>`;
 }
 
+export function actorEditRequestCardHtml(data, { isGm = false } = {}) {
+  if (!data || data.kind !== 'actor-edit-request') return '';
+  const status = String(data.status || 'pending');
+  const statusLabel = status === 'approved' ? '已批准' : status === 'rejected' ? '已驳回' : '待审批';
+  const cssStatus = status === 'approved' ? 'applied' : status === 'rejected' ? 'dismissed' : 'pending';
+  const requestId = escapeHtml(String(data.requestId || ''));
+  const actorName = escapeHtml(data.actorName || '角色');
+  const requesterName = escapeHtml(data.requester?.name || '玩家');
+  const diffLines = Array.isArray(data.diffLines) ? data.diffLines : [];
+  const diffHtml = diffLines.length
+    ? `<ul class="chat-edit-diff-list" style="margin:4px 0;padding-left:18px;font-size:12px;line-height:1.5;">${diffLines.map(line => `<li>${escapeHtml(String(line))}</li>`).join('')}</ul>`
+    : '<div class="chat-action-meta">角色卡数据变更</div>';
+
+  let footer = '';
+  if (status === 'pending' && isGm) {
+    footer = `<div class="chat-action-review-bar">
+      <button type="button" class="is-apply" data-actor-edit-review="approve" data-request-id="${requestId}">批准生效</button>
+      <button type="button" class="is-dismiss" data-actor-edit-review="reject" data-request-id="${requestId}">驳回</button>
+    </div>`;
+  } else if (status === 'pending') {
+    footer = '<div class="chat-action-meta">等待 GM 审批中…</div>';
+  } else {
+    const reviewer = escapeHtml(data.reviewedBy?.name || 'GM');
+    const noteHtml = data.reviewNote ? ` · ${escapeHtml(data.reviewNote)}` : '';
+    footer = `<div class="chat-action-meta">已由 ${reviewer} ${status === 'approved' ? '批准生效' : '驳回'}${noteHtml}</div>`;
+  }
+
+  return `<details class="chat-action-card is-${cssStatus}" data-actor-edit-request-id="${requestId}" open>
+    <summary class="chat-action-summary">
+      <span class="chat-action-badge is-${cssStatus}">${escapeHtml(statusLabel)}</span>
+      <span class="chat-action-badge">改卡申请</span>
+      <strong>${actorName}</strong>
+      <span class="chat-action-route">${requesterName}</span>
+    </summary>
+    <div class="chat-action-body">
+      ${diffHtml}
+      ${footer}
+    </div>
+  </details>`;
+}
+
 function messageCardSignature(message, isGm, canApplyInit = false) {
   if (message?.type === 'combat' && message?.data?.kind === 'action-resolution') {
     return `${message.type}:${message.data.status || ''}:${message.data.resolvedAt || ''}:${message.data.revertedAt || ''}:${message.data.resourcesRefunded ? 'r1' : 'r0'}:${isGm ? 'gm' : 'p'}:${message.text || ''}`;
+  }
+  if (message?.data?.kind === 'actor-edit-request') {
+    return `edit:${message.data.requestId || ''}:${message.data.status || ''}:${message.data.reviewedAt || ''}:${isGm ? 'gm' : 'p'}`;
   }
   if (message?.type === 'roll' && message?.data?.rollKind === 'initiative') {
     return `${message.type}:${message.text || ''}:${canApplyInit ? 'i1' : 'i0'}`;
@@ -571,12 +751,15 @@ function messageHtml(message, { isGm = false, canApplyInitiativeFor = null } = {
   const actionHtml = message.type === 'combat' && message.data?.kind === 'action-resolution'
     ? actionCardHtml(message.data, { isGm })
     : '';
+  const editRequestHtml = message.data?.kind === 'actor-edit-request'
+    ? actorEditRequestCardHtml(message.data, { isGm })
+    : '';
   const detail = message.type === 'damage'
     ? healthTargetsHtml(message.data)
     : message.type === 'healing'
       ? healthTargetsHtml(message.data)
-      : actionHtml || rollHtml;
-  const showText = message.text && !rollHtml && !actionHtml;
+      : editRequestHtml || actionHtml || rollHtml;
+  const showText = message.text && !rollHtml && !actionHtml && !editRequestHtml;
   const sig = escapeHtml(messageCardSignature(message, isGm, canApplyInit));
   return `<article class="chat-entry ${escapeHtml(message.type)}" data-chat-message-id="${escapeHtml(message.id)}" data-chat-card-sig="${sig}">
     <div class="chat-entry-head"><strong>${escapeHtml(entryLabel(message.type))}</strong><span>${escapeHtml(message.sender?.name || '')}</span><span>${escapeHtml(timeLabel(message.createdAt))}</span></div>
@@ -861,6 +1044,72 @@ export function createChatController({ selection } = {}) {
             } catch (error) {
               undoConfirm.disabled = false;
               status(`撤回失败：${error?.message || error}`);
+            }
+          }
+          return;
+        }
+        const editReviewBtn = event.target.closest?.('[data-actor-edit-review]');
+        if (editReviewBtn) {
+          const decision = editReviewBtn.dataset.actorEditReview;
+          const requestId = editReviewBtn.dataset.requestId;
+          const card = editReviewBtn.closest('.chat-action-card');
+          if (!requestId || !card || editReviewBtn.disabled) return;
+          if (!isGmUser()) { status('只有 GM 可以审批角色卡修改申请'); return; }
+          const controls = [...card.querySelectorAll('[data-actor-edit-review]')];
+          controls.forEach(btn => { btn.disabled = true; });
+          const multiplayer = api.multiplayer?.getStatus?.();
+          if (multiplayer?.connected && typeof api.multiplayer?.reviewActorEdit === 'function') {
+            void api.multiplayer.reviewActorEdit({ requestId, decision }).then(() => {
+              status(decision === 'approve' ? '已批准角色卡修改并生效' : '已驳回角色卡修改申请');
+            }).catch(error => {
+              controls.forEach(btn => { btn.disabled = false; });
+              status(`审批失败：${error?.message || error}`);
+            });
+          } else {
+            const state = api.getState();
+            const messages = state?.preferences?.chatSystem?.messages || [];
+            const msgIndex = messages.findIndex(item => item?.data?.kind === 'actor-edit-request' && String(item?.data?.requestId || '') === requestId);
+            if (msgIndex < 0 || messages[msgIndex].data?.status !== 'pending') {
+              controls.forEach(btn => { btn.disabled = false; });
+              status('未找到待审批修改申请或已处理');
+              return;
+            }
+            const now = new Date().toISOString();
+            const gmInfo = { id: 'local-gm', name: 'GM', role: 'gm' };
+            try {
+              const targetMsg = messages[msgIndex];
+              let nextState;
+              if (decision === 'approve') {
+                const applied = applyActorEditPatchToState(state, {
+                  actorId: targetMsg.data.actorId,
+                  tokenId: targetMsg.data.tokenId || null,
+                  patch: targetMsg.data.patch,
+                }, { ruleset: api.ruleset });
+                nextState = applied.state;
+                const msg = nextState.preferences.chatSystem.messages.find(item => String(item?.id) === String(targetMsg.id));
+                if (msg) {
+                  msg.data = { ...msg.data, status: 'approved', reviewedAt: now, reviewedBy: gmInfo };
+                  msg.text = `GM 已批准【${msg.data.actorName || '角色'}】的角色卡修改申请`;
+                }
+              } else {
+                nextState = structuredClone(state);
+                const msg = nextState.preferences.chatSystem.messages[msgIndex];
+                msg.data = { ...msg.data, status: 'rejected', reviewedAt: now, reviewedBy: gmInfo };
+                msg.text = `GM 已驳回【${msg.data.actorName || '角色'}】的角色卡修改申请`;
+              }
+              Promise.resolve(api.commitState(nextState, { source: 'actor-edit:review', render: true }))
+                .then(() => {
+                  store.load();
+                  renderLog();
+                  status(decision === 'approve' ? '已批准角色卡修改并生效' : '已驳回角色卡修改申请');
+                })
+                .catch(error => {
+                  controls.forEach(btn => { btn.disabled = false; });
+                  status(`审批失败：${error?.message || error}`);
+                });
+            } catch (error) {
+              controls.forEach(btn => { btn.disabled = false; });
+              status(`审批失败：${error?.message || error}`);
             }
           }
           return;

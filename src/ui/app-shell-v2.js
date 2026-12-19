@@ -1,4 +1,5 @@
 import { escapeHtml } from './html.js';
+import { setTokenHidden } from '../token/properties.js';
 import { installStatusUiStyles, renderStatusStrip, resolveStatusUiSnapshot } from '../status/ui.js';
 import { describeActor } from '../actor/index.js';
 import { restoreCurrentSceneEnvironment, clearCurrentScene } from './scene-reset.js';
@@ -161,6 +162,8 @@ export function createAppShellUiV2() {
       let unitSelect = null;
       let combatModeSelect = null;
       let combatModeRow = null;
+      let sheetEditModeSelect = null;
+      let sheetEditModeRow = null;
       if (toolbarRight) {
         toolbarRight.replaceChildren();
         exportButton = button(documentNode, '导出', async () => {
@@ -223,8 +226,30 @@ export function createAppShellUiV2() {
         });
         combatModeRow.append(combatModeSelect);
 
+        sheetEditModeRow = documentNode.createElement('label');
+        sheetEditModeRow.className = 'field';
+        sheetEditModeRow.style.padding = '4px 6px';
+        sheetEditModeRow.innerHTML = '<span>改卡模式</span>';
+        sheetEditModeSelect = documentNode.createElement('select');
+        sheetEditModeSelect.dataset.playerSheetEditModeSelect = 'true';
+        sheetEditModeSelect.innerHTML = '<option value="approval">开团审批</option><option value="direct">备团直改</option>';
+        sheetEditModeSelect.addEventListener('change', async () => {
+          const mode = sheetEditModeSelect.value === 'direct' ? 'direct' : 'approval';
+          try {
+            await api.world?.performOperations?.([{
+              type: 'world.settings.patch',
+              payload: { patch: { playerSheetEditMode: mode } },
+            }], { source: 'world-settings:sheet-edit-mode', render: false });
+            api.showToast?.(mode === 'direct' ? '已切换为备团直改模式' : '已切换为开团审批模式', 'success');
+          } catch (error) {
+            api.showToast?.(`切换改卡模式失败：${error?.message || error}`, 'error');
+            syncWorldSettingsControls();
+          }
+        });
+        sheetEditModeRow.append(sheetEditModeSelect);
+
         resetButton.classList.add('danger'); clearButton.classList.add('danger');
-        menuBody.append(unitRow, combatModeRow);
+        menuBody.append(unitRow, combatModeRow, sheetEditModeRow);
         if (actorImport) menuBody.append(actorImport);
         menuBody.append(exportButton, importButton, button(documentNode, '回到底图', () => api.resetView?.()), resetButton, clearButton);
         menuBody.addEventListener('click', event => { if (event.target.closest('button')) menu.open = false; });
@@ -240,6 +265,13 @@ export function createAppShellUiV2() {
           combatModeSelect.value = mode;
         }
         if (combatModeRow) combatModeRow.hidden = playerShell();
+        if (sheetEditModeSelect) {
+          const editMode = api.getState?.()?.preferences?.worldV2?.settings?.playerSheetEditMode === 'direct'
+            ? 'direct'
+            : 'approval';
+          sheetEditModeSelect.value = editMode;
+        }
+        if (sheetEditModeRow) sheetEditModeRow.hidden = playerShell();
       }
 
       importInput.addEventListener('change', async () => {
@@ -281,10 +313,11 @@ export function createAppShellUiV2() {
         if (view.avatar) avatar.innerHTML = `<img ${contentImageAttributes(view.avatar, escapeHtml)} alt="">`;
         else avatar.textContent = (Array.from(view.name.trim())[0] || '?').toUpperCase();
         const title = documentNode.createElement('div');
+        const isHiddenFromPlayers = token.visibility?.mode === 'gm';
         const strong = documentNode.createElement('strong'); strong.textContent = strong.title = view.name;
         const small = documentNode.createElement('small');
         small.textContent = overview.restricted ? '公开摘要' :
-          [view.synthetic ? '独立实例' : '共享角色', location.name].filter(Boolean).join(' · ');
+          [view.synthetic ? '独立实例' : '共享角色', !player && isHiddenFromPlayers ? '已对玩家隐藏' : '', location.name].filter(Boolean).join(' · ');
         small.title = small.textContent;
         title.append(strong, small);
         head.append(avatar, title);
@@ -362,10 +395,26 @@ export function createAppShellUiV2() {
             void api.statusUi?.openQuickHud?.(token.id, { x: rect.left, y: rect.bottom });
           }, 'small-button'));
           if (player) actions.append(button(documentNode, '记录', () => activatePanel('chat'), 'small-button'));
-          else if (token.placement === 'map') actions.append(button(documentNode, '设为视野来源', async () => {
-            try { await api.vision?.setSource?.(token.id); activatePanel('vision'); }
-            catch (error) { api.showToast?.(error.message, 'error'); }
-          }, 'small-button'));
+          else {
+            const visBtn = button(documentNode, isHiddenFromPlayers ? '对玩家显形' : '隐藏棋子', async () => {
+              try {
+                const nextHidden = token.visibility?.mode !== 'gm';
+                const updated = await setTokenHidden(api, token.id, nextHidden);
+                api.emit?.('token:visibility-change', { tokenId: updated.id, hidden: nextHidden });
+                api.emit?.('token:property-change', { id: updated.id, tokenId: updated.id, actorId: updated.actorId, property: 'hidden', token: updated, source: 'object-inspector' });
+                api.showToast?.(nextHidden ? `已对玩家隐藏「${view.name}」` : `已向玩家显形「${view.name}」`, 'success');
+                renderCurrent();
+              } catch (error) {
+                api.showToast?.(`切换显隐失败：${error?.message || error}`, 'error');
+              }
+            }, isHiddenFromPlayers ? 'small-button primary' : 'small-button');
+            visBtn.dataset.tokenVisibilityToggle = token.id;
+            actions.append(visBtn);
+            if (token.placement === 'map') actions.append(button(documentNode, '设为视野来源', async () => {
+              try { await api.vision?.setSource?.(token.id); activatePanel('vision'); }
+              catch (error) { api.showToast?.(error.message, 'error'); }
+            }, 'small-button'));
+          }
         }
         if (!overview.restricted && actions.childElementCount) card.append(actions);
         if (canControl && !overview.restricted) {

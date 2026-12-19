@@ -186,6 +186,9 @@ function validateWorldV2(value, documentCache = null) {
     if (settings.distanceUnit !== undefined && !['m', 'ft'].includes(String(settings.distanceUnit))) {
       fail('worldV2.settings.distanceUnit must be m or ft');
     }
+    if (settings.playerSheetEditMode !== undefined && !['approval', 'direct'].includes(String(settings.playerSheetEditMode))) {
+      fail('worldV2.settings.playerSheetEditMode must be approval or direct');
+    }
   }
   if (world.actions !== undefined) {
     const actions = array(world.actions, 'worldV2.actions');
