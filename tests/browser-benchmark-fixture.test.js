@@ -17,7 +17,7 @@ import { hostedBrowserRuntime } from './helpers/hosted-browser-runtime.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const execute = promisify(execFile);
-const mapReference = { id: 'northern-song-lanzhou-1104', version: '1.1.0' };
+const mapReference = { id: 'northern-song-lanzhou-1104', version: '1.1.5' };
 let directory, mapPackage;
 
 before(async () => {
@@ -28,10 +28,10 @@ before(async () => {
   await execute(process.execPath, [path.join(root, 'scripts/export-map-packages.mjs'), '--out', exported],
     { cwd: root, timeout: 30_000, windowsHide: true });
   const store = await new MapPackageStore({ root: path.join(directory, 'installed') }).initialize();
-  const receipt = await store.install(await readFile(path.join(exported, '北宋兰州城-1.1.0.rpgmap')));
+  const receipt = await store.install(await readFile(path.join(exported, '北宋兰州城-1.1.5.rpgmap')));
   mapPackage = store.get(mapReference);
   assert.equal(mapPackage.fingerprint, receipt.fingerprint);
-  assert.equal(mapPackage.fingerprint, '9a8de38844f6b6f5e528d507bf38bd134045d27f24c948f1e82ad1c0ea87c947');
+  assert.equal(mapPackage.fingerprint, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
   assert.equal(mapPackage.features.length, 103);
 });
 after(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });

@@ -74,19 +74,22 @@ test('minimal reference map uses the same Core destruction and Scene State logic
 });
 
 test('application entry resolves MapPackages through the registry without implementation coupling', async () => {
-  const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const hostedMainSource = await readFile(new URL('../src/hosted-main.js', import.meta.url), 'utf8');
+  const hostedRuntimeSource = await readFile(new URL('../src/runtime/hosted-map-runtime.js', import.meta.url), 'utf8');
   const mapRuntimeSource = await readFile(new URL('../src/runtime/map-runtime-base.js', import.meta.url), 'utf8');
   const compatibilityShim = await readFile(new URL('../src/maps/lanzhou.js', import.meta.url), 'utf8');
 
-  assert.match(mainSource, /registerInstalledMapPackages/);
-  assert.match(mainSource, /await import\('\.\/runtime\/map-runtime\.js'\)/);
+  assert.match(hostedMainSource, /registerInstalledMapPackages/);
+  assert.match(hostedMainSource, /await import\('\.\/runtime\/hosted-map-runtime\.js'\)/);
+  assert.match(hostedRuntimeSource, /startMapRuntimeBase/);
   assert.match(mapRuntimeSource, /mapPackageRegistry\.load/);
-  assert.doesNotMatch(mainSource, /createDefaultMapPackage|registerBuiltInMapPackages/);
+  assert.doesNotMatch(hostedMainSource, /createDefaultMapPackage|registerBuiltInMapPackages/);
   const catalogAdapter = await readFile(new URL('../src/adapters/installed-packages.js', import.meta.url), 'utf8');
   assert.match(catalogAdapter, /\/api\/packages\/maps/);
   assert.match(catalogAdapter, /map\.fingerprint !== entry\.fingerprint/);
   assert.doesNotMatch(catalogAdapter, /reference\/maps|Lanzhou|lanzhou/);
-  assert.doesNotMatch(mainSource, /Lanzhou|lanzhou|assets\/generated/);
+  assert.doesNotMatch(hostedMainSource, /Lanzhou|lanzhou|assets\/generated/);
+  assert.doesNotMatch(hostedRuntimeSource, /Lanzhou|lanzhou|assets\/generated/);
   assert.match(compatibilityShim, /\.\.\/\.\.\/maps\/lanzhou\/package\.js/);
   assert.doesNotMatch(compatibilityShim, /reference\/maps/);
 });

@@ -107,11 +107,13 @@ test('Entity Token controller owns property edits without Character or Entity pr
 });
 
 test('startup no longer registers the Token property bridge', async () => {
-  const main = withoutComments(await readFile(fileURLToPath(new URL('../src/main.js', import.meta.url)), 'utf8'));
+  const hostedMain = withoutComments(await readFile(fileURLToPath(new URL('../src/hosted-main.js', import.meta.url)), 'utf8'));
+  const hostedRuntime = withoutComments(await readFile(fileURLToPath(new URL('../src/runtime/hosted-map-runtime.js', import.meta.url)), 'utf8'));
   const tokenIndex = withoutComments(await readFile(fileURLToPath(new URL('../src/token/index.js', import.meta.url)), 'utf8'));
   const entityUi = withoutComments(await readFile(fileURLToPath(new URL('../src/entities/ui-live.js', import.meta.url)), 'utf8'));
 
-  assert.doesNotMatch(main, /createTokenPropertyUiSystem/);
+  assert.doesNotMatch(hostedMain, /createTokenPropertyUiSystem/);
+  assert.doesNotMatch(hostedRuntime, /createTokenPropertyUiSystem/);
   assert.doesNotMatch(tokenIndex, /createTokenPropertyUiSystem|property-ui/);
   assert.match(entityUi, /tokenController\.handleChange\(event\.target\)/);
 });

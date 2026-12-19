@@ -24,7 +24,7 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 用户数据默认保存在 %LOCALAPPDATA%\RPGmap\UserData，与程序目录分离。覆盖安装和卸载保留用户数据。旧版 map/ 通过桌面导入向导复制和校验，原目录不改动。
 
-详细操作见[操作指南](文档/操作指南.md)，分层、包契约及构建见[开发与制图说明](文档/RPGmap-v3.0.0-开发与制图说明.md)，版本摘要见[CHANGELOG](CHANGELOG.md)。
+详细操作见[操作指南](文档/操作指南.md)，分层、包契约及构建见[开发与制图说明](文档/开发与制图说明.md)，版本摘要见[CHANGELOG](CHANGELOG.md)。
 
 ## 源码与资源
 
@@ -40,7 +40,7 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 | tests/、scripts/ | 回归测试、必要夹具和构建检查 |
 | 文档/ | 当前用户和开发说明 |
 
-生产入口为 src/hosted-main.js。旧离线入口 standalone.html 与 src/main.js 保留兼容回归，不进入桌面生产载荷。地图和规则包不能反向依赖 UI，UI 不直接改写 World。
+生产入口为 src/hosted-main.js。地图和规则包不能反向依赖 UI，UI 不直接改写 World。
 
 ## 本地开发
 
@@ -57,6 +57,6 @@ npm run package:desktop -- --skip-client-build
 npm run export:maps -- --map-version 1.1.5
 ~~~
 
-地图默认导出到 artifact/content-packages。使用显式地图版本，避免把旧版兼容导出当作本次交付。兰州 SVG 与 WebP 只随地图包交付。桌面运行库单独统计，应用体积按仓库的预算脚本检查。完整构建、汇总和校验命令见开发说明。
+地图默认导出到 artifact/content-packages（默认 `npm run export:maps` 导出 `北宋兰州城-1.1.5.rpgmap` 并校对 1.1.5 内容指纹）。兰州 SVG 与 WebP 只随地图包交付。桌面运行库单独统计，应用体积按仓库的预算脚本检查。完整构建、汇总和校验命令见开发说明。
 
 性能默认使用本机 Chrome 的单主持人会话测量；多人功能、权限与持久化另做回归。历史多人延迟、浏览器长任务及未测环境见 CHANGELOG。安装器、截图、性能记录和测试房数据不提交到源码仓库。

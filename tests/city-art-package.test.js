@@ -9,34 +9,8 @@ import { resolveLanzhouExportPreset } from '../scripts/map-export-presets.mjs';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { buildMapArchive, inspectMapArchive, mapFileHash, rewriteMapArchiveResources, writeMapArchiveFiles } from '../src/packages/map-archive.js';
 
-test('the previous 1.1.2 city remains exportable with its original static art and fingerprint', async () => {
-  const out = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-city-export-'));
-  try {
-    const root = path.join(import.meta.dirname, '..');
-    const candidate = resolveLanzhouExportPreset('1.1.2');
-    assert.equal(candidate.version, '1.1.2');
-    assert.throws(() => resolveLanzhouExportPreset('1.2.0'), { code: 'map_export_version_unknown' });
-    execFileSync(process.execPath, ['scripts/export-map-packages.mjs','--map-version',candidate.version,'--out',out], { cwd: root });
-    const archive = inspectMapArchive(await readFile(path.join(out,'北宋兰州城-1.1.2.rpgmap')));
-    assert.equal(archive.fingerprint, '9679e39503f2ae13ba27e726ef10b1d45db860eb545929829cb2586841f87610');
-    const ref = { id: archive.manifest.id, version: archive.manifest.version };
-    const map = rewriteMapArchiveResources(archive, ref);
-    assert.equal(map.features.length, 103);
-    assert.match(map.svg, /data-building-art-for/);
-    assert.match(map.svg, /data-tree-art-for/);
-    const assets = [...archive.files.keys()].filter(name => name.startsWith('assets/'));
-    assert.equal(assets.length, 32);
-    const urls = JSON.stringify(map.artAssets);
-    for (const name of assets) {
-      assert.match(name, /^assets\/[\w-]+\.webp$/);
-      assert.ok(urls.includes('/api/packages/maps/' + ref.id + '/' + ref.version + '/files/' + name));
-    }
-    assert.deepEqual([...archive.files.keys()].filter(name => !assets.includes(name)).sort(),
-      ['README.md', 'manifest.json', 'map.json', 'map.svg']);
-  } finally { await rm(out, { recursive:true, force:true }); }
-});
-
 test('the official 2D city carries all SVG and WebP assets without bundled models or executable files', async t => {
+  assert.throws(() => resolveLanzhouExportPreset('1.2.0'), { code: 'map_export_version_unknown' });
   const out = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-full-city-'));
   t.after(() => rm(out, { recursive: true, force: true }));
   const release = releaseMapFor('3.1.0');

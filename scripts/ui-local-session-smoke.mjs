@@ -4,10 +4,33 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { readUiReviewOptions } from './ui-review-options.mjs';
+function parseSessionOptions(args) {
+  let artReview = false, city = null, run = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--art-review') artReview = true;
+    else if (arg === '--city') {
+      const phase = args[++i];
+      if (!['play', 'check', 'workbench'].includes(phase)) throw new Error(`Unsupported --city phase: ${phase}`);
+      city = phase;
+    } else if (arg === '--run') {
+      const value = args[++i];
+      if (!/^[a-z0-9-]+$/.test(value || '')) throw new Error(`Invalid --run name: ${value}`);
+      run = value;
+    } else if (arg === '--art-version') {
+      const value = args[++i];
+      if (value !== '1.1.5') throw new Error(`Unsupported Lanzhou map version: ${value}`);
+    } else {
+      throw new Error(`Unsupported option: ${arg}`);
+    }
+  }
+  if (run && !city) throw new Error('--run requires --city');
+  const sessionName = city ? (run ? `city-${city}-${run}` : `city-${city}`) : artReview ? 'ui-art-session' : 'ui-local-session';
+  return { sessionName, mapVersion: '1.1.5' };
+}
 
 const root = path.resolve(import.meta.dirname, '..');
-const { sessionName, mapVersion } = readUiReviewOptions(process.argv.slice(2));
+const { sessionName, mapVersion } = parseSessionOptions(process.argv.slice(2));
 const output = path.join(root, 'output', sessionName);
 const config = JSON.parse(await readFile(path.join(output, 'session.json'), 'utf8'));
 const health = await (await fetch(`${config.origin}/api/health`)).json();

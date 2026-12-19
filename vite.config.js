@@ -223,7 +223,7 @@ export default defineConfig(({ command }) => ({
                   || /\/src\/status\/(?:definition-editor|quick-hud)\.js$/.test(moduleId)) return false;
                 // Registry validation also runs on the management page. Keeping its pure
                 // helpers outside this lazy group avoids a static edge into the game runtime.
-                return !/\/src\/(?:main|hosted-main|app\/storage-adapter|ruleset\/metadata|world\/(?:manager|setup)|vision\/occlusion-model|map-package\/(?:constants|contract|registry|builtins|ruins-assets))\.js$/.test(moduleId);
+                return !/\/src\/(?:hosted-main|app\/storage-adapter|ruleset\/metadata|world\/(?:manager|setup)|vision\/occlusion-model|map-package\/(?:constants|contract|registry|builtins|ruins-assets))\.js$/.test(moduleId);
               },
               includeDependenciesRecursively: false,
             },

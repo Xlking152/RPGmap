@@ -12,16 +12,18 @@ const hash = text => createHash('sha256').update(text.replaceAll('\r\n', '\n')).
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 async function identity(root) {
-  const [head, tracked, packageText] = await Promise.all([
+  const [head, tracked, deleted, packageText] = await Promise.all([
     execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root }),
     execFileAsync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', ...sourcePaths], { cwd: root }),
+    execFileAsync('git', ['ls-files', '--deleted', '-z', '--', ...sourcePaths], { cwd: root }),
     readFile(path.join(root, 'package.json'), 'utf8'),
   ]);
   const sourceCommit = head.stdout.trim(), version = JSON.parse(packageText).version;
   if (!/^[a-f0-9]{40}$/.test(sourceCommit) || !semver.test(version || '')) {
     throw new Error('Vision source identity is invalid');
   }
-  const files = tracked.stdout.split('\0').filter(sourceFile).sort();
+  const removed = new Set(deleted.stdout.split('\0').filter(Boolean));
+  const files = tracked.stdout.split('\0').filter(file => sourceFile(file) && !removed.has(file)).sort();
   if (!files.includes('src/spatial/kernel.js') || !files.includes('maps/lanzhou/runtime.json')
     || new Set(files).size !== files.length || files.some(file => !/^(src\/|deployment\/local-server\/|maps\/lanzhou\/runtime\.json$)/.test(file)
       || file.split('/').includes('..'))) throw new Error('Vision source file coverage is invalid');

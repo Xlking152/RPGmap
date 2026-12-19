@@ -5,13 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectMapArchive } from '../src/packages/map-archive.js';
 import { verifyDesktopStage } from './verify-desktop-package.mjs';
-import { legacyFingerprint, releaseMapFor } from './release-map.mjs';
+import { releaseMapFor } from './release-map.mjs';
+import { resolveLanzhouExportPreset } from './map-export-presets.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw new Error(`正式交付校验失败：${message}`); };
 const commitPattern = /^[a-f0-9]{40}$/;
-export const LANZHOU_FINGERPRINT = legacyFingerprint;
+export const LANZHOU_FINGERPRINT = resolveLanzhouExportPreset('1.1.5').fingerprint;
 
 export function releaseFiles(version) {
   if (!/^3\.\d+\.\d+(?:-rc\.\d+)?$/.test(version)) fail('应用版本必须是明确的 v3 版本。');

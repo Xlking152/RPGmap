@@ -21,9 +21,11 @@ test('immutable vision baseline has complete repository paths from a nested work
   assert.deepEqual(await visionSourceAtCommit(path.join(root, 'src'), baselineCommit), baselineSource);
   assert.ok(baselineSource.sourceFileHashes['src/spatial/kernel.js']);
 });
+const removed = new Set((await execFileAsync('git', ['ls-files', '--deleted', '-z', '--', 'src', 'deployment/local-server',
+  'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(Boolean));
 const files = (await execFileAsync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src', 'deployment/local-server',
-  'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(file => /\.(js|mjs)$/.test(file)
-    || file === 'maps/lanzhou/runtime.json').sort();
+  'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(file => !removed.has(file) && (/\.(js|mjs)$/.test(file)
+    || file === 'maps/lanzhou/runtime.json')).sort();
 const sourceFileHashes = Object.fromEntries(await Promise.all(files.map(async file => [file,
   hash((await readFile(path.join(root, file), 'utf8')).replaceAll('\r\n', '\n'))])));
 

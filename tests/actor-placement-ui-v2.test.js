@@ -34,13 +34,15 @@ test('placement adapter writes through canonical Token create/reposition and nev
 
 test('live Entity UI calls canonical placement directly and startup no longer registers a placement bridge', async () => {
   const ui = withoutComments(await readFile(fileURLToPath(new URL('../src/entities/ui-live.js', import.meta.url)), 'utf8'));
-  const main = withoutComments(await readFile(fileURLToPath(new URL('../src/main.js', import.meta.url)), 'utf8'));
+  const hostedMain = withoutComments(await readFile(fileURLToPath(new URL('../src/hosted-main.js', import.meta.url)), 'utf8'));
+  const hostedRuntime = withoutComments(await readFile(fileURLToPath(new URL('../src/runtime/hosted-map-runtime.js', import.meta.url)), 'utf8'));
   const index = withoutComments(await readFile(fileURLToPath(new URL('../src/token/index.js', import.meta.url)), 'utf8'));
 
   assert.match(ui, /createEntityTokenController/);
   assert.match(ui, /tokenController\.beginPlacement\(/);
   assert.match(ui, /tokenController\.handleMapClick/);
   assert.doesNotMatch(ui, /api\.placeCharacter|api\.repositionCharacter|store\.bindToken/);
-  assert.doesNotMatch(main, /createActorTokenPlacementUiSystem/);
+  assert.doesNotMatch(hostedMain, /createActorTokenPlacementUiSystem/);
+  assert.doesNotMatch(hostedRuntime, /createActorTokenPlacementUiSystem/);
   assert.doesNotMatch(index, /createActorTokenPlacementUiSystem|actor-placement-ui/);
 });

@@ -6,7 +6,8 @@ const elevationSource = await readFile(new URL('../src/elevation/token-system.js
 const elevationModelSource = await readFile(new URL('../src/elevation/model.js', import.meta.url), 'utf8');
 const elevationIndexSource = await readFile(new URL('../src/elevation/index.js', import.meta.url), 'utf8');
 const appShellSource = await readFile(new URL('../src/ui/app-shell-v2.js', import.meta.url), 'utf8');
-const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const hostedMainSource = await readFile(new URL('../src/hosted-main.js', import.meta.url), 'utf8');
+const hostedRuntimeSource = await readFile(new URL('../src/runtime/hosted-map-runtime.js', import.meta.url), 'utf8');
 const mapRuntimeSource = await readFile(new URL('../src/runtime/map-runtime-base.js', import.meta.url), 'utf8');
 
 test('Elevation V2 writes only through canonical Token Runtime', () => {
@@ -28,7 +29,8 @@ test('runtime registers Token elevation and modern shell opens it by token id', 
   assert.match(elevationIndexSource, /createTokenElevationSystem/);
   assert.doesNotMatch(elevationIndexSource, /placement-context|createElevationSystem as|moverContextForCharacter/);
   assert.match(appShellSource, /openTokenElevationEditor\?\.\(token\.id, event\)/);
-  assert.match(mainSource, /runtime\/map-runtime\.js/);
+  assert.match(hostedMainSource, /runtime\/hosted-map-runtime\.js/);
+  assert.match(hostedRuntimeSource, /map-runtime-base\.js/);
   assert.match(mapRuntimeSource, /createTokenElevationSystem\(\)/);
-  assert.doesNotMatch(`${mainSource}\n${mapRuntimeSource}`, /createElevationSystem\(\)|moverContextForCharacter|character-retirement/);
+  assert.doesNotMatch(`${hostedMainSource}\n${hostedRuntimeSource}\n${mapRuntimeSource}`, /createElevationSystem\(\)|moverContextForCharacter|character-retirement/);
 });

@@ -12,41 +12,29 @@ import { createCityAmbience } from '../maps/lanzhou/city-life.js';
 const run = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '..');
 
-test('city art adds only presentation, viewpoints and street life to the original market package', async t => {
+test('1.1.5 city art carries presentation, viewpoints, street life and feature-scoped assets', async t => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-city-art-'));
   t.after(() => rm(out, { recursive: true, force: true }));
-  async function load(version) {
-    await run(process.execPath, ['scripts/export-map-packages.mjs', '--out', out, '--map-version', version],
-      { cwd: root, windowsHide: true });
-    return inspectMapArchive(await readFile(path.join(out, `北宋兰州城-${version}.rpgmap`)));
-  }
-
-  const original = await load('1.1.3');
-  assert.equal(original.fingerprint, '9579f920f2cca894a8bad8429a963a2cfafb63fcf2c3d2803e552d0fbcfe5bb5');
-  assert.equal(original.data.viewpoints, undefined);
-  assert.doesNotMatch(original.svg, /assets\/city\//);
-
-  const city = await load('1.1.4');
-  assert.deepEqual(city.data, {
-    ...original.data, version: '1.1.4', ambience: createCityAmbience(), viewpoints: cityViewpoints,
-  });
+  await run(process.execPath, ['scripts/export-map-packages.mjs', '--out', out, '--map-version', '1.1.5'],
+    { cwd: root, windowsHide: true });
+  const city = inspectMapArchive(await readFile(path.join(out, '北宋兰州城-1.1.5.rpgmap')));
+  assert.equal(city.fingerprint, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
+  assert.equal(city.data.version, '1.1.5');
+  assert.deepEqual(city.data.ambience, createCityAmbience());
+  assert.deepEqual(city.data.viewpoints, cityViewpoints);
   assert.deepEqual(city.data.initialView, [3080, 1545, 3660, 1875]);
   assert.equal(city.data.features.length, 103);
-  for (const [file, bytes] of original.files) {
-    if (file.startsWith('assets/')) assert.ok(bytes.equals(city.files.get(file)), file);
-  }
   const assets = [...city.files.keys()].filter(file => file.startsWith('assets/city/'));
   assert.equal(assets.length, 72);
   const map = rewriteMapArchiveResources(city, city.manifest);
   for (const file of assets) {
     assert.match(file, /^assets\/city\/(ground|official|military|supply|home|gate|green|farm|river)-\d{2}\.webp$/);
     assert.equal(city.files.get(file).subarray(8, 12).toString(), 'WEBP');
-    assert.ok(map.svg.includes(`/api/packages/maps/${map.id}/1.1.4/files/${file}`), file);
+    assert.ok(map.svg.includes(`/api/packages/maps/${map.id}/1.1.5/files/${file}`), file);
   }
   assert.doesNotMatch(map.svg, /NaN|undefined|__RPGMAP_ASSET_|\.glb\b/);
   assert.match(city.svg, /<radialGradient id="city-contact">/);
   assert.equal(city.svg.match(/class="city-contact"[^>]*\/><g [^>]*>\s*<image[^>]* data-awning=/g)?.length, 18);
-  assert.doesNotMatch(original.svg, /city-contact/);
   for (const district of ['districts', 'worn-paths', 'crossings', 'official-court', 'hills', 'riverbank']) {
     assert.ok(map.svg.includes(`data-city-art="${district}"`), district);
   }

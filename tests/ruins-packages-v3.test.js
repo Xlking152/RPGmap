@@ -17,7 +17,7 @@ test('v3 destruction evidence reads installed archive geometry and static SVG in
   await mkdir(path.join(packageRoot, 'server'), { recursive: true }); await mkdir(path.join(packageRoot, 'app'));
   await writeFile(path.join(packageRoot, 'server', 'server.mjs'), '// package server');
   await writeFile(path.join(packageRoot, 'server', 'VERSION.json'), JSON.stringify({ version: '3.0.0-rc.1' }));
-  const data = { ...createMinimalReferencePackage(), id: 'northern-song-lanzhou-1104', version: '1.1.0' };
+  const data = { ...createMinimalReferencePackage(), id: 'northern-song-lanzhou-1104', version: '1.1.5' };
   const bytes = buildMapArchive({ data });
   const store = await new MapPackageStore({ root: path.join(mapDir, 'packages/maps') }).initialize();
   const installed = await store.install(bytes), reference = { id: data.id, version: data.version };

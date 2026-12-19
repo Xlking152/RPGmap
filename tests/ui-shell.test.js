@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const runtimeSource = readFileSync(new URL('../src/engine/runtime.js', import.meta.url), 'utf8');
-const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+const hostedMainSource = readFileSync(new URL('../src/hosted-main.js', import.meta.url), 'utf8');
+const hostedRuntimeSource = readFileSync(new URL('../src/runtime/hosted-map-runtime.js', import.meta.url), 'utf8');
 const mapRuntimeSource = readFileSync(new URL('../src/runtime/map-runtime-base.js', import.meta.url), 'utf8');
 const builtinsSource = readFileSync(new URL('../src/map-package/builtins.js', import.meta.url), 'utf8');
 const installedPackagesSource = readFileSync(new URL('../src/adapters/installed-packages.js', import.meta.url), 'utf8');
@@ -25,14 +26,16 @@ const packageVerifierSource = readFileSync(new URL('../scripts/verify-desktop-pa
 const browserSmokeSource = readFileSync(new URL('../scripts/browser-smoke.mjs', import.meta.url), 'utf8');
 
 test('application entry boots the Character-free World/Scene Token runtime', () => {
-  assert.match(mainSource, /await import\('\.\/runtime\/map-runtime\.js'\)/);
+  assert.match(hostedMainSource, /await import\('\.\/runtime\/hosted-map-runtime\.js'\)/);
+  assert.match(hostedRuntimeSource, /startMapRuntimeBase/);
+  assert.match(hostedRuntimeSource, /createWorldSystem:\s*createHostedWorldSystem/);
   assert.match(mapRuntimeSource, /createRpgMapRuntime/);
   assert.match(mapRuntimeSource, /createWorldSystem\(\{ worldId, worldName \}\)/);
   assert.match(mapRuntimeSource, /createSceneManagerSystem\(/);
   assert.match(mapRuntimeSource, /createTokenRuntimeSystem\(\)/);
   assert.match(mapRuntimeSource, /createTokenRendererSystem\(\)/);
   assert.match(mapRuntimeSource, /createSceneAreaSystem\(\)/);
-  assert.doesNotMatch(`${mainSource}\n${mapRuntimeSource}`, /engine\/app\.js|character-retirement|createCanonicalPanelOwnershipSystem|createCharacterRetirementSystem/);
+  assert.doesNotMatch(`${hostedMainSource}\n${hostedRuntimeSource}\n${mapRuntimeSource}`, /engine\/app\.js|character-retirement|createCanonicalPanelOwnershipSystem|createCharacterRetirementSystem/);
   assert.doesNotMatch(runtimeSource, /characterPane|selectCharacter|placeCharacter|repositionCharacter|deleteCharacter|character:create|character:move|character:delete/);
 });
 
@@ -52,19 +55,19 @@ test('application chrome uses one shared neutral and river palette', () => {
 });
 
 test('production registry loads the installed map catalogue and keeps the runtime lazy without suppressing chunk warnings', () => {
-  assert.match(mainSource, /await registerInstalledMapPackages\(mapPackageRegistry\)/);
-  assert.doesNotMatch(mainSource, /registerBuiltInMapPackages|map-package\/builtins|reference\/maps|maps\/lanzhou/);
+  assert.match(hostedMainSource, /await registerInstalledMapPackages\(mapPackageRegistry\)/);
+  assert.doesNotMatch(hostedMainSource, /registerBuiltInMapPackages|map-package\/builtins|reference\/maps|maps\/lanzhou/);
   assert.match(installedPackagesSource, /\/api\/packages\/maps/);
   assert.match(installedPackagesSource, /registry\.registerLoader/);
   assert.match(installedPackagesSource, /map\.fingerprint !== entry\.fingerprint/);
-  assert.match(mainSource, /import\('\.\/world\/manager\.js'\)/);
-  assert.match(mainSource, /import\('\.\/world\/setup\.js'\)/);
-  assert.match(mainSource, /listBuiltInRulesets/);
-  assert.match(mainSource, /await import\('\.\/runtime\/map-runtime\.js'\)/);
+  assert.match(hostedMainSource, /import\('\.\/app\/desktop-setup\.js'\)/);
+  assert.match(hostedMainSource, /globalThis\.location\.replace\('\/setup'\)/);
+  assert.match(hostedMainSource, /listBuiltInRulesets/);
+  assert.match(hostedMainSource, /await import\('\.\/runtime\/hosted-map-runtime\.js'\)/);
   assert.match(mapRuntimeSource, /mapPackageRegistry\.load/);
   assert.match(mapRuntimeSource, /resolveRulesetReference/);
-  assert.doesNotMatch(mainSource, /leaflet|styles\.css|createRpgMapRuntime/);
-  assert.doesNotMatch(mainSource, /ruleset\/index\.js|rulesets\/infinite-horror/);
+  assert.doesNotMatch(hostedMainSource, /leaflet|styles\.css|createRpgMapRuntime/);
+  assert.doesNotMatch(hostedMainSource, /ruleset\/index\.js|rulesets\/infinite-horror/);
   assert.match(rulesetBuiltinsSource, /await import\('\.\/index\.js'\)/);
   assert.match(builtinsSource, /await import\('\.\/default-map\.js'\)/);
   assert.match(viteSource, /codeSplitting/);

@@ -185,7 +185,8 @@ test('custom definition change editor accepts only the white-listed line format'
 test('status UI is wired into live Actor cards, Token inspector and app startup', () => {
   const entityUi = readFileSync(new URL('../src/entities/ui-live.js', import.meta.url), 'utf8');
   const appShell = readFileSync(new URL('../src/ui/app-shell-v2.js', import.meta.url), 'utf8');
-  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const hostedMain = readFileSync(new URL('../src/hosted-main.js', import.meta.url), 'utf8');
+  const hostedRuntime = readFileSync(new URL('../src/runtime/hosted-map-runtime.js', import.meta.url), 'utf8');
   const mapRuntime = readFileSync(new URL('../src/runtime/map-runtime-base.js', import.meta.url), 'utf8');
   const statusUi = readFileSync(new URL('../src/status/ui.js', import.meta.url), 'utf8');
   const lazyTools = readFileSync(new URL('../src/ui/lazy-runtime-tools.js', import.meta.url), 'utf8');
@@ -207,6 +208,7 @@ test('status UI is wired into live Actor cards, Token inspector and app startup'
   assert.match(tokenLayer, /renderTokenStatusBadges\(snapshot\.statuses, \{ limit: 4 \}\)/);
   assert.match(tokenLayer, /const statusViews = new Map\(\)/);
   assert.doesNotMatch(tokenLayer.match(/function renderStatuses[\s\S]*?function renderSummary/)?.[0] || '', /clearLayers\(\)/);
-  assert.match(main, /runtime\/map-runtime\.js/);
+  assert.match(hostedMain, /runtime\/hosted-map-runtime\.js/);
+  assert.match(hostedRuntime, /map-runtime-base\.js/);
   assert.match(mapRuntime, /createEntitySystem[\s\S]*createStatusSystem\(\)[\s\S]*createStatusUiSystem\(\)[\s\S]*createAppShellUi\(\)/);
 });

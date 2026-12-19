@@ -6,12 +6,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { build } from 'vite';
-import { exportRuntimeState, prepareRuntimeStateValidationInput } from '../src/engine/runtime-state.js';
 import { computeFogExplorationAsync } from '../src/vision/fog.js';
 import { computeFogExplorationDeltaAsync } from '../src/vision/exploration-delta.js';
 import { computeVisibilityRows } from '../src/vision/visibility.js';
 import { normalizeVisionOccluder } from '../src/spatial/kernel.js';
-import { copyMap, copyRuleset, worldCopyInput } from './fixtures/world-copy-inputs.js';
 import { stripUnusedLeafletRasterCss } from '../vite.config.js';
 import { verifyCityClient } from '../scripts/verify-city-client.mjs';
 
@@ -37,26 +35,26 @@ function receive(worker, message = undefined) {
   });
 }
 
-test('hosted and standalone Workers share pure modules, execute without DOM, and retain export/vision behavior', async t => {
+test('hosted Worker uses pure modules, executes without DOM, and retains vision behavior', async t => {
   const output = await mkdtemp(path.join(tmpdir(), 'rpgmap-worker-bundle-'));
   assert.equal(path.dirname(output), path.resolve(tmpdir()));
   assert.ok(path.basename(output).startsWith('rpgmap-worker-bundle-'));
   t.after(() => rm(output, { recursive: true, force: true }));
-  function inspectMovementBundle(expectedLegacy) {
+  function inspectMovementBundle() {
     return {
       name: 'verify-movement-authority-boundary',
       generateBundle(_, bundle) {
         const sources = Object.values(bundle).flatMap(chunk => Object.keys(chunk.modules || {})).map(id => id.replaceAll('\\', '/'));
-        assert.ok(sources.some(id => id.endsWith('/src/movement/token-runtime.js')), 'movement must ship in both runtimes');
-        assert.ok(sources.some(id => id.includes('/node_modules/leaflet/')), 'both clients must include the 2D map');
+        assert.ok(sources.some(id => id.endsWith('/src/movement/token-runtime.js')), 'movement must ship in the hosted runtime');
+        assert.ok(sources.some(id => id.includes('/node_modules/leaflet/')), 'hosted client must include the 2D map');
         assert.deepEqual(sources.filter(id => /\/(?:node_modules\/three|maps\/lanzhou-25d)\/|\/map-25d-switcher\.js$/.test(id)), [],
-          'neither the hosted nor the standalone client may include the retired renderer');
-        assert.equal(sources.some(id => id.endsWith('/src/movement/legacy-writes.js')), expectedLegacy,
-          'standalone retains the legacy snapshot writer; production never loads it');
+          'the hosted client may not include the retired renderer');
+        assert.equal(sources.some(id => id.endsWith('/src/movement/legacy-writes.js')), false,
+          'production never loads the legacy snapshot writer');
       },
     };
   }
-  await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', plugins: [inspectMovementBundle(false)], build: { outDir: output } });
+  await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', plugins: [inspectMovementBundle()], build: { outDir: output } });
   await verifyCityClient(output);
   const manifest = JSON.parse(await readFile(path.join(output, '.vite/manifest.json'), 'utf8'));
   const common = Object.entries(manifest).find(([, entry]) => entry.name === 'worker-runtime-core');
@@ -99,22 +97,6 @@ test('hosted and standalone Workers share pure modules, execute without DOM, and
   }
   assert.ok(!css.includes('.leaflet-popup-content'), 'unused Leaflet popup CSS must not ship');
 
-  const standaloneOutput = path.join(output, 'standalone');
-  await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', plugins: [inspectMovementBundle(true)],
-    build: { outDir: standaloneOutput, rollupOptions: { input: path.join(root, 'standalone.html') } } });
-  const standaloneManifest = JSON.parse(await readFile(path.join(standaloneOutput, '.vite/manifest.json'), 'utf8'));
-  const standaloneCommon = Object.entries(standaloneManifest).find(([, entry]) => entry.name === 'worker-runtime-core');
-  assert.ok(standaloneCommon, 'standalone validation and vision retain a shared pure runtime');
-  for (const key of ['src/app/world-validation-worker.js', 'src/vision/worker.js']) {
-    const records = staticRecords(key, standaloneManifest);
-    assert.ok(records.has(standaloneCommon[0]));
-    for (const [, record] of records) {
-      assert.notEqual(record.name, 'map-runtime-core');
-      assert.notEqual(record.name, 'desktop-setup');
-      assert.equal((record.css || []).length, 0);
-    }
-  }
-
   async function start(key, directory = output, recordsManifest = manifest) {
     const worker = new Worker(bridge, { eval: true, workerData: { url: pathToFileURL(path.join(directory, recordsManifest[key].file)).href,
       recipeSource: new URL('../src/app/world-validation-context.js', import.meta.url).href } });
@@ -126,26 +108,6 @@ test('hosted and standalone Workers share pure modules, execute without DOM, and
     // Use the unmodified realm's source recipe to compare compiled behavior.
     return { worker, recipe: ready.recipe };
   }
-  const { worker: validation, recipe } = await start('src/app/world-validation-worker.js', standaloneOutput, standaloneManifest);
-  const options = { mapPackage: copyMap, ruleset: copyRuleset };
-  for (const schemaVersion of [2, 3, 4]) {
-    const state = worldCopyInput().state;
-    state.preferences.worldV2.schemaVersion = schemaVersion;
-    const request = { protocol: 1, kind: 'runtime-world-export', id: schemaVersion, generation: 2,
-      prepared: prepareRuntimeStateValidationInput(state, options), mapPackage: copyMap, recipe };
-    const response = await receive(validation, request);
-    assert.equal(response.infrastructureError, undefined);
-    assert.equal(response.error, undefined);
-    assert.equal(response.json, JSON.stringify(exportRuntimeState(state, options)));
-    assert.equal(response.id, schemaVersion); assert.equal(response.generation, 2);
-  }
-  const request = { protocol: 1, kind: 'runtime-world-export', id: 10, generation: 3,
-    prepared: prepareRuntimeStateValidationInput(worldCopyInput().state, options), mapPackage: copyMap, recipe: 'foreign' };
-  assert.ok((await receive(validation, request)).infrastructureError);
-  request.recipe = recipe; request.prepared.source.extension.bigint = 1n;
-  const invalid = await receive(validation, request);
-  assert.equal(invalid.error.name, 'TypeError'); assert.match(invalid.error.message, /BigInt/);
-  assert.equal(invalid.infrastructureError, undefined);
 
   const { worker: vision } = await start('src/vision/worker.js');
   const map = { width: 100, height: 80, metersPerUnit: 1 };

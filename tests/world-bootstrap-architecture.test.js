@@ -8,16 +8,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = file => readFileSync(path.join(ROOT, file), 'utf8');
 
 test('application startup selects World before loading its MapPackage Runtime', () => {
-  const main = source('src/main.js');
+  const hostedMain = source('src/hosted-main.js');
+  const hostedRuntime = source('src/runtime/hosted-map-runtime.js');
   const mapRuntime = source('src/runtime/map-runtime-base.js');
-  assert.match(main, /chooseWorldBeforeMap/);
-  assert.match(main, /readWorldBootstrap/);
-  assert.match(main, /worldBootstrap\.mapPackage/);
-  assert.match(main, /await import\('\.\/runtime\/map-runtime\.js'\)/);
+  assert.match(hostedMain, /readRpgMapServerBootstrap/);
+  assert.match(hostedMain, /readServerWorldBootstrap/);
+  assert.match(hostedMain, /globalThis\.location\.replace\('\/setup'\)/);
+  assert.match(hostedMain, /world\.mapPackage/);
+  assert.match(hostedMain, /await import\('\.\/runtime\/hosted-map-runtime\.js'\)/);
+  assert.match(hostedRuntime, /startMapRuntimeBase/);
   assert.match(mapRuntime, /mapPackageRegistry\.load/);
-  assert.ok(main.indexOf('chooseWorldBeforeMap') < main.indexOf("import('./runtime/map-runtime.js')"));
-  assert.doesNotMatch(main, /createDefaultMapPackage\s*\(/);
-  assert.doesNotMatch(main, /rulesetRegistry\.require\(['"]infinite-horror['"]\)/);
+  assert.ok(hostedMain.indexOf('readServerWorldBootstrap') < hostedMain.indexOf("import('./runtime/hosted-map-runtime.js')"));
+  assert.ok(hostedMain.indexOf("replace('/setup')") < hostedMain.indexOf("import('./runtime/hosted-map-runtime.js')"));
+  assert.doesNotMatch(hostedMain, /createDefaultMapPackage\s*\(/);
+  assert.doesNotMatch(hostedMain, /rulesetRegistry\.require\(['"]infinite-horror['"]\)/);
 });
 
 test('cross-Map multiplayer synchronization reloads instead of importing into the wrong Runtime', () => {

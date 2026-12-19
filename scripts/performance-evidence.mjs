@@ -700,9 +700,15 @@ async function vision(baseline, candidate, validation, sourceRoot, needsRuinsEvi
   equal(Object.keys(baseline.sourceFileHashes).sort(), Object.keys(committedBaseline.sourceFileHashes).sort(),
     'Vision baseline source fingerprint is incomplete');
   equal(baseline.sourceFileHashes, committedBaseline.sourceFileHashes, 'Vision baseline source fingerprint mismatch');
-  const tracked = (await execFileAsync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src', 'deployment/local-server',
-    'maps/lanzhou/runtime.json'], { cwd: sourceRoot })).stdout.split('\0').filter(file => /\.(js|mjs)$/.test(file)
-      || file === 'maps/lanzhou/runtime.json').sort();
+  const [listed, deleted] = await Promise.all([
+    execFileAsync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src', 'deployment/local-server',
+      'maps/lanzhou/runtime.json'], { cwd: sourceRoot }),
+    execFileAsync('git', ['ls-files', '--deleted', '-z', '--', 'src', 'deployment/local-server',
+      'maps/lanzhou/runtime.json'], { cwd: sourceRoot }),
+  ]);
+  const removed = new Set(deleted.stdout.split('\0').filter(Boolean));
+  const tracked = listed.stdout.split('\0').filter(file => !removed.has(file) && (/\.(js|mjs)$/.test(file)
+    || file === 'maps/lanzhou/runtime.json')).sort();
   equal(Object.keys(files).sort(), tracked, 'Vision source fingerprint is incomplete');
   for (const [file, hash] of Object.entries(files)) {
     requireCondition(/^(src\/|deployment\/local-server\/|maps\/lanzhou\/runtime\.json$)/.test(file)

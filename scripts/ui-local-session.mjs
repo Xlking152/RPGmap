@@ -7,11 +7,41 @@ import { RulesetPackageStore } from '../deployment/local-server/ruleset-store.mj
 import { ManagedWorldStore } from '../deployment/local-server/managed-worlds.mjs';
 import { assertWorldState } from '../deployment/local-server/world-schema.mjs';
 import { serverRuleset } from '../deployment/local-server/ruleset-authority.mjs';
-import { readUiReviewOptions } from './ui-review-options.mjs';
 import { resolveLanzhouExportPreset } from './map-export-presets.mjs';
 
+function parseSessionOptions(args) {
+  let artReview = false, sessionName = 'ui-local-session', archiveDirectory = 'ui-refresh/content-packages';
+  let city = null, run = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--art-review') artReview = true;
+    else if (arg === '--city') {
+      const phase = args[++i];
+      if (!['play', 'check', 'workbench'].includes(phase)) throw new Error(`Unsupported --city phase: ${phase}`);
+      city = phase;
+    } else if (arg === '--run') {
+      const value = args[++i];
+      if (!/^[a-z0-9-]+$/.test(value || '')) throw new Error(`Invalid --run name: ${value}`);
+      run = value;
+    } else if (arg === '--art-version') {
+      const value = args[++i];
+      if (value !== '1.1.5') throw new Error(`Unsupported Lanzhou map version: ${value}`);
+    } else {
+      throw new Error(`Unsupported option: ${arg}`);
+    }
+  }
+  if (run && !city) throw new Error('--run requires --city');
+  if (city) {
+    sessionName = run ? `city-${city}-${run}` : `city-${city}`;
+    archiveDirectory = 'city-2d-package';
+  } else if (artReview) {
+    sessionName = 'ui-art-session';
+  }
+  return { artReview, mapVersion: '1.1.5', sessionName, archiveDirectory };
+}
+
 const root = path.resolve(import.meta.dirname, '..');
-const { artReview, mapVersion, sessionName, archiveDirectory } = readUiReviewOptions(process.argv.slice(2));
+const { artReview, mapVersion, sessionName, archiveDirectory } = parseSessionOptions(process.argv.slice(2));
 const output = path.join(root, 'output', sessionName);
 const appDirectory = artReview ? path.join(output, 'app') : path.join(root, 'dist');
 const dataRoot = path.join(output, 'data');
@@ -26,7 +56,7 @@ if (!maps.list().some(map => map.id === mapReference.id && map.version === mapRe
     throw new Error('This city room has a different map. Choose a new --run name to keep its data intact');
   }
   const archive = artReview ? path.join(root, 'output', archiveDirectory, `北宋兰州城-${mapVersion}.rpgmap`)
-    : path.join(root, 'output', 'ui-refresh', 'content-packages', '北宋兰州城-1.1.0.rpgmap');
+    : path.join(root, 'output', 'ui-refresh', 'content-packages', '北宋兰州城-1.1.5.rpgmap');
   await maps.install(await readFile(archive));
 }
 if (city && !maps.list().some(map => map.id === mapReference.id && map.version === mapVersion && map.fingerprint === resolveLanzhouExportPreset(mapVersion).fingerprint)) {

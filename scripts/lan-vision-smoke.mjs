@@ -369,7 +369,7 @@ try {
   const state = initial?.state ? structuredClone(initial.state) : {
     version: 2,
     mapId: 'northern-song-lanzhou-1104',
-    mapVersion: '1.1.0',
+    mapVersion: '1.1.5',
     markers: [], attackAreas: [], sceneEvents: [],
     preferences: {
       entitySystem: { schemaVersion: 3, actors: [], tokens: [], statusDefinitions: [] },
@@ -386,7 +386,7 @@ try {
     actors: [], statusDefinitions: [],
     scenes: [{
       id: 'scene-packaged-smoke', name: 'Packaged Smoke Scene',
-      mapPackage: { id: 'northern-song-lanzhou-1104', version: '1.1.0' },
+      mapPackage: { id: 'northern-song-lanzhou-1104', version: '1.1.5' },
       tokens: [], markers: [], attackAreas: [], sceneEvents: [], featureStates: {},
       fog: { schemaVersion: 1, cellSizeMeters: 5, exploredByParty: {} },
       settings: { gridVisible: true },

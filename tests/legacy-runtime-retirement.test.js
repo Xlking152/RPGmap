@@ -4,6 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const ROOT = new URL('../', import.meta.url);
 const retiredFiles = [
+  'standalone.html',
+  'src/main.js',
   'src/engine/app.js',
   'src/legacy/character-retirement.js',
   'src/ui/app-shell.js',
@@ -22,7 +24,8 @@ const retiredFiles = [
   'src/tools/fvtt-waypoint-movement.js',
 ];
 const liveRuntimeFiles = [
-  'src/main.js',
+  'src/hosted-main.js',
+  'src/runtime/hosted-map-runtime.js',
   'src/engine/runtime.js',
   'src/ui/app-shell-v2.js',
   'src/world/model.js',

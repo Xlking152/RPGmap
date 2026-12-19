@@ -14,9 +14,11 @@ const execFileAsync = promisify(execFile);
 
 test('vision source proof includes complete tracked and untracked source coverage and UTF8-LF hashes without requiring a clean checkout', async () => {
   const proof = await captureVisionSourceProof(root);
+  const removed = new Set((await execFileAsync('git', ['ls-files', '--deleted', '-z', '--', 'src', 'deployment/local-server',
+    'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(Boolean));
   const files = (await execFileAsync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src', 'deployment/local-server',
-    'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(file => /\.(js|mjs)$/.test(file)
-      || file === 'maps/lanzhou/runtime.json').sort();
+    'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(file => !removed.has(file) && (/\.(js|mjs)$/.test(file)
+      || file === 'maps/lanzhou/runtime.json')).sort();
   assert.deepEqual(Object.keys(proof).sort(), ['sourceCommit', 'sourceFileHashes', 'sourceHashEncoding', 'version']);
   assert.deepEqual(Object.keys(proof.sourceFileHashes), files);
   assert.equal(proof.sourceHashEncoding, 'utf8-lf');

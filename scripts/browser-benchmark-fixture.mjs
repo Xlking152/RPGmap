@@ -23,7 +23,7 @@ export function createRawBrowserBenchmarkFixture(definitions, tokenCount = 500) 
   }));
   const scene = {
     id: 'scene-northern-song-lanzhou-1104', name: 'Browser Performance Scene',
-    mapPackage: { id: 'northern-song-lanzhou-1104', version: '1.1.0' },
+    mapPackage: { id: 'northern-song-lanzhou-1104', version: '1.1.5' },
     tokens, markers: [], attackAreas: [], sceneEvents: [], featureStates: {},
     fog: { schemaVersion: 1, cellSizeMeters: 5, exploredByParty: {} },
     settings: { gridVisible: true, lineOfSightEnabled: false },
@@ -46,9 +46,9 @@ export function createRawBrowserBenchmarkFixture(definitions, tokenCount = 500) 
 }
 
 export function createBrowserBenchmarkFixture({ mapPackage, ruleset, definitions, tokenCount = 500 } = {}) {
-  if (mapPackage?.id !== 'northern-song-lanzhou-1104' || mapPackage?.version !== '1.1.0'
+  if (mapPackage?.id !== 'northern-song-lanzhou-1104' || mapPackage?.version !== '1.1.5'
     || ruleset?.id !== 'infinite-horror' || ruleset?.version !== '1.1.0') {
-    throw new Error('Browser benchmark fixture requires the actual Lanzhou 1.1.0 map and Infinite Horror 1.1.0 Ruleset');
+    throw new Error('Browser benchmark fixture requires the actual Lanzhou 1.1.5 map and Infinite Horror 1.1.0 Ruleset');
   }
   if (!Number.isInteger(tokenCount) || tokenCount < 1 || tokenCount > 500) throw new Error('Invalid browser benchmark Token count');
   const state = createRawBrowserBenchmarkFixture(definitions, tokenCount), rawWorld = state.preferences.worldV2;

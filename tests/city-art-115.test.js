@@ -13,43 +13,34 @@ import { MapPackageStore } from '../deployment/local-server/package-store.mjs';
 const run = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '..');
 
-test('quarter art adds transparent props without changing previous city art, gameplay, routes or viewpoints', async t => {
+test('1.1.5 quarter art bundles cover preview and 32 transparent props scoped to owning features', async t => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-quarters-'));
   t.after(() => rm(out, { recursive: true, force: true }));
-  async function load(version) {
-    await run(process.execPath, ['scripts/export-map-packages.mjs', '--out', out, '--map-version', version],
-      { cwd: root, windowsHide: true });
-    return inspectMapArchive(await readFile(path.join(out, `北宋兰州城-${version}.rpgmap`)));
-  }
-  const old = await load('1.1.4');
-  assert.equal(old.fingerprint, '91a7eb42da7d0e2a6b050f4fd30d6da2a17563ba42ee13bd0dd4f349b70e69e6');
-  assert.equal(old.files.has('preview.webp'), false);
-  assert.doesNotMatch(old.svg, /assets\/quarters\//);
-  const city = await load('1.1.5');
+  await run(process.execPath, ['scripts/export-map-packages.mjs', '--out', out, '--map-version', '1.1.5'],
+    { cwd: root, windowsHide: true });
+  const bytes = await readFile(path.join(out, '北宋兰州城-1.1.5.rpgmap'));
+  const city = inspectMapArchive(bytes);
   assert.equal(city.fingerprint, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
-  assert.deepEqual(city.data, { ...old.data, version: '1.1.5' });
-  for (const [file, bytes] of old.files) {
-    if (file.startsWith('assets/')) assert.ok(bytes.equals(city.files.get(file)), file);
-  }
+  assert.equal(city.data.version, '1.1.5');
   const map = rewriteMapArchiveResources(city, city.manifest);
   const cover = await readFile(path.join(root, 'maps/lanzhou/art/cover-115.webp'));
   assert.equal(cover.subarray(8,12).toString(), 'WEBP');
   assert.ok(cover.equals(city.files.get('preview.webp')));
   const store = new MapPackageStore({ root: path.join(out, 'installed') });
-  const installed = await store.install(await readFile(path.join(out, '北宋兰州城-1.1.5.rpgmap')));
+  const installed = await store.install(bytes);
   assert.equal(installed.previewUrl, `/api/packages/maps/${map.id}/1.1.5/files/preview.webp`);
   assert.equal(store.list()[0].previewUrl, installed.previewUrl);
   assert.ok(cover.equals(await readFile(store.file(installed, 'preview.webp'))));
-  const additions = [...city.files.keys()].filter(file => file.startsWith('assets/') && !old.files.has(file));
-  assert.equal(additions.length, 32);
+  const quarters = [...city.files.keys()].filter(file => file.startsWith('assets/quarters/'));
+  assert.equal(quarters.length, 32);
   assert.doesNotMatch(map.svg, /NaN|undefined|__RPGMAP_ASSET_|\.glb\b/);
   for (const group of ['watch','market','court','camp','trades','home','quay','wild']) {
-    const files = additions.filter(name => name.startsWith('assets/quarters/' + group + '-'));
+    const files = quarters.filter(name => name.startsWith('assets/quarters/' + group + '-'));
     assert.equal(files.length, 4);
     for (const file of files) {
-      const bytes = city.files.get(file);
-      assert.equal(bytes.subarray(8, 16).toString(), 'WEBPVP8X');
-      assert.ok(bytes[20] & 0x10, 'Alpha channel: ' + file);
+      const data = city.files.get(file);
+      assert.equal(data.subarray(8, 16).toString(), 'WEBPVP8X');
+      assert.ok(data[20] & 0x10, 'Alpha channel: ' + file);
       assert.ok(map.svg.includes(`/api/packages/maps/${map.id}/1.1.5/files/${file}`), file);
     }
   }

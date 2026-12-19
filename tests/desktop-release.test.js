@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assembleDesktopRelease, assertChecksumManifest, assertReleaseIdentity, releaseFiles, verifyDesktopRelease,
   LANZHOU_FINGERPRINT } from '../scripts/desktop-release.mjs';
-import { inspectMapArchive, writeMapArchiveFiles } from '../src/packages/map-archive.js';
+import { buildMapArchive, inspectMapArchive, writeMapArchiveFiles } from '../src/packages/map-archive.js';
 import { releaseMapFor } from '../scripts/release-map.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,10 +20,10 @@ after(async () => {
   await rm(temporary, { recursive: true, force: true });
 });
 execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', path.join(temporary, 'export')], { cwd: root, windowsHide: true, stdio: 'pipe' });
-const mapBytes = await readFile(path.join(temporary, 'export', '北宋兰州城-1.1.0.rpgmap'));
+const mapBytes = await readFile(path.join(temporary, 'export', '北宋兰州城-1.1.5.rpgmap'));
 let sequence = 0;
 
-async function fixture(version = '3.0.0', mapContent = mapBytes) {
+async function fixture(version = '3.2.0', mapContent = mapBytes) {
   const directory = path.join(temporary, String(++sequence));
   const stage = path.join(directory, 'stage');
   const commit = sourceCommit;
@@ -74,12 +74,13 @@ async function fixture(version = '3.0.0', mapContent = mapBytes) {
 const verify = f => verifyDesktopRelease({ ...f, directory: f.output, receipt: f.frozenReceipt });
 
 test('the desktop release-map CLI and verifier agree on pinned packages and reject unknown versions', () => {
-  for (const appVersion of ['3.0.0', '3.1.0', '3.1.0-rc.2', '3.2.0', '3.2.0-rc.1']) {
+  for (const appVersion of ['3.1.0', '3.1.0-rc.2', '3.2.0', '3.2.0-rc.1']) {
     const output = execFileSync(process.execPath, ['scripts/release-map.mjs', appVersion], { cwd: root, windowsHide: true, encoding: 'utf8' });
     assert.deepEqual(JSON.parse(output), releaseMapFor(appVersion));
   }
-  assert.throws(() => releaseMapFor('3.1.1'), /未登记/);
-  assert.throws(() => releaseMapFor('3.2.1'), /未登记/);
+  for (const unknown of ['3.0.0', '3.1.1', '3.2.1']) {
+    assert.throws(() => releaseMapFor(unknown), /未登记/);
+  }
 });
 
 test('3.2.0 freezes four official files with Lanzhou 1.1.5 and verifies packaged MCP stage payload', async () => {
@@ -93,34 +94,37 @@ test('3.2.0 freezes four official files with Lanzhou 1.1.5 and verifies packaged
   assert.deepEqual(await verify(f), receipt);
 });
 
-test('the city candidate freezes its own map and refuses a legacy map under the new release identity', async () => {
+test('the city candidate freezes its own map and refuses a wrong map version under the release identity', async () => {
   const map = releaseMapFor('3.1.0');
-  const dest = path.join(temporary, 'city-export');
-  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', map.version], { cwd: root, windowsHide: true, stdio: 'pipe' });
-  const f = await fixture('3.1.0', await readFile(path.join(dest, map.localized)));
+  const f = await fixture('3.1.0', mapBytes);
   const receipt = await assembleDesktopRelease(f);
   assert.equal(receipt.map.version, '1.1.5');
   assert.equal(map.localized, '北宋兰州城-1.1.5.rpgmap');
   assert.equal(receipt.map.fingerprint, map.fingerprint);
   assert.deepEqual(await verify(f), receipt);
   assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.5.rpgmap', 'README.md', 'RPGmap-Setup-3.1.0.exe', 'SHA256SUMS.txt']);
-  const stale = await fixture('3.1.0');
-  await assert.rejects(assembleDesktopRelease(stale), /地图身份|Map identity|version|版本/);
-  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', '1.1.2'], { cwd: root, windowsHide: true, stdio: 'pipe' });
-  const previous = await fixture('3.1.0', await readFile(path.join(dest, '北宋兰州城-1.1.2.rpgmap')));
-  await assert.rejects(assembleDesktopRelease(previous), /地图身份/);
+  const inspected = inspectMapArchive(mapBytes);
+  const wrongArchive = buildMapArchive({
+    data: { ...structuredClone(inspected.data), version: '1.1.2' },
+    svg: inspected.svg,
+    assets: new Map([...inspected.files].filter(([name]) => !['manifest.json', 'map.json', 'map.svg'].includes(name))),
+    metadata: { sourceCommit },
+  });
+  const wrongVersion = await fixture('3.1.0', wrongArchive);
+  await assert.rejects(assembleDesktopRelease(wrongVersion), /地图身份/);
 });
 
 test('the official assembler freezes exactly four independent files and validates their stage and map content', async () => {
   const f = await fixture();
   const result = await assembleDesktopRelease(f);
-  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.0.rpgmap', 'README.md', 'RPGmap-Setup-3.0.0.exe', 'SHA256SUMS.txt']);
+  assert.deepEqual((await readdir(f.output)).sort(), ['Lanzhou-1.1.5.rpgmap', 'README.md', 'RPGmap-Setup-3.2.0.exe', 'SHA256SUMS.txt']);
   assert.equal(result.map.fingerprint, LANZHOU_FINGERPRINT);
+  assert.equal(LANZHOU_FINGERPRINT, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
   assert.equal(result.sourceCommit, sourceCommit);
   assert.deepEqual(await verify(f), result);
   const checksums = await readFile(path.join(f.output, 'SHA256SUMS.txt'), 'utf8');
   assert.equal(checksums.trim().split('\n').length, 3);
-  for (const filename of ['Lanzhou-1.1.0.rpgmap', 'README.md', 'RPGmap-Setup-3.0.0.exe']) {
+  for (const filename of ['Lanzhou-1.1.5.rpgmap', 'README.md', 'RPGmap-Setup-3.2.0.exe']) {
     assert.ok(checksums.includes(`${hash(await readFile(path.join(f.output, filename)))} *${filename}\n`));
   }
 });
@@ -140,7 +144,7 @@ test('release verification rejects byte replacement, additional assets and forge
 
 test('a clean source identity and verified installation are mandatory, with no cross-version receipt reuse', async () => {
   const f = await fixture();
-  for (const change of [b => b.sourceDirty = true, b => b.sourceCommit = 'a'.repeat(40), b => b.version = '3.0.1',
+  for (const change of [b => b.sourceDirty = true, b => b.sourceCommit = 'a'.repeat(40), b => b.version = '3.2.1',
     b => b.stage.sourceDirty = true, b => b.checks.desktopInstallation = 'failed', b => b.installer.file = '../installer.exe']) {
     const modified = structuredClone(f.build); change(modified);
     assert.throws(() => assertReleaseIdentity(modified, f), /不匹配|无效|缺少/);
