@@ -173,3 +173,40 @@ test('minimal ruleset controls runtime operations, presentation, and derived sta
     setActiveRuleset(originalId);
   }
 });
+
+test('Ruleset and map layers must never reverse-import src/ui/dice3d/ or 3D libraries', async () => {
+  const guardedDirs = [
+    path.join(repositoryRoot, 'src', 'ruleset'),
+    path.join(repositoryRoot, 'src', 'rulesets'),
+    path.join(repositoryRoot, 'src', 'maps'),
+    path.join(repositoryRoot, 'src', 'map-package'),
+    path.join(repositoryRoot, 'src', 'world'),
+    path.join(repositoryRoot, 'src', 'spatial'),
+    path.join(repositoryRoot, 'src', 'vision'),
+    path.join(repositoryRoot, 'src', 'render'),
+    path.join(repositoryRoot, 'src', 'dice'),
+  ];
+  const files = (await Promise.all(guardedDirs.map(dir => sourceFiles(dir)))).flat();
+  const forbidden = [
+    /from\s+['"][^'"]*ui\/dice3d(?:\/[^'"]*)?['"]/,
+    /import\s*\(\s*['"][^'"]*ui\/dice3d(?:\/[^'"]*)?['"]\s*\)/,
+    /from\s+['"](?:three|cannon-es)(?:\/[^'"]*)?['"]/,
+  ];
+  for (const file of files) {
+    const source = await readFile(file, 'utf8');
+    for (const pattern of forbidden) {
+      assert.doesNotMatch(source, pattern, `${path.relative(repositoryRoot, file)} must not import 3D dice UI or libraries`);
+    }
+  }
+});
+
+test('3D dice presentation modules stay ruleset-agnostic and use named Three.js imports only', async () => {
+  const dice3dFiles = await sourceFiles(path.join(repositoryRoot, 'src', 'ui', 'dice3d'));
+  assert.ok(dice3dFiles.length >= 4);
+  for (const file of dice3dFiles) {
+    const source = await readFile(file, 'utf8');
+    assert.doesNotMatch(source, /import\s+\*\s+as\s+THREE\b/, `${path.relative(repositoryRoot, file)} must use named Three.js imports`);
+    assert.doesNotMatch(source, /\bpf1e\b/i, `${path.relative(repositoryRoot, file)} must not hardcode ruleset IDs`);
+    assert.doesNotMatch(source, /\binfinite-horror\b/i, `${path.relative(repositoryRoot, file)} must not hardcode ruleset IDs`);
+  }
+});

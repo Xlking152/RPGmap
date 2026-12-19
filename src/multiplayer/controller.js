@@ -235,6 +235,17 @@ export function createMultiplayerController() {
         }).join('');
       }
 
+      function currentMcpUrl() {
+        const origin = String(documentNode.defaultView?.location?.origin || '').trim();
+        if (/^https?:\/\//i.test(origin)) return `${origin.replace(/\/+$/, '')}/mcp`;
+        return 'http://127.0.0.1:30000/mcp';
+      }
+
+      function renderMcpEndpointCard() {
+        const mcpUrl = currentMcpUrl();
+        return `<div class="multiplayer-status-card" data-mp-mcp-card><div><b>MCP 地址</b>：<code data-mp-mcp-url>${escapeHtml(mcpUrl)}</code></div><button type="button" class="multiplayer-mini-button" data-mp-copy-mcp>复制 MCP 地址</button></div>`;
+      }
+
       function renderLogin(message = '') {
         const role = saved('role', 'player');
         const name = saved('name', role === 'gm' ? '主持人' : '');
@@ -247,6 +258,7 @@ export function createMultiplayerController() {
             ${api.mapPackage?.previewUrl?.startsWith('/api/packages/maps/') ? `<img alt="" src="${escapeHtml(api.mapPackage.previewUrl)}">` : ''}
             <p>${escapeHtml(api.mapPackage?.title || api.mapPackage?.name || 'RPGmap')}</p></header>
           ${message || joinError ? `<div role="status" data-mp-join-status class="multiplayer-status-card ${joinError ? 'warn' : ''}">${escapeHtml(joinError || message)}</div>` : ''}
+          ${renderMcpEndpointCard()}
           ${hasSavedIdentity ? `<div class="multiplayer-status-card">此浏览器已记住你的玩家身份。<button type="button" class="multiplayer-mini-button" data-mp-clear-identity>更换身份</button></div>` : ''}
           <div class="multiplayer-fields">
             <label class="multiplayer-field">显示名称<input name="name" maxlength="40" value="${escapeHtml(name)}" autocomplete="nickname" required></label>
@@ -320,6 +332,7 @@ export function createMultiplayerController() {
 
         overlay.innerHTML = `<div class="multiplayer-dialog" data-mp-dashboard role="dialog" aria-label="房间连接">
           <div class="multiplayer-user-head"><h2>${isGm ? '房间与玩家' : '我的连接'}</h2><span class="multiplayer-muted">已连接 · ${clients.length || 1} 人在线</span></div>
+          ${renderMcpEndpointCard()}
           ${isGm ? invitation === null ? '<button type="button" class="multiplayer-mini-button" data-mp-invite>查看玩家邀请</button>' :
             `<div class="multiplayer-status-card" data-mp-invitation><b>玩家邀请</b>${invitation.urls.map(url => `<div>地址：${escapeHtml(url)}</div>`).join('')}<div>房间码：${escapeHtml(invitation.code || '无需填写')}</div></div>` : ''}
           ${message ? `<div class="multiplayer-status-card">${escapeHtml(message)}</div>` : ''}
@@ -1590,6 +1603,30 @@ export function createMultiplayerController() {
         if (event.target === overlay || event.target.closest?.('[data-mp-close]')) {
           if (joining && !connected) disconnect();
           else hideDialog();
+          return;
+        }
+        const copyMcpBtn = event.target.closest?.('[data-mp-copy-mcp]');
+        if (copyMcpBtn) {
+          const mcpUrl = currentMcpUrl();
+          const finishCopy = () => {
+            copyMcpBtn.textContent = '已复制 MCP 地址';
+            windowNode.setTimeout?.(() => {
+              if (copyMcpBtn.isConnected) copyMcpBtn.textContent = '复制 MCP 地址';
+            }, 1800);
+          };
+          if (windowNode.navigator?.clipboard?.writeText) {
+            void windowNode.navigator.clipboard.writeText(mcpUrl).then(finishCopy).catch(() => {});
+          } else {
+            const tmp = documentNode.createElement('textarea');
+            tmp.value = mcpUrl;
+            tmp.setAttribute('readonly', '');
+            tmp.style.position = 'fixed';
+            tmp.style.opacity = '0';
+            documentNode.body.append(tmp);
+            tmp.select();
+            try { documentNode.execCommand?.('copy'); finishCopy(); } catch {}
+            tmp.remove();
+          }
           return;
         }
         if (event.target.closest?.('[data-mp-invite]') && session?.role === 'gm') { send({ type: 'access.invite.request' }); return; }

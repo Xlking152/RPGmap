@@ -32,9 +32,11 @@
     "test:mcp": "node --test mcp/tests/mcp-server.test.mjs"
   },
   "dependencies": {
+    "cannon-es": "^0.20.0",
     "leaflet": "1.9.4",
     "lucide": "1.30.0",
-    "polygon-clipping": "0.15.7"
+    "polygon-clipping": "0.15.7",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "electron": "44.11.6",

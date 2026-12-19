@@ -71,9 +71,11 @@ const isDesktop31OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
   && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 1));
 const isDesktop33OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
   && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 3));
+const isDesktop34OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
+  && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 4));
 const limits = Object.freeze({
   initialJsGzip: isDesktop33OrLater ? 15000 : 11726,
-  totalJsGzip: isDesktop33OrLater ? 600000 : isDesktop31OrLater ? 355000 : 312048 + 16 * 1024,
+  totalJsGzip: isDesktop34OrLater ? 800000 : isDesktop33OrLater ? 600000 : isDesktop31OrLater ? 355000 : 312048 + 16 * 1024,
   totalCssGzip: isDesktop33OrLater ? 40000 : isDesktop31OrLater ? 18500 : Math.floor(baseline.totalCssGzip * 1.05),
 });
 const measured = {
@@ -93,6 +95,20 @@ const report = {
   staticRoom2d: rooms && await byType(rooms),
 };
 console.log(JSON.stringify(report, null, 2));
+
+const isDice3dChunk = file => /(?:^|\/)dice-3d[^/]*\.js$/i.test(file);
+for (const file of staticFiles) {
+  if (isDice3dChunk(file)) {
+    throw new Error(`3D dice async chunk must not appear in initialFiles: ${file}`);
+  }
+}
+if (rooms) {
+  for (const file of rooms) {
+    if (isDice3dChunk(file)) {
+      throw new Error(`3D dice async chunk must not appear in staticRoom2d dependencies: ${file}`);
+    }
+  }
+}
 
 for (const key of ['initialJsGzip', 'totalJsGzip', 'totalCssGzip']) {
   if (process.argv.includes('--strict-budget') && measured[key] > limits[key]) {

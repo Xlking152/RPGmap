@@ -201,6 +201,11 @@ export default defineConfig(({ command }) => ({
               includeDependenciesRecursively: false,
             },
             {
+              name: 'dice-3d-engine',
+              test: /[\\/]node_modules[\\/](?:three|cannon-es)[\\/]|[\\/]src[\\/]ui[\\/]dice3d[\\/](?:engine|physics|geometry|texture-atlas)\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            {
               name: 'lazy-runtime-tools',
               test: /[\\/]src[\\/](?:ui[\\/]lazy-runtime-tools|library[\\/]ui|journal[\\/](?:ui|markdown)|content[\\/]archive|entities[\\/](?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)|entities[\\/]sheet[\\/].+|token[\\/](?:placement|naming)|status[\\/](?:definition-editor|quick-hud))\.js$/,
               includeDependenciesRecursively: false,
@@ -212,6 +217,8 @@ export default defineConfig(({ command }) => ({
                 if (runtimeWorkers.workerEntries.has(moduleId)
                   || runtimeWorkers.workerDependencies.has(moduleId)
                   || runtimeWorkers.bootDependencies.has(moduleId)) return false;
+                if (/\/node_modules\/(?:three|cannon-es)\//.test(moduleId)
+                  || /\/src\/ui\/dice3d\/(?:engine|physics|geometry|texture-atlas)\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/lucide\//.test(moduleId) || /\/src\/ui\/icons\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/(?:leaflet|polygon-clipping)\//.test(moduleId)) return true;
                 if (!moduleId.includes('/src/')) return false;

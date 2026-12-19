@@ -18,6 +18,7 @@ import { createFeatureInteractionSystem } from '../interaction/index.js';
 import { createTokenElevationSystem } from '../elevation/index.js';
 import { createHealthSystem } from '../health/index.js';
 import { createChatSystem } from '../chat/index.js';
+import { createDice3dSystem } from '../ui/dice3d/index.js';
 import { createDiceTraySystem } from '../ui/dice-tray.js';
 import { createDamageSystem } from '../damage/index.js';
 import { createHealingSystem } from '../healing/index.js';
@@ -143,6 +144,7 @@ export async function startMapRuntimeBase({
       createLightweightMarkerSystem(),
       createMeasurementSystem(),
       createHealthSystem(),
+      createDice3dSystem(),
       createChatSystem({ selection: selectionSystem }),
       createDiceTraySystem(),
       createDamageSystem({ selection: selectionSystem }),

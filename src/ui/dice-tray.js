@@ -128,6 +128,10 @@ export function createDiceTraySystem() {
             <label class="dice-field dice-field-grow"><span>用途备注</span><input type="text" maxlength="80" autocomplete="off" data-dice-label placeholder="可选，例如：先攻检定"></label>
             <label class="dice-check dice-blind-check"><input type="checkbox" data-dice-blind><span>暗骰</span></label>
           </div>
+          <div class="dice-tray-3d-row" data-dice3d-controls>
+            <label class="dice-check" title="开启或关闭本机 3D 物理骰子动画"><input type="checkbox" data-dice3d-enabled checked><span>3D 骰子</span></label>
+            <label class="dice-check" title="开启后，聊天卡片等待 3D 骰子落地后再揭晓最终点数"><input type="checkbox" data-dice3d-reveal checked><span>落地揭晓</span></label>
+          </div>
           <div class="dice-tray-footer">
             <span class="dice-tray-status" role="status" aria-live="polite" data-dice-status>点击快捷骰或输入公式后掷骰</span>
             <button type="submit" class="dice-roll-submit" data-dice-submit>掷骰</button>
@@ -147,6 +151,8 @@ export function createDiceTraySystem() {
       const extraTenInput = tray.querySelector('[data-dice-extra-ten]');
       const labelInput = tray.querySelector('[data-dice-label]');
       const blindInput = tray.querySelector('[data-dice-blind]');
+      const dice3dEnabledInput = tray.querySelector('[data-dice3d-enabled]');
+      const dice3dRevealInput = tray.querySelector('[data-dice3d-reveal]');
       const statusNode = tray.querySelector('[data-dice-status]');
       const submitButton = tray.querySelector('[data-dice-submit]');
 
@@ -339,12 +345,96 @@ export function createDiceTraySystem() {
       tray.addEventListener('pointerleave', cancelLongPress);
       tray.addEventListener('pointercancel', cancelLongPress);
 
+      function syncDice3dSwitches(settings = api.dice3d?.getSettings?.()) {
+        const enabled = settings ? Boolean(settings.enabled) : true;
+        const reveal = settings ? Boolean(settings.revealOnLand) : true;
+        if (dice3dEnabledInput) dice3dEnabledInput.checked = enabled;
+        if (dice3dRevealInput) {
+          dice3dRevealInput.checked = reveal;
+          dice3dRevealInput.disabled = !enabled;
+        }
+      }
+
+      dice3dEnabledInput?.addEventListener('change', () => {
+        api.dice3d?.setEnabled?.(dice3dEnabledInput.checked);
+        syncDice3dSwitches();
+      });
+      dice3dRevealInput?.addEventListener('change', () => {
+        api.dice3d?.setRevealOnLand?.(dice3dRevealInput.checked);
+        syncDice3dSwitches();
+      });
+      const offDice3d = api.dice3d?.subscribe?.(syncDice3dSwitches);
+
       formulaInput.addEventListener('input', syncDiceCounts);
       modeSelect.addEventListener('change', syncModeOptions);
       form.addEventListener('submit', event => {
         event.preventDefault();
         void performRoll();
       });
+
+      const trayHead = tray.querySelector('.dice-tray-head');
+      const windowNode = documentNode.defaultView || globalThis;
+      let dragState = null;
+
+      function clampTrayPosition(left, top) {
+        const vw = windowNode.innerWidth || 1280;
+        const vh = windowNode.innerHeight || 720;
+        const rect = tray.getBoundingClientRect();
+        const width = rect.width || 372;
+        const height = rect.height || 320;
+        const margin = 8;
+        const maxLeft = Math.max(margin, vw - width - margin);
+        const maxTop = Math.max(margin, vh - height - margin);
+        return {
+          left: Math.min(maxLeft, Math.max(margin, left)),
+          top: Math.min(maxTop, Math.max(margin, top)),
+        };
+      }
+
+      function applyDraggedPosition(left, top) {
+        const clamped = clampTrayPosition(left, top);
+        tray.dataset.dragged = 'true';
+        tray.style.left = `${Math.round(clamped.left)}px`;
+        tray.style.top = `${Math.round(clamped.top)}px`;
+        tray.style.right = 'auto';
+        tray.style.bottom = 'auto';
+      }
+
+      const onHeadPointerDown = event => {
+        if (event.button !== 0) return;
+        if (event.target?.closest?.('button,input,select,a')) return;
+        const rect = tray.getBoundingClientRect();
+        dragState = {
+          pointerId: event.pointerId,
+          offsetX: event.clientX - rect.left,
+          offsetY: event.clientY - rect.top,
+        };
+        trayHead?.setPointerCapture?.(event.pointerId);
+        event.preventDefault();
+      };
+
+      const onHeadPointerMove = event => {
+        if (!dragState || event.pointerId !== dragState.pointerId) return;
+        applyDraggedPosition(event.clientX - dragState.offsetX, event.clientY - dragState.offsetY);
+      };
+
+      const onHeadPointerEnd = event => {
+        if (!dragState || event.pointerId !== dragState.pointerId) return;
+        trayHead?.releasePointerCapture?.(event.pointerId);
+        dragState = null;
+      };
+
+      const onWindowResize = () => {
+        if (tray.hidden || tray.dataset.dragged !== 'true') return;
+        const rect = tray.getBoundingClientRect();
+        applyDraggedPosition(rect.left, rect.top);
+      };
+
+      trayHead?.addEventListener('pointerdown', onHeadPointerDown);
+      trayHead?.addEventListener('pointermove', onHeadPointerMove);
+      trayHead?.addEventListener('pointerup', onHeadPointerEnd);
+      trayHead?.addEventListener('pointercancel', onHeadPointerEnd);
+      windowNode.addEventListener?.('resize', onWindowResize);
 
       const onKeyDown = event => {
         if (event.key === 'Escape' && !tray.hidden) {
@@ -364,12 +454,19 @@ export function createDiceTraySystem() {
 
       const offDestroy = api.on?.('app:destroy', () => {
         cancelLongPress();
+        offDice3d?.();
+        trayHead?.removeEventListener('pointerdown', onHeadPointerDown);
+        trayHead?.removeEventListener('pointermove', onHeadPointerMove);
+        trayHead?.removeEventListener('pointerup', onHeadPointerEnd);
+        trayHead?.removeEventListener('pointercancel', onHeadPointerEnd);
+        windowNode.removeEventListener?.('resize', onWindowResize);
         documentNode.removeEventListener('keydown', onKeyDown);
         tray.remove();
       });
 
       syncModeOptions();
       syncDiceCounts();
+      syncDice3dSwitches();
       syncTriggerButtons();
       return () => offDestroy?.();
     },

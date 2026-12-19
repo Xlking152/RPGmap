@@ -102,6 +102,9 @@ function installStyles(documentNode) {
     .chat-action-actions button { padding:5px 10px; border-radius:5px; border:1px solid var(--ui-line,#dce3e8); background:var(--ui-surface,#fff); cursor:pointer; font:inherit; font-size:12px; }
     .chat-action-actions button.primary { background:var(--ui-accent,#087e85); border-color:var(--ui-accent,#087e85); color:#fff; }
     .chat-action-actions button:disabled { opacity:.5; cursor:not-allowed; }
+    .chat-roll-pending { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px dashed var(--ui-accent,#087e85); border-radius:7px; background:var(--ui-surface-alt,#f5f7f9); font-size:12px; color:var(--ui-muted,#64717e); }
+    .chat-roll-pending-status { font-weight:700; color:var(--ui-accent,#087e85); animation:rpgmap-roll-pulse 1.1s ease-in-out infinite; }
+    @keyframes rpgmap-roll-pulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
   `;
   documentNode.head.append(style);
 }
@@ -730,24 +733,36 @@ export function actorEditRequestCardHtml(data, { isGm = false } = {}) {
   </details>`;
 }
 
-function messageCardSignature(message, isGm, canApplyInit = false) {
+function pendingRollCardHtml(data) {
+  const label = data?.label || data?.roll?.label || '';
+  const formula = data?.roll?.normalized || data?.roll?.expression || (Array.isArray(data?.results) && data.results.length > 1 ? `批量掷骰 ×${data.results.length}` : '');
+  const blind = data?.visibility === 'gm';
+  return `<div class="chat-roll-pending" data-chat-roll-pending="true">
+    <span>${blind ? '<span class="chat-roll-badge is-blind">暗骰</span> ' : ''}${label ? `<strong>${escapeHtml(label)}</strong> ` : ''}${formula ? `<code class="chat-roll-formula">${escapeHtml(formula)}</code>` : ''}</span>
+    <span class="chat-roll-pending-status">骰子滚动中…</span>
+  </div>`;
+}
+
+function messageCardSignature(message, isGm, canApplyInit = false, pendingReveal = false) {
   if (message?.type === 'combat' && message?.data?.kind === 'action-resolution') {
     return `${message.type}:${message.data.status || ''}:${message.data.resolvedAt || ''}:${message.data.revertedAt || ''}:${message.data.resourcesRefunded ? 'r1' : 'r0'}:${isGm ? 'gm' : 'p'}:${message.text || ''}`;
   }
   if (message?.data?.kind === 'actor-edit-request') {
     return `edit:${message.data.requestId || ''}:${message.data.status || ''}:${message.data.reviewedAt || ''}:${isGm ? 'gm' : 'p'}`;
   }
-  if (message?.type === 'roll' && message?.data?.rollKind === 'initiative') {
-    return `${message.type}:${message.text || ''}:${canApplyInit ? 'i1' : 'i0'}`;
+  if (message?.type === 'roll') {
+    return `${message.type}:${message.text || ''}:${canApplyInit ? 'i1' : 'i0'}:${pendingReveal ? 'p1' : 'p0'}`;
   }
   return `${message?.type || ''}:${message?.text || ''}:${isGm ? 'gm' : 'p'}`;
 }
 
-function messageHtml(message, { isGm = false, canApplyInitiativeFor = null } = {}) {
+function messageHtml(message, { isGm = false, canApplyInitiativeFor = null, pendingReveal = false } = {}) {
   const canApplyInit = message.type === 'roll' && message.data?.rollKind === 'initiative' && message.data?.tokenId
     ? Boolean(typeof canApplyInitiativeFor === 'function' ? canApplyInitiativeFor(message.data.tokenId) : canApplyInitiativeFor === true)
     : false;
-  const rollHtml = message.type === 'roll' ? rollCardsHtml(message.data, { canApplyInitiativeFor }) : '';
+  const rollHtml = message.type === 'roll'
+    ? (pendingReveal ? pendingRollCardHtml(message.data) : rollCardsHtml(message.data, { canApplyInitiativeFor }))
+    : '';
   const actionHtml = message.type === 'combat' && message.data?.kind === 'action-resolution'
     ? actionCardHtml(message.data, { isGm })
     : '';
@@ -760,7 +775,7 @@ function messageHtml(message, { isGm = false, canApplyInitiativeFor = null } = {
       ? healthTargetsHtml(message.data)
       : editRequestHtml || actionHtml || rollHtml;
   const showText = message.text && !rollHtml && !actionHtml && !editRequestHtml;
-  const sig = escapeHtml(messageCardSignature(message, isGm, canApplyInit));
+  const sig = escapeHtml(messageCardSignature(message, isGm, canApplyInit, pendingReveal));
   return `<article class="chat-entry ${escapeHtml(message.type)}" data-chat-message-id="${escapeHtml(message.id)}" data-chat-card-sig="${sig}">
     <div class="chat-entry-head"><strong>${escapeHtml(entryLabel(message.type))}</strong><span>${escapeHtml(message.sender?.name || '')}</span><span>${escapeHtml(timeLabel(message.createdAt))}</span></div>
     ${showText ? `<div class="chat-entry-text">${escapeHtml(message.text)}</div>` : ''}${detail}
@@ -786,6 +801,10 @@ export function createChatController({ selection } = {}) {
 
       const store = new ChatStore(api);
       store.load();
+      const knownMessageIds = new Set((store.state.messages || []).map(item => String(item.id)));
+      const pendingRevealIds = new Set();
+      const revealTimers = new Map();
+      const ROLL_REVEAL_TIMEOUT_MS = 3500;
       let composerMode = null;
       let unreadCount = 0;
 
@@ -872,14 +891,15 @@ export function createChatController({ selection } = {}) {
             const canApplyInit = message.type === 'roll' && message.data?.rollKind === 'initiative' && message.data?.tokenId
               ? canApplyInitiativeFor(message.data.tokenId)
               : false;
-            const sig = messageCardSignature(message, isGm, canApplyInit);
+            const pendingReveal = pendingRevealIds.has(id);
+            const sig = messageCardSignature(message, isGm, canApplyInit, pendingReveal);
             const prevNode = existing.get(id);
             let node = prevNode;
             if (!node) {
-              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor });
+              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor, pendingReveal });
             } else if (node.dataset.chatCardSig !== sig) {
               const wasOpen = Boolean(node.querySelector('details')?.open);
-              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor });
+              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor, pendingReveal });
               const nextDetails = node.querySelector('details');
               if (nextDetails) nextDetails.open = wasOpen;
               prevNode.replaceWith(node);
@@ -940,11 +960,53 @@ export function createChatController({ selection } = {}) {
         }
         try {
           const item = store.append({ type, text, data });
-          if (item && typeof item.then === 'function') return item.then(value => { renderLog(); return value; })
+          if (item && typeof item.then === 'function') return item.then(value => { triggerDice3dForMessages([value]); renderLog(); return value; })
             .catch(error => { renderLog(); status(`聊天未发送：${error.message}`); return false; });
+          triggerDice3dForMessages([item]);
           renderLog();
           return item;
         } catch (error) { status(`聊天未发送：${error.message}`); return false; }
+      }
+
+      function revealPendingRoll(messageId) {
+        const id = String(messageId);
+        const timer = revealTimers.get(id);
+        if (timer) {
+          clearTimeout(timer);
+          revealTimers.delete(id);
+        }
+        if (pendingRevealIds.delete(id)) {
+          renderLog();
+        }
+      }
+
+      function triggerDice3dForMessages(messages) {
+        const list = Array.isArray(messages) ? messages : [];
+        for (const message of list) {
+          if (!message || message.id == null) continue;
+          const id = String(message.id);
+          if (knownMessageIds.has(id)) continue;
+          knownMessageIds.add(id);
+          if (message.type !== 'roll' || !message.data || typeof message.data !== 'object') continue;
+          const kind = message.data.kind;
+          const isDicePayload = kind === 'dice-roll' || kind === 'dice-roll-batch' || Boolean(message.data.roll) || Array.isArray(message.data.results);
+          if (!isDicePayload) continue;
+          const dice3d = api.dice3d;
+          if (!dice3d || typeof dice3d.playFromChatData !== 'function') continue;
+          const delayReveal = Boolean(dice3d.shouldDelayReveal?.());
+          let settledSync = false;
+          const started = dice3d.playFromChatData(message.data, {
+            onSettled: () => {
+              settledSync = true;
+              revealPendingRoll(id);
+            },
+          });
+          if (started && delayReveal && !settledSync) {
+            pendingRevealIds.add(id);
+            const timer = setTimeout(() => revealPendingRoll(id), ROLL_REVEAL_TIMEOUT_MS);
+            revealTimers.set(id, timer);
+          }
+        }
       }
 
       api.chat = {
@@ -1347,6 +1409,9 @@ export function createChatController({ selection } = {}) {
       off.push(api.on('state:import', () => {
         if (store.saving) return;
         store.load();
+        for (const item of store.state.messages || []) {
+          if (item?.id != null) knownMessageIds.add(String(item.id));
+        }
         if (panel.classList.contains('active')) renderLog();
       }));
       off.push(api.on('multiplayer:capabilities', () => {
@@ -1358,6 +1423,11 @@ export function createChatController({ selection } = {}) {
       off.push(api.on('chat:change', event => {
         const detail = event?.detail || event;
         store.load();
+        if (detail?.appendedIds?.length) {
+          const appendedSet = new Set(detail.appendedIds.map(String));
+          const newlyAppended = (store.state.messages || []).filter(item => appendedSet.has(String(item.id)));
+          triggerDice3dForMessages(newlyAppended);
+        }
         if (panel.classList.contains('active')) {
           unreadCount = 0;
           updateUnreadBadge();
@@ -1378,6 +1448,9 @@ export function createChatController({ selection } = {}) {
       };
       documentNode.addEventListener('keydown', handleEscape);
       off.push(api.on?.('app:destroy', () => {
+        for (const timer of revealTimers.values()) clearTimeout(timer);
+        revealTimers.clear();
+        pendingRevealIds.clear();
         documentNode.removeEventListener('keydown', handleEscape);
         for (const unsubscribe of off.splice(0)) unsubscribe?.();
       }));

@@ -44,11 +44,18 @@ test('hosted Worker uses pure modules, executes without DOM, and retains vision 
     return {
       name: 'verify-movement-authority-boundary',
       generateBundle(_, bundle) {
-        const sources = Object.values(bundle).flatMap(chunk => Object.keys(chunk.modules || {})).map(id => id.replaceAll('\\', '/'));
+        const chunks = Object.values(bundle).filter(item => item.type === 'chunk');
+        const sources = chunks.flatMap(chunk => Object.keys(chunk.modules || {})).map(id => id.replaceAll('\\', '/'));
+        const nonDice3dSources = chunks
+          .filter(chunk => chunk.name !== 'dice-3d-engine')
+          .flatMap(chunk => Object.keys(chunk.modules || {}))
+          .map(id => id.replaceAll('\\', '/'));
         assert.ok(sources.some(id => id.endsWith('/src/movement/token-runtime.js')), 'movement must ship in the hosted runtime');
         assert.ok(sources.some(id => id.includes('/node_modules/leaflet/')), 'hosted client must include the 2D map');
-        assert.deepEqual(sources.filter(id => /\/(?:node_modules\/three|maps\/lanzhou-25d)\/|\/map-25d-switcher\.js$/.test(id)), [],
+        assert.deepEqual(sources.filter(id => /\/maps\/lanzhou-25d\/|\/map-25d-switcher\.js$/.test(id)), [],
           'the hosted client may not include the retired renderer');
+        assert.deepEqual(nonDice3dSources.filter(id => /\/node_modules\/(?:three|cannon-es)\//.test(id)), [],
+          'three and cannon-es must stay isolated inside the async dice-3d-engine chunk');
         assert.equal(sources.some(id => id.endsWith('/src/movement/legacy-writes.js')), false,
           'production never loads the legacy snapshot writer');
       },

@@ -80,24 +80,55 @@ test('desktop 3.3.0+ uses relaxed whole-app and bootstrap gates while still bloc
   await fixture(async root => {
     const project = path.join(root, 'package.json');
     const check = (...args) => execute(process.execPath, [script, root, '--strict-budget', ...args]);
-    const limits = { initialJsGzip: 15000, totalJsGzip: 600000, totalCssGzip: 40000 };
-    for (const version of ['3.3.0', '3.4.0', '4.0.0']) {
+    const limits33 = { initialJsGzip: 15000, totalJsGzip: 600000, totalCssGzip: 40000 };
+    const limits34 = { initialJsGzip: 15000, totalJsGzip: 800000, totalCssGzip: 40000 };
+    await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.3.0' }));
+    for (const args of [[], ['--dist', 'app']]) {
+      assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits33);
+    }
+    for (const version of ['3.4.0', '3.5.0', '4.0.0']) {
       await writeFile(project, JSON.stringify({ name: 'rpgmap', version }));
       for (const args of [[], ['--dist', 'app']]) {
-        assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits);
+        assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits34);
       }
     }
     await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.3.0' }));
     for (const [file, metric] of [['lazy.css', 'totalCssGzip'], ['worker.js', 'totalJsGzip'], ['index.js', 'initialJsGzip']]) {
       const target = path.join(root, 'app', file);
-      await writeFile(target, randomBytes(limits[metric] + 1000).toString('base64'));
+      await writeFile(target, randomBytes(limits33[metric] + 1000).toString('base64'));
       await assert.rejects(check('--dist', 'app'), error => {
-        assert.ok(error.stderr.includes('exceeds budget ' + limits[metric]));
-        assert.ok(JSON.parse(error.stdout).measured[metric] > limits[metric]);
+        assert.ok(error.stderr.includes('exceeds budget ' + limits33[metric]));
+        assert.ok(JSON.parse(error.stdout).measured[metric] > limits33[metric]);
         return true;
       });
       await writeFile(target, '');
     }
+  });
+});
+
+test('bundle budget hard-rejects dice-3d async chunk leaking into initialFiles or staticRoom2d', async () => {
+  await fixture(async root => {
+    const directory = path.join(root, 'app');
+    await writeFile(path.join(directory, 'dice-3d-engine-abc.js'), 'export const dice = true;');
+    await writeFile(path.join(directory, '.vite/manifest.json'), JSON.stringify({
+      'index.html': { isEntry: true, file: 'index.js', imports: ['dice-3d-engine'] },
+      'dice-3d-engine': { file: 'dice-3d-engine-abc.js' },
+    }));
+    await assert.rejects(
+      execute(process.execPath, [script, root, '--dist', 'app', '--strict-budget']),
+      /3D dice async chunk must not appear in initialFiles/,
+    );
+
+    await writeFile(path.join(directory, 'room.js'), 'export const room = true;');
+    await writeFile(path.join(directory, '.vite/manifest.json'), JSON.stringify({
+      'index.html': { isEntry: true, file: 'index.js' },
+      'src/runtime/hosted-map-runtime.js': { file: 'room.js', imports: ['dice-3d-engine'] },
+      'dice-3d-engine': { file: 'dice-3d-engine-abc.js' },
+    }));
+    await assert.rejects(
+      execute(process.execPath, [script, root, '--dist', 'app', '--strict-budget']),
+      /3D dice async chunk must not appear in staticRoom2d/,
+    );
   });
 });
 
