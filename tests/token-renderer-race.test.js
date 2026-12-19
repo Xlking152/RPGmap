@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration } from '../src/render/token-motion.js';
+import { resolveTokenHealthBadge } from '../src/render/token-view-model.js';
 import { readConnectionState } from '../src/multiplayer/connection-state.js';
 import { escapeHtml } from '../src/ui/html.js';
 
@@ -75,13 +76,14 @@ function rendererFixture() {
   };
   const createTokenRendererSystem = new Function('worldToLatLng', 'formatMeters',
     'resolveStatusUiSnapshot', 'renderTokenStatusBadges', 'interpolateTokenPoint',
-    'normalizeTokenPoint', 'sameTokenPoint', 'tokenMoveDuration', 'createTokenViewModel', 'L', 'readConnectionState', 'escapeHtml',
+    'normalizeTokenPoint', 'sameTokenPoint', 'tokenMoveDuration', 'createTokenViewModel', 'resolveTokenHealthBadge', 'L', 'readConnectionState', 'escapeHtml',
     `${rendererSource}\nreturn createTokenRendererSystem;`)(
     (point, height) => ({ lat: height - point.y, lng: point.x }), String,
     () => ({ statuses: [], capabilities: {} }), () => '',
     interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration,
     ({ token: value }) => ({ ...value, name: 'Actor', avatarDataUrl: null, color: '#336699',
-      audienceRestricted: false, audienceVisibility: null, gmViewer: true, invisible: false }),
+      audienceRestricted: false, audienceVisibility: null, gmViewer: true, invisible: false, healthBadge: null }),
+    resolveTokenHealthBadge,
     leaflet, readConnectionState, escapeHtml);
   createTokenRendererSystem().register(api);
   return {

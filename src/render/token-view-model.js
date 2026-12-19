@@ -82,7 +82,27 @@ export function tokenStackOptions(ids, models, lookup) {
  * Tokens). Appearance precedence is explicit Token override -> current Ruleset
  * presentation override -> Core Actor prototype/img fallback.
  */
-export function createTokenViewModel({ token, actor, selected = false, ruleset, gmViewer = false, invisible = false } = {}) {
+export function resolveTokenHealthBadge(health, ruleset = null) {
+  if (!health || typeof health !== 'object') return null;
+  const max = Number(health.max) || 0;
+  if (max <= 0) return null;
+  const rulesetId = String(ruleset?.id || '');
+  if (rulesetId === 'pf1e' || health.mode === 'hp') {
+    if (health.dead) return { state: 'dead', label: '死亡', grayscale: true };
+    if (health.dying) return { state: 'dying', label: '濒死', grayscale: false };
+    if (health.unconscious) return { state: 'unconscious', label: '昏迷', grayscale: false };
+    if (health.disabled) return { state: 'disabled', label: '失能', grayscale: false };
+    if (health.staggered) return { state: 'staggered', label: '恍惚', grayscale: false };
+    return null;
+  }
+  if (health.dead) return { state: 'dead', label: '阵亡', grayscale: true };
+  if (health.deteriorating) return { state: 'dying', label: '濒死', grayscale: false };
+  if (health.unconscious) return { state: 'unconscious', label: '昏迷', grayscale: false };
+  if (health.injury === 'severe') return { state: 'severe', label: '重伤', grayscale: false };
+  return null;
+}
+
+export function createTokenViewModel({ token, actor, selected = false, ruleset, gmViewer = false, invisible = false, healthBadge = null } = {}) {
   if (!token || !actor || token.placement !== 'map' || token.hidden === true) return null;
   const x = finite(token.x);
   const y = finite(token.y);
@@ -123,5 +143,6 @@ export function createTokenViewModel({ token, actor, selected = false, ruleset, 
     gmViewer: Boolean(gmViewer),
     gmOnly: token?.visibility?.mode === 'gm',
     invisible: Boolean(invisible),
+    healthBadge: healthBadge ? Object.freeze({ ...healthBadge }) : null,
   });
 }

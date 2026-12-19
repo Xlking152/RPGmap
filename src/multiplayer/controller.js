@@ -1105,7 +1105,7 @@ export function createMultiplayerController() {
           return;
         }
 
-        if (message.type === 'action.cast.ack' || message.type === 'action.resolve.ack') {
+        if (message.type === 'action.cast.ack' || message.type === 'action.resolve.ack' || message.type === 'action.undo.ack') {
           const pending = pendingActionRequests.get(message.operationId);
           if (pending) {
             clearTimeout(pending.timer);
@@ -1115,7 +1115,7 @@ export function createMultiplayerController() {
           return;
         }
 
-        if (message.type === 'action.cast.denied' || message.type === 'action.resolve.denied') {
+        if (message.type === 'action.cast.denied' || message.type === 'action.resolve.denied' || message.type === 'action.undo.denied') {
           const pending = pendingActionRequests.get(message.operationId);
           if (pending) {
             clearTimeout(pending.timer);
@@ -1780,6 +1780,22 @@ export function createMultiplayerController() {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能审批请求发送失败'));
+            }
+          });
+        },
+        undoAction(payload = {}) {
+          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
+          const operationId = createOperationId('undo');
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingActionRequests.delete(operationId)) return;
+              reject(new Error('技能撤回确认超时'));
+            }, 15_000);
+            pendingActionRequests.set(operationId, { resolve, reject, timer });
+            if (!send({ type: 'action.undo', operationId, ...payload })) {
+              clearTimeout(timer);
+              pendingActionRequests.delete(operationId);
+              reject(new Error('技能撤回请求发送失败'));
             }
           });
         },

@@ -87,6 +87,21 @@ function signed(value) {
   return num >= 0 ? `+${num}` : String(num);
 }
 
+export function buildPf1eCheckFormula(bonus) {
+  const num = intOr(bonus, 0);
+  if (num === 0) return '1d20';
+  return num > 0 ? `1d20+${num}` : `1d20${num}`;
+}
+
+export function buildPf1eRollSpec(bonus, label, kind = 'check') {
+  return {
+    expression: buildPf1eCheckFormula(bonus),
+    label: cleanText(label, '检定'),
+    mode: 'high-roll',
+    kind,
+  };
+}
+
 export function abilityModifier(score) {
   return Math.floor((finite(score, 10) - 10) / 2);
 }
@@ -255,6 +270,22 @@ export function canonicalizePf1eAttributePath(path) {
   const raw = cleanText(String(path ?? ''));
   if (!raw) return '';
   if (PF1E_ABILITY_IDS.includes(raw)) return `system.attributes.${raw}`;
+  const abilityModMatch = /^(?:abilities\.)?(str|dex|con|int|wis|cha)\.mod$/i.exec(raw);
+  if (abilityModMatch) return `system.abilities.${abilityModMatch[1].toLowerCase()}.mod`;
+  const combatShortMatch = /^(meleeAttack|rangedAttack|bab|cmb|cmd|attack|damage|initiative)$/i.exec(raw);
+  if (combatShortMatch) {
+    const key = {
+      meleeattack: 'meleeAttack',
+      rangedattack: 'rangedAttack',
+      bab: 'bab',
+      cmb: 'cmb',
+      cmd: 'cmd',
+      attack: 'attack',
+      damage: 'damage',
+      initiative: 'initiative',
+    }[combatShortMatch[1].toLowerCase()];
+    if (key) return `system.combat.${key}`;
+  }
   if (raw.startsWith('system.')) return raw;
   if (/^(attributes|abilities|defense|combat|saves|health|spellcasting|resources|checks)\./.test(raw)) {
     return `system.${raw}`;
@@ -733,12 +764,19 @@ export function derivePf1eActor(actor, context = {}) {
     effectCtx,
   );
 
-  // 战斗、先攻、攻击、CMB/CMD
+  // 战斗、先攻、攻击、伤害、CMB/CMD
   const bab = intOr(system.combat.bab, 0);
   const attackBonusCalc = aggregateFor(
     normalizedActor,
     'system.combat.attack',
     system.combat.miscAttack,
+    [],
+    effectCtx,
+  );
+  const damageBonusCalc = aggregateFor(
+    normalizedActor,
+    'system.combat.damage',
+    0,
     [],
     effectCtx,
   );
@@ -921,6 +959,7 @@ export function derivePf1eActor(actor, context = {}) {
       bab,
       initiative: initiativeCalc.result,
       attackBonus: attackBonusCalc.result,
+      damageBonus: damageBonusCalc.result,
       meleeAttack: meleeAttackCalc.result,
       rangedAttack: rangedAttackCalc.result,
       ac: acCalc.result,
@@ -937,6 +976,7 @@ export function derivePf1eActor(actor, context = {}) {
       calculations: {
         initiative: initiativeCalc,
         attack: attackBonusCalc,
+        damage: damageBonusCalc,
         meleeAttack: meleeAttackCalc,
         rangedAttack: rangedAttackCalc,
         cmb: cmbCalc,
@@ -996,6 +1036,7 @@ export function explainPf1eCalculation(actor, request = {}) {
   if (target === 'system.defense.rangedAc') return clone(derived.defense.calculations.rangedAc);
   if (target === 'system.combat.initiative') return clone(derived.combat.calculations.initiative);
   if (target === 'system.combat.attack') return clone(derived.combat.calculations.attack);
+  if (target === 'system.combat.damage') return clone(derived.combat.calculations.damage);
   if (target === 'system.combat.meleeAttack') return clone(derived.combat.calculations.meleeAttack);
   if (target === 'system.combat.rangedAttack') return clone(derived.combat.calculations.rangedAttack);
   if (target === 'system.combat.cmb') return clone(derived.combat.calculations.cmb);
@@ -1053,6 +1094,7 @@ export function resolvePf1eAttribute(actor, path, context = {}) {
   if (value === 'system.defense.rangedAc') return derived.defense.rangedAc;
   if (value === 'system.combat.bab') return derived.combat.bab;
   if (value === 'system.combat.attack') return derived.combat.attackBonus;
+  if (value === 'system.combat.damage') return derived.combat.damageBonus;
   if (value === 'system.combat.meleeAttack') return derived.combat.meleeAttack;
   if (value === 'system.combat.rangedAttack') return derived.combat.rangedAttack;
   if (value === 'system.combat.cmb') return derived.combat.cmb;
@@ -1266,6 +1308,62 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     }
     return { changed: false, blocked: 'unknown_sense_field' };
   }
+  if (type === 'rest.long') {
+    const derived = derivePf1eActor(actor, context);
+    const maxHp = derived.health.max;
+    const prevHp = actor.system.runtime.health.current;
+    const prevNonlethal = actor.system.runtime.health.nonlethal;
+    let changed = prevHp !== maxHp || prevNonlethal !== 0;
+    actor.system.runtime.health = {
+      ...actor.system.runtime.health,
+      current: maxHp,
+      nonlethal: 0,
+    };
+    let slotsRestored = 0;
+    for (let level = 0; level <= 9; level += 1) {
+      const key = String(level);
+      const baseMax = actor.system.spellcasting.spellSlots[key]?.max ?? 0;
+      actor.system.runtime.spellSlots[key] ||= { current: baseMax, maxOverride: null };
+      const slot = actor.system.runtime.spellSlots[key];
+      const effectiveMax = slot.maxOverride ?? baseMax;
+      if (slot.current !== effectiveMax) {
+        slotsRestored += Math.max(0, effectiveMax - slot.current);
+        slot.current = effectiveMax;
+        changed = true;
+      }
+    }
+    let resourcesRestored = 0;
+    for (const builtIn of actor.system.resources) {
+      actor.system.runtime.resources[builtIn.id] ||= { current: builtIn.max, maxOverride: null };
+      const rt = actor.system.runtime.resources[builtIn.id];
+      const effectiveMax = rt.maxOverride ?? builtIn.max;
+      if (rt.current !== effectiveMax) {
+        resourcesRestored += Math.max(0, effectiveMax - rt.current);
+        rt.current = effectiveMax;
+        changed = true;
+      }
+    }
+    for (const custom of actor.system.runtime.customResources) {
+      const effectiveMax = nonNegInt(custom.max, 0);
+      if (custom.current !== effectiveMax) {
+        resourcesRestored += Math.max(0, effectiveMax - custom.current);
+        custom.current = effectiveMax;
+        changed = true;
+      }
+    }
+    if (!changed) return { changed: false, blocked: 'already_rested', value: { hpCurrent: maxHp, hpMax: maxHp, slotsRestored: 0, resourcesRestored: 0 } };
+    return {
+      changed: true,
+      value: {
+        hpBefore: prevHp,
+        hpCurrent: maxHp,
+        hpMax: maxHp,
+        nonlethalCleared: prevNonlethal,
+        slotsRestored,
+        resourcesRestored,
+      },
+    };
+  }
   if (type === 'avatar.set') {
     const ref = typeof operation.avatarDataUrl === 'string' ? operation.avatarDataUrl : null;
     actor.img = ref;
@@ -1323,15 +1421,29 @@ export function describePf1eActorSheet(actor, context = {}) {
       detail: ab.calculation.summary,
       adjustment: ab.adjustment,
       operation: { type: 'attribute.set-adjustment', attributeId: item.id },
+      roll: buildPf1eRollSpec(ab.mod, `${item.label}检定`, 'ability'),
     };
   });
 
   const activeSpellSlots = derived.spellcasting.spellSlots.filter(slot => slot.max > 0 || derived.spellcasting.casterLevel > 0);
+  const quickRolls = [
+    { label: `先攻 ${signed(cmb.initiative)}`, roll: buildPf1eRollSpec(cmb.initiative, '先攻检定', 'initiative') },
+    { label: `CMB ${signed(cmb.cmb)}`, roll: buildPf1eRollSpec(cmb.cmb, 'CMB 战技检定', 'cmb') },
+    { label: `强韧 ${signed(derived.saves.fort)}`, roll: buildPf1eRollSpec(derived.saves.fort, '强韧豁免', 'save') },
+    { label: `反射 ${signed(derived.saves.ref)}`, roll: buildPf1eRollSpec(derived.saves.ref, '反射豁免', 'save') },
+    { label: `意志 ${signed(derived.saves.will)}`, roll: buildPf1eRollSpec(derived.saves.will, '意志豁免', 'save') },
+  ];
 
   return {
     actorId: String(actor?.id || ''),
     avatarDataUrl: actor?.img || null,
     color: cleanText(actor?.prototypeToken?.color || actor?.system?.tokenAppearance?.color, '#2b6cb0'),
+    headerActions: [{
+      id: 'long-rest',
+      label: '长休恢复',
+      confirm: '执行长休恢复？将补满 HP、清零非致命伤害，并重置全部 0–9 环法术位与职业资源。',
+      operation: { type: 'rest.long' },
+    }],
     summary: {
       type: String(actor?.type || 'other'),
       subtitle: [
@@ -1356,12 +1468,26 @@ export function describePf1eActorSheet(actor, context = {}) {
             id: 'combat-snapshot',
             type: 'table',
             title: '核心数值',
+            quickRolls,
             columns: ['项目', '数值', '说明'],
             rows: [
               ['总 AC / 接触 / 措手不及', `${def.ac} / ${def.touchAc} / ${def.flatFootedAc}`, def.calculations.ac.summary],
-              ['先攻 / 速度', `${signed(cmb.initiative)} / ${cmb.speedFeet} ft (${cmb.speedMeters} m)`, `体型：${derived.sizeLabel} · 触及 ${cmb.reachFeet} ft`],
-              ['BAB / CMB / CMD', `${signed(cmb.bab)} / ${signed(cmb.cmb)} / ${cmb.cmd}`, `近战 ${signed(cmb.meleeAttack)} · 远程 ${signed(cmb.rangedAttack)}`],
-              ['强韧 / 反射 / 意志', `${signed(derived.saves.fort)} / ${signed(derived.saves.ref)} / ${signed(derived.saves.will)}`, '含属性修正与抗力/闪避/减值'],
+              ['先攻 / 速度', {
+                value: `${signed(cmb.initiative)} / ${cmb.speedFeet} ft (${cmb.speedMeters} m)`,
+                rolls: [{ label: `先攻 ${signed(cmb.initiative)}`, roll: buildPf1eRollSpec(cmb.initiative, '先攻检定', 'initiative') }],
+              }, `体型：${derived.sizeLabel} · 触及 ${cmb.reachFeet} ft`],
+              ['BAB / CMB / CMD', {
+                value: `${signed(cmb.bab)} / ${signed(cmb.cmb)} / ${cmb.cmd}`,
+                rolls: [{ label: `CMB ${signed(cmb.cmb)}`, roll: buildPf1eRollSpec(cmb.cmb, 'CMB 战技检定', 'cmb') }],
+              }, `近战 ${signed(cmb.meleeAttack)} · 远程 ${signed(cmb.rangedAttack)}`],
+              ['强韧 / 反射 / 意志', {
+                value: `${signed(derived.saves.fort)} / ${signed(derived.saves.ref)} / ${signed(derived.saves.will)}`,
+                rolls: [
+                  { label: `强韧 ${signed(derived.saves.fort)}`, roll: buildPf1eRollSpec(derived.saves.fort, '强韧豁免', 'save') },
+                  { label: `反射 ${signed(derived.saves.ref)}`, roll: buildPf1eRollSpec(derived.saves.ref, '反射豁免', 'save') },
+                  { label: `意志 ${signed(derived.saves.will)}`, roll: buildPf1eRollSpec(derived.saves.will, '意志豁免', 'save') },
+                ],
+              }, '含属性修正与抗力/闪避/减值'],
               ['DR / 法术抗力 / 能量抗力', `${def.dr || '无'} / SR ${def.sr}`, resistancesText || '无能量抗力'],
             ],
           },
@@ -1440,13 +1566,13 @@ export function describePf1eActorSheet(actor, context = {}) {
             title: '攻击、战技与三豁免',
             columns: ['项目', '数值', '计算明细'],
             rows: [
-              ['近战攻击', signed(cmb.meleeAttack), cmb.calculations.meleeAttack.summary],
-              ['远程攻击', signed(cmb.rangedAttack), cmb.calculations.rangedAttack.summary],
-              ['CMB（战技加值）', signed(cmb.cmb), cmb.calculations.cmb.summary],
+              ['近战攻击', { value: signed(cmb.meleeAttack), roll: buildPf1eRollSpec(cmb.meleeAttack, '近战攻击', 'attack') }, cmb.calculations.meleeAttack.summary],
+              ['远程攻击', { value: signed(cmb.rangedAttack), roll: buildPf1eRollSpec(cmb.rangedAttack, '远程攻击', 'attack') }, cmb.calculations.rangedAttack.summary],
+              ['CMB（战技加值）', { value: signed(cmb.cmb), roll: buildPf1eRollSpec(cmb.cmb, 'CMB 战技检定', 'cmb') }, cmb.calculations.cmb.summary],
               ['CMD（战技防御）', cmb.cmd, cmb.calculations.cmd.summary],
-              ['强韧豁免 (Fort)', signed(derived.saves.fort), derived.saves.details.fort.calculation.summary],
-              ['反射豁免 (Ref)', signed(derived.saves.ref), derived.saves.details.ref.calculation.summary],
-              ['意志豁免 (Will)', signed(derived.saves.will), derived.saves.details.will.calculation.summary],
+              ['强韧豁免 (Fort)', { value: signed(derived.saves.fort), roll: buildPf1eRollSpec(derived.saves.fort, '强韧豁免', 'save') }, derived.saves.details.fort.calculation.summary],
+              ['反射豁免 (Ref)', { value: signed(derived.saves.ref), roll: buildPf1eRollSpec(derived.saves.ref, '反射豁免', 'save') }, derived.saves.details.ref.calculation.summary],
+              ['意志豁免 (Will)', { value: signed(derived.saves.will), roll: buildPf1eRollSpec(derived.saves.will, '意志豁免', 'save') }, derived.saves.details.will.calculation.summary],
             ],
           },
         ],
@@ -1490,13 +1616,16 @@ export function describePf1eActorSheet(actor, context = {}) {
             type: 'table',
             title: '技能表',
             columns: ['技能', '关键属性', '总值', '受训级数', '本职'],
-            rows: derived.checks.skills.map(skill => [
-              skill.name,
-              skill.ability.toUpperCase(),
-              signed(skill.total),
-              skill.ranks,
-              skill.classSkill ? '+3' : '—',
-            ]),
+            rows: derived.checks.skills.map(skill => {
+              const roll = buildPf1eRollSpec(skill.total, `${skill.name}检定`, 'skill');
+              return [
+                { value: skill.name, roll },
+                skill.ability.toUpperCase(),
+                { value: signed(skill.total), roll },
+                skill.ranks,
+                skill.classSkill ? '+3' : '—',
+              ];
+            }),
             emptyMessage: '尚未录入技能等级。',
           },
         ],

@@ -5,7 +5,7 @@ import { worldToLatLng } from '../engine/geometry.js';
 import { formatMeters } from '../elevation/model.js';
 import { resolveStatusUiSnapshot, renderTokenStatusBadges } from '../status/ui.js';
 import { interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration } from './token-motion.js';
-import { createTokenViewModel, crowdedTokenDetails, tokenStackOptions } from './token-view-model.js';
+import { createTokenViewModel, crowdedTokenDetails, resolveTokenHealthBadge, tokenStackOptions } from './token-view-model.js';
 
 const TOKEN_PANE = 'tokenV2Pane';
 const STATUS_PANE = 'tokenStatusV2Pane';
@@ -45,6 +45,15 @@ function installStyles(documentNode) {
     .rpg-token-v2-flags { position:absolute; z-index:3; right:calc(100% + 6px); top:25%; display:flex; gap:3px; white-space:nowrap; pointer-events:none; }
     .rpg-token-v2-flag { padding:2px 4px; border-radius:4px; color:#fff; background:rgba(39,52,55,.92); font:700 9px/1.2 "Microsoft YaHei",sans-serif; }
     .rpg-token-v2-flag.invisible { background:rgba(75,92,112,.92); }
+    .rpg-token-v2-core[data-health-state="dead"] .rpg-token-v2-portrait { filter:grayscale(1) brightness(.6); opacity:.78; }
+    .rpg-token-v2-core[data-health-state="dying"] { box-shadow:0 0 0 2px #c82828,0 2px 6px #6b000080; }
+    .rpg-token-v2-dead-x { position:absolute; inset:0; pointer-events:none; display:grid; place-items:center; color:#e03131; font:900 30px/1 system-ui,sans-serif; text-shadow:0 0 4px #fff,0 1px 3px #000; z-index:4; }
+    .rpg-token-v2-health-badge { position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); z-index:5; padding:1px 5px; border-radius:999px; border:1px solid #fff; font:700 9px/1.2 "Microsoft YaHei",system-ui,sans-serif; color:#fff; white-space:nowrap; pointer-events:none; box-shadow:0 1px 3px #0006; }
+    .rpg-token-v2-health-badge.is-dead { background:#a61e24; }
+    .rpg-token-v2-health-badge.is-dying { background:#c92a2a; }
+    .rpg-token-v2-health-badge.is-unconscious { background:#c27d14; }
+    .rpg-token-v2-health-badge.is-disabled, .rpg-token-v2-health-badge.is-staggered { background:#495057; }
+    .rpg-token-v2-health-badge.is-severe { background:#d9480f; }
     .token-v2-label-row { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
     .token-v2-elevation-label { display:inline-flex; align-items:center; min-height:17px; padding:1px 4px; border-radius:4px; color:#eaf6f7; background:rgba(42,67,72,.92); font-size:9px; font-weight:800; line-height:1.2; }
     .token-v2-name-label { font:700 12px/16px system-ui,sans-serif; max-width:108px; overflow:hidden; text-overflow:ellipsis; }
@@ -82,9 +91,12 @@ export function tokenIcon(api, model) {
     ...(model.invisible ? ['<span class="rpg-token-v2-flag invisible">隐身</span>'] : []),
   ].join('') : '';
   const gmPrivate = model.gmViewer && (model.gmOnly || model.invisible);
+  const hb = model.healthBadge || null;
+  const deadOverlay = hb?.state === 'dead' ? '<span class="rpg-token-v2-dead-x" aria-hidden="true">×</span>' : '';
+  const healthBadgeHtml = hb ? `<span class="rpg-token-v2-health-badge is-${escapeHtml(hb.state)}">${escapeHtml(hb.label)}</span>` : '';
   return L.divIcon({
     className: 'rpg-token-v2',
-    html: `<div class="rpg-token-v2-core${model.selected ? ' selected' : ''}" data-token-id="${escapeHtml(model.id)}" data-audience-visibility="${escapeHtml(model.audienceVisibility || '')}" data-gm-private="${gmPrivate}" style="--token-color:${model.color};--token-size:${size}px">${flags ? `<span class="rpg-token-v2-flags">${flags}</span>` : ''}<div class="rpg-token-v2-portrait" style="transform:rotate(${model.rotation}deg)">${portrait}</div></div>`,
+    html: `<div class="rpg-token-v2-core${model.selected ? ' selected' : ''}" data-token-id="${escapeHtml(model.id)}" data-audience-visibility="${escapeHtml(model.audienceVisibility || '')}" data-gm-private="${gmPrivate}" data-health-state="${escapeHtml(hb?.state || '')}" style="--token-color:${model.color};--token-size:${size}px">${flags ? `<span class="rpg-token-v2-flags">${flags}</span>` : ''}<div class="rpg-token-v2-portrait" style="transform:rotate(${model.rotation}deg)">${portrait}</div>${deadOverlay}${healthBadgeHtml}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -294,6 +306,9 @@ export function createTokenRendererSystem() {
           const multiplayer = readConnectionState(api) || {};
           const gmViewer = (!multiplayer.connected && !multiplayer.retainsServerState) || multiplayer.session?.role === 'gm' || multiplayer.role === 'gm';
           if (token.visibility?.mode === 'gm' && !gmViewer) return null;
+          const healthBadge = (!token.audienceRestricted && token.audienceVisibility !== 'vague')
+            ? resolveTokenHealthBadge(api.health?.resolveToken?.(token.id), api.ruleset)
+            : null;
           return { model: createTokenViewModel({
             token,
             actor: resolved.actor,
@@ -301,6 +316,7 @@ export function createTokenRendererSystem() {
             ruleset: api.ruleset,
             gmViewer,
             invisible: statusSnapshot.capabilities?.visibility === 'invisible',
+            healthBadge,
           }), statusSnapshot };
         } catch (error) {
           console.warn('[RPGmap Token Renderer] cannot resolve Token Actor', token?.id, error);

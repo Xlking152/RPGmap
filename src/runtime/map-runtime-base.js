@@ -105,6 +105,33 @@ export async function startMapRuntimeBase({
       createSceneAreaSystem(),
       createSceneAreaHandleSystem(),
       createActionAimingSystem(),
+      {
+        register(api) {
+          let loaded = false;
+          let destroyed = false;
+          const ensure = () => {
+            if (loaded || destroyed) return;
+            loaded = true;
+            void import('../ui/action-hotbar.js').then(({ createActionHotbarSystem }) => {
+              if (!destroyed) createActionHotbarSystem().register(api);
+            });
+          };
+          const unsub = api.selection?.subscribe?.(snapshot => {
+            if (snapshot?.ids?.length) {
+              unsub?.();
+              ensure();
+            }
+          });
+          if (api.selection?.getSelectedTokenIds?.()?.length) {
+            unsub?.();
+            ensure();
+          }
+          api.on?.('app:destroy', () => {
+            destroyed = true;
+            unsub?.();
+          });
+        },
+      },
       createAppShellUi(),
       createSceneManagerSystem({
         mapPackages: mapPackageRegistry,

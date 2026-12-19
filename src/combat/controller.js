@@ -1,6 +1,10 @@
 import L from 'leaflet';
 import { worldToLatLng } from '../engine/geometry.js';
 import {
+  formatSignedBonus,
+  rollInitiativeForActor,
+} from './initiative.js';
+import {
   addCombatants,
   createCombat,
   currentCombatant,
@@ -9,6 +13,7 @@ import {
   removeCombatant,
   setCombatantInitiative,
   setCombatTurnOrigin,
+  sortCombatantsByInitiative,
   startCombat,
 } from './model.js';
 import { CombatStore } from './store.js';
@@ -126,7 +131,8 @@ export function createCombatController({ selection } = {}) {
         const readonly = store.commitPending || !canManageCombat();
         tracker.classList.toggle('combat-player-readonly', readonly);
         top.querySelectorAll('[data-combat-action]').forEach(node => { node.disabled = readonly; });
-        tracker.querySelectorAll('[data-combat-initiative],[data-combat-remove]').forEach(node => { node.disabled = readonly; });
+        tracker.querySelectorAll('[data-combat-initiative],[data-combat-remove],[data-combat-reroll-all]').forEach(node => { node.disabled = readonly; });
+        tracker.querySelectorAll('[data-combat-reroll-all]').forEach(node => { node.hidden = !canManageCombat(); });
         tracker.querySelectorAll('.combatant-drag').forEach(node => {
           node.draggable = !readonly;
           node.setAttribute('aria-disabled', readonly ? 'true' : 'false');
@@ -187,6 +193,35 @@ export function createCombatController({ selection } = {}) {
         } catch (error) { return failed(error); }
       }
 
+      function rollInitiatives(combat, targets, { label = '先攻投掷' } = {}) {
+        const world = api.getState?.()?.preferences?.worldV2 || null;
+        const meta = new Map();
+        const details = [];
+        for (const item of targets) {
+          const view = resolveTokenView(item.tokenId);
+          const result = rollInitiativeForActor({
+            actor: view?.actor || null,
+            token: view?.token || null,
+            world,
+            ruleset: api.ruleset,
+          });
+          item.initiative = result.total;
+          meta.set(item.id, { bonus: result.bonus, dex: result.dex });
+          const name = view?.name || `Token ${item.tokenId}`;
+          const part = `${name} ${result.die} [${result.natural}]${formatSignedBonus(result.bonus)} = ${result.total}`;
+          details.push(part);
+        }
+        sortCombatantsByInitiative(combat, {
+          tieBreaker: (a, b) => {
+            const am = meta.get(a.id) || { bonus: 0, dex: 0 };
+            const bm = meta.get(b.id) || { bonus: 0, dex: 0 };
+            if (bm.bonus !== am.bonus) return bm.bonus - am.bonus;
+            return bm.dex - am.dex;
+          },
+        });
+        return details.length ? `${label}：${details.join('；')}` : '';
+      }
+
       function enterCombat() {
         if (!requireCombatManager()) return false;
         const ids = selectedIds();
@@ -199,9 +234,11 @@ export function createCombatController({ selection } = {}) {
           status('进入战斗：当前选择中没有可用 Token');
           return false;
         }
-        store.state.combat = createCombat(refs);
-        return persist(`已建立战斗 · ${refs.length} 个 Token · 请填写先攻`, () =>
-          combatLog(`进入战斗：${refs.map(ref => tokenName(ref.tokenId)).join('、')}`, { event: 'enter', tokenIds: refs.map(ref => ref.tokenId) }));
+        const combat = createCombat(refs);
+        const initSummary = rollInitiatives(combat, combat.combatants, { label: '进入战斗 · 先攻投掷' });
+        store.state.combat = combat;
+        return persist(`已建立战斗 · ${refs.length} 个 Token · 已自动投掷先攻`, () =>
+          combatLog(initSummary || `进入战斗：${refs.map(ref => tokenName(ref.tokenId)).join('、')}`, { event: 'enter', tokenIds: refs.map(ref => ref.tokenId) }));
       }
 
       function addSelected() {
@@ -218,8 +255,11 @@ export function createCombatController({ selection } = {}) {
           return false;
         }
         const addedIds = newRefs.map(ref => ref.tokenId);
-        return persist(`已加入 ${added} 个 Token · 新角色不会自动加入战斗`, () =>
-          combatLog(`加入战斗：${addedIds.map(tokenName).join('、')}`, { event: 'add', tokenIds: addedIds }));
+        const addedSet = new Set(addedIds.map(String));
+        const newCombatants = combat.combatants.filter(item => addedSet.has(String(item.tokenId)));
+        const initSummary = rollInitiatives(combat, newCombatants, { label: '加入战斗 · 先攻投掷' });
+        return persist(`已加入 ${added} 个 Token · 已自动投掷先攻并排序`, () =>
+          combatLog(initSummary || `加入战斗：${addedIds.map(tokenName).join('、')}`, { event: 'add', tokenIds: addedIds }));
       }
 
       function beginCombat() {
@@ -229,12 +269,26 @@ export function createCombatController({ selection } = {}) {
           status('开始战斗：先攻表中没有参战者');
           return false;
         }
+        const unrolled = combat.combatants.filter(item => item.initiative == null);
+        const initSummary = unrolled.length ? rollInitiatives(combat, unrolled, { label: '补投先攻' }) : '';
         if (!startCombat(combat)) return false;
         const current = currentCombatant(combat);
         captureCurrentTurnOrigin(api, combat);
         return persist(`战斗开始 · 第 1 轮${current ? ` · 当前 ${current.tokenId}` : ''}`, () => {
+          if (initSummary) combatLog(initSummary, { event: 'initiative', tokenIds: unrolled.map(item => item.tokenId) });
           combatLog(`战斗开始 · 第 1 轮${current ? ` · ${tokenName(current.tokenId)} 的回合` : ''}`, { event: 'start', round: 1, tokenId: current?.tokenId || null });
           focusCurrent(false);
+        });
+      }
+
+      function rerollAllInitiative() {
+        if (!requireCombatManager()) return false;
+        const combat = store.state.combat;
+        if (!combat?.combatants?.length) return false;
+        const initSummary = rollInitiatives(combat, combat.combatants, { label: '重投全部先攻' });
+        if (combat.state === 'active') captureCurrentTurnOrigin(api, combat);
+        return persist('已重投全部先攻并重新排序', () => {
+          if (initSummary) combatLog(initSummary, { event: 'initiative', tokenIds: combat.combatants.map(item => item.tokenId) });
         });
       }
 
@@ -309,6 +363,12 @@ export function createCombatController({ selection } = {}) {
       });
 
       tracker.addEventListener('click', event => {
+        const rerollAll = event.target.closest?.('[data-combat-reroll-all]');
+        if (rerollAll) {
+          if (!requireCombatManager()) { event.preventDefault(); return; }
+          rerollAllInitiative();
+          return;
+        }
         const fold = event.target.closest?.('[data-combat-fold]');
         if (fold) {
           const list = tracker.querySelector('.combat-tracker-list');
@@ -429,6 +489,22 @@ export function createCombatController({ selection } = {}) {
         if (!source.startsWith('token-v2:') && !source.startsWith('world-v2:') && source !== 'health') return;
         if (pruneMissingTokens()) return render();
         render();
+      });
+
+      api.combat = Object.freeze({
+        getCombat: () => store.state.combat ? structuredClone(store.state.combat) : null,
+        hasToken: tokenId => Boolean(store.state.combat?.combatants?.some(item => String(item.tokenId) === String(tokenId))),
+        canManage: canManageCombat,
+        rerollAll: () => rerollAllInitiative(),
+        setInitiative(tokenId, value) {
+          if (!requireCombatManager()) return false;
+          const combat = store.state.combat;
+          if (!combat) return false;
+          const target = combat.combatants?.find(item => String(item.tokenId) === String(tokenId));
+          if (!target) return false;
+          if (!setCombatantInitiative(combat, target.id, value)) return false;
+          return persist(`已将 ${tokenName(target.tokenId)} 的先攻设为 ${value} · 已按数值从高到低排列`);
+        },
       });
 
       render();

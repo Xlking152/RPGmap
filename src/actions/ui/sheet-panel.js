@@ -21,6 +21,15 @@ export function installActionUiStyles(documentNode) {
     .rpg-action-card-meta { color:var(--ui-muted,#64717e); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
     .rpg-action-card-ops { display:flex; flex-wrap:wrap; gap:5px; }
     .rpg-action-modal-backdrop { position:fixed; inset:0; z-index:4800; background:rgba(18,23,24,.5); display:grid; place-items:center; padding:16px; }
+    .rpg-action-float-win { position:fixed; z-index:4820; left:50%; top:64px; transform:translateX(-50%); width:min(720px,96vw); max-height:min(88vh,calc(100dvh - 32px)); display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:var(--ui-surface,#fff); border:1px solid var(--ui-line,#c5d1d4); border-radius:10px; box-shadow:0 16px 44px rgba(0,0,0,.26); overflow:hidden; color:var(--ui-ink,#222c33); }
+    .rpg-action-float-win.is-cast-dialog { width:min(400px,94vw); top:92px; }
+    .rpg-action-float-win.is-dragged { transform:none; }
+    .rpg-action-float-win .rpg-action-modal-head { cursor:move; user-select:none; }
+    .rpg-action-preset-fill { display:flex; align-items:center; gap:8px; padding:8px 14px; background:var(--ui-accent-soft,#eef6f7); border-bottom:1px solid var(--ui-line,#dce3e8); font-size:12px; }
+    .rpg-action-preset-fill select { flex:1; min-width:0; padding:4px 7px; border:1px solid var(--ui-line,#cbd6d8); border-radius:5px; font:inherit; background:var(--ui-surface,#fff); }
+    .rpg-action-badge.is-cost { background:#eef0fb; color:#4252a6; }
+    .rpg-cast-cost-box { border:1px solid var(--ui-line,#dce3e8); border-radius:7px; padding:8px 10px; background:var(--ui-surface-alt,#f5f7f9); display:grid; gap:6px; font-size:12px; }
+    .rpg-cast-cost-box.is-short { border-color:#c94d4d; background:#fdf0ef; color:#8f2b2b; }
     .rpg-action-editor { width:min(720px,96vw); max-height:90vh; display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:var(--ui-surface,#fff); border-radius:10px; box-shadow:0 18px 48px rgba(0,0,0,.28); overflow:hidden; color:var(--ui-ink,#222c33); }
     .rpg-action-modal-head, .rpg-action-modal-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 14px; background:var(--ui-surface-alt,#f5f7f9); border-bottom:1px solid var(--ui-line,#dce3e8); }
     .rpg-action-modal-foot { border-bottom:0; border-top:1px solid var(--ui-line,#dce3e8); }
@@ -48,6 +57,7 @@ export function installActionUiStyles(documentNode) {
     .ui-quick-actions-row { display:flex; flex-wrap:wrap; gap:4px; }
     @media(max-width:640px) {
       .rpg-action-row, .rpg-action-row-cond, .rpg-action-row-status { grid-template-columns:1fr 1fr; }
+      .rpg-action-float-win { left:50% !important; top:16px !important; transform:translateX(-50%) !important; width:calc(100vw - 16px) !important; max-height:calc(100dvh - 32px) !important; }
     }
   `;
   documentNode.head.append(style);
@@ -82,6 +92,7 @@ export function renderActorActionsTab({
           <div class="rpg-action-card-title">
             <strong>${escapeHtml(item.name)}</strong>
             <span class="rpg-action-badge">${escapeHtml(summary.categoryLabel)}</span>
+            ${summary.costText ? `<span class="rpg-action-badge is-cost">${escapeHtml(summary.costText)}</span>` : ''}
           </div>
           <span class="rpg-action-card-meta">${escapeHtml(summary.rangeText)} · ${escapeHtml(summary.targetingLabel)}</span>
         </div>

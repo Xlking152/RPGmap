@@ -161,11 +161,25 @@ export function summarizeActionCard(rawAction, unit = 'm') {
     parts.push(`地形破坏 ${action.terrain.damageValue}`);
   }
 
+  const cost = action.cost;
+  let costText = '';
+  if (cost && typeof cost === 'object') {
+    if (cost.type === 'spellSlot') {
+      const lvl = Number.isInteger(cost.spellLevel) ? cost.spellLevel : 1;
+      costText = lvl === 0 ? '0 环戏法' : (cost.label || `${lvl} 环法术位`);
+    } else if (cost.type === 'resource' && cost.resourceId) {
+      costText = `${cost.label || cost.resourceId} ×${cost.amount ?? 1}`;
+    } else if (cost.label) {
+      costText = cost.label;
+    }
+  }
+
   return {
     categoryLabel,
     rangeText,
     targetingLabel,
     checkLabel,
+    costText,
     effectSummary: parts.join(' · ') || '自定义效果',
   };
 }

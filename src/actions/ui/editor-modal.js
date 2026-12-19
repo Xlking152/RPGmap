@@ -15,6 +15,80 @@ import {
   generateActionId,
 } from './io.js';
 
+let floatingWindowZ = 4820;
+
+export function nextFloatingWindowZ() {
+  floatingWindowZ += 1;
+  return floatingWindowZ;
+}
+
+export function installWindowDrag(win, handle, documentNode = document) {
+  if (!win || !handle) return () => {};
+  const winObj = documentNode?.defaultView || globalThis;
+  const bringFront = () => { win.style.zIndex = String(nextFloatingWindowZ()); };
+  let drag = null;
+  const onPointerDown = event => {
+    bringFront();
+    if (event.button !== 0 || event.target?.closest?.('button,input,select,textarea,a')) return;
+    if ((winObj.innerWidth || 1024) <= 640) return;
+    const rect = win.getBoundingClientRect();
+    win.classList.add('is-dragged');
+    win.style.left = `${Math.round(rect.left)}px`;
+    win.style.top = `${Math.round(rect.top)}px`;
+    drag = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+    event.preventDefault();
+  };
+  const onPointerMove = event => {
+    if (!drag) return;
+    const maxW = (winObj.innerWidth || 1280) - 80;
+    const maxH = (winObj.innerHeight || 800) - 48;
+    win.style.left = `${Math.max(8, Math.min(maxW, event.clientX - drag.dx))}px`;
+    win.style.top = `${Math.max(8, Math.min(maxH, event.clientY - drag.dy))}px`;
+  };
+  const onPointerUp = () => { drag = null; };
+  win.addEventListener('pointerdown', bringFront, true);
+  handle.addEventListener('pointerdown', onPointerDown);
+  documentNode.addEventListener('pointermove', onPointerMove);
+  documentNode.addEventListener('pointerup', onPointerUp);
+  documentNode.addEventListener('pointercancel', onPointerUp);
+  return () => {
+    win.removeEventListener('pointerdown', bringFront, true);
+    handle.removeEventListener('pointerdown', onPointerDown);
+    documentNode.removeEventListener('pointermove', onPointerMove);
+    documentNode.removeEventListener('pointerup', onPointerUp);
+    documentNode.removeEventListener('pointercancel', onPointerUp);
+  };
+}
+
+function resourceOptionsHtml(actorResources = [], selectedId = '') {
+  const list = Array.isArray(actorResources) ? actorResources : [];
+  const items = list.map(res => `<option value="${escapeHtml(res.id)}"${String(res.id) === String(selectedId) ? ' selected' : ''}>${escapeHtml(res.name || res.label || res.id)} (${escapeHtml(String(res.current ?? 0))}/${escapeHtml(String(res.max ?? 0))})</option>`);
+  if (selectedId && !list.some(res => String(res.id) === String(selectedId))) {
+    items.unshift(`<option value="${escapeHtml(selectedId)}" selected>${escapeHtml(selectedId)}（当前角色未定义）</option>`);
+  }
+  if (!items.length) {
+    return '<option value="">（当前角色暂无资源池）</option>';
+  }
+  return items.join('');
+}
+
+function presetSelectOptionsHtml(rulesetPresets = [], worldActions = []) {
+  const weapons = rulesetPresets.filter(a => a?.category === 'attack');
+  const abilities = rulesetPresets.filter(a => a?.category === 'ability' || a?.category === 'item');
+  const spells = rulesetPresets.filter(a => a?.category === 'spell');
+  const group = (label, list, source) => {
+    if (!list.length) return '';
+    return `<optgroup label="${escapeHtml(label)}">${list.map(a => `<option value="${escapeHtml(`${source}:${a.id}`)}">${escapeHtml(a.name)}</option>`).join('')}</optgroup>`;
+  };
+  return [
+    '<option value="">— 选择预设一键填充表单 —</option>',
+    group('武器', weapons, 'ruleset'),
+    group('战技 / 能力', abilities, 'ruleset'),
+    group('法术', spells, 'ruleset'),
+    group('世界共享技能库', worldActions, 'world'),
+  ].filter(Boolean).join('');
+}
+
 function optionsHtml(entries, selected) {
   return Object.entries(entries)
     .map(([value, label]) => `<option value="${escapeHtml(value)}"${String(selected) === value ? ' selected' : ''}>${escapeHtml(label)}</option>`)
@@ -95,6 +169,9 @@ function removeStatusRowHtml(op = {}, statusDefinitions = [], index = 0) {
  */
 export function renderActionEditorHtml(rawAction = null, {
   statusDefinitions = [],
+  rulesetPresets = [],
+  worldActions = [],
+  actorResources = [],
   unit = 'm',
   isGm = false,
   isNew = false,
@@ -117,14 +194,25 @@ export function renderActionEditorHtml(rawAction = null, {
   const removeRows = action.effects.removeStatuses.map((op, i) => removeStatusRowHtml(op, statusDefinitions, i)).join('');
   const heal = action.effects.healing || {};
   const t = action.terrain;
+  const cost = action.cost || null;
+  const costType = ['none', 'action', 'spellSlot', 'resource'].includes(cost?.type)
+    ? cost.type
+    : (cost?.type === 'spell' ? 'none' : (cost?.label ? 'action' : 'none'));
+  const costSpellLevel = Number.isInteger(cost?.spellLevel) ? cost.spellLevel : 1;
+  const costAmount = cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' ? 1 : 0);
   const showId = isNew ? '' : action.id;
+  const hasPresets = (rulesetPresets?.length || 0) > 0 || (worldActions?.length || 0) > 0;
+  const presetBar = hasPresets
+    ? `<div class="rpg-action-preset-fill"><span>通用预设</span><select data-editor-preset-select aria-label="通用预设快速填充">${presetSelectOptionsHtml(rulesetPresets, worldActions)}</select></div>`
+    : '';
 
-  return `<form class="rpg-action-editor" data-action-editor-form>
-    <header class="rpg-action-modal-head">
+  return `<form class="rpg-action-float-win" data-action-editor-form>
+    <header class="rpg-action-modal-head" data-float-drag-handle>
       <h3>${isNew ? '新建技能 / 法术' : `编辑技能 · ${escapeHtml(action.name)}`}</h3>
       <button type="button" class="small-button" data-action-modal-close aria-label="关闭">关闭</button>
     </header>
     <div class="rpg-action-editor-body">
+      ${presetBar}
       <fieldset class="rpg-action-group">
         <legend>1 · 基础信息</legend>
         <div class="field-grid">
@@ -132,6 +220,11 @@ export function renderActionEditorHtml(rawAction = null, {
           <label class="field"><span>分类</span><select name="category">${optionsHtml(ACTION_CATEGORY_LABELS, action.category)}</select></label>
           <label class="field"><span>射程（${unitTag}）</span><input name="range" type="number" min="0" step="${resolvedUnit === 'ft' ? '5' : '0.5'}" value="${escapeHtml(String(dim(action.rangeMeters)))}"></label>
           <label class="field"><span>标识 ID（可选）</span><input name="id" maxlength="120" value="${escapeHtml(showId)}" placeholder="留空自动生成"${isNew ? '' : ' readonly'}></label>
+          <label class="field"><span>资源消耗</span><select name="costType" data-editor-cost-type><option value="none"${costType === 'none' ? ' selected' : ''}>无</option><option value="action"${costType === 'action' ? ' selected' : ''}>动作标签</option><option value="spellSlot"${costType === 'spellSlot' ? ' selected' : ''}>法术位</option><option value="resource"${costType === 'resource' ? ' selected' : ''}>角色资源</option></select></label>
+          <label class="field" data-editor-cost-field="spellSlot"><span>法术环阶</span><select name="costSpellLevel">${Array.from({ length: 10 }, (_, lvl) => `<option value="${lvl}"${costSpellLevel === lvl ? ' selected' : ''}>${lvl} 环${lvl === 0 ? '（戏法）' : ''}</option>`).join('')}</select></label>
+          <label class="field" data-editor-cost-field="resource"><span>消耗资源</span><select name="costResourceId">${resourceOptionsHtml(actorResources, cost?.resourceId || '')}</select></label>
+          <label class="field" data-editor-cost-field="amount"><span>消耗数量</span><input name="costAmount" type="number" min="0" step="1" value="${escapeHtml(String(costAmount))}"></label>
+          <label class="field" data-editor-cost-field="label"><span>消耗标签</span><input name="costLabel" maxlength="80" value="${escapeHtml(cost?.label || '')}" placeholder="如：标准动作 / 3 环法术位"></label>
           <label class="field full"><span>描述</span><textarea name="description" rows="2" maxlength="1000" placeholder="简短描述技能效果">${escapeHtml(action.description)}</textarea></label>
         </div>
       </fieldset>
@@ -268,6 +361,37 @@ export function collectActionFromEditorForm(form, { unit = 'm', existingIds = ne
   const terrainDamage = Math.max(0, Number(val('terrainDamage')) || 0);
   const checkKind = val('checkKind') || 'none';
   const dcText = String(val('dc')).trim();
+  const costType = String(val('costType') || '').trim();
+  let cost = null;
+  if (costType === 'spellSlot') {
+    const lvl = Math.max(0, Math.min(9, Math.trunc(Number(val('costSpellLevel')) || 0)));
+    const amount = lvl === 0 ? 0 : Math.max(0, Math.floor(Number(val('costAmount')) || 1));
+    cost = {
+      type: lvl === 0 && amount === 0 ? 'none' : 'spellSlot',
+      spellLevel: lvl,
+      amount,
+      label: String(val('costLabel')).trim() || (lvl === 0 ? '0 环戏法' : `${lvl} 环法术位`),
+    };
+  } else if (costType === 'resource') {
+    const resourceId = String(val('costResourceId')).trim();
+    const amount = Math.max(1, Math.floor(Number(val('costAmount')) || 1));
+    if (resourceId) {
+      cost = {
+        type: 'resource',
+        resourceId,
+        amount,
+        label: String(val('costLabel')).trim() || resourceId,
+      };
+    }
+  } else if (costType === 'action') {
+    cost = {
+      type: 'action',
+      label: String(val('costLabel')).trim() || '标准动作',
+    };
+  } else if (costType === 'none') {
+    const lbl = String(val('costLabel')).trim();
+    cost = lbl ? { type: 'none', label: lbl } : null;
+  }
 
   const raw = {
     id,
@@ -275,6 +399,7 @@ export function collectActionFromEditorForm(form, { unit = 'm', existingIds = ne
     category: val('category') || 'ability',
     description: String(val('description')).trim(),
     rangeMeters: toMeters(val('range')),
+    cost,
     targeting: {
       mode: val('targetingMode') || 'single',
       sizeMeters: toMeters(val('size')),
@@ -328,32 +453,124 @@ function syncEditorVisibility(form) {
   form.querySelectorAll('[data-editor-check-field]').forEach(el => {
     el.hidden = el.dataset.editorCheckField !== kind;
   });
+  const costType = form.querySelector('[data-editor-cost-type]')?.value || 'none';
+  form.querySelectorAll('[data-editor-cost-field="spellSlot"]').forEach(el => { el.hidden = costType !== 'spellSlot'; });
+  form.querySelectorAll('[data-editor-cost-field="resource"]').forEach(el => { el.hidden = costType !== 'resource'; });
+  form.querySelectorAll('[data-editor-cost-field="amount"]').forEach(el => { el.hidden = !['spellSlot', 'resource'].includes(costType); });
+  form.querySelectorAll('[data-editor-cost-field="label"]').forEach(el => { el.hidden = costType === 'none'; });
+}
+
+export function fillEditorFormFromAction(form, rawAction, {
+  statusDefinitions = [],
+  actorResources = [],
+  unit = 'm',
+  preserveId = true,
+} = {}) {
+  const action = normalizeActionDefinition(rawAction || {});
+  const resolvedUnit = normalizeDistanceUnit(unit);
+  const dim = meters => Number(convertMetersForDisplay(Number(meters) || 0, resolvedUnit).toFixed(1));
+  const setVal = (name, value) => {
+    const el = form.querySelector(`[name="${name}"]`);
+    if (el) el.value = value ?? '';
+  };
+  const setCheck = (name, flag) => {
+    const el = form.querySelector(`[name="${name}"]`);
+    if (el) el.checked = flag === true;
+  };
+  setVal('name', action.name);
+  setVal('category', action.category);
+  setVal('range', String(dim(action.rangeMeters)));
+  if (!preserveId) setVal('id', '');
+  setVal('description', action.description);
+
+  const cost = action.cost;
+  const costType = ['none', 'action', 'spellSlot', 'resource'].includes(cost?.type)
+    ? cost.type
+    : (cost?.type === 'spell' ? 'none' : (cost?.label ? 'action' : 'none'));
+  setVal('costType', costType);
+  setVal('costSpellLevel', String(Number.isInteger(cost?.spellLevel) ? cost.spellLevel : 1));
+  const resSelect = form.querySelector('[name="costResourceId"]');
+  if (resSelect) resSelect.innerHTML = resourceOptionsHtml(actorResources, cost?.resourceId || '');
+  setVal('costAmount', String(cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' ? 1 : 0)));
+  setVal('costLabel', cost?.label || '');
+
+  setVal('targetingMode', action.targeting.mode);
+  setVal('size', String(dim(action.targeting.sizeMeters)));
+  setVal('width', String(dim(action.targeting.widthMeters)));
+  setVal('angleDeg', String(action.targeting.angleDeg));
+  setCheck('includeAllies', action.targeting.includeAllies);
+  setCheck('includeSelf', action.targeting.includeSelf);
+
+  setVal('checkKind', action.check.kind);
+  setVal('attackType', action.check.attackType || 'melee');
+  setVal('bonusFormula', action.check.bonusFormula || '');
+  setVal('critThreatMin', String(action.check.critThreatMin));
+  setVal('critMultiplier', String(action.check.critMultiplier));
+  setCheck('confirmCrit', action.check.confirmCrit !== false);
+  setVal('saveAbility', action.check.saveAbility || 'ref');
+  setVal('dc', action.check.dc == null ? '' : String(action.check.dc));
+  setVal('saveOutcome', action.check.saveOutcome || 'negates');
+  setVal('checkExpression', action.check.expression || '');
+  setVal('checkTarget', action.check.target == null ? '' : String(action.check.target));
+
+  const dmgList = form.querySelector('[data-editor-damage-list]');
+  if (dmgList) dmgList.innerHTML = action.effects.damage.map((seg, i) => damageRowHtml(seg, i)).join('');
+  setVal('healingFormula', action.effects.healing?.formula || '');
+  setVal('healingWound', action.effects.healing?.woundType || 'L');
+  const condList = form.querySelector('[data-editor-cond-list]');
+  if (condList) condList.innerHTML = action.effects.conditionalEffects.map((item, i) => conditionalRowHtml(item, i)).join('');
+  const applyList = form.querySelector('[data-editor-apply-status-list]');
+  if (applyList) applyList.innerHTML = action.effects.applyStatuses.map((op, i) => applyStatusRowHtml(op, statusDefinitions, i)).join('');
+  const removeList = form.querySelector('[data-editor-remove-status-list]');
+  if (removeList) removeList.innerHTML = action.effects.removeStatuses.map((op, i) => removeStatusRowHtml(op, statusDefinitions, i)).join('');
+
+  setCheck('terrainEnabled', action.terrain.enabled);
+  setVal('terrainDamage', String(action.terrain.damageValue || 0));
+  setCheck('affectsDoors', action.terrain.affectsDoors);
+  setCheck('affectsWalls', action.terrain.affectsWalls);
+  setCheck('affectsDestructible', action.terrain.affectsDestructible);
+  setCheck('severeDamage', action.terrain.severeDamage);
+  setCheck('craterEnabled', action.terrain.craterEnabled);
+  syncEditorVisibility(form);
 }
 
 export function openActionEditorModal({
   documentNode = document,
   action = null,
   statusDefinitions = [],
+  rulesetPresets = [],
+  worldActions = [],
+  actorResources = [],
   unit = 'm',
   isGm = false,
   isNew = false,
   existingIds = new Set(),
   onSave,
 } = {}) {
-  const backdrop = documentNode.createElement('div');
-  backdrop.className = 'rpg-action-modal-backdrop';
-  backdrop.setAttribute('role', 'dialog');
-  backdrop.setAttribute('aria-modal', 'true');
-  backdrop.innerHTML = renderActionEditorHtml(action, { statusDefinitions, unit, isGm, isNew });
-  documentNode.body.append(backdrop);
+  const template = documentNode.createElement('template');
+  template.innerHTML = renderActionEditorHtml(action, {
+    statusDefinitions,
+    rulesetPresets,
+    worldActions,
+    actorResources,
+    unit,
+    isGm,
+    isNew,
+  }).trim();
+  const form = template.content.firstElementChild;
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-modal', 'false');
+  form.style.zIndex = String(nextFloatingWindowZ());
+  documentNode.body.append(form);
 
-  const form = backdrop.querySelector('[data-action-editor-form]');
   const errorBox = form.querySelector('[data-editor-error]');
   syncEditorVisibility(form);
+  const disposeDrag = installWindowDrag(form, form.querySelector('[data-float-drag-handle]'), documentNode);
 
   const close = () => {
+    disposeDrag();
     documentNode.removeEventListener('keydown', onKeydown);
-    backdrop.remove();
+    form.remove();
   };
   const onKeydown = event => {
     if (event.key === 'Escape') {
@@ -363,8 +580,8 @@ export function openActionEditorModal({
   };
   documentNode.addEventListener('keydown', onKeydown);
 
-  backdrop.addEventListener('click', event => {
-    if (event.target === backdrop || event.target.closest('[data-action-modal-close]')) {
+  form.addEventListener('click', event => {
+    if (event.target.closest('[data-action-modal-close]')) {
       close();
       return;
     }
@@ -384,7 +601,24 @@ export function openActionEditorModal({
   });
 
   form.addEventListener('change', event => {
-    if (event.target.matches('[data-editor-targeting-mode],[data-editor-check-kind]')) {
+    if (event.target.matches('[data-editor-preset-select]')) {
+      const picked = String(event.target.value || '');
+      if (!picked) return;
+      const [source, ...rest] = picked.split(':');
+      const presetId = rest.join(':');
+      const list = source === 'world' ? worldActions : rulesetPresets;
+      const match = list.find(item => String(item?.id) === presetId);
+      if (match) {
+        fillEditorFormFromAction(form, match, {
+          statusDefinitions,
+          actorResources,
+          unit,
+          preserveId: !isNew,
+        });
+      }
+      return;
+    }
+    if (event.target.matches('[data-editor-targeting-mode],[data-editor-check-kind],[data-editor-cost-type]')) {
       syncEditorVisibility(form);
     }
   });
@@ -411,5 +645,5 @@ export function openActionEditorModal({
   });
 
   form.querySelector('[name="name"]')?.focus();
-  return { close };
+  return { close, element: form };
 }

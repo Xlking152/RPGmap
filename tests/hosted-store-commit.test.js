@@ -6,6 +6,7 @@ import { CombatStore } from '../src/combat/store.js';
 import { ChatStore } from '../src/chat/store.js';
 import { EntityStore } from '../src/entities/store.js';
 import * as combatModel from '../src/combat/model.js';
+import { formatSignedBonus, rollInitiativeForActor } from '../src/combat/initiative.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const kinds = [
@@ -78,6 +79,7 @@ async function controllerFixture() {
   const source = (await readFile(new URL('../src/combat/controller.js', import.meta.url), 'utf8'))
     .replace(/^import[\s\S]*?from\s*['"][^'"]+['"];?\r?\n/gm, '').replace(/export function /g, 'function ');
   const factory = runInNewContext(`${source}\ncreateCombatController;`, { ...combatModel, CombatStore,
+    formatSignedBonus, rollInitiativeForActor,
     L: { layerGroup: () => ({ addTo() { return this; }, clearLayers() {} }), circleMarker: () => ({ addTo() {} }) },
     installCombatStyles() {}, renderCombatTracker() {}, renderCombatTopbar() {}, describeActor: () => null,
     worldToLatLng: point => point, getComputedStyle: () => ({ position: 'relative' }), window: { confirm: () => true } });

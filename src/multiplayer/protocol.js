@@ -17,3 +17,5 @@ export function sanitizeMultiplayerName(value, fallback = 'Player') {
 export function normalizeRequestedRole(value) {
   return value === 'gm' ? 'gm' : 'player';
 }
+
+export const ACTION_UNDO_MESSAGE_TYPE = 'action.undo';

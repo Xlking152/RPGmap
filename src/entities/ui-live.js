@@ -40,7 +40,9 @@ import { resolveActiveDistanceUnit } from '../measurement/units.js';
 import { installActionUiStyles, renderActorActionsTab } from '../actions/ui/sheet-panel.js';
 import { openActionEditorModal } from '../actions/ui/editor-modal.js';
 import { openActionPresetModal } from '../actions/ui/preset-modal.js';
+import { openCastDialog } from '../actions/ui/cast-dialog.js';
 import { duplicateActionWithNewId, serializeActionsJson } from '../actions/ui/io.js';
+import { deriveActorDocument } from '../actor/index.js';
 import {
   buildCampaignDirectoryModel,
   buildCompendiumModel,
@@ -881,8 +883,11 @@ export function createEntityUiTool(options = {}) {
           && ['monster', 'npc', 'summon', 'other'].includes(String(actor.type))
           ? `<section class="entity-section entity-danger-zone" data-sheet-edit-only><h3>危险操作</h3><div class="entity-help">删除模板会同时删除所有场景中的关联棋子，并清理战斗引用。</div><button type="button" class="small-button danger" data-sheet-action="delete-template">删除模板</button></section>`
           : '';
+        const headerActionsHtml = runtimeAllowed && Array.isArray(sheetDescription.headerActions) && sheetDescription.headerActions.length
+          ? sheetDescription.headerActions.map(btn => `<button type="button" class="small-button" data-sheet-action="${escapeEntityHtml(btn.id)}" data-sheet-op-confirm="${escapeEntityHtml(btn.confirm || '')}" title="${escapeEntityHtml(btn.label)}">${escapeEntityHtml(btn.label)}</button>`).join('')
+          : '';
         const html = `<div class="entity-sheet-backdrop entity-sheet-window" ${windowAttrs}><div class="entity-sheet entity-sheet-v3 ${canEdit ? '' : 'entity-sheet-readonly'} ${independentTemplate ? 'entity-template-runtime-readonly' : ''}" ${windowAttrs} data-actor-id="${escapeEntityHtml(actor.id)}" data-token-id="${escapeEntityHtml(token?.id || '')}" data-sheet-kind="${escapeEntityHtml(sheetKind)}" data-sheet-mode="${instanceMode ? 'instance' : 'template'}" data-sheet-interaction-mode="${actorSheet.context.mode}" role="dialog" aria-modal="false">
-          ${renderLayoutPart('header', { Actor: ['name', 'type', 'img', 'prototypeToken', 'system', 'effects', 'publicProfile', 'audienceRestricted'], Token: ['actorLink', 'actorDelta', 'effects', 'name', 'img'], StatusDefinition: ['*'] }, () => `<header class="entity-sheet-header">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-sheet-title"><input type="text" aria-label="角色名称" maxlength="80" title="${escapeEntityHtml(token?.name || actor.name)}" value="${escapeEntityHtml(actorSheet.context.editable ? actor.name : token?.name || actor.name)}" data-actor-name ${actorSheet.context.editable ? '' : 'disabled'}>${actorSheet.renderBadges(sheetDescription)}<div class="entity-formbar">${sheetCapabilities.hasVariants ? `<label class="entity-form-selector"><span>当前形态</span><select data-form-select>${(sheetDescription.variants || []).map(item => `<option value="${escapeEntityHtml(item.id)}" ${id(item.id) === id(sheetDescription.currentVariantId) ? 'selected' : ''}>${escapeEntityHtml(item.label)}</option>`).join('')}</select></label>${sheetCapabilities.canCycleVariants ? '<button type="button" class="small-button" title="切换到下一个形态" data-sheet-action="cycle-form">切换</button>' : ''}${!instanceMode && sheetCapabilities.canImportXlsx && actorSheet.context.editable ? `<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="add-form">${renderUiIcon('plus')}形态</button>` : ''}` : ''}${!instanceMode && actorSheet.context.editable ? '<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="avatar">更换头像</button>' : ''}</div><div class="status-title-band">${renderStatusStrip(titleSnapshot.statuses, { limit: 8, emptyText: '' })}</div></div><button type="button" class="small-button entity-sheet-close" title="关闭角色卡" aria-label="关闭角色卡" data-sheet-action="close">${renderUiIcon('x')}</button></header>`)}
+          ${renderLayoutPart('header', { Actor: ['name', 'type', 'img', 'prototypeToken', 'system', 'effects', 'publicProfile', 'audienceRestricted'], Token: ['actorLink', 'actorDelta', 'effects', 'name', 'img'], StatusDefinition: ['*'] }, () => `<header class="entity-sheet-header">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-sheet-title"><input type="text" aria-label="角色名称" maxlength="80" title="${escapeEntityHtml(token?.name || actor.name)}" value="${escapeEntityHtml(actorSheet.context.editable ? actor.name : token?.name || actor.name)}" data-actor-name ${actorSheet.context.editable ? '' : 'disabled'}>${actorSheet.renderBadges(sheetDescription)}<div class="entity-formbar">${sheetCapabilities.hasVariants ? `<label class="entity-form-selector"><span>当前形态</span><select data-form-select>${(sheetDescription.variants || []).map(item => `<option value="${escapeEntityHtml(item.id)}" ${id(item.id) === id(sheetDescription.currentVariantId) ? 'selected' : ''}>${escapeEntityHtml(item.label)}</option>`).join('')}</select></label>${sheetCapabilities.canCycleVariants ? '<button type="button" class="small-button" title="切换到下一个形态" data-sheet-action="cycle-form">切换</button>' : ''}${!instanceMode && sheetCapabilities.canImportXlsx && actorSheet.context.editable ? `<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="add-form">${renderUiIcon('plus')}形态</button>` : ''}` : ''}${!instanceMode && actorSheet.context.editable ? '<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="avatar">更换头像</button>' : ''}${headerActionsHtml}</div><div class="status-title-band">${renderStatusStrip(titleSnapshot.statuses, { limit: 8, emptyText: '' })}</div></div><button type="button" class="small-button entity-sheet-close" title="关闭角色卡" aria-label="关闭角色卡" data-sheet-action="close">${renderUiIcon('x')}</button></header>`)}
           ${renderLayoutPart('classification', { Actor: ['type', 'partyId', 'audienceRestricted'], Token: ['actorLink'] }, () => classificationControls)}${renderLayoutPart('tabs', { Actor: ['type', 'system', 'audienceRestricted'], Token: ['actorLink'] }, () => `<nav class="entity-sheet-tabs" aria-label="角色卡页面">${tabs.map(([tabId, label]) => `<button type="button" class="entity-sheet-tab ${id(tab) === id(tabId) ? 'active' : ''}" aria-current="${id(tab) === id(tabId) ? 'page' : 'false'}" data-sheet-tab="${escapeEntityHtml(tabId)}">${escapeEntityHtml(label)}</button>`).join('')}</nav>`)}
           ${renderLayoutPart('body', { Actor: tab === 'public-profile' ? ['publicProfile', 'audienceRestricted'] : ['system', 'effects', 'name', 'img', 'type', 'prototypeToken', 'audienceRestricted'], Token: tab === 'token' ? ['*'] : tab === 'public-profile' ? [] : ['actorDelta', 'effects', 'actorLink'], StatusDefinition: ['*'] }, () => `<main class="entity-sheet-body">${actorSheetBody(context, tab, actorSheet)}${deleteTemplateDanger}</main>`)}
         </div></div>`;
@@ -1190,6 +1195,8 @@ export function createEntityUiTool(options = {}) {
             documentNode,
             action: null,
             statusDefinitions: worldState.statusDefinitions || [],
+            rulesetPresets: Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [],
+            worldActions,
             unit: resolveActiveDistanceUnit(api),
             isGm: true,
             isNew: true,
@@ -1213,6 +1220,8 @@ export function createEntityUiTool(options = {}) {
             documentNode,
             action: match,
             statusDefinitions: worldState.statusDefinitions || [],
+            rulesetPresets: Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [],
+            worldActions,
             unit: resolveActiveDistanceUnit(api),
             isGm: true,
             isNew: false,
@@ -1345,6 +1354,42 @@ export function createEntityUiTool(options = {}) {
           return;
         }
 
+        const rollBtn = event.target.closest('[data-sheet-roll]');
+        if (rollBtn) {
+          const spec = decodeEntityData(rollBtn.dataset.sheetRoll);
+          if (!spec?.expression) return;
+          const targetToken = context.token || null;
+          const rollLabel = `${actor.name} · ${spec.label || '检定'}`;
+          if (typeof api.dice?.roll === 'function') {
+            const rolled = await api.dice.roll({
+              expression: spec.expression,
+              mode: spec.mode || 'auto',
+              label: rollLabel,
+              actorId: actor.id,
+              ...(targetToken ? { tokenId: targetToken.id } : {}),
+              ...(spec.kind ? { rollKind: spec.kind } : {}),
+            });
+            const total = Number(rolled?.result?.total ?? rolled?.total);
+            if (spec.kind === 'initiative' && targetToken && Number.isFinite(total)) {
+              if (api.combat?.hasToken?.(targetToken.id)) {
+                if (api.combat?.canManage?.()) {
+                  api.combat.setInitiative(targetToken.id, total);
+                  indicator(`${actor.name} 先攻 ${total}`);
+                } else {
+                  setStatus(`${actor.name} 先攻检定：${total}（待 GM 点击聊天记录中的「写入先攻」）`);
+                }
+              } else {
+                indicator(`${actor.name} 先攻 ${total}`);
+              }
+            } else if (rolled && !rolled.redacted) {
+              setStatus(`已掷骰：${rollLabel}（${spec.expression}）`);
+            }
+          } else {
+            setStatus(`掷骰面板未就绪：${rollLabel}（${spec.expression}）`);
+          }
+          return;
+        }
+
         const operationNode = event.target.closest('[data-actor-operation]');
         if (operationNode && operationNode.tagName !== 'INPUT') {
           if (!requireRuntimeEdit(actor, record)) return;
@@ -1401,18 +1446,50 @@ export function createEntityUiTool(options = {}) {
             await api.world.performOperations(ops, { source: 'entities:actor.action.upsert' });
           };
 
+          const rulesetPresets = Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [];
+          const worldActions = Array.isArray(worldState.actions) ? worldState.actions : [];
+          let actorResources = [];
+          try { actorResources = deriveActorDocument(actor, store.actorContext(actor))?.resources || []; } catch { actorResources = []; }
+
           if (op === 'cast') {
             const match = actorActions.find(item => String(item?.id) === targetActionId);
             if (!match) return;
             if (!targetToken) { setStatus('请从地图上的具体棋子角色卡施放技能'); return; }
-            if (api.actions?.beginCast) {
-              api.actions.beginCast({ action: match, casterTokenId: targetToken.id, casterActorId: actor.id });
-            }
+            const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
+            openCastDialog({
+              documentNode,
+              action: match,
+              casterActor: actor,
+              casterToken: targetToken,
+              selectedTargetIds: selectedIds,
+              ruleset: api.ruleset,
+              isGm: isGmRole,
+              bypassIfPreferred: true,
+              onAim: opts => {
+                api.actions?.beginCast?.({
+                  action: match,
+                  casterTokenId: targetToken.id,
+                  casterActorId: actor.id,
+                  ...opts,
+                });
+              },
+              onCastNow: opts => {
+                void api.actions?.castImmediate?.({
+                  action: match,
+                  casterTokenId: targetToken.id,
+                  casterActorId: actor.id,
+                  ...opts,
+                });
+              },
+            });
           } else if (op === 'create') {
             openActionEditorModal({
               documentNode,
               action: null,
               statusDefinitions: worldState.statusDefinitions || [],
+              rulesetPresets,
+              worldActions,
+              actorResources,
               unit: resolveActiveDistanceUnit(api),
               isGm: isGmRole,
               isNew: true,
@@ -1426,6 +1503,9 @@ export function createEntityUiTool(options = {}) {
               documentNode,
               action: match,
               statusDefinitions: worldState.statusDefinitions || [],
+              rulesetPresets,
+              worldActions,
+              actorResources,
               unit: resolveActiveDistanceUnit(api),
               isGm: isGmRole,
               isNew: false,
@@ -1484,6 +1564,30 @@ export function createEntityUiTool(options = {}) {
         if (await tokenController.handleSheetAction(actionNode, actor)) return;
         const action = actionNode.dataset.sheetAction;
         if (action === 'close') closeSheet(record.key);
+        else if (action === 'long-rest') {
+          if (!requireRuntimeEdit(actor, record)) return;
+          const confirmMsg = actionNode.dataset.sheetOpConfirm || '执行长休恢复？将补满 HP、清零非致命伤害，并重置全部法术位与职业资源。';
+          if (!windowNode.confirm?.(confirmMsg)) return;
+          const targetPayload = context.token
+            ? { sceneId: record.sceneId || activeSceneId(api), tokenId: context.token.id, operation: { type: 'rest.long' } }
+            : { sceneId: record.sceneId || activeSceneId(api), actorId: actor.id, operation: { type: 'rest.long' } };
+          try {
+            await api.world.performOperations([{ type: 'actor.runtime.perform', payload: targetPayload }], { source: 'entities:actor.rest.long' });
+            api.chat?.system?.(`${actor.name} 完成长休恢复（已补满 HP、清零非致命伤并重置全部法术位与资源）`);
+            indicator(`${actor.name} 长休恢复完成`);
+            setStatus(`${actor.name} 已完成长休恢复`);
+          } catch (error) {
+            if (error?.code === 'already_rested') {
+              setStatus(`${actor.name} 当前生命与资源已满，无需长休`);
+            } else {
+              setStatus(`长休恢复失败：${error?.message || error}`);
+            }
+          } finally {
+            store.load({ migrateLegacy: false, dropMarkers: false });
+            renderPanel();
+            renderRelatedSheets({ actorIds: [actor.id], tokenIds: [context.token?.id].filter(Boolean) });
+          }
+        }
         else if (action === 'delete-template') {
           if (!record.tokenId && requireActorStructureEdit(record) && requireStructure()) {
             await tokenController.removeActor(record.actorId);

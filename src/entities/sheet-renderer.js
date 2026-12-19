@@ -67,6 +67,10 @@ export function installEntityStyles(documentNode) {
     .entity-grid { display:grid; }
     .entity-stat { display:grid; grid-template-columns:1fr auto; gap:5px 9px; align-items:center; }
     .entity-stat small { grid-column:1/-1; }
+    .entity-roll-btn { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border:1px solid var(--ui-line,#cbd6d8); border-radius:6px; background:var(--ui-surface-alt,#f3f7f7); color:var(--ui-ink,#1f2f31); font:inherit; font-weight:700; cursor:pointer; line-height:1.3; transition:background .12s,border-color .12s,color .12s; }
+    .entity-roll-btn:hover, .entity-roll-btn:focus-visible { background:var(--ui-accent-soft,#e1f2f3); border-color:var(--ui-accent,#087e85); color:var(--ui-accent,#087e85); }
+    .entity-roll-chips { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+    .entity-quick-rolls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px; }
     .entity-detection-ranges, .entity-detection-senses { display:flex; flex-wrap:wrap; align-items:center; }
     .entity-detection-range { display:grid; grid-template-columns:auto 76px; gap:3px 8px; align-items:center; }
     .entity-detection-range small { grid-column:1/-1; color:#758082; }
@@ -138,11 +142,25 @@ function operationData(operation, extra = '') {
   return operation ? ` data-actor-operation="${encodeEntityData(operation)}"${extra}` : '';
 }
 
+function renderRollButton(roll, label, className = '') {
+  if (!roll || typeof roll !== 'object' || !roll.expression) return escapeEntityHtml(label ?? '');
+  const title = `点击掷骰：${roll.expression}${roll.label ? `（${roll.label}）` : ''}`;
+  return `<button type="button" class="entity-roll-btn${className ? ` ${className}` : ''}" data-sheet-roll="${encodeEntityData(roll)}" title="${escapeEntityHtml(title)}">${escapeEntityHtml(label ?? '')}</button>`;
+}
+
 function renderTableCell(cell) {
   if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return `<td>${escapeEntityHtml(cell ?? '')}</td>`;
-  if (!cell.input) return `<td>${escapeEntityHtml(cell.value ?? '')}</td>`;
-  const levelClass = cell.level ? ` entity-value-${escapeEntityHtml(cell.level)}` : '';
-  return `<td><input class="entity-table-input${levelClass}" type="number" step="1" min="${escapeEntityHtml(cell.min ?? '')}" value="${escapeEntityHtml(cell.value ?? 0)}"${operationData(cell.operation)}></td>`;
+  if (cell.input) {
+    const levelClass = cell.level ? ` entity-value-${escapeEntityHtml(cell.level)}` : '';
+    return `<td><input class="entity-table-input${levelClass}" type="number" step="1" min="${escapeEntityHtml(cell.min ?? '')}" value="${escapeEntityHtml(cell.value ?? 0)}"${operationData(cell.operation)}></td>`;
+  }
+  if (Array.isArray(cell.rolls) && cell.rolls.length) {
+    return `<td><div class="entity-roll-chips">${cell.rolls.map(entry => renderRollButton(entry.roll, entry.label ?? entry.value)).join('')}</div></td>`;
+  }
+  if (cell.roll) {
+    return `<td>${renderRollButton(cell.roll, cell.value ?? '')}</td>`;
+  }
+  return `<td>${escapeEntityHtml(cell.value ?? '')}</td>`;
 }
 
 export function renderEntitySheetSection(section) {
@@ -167,7 +185,7 @@ export function renderEntitySheetSection(section) {
     return `<section class="entity-section" data-sheet-section-id="${escapeEntityHtml(section.id || '')}">${title}${items}${actions}${help}</section>`;
   }
   if (section.type === 'stats') {
-    const items = (section.items || []).map(item => `<div class="entity-stat"><span>${escapeEntityHtml(item.label || item.id)}</span><strong>${escapeEntityHtml(item.value)}</strong><small>${escapeEntityHtml(item.detail || '')}</small><label>临时 <input type="number" step="1" value="${escapeEntityHtml(item.adjustment || 0)}"${operationData(item.operation)}></label></div>`).join('');
+    const items = (section.items || []).map(item => `<div class="entity-stat"><span>${item.roll ? renderRollButton(item.roll, item.label || item.id) : escapeEntityHtml(item.label || item.id)}</span><strong>${item.roll ? renderRollButton(item.roll, item.value) : escapeEntityHtml(item.value)}</strong><small>${escapeEntityHtml(item.detail || '')}</small><label>临时 <input type="number" step="1" value="${escapeEntityHtml(item.adjustment || 0)}"${operationData(item.operation)}></label></div>`).join('');
     return `<section class="entity-section" data-sheet-section-id="${escapeEntityHtml(section.id || '')}">${title}<div class="entity-grid">${items || '<div class="entity-empty">暂无数据。</div>'}</div>${help}</section>`;
   }
   if (section.type === 'detection') {
@@ -177,10 +195,13 @@ export function renderEntitySheetSection(section) {
     return `<section class="entity-section" data-sheet-section-id="${escapeEntityHtml(section.id || '')}">${title}<div class="entity-detection-ranges">${ranges}</div><div class="entity-detection-senses">${senses}</div>${help}</section>`;
   }
   if (section.type === 'table') {
+    const quickBar = Array.isArray(section.quickRolls) && section.quickRolls.length
+      ? `<div class="entity-quick-rolls" role="group" aria-label="快捷检定">${section.quickRolls.map(entry => renderRollButton(entry.roll, entry.label)).join('')}</div>`
+      : '';
     const columns = (section.columns || []).map(column => `<th>${escapeEntityHtml(column)}</th>`).join('');
     const rows = (section.rows || []).map(row => `<tr>${(Array.isArray(row) ? row : []).map(renderTableCell).join('')}</tr>`).join('');
     const body = rows || `<tr><td colspan="${Math.max(1, section.columns?.length || 1)}" class="entity-empty">${escapeEntityHtml(section.emptyMessage || '暂无数据。')}</td></tr>`;
-    return `<section class="entity-section" data-sheet-section-id="${escapeEntityHtml(section.id || '')}">${title}${help}<div class="entity-table-scroll" role="region" aria-label="${escapeEntityHtml(section.title || '角色数据')}" tabindex="0"><table class="entity-check-table"><thead><tr>${columns}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+    return `<section class="entity-section" data-sheet-section-id="${escapeEntityHtml(section.id || '')}">${title}${quickBar}${help}<div class="entity-table-scroll" role="region" aria-label="${escapeEntityHtml(section.title || '角色数据')}" tabindex="0"><table class="entity-check-table"><thead><tr>${columns}</tr></thead><tbody>${body}</tbody></table></div></section>`;
   }
   if (section.type === 'text') {
     const blocks = (section.blocks || []).map(block => `<p class="entity-description">${escapeEntityHtml(block)}</p>`).join('');
@@ -203,13 +224,25 @@ export function renderEntityPlayOverview({ sections = [], checks = [], statuses 
   const statusHtml = `<section class="entity-section entity-play-statuses" data-sheet-section-id="play-statuses"><div class="entity-play-section-head"><h3>当前状态</h3><button type="button" class="small-button" data-sheet-overview-target="status">管理${renderUiIcon('chevron-right')}</button></div><div class="entity-play-status-list">${active.length ? active.map(status => `<div class="entity-play-status" data-status-id="${escapeEntityHtml(status.id || status.definitionId || '')}"><span class="entity-play-status-icon">${renderUiIcon(status.icon || 'circle-dot')}</span><strong>${escapeEntityHtml(status.label || status.name || '状态')}${Number(status.stacks) > 1 ? ` ×${Math.floor(Number(status.stacks))}` : ''}</strong>${status.duration ? `<small>剩余 ${escapeEntityHtml(status.duration.remaining)} ${status.duration.unit === 'rounds' ? '轮' : '回合'}</small>` : '<small>持续</small>'}</div>`).join('') : '<p class="entity-help">无持续状态</p>'}</div></section>`;
   const tables = checks.filter(section => section.type === 'table' && section.rows?.length);
   if (!resources.length && !tables.length) return `${renderEntitySheetSections(sections)}${statusHtml}`;
-  const checksHtml = tables.length ? `<section class="entity-section entity-play-checks" data-sheet-section-id="play-checks"><div class="entity-play-section-head"><h3>常用鉴定</h3><button type="button" class="small-button" data-sheet-overview-target="checks">完整列表${renderUiIcon('chevron-right')}</button></div>${tables.slice(0, 2).map(table => `<div class="entity-play-check-group"><h4>${escapeEntityHtml(table.title || '')}</h4>${table.rows.slice(0, 4).map(row => `<div class="entity-play-check-row">${row.slice(0, Math.min(3, row.length)).map((cell, index) => `<span${index === 0 ? ' class="entity-play-check-label"' : ''}>${escapeEntityHtml(cell && typeof cell === 'object' ? cell.value ?? '' : cell ?? '')}</span>`).join('')}</div>`).join('')}</div>`).join('')}</section>` : '';
+  const quickRollSections = sections.filter(section => Array.isArray(section.quickRolls) && section.quickRolls.length);
+  const quickRollHtml = quickRollSections.length
+    ? `<section class="entity-section entity-play-quick-rolls" data-sheet-section-id="play-quick-rolls"><h3>快捷检定</h3><div class="entity-quick-rolls">${quickRollSections.flatMap(sec => sec.quickRolls).map(entry => renderRollButton(entry.roll, entry.label)).join('')}</div></section>`
+    : '';
+  const checksHtml = tables.length ? `<section class="entity-section entity-play-checks" data-sheet-section-id="play-checks"><div class="entity-play-section-head"><h3>常用鉴定</h3><button type="button" class="small-button" data-sheet-overview-target="checks">完整列表${renderUiIcon('chevron-right')}</button></div>${tables.slice(0, 2).map(table => `<div class="entity-play-check-group"><h4>${escapeEntityHtml(table.title || '')}</h4>${table.rows.slice(0, 4).map(row => `<div class="entity-play-check-row">${row.slice(0, Math.min(3, row.length)).map((cell, index) => {
+    if (cell && typeof cell === 'object' && cell.roll) {
+      return `<span${index === 0 ? ' class="entity-play-check-label"' : ''}>${renderRollButton(cell.roll, cell.value ?? '')}</span>`;
+    }
+    if (cell && typeof cell === 'object' && Array.isArray(cell.rolls) && cell.rolls.length) {
+      return `<span class="entity-roll-chips">${cell.rolls.map(entry => renderRollButton(entry.roll, entry.label ?? entry.value)).join('')}</span>`;
+    }
+    return `<span${index === 0 ? ' class="entity-play-check-label"' : ''}>${escapeEntityHtml(cell && typeof cell === 'object' ? cell.value ?? '' : cell ?? '')}</span>`;
+  }).join('')}</div>`).join('')}</div>`).join('')}</section>` : '';
   const extra = sections.filter(section => section.type !== 'resources').map(section => {
     if (section.type !== 'detection') return renderEntitySheetSection(section);
     const unit = section.unit || 'm';
     return `<section class="entity-section entity-play-detection" data-sheet-section-id="${escapeEntityHtml(section.id || '')}"><h3>${escapeEntityHtml(section.title || '侦测')}</h3><div>${(section.ranges || []).map(range => `<span>${escapeEntityHtml(range.label)} <strong>${escapeEntityHtml(range.value)} ${escapeEntityHtml(unit)}</strong></span>`).join('')}</div>${(section.senses || []).filter(sense => sense.value).map(sense => `<small>${escapeEntityHtml(sense.label)}</small>`).join('')}</section>`;
   }).join('');
-  return `${resourceHtml}${statusHtml}${checksHtml}<details class="entity-play-details" data-sheet-section-id="play-details"><summary>侦测与角色资料${renderUiIcon('chevron-down')}</summary>${extra}</details>`;
+  return `${quickRollHtml}${resourceHtml}${statusHtml}${checksHtml}<details class="entity-play-details" data-sheet-section-id="play-details"><summary>侦测与角色资料${renderUiIcon('chevron-down')}</summary>${extra}</details>`;
 }
 
 export function actorUiCapabilities(ruleset, sheetDescription = {}) {

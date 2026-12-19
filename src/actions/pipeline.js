@@ -15,16 +15,41 @@ function cleanText(value, fallback = '') {
   return text || fallback;
 }
 
-function resolveSimpleAttributePlaceholder(formula, actor, ruleset) {
+export function normalizeSituationalModifiers(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const checkBonus = Math.trunc(finite(raw.checkBonus, 0));
+  const damageBonus = Math.trunc(finite(raw.damageBonus, 0));
+  const label = cleanText(raw.label, '', 60);
+  if (checkBonus === 0 && damageBonus === 0 && !label) return null;
+  return {
+    checkBonus: Math.max(-99, Math.min(99, checkBonus)),
+    damageBonus: Math.max(-99, Math.min(99, damageBonus)),
+    label: label || '临时修正',
+  };
+}
+
+function normalizeSignedFormula(expr) {
+  let text = String(expr ?? '').replace(/\s+/g, '');
+  if (!text) return '0';
+  let prev = '';
+  while (prev !== text) {
+    prev = text;
+    text = text.replace(/\+\-/g, '-').replace(/\-\+/g, '-').replace(/\-\-/g, '+').replace(/\+\+/g, '+');
+  }
+  return text.startsWith('+') ? text.slice(1) : text;
+}
+
+function resolveSimpleAttributePlaceholder(formula, actor, ruleset, effects = undefined) {
   const raw = String(formula ?? '').trim();
   if (!raw) return '0';
-  return raw.replace(/@([a-zA-Z0-9_.-]+)/g, (_match, path) => {
+  const ctx = Array.isArray(effects) ? { effects } : {};
+  const substituted = raw.replace(/@([a-zA-Z0-9_.-]+)/g, (_match, path) => {
     if (!actor) return '0';
     let value = null;
     if (typeof ruleset?.actor?.resolveAttribute === 'function') {
       try {
-        value = ruleset.actor.resolveAttribute(actor, path);
-        if (value == null) value = ruleset.actor.resolveAttribute(actor, `system.attributes.${path}`);
+        value = ruleset.actor.resolveAttribute(actor, path, ctx);
+        if (value == null) value = ruleset.actor.resolveAttribute(actor, `system.attributes.${path}`, ctx);
       } catch {
         value = null;
       }
@@ -46,12 +71,13 @@ function resolveSimpleAttributePlaceholder(formula, actor, ruleset) {
     }
     return Number.isFinite(Number(value)) ? String(Number(value)) : '0';
   });
+  return normalizeSignedFormula(substituted);
 }
 
-function evaluateBonusValue(formula, { actor = null, ruleset = null, rng = undefined, context = {} } = {}) {
+function evaluateBonusValue(formula, { actor = null, ruleset = null, rng = undefined, context = {}, effects = undefined } = {}) {
   const text = cleanText(formula == null ? '' : String(formula), '0');
   if (/^[+-]?\d+$/.test(text)) return { value: Number(text), formula: text, roll: null };
-  const substituted = resolveSimpleAttributePlaceholder(text, actor, ruleset);
+  const substituted = resolveSimpleAttributePlaceholder(text, actor, ruleset, effects);
   if (/^[+-]?\d+$/.test(substituted)) return { value: Number(substituted), formula: substituted, roll: null };
   try {
     const rolled = rollDice(substituted, rng ? { rng } : {});
@@ -113,10 +139,9 @@ function rollD20WithModifier(bonus, { rng = undefined } = {}) {
   return { roll, natural, total: finite(roll.total, 0), modifier: mod, expression: expr };
 }
 
-function evaluateFormulaValue(formula, { actor = null, ruleset = null, rng = undefined } = {}) {
+function evaluateFormulaValue(formula, { actor = null, ruleset = null, rng = undefined, effects = undefined } = {}) {
   const raw = cleanText(formula == null ? '' : String(formula), '0');
-  const substituted = resolveSimpleAttributePlaceholder(raw, actor, ruleset);
-  const expr = substituted.startsWith('+') ? substituted.slice(1) : substituted;
+  const expr = resolveSimpleAttributePlaceholder(raw, actor, ruleset, effects);
   const rolled = rollDice(expr || '0', rng ? { rng } : {});
   return {
     expression: expr,
@@ -173,16 +198,59 @@ function safeResolveTargetStatuses(targetToken, targetActor, statusDefinitions, 
   }
 }
 
+function extractModifierSources(calc, { extraSources = [], skipBase = false } = {}) {
+  const result = [];
+  const activeById = new Map();
+  if (Array.isArray(calc?.activeBonuses)) {
+    for (const item of calc.activeBonuses) {
+      if (item?.sourceId) activeById.set(String(item.sourceId), item);
+    }
+  }
+  if (Array.isArray(calc?.sources)) {
+    for (const src of calc.sources) {
+      if (!src || src.applied === false) continue;
+      if (skipBase && /^base:(bab|str|dex|size)$/i.test(String(src.sourceId || ''))) continue;
+      const val = Number(src.value);
+      if (!Number.isFinite(val) || val === 0) continue;
+      const active = src.sourceId ? activeById.get(String(src.sourceId)) : null;
+      const rawType = active?.bonusTypeLabel || src.bonusTypeLabel || '';
+      const type = rawType && rawType !== '无类型' && rawType !== 'untyped' ? String(rawType) : '';
+      result.push({
+        label: String(src.label || src.sourceId || '修正'),
+        value: Math.trunc(val),
+        ...(type ? { type } : {}),
+      });
+    }
+  }
+  for (const extra of extraSources) {
+    if (!extra) continue;
+    const val = Number(extra.value);
+    if (!Number.isFinite(val) || val === 0) continue;
+    result.push({
+      label: String(extra.label || '调整'),
+      value: Math.trunc(val),
+      ...(extra.type ? { type: String(extra.type) } : {}),
+    });
+  }
+  return result;
+}
+
 function runCheckStage({
   action,
   casterActor,
+  casterDerived = null,
+  casterEffects = [],
   targetToken,
   targetActor,
+  targetEffects = [],
   ruleset,
   rng,
   context,
+  situationalModifiers = null,
 }) {
   const checkCfg = action.check || { kind: 'none' };
+  const sitCheckBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.checkBonus, 0)) : 0;
+  const sitLabel = situationalModifiers?.label || '';
   const customEval = typeof ruleset?.actions?.evaluateActionCheck === 'function'
     ? ruleset.actions.evaluateActionCheck
     : null;
@@ -192,7 +260,7 @@ function runCheckStage({
 
   let targetDerived = null;
   if (targetActor && typeof ruleset?.actor?.derive === 'function') {
-    try { targetDerived = ruleset.actor.derive(targetActor, { effects: targetActor.effects || [] }); }
+    try { targetDerived = ruleset.actor.derive(targetActor, { effects: targetEffects }); }
     catch { targetDerived = null; }
   }
 
@@ -221,28 +289,65 @@ function runCheckStage({
         action,
         kind: 'attack',
         casterActor,
+        casterEffects,
         targetActor,
+        targetEffects,
         targetToken,
         bonusFormula: checkCfg.bonusFormula,
         ruleset,
         context,
       });
-      if (Number.isFinite(Number(resolved))) modifierBonus = Number(resolved);
-      else if (resolved && Number.isFinite(Number(resolved.value))) modifierBonus = Number(resolved.value);
+      if (resolved !== null && resolved !== undefined && Number.isFinite(Number(resolved))) modifierBonus = Number(resolved);
+      else if (resolved && resolved.value !== null && resolved.value !== undefined && Number.isFinite(Number(resolved.value))) modifierBonus = Number(resolved.value);
     }
     const evaluatedBonus = modifierBonus !== null
       ? { value: modifierBonus, formula: String(modifierBonus), roll: null }
-      : evaluateBonusValue(checkCfg.bonusFormula || '0', { actor: casterActor, ruleset, rng });
+      : evaluateBonusValue(checkCfg.bonusFormula || '0', { actor: casterActor, ruleset, rng, effects: casterEffects });
+    const baseModifier = Math.trunc(finite(evaluatedBonus.value, 0));
+    const effectiveModifier = baseModifier + sitCheckBonus;
     const targetAc = readTargetDefense(targetActor, targetDerived, checkCfg.defenseStat || 'ac', 10);
+
+    const rawBonusFormula = String(checkCfg.bonusFormula ?? '').trim();
+    const attackType = checkCfg.attackType || 'melee';
+    const defenseStat = checkCfg.defenseStat || 'ac';
+    const attackCalc = defenseStat === 'cmd'
+      ? casterDerived?.combat?.calculations?.cmb
+      : (attackType === 'ranged' || attackType === 'ranged_touch')
+        ? casterDerived?.combat?.calculations?.rangedAttack
+        : casterDerived?.combat?.calculations?.meleeAttack;
+    const isFixedNumeric = Boolean(rawBonusFormula) && !/^[+-]?0$/.test(rawBonusFormula) && /^[+-]?\d+$/.test(rawBonusFormula);
+    const extraModSources = [];
+    if (sitCheckBonus !== 0) extraModSources.push({ label: sitLabel || '临时修正', value: sitCheckBonus });
+    let modifierSources = [];
+    if (isFixedNumeric) {
+      const fixedVal = Math.trunc(Number(rawBonusFormula));
+      modifierSources = extractModifierSources(attackCalc, {
+        skipBase: true,
+        extraSources: [{ label: '基础加值', value: fixedVal }, ...extraModSources],
+      });
+    } else if (attackCalc && Number.isFinite(Number(attackCalc.result))) {
+      const formulaDiff = baseModifier - Math.trunc(Number(attackCalc.result));
+      const extras = formulaDiff !== 0
+        ? [{ label: formulaDiff > 0 ? '公式/专长调整' : '公式/减值调整', value: formulaDiff }, ...extraModSources]
+        : extraModSources;
+      modifierSources = extractModifierSources(attackCalc, { extraSources: extras });
+    } else if (extraModSources.length > 0 || baseModifier !== 0) {
+      modifierSources = [
+        ...(baseModifier !== 0 ? [{ label: '攻击加值', value: baseModifier }] : []),
+        ...extraModSources,
+      ];
+    }
 
     if (customEval) {
       const customResult = customEval({
         action,
         kind: 'attack',
         casterActor,
+        casterEffects,
         targetActor,
+        targetEffects,
         targetToken,
-        modifier: evaluatedBonus.value,
+        modifier: effectiveModifier,
         targetValue: targetAc,
         critThreatMin: checkCfg.critThreatMin,
         critMultiplier: checkCfg.critMultiplier,
@@ -257,11 +362,17 @@ function runCheckStage({
           attackType: checkCfg.attackType || 'melee',
           damageMultiplier: 1,
           ...customResult,
+          ...(modifierSources.length ? { modifierSources } : {}),
+          ...(sitCheckBonus !== 0 ? {
+            baseModifier,
+            situationalBonus: sitCheckBonus,
+            situationalLabel: sitLabel || '临时修正',
+          } : {}),
         };
       }
     }
 
-    const attack = rollD20WithModifier(evaluatedBonus.value, { rng });
+    const attack = rollD20WithModifier(effectiveModifier, { rng });
     const nat1 = attack.natural === 1;
     const nat20 = attack.natural === 20;
     const critThreat = !nat1 && (nat20 || (attack.natural !== null && attack.natural >= checkCfg.critThreatMin));
@@ -275,7 +386,7 @@ function runCheckStage({
     let isCrit = false;
     if (hit && critThreat) {
       if (checkCfg.confirmCrit) {
-        const confirm = rollD20WithModifier(evaluatedBonus.value, { rng });
+        const confirm = rollD20WithModifier(effectiveModifier, { rng });
         confirmRoll = confirm.roll;
         confirmNatural = confirm.natural;
         confirmTotal = confirm.total;
@@ -309,6 +420,12 @@ function runCheckStage({
       natural: attack.natural,
       total: attack.total,
       modifier: attack.modifier,
+      ...(modifierSources.length ? { modifierSources } : {}),
+      ...(sitCheckBonus !== 0 ? {
+        baseModifier,
+        situationalBonus: sitCheckBonus,
+        situationalLabel: sitLabel || '临时修正',
+      } : {}),
       targetValue: targetAc,
       defenseStat: checkCfg.defenseStat || 'ac',
       defenseLabel: 'AC',
@@ -332,17 +449,19 @@ function runCheckStage({
         action,
         kind: 'save_dc',
         casterActor,
+        casterEffects,
         targetActor,
+        targetEffects,
         targetToken,
         bonusFormula: checkCfg.dc,
         ruleset,
         context,
       });
-      if (Number.isFinite(Number(resolvedDc))) dc = Number(resolvedDc);
-      else if (resolvedDc && Number.isFinite(Number(resolvedDc.value))) dc = Number(resolvedDc.value);
+      if (resolvedDc !== null && resolvedDc !== undefined && Number.isFinite(Number(resolvedDc))) dc = Number(resolvedDc);
+      else if (resolvedDc && resolvedDc.value !== null && resolvedDc.value !== undefined && Number.isFinite(Number(resolvedDc.value))) dc = Number(resolvedDc.value);
     }
     if (dc === null) {
-      dc = checkCfg.dc === null ? 10 : evaluateBonusValue(String(checkCfg.dc), { actor: casterActor, ruleset, rng }).value;
+      dc = checkCfg.dc === null ? 10 : evaluateBonusValue(String(checkCfg.dc), { actor: casterActor, ruleset, rng, effects: casterEffects }).value;
     }
 
     let saveBonus = null;
@@ -352,13 +471,15 @@ function runCheckStage({
         kind: 'save',
         saveAbility: ability,
         casterActor,
+        casterEffects,
         targetActor,
+        targetEffects,
         targetToken,
         ruleset,
         context,
       });
-      if (Number.isFinite(Number(resolvedSave))) saveBonus = Number(resolvedSave);
-      else if (resolvedSave && Number.isFinite(Number(resolvedSave.value))) saveBonus = Number(resolvedSave.value);
+      if (resolvedSave !== null && resolvedSave !== undefined && Number.isFinite(Number(resolvedSave))) saveBonus = Number(resolvedSave);
+      else if (resolvedSave && resolvedSave.value !== null && resolvedSave.value !== undefined && Number.isFinite(Number(resolvedSave.value))) saveBonus = Number(resolvedSave.value);
     }
     if (saveBonus === null) saveBonus = readTargetSaveBonus(targetActor, targetDerived, ability);
 
@@ -380,6 +501,8 @@ function runCheckStage({
       ? `${abilityLabel}豁免成功（${rolled.total} vs DC ${dc} · ${saveOutcome === 'negates' ? '免伤' : saveOutcome === 'half' ? '减半' : '部分生效'}）`
       : `${abilityLabel}豁免失败（${rolled.total} vs DC ${dc}）`;
 
+    const saveCalc = targetDerived?.saves?.details?.[ability]?.calculation || null;
+    const saveModifierSources = extractModifierSources(saveCalc);
     return {
       kind: 'save',
       saveAbility: ability,
@@ -393,6 +516,7 @@ function runCheckStage({
       natural: rolled.natural,
       total: rolled.total,
       modifier: rolled.modifier,
+      ...(saveModifierSources.length ? { modifierSources: saveModifierSources } : {}),
       dc,
       targetValue: dc,
       outcome,
@@ -481,9 +605,12 @@ export function executeActionPipeline({
   rng = undefined,
   mapPackage = null,
   terrainEnabled = undefined,
+  situationalModifiers: rawSituational = null,
   context = {},
 } = {}) {
   const action = normalizeActionDefinition(rawAction);
+  const situationalModifiers = normalizeSituationalModifiers(rawSituational);
+  const sitDamageBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.damageBonus, 0)) : 0;
   const targetStage = resolveActionTargets({
     action,
     casterToken,
@@ -500,6 +627,20 @@ export function executeActionPipeline({
   const actorMap = actorsById instanceof Map ? actorsById : new Map(Object.entries(actorsById || {}));
   const checkCfg = action.check;
   const effectsCfg = action.effects;
+  const casterEffects = safeResolveTargetStatuses(casterToken, casterActor, statusDefinitions, ruleset);
+  let casterDerived = null;
+  let casterDamageBonus = 0;
+  if (casterActor && typeof ruleset?.actor?.derive === 'function') {
+    try {
+      casterDerived = ruleset.actor.derive(casterActor, { effects: casterEffects });
+      if (Number.isFinite(Number(casterDerived?.combat?.damageBonus))) {
+        casterDamageBonus = Math.trunc(Number(casterDerived.combat.damageBonus));
+      }
+    } catch {
+      casterDerived = null;
+      casterDamageBonus = 0;
+    }
+  }
 
   const targetResults = targetStage.targets.map(targetToken => {
     const baseTargetActor = actorMap.get(String(targetToken.actorId)) || null;
@@ -537,11 +678,15 @@ export function executeActionPipeline({
     const check = runCheckStage({
       action,
       casterActor,
+      casterDerived,
+      casterEffects,
       targetToken,
       targetActor,
+      targetEffects: statuses,
       ruleset,
       rng,
       context,
+      situationalModifiers,
     });
 
     const damageSegments = [];
@@ -555,19 +700,30 @@ export function executeActionPipeline({
 
     if (canDealDamage) {
       const mult = check.kind === 'save' ? check.damageMultiplier : 1;
-      for (const segment of effectsCfg.damage) {
-        const rolled = evaluateFormulaValue(segment.formula, { actor: casterActor, ruleset, rng });
+      for (const [segIndex, segment] of effectsCfg.damage.entries()) {
+        const rolled = evaluateFormulaValue(segment.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
+        const segSitBonus = segIndex === 0 ? sitDamageBonus : 0;
+        const segStatusDamageBonus = (segIndex === 0 && check.kind === 'attack') ? casterDamageBonus : 0;
         const critFactor = check.isCrit && segment.multiplyOnCrit !== false
           ? Math.max(1, finite(check.critMultiplier ?? checkCfg.critMultiplier, 2))
           : 1;
-        const preSaveAmount = rolled.total * critFactor;
+        const adjustedTotal = Math.max(0, rolled.total + segSitBonus + segStatusDamageBonus);
+        const preSaveAmount = adjustedTotal * critFactor;
         const finalAmount = Math.max(0, Math.floor(preSaveAmount * mult));
         damageSegments.push({
           label: segment.label,
           formula: rolled.expression,
           damageType: segment.damageType,
           woundType: segment.woundType || 'L',
-          rawTotal: rolled.total,
+          rawTotal: adjustedTotal,
+          ...(segSitBonus !== 0 ? {
+            baseTotal: rolled.total,
+            situationalBonus: segSitBonus,
+            situationalLabel: situationalModifiers?.label || '临时修正',
+          } : {}),
+          ...(segStatusDamageBonus !== 0 ? {
+            statusDamageBonus: segStatusDamageBonus,
+          } : {}),
           critMultiplier: critFactor,
           saveMultiplier: mult,
           amount: finalAmount,
@@ -592,7 +748,7 @@ export function executeActionPipeline({
       if (canDealDamage) {
         const mult = check.kind === 'save' ? check.damageMultiplier : 1;
         for (const extra of conditional.extraDamage) {
-          const rolled = evaluateFormulaValue(extra.formula, { actor: casterActor, ruleset, rng });
+          const rolled = evaluateFormulaValue(extra.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
           const critFactor = check.isCrit && extra.multiplyOnCrit !== false
             ? Math.max(1, finite(check.critMultiplier ?? checkCfg.critMultiplier, 2))
             : 1;
@@ -629,7 +785,7 @@ export function executeActionPipeline({
     // 治疗效果
     let healing = null;
     if (effectsCfg.healing) {
-      const rolled = evaluateFormulaValue(effectsCfg.healing.formula, { actor: casterActor, ruleset, rng });
+      const rolled = evaluateFormulaValue(effectsCfg.healing.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
       healing = {
         label: effectsCfg.healing.label || '治疗',
         formula: rolled.expression,
@@ -747,9 +903,16 @@ export function executeActionPipeline({
       origin: targetStage.origin,
       targetPoint: targetStage.targetPoint,
       targetIds: targetStage.targetIds,
+      outOfRangeTargetIds: targetStage.outOfRangeTargetIds || [],
+      outOfRangeTargets: targetStage.outOfRangeTargets || [],
+      ...(targetStage.targetPointOutOfRange ? {
+        targetPointOutOfRange: true,
+        targetPointDistanceMeters: targetStage.targetPointDistanceMeters,
+      } : {}),
       areaSnapshot: targetStage.areaSnapshot,
     },
     targets: targetResults,
     terrain,
+    ...(situationalModifiers ? { situationalModifiers } : {}),
   };
 }

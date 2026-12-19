@@ -10,11 +10,12 @@ import { createDamagePreview } from '../../engine/state.js';
 import { formatDistance, resolveActiveDistanceUnit } from '../../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../../path/labels.js';
 import { normalizeActionDefinition } from '../model.js';
-import { buildActionAreaSnapshot } from '../targeting.js';
+import { buildActionAreaSnapshot, isTargetInActionRange } from '../targeting.js';
 import { executeActionPipeline } from '../pipeline.js';
 import {
   applyActionResolutionToState,
   buildActionResolutionData,
+  consumeCasterResourceInState,
   formatActionSummaryText,
 } from '../resolution.js';
 import { installActionUiStyles } from './sheet-panel.js';
@@ -71,6 +72,7 @@ export function createActionAimingSystem() {
       let session = null;
       let hud = null;
       let previousTool = 'pan';
+      let suppressClickUntil = 0;
 
       const status = msg => api.setStatus?.(msg);
       const clearLayers = () => { aimLayer.clearLayers(); labelLayer.clearLayers(); };
@@ -230,8 +232,15 @@ export function createActionAimingSystem() {
           for (const token of candidateTokens()) {
             const point = tokenPoint(token);
             if (!point) continue;
-            const inRange = !session.action.rangeMeters || !session.origin
-              || distanceMeters(session.origin, point, scale) <= session.action.rangeMeters + 1e-6;
+            const rangeCheck = isTargetInActionRange({
+              origin: session.origin,
+              targetPoint: point,
+              rangeMeters: session.action.rangeMeters,
+              casterToken: session.casterToken,
+              targetToken: token,
+              mapPackage: api.mapPackage,
+            });
+            const inRange = rangeCheck.inRange;
             const selected = session.selectedTargetIds.has(String(token.id));
             if (!inRange && !selected) continue;
             L.circleMarker(worldToLatLng(point, api.mapPackage.height), {
@@ -276,11 +285,137 @@ export function createActionAimingSystem() {
 
       const cancel = (message = '已取消施放') => {
         if (!session) return false;
+        suppressClickUntil = Date.now() + 250;
         session = null;
         clearLayers();
         renderHud();
+        api.emit?.('action:aim-change', { aiming: false });
         if (api.getTool?.() === 'action-aim') api.setTool?.(previousTool || 'pan');
         if (message) status(message);
+        return true;
+      };
+
+      const executeCastPayload = async ({
+        action,
+        casterToken,
+        casterActor,
+        targetIds = [],
+        origin = null,
+        targetPoint = null,
+        headingDeg = 0,
+        situationalModifiers = null,
+        consumeResource = true,
+        forceConsume = false,
+      }) => {
+        const savedId = findSavedActionId(api, action, casterActor);
+        const multiplayer = api.multiplayer?.getStatus?.();
+        if (multiplayer?.connected && typeof api.multiplayer?.castAction === 'function') {
+          const ack = await api.multiplayer.castAction({
+            casterTokenId: casterToken ? String(casterToken.id) : null,
+            ...(savedId ? { actionId: savedId } : { action }),
+            targetIds,
+            origin,
+            targetPoint,
+            headingDeg,
+            ...(situationalModifiers ? { situationalModifiers } : {}),
+            consumeResource,
+            forceConsume,
+          });
+          if (ack?.status === 'pending') {
+            api.chat?.activate?.();
+            status(`【${action.name}】已生成待审批战报，请在记录栏确认结算`);
+          } else {
+            status(`【${action.name}】已完成结算`);
+          }
+          return true;
+        }
+
+        // 本地离线模式：直接复用同一套 4 段式管线、资源扣减与原子状态提交
+        const state = api.getState();
+        const world = state?.preferences?.worldV2;
+        const scene = world?.scenes?.find(item => String(item?.id) === String(world?.activeSceneId)) || null;
+        if (!scene) throw new Error('当前活动场景不存在');
+        let baseState = state;
+        let resourceConsumed = null;
+        if (consumeResource !== false) {
+          const consumed = consumeCasterResourceInState(state, {
+            casterTokenId: casterToken ? String(casterToken.id) : null,
+            casterActorId: casterActor?.id ? String(casterActor.id) : null,
+            action,
+            force: forceConsume === true,
+            ruleset: api.ruleset,
+          });
+          baseState = consumed.state;
+          resourceConsumed = consumed.resourceConsumed;
+        }
+        const actorsById = new Map((world.actors || []).map(actor => [String(actor.id), actor]));
+        const pipelineResult = executeActionPipeline({
+          action,
+          casterToken,
+          casterActor,
+          origin,
+          targetPoint,
+          headingDeg,
+          explicitTargetIds: targetIds,
+          scene,
+          actorsById,
+          statusDefinitions: world.statusDefinitions || [],
+          ruleset: api.ruleset,
+          mapPackage: api.mapPackage,
+          situationalModifiers,
+        });
+        const resolutionMode = world?.settings?.combatResolutionMode === 'gm-review' ? 'gm-review' : 'auto';
+        const resolutionId = `res-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`;
+        const now = new Date().toISOString();
+        const pendingData = buildActionResolutionData(pipelineResult, {
+          resolutionId,
+          status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
+          mode: resolutionMode,
+        });
+        if (resourceConsumed) pendingData.resourceConsumed = resourceConsumed;
+
+        if (resolutionMode === 'auto') {
+          const applied = applyActionResolutionToState(baseState, pendingData, {
+            now,
+            ruleset: api.ruleset,
+            mapPackage: api.mapPackage,
+            source: { role: 'offline', authoritativeAction: true },
+            resolvedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
+          });
+          applied.state.preferences.chatSystem = applied.state.preferences.chatSystem || { schemaVersion: 1, messages: [] };
+          applied.state.preferences.chatSystem.messages = [
+            ...(applied.state.preferences.chatSystem.messages || []),
+            {
+              id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
+              type: 'combat',
+              text: formatActionSummaryText(applied.resolution),
+              createdAt: now,
+              sender: { id: 'offline', name: '本地 GM', role: 'gm' },
+              data: applied.resolution,
+            },
+          ].slice(-500);
+          await Promise.resolve(api.commitState(applied.state, { source: 'action:cast', render: true }));
+          api.emit?.('chat:change', { appendedIds: [resolutionId] });
+          status(`【${action.name}】已完成本地结算`);
+        } else {
+          const nextState = structuredClone(baseState);
+          nextState.preferences.chatSystem = nextState.preferences.chatSystem || { schemaVersion: 1, messages: [] };
+          nextState.preferences.chatSystem.messages = [
+            ...(nextState.preferences.chatSystem.messages || []),
+            {
+              id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
+              type: 'combat',
+              text: formatActionSummaryText(pendingData),
+              createdAt: now,
+              sender: { id: 'offline', name: '本地 GM', role: 'gm' },
+              data: pendingData,
+            },
+          ].slice(-500);
+          await Promise.resolve(api.commitState(nextState, { source: 'action:cast', render: true }));
+          api.emit?.('chat:change', { appendedIds: [resolutionId] });
+          api.chat?.activate?.();
+          status(`【${action.name}】已生成待审批战报，请在记录栏确认结算`);
+        }
         return true;
       };
 
@@ -295,86 +430,25 @@ export function createActionAimingSystem() {
           : (mode === 'single' || mode === 'multi')
             ? [...active.selectedTargetIds]
             : [];
-
-        const savedId = findSavedActionId(api, active.action, active.casterActor);
-        const multiplayer = api.multiplayer?.getStatus?.();
         try {
-          if (multiplayer?.connected && typeof api.multiplayer?.castAction === 'function') {
-            const ack = await api.multiplayer.castAction({
-              casterTokenId: active.casterToken ? String(active.casterToken.id) : null,
-              ...(savedId ? { actionId: savedId } : { action: active.action }),
-              targetIds,
-              origin: active.origin,
-              targetPoint: active.targetPoint,
-              headingDeg: active.headingDeg,
-            });
-            cancel('');
-            if (ack?.status === 'pending') {
-              api.chat?.activate?.();
-              status(`【${active.action.name}】已生成待审批战报，请在记录栏确认结算`);
-            } else {
-              status(`【${active.action.name}】已完成结算`);
-            }
-            return true;
-          }
-
-          // 本地离线模式：直接复用同一套 4 段式管线与原子状态提交
-          const state = api.getState();
-          const world = state?.preferences?.worldV2;
-          const scene = world?.scenes?.find(item => String(item?.id) === String(world?.activeSceneId)) || null;
-          if (!scene) throw new Error('当前活动场景不存在');
-          const actorsById = new Map((world.actors || []).map(actor => [String(actor.id), actor]));
-          const pipelineResult = executeActionPipeline({
+          await executeCastPayload({
             action: active.action,
             casterToken: active.casterToken,
             casterActor: active.casterActor,
+            targetIds,
             origin: active.origin,
             targetPoint: active.targetPoint,
             headingDeg: active.headingDeg,
-            explicitTargetIds: targetIds,
-            scene,
-            actorsById,
-            statusDefinitions: world.statusDefinitions || [],
-            ruleset: api.ruleset,
-            mapPackage: api.mapPackage,
+            situationalModifiers: active.situationalModifiers || null,
+            consumeResource: active.consumeResource !== false,
+            forceConsume: active.forceConsume === true,
           });
-          const resolutionMode = world?.settings?.combatResolutionMode === 'gm-review' ? 'gm-review' : 'auto';
-          const resolutionId = `res-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`;
-          const now = new Date().toISOString();
-          const pendingData = buildActionResolutionData(pipelineResult, {
-            resolutionId,
-            status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
-            mode: resolutionMode,
-          });
-          if (resolutionMode === 'auto') {
-            const applied = applyActionResolutionToState(state, pendingData, {
-              now,
-              ruleset: api.ruleset,
-              mapPackage: api.mapPackage,
-              source: { role: 'offline', authoritativeAction: true },
-              resolvedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
-            });
-            applied.state.preferences.chatSystem = applied.state.preferences.chatSystem || { schemaVersion: 1, messages: [] };
-            applied.state.preferences.chatSystem.messages = [
-              ...(applied.state.preferences.chatSystem.messages || []),
-              {
-                id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
-                type: 'combat',
-                text: formatActionSummaryText(applied.resolution),
-                createdAt: now,
-                sender: { id: 'offline', name: '本地 GM', role: 'gm' },
-                data: applied.resolution,
-              },
-            ].slice(-500);
-            await Promise.resolve(api.commitState(applied.state, { source: 'action:cast', render: true }));
-            api.emit?.('chat:change', { appendedIds: [resolutionId] });
-            cancel('');
-            status(`【${active.action.name}】已完成本地结算`);
-          } else {
-            api.chat?.combat?.(formatActionSummaryText(pendingData), pendingData);
-            api.chat?.activate?.();
-            cancel('');
-            status(`【${active.action.name}】已生成待审批战报，请在记录栏确认结算`);
+          const casterId = active.casterToken?.id ? String(active.casterToken.id) : null;
+          cancel('');
+          if (casterId && api.tokens?.get?.(casterId)) {
+            if (String(api.selection?.getPrimaryTokenId?.() || '') !== casterId) {
+              api.selection?.replace?.([casterId], casterId);
+            }
           }
           return true;
         } catch (error) {
@@ -389,7 +463,79 @@ export function createActionAimingSystem() {
         }
       };
 
-      const beginCast = ({ action: rawAction, casterTokenId = null, casterActorId = null } = {}) => {
+      const castImmediate = async ({
+        action: rawAction,
+        casterTokenId = null,
+        casterActorId = null,
+        targetIds = [],
+        situationalModifiers = null,
+        consumeResource = true,
+        forceConsume = false,
+      } = {}) => {
+        if (!rawAction) return false;
+        const action = normalizeActionDefinition(rawAction);
+        const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
+        const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
+        const origin = tokenPoint(casterToken) || {
+          x: Number(api.mapPackage?.width || 0) / 2,
+          y: Number(api.mapPackage?.height || 0) / 2,
+        };
+        const effectiveTargetIds = targetIds.length
+          ? targetIds
+          : (action.targeting.mode === 'self' && casterToken ? [String(casterToken.id)] : []);
+        if (['single', 'multi'].includes(action.targeting.mode) && action.rangeMeters > 0 && effectiveTargetIds.length > 0) {
+          const unit = resolveActiveDistanceUnit(api);
+          for (const targetId of effectiveTargetIds) {
+            if (casterToken && String(targetId) === String(casterToken.id)) continue;
+            const targetToken = api.tokens?.get?.(targetId) || null;
+            if (!targetToken) continue;
+            const check = isTargetInActionRange({
+              origin,
+              targetPoint: tokenPoint(targetToken),
+              rangeMeters: action.rangeMeters,
+              casterToken,
+              targetToken,
+              mapPackage: api.mapPackage,
+            });
+            if (!check.inRange) {
+              const curText = formatDistance(check.effectiveDistanceMeters, unit, { showKm: false });
+              const maxText = formatDistance(check.rangeMeters, unit, { showKm: false });
+              const msg = `目标超出射程（当前 ${curText} / 射程 ${maxText}）`;
+              status(msg);
+              api.showToast?.(msg, 'warning');
+              return false;
+            }
+          }
+        }
+        try {
+          return await executeCastPayload({
+            action,
+            casterToken,
+            casterActor,
+            targetIds: effectiveTargetIds,
+            origin,
+            targetPoint: origin,
+            headingDeg: 0,
+            situationalModifiers,
+            consumeResource,
+            forceConsume,
+          });
+        } catch (error) {
+          const msg = `施放失败：${error?.message || error}`;
+          status(msg);
+          api.showToast?.(msg, 'error');
+          return false;
+        }
+      };
+
+      const beginCast = ({
+        action: rawAction,
+        casterTokenId = null,
+        casterActorId = null,
+        situationalModifiers = null,
+        consumeResource = true,
+        forceConsume = false,
+      } = {}) => {
         if (!rawAction) return false;
         if (api.world?.isSceneTransitionPending?.()) return false;
         const action = normalizeActionDefinition(rawAction);
@@ -411,8 +557,12 @@ export function createActionAimingSystem() {
           headingDeg: 0,
           locked: action.targeting.mode === 'self',
           selectedTargetIds: new Set(action.targeting.mode === 'self' && casterToken ? [String(casterToken.id)] : []),
+          situationalModifiers,
+          consumeResource,
+          forceConsume,
           submitting: false,
         };
+        api.emit?.('action:aim-change', { aiming: true });
         renderOverlays();
         status(`正在瞄准【${action.name}】· Esc 取消`);
         return true;
@@ -457,6 +607,27 @@ export function createActionAimingSystem() {
             }
           }
           if (!pickedId) return;
+          const isSelf = session.casterToken && String(pickedId) === String(session.casterToken.id);
+          if (!isSelf && session.action.rangeMeters > 0) {
+            const targetToken = api.tokens?.get?.(pickedId) || candidateTokens().find(t => String(t.id) === String(pickedId)) || null;
+            const check = isTargetInActionRange({
+              origin: session.origin,
+              targetPoint: tokenPoint(targetToken),
+              rangeMeters: session.action.rangeMeters,
+              casterToken: session.casterToken,
+              targetToken,
+              mapPackage: api.mapPackage,
+            });
+            if (!check.inRange) {
+              const unit = resolveActiveDistanceUnit(api);
+              const curText = formatDistance(check.effectiveDistanceMeters, unit, { showKm: false });
+              const maxText = formatDistance(check.rangeMeters, unit, { showKm: false });
+              const msg = `目标超出射程（当前 ${curText} / 射程 ${maxText}）`;
+              status(msg);
+              api.showToast?.(msg, 'warning');
+              return;
+            }
+          }
           if (mode === 'single') {
             session.selectedTargetIds.clear();
             session.selectedTargetIds.add(String(pickedId));
@@ -471,6 +642,25 @@ export function createActionAimingSystem() {
 
         // AoE 模式点击定锚 / 再次点击重定位
         const clickPt = latLngToWorld(api.map.mouseEventToLatLng(event), api.mapPackage.height);
+        if (mode === 'circle' && session.action.rangeMeters > 0 && session.origin) {
+          const check = isTargetInActionRange({
+            origin: session.origin,
+            targetPoint: clickPt,
+            rangeMeters: session.action.rangeMeters,
+            casterToken: null,
+            targetToken: null,
+            mapPackage: api.mapPackage,
+          });
+          if (!check.inRange) {
+            const unit = resolveActiveDistanceUnit(api);
+            const curText = formatDistance(check.effectiveDistanceMeters, unit, { showKm: false });
+            const maxText = formatDistance(check.rangeMeters, unit, { showKm: false });
+            const msg = `落点超出射程（当前 ${curText} / 射程 ${maxText}）`;
+            status(msg);
+            api.showToast?.(msg, 'warning');
+            return;
+          }
+        }
         session.targetPoint = clickPt;
         if (mode !== 'circle' && session.origin) {
           const dx = clickPt.x - session.origin.x;
@@ -481,6 +671,13 @@ export function createActionAimingSystem() {
         }
         session.locked = !session.locked;
         renderOverlays();
+      };
+
+      const onClickCapture = event => {
+        if (!session && Date.now() > suppressClickUntil) return;
+        if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-modal-backdrop,.entity-sheet')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
       };
 
       const onWheel = event => {
@@ -516,6 +713,7 @@ export function createActionAimingSystem() {
 
       mapElement.addEventListener('pointermove', onPointerMove, true);
       mapElement.addEventListener('pointerdown', onPointerDown, true);
+      mapElement.addEventListener('click', onClickCapture, true);
       mapElement.addEventListener('wheel', onWheel, { passive: false, capture: true });
       mapElement.addEventListener('contextmenu', onContextMenu, true);
       windowNode.addEventListener('keydown', onKeydown, true);
@@ -530,6 +728,7 @@ export function createActionAimingSystem() {
           cancel('');
           mapElement.removeEventListener('pointermove', onPointerMove, true);
           mapElement.removeEventListener('pointerdown', onPointerDown, true);
+          mapElement.removeEventListener('click', onClickCapture, true);
           mapElement.removeEventListener('wheel', onWheel, { capture: true });
           mapElement.removeEventListener('contextmenu', onContextMenu, true);
           windowNode.removeEventListener('keydown', onKeydown, true);
@@ -543,6 +742,7 @@ export function createActionAimingSystem() {
 
       api.actions = Object.freeze({
         beginCast,
+        castImmediate,
         cancel,
         isAiming: () => Boolean(session),
         getSession: () => session ? { actionId: session.action.id, mode: session.action.targeting.mode, locked: session.locked } : null,

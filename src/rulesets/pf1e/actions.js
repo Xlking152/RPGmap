@@ -239,7 +239,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '近距（25 ft + 5 ft/2CL）远程接触攻击，造成 1d3 强酸伤害。',
     category: 'spell',
     rangeMeters: 9,
-    cost: { type: 'spell', label: '0环戏法' },
+    cost: { type: 'none', spellLevel: 0, label: '0 环戏法' },
     targeting: { mode: 'single', sizeMeters: 9 },
     check: {
       kind: 'attack',
@@ -260,7 +260,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '远程接触攻击，造成 1d3 寒冷伤害。',
     category: 'spell',
     rangeMeters: 9,
-    cost: { type: 'spell', label: '0环戏法' },
+    cost: { type: 'none', spellLevel: 0, label: '0 环戏法' },
     targeting: { mode: 'single', sizeMeters: 9 },
     check: {
       kind: 'attack',
@@ -281,7 +281,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '目标通过意志豁免则无效，失败则晕眩 1 轮。',
     category: 'spell',
     rangeMeters: 9,
-    cost: { type: 'spell', label: '0环戏法' },
+    cost: { type: 'none', spellLevel: 0, label: '0 环戏法' },
     targeting: { mode: 'single', sizeMeters: 9 },
     check: { kind: 'save', saveAbility: 'will', dc: 13, saveOutcome: 'negates' },
     effects: {
@@ -296,7 +296,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '必中力场飞弹（默认按 5 级施法者计 3 枚飞弹共 3d4+3；护盾术可免疫）。',
     category: 'spell',
     rangeMeters: 45,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'single', sizeMeters: 45 },
     check: { kind: 'none' },
     effects: {
@@ -309,7 +309,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '15 ft（4.5 m）锥形火焰，反射豁免减半（默认按 3d4 火焰）。',
     category: 'spell',
     rangeMeters: 4.5,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'cone', sizeMeters: 4.5, angleDeg: 90, includeSelf: false, includeAllies: true },
     check: { kind: 'save', saveAbility: 'ref', dc: 14, saveOutcome: 'half' },
     effects: {
@@ -322,7 +322,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '10 ft × 10 ft（3 m × 3 m）油脂区域，反射豁免失败者立即挂「倒地」。',
     category: 'spell',
     rangeMeters: 9,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'rect', sizeMeters: 3, widthMeters: 3, includeSelf: false, includeAllies: true },
     check: { kind: 'save', saveAbility: 'ref', dc: 15, saveOutcome: 'negates' },
     effects: {
@@ -335,7 +335,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '为目标提供 +4 护甲 AC 加值（与普通护甲同类取高不叠加）。',
     category: 'spell',
     rangeMeters: 1.5,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'single', sizeMeters: 1.5, includeSelf: true, includeAllies: true },
     check: { kind: 'none' },
     effects: {
@@ -348,7 +348,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '自身获得 +4 盾牌 AC 加值并免疫魔法飞弹（持续 1 分钟/CL）。',
     category: 'spell',
     rangeMeters: 0,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'self', sizeMeters: 0, includeSelf: true, includeAllies: false },
     check: { kind: 'none' },
     effects: {
@@ -361,7 +361,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '正能量触及治疗，默认恢复 1d8+3 HP（同步消除等量非致命伤害）。',
     category: 'spell',
     rangeMeters: 1.5,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'single', sizeMeters: 1.5, includeSelf: true, includeAllies: true },
     check: { kind: 'none' },
     effects: {
@@ -374,7 +374,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '群体增益：50 ft（15 m）内所有友军获得「祝福」（攻击 +1 士气）。',
     category: 'spell',
     rangeMeters: 15,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'circle', sizeMeters: 15, includeSelf: true, includeAllies: true },
     check: { kind: 'none' },
     effects: {
@@ -387,7 +387,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '目标获得 +2 偏斜 AC 与 +2 抗力豁免（持续 1 分钟/CL）。',
     category: 'spell',
     rangeMeters: 1.5,
-    cost: { type: 'spell', label: '1环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 1, amount: 1, label: '1 环法术位' },
     targeting: { mode: 'single', sizeMeters: 1.5, includeSelf: true, includeAllies: true },
     check: { kind: 'none' },
     effects: {
@@ -402,7 +402,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '20 ft（6 m）半径蛛网区域，反射豁免失败者挂「纠缠」。',
     category: 'spell',
     rangeMeters: 45,
-    cost: { type: 'spell', label: '2环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 2, amount: 1, label: '2 环法术位' },
     targeting: { mode: 'circle', sizeMeters: 6, includeSelf: false, includeAllies: true },
     check: { kind: 'save', saveAbility: 'ref', dc: 16, saveOutcome: 'negates' },
     effects: {
@@ -415,7 +415,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '正能量触及治疗，恢复 2d8+3 HP（同步消除等量非致命伤害）。',
     category: 'spell',
     rangeMeters: 1.5,
-    cost: { type: 'spell', label: '2环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 2, amount: 1, label: '2 环法术位' },
     targeting: { mode: 'single', sizeMeters: 1.5, includeSelf: true, includeAllies: true },
     check: { kind: 'none' },
     effects: {
@@ -428,7 +428,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '远程接触攻击，射出炽热光束造成 4d6 火焰伤害。',
     category: 'spell',
     rangeMeters: 10.5,
-    cost: { type: 'spell', label: '2环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 2, amount: 1, label: '2 环法术位' },
     targeting: { mode: 'single', sizeMeters: 10.5 },
     check: {
       kind: 'attack',
@@ -449,7 +449,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '使目标皮肤化为坚韧树皮，获得 +2 天生护甲 AC（高 CL 可递增）。',
     category: 'spell',
     rangeMeters: 1.5,
-    cost: { type: 'spell', label: '2环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 2, amount: 1, label: '2 环法术位' },
     targeting: { mode: 'single', sizeMeters: 1.5, includeSelf: true, includeAllies: true },
     check: { kind: 'none' },
     effects: {
@@ -462,7 +462,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '对类人生物施放，意志豁免失败则挂「麻痹」状态。',
     category: 'spell',
     rangeMeters: 45,
-    cost: { type: 'spell', label: '2环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 2, amount: 1, label: '2 环法术位' },
     targeting: { mode: 'single', sizeMeters: 45 },
     check: { kind: 'save', saveAbility: 'will', dc: 16, saveOutcome: 'negates' },
     effects: {
@@ -477,7 +477,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '20 ft（6 m）半径爆炎，反射豁免减半（默认 5d6 火焰，并附带可选地形破坏）。',
     category: 'spell',
     rangeMeters: 120,
-    cost: { type: 'spell', label: '3环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 3, amount: 1, label: '3 环法术位' },
     targeting: { mode: 'circle', sizeMeters: 6, includeSelf: false, includeAllies: true },
     check: { kind: 'save', saveAbility: 'ref', dc: 16, saveOutcome: 'half' },
     effects: {
@@ -498,7 +498,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '120 ft（36 m）× 5 ft（1.5 m）线状雷电，反射豁免减半（默认 5d6 闪电）。',
     category: 'spell',
     rangeMeters: 36,
-    cost: { type: 'spell', label: '3环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 3, amount: 1, label: '3 环法术位' },
     targeting: { mode: 'line', sizeMeters: 36, widthMeters: 1.5, includeSelf: false, includeAllies: true },
     check: { kind: 'save', saveAbility: 'ref', dc: 16, saveOutcome: 'half' },
     effects: {
@@ -511,7 +511,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '群体增益：范围内友军挂「加速」（攻击 +1 / 反射 +1 / AC +1 闪避）。',
     category: 'spell',
     rangeMeters: 10.5,
-    cost: { type: 'spell', label: '3环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 3, amount: 1, label: '3 环法术位' },
     targeting: { mode: 'circle', sizeMeters: 4.5, includeSelf: true, includeAllies: true },
     check: { kind: 'none' },
     effects: {
@@ -526,7 +526,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     description: '60 ft（18 m）锥形极寒爆发，反射豁免减半（默认 9d6 寒冷）。',
     category: 'spell',
     rangeMeters: 18,
-    cost: { type: 'spell', label: '5环法术位' },
+    cost: { type: 'spellSlot', spellLevel: 5, amount: 1, label: '5 环法术位' },
     targeting: { mode: 'cone', sizeMeters: 18, angleDeg: 60, includeSelf: false, includeAllies: true },
     check: { kind: 'save', saveAbility: 'ref', dc: 18, saveOutcome: 'half' },
     effects: {
@@ -535,13 +535,19 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
   }),
 ]);
 
-const ATTACK_ATTR_RE = /@(?:combat\.(?:meleeAttack|rangedAttack|cmb|attack))\b/;
+const ATTACK_ATTR_RE = /@(?:combat\.)?(?:meleeAttack|rangedAttack|cmb|attack|bab)\b/;
+
+function hydratedEffects(request, actor, key) {
+  if (Array.isArray(request?.[key])) return request[key];
+  if (Array.isArray(request?.context?.[key])) return request.context[key];
+  return Array.isArray(actor?.effects) ? actor.effects : [];
+}
 
 export function resolvePf1eActionModifier(request = {}) {
   const { kind, bonusFormula, casterActor, targetActor, saveAbility } = request;
   if (kind === 'save') {
     if (!targetActor || !saveAbility) return null;
-    const derived = derivePf1eActor(targetActor, { effects: targetActor.effects || [] });
+    const derived = derivePf1eActor(targetActor, { effects: hydratedEffects(request, targetActor, 'targetEffects') });
     return derived?.saves?.[saveAbility] ?? null;
   }
   if (kind === 'save_dc') {
@@ -551,19 +557,31 @@ export function resolvePf1eActionModifier(request = {}) {
   }
   if (kind === 'attack') {
     const raw = bonusFormula == null ? '' : String(bonusFormula).trim();
-    if (raw && ATTACK_ATTR_RE.test(raw)) return null;
-    if (raw && /^[+-]?\d+$/.test(raw)) {
+    const casterEffects = hydratedEffects(request, casterActor, 'casterEffects');
+    if (!raw || /^[+-]?0$/.test(raw)) {
+      if (!casterActor) return 0;
+      const derived = derivePf1eActor(casterActor, { effects: casterEffects });
+      if (!derived) return 0;
+      const attackType = request.action?.check?.attackType || 'melee';
+      const defenseStat = request.action?.check?.defenseStat || 'ac';
+      if (defenseStat === 'cmd') return derived.combat.cmb;
+      if (attackType === 'ranged' || attackType === 'ranged_touch') return derived.combat.rangedAttack;
+      return derived.combat.meleeAttack;
+    }
+    if (ATTACK_ATTR_RE.test(raw)) return null;
+    if (/^[+-]?\d+$/.test(raw)) {
       const base = Number(raw);
       if (!casterActor) return base;
-      const derived = derivePf1eActor(casterActor, { effects: casterActor.effects || [] });
+      const derived = derivePf1eActor(casterActor, { effects: casterEffects });
       if (!derived) return base;
       const attackType = request.action?.check?.attackType || 'melee';
       const defenseStat = request.action?.check?.defenseStat || 'ac';
       if (defenseStat === 'cmd') return base + (derived.combat.attackBonus || 0);
-      const meleePenalty = attackType === 'melee'
-        ? (derived.combat.meleeAttack - (derived.combat.bab + derived.abilities.str.mod + (derived.defense.calculations.ac.sources.find(s => s.sourceId === 'base:size')?.value || 0)))
-        : (derived.combat.rangedAttack - (derived.combat.bab + derived.abilities.dex.mod + (derived.defense.calculations.ac.sources.find(s => s.sourceId === 'base:size')?.value || 0)));
-      return base + meleePenalty;
+      const sizeMod = derived.defense.calculations.ac.sources.find(s => s.sourceId === 'base:size')?.value || 0;
+      const attackDelta = (attackType === 'ranged' || attackType === 'ranged_touch')
+        ? (derived.combat.rangedAttack - (derived.combat.bab + derived.abilities.dex.mod + sizeMod))
+        : (derived.combat.meleeAttack - (derived.combat.bab + derived.abilities.str.mod + sizeMod));
+      return base + attackDelta;
     }
     return null;
   }
@@ -583,7 +601,9 @@ export function evaluatePf1eActionCheck(request = {}) {
   let targetDefense = Number.isFinite(Number(request.targetValue)) ? Number(request.targetValue) : 10;
   let effectiveDefenseLabel = 'AC';
   if (request.targetActor) {
-    const targetDerived = derivePf1eActor(request.targetActor, { effects: request.targetActor.effects || [] });
+    const targetDerived = derivePf1eActor(request.targetActor, {
+      effects: hydratedEffects(request, request.targetActor, 'targetEffects'),
+    });
     if (targetDerived) {
       if (defenseStat === 'cmd') {
         targetDefense = targetDerived.combat.cmd;

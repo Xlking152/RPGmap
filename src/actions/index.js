@@ -8,16 +8,20 @@ export {
   ACTION_EFFECT_TRIGGERS,
   ACTION_WOUND_TYPES,
   ACTION_DURATION_UNITS,
+  ACTION_COST_TYPES,
+  normalizeCost,
   normalizeActionDefinition,
   validateActionDefinition,
 } from './model.js';
 
 export {
   buildActionAreaSnapshot,
+  isTargetInActionRange,
   resolveActionTargets,
 } from './targeting.js';
 
 export {
+  normalizeSituationalModifiers,
   executeActionPipeline,
 } from './pipeline.js';
 
@@ -25,5 +29,9 @@ export {
   buildActionResolutionData,
   formatActionSummaryText,
   normalizeTargetOverrides,
+  inspectActionResourceCost,
+  consumeCasterResourceInState,
+  refundCasterResourceInState,
   applyActionResolutionToState,
+  revertActionResolutionInState,
 } from './resolution.js';

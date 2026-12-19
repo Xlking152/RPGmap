@@ -46,6 +46,16 @@ function compactCheck(check) {
     ...(check.natural !== undefined && check.natural !== null ? { natural: Number(check.natural) } : {}),
     ...(Number.isFinite(Number(check.total)) ? { total: Number(check.total) } : {}),
     ...(Number.isFinite(Number(check.modifier)) ? { modifier: Number(check.modifier) } : {}),
+    ...(Number.isFinite(Number(check.baseModifier)) ? { baseModifier: Number(check.baseModifier) } : {}),
+    ...(Number.isFinite(Number(check.situationalBonus)) ? { situationalBonus: Number(check.situationalBonus) } : {}),
+    ...(check.situationalLabel ? { situationalLabel: String(check.situationalLabel) } : {}),
+    ...(Array.isArray(check.modifierSources) && check.modifierSources.length ? {
+      modifierSources: check.modifierSources.slice(0, 24).map(src => ({
+        label: String(src?.label || '修正'),
+        value: Math.trunc(Number(src?.value) || 0),
+        ...(src?.type ? { type: String(src.type) } : {}),
+      })),
+    } : {}),
     ...(check.targetValue !== undefined && check.targetValue !== null ? { targetValue: Number(check.targetValue) } : {}),
     ...(check.defenseStat ? { defenseStat: String(check.defenseStat) } : {}),
     ...(check.defenseLabel ? { defenseLabel: String(check.defenseLabel) } : {}),
@@ -71,7 +81,7 @@ export function buildActionResolutionData(pipelineResult, {
   resolvedAt = null,
   resolvedBy = null,
 } = {}) {
-  const { action, caster, targeting, targets, terrain } = pipelineResult;
+  const { action, caster, targeting, targets, terrain, situationalModifiers } = pipelineResult;
   const terrainData = {
     enabled: terrain?.enabled === true,
     applied: false,
@@ -105,7 +115,11 @@ export function buildActionResolutionData(pipelineResult, {
       rangeMeters: action.rangeMeters,
       targetingMode: action.targeting.mode,
       checkKind: action.check.kind,
+      ...(action.cost ? { cost: clone(action.cost) } : {}),
     },
+    ...(situationalModifiers ? { situationalModifiers: clone(situationalModifiers) } : {}),
+    resourceConsumed: null,
+    resourcesRefunded: false,
     caster: caster ? clone(caster) : null,
     targeting: {
       mode: targeting?.mode || action.targeting.mode,
@@ -125,6 +139,10 @@ export function buildActionResolutionData(pipelineResult, {
         damageType: String(seg.damageType || ''),
         woundType: VALID_WOUND_TYPES.has(seg.woundType) ? seg.woundType : 'L',
         rawTotal: Number(seg.rawTotal) || 0,
+        ...(Number.isFinite(Number(seg.baseTotal)) ? { baseTotal: Number(seg.baseTotal) } : {}),
+        ...(Number.isFinite(Number(seg.situationalBonus)) ? { situationalBonus: Number(seg.situationalBonus) } : {}),
+        ...(seg.situationalLabel ? { situationalLabel: String(seg.situationalLabel) } : {}),
+        ...(Number.isFinite(Number(seg.statusDamageBonus)) && Number(seg.statusDamageBonus) !== 0 ? { statusDamageBonus: Number(seg.statusDamageBonus) } : {}),
         critMultiplier: Number(seg.critMultiplier) || 1,
         saveMultiplier: Number(seg.saveMultiplier) || 1,
         amount: Number(seg.amount) || 0,
@@ -166,13 +184,260 @@ export function buildActionResolutionData(pipelineResult, {
 export function formatActionSummaryText(resolutionData) {
   const casterName = resolutionData?.caster?.name || '施放者';
   const actionName = resolutionData?.action?.name || '技能';
-  const targetCount = Array.isArray(resolutionData?.targets) ? resolutionData.targets.length : 0;
-  const statusText = resolutionData?.status === 'pending'
+  const targets = Array.isArray(resolutionData?.targets) ? resolutionData.targets : [];
+  const targetNames = targets.map(item => String(item?.targetName || item?.tokenId || item?.targetId || '').trim()).filter(Boolean);
+  const targetPart = targetNames.length === 1
+    ? ` → ${targetNames[0]}`
+    : targetNames.length > 1
+      ? ` → ${targetNames.slice(0, 2).join('、')}${targetNames.length > 2 ? `等 ${targetNames.length} 个目标` : ''}`
+      : ' · 无目标';
+  const status = resolutionData?.status;
+  const statusText = status === 'pending'
     ? '（待 GM 审批）'
-    : resolutionData?.status === 'dismissed'
-      ? '（已取消）'
-      : '（已结算）';
-  return `${casterName} 施放【${actionName}】· ${targetCount} 个目标 ${statusText}`.trim();
+    : status === 'dismissed'
+      ? (resolutionData?.resourcesRefunded ? '（已取消 · 已返还资源）' : '（已取消）')
+      : status === 'reverted'
+        ? (resolutionData?.resourcesRefunded ? '（已撤回 · 已返还资源）' : '（已撤回）')
+        : '（已结算）';
+  return `${casterName}${targetPart} · 施放【${actionName}】${statusText}`.trim();
+}
+
+function readSpellSlotCurrentMax(actor, level, ruleset) {
+  const key = String(level);
+  if (typeof ruleset?.actor?.derive === 'function') {
+    try {
+      const slot = ruleset.actor.derive(actor, { effects: actor?.effects || [] })?.spellcasting?.spellSlots?.[level];
+      if (slot) return { current: finiteNonNegativeInt(slot.current, 0), max: finiteNonNegativeInt(slot.max, 0) };
+    } catch { /* fallback to raw */ }
+  }
+  const baseMax = finiteNonNegativeInt(actor?.system?.spellcasting?.spellSlots?.[key]?.max, 0);
+  const rt = actor?.system?.runtime?.spellSlots?.[key];
+  const max = rt?.maxOverride != null ? finiteNonNegativeInt(rt.maxOverride, baseMax) : baseMax;
+  const current = Math.min(max, finiteNonNegativeInt(rt?.current, max));
+  return { current, max };
+}
+
+function readActorResourceCurrentMax(actor, resourceId, ruleset) {
+  if (typeof ruleset?.actor?.derive === 'function') {
+    try {
+      const res = ruleset.actor.derive(actor, { effects: actor?.effects || [] })?.resources
+        ?.find(item => String(item?.id) === String(resourceId));
+      if (res) return { current: Math.max(0, Number(res.current) || 0), max: Math.max(0, Number(res.max) || 0), name: res.name || resourceId };
+    } catch { /* fallback to raw */ }
+  }
+  const custom = (actor?.system?.runtime?.customResources || []).find(item => String(item?.id) === String(resourceId));
+  if (custom) return { current: Math.max(0, Number(custom.current) || 0), max: Math.max(0, Number(custom.max) || 0), name: custom.name || resourceId };
+  const builtIn = (actor?.system?.resources || []).find(item => String(item?.id) === String(resourceId));
+  if (builtIn) {
+    const rt = actor?.system?.runtime?.resources?.[resourceId];
+    const max = rt?.maxOverride != null ? finiteNonNegativeInt(rt.maxOverride, builtIn.max) : finiteNonNegativeInt(builtIn.max, 0);
+    return { current: Math.max(0, Number(rt?.current ?? max) || 0), max, name: builtIn.name || resourceId };
+  }
+  return null;
+}
+
+export function inspectActionResourceCost(action, casterActor = null, { ruleset = null } = {}) {
+  const cost = action?.cost;
+  if (!cost || typeof cost !== 'object') return null;
+  const type = String(cost.type || '');
+  if (type === 'spellSlot') {
+    const spellLevel = Number(cost.spellLevel);
+    if (!Number.isInteger(spellLevel) || spellLevel < 1 || spellLevel > 9) return null;
+    const amount = Math.max(1, Math.floor(Number(cost.amount ?? 1) || 1));
+    const slot = casterActor ? readSpellSlotCurrentMax(casterActor, spellLevel, ruleset) : { current: 0, max: 0 };
+    return {
+      type: 'spellSlot',
+      spellLevel,
+      resourceId: null,
+      amount,
+      label: cost.label || `${spellLevel} 环法术位`,
+      current: slot.current,
+      max: slot.max,
+      sufficient: slot.current >= amount,
+    };
+  }
+  if (type === 'resource' && cost.resourceId) {
+    const amount = Math.max(1, Math.floor(Number(cost.amount ?? 1) || 1));
+    const info = casterActor ? readActorResourceCurrentMax(casterActor, cost.resourceId, ruleset) : null;
+    const current = info ? info.current : 0;
+    const max = info ? info.max : 0;
+    return {
+      type: 'resource',
+      spellLevel: null,
+      resourceId: String(cost.resourceId),
+      amount,
+      label: cost.label || info?.name || String(cost.resourceId),
+      current,
+      max,
+      sufficient: current >= amount,
+    };
+  }
+  return null;
+}
+
+function syncEntitySystemMirror(state, world, scene) {
+  state.preferences.entitySystem = {
+    ...(plainObject(state.preferences.entitySystem) ? state.preferences.entitySystem : {}),
+    schemaVersion: 4,
+    statusDefinitions: clone(world.statusDefinitions || []),
+    actors: clone(world.actors || []),
+    tokens: clone(scene.tokens || []),
+  };
+}
+
+export function consumeCasterResourceInState(rawState, {
+  casterTokenId = null,
+  casterActorId = null,
+  action = null,
+  force = false,
+  ruleset = null,
+} = {}) {
+  const state = clone(rawState);
+  const world = state?.preferences?.worldV2;
+  if (!plainObject(world) || !Array.isArray(world.scenes)) {
+    throw Object.assign(new Error('World 尚未初始化'), { code: 'world_v2_required' });
+  }
+  const scene = world.scenes.find(item => String(item?.id) === String(world.activeSceneId));
+  if (!scene) throw Object.assign(new Error('活动场景不存在'), { code: 'scene_not_found' });
+
+  const token = casterTokenId
+    ? (scene.tokens || []).find(item => String(item?.id) === String(casterTokenId)) || null
+    : null;
+  let actor = null;
+  let actorLink = true;
+  if (token) {
+    actorLink = token.actorLink !== false;
+    try {
+      actor = clone(resolveTokenActor({ ...world, activeSceneId: scene.id }, token.id, { ruleset })?.actor || null);
+    } catch {
+      actor = null;
+    }
+  }
+  if (!actor && casterActorId) {
+    const base = (world.actors || []).find(item => String(item?.id) === String(casterActorId));
+    if (base) actor = clone(base);
+  }
+
+  const check = inspectActionResourceCost(action, actor, { ruleset });
+  if (!check) return { state, resourceConsumed: null };
+  if (!actor) {
+    if (force) return { state, resourceConsumed: null };
+    throw Object.assign(new Error(`${check.label}不足（找不到施放者角色）`), { code: 'insufficient_resource' });
+  }
+  if (!check.sufficient && !force) {
+    throw Object.assign(
+      new Error(`${check.label}不足（当前 ${check.current}/${check.max}）`),
+      { code: 'insufficient_resource', resource: check },
+    );
+  }
+
+  const beforeCurrent = check.current;
+  const deductAmount = Math.min(beforeCurrent, check.amount);
+  let afterCurrent = beforeCurrent;
+  if (deductAmount > 0) {
+    const op = check.type === 'spellSlot'
+      ? { type: 'spellSlot.step', level: check.spellLevel, amount: -deductAmount }
+      : { type: 'resource.step', resourceId: check.resourceId, amount: -deductAmount };
+    const result = performActorOperation(actor, op, { ruleset });
+    if (result?.changed) {
+      afterCurrent = Number.isFinite(Number(result.value)) ? Number(result.value) : Math.max(0, beforeCurrent - deductAmount);
+      if (token) {
+        writeResolvedActorBack({ world, scene, token, actor, ruleset });
+      } else {
+        const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
+        if (idx >= 0) world.actors[idx] = actor;
+      }
+      syncEntitySystemMirror(state, world, scene);
+    }
+  }
+
+  const resourceConsumed = {
+    casterTokenId: token ? String(token.id) : null,
+    casterActorId: String(token?.actorId || actor.id || ''),
+    actorLink,
+    type: check.type,
+    ...(check.type === 'spellSlot' ? { spellLevel: check.spellLevel } : {}),
+    ...(check.type === 'resource' ? { resourceId: check.resourceId } : {}),
+    amount: check.amount,
+    label: check.label,
+    beforeCurrent,
+    afterCurrent,
+    max: check.max,
+    ...(force && !check.sufficient ? { forced: true } : {}),
+  };
+  return { state, resourceConsumed };
+}
+
+export function refundCasterResourceInState(rawState, resourceConsumed, { ruleset = null } = {}) {
+  const state = clone(rawState);
+  if (!plainObject(resourceConsumed)) return { state, refunded: false, refundAmount: 0 };
+  const world = state?.preferences?.worldV2;
+  if (!plainObject(world) || !Array.isArray(world.scenes)) return { state, refunded: false, refundAmount: 0 };
+  const scene = world.scenes.find(item => String(item?.id) === String(world.activeSceneId)) || world.scenes[0];
+  if (!scene) return { state, refunded: false, refundAmount: 0 };
+
+  const actualSpent = Math.max(0, Number(resourceConsumed.beforeCurrent) - Number(resourceConsumed.afterCurrent));
+  const requested = Number.isFinite(actualSpent)
+    ? (resourceConsumed.forced ? actualSpent : Math.max(actualSpent, finiteNonNegativeInt(resourceConsumed.amount, 0)))
+    : finiteNonNegativeInt(resourceConsumed.amount, 0);
+  if (requested <= 0) return { state, refunded: true, refundAmount: 0 };
+
+  const token = resourceConsumed.casterTokenId
+    ? (scene.tokens || []).find(item => String(item?.id) === String(resourceConsumed.casterTokenId)) || null
+    : null;
+  let actor = null;
+  if (token) {
+    try {
+      actor = clone(resolveTokenActor({ ...world, activeSceneId: scene.id }, token.id, { ruleset })?.actor || null);
+    } catch {
+      actor = null;
+    }
+  }
+  if (!actor && resourceConsumed.casterActorId) {
+    const base = (world.actors || []).find(item => String(item?.id) === String(resourceConsumed.casterActorId));
+    if (base) actor = clone(base);
+  }
+  if (!actor) return { state, refunded: false, refundAmount: 0 };
+
+  let beforeCurrent = 0;
+  let effectiveMax = 0;
+  if (resourceConsumed.type === 'spellSlot') {
+    const info = readSpellSlotCurrentMax(actor, resourceConsumed.spellLevel, ruleset);
+    beforeCurrent = info.current;
+    effectiveMax = info.max;
+  } else if (resourceConsumed.type === 'resource' && resourceConsumed.resourceId) {
+    const info = readActorResourceCurrentMax(actor, resourceConsumed.resourceId, ruleset);
+    if (!info) return { state, refunded: false, refundAmount: 0 };
+    beforeCurrent = info.current;
+    effectiveMax = info.max;
+  } else {
+    return { state, refunded: false, refundAmount: 0 };
+  }
+
+  const refundAmount = effectiveMax > 0 ? Math.max(0, Math.min(requested, effectiveMax - beforeCurrent)) : requested;
+  if (refundAmount > 0) {
+    const op = resourceConsumed.type === 'spellSlot'
+      ? { type: 'spellSlot.step', level: resourceConsumed.spellLevel, amount: refundAmount }
+      : { type: 'resource.step', resourceId: resourceConsumed.resourceId, amount: refundAmount };
+    const result = performActorOperation(actor, op, { ruleset });
+    if (result?.changed) {
+      if (token) {
+        writeResolvedActorBack({ world, scene, token, actor, ruleset });
+      } else {
+        const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
+        if (idx >= 0) world.actors[idx] = actor;
+      }
+      syncEntitySystemMirror(state, world, scene);
+    }
+  }
+
+  return {
+    state,
+    refunded: true,
+    refundAmount,
+    beforeCurrent,
+    afterCurrent: beforeCurrent + refundAmount,
+  };
 }
 
 export function normalizeTargetOverrides(rawOverrides) {
@@ -278,6 +543,12 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     terrainApplied: false,
     terrainAffectedFeatureIds: [],
   };
+  const undoSnapshot = {
+    version: 1,
+    targets: [],
+    resourceConsumed: plainObject(resolution.resourceConsumed) ? clone(resolution.resourceConsumed) : null,
+    terrainEventId: null,
+  };
 
   for (const targetEntry of resolution.targets || []) {
     const tokenId = String(targetEntry.tokenId || targetEntry.targetId || '');
@@ -375,6 +646,39 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       writeResolvedActorBack({ world, scene, token, actor, ruleset });
     }
 
+    let healthDelta = null;
+    let woundDelta = null;
+    if (healthChanged && beforeHealth && afterHealth) {
+      const hasWoundMap = (plainObject(afterHealth.wounds) && Object.keys(afterHealth.wounds).length > 0)
+        || (plainObject(beforeHealth.wounds) && Object.keys(beforeHealth.wounds).length > 0);
+      if (hasWoundMap || (afterHealth.mode && afterHealth.mode !== 'hp' && afterHealth.mode !== 'simple')) {
+        const beforeWounds = plainObject(beforeHealth.wounds) ? beforeHealth.wounds : beforeHealth;
+        const afterWounds = plainObject(afterHealth.wounds) ? afterHealth.wounds : afterHealth;
+        const runtimeWoundKeys = plainObject(actor.system?.runtime?.health?.wounds)
+          ? Object.keys(actor.system.runtime.health.wounds)
+          : [];
+        const keys = [...new Set([
+          ...runtimeWoundKeys,
+          ...(plainObject(afterHealth.wounds) ? Object.keys(afterHealth.wounds) : []),
+          ...(plainObject(beforeHealth.wounds) ? Object.keys(beforeHealth.wounds) : []),
+        ])];
+        if (keys.length) {
+          const map = {};
+          for (const key of keys) {
+            map[key] = (Number(afterWounds[key]) || 0) - (Number(beforeWounds[key]) || 0);
+          }
+          woundDelta = map;
+        }
+      }
+      if (!woundDelta) {
+        healthDelta = {
+          current: (Number(afterHealth.current) || 0) - (Number(beforeHealth.current) || 0),
+          temp: (Number(afterHealth.temp) || 0) - (Number(beforeHealth.temp) || 0),
+          nonlethal: (Number(afterHealth.nonlethal) || 0) - (Number(beforeHealth.nonlethal) || 0),
+        };
+      }
+    }
+
     targetEntry.beforeHealth = beforeHealth ? describeHealth(beforeHealth, { ruleset }).summary : null;
     targetEntry.afterHealth = afterHealth ? describeHealth(afterHealth, { ruleset }).summary : null;
     targetEntry.appliedDamage = override.damage !== undefined ? desiredDamage : appliedDamage;
@@ -392,12 +696,22 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     const warnings = [];
     const appliedStatuses = [];
     const removedStatuses = [];
+    const undoAppliedStatusIds = [];
+    const undoRemovedStatuses = [];
 
     let entityState = {
       schemaVersion: 4,
       statusDefinitions: world.statusDefinitions || [],
       actors: world.actors || [],
       tokens: scene.tokens || [],
+    };
+
+    const readTargetEffects = spec => {
+      if (spec.scope === 'actor') {
+        return entityState.actors.find(item => String(item?.id) === spec.targetId)?.effects || [];
+      }
+      const tok = entityState.tokens.find(item => String(item?.id) === spec.targetId);
+      return spec.scope === 'syntheticActor' ? (tok?.actorDelta?.effects || []) : (tok?.effects || []);
     };
 
     for (const op of applyOps) {
@@ -412,6 +726,9 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         warnings.push(`状态 ${statusId} 不适用于该目标类型`);
         continue;
       }
+      const existingBefore = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
+      const stacksBefore = existingBefore ? Math.max(1, Math.floor(Number(existingBefore.stacks) || 1)) : 0;
+      const durationBefore = existingBefore?.duration ? clone(existingBefore.duration) : null;
       const duration = op.duration && Number(op.duration.value) > 0
         ? { unit: op.duration.unit === 'turns' ? 'turns' : 'rounds', initial: Math.floor(Number(op.duration.value)), remaining: Math.floor(Number(op.duration.value)) }
         : undefined;
@@ -428,6 +745,19 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         entityState = reduced.state;
         world.actors = entityState.actors;
         scene.tokens = entityState.tokens;
+        const afterEffect = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
+        const stacksAfter = afterEffect ? Math.max(1, Math.floor(Number(afterEffect.stacks) || 1)) : stacksBefore;
+        undoAppliedStatusIds.push({
+          scope: targetSpec.scope,
+          targetId: targetSpec.targetId,
+          statusId,
+          effectId: afterEffect?.id ? String(afterEffect.id) : null,
+          resolutionId: resolution.resolutionId || null,
+          createdNew: !existingBefore,
+          stackedDelta: Math.max(0, stacksAfter - stacksBefore),
+          stacksBefore,
+          ...(durationBefore ? { durationBefore } : {}),
+        });
         appliedStatuses.push({
           statusId,
           label: def.label || def.name || statusId,
@@ -449,6 +779,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       }
       const targetSpec = resolveStatusScope(def, token);
       if (!targetSpec) continue;
+      const existingBefore = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
       try {
         const reduced = reduceStatusOperation(entityState, {
           type: 'status.remove',
@@ -458,6 +789,18 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         entityState = reduced.state;
         world.actors = entityState.actors;
         scene.tokens = entityState.tokens;
+        if (existingBefore) {
+          undoRemovedStatuses.push({
+            scope: targetSpec.scope,
+            targetId: targetSpec.targetId,
+            statusId,
+            stacks: Math.max(1, Math.floor(Number(existingBefore.stacks) || 1)),
+            ...(existingBefore.duration ? { duration: clone(existingBefore.duration) } : {}),
+            ...(existingBefore.note ? { note: String(existingBefore.note) } : {}),
+            ...(existingBefore.source ? { source: clone(existingBefore.source) } : {}),
+            effectId: existingBefore.id ? String(existingBefore.id) : null,
+          });
+        }
         removedStatuses.push({ statusId, label: def.label || def.name || statusId });
         summary.statusesRemoved += 1;
       } catch (error) {
@@ -468,6 +811,18 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     targetEntry.appliedStatuses = appliedStatuses;
     targetEntry.removedStatuses = removedStatuses;
     targetEntry.statusWarnings = warnings;
+    undoSnapshot.targets.push({
+      tokenId,
+      ...(token.actorId ? { actorId: String(token.actorId) } : {}),
+      actorLink: token.actorLink !== false,
+      appliedDamage: targetEntry.appliedDamage,
+      appliedHealing: targetEntry.appliedHealing,
+      woundBreakdown: plainObject(targetEntry.woundBreakdown) ? clone(targetEntry.woundBreakdown) : { B: 0, L: 0, A: 0 },
+      ...(healthDelta ? { healthDelta } : {}),
+      ...(woundDelta ? { woundDelta } : {}),
+      appliedStatusIds: undoAppliedStatusIds,
+      removedStatuses: undoRemovedStatuses,
+    });
   }
 
   // 可选地形破坏（复用 createDamagePreview + commitDamageEvent 权威链路）
@@ -487,10 +842,15 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       const beforeEvents = { sceneEvents: Array.isArray(scene.sceneEvents) ? scene.sceneEvents : [] };
       const afterEvents = commitDamageEvent(beforeEvents, areaSnapshot, preview);
       if (afterEvents !== beforeEvents) {
+        const appendedEvent = afterEvents.sceneEvents[afterEvents.sceneEvents.length - 1] || null;
         scene.sceneEvents = afterEvents.sceneEvents;
         state.sceneEvents = clone(scene.sceneEvents);
         resolution.terrain.applied = true;
         resolution.terrain.affectedFeatureIds = [...(preview.featureIds || [])];
+        if (appendedEvent?.id) {
+          resolution.terrain.eventId = String(appendedEvent.id);
+          undoSnapshot.terrainEventId = String(appendedEvent.id);
+        }
         summary.terrainApplied = true;
         summary.terrainAffectedFeatureIds = [...(preview.featureIds || [])];
       }
@@ -500,17 +860,214 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   }
 
   // 同步 runtime mirror
-  state.preferences.entitySystem = {
-    ...(plainObject(state.preferences.entitySystem) ? state.preferences.entitySystem : {}),
-    schemaVersion: 4,
-    statusDefinitions: clone(world.statusDefinitions || []),
-    actors: clone(world.actors || []),
-    tokens: clone(scene.tokens || []),
-  };
+  syncEntitySystemMirror(state, world, scene);
 
+  resolution.undoSnapshot = undoSnapshot;
   resolution.status = 'applied';
   resolution.resolvedAt = String(now);
   resolution.resolvedBy = resolvedBy ? clone(resolvedBy) : clone(source || null);
 
   return { state, resolution, summary };
+}
+
+/**
+ * 逆向撤回一条已结算（status === 'applied'）的战斗日志行为：
+ * - 按健康差量精确恢复 HP / 临时 HP / 非致命伤或 B/L/A 伤势槽（保留后续回合其他伤害）；
+ * - 优先按 source.resolutionId 移除本次施加的状态，并恢复本次移除的状态；
+ * - 若存在 terrainEventId，从 scene.sceneEvents / state.sceneEvents（及兼容 damageEvents）移除对应事件；
+ * - 若 refundResources === true 且存在 resourceConsumed，返还施放者资源（上限不超过有效 max）。
+ */
+export function revertActionResolutionInState(rawState, rawResolution, {
+  refundResources = true,
+  now = new Date().toISOString(),
+  ruleset = null,
+  revertedBy = null,
+} = {}) {
+  if (!plainObject(rawResolution) || rawResolution.status !== 'applied') {
+    throw Object.assign(
+      new Error(`战报当前状态为 ${rawResolution?.status || '未知'}，无法撤回`),
+      { code: 'resolution_not_applied' },
+    );
+  }
+  const state = clone(rawState);
+  const world = state?.preferences?.worldV2;
+  if (!plainObject(world) || !Array.isArray(world.scenes)) {
+    throw Object.assign(new Error('World 尚未初始化'), { code: 'world_v2_required' });
+  }
+  const scene = world.scenes.find(item => String(item?.id) === String(world.activeSceneId));
+  if (!scene) throw Object.assign(new Error('活动场景不存在'), { code: 'scene_not_found' });
+
+  const resolution = clone(rawResolution);
+  const undo = plainObject(resolution.undoSnapshot) ? resolution.undoSnapshot : {};
+  const resolutionId = String(resolution.resolutionId || '');
+  const summary = {
+    revertedTargets: 0,
+    statusesRemoved: 0,
+    statusesRestored: 0,
+    terrainReverted: false,
+    resourcesRefunded: false,
+    refundAmount: 0,
+  };
+
+  for (const snap of (Array.isArray(undo.targets) ? undo.targets : [])) {
+    const tokenId = String(snap?.tokenId || '');
+    const token = tokenId ? (scene.tokens || []).find(item => String(item?.id) === tokenId) || null : null;
+    if (!token) continue;
+    let resolved = null;
+    try {
+      resolved = resolveTokenActor({ ...world, activeSceneId: scene.id }, token.id, { ruleset });
+    } catch {
+      resolved = null;
+    }
+    if (!resolved?.actor) continue;
+    const actor = clone(resolved.actor);
+    let actorDirty = false;
+
+    const rtHealth = actor.system?.runtime?.health;
+    if (rtHealth && plainObject(rtHealth)) {
+      if (plainObject(snap.woundDelta) && rtHealth.wounds && plainObject(rtHealth.wounds)) {
+        const nextWounds = { ...rtHealth.wounds };
+        let woundChanged = false;
+        for (const [key, rawDelta] of Object.entries(snap.woundDelta)) {
+          const delta = Number(rawDelta) || 0;
+          if (delta === 0) continue;
+          nextWounds[key] = Math.max(0, (Number(nextWounds[key]) || 0) - delta);
+          woundChanged = true;
+        }
+        if (woundChanged) {
+          rtHealth.wounds = nextWounds;
+          actorDirty = true;
+        }
+      } else if (plainObject(snap.healthDelta)) {
+        const dCur = Number(snap.healthDelta.current) || 0;
+        const dTemp = Number(snap.healthDelta.temp) || 0;
+        const dNon = Number(snap.healthDelta.nonlethal) || 0;
+        if (dCur !== 0 || dTemp !== 0 || dNon !== 0) {
+          let maxHp = Number(actor.system?.runtime?.health?.maxOverride ?? actor.system?.health?.max);
+          if (typeof ruleset?.actor?.derive === 'function') {
+            try {
+              const derivedMax = ruleset.actor.derive(actor, { effects: actor.effects || [] })?.health?.max;
+              if (Number.isFinite(Number(derivedMax))) maxHp = Number(derivedMax);
+            } catch { /* keep fallback max */ }
+          }
+          const minHp = rtHealth.mode === 'simple' ? 0 : -10_000;
+          const capHp = Number.isFinite(maxHp) ? maxHp : 10_000;
+          if (dCur !== 0) {
+            rtHealth.current = Math.max(minHp, Math.min(capHp, (Number(rtHealth.current) || 0) - dCur));
+          }
+          if (rtHealth.temp !== undefined && dTemp !== 0) {
+            rtHealth.temp = Math.max(0, (Number(rtHealth.temp) || 0) - dTemp);
+          }
+          if (rtHealth.nonlethal !== undefined && dNon !== 0) {
+            rtHealth.nonlethal = Math.max(0, (Number(rtHealth.nonlethal) || 0) - dNon);
+          }
+          actorDirty = true;
+        }
+      }
+    }
+
+    if (actorDirty) {
+      writeResolvedActorBack({ world, scene, token, actor, ruleset });
+    }
+
+    const getEffectsArray = (scope, targetId) => {
+      if (scope === 'actor') {
+        const target = (world.actors || []).find(item => String(item?.id) === String(targetId));
+        if (!target) return null;
+        target.effects = Array.isArray(target.effects) ? target.effects : [];
+        return target.effects;
+      }
+      const targetTok = (scene.tokens || []).find(item => String(item?.id) === String(targetId));
+      if (!targetTok) return null;
+      if (scope === 'syntheticActor') {
+        targetTok.actorDelta = plainObject(targetTok.actorDelta) ? targetTok.actorDelta : {};
+        targetTok.actorDelta.effects = Array.isArray(targetTok.actorDelta.effects) ? targetTok.actorDelta.effects : [];
+        return targetTok.actorDelta.effects;
+      }
+      targetTok.effects = Array.isArray(targetTok.effects) ? targetTok.effects : [];
+      return targetTok.effects;
+    };
+
+    for (const appliedFx of (Array.isArray(snap.appliedStatusIds) ? snap.appliedStatusIds : [])) {
+      const effects = getEffectsArray(appliedFx.scope, appliedFx.targetId);
+      if (!effects) continue;
+      let idx = -1;
+      if (resolutionId) {
+        idx = effects.findIndex(fx => String(fx?.source?.resolutionId || '') === resolutionId && String(fx?.definitionId || fx?.statusId) === String(appliedFx.statusId));
+      }
+      if (idx < 0 && appliedFx.effectId) {
+        idx = effects.findIndex(fx => String(fx?.id || '') === String(appliedFx.effectId));
+      }
+      if (idx < 0) continue;
+      if (appliedFx.createdNew !== false) {
+        effects.splice(idx, 1);
+        summary.statusesRemoved += 1;
+      } else if (appliedFx.stackedDelta > 0) {
+        const nextStacks = Math.max(1, (Number(effects[idx].stacks) || 1) - Number(appliedFx.stackedDelta));
+        effects[idx].stacks = nextStacks;
+        if (appliedFx.durationBefore) effects[idx].duration = clone(appliedFx.durationBefore);
+        summary.statusesRemoved += 1;
+      }
+    }
+
+    for (const removedFx of (Array.isArray(snap.removedStatuses) ? snap.removedStatuses : [])) {
+      const effects = getEffectsArray(removedFx.scope, removedFx.targetId);
+      if (!effects) continue;
+      const already = effects.some(fx => String(fx?.definitionId || fx?.statusId) === String(removedFx.statusId));
+      if (already) continue;
+      effects.push({
+        id: removedFx.effectId || `effect-restored-${removedFx.statusId}-${resolutionId || Date.now()}`,
+        definitionId: removedFx.statusId,
+        stacks: Math.max(1, Math.floor(Number(removedFx.stacks) || 1)),
+        enabled: true,
+        note: removedFx.note || '',
+        source: removedFx.source ? clone(removedFx.source) : { role: 'gm', restoredFromUndo: resolutionId },
+        createdAt: String(now),
+        ...(removedFx.duration ? { duration: clone(removedFx.duration) } : {}),
+      });
+      summary.statusesRestored += 1;
+    }
+
+    summary.revertedTargets += 1;
+  }
+
+  const terrainEventId = undo.terrainEventId || resolution.terrain?.eventId || null;
+  if (terrainEventId) {
+    const beforeLen = Array.isArray(scene.sceneEvents) ? scene.sceneEvents.length : 0;
+    if (Array.isArray(scene.sceneEvents)) {
+      scene.sceneEvents = scene.sceneEvents.filter(ev => String(ev?.id || '') !== String(terrainEventId));
+      if (scene.sceneEvents.length !== beforeLen) {
+        state.sceneEvents = clone(scene.sceneEvents);
+        summary.terrainReverted = true;
+      }
+    }
+    if (Array.isArray(state.damageEvents)) {
+      const prevDamageLen = state.damageEvents.length;
+      state.damageEvents = state.damageEvents.filter(ev => String(ev?.id || '') !== String(terrainEventId));
+      if (state.damageEvents.length !== prevDamageLen) summary.terrainReverted = true;
+    }
+    if (resolution.terrain) resolution.terrain.applied = false;
+  }
+
+  const consumed = undo.resourceConsumed || resolution.resourceConsumed || null;
+  let nextState = state;
+  if (refundResources === true && consumed) {
+    const refunded = refundCasterResourceInState(nextState, consumed, { ruleset });
+    nextState = refunded.state;
+    summary.resourcesRefunded = refunded.refunded;
+    summary.refundAmount = refunded.refundAmount;
+    resolution.resourcesRefunded = refunded.refunded;
+  } else {
+    resolution.resourcesRefunded = false;
+  }
+
+  const nextWorld = nextState.preferences.worldV2;
+  const nextScene = nextWorld.scenes.find(item => String(item?.id) === String(nextWorld.activeSceneId)) || nextWorld.scenes[0];
+  if (nextScene) syncEntitySystemMirror(nextState, nextWorld, nextScene);
+
+  resolution.status = 'reverted';
+  resolution.revertedAt = String(now);
+  resolution.revertedBy = revertedBy ? clone(revertedBy) : null;
+
+  return { state: nextState, resolution, summary };
 }

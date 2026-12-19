@@ -96,7 +96,7 @@ function preserveCurrent(combat, mutate) {
   return combat;
 }
 
-export function sortCombatantsByInitiative(combat) {
+export function sortCombatantsByInitiative(combat, { tieBreaker = null } = {}) {
   if (!combat) return combat;
   return preserveCurrent(combat, () => {
     combat.combatants.sort((a, b) => {
@@ -106,6 +106,10 @@ export function sortCombatantsByInitiative(combat) {
       if (aValue == null) return 1;
       if (bValue == null) return -1;
       if (bValue !== aValue) return bValue - aValue;
+      if (typeof tieBreaker === 'function') {
+        const diff = Number(tieBreaker(a, b)) || 0;
+        if (diff !== 0) return diff;
+      }
       return a.order - b.order;
     });
     combat.combatants.forEach((item, index) => { item.order = index; });

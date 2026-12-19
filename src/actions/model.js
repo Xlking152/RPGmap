@@ -12,6 +12,7 @@ export const ACTION_SAVE_OUTCOMES = Object.freeze(['half', 'negates', 'partial']
 export const ACTION_EFFECT_TRIGGERS = Object.freeze(['onHit', 'onCrit', 'onSaveFail', 'always']);
 export const ACTION_WOUND_TYPES = Object.freeze(['B', 'L', 'A']);
 export const ACTION_DURATION_UNITS = Object.freeze(['turns', 'rounds']);
+export const ACTION_COST_TYPES = Object.freeze(['none', 'action', 'spellSlot', 'resource']);
 
 const CATEGORY_SET = new Set(ACTION_CATEGORIES);
 const TARGETING_MODE_SET = new Set(ACTION_TARGETING_MODES);
@@ -22,6 +23,7 @@ const SAVE_OUTCOME_SET = new Set(ACTION_SAVE_OUTCOMES);
 const TRIGGER_SET = new Set(ACTION_EFFECT_TRIGGERS);
 const WOUND_TYPE_SET = new Set(ACTION_WOUND_TYPES);
 const DURATION_UNIT_SET = new Set(ACTION_DURATION_UNITS);
+const COST_TYPE_SET = new Set(ACTION_COST_TYPES);
 const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
 function plainObject(value) {
@@ -333,19 +335,45 @@ function normalizeTerrain(raw) {
   };
 }
 
-function normalizeCost(raw) {
+export function normalizeCost(raw) {
   if (raw == null || raw === '') return null;
   if (typeof raw === 'string') return { label: cleanText(raw, '', 80) };
   if (!plainObject(raw)) return null;
   const cost = {};
-  if (raw.type !== undefined) cost.type = cleanText(String(raw.type), '', 32);
+  const rawType = raw.type !== undefined ? cleanText(String(raw.type), '', 32) : '';
+  if (rawType) cost.type = COST_TYPE_SET.has(rawType) ? rawType : rawType;
+
+  const hasSpellLevel = raw.spellLevel !== undefined && raw.spellLevel !== null && raw.spellLevel !== '';
+  let spellLevel = null;
+  if (hasSpellLevel) {
+    const parsedLevel = Number(raw.spellLevel);
+    if (Number.isFinite(parsedLevel)) {
+      spellLevel = Math.max(0, Math.min(9, Math.trunc(parsedLevel)));
+      cost.spellLevel = spellLevel;
+    }
+  } else if (cost.type === 'spellSlot') {
+    spellLevel = 1;
+    cost.spellLevel = 1;
+  }
+
   if (raw.resourceId !== undefined && raw.resourceId !== null && raw.resourceId !== '') {
     cost.resourceId = cleanText(String(raw.resourceId), '', 80);
   }
+
   if (raw.amount !== undefined && raw.amount !== null && raw.amount !== '') {
-    cost.amount = nonNegative(raw.amount, 0);
+    cost.amount = nonNegative(raw.amount, 1);
+  } else if (cost.type === 'spellSlot' || cost.type === 'resource') {
+    cost.amount = (cost.type === 'spellSlot' && spellLevel === 0) ? 0 : 1;
   }
-  if (raw.label !== undefined) cost.label = cleanText(String(raw.label), '', 80);
+
+  if (raw.label !== undefined && raw.label !== null && raw.label !== '') {
+    cost.label = cleanText(String(raw.label), '', 80);
+  } else if (cost.type === 'spellSlot' && spellLevel !== null) {
+    cost.label = spellLevel === 0 ? '0 环戏法' : `${spellLevel} 环法术位`;
+  } else if (cost.type === 'resource' && cost.resourceId) {
+    cost.label = cost.resourceId;
+  }
+
   return Object.keys(cost).length ? cost : null;
 }
 
@@ -395,6 +423,12 @@ export function validateActionDefinition(raw) {
   }
   if (raw.check?.saveOutcome !== undefined && !SAVE_OUTCOME_SET.has(String(raw.check.saveOutcome))) {
     errors.push(`Invalid action.check.saveOutcome: ${raw.check.saveOutcome}`);
+  }
+  if (plainObject(raw.cost) && raw.cost.spellLevel !== undefined && raw.cost.spellLevel !== null && raw.cost.spellLevel !== '') {
+    const lvl = Number(raw.cost.spellLevel);
+    if (!Number.isInteger(lvl) || lvl < 0 || lvl > 9) {
+      errors.push(`Invalid action.cost.spellLevel: ${raw.cost.spellLevel}`);
+    }
   }
   return {
     valid: errors.length === 0,

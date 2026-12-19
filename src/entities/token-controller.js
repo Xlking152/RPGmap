@@ -162,6 +162,7 @@ export function createEntityTokenController({
   }
 
   async function handleMapClick(event) {
+    if (api.actions?.isAiming?.() || api.getTool?.() === 'action-aim') return false;
     if (destroyed || placementBusy || (!pendingActorId && !pendingRelocationTokenId)) return false;
     if (!mapElement.contains(event.target)) return false;
     if (event.target.closest?.('.leaflet-control, .rpg-token-v2, .leaflet-marker-icon')) return false;

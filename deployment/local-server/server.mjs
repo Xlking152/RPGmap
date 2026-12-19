@@ -104,8 +104,13 @@ import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/ind
 import {
   applyActionResolutionToState,
   buildActionResolutionData,
+  consumeCasterResourceInState,
   executeActionPipeline,
   formatActionSummaryText,
+  normalizeSituationalModifiers,
+  refundCasterResourceInState,
+  resolveActionTargets,
+  revertActionResolutionInState,
   validateActionDefinition,
 } from '../../src/actions/index.js';
 
@@ -1292,6 +1297,7 @@ function authorizeOperations(session, operations) {
     'health.set-mode', 'health.runtime', 'health.damage', 'health.healing',
     'variant.set', 'variant.cycle', 'resource.set-current', 'resource.step',
     'resource.set-max', 'resource.add-custom', 'resource.remove-custom',
+    'spellSlot.set-current', 'spellSlot.step', 'rest.long',
     'attribute.set-adjustment', 'bad-status.set-current',
   ]);
   const authorizeStatusTarget = target => {
@@ -2250,7 +2256,7 @@ server.on('upgrade', (req, socket) => {
           code: 'world_transition_pending', message: 'World 正在切换，请等待重新连接',
         });
       }
-      if (message?.type === 'action.cast' || message?.type === 'action.resolve') {
+      if (message?.type === 'action.cast' || message?.type === 'action.resolve' || message?.type === 'action.undo') {
         return sendSocket(socket, {
           type: `${message.type}.denied`, operationId: message?.operationId || null,
           code: 'world_transition_pending', message: 'World 正在切换，请等待重新连接',
@@ -2637,11 +2643,20 @@ server.on('upgrade', (req, socket) => {
           extraSuccessOnTen,
           rng: randomInt,
         });
+        const cleanMeta = raw => (typeof raw === 'string'
+          ? raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120)
+          : '');
+        const tokenId = cleanMeta(message.tokenId);
+        const actorId = cleanMeta(message.actorId);
+        const rollKind = cleanMeta(message.rollKind);
         chatText = formatRollSummary(rollResult, { label, blind });
         chatData = {
           kind: 'dice-roll',
           visibility: blind ? 'gm' : 'public',
           ...(label ? { label } : {}),
+          ...(tokenId ? { tokenId } : {}),
+          ...(actorId ? { actorId } : {}),
+          ...(rollKind ? { rollKind } : {}),
           roll: rollResult,
           evaluation: rollResult.evaluation,
         };
@@ -2827,17 +2842,57 @@ server.on('upgrade', (req, socket) => {
         role: session.role,
       };
 
+      const consumeResource = message.consumeResource !== false;
+      const forceConsume = session.role === 'gm' && message.forceConsume === true;
+      const situationalModifiers = normalizeSituationalModifiers(message.situationalModifiers);
+      const castOrigin = validPoint(message.origin);
+      const castTargetPoint = validPoint(message.targetPoint);
+      const castHeadingDeg = Number.isFinite(Number(message.headingDeg)) ? Number(message.headingDeg) : null;
+
+      // 先校验目标与落点射程，严禁在超射程时扣减法术位/资源或生成战报
+      const precheckTargets = resolveActionTargets({
+        action: actionDef,
+        casterToken,
+        casterActor,
+        origin: castOrigin,
+        targetPoint: castTargetPoint,
+        headingDeg: castHeadingDeg,
+        explicitTargetIds,
+        scene: activeScene,
+        actorsById,
+        mapPackage: activeMap,
+      });
+      if (precheckTargets.targetPointOutOfRange) {
+        return denyCast('target_out_of_range', '落点超出技能射程');
+      }
+      if (explicitTargetIds.length > 0 && precheckTargets.outOfRangeTargetIds?.length > 0 && precheckTargets.targets.length === 0) {
+        return denyCast('target_out_of_range', '目标超出技能射程');
+      }
+
       let finalState;
       let finalResolution;
       let summary = null;
       try {
+        let baseState = world.state;
+        let resourceConsumed = null;
+        if (consumeResource) {
+          const consumed = consumeCasterResourceInState(world.state, {
+            casterTokenId: casterToken ? String(casterToken.id) : null,
+            casterActorId: casterActor?.id ? String(casterActor.id) : null,
+            action: actionDef,
+            force: forceConsume,
+            ruleset: serverRuleset,
+          });
+          baseState = consumed.state;
+          resourceConsumed = consumed.resourceConsumed;
+        }
         const pipelineResult = executeActionPipeline({
           action: actionDef,
           casterToken,
           casterActor,
-          origin: validPoint(message.origin),
-          targetPoint: validPoint(message.targetPoint),
-          headingDeg: Number.isFinite(Number(message.headingDeg)) ? Number(message.headingDeg) : null,
+          origin: castOrigin,
+          targetPoint: castTargetPoint,
+          headingDeg: castHeadingDeg,
           explicitTargetIds,
           scene: activeScene,
           actorsById,
@@ -2846,6 +2901,7 @@ server.on('upgrade', (req, socket) => {
           rng: randomInt,
           mapPackage: activeMap,
           terrainEnabled: typeof message.terrainEnabled === 'boolean' ? message.terrainEnabled : undefined,
+          situationalModifiers,
           context: { role: session.role, userId: session.userId },
         });
         const pendingData = buildActionResolutionData(pipelineResult, {
@@ -2853,9 +2909,10 @@ server.on('upgrade', (req, socket) => {
           status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
           mode: resolutionMode,
         });
+        if (resourceConsumed) pendingData.resourceConsumed = resourceConsumed;
 
         if (resolutionMode === 'auto') {
-          const appliedAction = applyActionResolutionToState(world.state, pendingData, {
+          const appliedAction = applyActionResolutionToState(baseState, pendingData, {
             now,
             ruleset: serverRuleset,
             mapPackage: activeMap,
@@ -2866,7 +2923,7 @@ server.on('upgrade', (req, socket) => {
           finalResolution = appliedAction.resolution;
           summary = appliedAction.summary;
         } else {
-          finalState = structuredClone(world.state);
+          finalState = structuredClone(baseState);
           finalResolution = pendingData;
         }
 
@@ -2990,13 +3047,22 @@ server.on('upgrade', (req, socket) => {
       let summary = null;
       try {
         if (decision === 'dismiss') {
-          finalState = structuredClone(world.state);
+          let baseState = structuredClone(world.state);
+          let refunded = false;
+          const existingConsumed = targetMessage.data?.resourceConsumed;
+          if (existingConsumed && !targetMessage.data?.resourcesRefunded) {
+            const refundRes = refundCasterResourceInState(baseState, existingConsumed, { ruleset: serverRuleset });
+            baseState = refundRes.state;
+            refunded = refundRes.refunded;
+          }
+          finalState = baseState;
           const msg = finalState.preferences.chatSystem.messages[targetMessageIndex];
           finalResolution = {
             ...structuredClone(msg.data),
             status: 'dismissed',
             resolvedAt: now,
             resolvedBy: gmInfo,
+            ...(refunded ? { resourcesRefunded: true, refundNote: '已自动返还消耗资源' } : {}),
           };
           msg.data = finalResolution;
           msg.text = formatActionSummaryText(finalResolution);
@@ -3066,6 +3132,133 @@ server.on('upgrade', (req, socket) => {
         revision: world.revision,
         resolution: finalResolution,
         ...(summary ? { summary } : {}),
+      });
+    }
+
+    if (message?.type === 'action.undo') {
+      const operationId = String(message.operationId || '').trim().slice(0, 160) || `undo-${randomUUID()}`;
+      const denyUndo = (code, detail) => sendSocket(socket, {
+        type: 'action.undo.denied', operationId, code, message: detail,
+      });
+      if (session.role !== 'gm') {
+        return denyUndo('action_undo_gm_only', '只有 GM 可以撤回已结算战斗行为');
+      }
+      if (!world.state) {
+        return denyUndo('world_uninitialized', 'World 尚未初始化');
+      }
+      const completed = completedStatusOperations.get(operationId);
+      if (completed) {
+        const record = completed.results?.[0] || {};
+        return sendSocket(socket, {
+          type: 'action.undo.ack',
+          operationId,
+          duplicate: true,
+          revision: world.revision,
+          committedRevision: completed.revision,
+          resolutionId: record.resolutionId || null,
+          status: record.status || null,
+        });
+      }
+
+      const resolutionId = String(message.resolutionId || '').trim();
+      if (!resolutionId) return denyUndo('invalid_resolution_id', '缺少 resolutionId');
+      const refundResources = message.refundResources !== false;
+      const now = new Date().toISOString();
+      const gmInfo = {
+        id: session.userId || session.id,
+        name: publicSession(session).name,
+        role: 'gm',
+      };
+      const existingMessages = world.state.preferences?.chatSystem?.messages || [];
+      const targetMessageIndex = existingMessages.findIndex(item => (
+        item?.type === 'combat'
+        && item?.data?.kind === 'action-resolution'
+        && String(item?.data?.resolutionId || '') === resolutionId
+      ));
+      if (targetMessageIndex < 0) {
+        return denyUndo('resolution_not_found', `未找到战报记录：${resolutionId}`);
+      }
+      const targetMessage = existingMessages[targetMessageIndex];
+      if (targetMessage.data?.status !== 'applied') {
+        return denyUndo('resolution_not_applied', `仅允许撤回已结算战报（当前状态：${targetMessage.data?.status}）`);
+      }
+
+      let finalState;
+      let finalResolution;
+      let summary;
+      try {
+        const reverted = revertActionResolutionInState(world.state, targetMessage.data, {
+          refundResources,
+          now,
+          ruleset: serverRuleset,
+          revertedBy: gmInfo,
+        });
+        finalState = reverted.state;
+        finalResolution = reverted.resolution;
+        summary = reverted.summary;
+        const msg = finalState.preferences.chatSystem.messages[targetMessageIndex];
+        if (msg) {
+          msg.data = structuredClone(finalResolution);
+          msg.text = formatActionSummaryText(finalResolution);
+        }
+        const consumedLabel = finalResolution.resourceConsumed?.label;
+        const refundNote = consumedLabel
+          ? (finalResolution.resourcesRefunded ? `（已返还 ${consumedLabel} ×${finalResolution.resourceConsumed.amount || 1}）` : '（未返还资源）')
+          : '';
+        finalState.preferences.chatSystem.messages.push({
+          id: randomUUID(),
+          type: 'system',
+          text: `${gmInfo.name} 撤回了【${finalResolution.action?.name || '技能'}】${refundNote}`,
+          createdAt: now,
+          sender: gmInfo,
+        });
+        if (finalState.preferences.chatSystem.messages.length > 500) {
+          finalState.preferences.chatSystem.messages.splice(0, finalState.preferences.chatSystem.messages.length - 500);
+        }
+        assertCanonicalWorldState(finalState);
+      } catch (error) {
+        return denyUndo(error?.code || 'action_undo_failed', error?.message || '撤回失败');
+      }
+
+      const opResults = [{ action: 'action.undo', resolutionId, status: finalResolution.status, refundResources: finalResolution.resourcesRefunded === true }];
+      const nextRevision = world.revision + 1;
+      const nextWorld = {
+        schemaVersion: 1,
+        worldId: WORLD_ID,
+        revision: nextRevision,
+        updatedAt: now,
+        state: finalState,
+        exploration: world.exploration,
+        recentStatusOperations: recentStatusOperationsWith(operationId, nextRevision, opResults),
+      };
+      try {
+        await persistWorldCommit(nextWorld, world.state, operationId);
+      } catch (error) {
+        return denyUndo(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '撤回结果未保存');
+      }
+      const baseRevision = world.revision;
+      const beforeState = world.state;
+      world = nextWorld;
+      rememberStatusOperation(operationId, world.revision, opResults);
+      broadcastOperationCommit({
+        beforeState,
+        afterState: world.state,
+        operationId,
+        baseRevision,
+        revision: world.revision,
+        updatedAt: world.updatedAt,
+        results: opResults,
+        originSessionId: session.id,
+      });
+      return sendSocket(socket, {
+        type: 'action.undo.ack',
+        operationId,
+        resolutionId,
+        status: finalResolution.status,
+        resourcesRefunded: finalResolution.resourcesRefunded === true,
+        revision: world.revision,
+        resolution: finalResolution,
+        summary,
       });
     }
 

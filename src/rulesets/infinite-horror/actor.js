@@ -949,6 +949,29 @@ export function describeInfiniteHorrorActor(actor, context = {}) {
   };
 }
 
+function buildInfiniteHorrorRollSpec(rawValue, label, kind = 'check') {
+  const num = Number(rawValue);
+  if (Number.isFinite(num) && Math.floor(num) > 0) {
+    return {
+      expression: `${Math.min(100, Math.floor(num))}d10`,
+      label: text(label, '检定'),
+      mode: 'infinite-horror',
+      kind,
+    };
+  }
+  const str = String(rawValue ?? '').trim();
+  const diceMatch = /^(\d+)d(\d+)/i.exec(str);
+  if (diceMatch) {
+    return {
+      expression: str.slice(0, 60),
+      label: text(label, '检定'),
+      mode: 'infinite-horror',
+      kind,
+    };
+  }
+  return null;
+}
+
 export function describeInfiniteHorrorActorSheet(actor, context = {}) {
   const derived = deriveInfiniteHorrorActor(actor, context);
   const form = derived?.form;
@@ -977,6 +1000,7 @@ export function describeInfiniteHorrorActorSheet(actor, context = {}) {
     detail: calculationSummary(attribute.calculation),
     adjustment: attribute.adjustment,
     operation: { type: 'attribute.set-adjustment', attributeId: attribute.id },
+    roll: buildInfiniteHorrorRollSpec(attribute.value, `${attribute.name}检定`, 'ability'),
   }));
   const table = (id, title, columns, rows, options = {}) => ({
     id, type: 'table', title, columns, rows, ...options,
@@ -1047,9 +1071,25 @@ export function describeInfiniteHorrorActorSheet(actor, context = {}) {
       {
         id: 'checks', label: '鉴定', sections: [
           table('skills', '技能鉴定', ['分类', '技能', '鉴定', '等级 + 附加', '专业'],
-            (form?.checks?.skills || []).map(skill => [skill.category, skill.name, skill.checkValue, `${skill.level} + ${skill.bonus}`, skill.specialties || ''])),
+            (form?.checks?.skills || []).map(skill => {
+              const roll = buildInfiniteHorrorRollSpec(skill.checkValue, `${skill.name}检定`, 'skill');
+              return [
+                skill.category,
+                skill.name,
+                roll ? { value: skill.checkValue, roll } : skill.checkValue,
+                `${skill.level} + ${skill.bonus}`,
+                skill.specialties || '',
+              ];
+            })),
           table('saves', '豁免鉴定', ['类型', '当前鉴定', '总附加'],
-            (form?.checks?.saves || []).map(save => [save.name, save.checkValue, save.totalBonus]), {
+            (form?.checks?.saves || []).map(save => {
+              const roll = buildInfiniteHorrorRollSpec(save.checkValue, `${save.name}检定`, 'save');
+              return [
+                save.name,
+                roll ? { value: save.checkValue, roll } : save.checkValue,
+                save.totalBonus,
+              ];
+            }), {
               emptyMessage: '暂无豁免速查数据。重新导入角色卡后会读取“具体数值表 → 检定速查”。',
             }),
         ],

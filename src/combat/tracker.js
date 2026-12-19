@@ -68,7 +68,7 @@ export function renderCombatTracker(root, combat, appState, resolveTokenView = n
       <button type="button" class="combatant-remove" data-combat-remove="${escapeHtml(combatant.id)}" title="移出战斗" aria-label="移出战斗 · ${name}">${renderUiIcon('x')}</button>
     </div>`;
   }).join('');
-  root.innerHTML = `<header class="combat-tracker-head"><strong>先攻表</strong><small>${combat.state === 'active' ? `第 ${combat.round} 轮` : '准备阶段'} · ${combat.combatants.length} 人</small><button type="button" data-combat-fold title="收放先攻表" aria-label="收放先攻表" aria-expanded="${!collapsed}">${renderUiIcon('chevron-down')}</button></header><div class="combat-tracker-list"${collapsed ? ' hidden' : ''}>${rows || '<div class="combat-tracker-empty">尚无参战棋子</div>'}</div>`;
+  root.innerHTML = `<header class="combat-tracker-head"><strong>先攻表</strong><small>${combat.state === 'active' ? `第 ${combat.round} 轮` : '准备阶段'} · ${combat.combatants.length} 人</small><button type="button" class="combat-reroll-all" data-combat-reroll-all title="重投全部先攻" aria-label="重投全部先攻">重投</button><button type="button" data-combat-fold title="收放先攻表" aria-label="收放先攻表" aria-expanded="${!collapsed}">${renderUiIcon('chevron-down')}</button></header><div class="combat-tracker-list"${collapsed ? ' hidden' : ''}>${rows || '<div class="combat-tracker-empty">尚无参战棋子</div>'}</div>`;
 }
 
 export function renderCombatTopbar(root, combat, appState, selectedCount = 0, addableCount = selectedCount, resolveTokenView = null) {

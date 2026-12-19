@@ -1,4 +1,4 @@
-import { attackAreaToPolygon, pointInPolygon } from '../engine/geometry.js';
+import { attackAreaToPolygon, distanceMeters, pointInPolygon } from '../engine/geometry.js';
 
 function finite(value, fallback = 0) {
   const num = Number(value);
@@ -10,6 +10,51 @@ function tokenPoint(token) {
   const x = Number(token.x);
   const y = Number(token.y);
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
+
+function tokenRadiusMeters(token) {
+  if (!token) return 0;
+  return Math.max(0, finite(token.diameterMeters, 1) / 2);
+}
+
+/**
+ * 统一的射程判定辅助函数：
+ * - 当同时传入 casterToken 与 targetToken 时，按棋子边缘有效距离计算（兼容大/巨型棋子触及）：
+ *   effectiveDistanceMeters = Math.max(0, centerDistanceMeters - (casterRadiusMeters + targetRadiusMeters))
+ * - 当 targetToken 为空（如 AoE 落点校验）时，按 origin 到 targetPoint 的中心距离计算。
+ */
+export function isTargetInActionRange({
+  origin = null,
+  targetPoint = null,
+  rangeMeters = 0,
+  casterToken = null,
+  targetToken = null,
+  mapPackage = null,
+} = {}) {
+  const scale = Math.max(1e-6, finite(mapPackage?.metersPerUnit, 1) || 1);
+  const from = origin || tokenPoint(casterToken);
+  const to = targetPoint || tokenPoint(targetToken);
+  const normalizedRange = Math.max(0, finite(rangeMeters, 0));
+  if (!from || !to) {
+    return {
+      inRange: true,
+      centerDistanceMeters: 0,
+      effectiveDistanceMeters: 0,
+      rangeMeters: normalizedRange,
+    };
+  }
+  const centerDist = distanceMeters(from, to, scale);
+  const radiiSum = (casterToken && targetToken)
+    ? (tokenRadiusMeters(casterToken) + tokenRadiusMeters(targetToken))
+    : 0;
+  const effectiveDist = Math.max(0, centerDist - radiiSum);
+  const inRange = normalizedRange <= 0 || effectiveDist <= normalizedRange + 1e-6;
+  return {
+    inRange,
+    centerDistanceMeters: centerDist,
+    effectiveDistanceMeters: effectiveDist,
+    rangeMeters: normalizedRange,
+  };
 }
 
 function isAlly(casterActor, targetActor, casterToken, targetToken) {
@@ -107,6 +152,7 @@ export function resolveActionTargets({
   const tokens = Array.isArray(scene?.tokens) ? scene.tokens : [];
   const tokenMap = new Map(tokens.map(token => [String(token.id), token]));
   const mode = action?.targeting?.mode || 'single';
+  const rangeMeters = Math.max(0, finite(action?.rangeMeters, 0));
   const includeSelf = action?.targeting?.includeSelf === true;
   const includeAllies = action?.targeting?.includeAllies === true;
   const resolvedOrigin = origin || tokenPoint(casterToken) || { x: 0, y: 0 };
@@ -130,35 +176,79 @@ export function resolveActionTargets({
   };
 
   let selected = [];
+  const outOfRangeTargetIds = [];
+  const outOfRangeTargets = [];
+  let targetPointOutOfRange = false;
+  let targetPointDistanceMeters = 0;
+
   if (mode === 'self') {
     if (casterToken) selected = [casterToken];
   } else if (mode === 'single' || mode === 'multi') {
     const ids = [...new Set((Array.isArray(explicitTargetIds) ? explicitTargetIds : []).map(String).filter(Boolean))];
     const candidates = ids.map(id => tokenMap.get(id)).filter(Boolean);
     const filtered = candidates.filter(token => {
-      if (mode === 'single' && ids.length === 1 && casterToken && String(token.id) === String(casterToken.id)) {
+      const isSelf = casterToken && String(token.id) === String(casterToken.id);
+      if (mode === 'single' && ids.length === 1 && isSelf) {
         return includeSelf;
       }
-      return allowToken(token);
+      if (!allowToken(token)) return false;
+      if (isSelf) return true;
+      if (rangeMeters > 0) {
+        const check = isTargetInActionRange({
+          origin: resolvedOrigin,
+          targetPoint: tokenPoint(token),
+          rangeMeters,
+          casterToken,
+          targetToken: token,
+          mapPackage,
+        });
+        if (!check.inRange) {
+          outOfRangeTargetIds.push(String(token.id));
+          outOfRangeTargets.push({
+            tokenId: String(token.id),
+            distanceMeters: check.effectiveDistanceMeters,
+            centerDistanceMeters: check.centerDistanceMeters,
+            rangeMeters: check.rangeMeters,
+          });
+          return false;
+        }
+      }
+      return true;
     });
     const maxTargets = mode === 'single' ? 1 : (action.targeting.maxTargets || filtered.length);
     selected = filtered.slice(0, maxTargets);
   } else if (areaSnapshot) {
-    let polygon = null;
-    try {
-      polygon = attackAreaToPolygon(areaSnapshot);
-    } catch {
-      polygon = null;
-    }
-    if (polygon) {
-      const inside = tokens.filter(token => {
-        const point = tokenPoint(token);
-        if (!point) return false;
-        return pointInPolygon(point, polygon);
+    if (mode === 'circle' && targetPoint && rangeMeters > 0) {
+      const pointCheck = isTargetInActionRange({
+        origin: resolvedOrigin,
+        targetPoint,
+        rangeMeters,
+        casterToken: null,
+        targetToken: null,
+        mapPackage,
       });
-      selected = inside.filter(allowToken);
-      if (action.targeting.maxTargets && selected.length > action.targeting.maxTargets) {
-        selected = selected.slice(0, action.targeting.maxTargets);
+      targetPointDistanceMeters = pointCheck.effectiveDistanceMeters;
+      if (!pointCheck.inRange) {
+        targetPointOutOfRange = true;
+      }
+    }
+    if (!targetPointOutOfRange) {
+      let polygon = null;
+      try {
+        polygon = attackAreaToPolygon(areaSnapshot);
+      } catch {
+        polygon = null;
+      }
+      if (polygon) {
+        const inside = tokens.filter(token => {
+          const point = tokenPoint(token);
+          if (!point) return false;
+          return pointInPolygon(point, polygon);
+        });
+        selected = inside.filter(allowToken);
+        if (action.targeting.maxTargets && selected.length > action.targeting.maxTargets) {
+          selected = selected.slice(0, action.targeting.maxTargets);
+        }
       }
     }
   }
@@ -170,5 +260,8 @@ export function resolveActionTargets({
     areaSnapshot,
     targets: selected,
     targetIds: selected.map(token => String(token.id)),
+    outOfRangeTargetIds,
+    outOfRangeTargets,
+    ...(targetPointOutOfRange ? { targetPointOutOfRange: true, targetPointDistanceMeters } : {}),
   };
 }

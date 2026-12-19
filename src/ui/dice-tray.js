@@ -224,6 +224,9 @@ export function createDiceTraySystem() {
         const extraSuccessOnTen = Boolean(overrides.extraSuccessOnTen ?? extraTenInput.checked);
         const label = String(overrides.label ?? labelInput.value ?? '').trim();
         const blind = Boolean(overrides.blind ?? blindInput.checked);
+        const tokenId = overrides.tokenId != null && overrides.tokenId !== '' ? String(overrides.tokenId).trim() : '';
+        const actorId = overrides.actorId != null && overrides.actorId !== '' ? String(overrides.actorId).trim() : '';
+        const rollKind = overrides.rollKind != null && overrides.rollKind !== '' ? String(overrides.rollKind).trim() : '';
 
         busy = true;
         submitButton.disabled = true;
@@ -240,6 +243,9 @@ export function createDiceTraySystem() {
               extraSuccessOnTen,
               label,
               blind,
+              ...(tokenId ? { tokenId } : {}),
+              ...(actorId ? { actorId } : {}),
+              ...(rollKind ? { rollKind } : {}),
             });
             if (ack?.redacted) {
               setStatus('暗骰已送达主持人');
@@ -264,6 +270,9 @@ export function createDiceTraySystem() {
             kind: 'dice-roll',
             visibility: blind ? 'gm' : 'public',
             ...(label ? { label } : {}),
+            ...(tokenId ? { tokenId } : {}),
+            ...(actorId ? { actorId } : {}),
+            ...(rollKind ? { rollKind } : {}),
             roll: rollResult,
             evaluation: rollResult.evaluation,
           }));
