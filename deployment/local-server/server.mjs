@@ -10,7 +10,7 @@ import { RulesetPackageStore } from './ruleset-store.mjs';
 import { ManagedWorldStore, writeManagedJson, ensureManagedDirectory } from './managed-worlds.mjs';
 import { importLegacyDirectory } from './legacy-import.mjs';
 import { inspectContentPackage } from './package-inspection.mjs';
-import { rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
+import { listRulesets, rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { canPermission, canPlaceActorTemplate } from './permissions-model.mjs';
@@ -22,6 +22,7 @@ import {
   createAccessState,
   createBoundUser,
   createClaimableUser,
+  currentCombatTokenId,
   hashCredential,
   normalizeAccessState,
   normalizeOwnership,
@@ -98,7 +99,15 @@ import { emptyExploration, validateExploration, enqueueExploration, explorationD
 import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
 import { createMcpHttpHandler } from '../../mcp/index.mjs';
 import { createDamagePreview, commitDamageEvent } from '../../src/engine/state.js';
+import { resolveTokenActor } from '../../src/token/actor.js';
 import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/index.js';
+import {
+  applyActionResolutionToState,
+  buildActionResolutionData,
+  executeActionPipeline,
+  formatActionSummaryText,
+  validateActionDefinition,
+} from '../../src/actions/index.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const MANAGEMENT_ROOT = path.resolve(process.env.RPGMAP_DATA_DIR || process.env.RPGMAP_PACKAGE_DATA_DIR || path.join(ROOT, 'data'));
@@ -111,7 +120,7 @@ const bundledMaps = createBundledMapManager({
   mapPackages,
 });
 await bundledMaps.seedMissing();
-const rulePackages = await new RulesetPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'rulesets'), builtins: [serverRuleset] }).initialize();
+const rulePackages = await new RulesetPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'rulesets'), builtins: listRulesets() }).initialize();
 const managedWorlds = await new ManagedWorldStore({ root: MANAGEMENT_ROOT, maps: mapPackages, rulesets: rulePackages, validateState: assertWorldState }).initialize();
 if (MANAGED) await ensureManagedDirectory(MANAGEMENT_ROOT, 'uploads/content');
 setServerMapResolver(scene => scene ? mapPackages.mapForScene(scene) : null);
@@ -1345,6 +1354,21 @@ function authorizeOperations(session, operations) {
       }
       return value;
     }
+    if (value.type === 'actor.action.upsert' || value.type === 'actor.action.remove') {
+      const tokenId = String(payload.tokenId || '');
+      const actorId = String(payload.actorId || '');
+      if (tokenId) {
+        if (!sessionControlsToken(session, tokenId)) {
+          operationDenied('token_not_controlled', 'Token is not controlled by this Player');
+        }
+        return value;
+      }
+      const actor = world.state?.preferences?.worldV2?.actors?.find(item => String(item?.id ?? '') === actorId);
+      if (!actorId || actor?.type !== 'pc' || user?.ownership?.[actorId] !== OWNERSHIP.OWNER) {
+        operationDenied(['monster', 'npc', 'summon'].includes(String(actor?.type)) ? 'instance_target_required' : 'actor_not_owned', 'Editing custom actions requires an owned PC or controlled Token instance');
+      }
+      return value;
+    }
     if (value.type === 'token.create') {
       if (String(payload.sceneId || '') !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
         operationDenied('scene_not_active', 'Players may place Tokens only in the active Scene');
@@ -2226,6 +2250,12 @@ server.on('upgrade', (req, socket) => {
           code: 'world_transition_pending', message: 'World 正在切换，请等待重新连接',
         });
       }
+      if (message?.type === 'action.cast' || message?.type === 'action.resolve') {
+        return sendSocket(socket, {
+          type: `${message.type}.denied`, operationId: message?.operationId || null,
+          code: 'world_transition_pending', message: 'World 正在切换，请等待重新连接',
+        });
+      }
       return sendSocket(socket, { type: message?.type === 'world.push' ? 'world.denied' : 'error',
         operationId: message?.operationId || null, code: 'world_transition_pending',
         message: 'World 正在切换，请等待重新连接' });
@@ -2688,6 +2718,354 @@ server.on('upgrade', (req, socket) => {
         blind,
         revision: world.revision,
         ...(blind && session.role !== 'gm' ? { redacted: true } : { result: rollResult }),
+      });
+    }
+
+    if (message?.type === 'action.cast') {
+      const operationId = String(message.operationId || '').trim().slice(0, 160) || `action-${randomUUID()}`;
+      const denyCast = (code, detail) => sendSocket(socket, {
+        type: 'action.cast.denied', operationId, code, message: detail,
+      });
+      if (session.role !== 'gm' && session.identityStatus !== 'active') {
+        return denyCast('identity_pending', '等待 GM 批准身份后才能施放技能');
+      }
+      if (!world.state) {
+        return denyCast('world_uninitialized', 'World 尚未初始化，无法施放技能');
+      }
+      const completed = completedStatusOperations.get(operationId);
+      if (completed) {
+        const record = completed.results?.[0] || {};
+        return sendSocket(socket, {
+          type: 'action.cast.ack',
+          operationId,
+          duplicate: true,
+          revision: world.revision,
+          committedRevision: completed.revision,
+          resolutionId: record.resolutionId || null,
+          status: record.status || null,
+        });
+      }
+
+      const canonicalWorld = world.state.preferences?.worldV2;
+      const activeScene = canonicalWorld?.scenes?.find(item => String(item?.id) === String(canonicalWorld?.activeSceneId)) || null;
+      if (!activeScene) return denyCast('scene_not_found', '当前活动场景不存在');
+      const activeMap = visionMapForScene(activeScene) || { metersPerUnit: 1, features: [] };
+      const actorsById = new Map((canonicalWorld.actors || []).map(actor => [String(actor.id), actor]));
+
+      const casterTokenId = message.casterTokenId == null || message.casterTokenId === ''
+        ? null
+        : String(message.casterTokenId).trim();
+      const casterToken = casterTokenId
+        ? (activeScene.tokens || []).find(item => String(item.id) === casterTokenId) || null
+        : null;
+      if (casterTokenId && !casterToken) {
+        return denyCast('caster_not_found', `施放者棋子不存在：${casterTokenId}`);
+      }
+      if (session.role !== 'gm') {
+        if (!casterToken || !sessionControlsToken(session, casterToken.id)) {
+          return denyCast('action_caster_forbidden', '你没有控制该施放者棋子的权限');
+        }
+        const combat = world.state.preferences?.combatSystem?.combat;
+        if (combat?.state === 'active') {
+          const activeTurnTokenId = currentCombatTokenId(world.state);
+          if (activeTurnTokenId && String(activeTurnTokenId) !== String(casterToken.id)) {
+            return denyCast('combat_turn_locked', '战斗中只能由当前回合的棋子施放技能');
+          }
+        }
+      }
+      let casterActor = null;
+      if (casterToken) {
+        try {
+          casterActor = resolveTokenActor(
+            { ...canonicalWorld, activeSceneId: activeScene.id },
+            casterToken.id,
+            { ruleset: serverRuleset },
+          )?.actor || actorsById.get(String(casterToken.actorId)) || null;
+        } catch {
+          casterActor = actorsById.get(String(casterToken.actorId)) || null;
+        }
+      }
+
+      let actionDef = null;
+      if (typeof message.actionId === 'string' && message.actionId.trim()) {
+        const actionId = message.actionId.trim();
+        const actorActions = Array.isArray(casterActor?.system?.actions) ? casterActor.system.actions : [];
+        const worldActions = Array.isArray(canonicalWorld?.actions) ? canonicalWorld.actions : [];
+        const presets = Array.isArray(serverRuleset?.actions?.presets) ? serverRuleset.actions.presets : [];
+        const matched = actorActions.find(item => String(item?.id) === actionId)
+          || worldActions.find(item => String(item?.id) === actionId)
+          || presets.find(item => String(item?.id) === actionId)
+          || null;
+        if (!matched) return denyCast('action_not_found', `未找到技能定义或预设：${actionId}`);
+        const validated = validateActionDefinition(matched);
+        if (!validated.valid) return denyCast('invalid_action', validated.errors.join('; '));
+        actionDef = validated.action;
+      } else if (message.action && typeof message.action === 'object') {
+        const validated = validateActionDefinition(message.action);
+        if (!validated.valid) return denyCast('invalid_action', validated.errors.join('; '));
+        actionDef = validated.action;
+      } else {
+        return denyCast('invalid_action', '必须提供 actionId 或 action 定义');
+      }
+
+      const explicitTargetIds = Array.isArray(message.targetIds)
+        ? message.targetIds.map(String).slice(0, 64)
+        : (message.targetId ? [String(message.targetId)] : []);
+      const validPoint = raw => (
+        raw && typeof raw === 'object' && Number.isFinite(Number(raw.x)) && Number.isFinite(Number(raw.y))
+          ? { x: Number(raw.x), y: Number(raw.y) }
+          : null
+      );
+      const resolutionMode = canonicalWorld?.settings?.combatResolutionMode === 'gm-review'
+        ? 'gm-review'
+        : 'auto';
+      const now = new Date().toISOString();
+      const resolutionId = `res-${randomUUID()}`;
+      const actorInfo = {
+        id: session.userId || session.id,
+        name: publicSession(session).name,
+        role: session.role,
+      };
+
+      let finalState;
+      let finalResolution;
+      let summary = null;
+      try {
+        const pipelineResult = executeActionPipeline({
+          action: actionDef,
+          casterToken,
+          casterActor,
+          origin: validPoint(message.origin),
+          targetPoint: validPoint(message.targetPoint),
+          headingDeg: Number.isFinite(Number(message.headingDeg)) ? Number(message.headingDeg) : null,
+          explicitTargetIds,
+          scene: activeScene,
+          actorsById,
+          statusDefinitions: canonicalWorld.statusDefinitions || [],
+          ruleset: serverRuleset,
+          rng: randomInt,
+          mapPackage: activeMap,
+          terrainEnabled: typeof message.terrainEnabled === 'boolean' ? message.terrainEnabled : undefined,
+          context: { role: session.role, userId: session.userId },
+        });
+        const pendingData = buildActionResolutionData(pipelineResult, {
+          resolutionId,
+          status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
+          mode: resolutionMode,
+        });
+
+        if (resolutionMode === 'auto') {
+          const appliedAction = applyActionResolutionToState(world.state, pendingData, {
+            now,
+            ruleset: serverRuleset,
+            mapPackage: activeMap,
+            source: { role: session.role, userId: session.userId, authoritativeAction: true },
+            resolvedBy: actorInfo,
+          });
+          finalState = appliedAction.state;
+          finalResolution = appliedAction.resolution;
+          summary = appliedAction.summary;
+        } else {
+          finalState = structuredClone(world.state);
+          finalResolution = pendingData;
+        }
+
+        finalState.preferences.chatSystem = finalState.preferences.chatSystem && typeof finalState.preferences.chatSystem === 'object'
+          ? finalState.preferences.chatSystem
+          : { schemaVersion: 1, messages: [] };
+        const chatMessages = Array.isArray(finalState.preferences.chatSystem.messages)
+          ? finalState.preferences.chatSystem.messages
+          : [];
+        chatMessages.push({
+          id: randomUUID(),
+          type: 'combat',
+          text: formatActionSummaryText(finalResolution),
+          createdAt: now,
+          sender: actorInfo,
+          data: structuredClone(finalResolution),
+        });
+        if (chatMessages.length > 500) chatMessages.splice(0, chatMessages.length - 500);
+        finalState.preferences.chatSystem.messages = chatMessages;
+        assertCanonicalWorldState(finalState);
+      } catch (error) {
+        return denyCast(error?.code || 'action_cast_failed', error?.message || '技能施放失败');
+      }
+
+      const opResults = [{ action: 'action.cast', resolutionId, status: finalResolution.status, mode: resolutionMode }];
+      const nextRevision = world.revision + 1;
+      const nextWorld = {
+        schemaVersion: 1,
+        worldId: WORLD_ID,
+        revision: nextRevision,
+        updatedAt: now,
+        state: finalState,
+        exploration: world.exploration,
+        recentStatusOperations: recentStatusOperationsWith(operationId, nextRevision, opResults),
+      };
+      try {
+        await persistWorldCommit(nextWorld, world.state, operationId);
+      } catch (error) {
+        return denyCast(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '技能结果未保存');
+      }
+      const baseRevision = world.revision;
+      const beforeState = world.state;
+      world = nextWorld;
+      rememberStatusOperation(operationId, world.revision, opResults);
+      broadcastOperationCommit({
+        beforeState,
+        afterState: world.state,
+        operationId,
+        baseRevision,
+        revision: world.revision,
+        updatedAt: world.updatedAt,
+        results: opResults,
+        originSessionId: session.id,
+      });
+      return sendSocket(socket, {
+        type: 'action.cast.ack',
+        operationId,
+        resolutionId,
+        mode: resolutionMode,
+        status: finalResolution.status,
+        revision: world.revision,
+        resolution: finalResolution,
+        ...(summary ? { summary } : {}),
+      });
+    }
+
+    if (message?.type === 'action.resolve') {
+      const operationId = String(message.operationId || '').trim().slice(0, 160) || `resolve-${randomUUID()}`;
+      const denyResolve = (code, detail) => sendSocket(socket, {
+        type: 'action.resolve.denied', operationId, code, message: detail,
+      });
+      if (session.role !== 'gm') {
+        return denyResolve('action_resolve_gm_only', '只有 GM 可以审批或修改待结算战报');
+      }
+      if (!world.state) {
+        return denyResolve('world_uninitialized', 'World 尚未初始化');
+      }
+      const completed = completedStatusOperations.get(operationId);
+      if (completed) {
+        const record = completed.results?.[0] || {};
+        return sendSocket(socket, {
+          type: 'action.resolve.ack',
+          operationId,
+          duplicate: true,
+          revision: world.revision,
+          committedRevision: completed.revision,
+          resolutionId: record.resolutionId || null,
+          status: record.status || null,
+        });
+      }
+
+      const resolutionId = String(message.resolutionId || '').trim();
+      const decision = String(message.decision || 'apply').trim();
+      if (!resolutionId) return denyResolve('invalid_resolution_id', '缺少 resolutionId');
+      if (!['apply', 'dismiss'].includes(decision)) {
+        return denyResolve('invalid_decision', 'decision 必须为 apply 或 dismiss');
+      }
+
+      const now = new Date().toISOString();
+      const gmInfo = {
+        id: session.userId || session.id,
+        name: publicSession(session).name,
+        role: 'gm',
+      };
+      const existingMessages = world.state.preferences?.chatSystem?.messages || [];
+      const targetMessageIndex = existingMessages.findIndex(item => (
+        item?.type === 'combat'
+        && item?.data?.kind === 'action-resolution'
+        && String(item?.data?.resolutionId || '') === resolutionId
+      ));
+      if (targetMessageIndex < 0) {
+        return denyResolve('resolution_not_found', `未找到待审批结算单：${resolutionId}`);
+      }
+      const targetMessage = existingMessages[targetMessageIndex];
+      if (targetMessage.data?.status !== 'pending') {
+        return denyResolve('resolution_already_finalized', `结算单已处理（当前状态：${targetMessage.data?.status}），禁止重复应用`);
+      }
+
+      let finalState;
+      let finalResolution;
+      let summary = null;
+      try {
+        if (decision === 'dismiss') {
+          finalState = structuredClone(world.state);
+          const msg = finalState.preferences.chatSystem.messages[targetMessageIndex];
+          finalResolution = {
+            ...structuredClone(msg.data),
+            status: 'dismissed',
+            resolvedAt: now,
+            resolvedBy: gmInfo,
+          };
+          msg.data = finalResolution;
+          msg.text = formatActionSummaryText(finalResolution);
+        } else {
+          const canonicalWorld = world.state.preferences?.worldV2;
+          const activeScene = canonicalWorld?.scenes?.find(item => String(item?.id) === String(canonicalWorld?.activeSceneId)) || null;
+          const activeMap = activeScene ? (visionMapForScene(activeScene) || { metersPerUnit: 1, features: [] }) : { metersPerUnit: 1, features: [] };
+          const appliedAction = applyActionResolutionToState(world.state, targetMessage.data, {
+            now,
+            ruleset: serverRuleset,
+            mapPackage: activeMap,
+            source: { role: 'gm', userId: session.userId, authoritativeAction: true },
+            targetOverrides: message.targetOverrides || null,
+            applyTerrain: typeof message.applyTerrain === 'boolean' ? message.applyTerrain : undefined,
+            resolvedBy: gmInfo,
+          });
+          finalState = appliedAction.state;
+          finalResolution = appliedAction.resolution;
+          summary = appliedAction.summary;
+          const msg = finalState.preferences.chatSystem.messages.find(item => String(item?.id) === String(targetMessage.id));
+          if (msg) {
+            msg.data = structuredClone(finalResolution);
+            msg.text = formatActionSummaryText(finalResolution);
+          }
+        }
+        assertCanonicalWorldState(finalState);
+      } catch (error) {
+        return denyResolve(error?.code || 'action_resolve_failed', error?.message || '审批结算失败');
+      }
+
+      const opResults = [{ action: 'action.resolve', resolutionId, status: finalResolution.status, decision }];
+      const nextRevision = world.revision + 1;
+      const nextWorld = {
+        schemaVersion: 1,
+        worldId: WORLD_ID,
+        revision: nextRevision,
+        updatedAt: now,
+        state: finalState,
+        exploration: world.exploration,
+        recentStatusOperations: recentStatusOperationsWith(operationId, nextRevision, opResults),
+      };
+      try {
+        await persistWorldCommit(nextWorld, world.state, operationId);
+      } catch (error) {
+        return denyResolve(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '审批结果未保存');
+      }
+      const baseRevision = world.revision;
+      const beforeState = world.state;
+      world = nextWorld;
+      rememberStatusOperation(operationId, world.revision, opResults);
+      broadcastOperationCommit({
+        beforeState,
+        afterState: world.state,
+        operationId,
+        baseRevision,
+        revision: world.revision,
+        updatedAt: world.updatedAt,
+        results: opResults,
+        originSessionId: session.id,
+      });
+      return sendSocket(socket, {
+        type: 'action.resolve.ack',
+        operationId,
+        resolutionId,
+        decision,
+        status: finalResolution.status,
+        revision: world.revision,
+        resolution: finalResolution,
+        ...(summary ? { summary } : {}),
       });
     }
 

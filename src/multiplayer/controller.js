@@ -65,6 +65,7 @@ export function createMultiplayerController() {
       let access = { revision: 0, users: [], pending: [], actors: [], canManage: false, selfUserId: null };
       let pendingActorOwnership = null;
       const pendingDiceRolls = new Map();
+      const pendingActionRequests = new Map();
       let inFlight = false;
       let pendingPush = false;
       let intentionalClose = false;
@@ -617,6 +618,16 @@ export function createMultiplayerController() {
         pendingDiceRolls.clear();
       }
 
+      function rejectPendingActionRequests(message = '技能请求因联机中断而取消') {
+        if (!pendingActionRequests.size) return;
+        const error = new Error(message);
+        for (const pending of pendingActionRequests.values()) {
+          clearTimeout(pending.timer);
+          pending.reject(error);
+        }
+        pendingActionRequests.clear();
+      }
+
       function rejectQueuedOperations(error) {
         const queued = operationQueue;
         operationQueue = [];
@@ -1094,6 +1105,28 @@ export function createMultiplayerController() {
           return;
         }
 
+        if (message.type === 'action.cast.ack' || message.type === 'action.resolve.ack') {
+          const pending = pendingActionRequests.get(message.operationId);
+          if (pending) {
+            clearTimeout(pending.timer);
+            pendingActionRequests.delete(message.operationId);
+            pending.resolve(message);
+          }
+          return;
+        }
+
+        if (message.type === 'action.cast.denied' || message.type === 'action.resolve.denied') {
+          const pending = pendingActionRequests.get(message.operationId);
+          if (pending) {
+            clearTimeout(pending.timer);
+            pendingActionRequests.delete(message.operationId);
+            const error = new Error(message.message || '技能操作被服务器拒绝');
+            error.code = message.code || 'action_denied';
+            pending.reject(error);
+          }
+          return;
+        }
+
         if (message.type === 'vision.source.ack') {
           audienceRevision = Math.max(audienceRevision, Number(message.audienceRevision) || 0);
           const source = message.tokenId == null ? '' : String(message.tokenId);
@@ -1412,6 +1445,7 @@ export function createMultiplayerController() {
         if (!resume) rejectVisionSource('Reconnecting to the Local/LAN server');
         if (!resume) rejectActorOwnership('正在重新连接局域网服务器，未确认的 Actor 权限更新已取消');
         if (!resume) rejectPendingDiceRolls('正在重新连接局域网服务器，未确认的掷骰请求已取消');
+        if (!resume) rejectPendingActionRequests('正在重新连接局域网服务器，未确认的技能请求已取消');
         session = null;
         inFlight = false;
         pendingPush = false;
@@ -1476,6 +1510,7 @@ export function createMultiplayerController() {
           rejectVisionSource('Local/LAN connection closed');
           rejectActorOwnership('局域网连接已断开，未确认的 Actor 权限更新已取消');
           rejectPendingDiceRolls('局域网连接已断开，未确认的掷骰请求已取消');
+          rejectPendingActionRequests('局域网连接已断开，未确认的技能请求已取消');
           activeWorldOperationId = null;
           rejectAtomicWorldOperations('局域网连接已断开，未确认的 World 操作已取消');
           if (activeOperation) {
@@ -1508,6 +1543,7 @@ export function createMultiplayerController() {
         rejectVisionSource('Local/LAN connection closed');
         rejectActorOwnership('已主动断开局域网连接，未确认的 Actor 权限更新已取消');
         rejectPendingDiceRolls('已主动断开局域网连接，未确认的掷骰请求已取消');
+        rejectPendingActionRequests('已主动断开局域网连接，未确认的技能请求已取消');
         inFlight = false;
         pendingPush = false;
         deferredChat = [];
@@ -1712,6 +1748,38 @@ export function createMultiplayerController() {
               clearTimeout(timer);
               pendingDiceRolls.delete(operationId);
               reject(new Error('掷骰请求发送失败'));
+            }
+          });
+        },
+        castAction(payload = {}) {
+          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
+          const operationId = createOperationId('action');
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingActionRequests.delete(operationId)) return;
+              reject(new Error('技能施放确认超时'));
+            }, 15_000);
+            pendingActionRequests.set(operationId, { resolve, reject, timer });
+            if (!send({ type: 'action.cast', operationId, ...payload })) {
+              clearTimeout(timer);
+              pendingActionRequests.delete(operationId);
+              reject(new Error('技能施放请求发送失败'));
+            }
+          });
+        },
+        resolveAction(payload = {}) {
+          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
+          const operationId = createOperationId('resolve');
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingActionRequests.delete(operationId)) return;
+              reject(new Error('技能审批确认超时'));
+            }, 15_000);
+            pendingActionRequests.set(operationId, { resolve, reject, timer });
+            if (!send({ type: 'action.resolve', operationId, ...payload })) {
+              clearTimeout(timer);
+              pendingActionRequests.delete(operationId);
+              reject(new Error('技能审批请求发送失败'));
             }
           });
         },

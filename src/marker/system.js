@@ -193,6 +193,8 @@ export function createLightweightMarkerSystem() {
         const monsterRows = actorRows(actorTemplates.filter(actor => actor.type === 'monster'));
         const npcRows = actorRows(actorTemplates.filter(actor => actor.type === 'npc'));
         const otherTemplateRows = actorRows(actorTemplates.filter(actor => ['summon', 'other'].includes(String(actor.type))));
+        const hasPresets = gm && (api.ruleset?.actor?.templates?.presets?.length > 0);
+        const presetButton = hasPresets ? '<button type="button" class="small-button" data-marker-open-presets>内置预设</button>' : '';
         const importButton = type => gm && api.entities?.canImportXlsx
           ? `<button type="button" class="small-button primary" data-marker-import-actor-type="${type}">导入 XLSX</button>`
           : '';
@@ -211,7 +213,7 @@ export function createLightweightMarkerSystem() {
         <section data-marker-view="templates">
           <input type="search" aria-label="搜索模板" data-marker-search placeholder="搜索名称或类别" value="${escapeHtml(search)}">
           ${renderInstanceDrawer(selectedTemplate)}
-          <section class="marker-form"><div class="marker-instance-toolbar"><h2>怪物</h2>${importButton('monster')}</div>${monsterRows}</section>
+          <section class="marker-form"><div class="marker-instance-toolbar"><h2>怪物</h2>${presetButton}${importButton('monster')}</div>${monsterRows}</section>
           <section class="marker-form"><div class="marker-instance-toolbar"><h2>NPC</h2>${importButton('npc')}</div>${npcRows}</section>
           <section class="marker-form"><h2>其他模板</h2>${otherTemplateRows}</section>
         </section><button type="button" class="small-button" data-marker-open-vision>视野与光照</button></div>`;
@@ -244,6 +246,7 @@ export function createLightweightMarkerSystem() {
       panel?.addEventListener('click', async event => {
         const tab = event.target.closest('[data-marker-page]');
         if (tab) { showPage(tab.dataset.markerPage); return; }
+        if (event.target.closest('[data-marker-open-presets]')) { api.library?.open?.('presets'); return; }
         const actorImport = event.target.closest('[data-marker-import-actor-type]');
         if (actorImport) {
           api.entities?.requestImport?.({ actorId: null, actorType: actorImport.dataset.markerImportActorType });

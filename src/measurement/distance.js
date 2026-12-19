@@ -1,4 +1,5 @@
 import { distanceMeters } from '../engine/geometry.js';
+import { formatDistance, normalizeDistanceUnit } from './units.js';
 
 function finitePoint(point) {
   return Boolean(point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)));
@@ -24,13 +25,8 @@ export function summarizeRulerPath(points, metersPerUnit = 1) {
   return { points: clean, segments, total };
 }
 
-export function formatRulerDistance(meters) {
+export function formatRulerDistance(meters, unit = 'm') {
   const value = Math.max(0, Number(meters) || 0);
-  if (value >= 1000) {
-    const km = value / 1000;
-    return `${km >= 10 ? km.toFixed(1) : km.toFixed(2)} km`;
-  }
-  if (value >= 100) return `${Math.round(value)} m`;
-  const rounded = Math.round(value * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)} m`;
+  const resolved = normalizeDistanceUnit(unit);
+  return formatDistance(value, resolved, { style: 'short', showKm: resolved === 'm' });
 }

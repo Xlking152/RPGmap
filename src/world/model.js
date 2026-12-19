@@ -174,6 +174,12 @@ export function normalizeWorldV2(raw, { mapPackage = null, ruleset = null } = {}
   const activeSceneId = sceneIds.has(id(source.activeSceneId)) ? id(source.activeSceneId) : scenes[0].id;
   const rulesetRef = object(source.ruleset);
   const now = new Date().toISOString();
+  const rulesetDefaultUnit = ruleset?.metadata?.defaultDistanceUnit;
+  const worldSettings = object(source.settings);
+  const nextWorldSettings = (rulesetDefaultUnit === 'ft' || rulesetDefaultUnit === 'm')
+    && worldSettings.distanceUnit !== 'ft' && worldSettings.distanceUnit !== 'm'
+    ? { ...clone(worldSettings), distanceUnit: rulesetDefaultUnit }
+    : (Object.keys(worldSettings).length ? clone(worldSettings) : undefined);
   return cloneWithReplacements(source, {
     schemaVersion: WORLD_SCHEMA_VERSION,
     id: id(source.id, 'world-default'),
@@ -183,6 +189,7 @@ export function normalizeWorldV2(raw, { mapPackage = null, ruleset = null } = {}
       id: id(rulesetRef.id, id(ruleset?.id, 'infinite-horror')),
       version: text(rulesetRef.version, text(ruleset?.version, '1.0.0')),
     },
+    ...(nextWorldSettings ? { settings: nextWorldSettings } : {}),
     activeSceneId,
     actors,
     statusDefinitions: rulesetStatusDefinitions(source.statusDefinitions, ruleset),

@@ -1,0 +1,1544 @@
+import { feetToMeters } from '../../measurement/units.js';
+import {
+  aggregateTypedBonuses,
+  formatBonusCalculationSummary,
+  normalizeBonusType,
+} from '../../status/bonus-stacking.js';
+import { PF1E_HEALTH } from './health.js';
+
+export const PF1E_ACTOR_SYSTEM_VERSION = 1;
+
+export const PF1E_ABILITIES = Object.freeze([
+  Object.freeze({ id: 'str', label: '力量', short: 'STR' }),
+  Object.freeze({ id: 'dex', label: '敏捷', short: 'DEX' }),
+  Object.freeze({ id: 'con', label: '体质', short: 'CON' }),
+  Object.freeze({ id: 'int', label: '智力', short: 'INT' }),
+  Object.freeze({ id: 'wis', label: '感知', short: 'WIS' }),
+  Object.freeze({ id: 'cha', label: '魅力', short: 'CHA' }),
+]);
+
+export const PF1E_ABILITY_IDS = Object.freeze(PF1E_ABILITIES.map(item => item.id));
+
+export const PF1E_SIZES = Object.freeze({
+  fine: Object.freeze({ label: '超微', acAttackMod: 8, specialMod: -8, diameterMeters: 0.5 }),
+  diminutive: Object.freeze({ label: '微型', acAttackMod: 4, specialMod: -4, diameterMeters: 0.5 }),
+  tiny: Object.freeze({ label: '超小', acAttackMod: 2, specialMod: -2, diameterMeters: 0.75 }),
+  small: Object.freeze({ label: '小型', acAttackMod: 1, specialMod: -1, diameterMeters: 1 }),
+  medium: Object.freeze({ label: '中型', acAttackMod: 0, specialMod: 0, diameterMeters: 1 }),
+  large: Object.freeze({ label: '大型', acAttackMod: -1, specialMod: 1, diameterMeters: 3 }),
+  huge: Object.freeze({ label: '巨型', acAttackMod: -2, specialMod: 2, diameterMeters: 4.5 }),
+  gargantuan: Object.freeze({ label: '超巨', acAttackMod: -4, specialMod: 4, diameterMeters: 6 }),
+  colossal: Object.freeze({ label: '巨像', acAttackMod: -8, specialMod: 8, diameterMeters: 9 }),
+});
+
+const RESISTANCE_LABELS = Object.freeze({
+  fire: '火焰',
+  cold: '寒冷',
+  electricity: '闪电',
+  acid: '强酸',
+  sonic: '音波',
+});
+
+const SAVE_DEFS = Object.freeze([
+  Object.freeze({ id: 'fort', label: '强韧', ability: 'con' }),
+  Object.freeze({ id: 'ref', label: '反射', ability: 'dex' }),
+  Object.freeze({ id: 'will', label: '意志', ability: 'wis' }),
+]);
+
+const NON_TOUCH_AC_TYPES = new Set(['armor', 'shield', 'naturalArmor']);
+const NON_FLAT_FOOTED_AC_TYPES = new Set(['dodge']);
+const CMD_AC_BONUS_TYPES = new Set([
+  'deflection', 'dodge', 'insight', 'luck', 'morale',
+  'profane', 'sacred', 'circumstance', 'penalty', 'untyped',
+]);
+
+const clone = structuredClone;
+
+function plainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+function finite(value, fallback = 0) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+function intOr(value, fallback = 0) {
+  return Math.trunc(finite(value, fallback));
+}
+
+function nonNegInt(value, fallback = 0) {
+  return Math.max(0, intOr(value, fallback));
+}
+
+function cleanText(value, fallback = '') {
+  const result = typeof value === 'string' ? value.trim() : '';
+  return result || fallback;
+}
+
+function defaultIdFactory(prefix) {
+  const value = globalThis.crypto?.randomUUID?.()
+    || `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  return `${prefix}-${value}`;
+}
+
+function signed(value) {
+  const num = intOr(value, 0);
+  return num >= 0 ? `+${num}` : String(num);
+}
+
+export function abilityModifier(score) {
+  return Math.floor((finite(score, 10) - 10) / 2);
+}
+
+function mergeValue(base, patch) {
+  if (patch === undefined) return clone(base);
+  if (Array.isArray(patch)) return clone(patch);
+  if (!patch || typeof patch !== 'object') return clone(patch);
+  const result = base && typeof base === 'object' && !Array.isArray(base) ? clone(base) : {};
+  for (const [key, value] of Object.entries(patch)) result[key] = mergeValue(result[key], value);
+  return result;
+}
+
+function defaultSpellSlots() {
+  const slots = {};
+  for (let level = 0; level <= 9; level += 1) {
+    slots[String(level)] = { current: 0, max: 0 };
+  }
+  return slots;
+}
+
+function normalizeSpellSlots(raw) {
+  const source = plainObject(raw);
+  const slots = defaultSpellSlots();
+  for (let level = 0; level <= 9; level += 1) {
+    const key = String(level);
+    const entry = source[key];
+    if (typeof entry === 'number') {
+      const max = nonNegInt(entry, 0);
+      slots[key] = { current: max, max };
+    } else if (entry && typeof entry === 'object') {
+      const max = nonNegInt(entry.max, 0);
+      const current = Math.min(max, nonNegInt(entry.current, max));
+      slots[key] = { current, max };
+    }
+  }
+  return slots;
+}
+
+function normalizeResources(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(item => item && typeof item === 'object').map((item, index) => {
+    const id = cleanText(item.id, `res-${index + 1}`);
+    const max = nonNegInt(item.max, 0);
+    return {
+      id,
+      name: cleanText(item.name || item.label, id),
+      max,
+      current: Math.min(max, nonNegInt(item.current, max)),
+    };
+  });
+}
+
+function normalizeSkills(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(item => item && typeof item === 'object').map((item, index) => {
+    const id = cleanText(item.id, `skill-${index + 1}`);
+    const ability = PF1E_ABILITY_IDS.includes(String(item.ability)) ? String(item.ability) : 'int';
+    return {
+      id,
+      name: cleanText(item.name || item.label, id),
+      ability,
+      ranks: nonNegInt(item.ranks, 0),
+      classSkill: item.classSkill === true,
+      misc: intOr(item.misc, 0),
+    };
+  });
+}
+
+function normalizeResistances(raw) {
+  const source = plainObject(raw);
+  const result = {};
+  for (const key of Object.keys(RESISTANCE_LABELS)) {
+    result[key] = nonNegInt(source[key], 0);
+  }
+  return result;
+}
+
+const PF1E_SENSE_NUMBER_FIELDS = Object.freeze([
+  'normalVisionFeet',
+  'darkvisionFeet',
+  'blindsenseFeet',
+  'blindsightFeet',
+  'tremorsenseFeet',
+]);
+
+function normalizeSenses(raw) {
+  const source = plainObject(raw);
+  const normalVisionFeet = source.normalVisionFeet !== undefined && source.normalVisionFeet !== null
+    ? nonNegInt(source.normalVisionFeet, 120)
+    : 120;
+  return {
+    normalVisionFeet,
+    lowLightVision: source.lowLightVision === true,
+    darkvisionFeet: nonNegInt(source.darkvisionFeet, 0),
+    blindsenseFeet: nonNegInt(source.blindsenseFeet, 0),
+    blindsightFeet: nonNegInt(source.blindsightFeet, 0),
+    tremorsenseFeet: nonNegInt(source.tremorsenseFeet, 0),
+  };
+}
+
+export function resolvePf1eVision(senses = {}, rawLighting = 'normal') {
+  const normalized = normalizeSenses(senses);
+  const lightToken = String(rawLighting || 'normal').trim().toLowerCase();
+  const lighting = (lightToken === 'dark' || lightToken === 'darkness')
+    ? 'dark'
+    : lightToken === 'dim'
+      ? 'dim'
+      : 'normal';
+
+  const specialPreciseFeet = Math.max(normalized.blindsightFeet, normalized.tremorsenseFeet);
+  let visualPreciseFeet = 0;
+  let visualVagueFeet = 0;
+  if (lighting === 'normal') {
+    visualPreciseFeet = normalized.normalVisionFeet;
+    visualVagueFeet = normalized.normalVisionFeet;
+  } else if (lighting === 'dim') {
+    if (normalized.lowLightVision) {
+      visualPreciseFeet = normalized.normalVisionFeet * 2;
+      visualVagueFeet = visualPreciseFeet;
+    } else {
+      visualPreciseFeet = 0;
+      visualVagueFeet = normalized.normalVisionFeet;
+    }
+  } else {
+    visualPreciseFeet = 0;
+    visualVagueFeet = 0;
+  }
+
+  const effectivePreciseFeet = Math.max(visualPreciseFeet, normalized.darkvisionFeet, specialPreciseFeet);
+  const effectiveVagueFeet = Math.max(effectivePreciseFeet, visualVagueFeet, normalized.blindsenseFeet);
+  const preciseRangeMeters = feetToMeters(effectivePreciseFeet);
+  const vagueRangeMeters = feetToMeters(effectiveVagueFeet);
+
+  return Object.freeze({
+    visionModel: 'pf1e',
+    enabled: preciseRangeMeters > 0 || vagueRangeMeters > 0,
+    rangeMeters: preciseRangeMeters,
+    preciseRangeMeters,
+    vagueRangeMeters,
+    lighting,
+    effectiveVisionFeet: effectivePreciseFeet,
+    effectiveRangeFeet: effectiveVagueFeet,
+    senses: Object.freeze({
+      ...normalized,
+      darkvision: normalized.darkvisionFeet > 0,
+      blindsight: normalized.blindsightFeet > 0,
+      tremorsense: normalized.tremorsenseFeet > 0,
+    }),
+  });
+}
+
+function normalizeMovementCapabilities(raw) {
+  const source = plainObject(raw);
+  return {
+    walk: source.walk !== false,
+    swim: source.swim !== false,
+    waterWalk: source.waterWalk === true,
+    fly: source.fly === true,
+    flySpeedFeet: nonNegInt(source.flySpeedFeet, 0),
+    swimCostMultiplier: finite(source.swimCostMultiplier, 2) || 2,
+  };
+}
+
+export function canonicalizePf1eAttributePath(path) {
+  const raw = cleanText(String(path ?? ''));
+  if (!raw) return '';
+  if (PF1E_ABILITY_IDS.includes(raw)) return `system.attributes.${raw}`;
+  if (raw.startsWith('system.')) return raw;
+  if (/^(attributes|abilities|defense|combat|saves|health|spellcasting|resources|checks)\./.test(raw)) {
+    return `system.${raw}`;
+  }
+  return raw;
+}
+
+export function normalizePf1eSystem(rawSystem = {}) {
+  const source = clone(plainObject(rawSystem));
+  const rawAttrs = plainObject(source.attributes);
+  const attributes = {};
+  for (const id of PF1E_ABILITY_IDS) {
+    attributes[id] = Math.max(0, intOr(rawAttrs[id], 10));
+  }
+
+  const rawDefense = plainObject(source.defense);
+  const defense = {
+    armorBonus: intOr(rawDefense.armorBonus, 0),
+    shieldBonus: intOr(rawDefense.shieldBonus, 0),
+    naturalArmorBonus: intOr(rawDefense.naturalArmorBonus, 0),
+    deflectionBonus: intOr(rawDefense.deflectionBonus, 0),
+    dodgeBonus: intOr(rawDefense.dodgeBonus, 0),
+    miscAcBonus: intOr(rawDefense.miscAcBonus, 0),
+    dr: cleanText(rawDefense.dr, ''),
+    sr: nonNegInt(rawDefense.sr, 0),
+    resistances: normalizeResistances(rawDefense.resistances),
+  };
+
+  const rawCombat = plainObject(source.combat);
+  const speedFeet = nonNegInt(rawCombat.speedFeet, 30);
+  const combat = {
+    bab: intOr(rawCombat.bab, 0),
+    miscInitiative: intOr(rawCombat.miscInitiative, 0),
+    speedFeet,
+    speedMeters: feetToMeters(speedFeet),
+    reachFeet: nonNegInt(rawCombat.reachFeet, 5),
+    miscAttack: intOr(rawCombat.miscAttack, 0),
+    miscCmb: intOr(rawCombat.miscCmb, 0),
+    miscCmd: intOr(rawCombat.miscCmd, 0),
+    movementCapabilities: normalizeMovementCapabilities(rawCombat.movementCapabilities),
+  };
+
+  const rawSaves = plainObject(source.saves);
+  const saves = {
+    baseFort: intOr(rawSaves.baseFort ?? rawSaves.fort, 0),
+    baseRef: intOr(rawSaves.baseRef ?? rawSaves.ref, 0),
+    baseWill: intOr(rawSaves.baseWill ?? rawSaves.will, 0),
+    miscFort: intOr(rawSaves.miscFort, 0),
+    miscRef: intOr(rawSaves.miscRef, 0),
+    miscWill: intOr(rawSaves.miscWill, 0),
+  };
+
+  const rawSpell = plainObject(source.spellcasting);
+  const spellAbility = PF1E_ABILITY_IDS.includes(String(rawSpell.ability)) ? String(rawSpell.ability) : null;
+  const spellcasting = {
+    casterLevel: nonNegInt(rawSpell.casterLevel, 0),
+    ability: spellAbility,
+    concentrationMisc: intOr(rawSpell.concentrationMisc, 0),
+    spellSlots: normalizeSpellSlots(rawSpell.spellSlots),
+  };
+
+  const rawHealth = plainObject(source.health);
+  const healthBaseMax = nonNegInt(rawHealth.max, 10);
+
+  const rawRuntime = plainObject(source.runtime);
+  const runtimeResources = clone(plainObject(rawRuntime.resources));
+  const resourceDefs = normalizeResources(source.resources);
+  for (const res of resourceDefs) {
+    const existing = plainObject(runtimeResources[res.id]);
+    const maxOverride = existing.maxOverride === null || existing.maxOverride === undefined
+      ? null
+      : nonNegInt(existing.maxOverride, res.max);
+    runtimeResources[res.id] = {
+      current: intOr(existing.current, res.current),
+      maxOverride,
+    };
+  }
+
+  const runtimeHealthRaw = rawRuntime.health && typeof rawRuntime.health === 'object' ? rawRuntime.health : null;
+  const healthStorageMax = Math.max(
+    healthBaseMax,
+    nonNegInt(runtimeHealthRaw?.maxOverride, 0),
+    intOr(runtimeHealthRaw?.current, 0),
+  );
+
+  const size = PF1E_SIZES[String(source.identity?.size || source.size || 'medium')]
+    ? String(source.identity?.size || source.size || 'medium')
+    : 'medium';
+
+  const identity = {
+    ...clone(plainObject(source.identity)),
+    race: cleanText(source.identity?.race, ''),
+    className: cleanText(source.identity?.className, ''),
+    level: nonNegInt(source.identity?.level, 0),
+    cr: cleanText(source.identity?.cr, ''),
+    alignment: cleanText(source.identity?.alignment, ''),
+    size,
+    subtitle: cleanText(source.identity?.subtitle, ''),
+  };
+
+  const tokenAppearance = {
+    color: cleanText(source.tokenAppearance?.color, '#2b6cb0'),
+    diameterMeters: Math.max(0.5, finite(source.tokenAppearance?.diameterMeters, PF1E_SIZES[size].diameterMeters)),
+  };
+
+  return {
+    ...source,
+    schemaVersion: PF1E_ACTOR_SYSTEM_VERSION,
+    identity,
+    attributes,
+    health: { max: healthBaseMax },
+    defense,
+    combat,
+    saves,
+    spellcasting,
+    resources: resourceDefs,
+    skills: normalizeSkills(source.skills),
+    senses: normalizeSenses(source.senses),
+    actions: Array.isArray(source.actions) ? clone(source.actions) : [],
+    tokenAppearance,
+    notes: typeof source.notes === 'string' ? source.notes : '',
+    runtime: {
+      ...rawRuntime,
+      attributeAdjustments: clone(plainObject(rawRuntime.attributeAdjustments)),
+      resources: runtimeResources,
+      customResources: normalizeResources(rawRuntime.customResources),
+      spellSlots: runtimeSpellSlots(rawRuntime.spellSlots, spellcasting.spellSlots),
+      health: PF1E_HEALTH.normalizeRuntime(runtimeHealthRaw, {
+        max: healthStorageMax,
+        current: healthBaseMax,
+      }),
+    },
+  };
+}
+
+function runtimeSpellSlots(rawRuntimeSlots, baseSlots) {
+  const source = plainObject(rawRuntimeSlots);
+  const result = {};
+  for (let level = 0; level <= 9; level += 1) {
+    const key = String(level);
+    const entry = source[key];
+    const base = baseSlots[key] || { current: 0, max: 0 };
+    if (entry && typeof entry === 'object') {
+      const maxOverride = entry.maxOverride === null || entry.maxOverride === undefined
+        ? null
+        : nonNegInt(entry.maxOverride, base.max);
+      const effectiveMax = maxOverride ?? base.max;
+      result[key] = {
+        current: Math.min(effectiveMax, nonNegInt(entry.current, base.current)),
+        maxOverride,
+      };
+    } else {
+      result[key] = { current: base.current, maxOverride: null };
+    }
+  }
+  return result;
+}
+
+export function createDefaultPf1eActor(context = {}) {
+  const name = cleanText(context.name, '新角色');
+  const size = PF1E_SIZES[String(context.size)] ? String(context.size) : 'medium';
+  const avatar = typeof context.img === 'string' ? context.img : null;
+  const color = cleanText(context.color, '#2b6cb0');
+  const diameterMeters = Math.max(0.5, finite(context.diameterMeters, PF1E_SIZES[size].diameterMeters));
+  const system = normalizePf1eSystem({
+    identity: { size },
+    tokenAppearance: { color, diameterMeters },
+    ...(plainObject(context.system)),
+  });
+  return {
+    name,
+    img: avatar,
+    prototypeToken: {
+      texture: { src: avatar },
+      color,
+      diameterMeters,
+      showName: true,
+    },
+    system,
+  };
+}
+
+export function createPf1eActorFromImport(imported = {}, context = {}) {
+  const src = plainObject(imported);
+  return createDefaultPf1eActor({
+    ...context,
+    name: cleanText(context.name, cleanText(src.name || src.identity?.name, '新角色')),
+    img: src.img ?? src.avatarDataUrl ?? context.img ?? null,
+    color: src.color ?? src.tokenAppearance?.color ?? context.color,
+    system: src.system && typeof src.system === 'object' ? src.system : src,
+  });
+}
+
+export function migratePf1eActor(rawActor = {}) {
+  const actor = plainObject(rawActor);
+  const system = normalizePf1eSystem(actor.system);
+  const img = Object.prototype.hasOwnProperty.call(actor, 'img') ? actor.img : null;
+  const prototypeToken = Object.prototype.hasOwnProperty.call(actor, 'prototypeToken')
+    ? clone(actor.prototypeToken)
+    : {
+      texture: { src: img },
+      color: system.tokenAppearance.color,
+      diameterMeters: system.tokenAppearance.diameterMeters,
+      showName: true,
+    };
+  return {
+    name: cleanText(actor.name, '未命名角色'),
+    img,
+    prototypeToken,
+    system,
+  };
+}
+
+export function validatePf1eSystem(system) {
+  const errors = [];
+  if (Number(system?.schemaVersion) !== PF1E_ACTOR_SYSTEM_VERSION) {
+    errors.push(`system.schemaVersion must be ${PF1E_ACTOR_SYSTEM_VERSION}`);
+  }
+  if (!system?.attributes || typeof system.attributes !== 'object') {
+    errors.push('system.attributes must be an object');
+  }
+  if (!system?.runtime || typeof system.runtime !== 'object' || Array.isArray(system.runtime)) {
+    errors.push('system.runtime must be an object');
+  }
+  if (!system?.health || typeof system.health !== 'object') {
+    errors.push('system.health must be an object');
+  }
+  return errors;
+}
+
+export function copyPf1eTemplateSystem(actor) {
+  const system = normalizePf1eSystem(actor?.system);
+  const maxHp = system.runtime.health.maxOverride ?? system.health.max;
+  system.runtime.health = PF1E_HEALTH.createRuntime({
+    max: maxHp,
+    current: maxHp,
+    temp: 0,
+    nonlethal: 0,
+    maxOverride: system.runtime.health.maxOverride,
+  });
+  for (const res of system.resources) {
+    const prior = system.runtime.resources[res.id] || {};
+    const max = prior.maxOverride ?? res.max;
+    system.runtime.resources[res.id] = { current: max, maxOverride: prior.maxOverride ?? null };
+  }
+  system.runtime.customResources = system.runtime.customResources.map(res => ({
+    ...clone(res),
+    current: res.max,
+  }));
+  for (let level = 0; level <= 9; level += 1) {
+    const key = String(level);
+    const prior = system.runtime.spellSlots[key] || {};
+    const baseMax = system.spellcasting.spellSlots[key]?.max ?? 0;
+    const max = prior.maxOverride ?? baseMax;
+    system.runtime.spellSlots[key] = { current: max, maxOverride: prior.maxOverride ?? null };
+  }
+  return system;
+}
+
+function effectSourcesFor(actor, target, context = {}) {
+  const effects = Array.isArray(context.effects) ? context.effects : (Array.isArray(actor?.effects) ? actor.effects : []);
+  const canonicalTarget = canonicalizePf1eAttributePath(target);
+  return effects
+    .flatMap(effect => (effect?.changes || []).map(change => {
+      const entry = {
+        sourceId: String(effect.id || effect.definitionId || effect.statusId || ''),
+        label: cleanText(effect.label || effect.name || effect.definitionId || effect.statusId, '状态'),
+        priority: finite(change?.priority ?? effect?.priority, 0),
+        mode: String(change?.mode || 'add'),
+        value: change?.mode === 'add'
+          ? finite(change?.value) * Math.max(1, Math.floor(finite(effect?.stacks, 1)))
+          : finite(change?.value),
+        enabled: effect?.enabled !== false,
+        target: canonicalizePf1eAttributePath(change?.target),
+      };
+      const bonusType = normalizeBonusType(change?.bonusType);
+      if (bonusType) entry.bonusType = bonusType;
+      return entry;
+    }))
+    .filter(change => change.target === canonicalTarget);
+}
+
+function aggregateFor(actor, target, baseValue, initialSources = [], context = {}, minimum = null) {
+  const canonicalTarget = canonicalizePf1eAttributePath(target);
+  const sources = [...initialSources, ...effectSourcesFor(actor, canonicalTarget, context)];
+  const aggregated = aggregateTypedBonuses(sources, {
+    baseValue: finite(baseValue),
+    minimum,
+    enableBonusStacking: true,
+    target: canonicalTarget,
+  });
+  return {
+    ...aggregated,
+    summary: formatBonusCalculationSummary(aggregated),
+  };
+}
+
+function isDexLostToAc(actor, context = {}) {
+  const sources = effectSourcesFor(actor, 'system.defense.loseDexToAc', context);
+  return sources.some(src => src.enabled && finite(src.value) > 0);
+}
+
+function filterAcBaseSources(sources, { excludeTypes = new Set(), allowedTypes = null } = {}) {
+  return sources.filter(src => {
+    const type = normalizeBonusType(src.bonusType) || 'untyped';
+    if (excludeTypes.has(type)) return false;
+    if (allowedTypes && !allowedTypes.has(type)) return false;
+    return true;
+  });
+}
+
+export function derivePf1eActor(actor, context = {}) {
+  if (!actor) return null;
+  const system = normalizePf1eSystem(actor.system);
+  const normalizedActor = { ...actor, system };
+  const effects = Array.isArray(context.effects) ? context.effects : (Array.isArray(actor.effects) ? actor.effects : []);
+  const effectCtx = { ...context, effects };
+
+  const sizeKey = PF1E_SIZES[system.identity.size] ? system.identity.size : 'medium';
+  const sizeInfo = PF1E_SIZES[sizeKey];
+
+  // 六维属性与调整值
+  const abilities = {};
+  for (const def of PF1E_ABILITIES) {
+    const base = intOr(system.attributes[def.id], 10);
+    const adj = intOr(system.runtime.attributeAdjustments?.[def.id], 0);
+    const initSources = adj === 0 ? [] : [{
+      sourceId: `runtime:${def.id}`,
+      label: '临时调整',
+      priority: -100,
+      mode: 'add',
+      value: adj,
+      bonusType: 'untyped',
+      enabled: true,
+    }];
+    const calculation = aggregateFor(normalizedActor, `system.attributes.${def.id}`, base, initSources, effectCtx, 0);
+    abilities[def.id] = {
+      id: def.id,
+      label: def.label,
+      short: def.short,
+      base,
+      adjustment: adj,
+      score: calculation.result,
+      value: calculation.result,
+      mod: abilityModifier(calculation.result),
+      calculation,
+    };
+  }
+
+  const strMod = abilities.str.mod;
+  const dexMod = abilities.dex.mod;
+  const conMod = abilities.con.mod;
+  const wisMod = abilities.wis.mod;
+
+  // 生命值
+  const maxOverride = system.runtime.health.maxOverride;
+  const maxInit = maxOverride === null || maxOverride === undefined ? [] : [{
+    sourceId: 'runtime:health:max',
+    label: 'HP 上限覆写',
+    priority: -100,
+    mode: 'set',
+    value: maxOverride,
+    enabled: true,
+  }];
+  const healthMaxCalc = aggregateFor(normalizedActor, 'system.health.max', system.health.max, maxInit, effectCtx, 0);
+  const normalizedHealth = PF1E_HEALTH.normalizeRuntime(system.runtime.health, {
+    max: healthMaxCalc.result,
+    current: healthMaxCalc.result,
+  });
+  const health = {
+    ...PF1E_HEALTH.resolve(normalizedHealth, { max: healthMaxCalc.result, conScore: Math.max(1, abilities.con.score) }),
+    calculation: healthMaxCalc,
+  };
+
+  // AC 派生（严格同类加值不叠加）
+  const loseDex = isDexLostToAc(normalizedActor, effectCtx);
+  const acEquipmentSources = [];
+  if (system.defense.armorBonus !== 0) {
+    acEquipmentSources.push({
+      sourceId: 'base:armor', label: '护甲', priority: -50, mode: 'add',
+      value: system.defense.armorBonus, bonusType: 'armor', enabled: true,
+    });
+  }
+  if (system.defense.shieldBonus !== 0) {
+    acEquipmentSources.push({
+      sourceId: 'base:shield', label: '盾牌', priority: -49, mode: 'add',
+      value: system.defense.shieldBonus, bonusType: 'shield', enabled: true,
+    });
+  }
+  if (system.defense.naturalArmorBonus !== 0) {
+    acEquipmentSources.push({
+      sourceId: 'base:naturalArmor', label: '天生护甲', priority: -48, mode: 'add',
+      value: system.defense.naturalArmorBonus, bonusType: 'naturalArmor', enabled: true,
+    });
+  }
+  if (system.defense.deflectionBonus !== 0) {
+    acEquipmentSources.push({
+      sourceId: 'base:deflection', label: '偏斜', priority: -47, mode: 'add',
+      value: system.defense.deflectionBonus, bonusType: 'deflection', enabled: true,
+    });
+  }
+  if (system.defense.dodgeBonus !== 0) {
+    acEquipmentSources.push({
+      sourceId: 'base:dodge', label: '闪避', priority: -46, mode: 'add',
+      value: system.defense.dodgeBonus, bonusType: 'dodge', enabled: true,
+    });
+  }
+  if (sizeInfo.acAttackMod !== 0) {
+    acEquipmentSources.push({
+      sourceId: 'base:size', label: `体型（${sizeInfo.label}）`, priority: -45, mode: 'add',
+      value: sizeInfo.acAttackMod, bonusType: 'size', enabled: true,
+    });
+  }
+  if (system.defense.miscAcBonus !== 0) {
+    acEquipmentSources.push({
+      sourceId: 'base:miscAc', label: '其他 AC 修正', priority: -44, mode: 'add',
+      value: system.defense.miscAcBonus, bonusType: 'untyped', enabled: true,
+    });
+  }
+
+  const acEffectSources = effectSourcesFor(normalizedActor, 'system.defense.ac', effectCtx);
+  const allAcSources = [...acEquipmentSources, ...acEffectSources];
+  const effectiveDexForAc = loseDex ? Math.min(0, dexMod) : dexMod;
+  const dexAcSource = effectiveDexForAc === 0 ? [] : [{
+    sourceId: 'base:dex', label: loseDex ? '敏捷（失敏保留负值）' : '敏捷修正', priority: -43, mode: 'add',
+    value: effectiveDexForAc, bonusType: 'untyped', enabled: true,
+  }];
+  const totalAcInput = [
+    ...dexAcSource,
+    ...(loseDex ? filterAcBaseSources(allAcSources, { excludeTypes: NON_FLAT_FOOTED_AC_TYPES }) : allAcSources),
+    ...effectSourcesFor(normalizedActor, 'system.defense.ac.extra', effectCtx),
+  ];
+  const acCalc = aggregateTypedBonuses(totalAcInput, {
+    baseValue: 10, enableBonusStacking: true, target: 'system.defense.ac',
+  });
+  acCalc.summary = formatBonusCalculationSummary(acCalc);
+
+  const touchAcInput = [
+    ...dexAcSource,
+    ...filterAcBaseSources(allAcSources, {
+      excludeTypes: loseDex ? new Set([...NON_TOUCH_AC_TYPES, ...NON_FLAT_FOOTED_AC_TYPES]) : NON_TOUCH_AC_TYPES,
+    }),
+    ...effectSourcesFor(normalizedActor, 'system.defense.touchAc', effectCtx),
+  ];
+  const touchAcCalc = aggregateTypedBonuses(touchAcInput, {
+    baseValue: 10, enableBonusStacking: true, target: 'system.defense.touchAc',
+  });
+  touchAcCalc.summary = formatBonusCalculationSummary(touchAcCalc);
+
+  const flatFootedDexSource = Math.min(0, dexMod) === 0 ? [] : [{
+    sourceId: 'base:dex-negative', label: '敏捷负值', priority: -43, mode: 'add',
+    value: Math.min(0, dexMod), bonusType: 'untyped', enabled: true,
+  }];
+  const flatFootedInput = [
+    ...flatFootedDexSource,
+    ...filterAcBaseSources(allAcSources, { excludeTypes: NON_FLAT_FOOTED_AC_TYPES }),
+    ...effectSourcesFor(normalizedActor, 'system.defense.flatFootedAc', effectCtx),
+  ];
+  const flatFootedAcCalc = aggregateTypedBonuses(flatFootedInput, {
+    baseValue: 10, enableBonusStacking: true, target: 'system.defense.flatFootedAc',
+  });
+  flatFootedAcCalc.summary = formatBonusCalculationSummary(flatFootedAcCalc);
+
+  const meleeAcCalc = aggregateFor(
+    normalizedActor,
+    'system.defense.meleeAc',
+    acCalc.result,
+    [{ sourceId: 'base:ac', label: '总 AC', priority: -200, mode: 'set', value: acCalc.result, enabled: true }],
+    effectCtx,
+  );
+  const rangedAcCalc = aggregateFor(
+    normalizedActor,
+    'system.defense.rangedAc',
+    acCalc.result,
+    [{ sourceId: 'base:ac', label: '总 AC', priority: -200, mode: 'set', value: acCalc.result, enabled: true }],
+    effectCtx,
+  );
+
+  // 战斗、先攻、攻击、CMB/CMD
+  const bab = intOr(system.combat.bab, 0);
+  const attackBonusCalc = aggregateFor(
+    normalizedActor,
+    'system.combat.attack',
+    system.combat.miscAttack,
+    [],
+    effectCtx,
+  );
+  const attackEffectSources = effectSourcesFor(normalizedActor, 'system.combat.attack', effectCtx);
+  const meleeAttackCalc = aggregateTypedBonuses([
+    { sourceId: 'base:bab', label: 'BAB', priority: -100, mode: 'add', value: bab, bonusType: 'untyped', enabled: true },
+    { sourceId: 'base:str', label: '力量修正', priority: -99, mode: 'add', value: strMod, bonusType: 'untyped', enabled: true },
+    ...(sizeInfo.acAttackMod ? [{ sourceId: 'base:size', label: `体型（${sizeInfo.label}）`, priority: -98, mode: 'add', value: sizeInfo.acAttackMod, bonusType: 'size', enabled: true }] : []),
+    ...(system.combat.miscAttack ? [{ sourceId: 'base:miscAttack', label: '其他攻击加值', priority: -97, mode: 'add', value: system.combat.miscAttack, bonusType: 'untyped', enabled: true }] : []),
+    ...attackEffectSources,
+    ...effectSourcesFor(normalizedActor, 'system.combat.meleeAttack', effectCtx),
+  ], { baseValue: 0, enableBonusStacking: true, target: 'system.combat.meleeAttack' });
+  meleeAttackCalc.summary = formatBonusCalculationSummary(meleeAttackCalc);
+
+  const rangedAttackCalc = aggregateTypedBonuses([
+    { sourceId: 'base:bab', label: 'BAB', priority: -100, mode: 'add', value: bab, bonusType: 'untyped', enabled: true },
+    { sourceId: 'base:dex', label: '敏捷修正', priority: -99, mode: 'add', value: dexMod, bonusType: 'untyped', enabled: true },
+    ...(sizeInfo.acAttackMod ? [{ sourceId: 'base:size', label: `体型（${sizeInfo.label}）`, priority: -98, mode: 'add', value: sizeInfo.acAttackMod, bonusType: 'size', enabled: true }] : []),
+    ...(system.combat.miscAttack ? [{ sourceId: 'base:miscAttack', label: '其他攻击加值', priority: -97, mode: 'add', value: system.combat.miscAttack, bonusType: 'untyped', enabled: true }] : []),
+    ...attackEffectSources,
+    ...effectSourcesFor(normalizedActor, 'system.combat.rangedAttack', effectCtx),
+  ], { baseValue: 0, enableBonusStacking: true, target: 'system.combat.rangedAttack' });
+  rangedAttackCalc.summary = formatBonusCalculationSummary(rangedAttackCalc);
+
+  const cmbCalc = aggregateTypedBonuses([
+    { sourceId: 'base:bab', label: 'BAB', priority: -100, mode: 'add', value: bab, bonusType: 'untyped', enabled: true },
+    { sourceId: 'base:str', label: '力量修正', priority: -99, mode: 'add', value: strMod, bonusType: 'untyped', enabled: true },
+    ...(sizeInfo.specialMod ? [{ sourceId: 'base:specialSize', label: `特殊体型（${sizeInfo.label}）`, priority: -98, mode: 'add', value: sizeInfo.specialMod, bonusType: 'size', enabled: true }] : []),
+    ...(system.combat.miscCmb ? [{ sourceId: 'base:miscCmb', label: '其他 CMB', priority: -97, mode: 'add', value: system.combat.miscCmb, bonusType: 'untyped', enabled: true }] : []),
+    ...attackEffectSources,
+    ...effectSourcesFor(normalizedActor, 'system.combat.cmb', effectCtx),
+  ], { baseValue: 0, enableBonusStacking: true, target: 'system.combat.cmb' });
+  cmbCalc.summary = formatBonusCalculationSummary(cmbCalc);
+
+  const cmdDefSources = filterAcBaseSources(
+    loseDex ? filterAcBaseSources(allAcSources, { excludeTypes: NON_FLAT_FOOTED_AC_TYPES }) : allAcSources,
+    { allowedTypes: CMD_AC_BONUS_TYPES },
+  );
+  const cmdCalc = aggregateTypedBonuses([
+    { sourceId: 'base:bab', label: 'BAB', priority: -100, mode: 'add', value: bab, bonusType: 'untyped', enabled: true },
+    { sourceId: 'base:str', label: '力量修正', priority: -99, mode: 'add', value: strMod, bonusType: 'untyped', enabled: true },
+    { sourceId: 'base:dex', label: loseDex ? '敏捷（失敏保留负值）' : '敏捷修正', priority: -98, mode: 'add', value: effectiveDexForAc, bonusType: 'untyped', enabled: true },
+    ...(sizeInfo.specialMod ? [{ sourceId: 'base:specialSize', label: `特殊体型（${sizeInfo.label}）`, priority: -97, mode: 'add', value: sizeInfo.specialMod, bonusType: 'size', enabled: true }] : []),
+    ...(system.combat.miscCmd ? [{ sourceId: 'base:miscCmd', label: '其他 CMD', priority: -96, mode: 'add', value: system.combat.miscCmd, bonusType: 'untyped', enabled: true }] : []),
+    ...cmdDefSources,
+    ...effectSourcesFor(normalizedActor, 'system.combat.cmd', effectCtx),
+  ], { baseValue: 10, enableBonusStacking: true, target: 'system.combat.cmd' });
+  cmdCalc.summary = formatBonusCalculationSummary(cmdCalc);
+
+  const initiativeCalc = aggregateTypedBonuses([
+    { sourceId: 'base:dex', label: '敏捷修正', priority: -100, mode: 'add', value: dexMod, bonusType: 'untyped', enabled: true },
+    ...(system.combat.miscInitiative ? [{ sourceId: 'base:miscInit', label: '其他先攻', priority: -99, mode: 'add', value: system.combat.miscInitiative, bonusType: 'untyped', enabled: true }] : []),
+    ...effectSourcesFor(normalizedActor, 'system.combat.initiative', effectCtx),
+  ], { baseValue: 0, enableBonusStacking: true, target: 'system.combat.initiative' });
+  initiativeCalc.summary = formatBonusCalculationSummary(initiativeCalc);
+
+  // 三项豁免（强韧/反射/意志）
+  const saves = {};
+  for (const def of SAVE_DEFS) {
+    const baseKey = `base${def.id[0].toUpperCase()}${def.id.slice(1)}`;
+    const miscKey = `misc${def.id[0].toUpperCase()}${def.id.slice(1)}`;
+    const baseSave = intOr(system.saves[baseKey], 0);
+    const miscSave = intOr(system.saves[miscKey], 0);
+    const abMod = abilities[def.ability].mod;
+    const calc = aggregateTypedBonuses([
+      { sourceId: `base:${def.id}`, label: `基础${def.label}`, priority: -100, mode: 'add', value: baseSave, bonusType: 'untyped', enabled: true },
+      { sourceId: `base:${def.ability}`, label: `${abilities[def.ability].label}修正`, priority: -99, mode: 'add', value: abMod, bonusType: 'untyped', enabled: true },
+      ...(miscSave ? [{ sourceId: `base:${miscKey}`, label: '其他加值', priority: -98, mode: 'add', value: miscSave, bonusType: 'untyped', enabled: true }] : []),
+      ...effectSourcesFor(normalizedActor, `system.saves.${def.id}`, effectCtx),
+    ], { baseValue: 0, enableBonusStacking: true, target: `system.saves.${def.id}` });
+    calc.summary = formatBonusCalculationSummary(calc);
+    saves[def.id] = {
+      id: def.id,
+      label: def.label,
+      ability: def.ability,
+      base: baseSave,
+      abilityMod: abMod,
+      misc: miscSave,
+      total: calc.result,
+      totalBonus: calc.result,
+      calculation: calc,
+    };
+  }
+
+  // 施法与法术位
+  const spellAbilityMod = system.spellcasting.ability ? abilities[system.spellcasting.ability].mod : 0;
+  const spellSlots = [];
+  const spellDc = {};
+  for (let level = 0; level <= 9; level += 1) {
+    const key = String(level);
+    const base = system.spellcasting.spellSlots[key] || { current: 0, max: 0 };
+    const runtimeSlot = system.runtime.spellSlots?.[key] || { current: base.current, maxOverride: null };
+    const max = runtimeSlot.maxOverride ?? base.max;
+    const current = Math.min(max, nonNegInt(runtimeSlot.current, max));
+    const dc = 10 + spellAbilityMod + level;
+    spellDc[key] = dc;
+    spellSlots.push({ level, key, current, max, dc });
+  }
+
+  // 职业资源池（狂暴/气池/引导次数等）
+  const resources = system.resources.map(res => {
+    const runtime = system.runtime.resources?.[res.id] || { current: res.current, maxOverride: null };
+    const maxInitSources = runtime.maxOverride === null || runtime.maxOverride === undefined ? [] : [{
+      sourceId: `runtime:${res.id}:max`, label: '上限覆写', priority: -100, mode: 'set', value: runtime.maxOverride, enabled: true,
+    }];
+    const maxCalc = aggregateFor(normalizedActor, `system.resources.${res.id}.max`, res.max, maxInitSources, effectCtx, 0);
+    const currentCalc = aggregateFor(normalizedActor, `system.resources.${res.id}.current`, intOr(runtime.current, maxCalc.result), [], effectCtx);
+    return {
+      id: res.id,
+      name: res.name,
+      current: currentCalc.result,
+      max: maxCalc.result,
+      custom: false,
+      calculations: { max: maxCalc, current: currentCalc },
+    };
+  });
+  for (const custom of system.runtime.customResources) {
+    const maxCalc = aggregateFor(normalizedActor, `system.resources.${custom.id}.max`, custom.max, [], effectCtx, 0);
+    const currentCalc = aggregateFor(normalizedActor, `system.resources.${custom.id}.current`, custom.current, [], effectCtx);
+    resources.push({
+      id: custom.id,
+      name: custom.name,
+      current: currentCalc.result,
+      max: maxCalc.result,
+      custom: true,
+      calculations: { max: maxCalc, current: currentCalc },
+    });
+  }
+
+  // 技能检定
+  const skillGlobalPenalty = aggregateFor(normalizedActor, 'system.checks.skills', 0, [], effectCtx).result;
+  const skills = system.skills.map(skill => {
+    const abMod = abilities[skill.ability]?.mod ?? 0;
+    const classBonus = skill.classSkill && skill.ranks > 0 ? 3 : 0;
+    const total = abMod + skill.ranks + classBonus + skill.misc + skillGlobalPenalty;
+    return {
+      ...skill,
+      abilityMod: abMod,
+      classBonus,
+      statusPenalty: skillGlobalPenalty,
+      total,
+    };
+  });
+
+  // PF1e 真实视野与特殊感官（单位 ft，按 5 ft = 1.5 m 换算为底层米数）
+  const lighting = context.lighting || context.scene?.settings?.lighting || 'normal';
+  const detection = resolvePf1eVision(system.senses, lighting);
+
+  const speedFeet = system.combat.speedFeet;
+  const speedMeters = feetToMeters(speedFeet);
+
+  return {
+    id: String(actor.id || ''),
+    name: cleanText(actor.name, '未命名角色'),
+    size: sizeKey,
+    sizeLabel: sizeInfo.label,
+    identity: clone(system.identity),
+    abilities,
+    attributes: PF1E_ABILITIES.map(def => ({ ...abilities[def.id], name: def.label })),
+    health,
+    defense: {
+      ac: acCalc.result,
+      touchAc: touchAcCalc.result,
+      flatFootedAc: flatFootedAcCalc.result,
+      meleeAc: meleeAcCalc.result,
+      rangedAc: rangedAcCalc.result,
+      loseDexToAc: loseDex,
+      dr: system.defense.dr,
+      sr: system.defense.sr,
+      resistances: clone(system.defense.resistances),
+      calculations: {
+        ac: acCalc,
+        touchAc: touchAcCalc,
+        flatFootedAc: flatFootedAcCalc,
+        meleeAc: meleeAcCalc,
+        rangedAc: rangedAcCalc,
+      },
+    },
+    combat: {
+      bab,
+      initiative: initiativeCalc.result,
+      attackBonus: attackBonusCalc.result,
+      meleeAttack: meleeAttackCalc.result,
+      rangedAttack: rangedAttackCalc.result,
+      ac: acCalc.result,
+      touchAc: touchAcCalc.result,
+      flatFootedAc: flatFootedAcCalc.result,
+      meleeAc: meleeAcCalc.result,
+      rangedAc: rangedAcCalc.result,
+      cmb: cmbCalc.result,
+      cmd: cmdCalc.result,
+      speedFeet,
+      speedMeters,
+      reachFeet: system.combat.reachFeet,
+      reachMeters: feetToMeters(system.combat.reachFeet),
+      calculations: {
+        initiative: initiativeCalc,
+        attack: attackBonusCalc,
+        meleeAttack: meleeAttackCalc,
+        rangedAttack: rangedAttackCalc,
+        cmb: cmbCalc,
+        cmd: cmdCalc,
+      },
+    },
+    saves: {
+      fort: saves.fort.total,
+      ref: saves.ref.total,
+      will: saves.will.total,
+      details: saves,
+    },
+    checks: {
+      saves: SAVE_DEFS.map(def => ({
+        id: def.id,
+        name: def.label,
+        totalBonus: saves[def.id].total,
+        bonus: saves[def.id].total,
+        checkValue: signed(saves[def.id].total),
+      })),
+      skills,
+    },
+    spellcasting: {
+      casterLevel: system.spellcasting.casterLevel,
+      ability: system.spellcasting.ability,
+      abilityMod: spellAbilityMod,
+      concentration: system.spellcasting.casterLevel + spellAbilityMod + system.spellcasting.concentrationMisc,
+      spellSlots,
+      dc: spellDc,
+    },
+    resources,
+    movement: {
+      walk: system.combat.movementCapabilities.walk,
+      swim: system.combat.movementCapabilities.swim,
+      waterWalk: system.combat.movementCapabilities.waterWalk,
+      fly: system.combat.movementCapabilities.fly,
+      swimCostMultiplier: system.combat.movementCapabilities.swimCostMultiplier,
+      speedFeet,
+      speedMeters,
+    },
+    detection,
+    system,
+  };
+}
+
+export function explainPf1eCalculation(actor, request = {}) {
+  const context = request.context && typeof request.context === 'object' ? request.context : {};
+  const target = canonicalizePf1eAttributePath(request.target);
+  const derived = derivePf1eActor(actor, context);
+  if (!derived) return null;
+
+  if (target === 'system.health.max') return clone(derived.health.calculation);
+  if (target === 'system.defense.ac') return clone(derived.defense.calculations.ac);
+  if (target === 'system.defense.touchAc') return clone(derived.defense.calculations.touchAc);
+  if (target === 'system.defense.flatFootedAc') return clone(derived.defense.calculations.flatFootedAc);
+  if (target === 'system.defense.meleeAc') return clone(derived.defense.calculations.meleeAc);
+  if (target === 'system.defense.rangedAc') return clone(derived.defense.calculations.rangedAc);
+  if (target === 'system.combat.initiative') return clone(derived.combat.calculations.initiative);
+  if (target === 'system.combat.attack') return clone(derived.combat.calculations.attack);
+  if (target === 'system.combat.meleeAttack') return clone(derived.combat.calculations.meleeAttack);
+  if (target === 'system.combat.rangedAttack') return clone(derived.combat.calculations.rangedAttack);
+  if (target === 'system.combat.cmb') return clone(derived.combat.calculations.cmb);
+  if (target === 'system.combat.cmd') return clone(derived.combat.calculations.cmd);
+
+  let match = /^system\.attributes\.([a-z]+)$/.exec(target);
+  if (match && derived.abilities[match[1]]) return clone(derived.abilities[match[1]].calculation);
+
+  match = /^system\.saves\.(fort|ref|will)$/.exec(target);
+  if (match) return clone(derived.saves.details[match[1]].calculation);
+
+  match = /^system\.resources\.([^.]+)\.(current|max)$/.exec(target);
+  if (match) return clone(derived.resources.find(item => item.id === match[1])?.calculations?.[match[2]] || null);
+
+  return null;
+}
+
+export function pf1eAttributePaths(actor) {
+  const derived = derivePf1eActor(actor);
+  if (!derived) return [];
+  return [
+    { path: 'system.health.max', label: '生命上限 (HP)', kind: 'number' },
+    ...PF1E_ABILITIES.map(def => ({ path: `system.attributes.${def.id}`, label: def.label, kind: 'number' })),
+    { path: 'system.defense.ac', label: '总 AC', kind: 'number' },
+    { path: 'system.defense.touchAc', label: '接触 AC', kind: 'number' },
+    { path: 'system.defense.flatFootedAc', label: '措手不及 AC', kind: 'number' },
+    { path: 'system.combat.meleeAttack', label: '近战攻击加值', kind: 'number' },
+    { path: 'system.combat.rangedAttack', label: '远程攻击加值', kind: 'number' },
+    { path: 'system.combat.cmb', label: 'CMB', kind: 'number' },
+    { path: 'system.combat.cmd', label: 'CMD', kind: 'number' },
+    { path: 'system.combat.initiative', label: '先攻', kind: 'number' },
+    { path: 'system.saves.fort', label: '强韧豁免', kind: 'number' },
+    { path: 'system.saves.ref', label: '反射豁免', kind: 'number' },
+    { path: 'system.saves.will', label: '意志豁免', kind: 'number' },
+    ...derived.resources.flatMap(res => [
+      { path: `system.resources.${res.id}.current`, label: `${res.name} · 当前`, kind: 'number' },
+      { path: `system.resources.${res.id}.max`, label: `${res.name} · 最大`, kind: 'number' },
+    ]),
+  ];
+}
+
+export function resolvePf1eAttribute(actor, path, context = {}) {
+  const value = canonicalizePf1eAttributePath(path);
+  const derived = derivePf1eActor(actor, context);
+  if (!derived) return null;
+
+  if (value === 'system.health.current') return derived.health.current;
+  if (value === 'system.health.max') return derived.health.max;
+  if (value === 'system.health.temp') return derived.health.temp;
+  if (value === 'system.health.nonlethal') return derived.health.nonlethal;
+  if (value === 'system.defense.ac') return derived.defense.ac;
+  if (value === 'system.defense.touchAc') return derived.defense.touchAc;
+  if (value === 'system.defense.flatFootedAc') return derived.defense.flatFootedAc;
+  if (value === 'system.defense.meleeAc') return derived.defense.meleeAc;
+  if (value === 'system.defense.rangedAc') return derived.defense.rangedAc;
+  if (value === 'system.combat.bab') return derived.combat.bab;
+  if (value === 'system.combat.attack') return derived.combat.attackBonus;
+  if (value === 'system.combat.meleeAttack') return derived.combat.meleeAttack;
+  if (value === 'system.combat.rangedAttack') return derived.combat.rangedAttack;
+  if (value === 'system.combat.cmb') return derived.combat.cmb;
+  if (value === 'system.combat.cmd') return derived.combat.cmd;
+  if (value === 'system.combat.initiative') return derived.combat.initiative;
+  if (value === 'system.combat.speedFeet') return derived.combat.speedFeet;
+  if (value === 'system.combat.speedMeters') return derived.combat.speedMeters;
+  if (value === 'system.saves.fort') return derived.saves.fort;
+  if (value === 'system.saves.ref') return derived.saves.ref;
+  if (value === 'system.saves.will') return derived.saves.will;
+  if (value === 'system.spellcasting.casterLevel') return derived.spellcasting.casterLevel;
+
+  let match = /^system\.attributes\.([a-z]+)$/.exec(value);
+  if (match && derived.abilities[match[1]]) return derived.abilities[match[1]].score;
+
+  match = /^system\.abilities\.([a-z]+)\.mod$/.exec(value);
+  if (match && derived.abilities[match[1]]) return derived.abilities[match[1]].mod;
+
+  match = /^system\.spellcasting\.dc\.([0-9])$/.exec(value);
+  if (match) return derived.spellcasting.dc[match[1]] ?? null;
+
+  match = /^system\.resources\.([^.]+)\.(current|max)$/.exec(value);
+  if (match) return derived.resources.find(item => item.id === match[1])?.[match[2]] ?? null;
+
+  return null;
+}
+
+function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
+  const prior = clone(plainObject(context.currentDelta));
+  const system = normalizePf1eSystem(resolvedActor?.system || baseActor?.system);
+  const delta = { ...prior };
+  delete delta.id;
+  delete delta.name;
+  delete delta.img;
+  delete delta.prototypeToken;
+  delete delta.type;
+  delete delta.partyId;
+  delta.system = {
+    ...clone(plainObject(prior.system)),
+    runtime: clone(system.runtime),
+    ...(resolvedActor?.system?.senses && JSON.stringify(resolvedActor.system.senses) !== JSON.stringify(baseActor?.system?.senses)
+      ? { senses: clone(system.senses) }
+      : {}),
+    ...(Array.isArray(resolvedActor?.system?.actions) && resolvedActor.system.actions !== baseActor?.system?.actions
+      ? { actions: clone(resolvedActor.system.actions) }
+      : {}),
+  };
+  delta.effects = clone(Array.isArray(resolvedActor?.effects) ? resolvedActor.effects : []);
+  return delta;
+}
+
+function normalizePf1eInstanceDelta(baseActor, delta, context = {}) {
+  const merged = mergeValue(baseActor, plainObject(delta));
+  merged.id = baseActor.id;
+  merged.system = normalizePf1eSystem(merged.system);
+  const derived = derivePf1eActor(merged, { effects: merged.effects });
+  merged.system.runtime.health = PF1E_HEALTH.normalizeRuntime(merged.system.runtime.health, {
+    max: derived.health.max,
+    current: derived.health.max,
+  });
+  return explicitInstanceDelta(baseActor, merged, { ...context, currentDelta: delta });
+}
+
+function pf1eTemplateFingerprint(actor) {
+  const copy = clone(plainObject(actor));
+  const system = clone(plainObject(copy.system));
+  delete system.runtime;
+  copy.system = system;
+  delete copy.effects;
+  return copy;
+}
+
+function healthResult(actor, operation, context = {}) {
+  const beforeDerived = derivePf1eActor(actor, context);
+  const before = beforeDerived.health;
+  const max = before.max;
+  const conScore = Math.max(1, beforeDerived.abilities.con.score);
+  const runtime = PF1E_HEALTH.normalizeRuntime(actor.system.runtime.health, { max, current: max });
+
+  if (operation.type === 'health.set-mode') {
+    return { changed: false, blocked: 'single_mode', before, value: before };
+  }
+  if (operation.type === 'health.runtime') {
+    const result = PF1E_HEALTH.applyRuntimeOperation(runtime, operation.operation, { max, conScore });
+    if (!result.changed) return { changed: false, blocked: result.blocked || 'unsupported', before, value: result.state };
+    actor.system.runtime.health = result.runtime;
+    return { changed: true, before, value: derivePf1eActor(actor, context).health };
+  }
+  const method = operation.type === 'health.damage' ? 'applyDamage' : 'applyHealing';
+  const result = PF1E_HEALTH[method]({ runtime, max, amount: operation.amount, type: operation.damageType, conScore });
+  actor.system.runtime.health = result.runtime;
+  const after = derivePf1eActor(actor, context).health;
+  const changed = after.current !== before.current || after.temp !== before.temp || after.nonlethal !== before.nonlethal;
+  return {
+    changed,
+    before,
+    value: after,
+    applied: result.applied || 0,
+    overflow: result.overflow || 0,
+    blocked: result.blocked || null,
+  };
+}
+
+function fieldOperationValue(actor, operation) {
+  const runtime = actor.system.runtime;
+  if (operation.type === 'attribute.set-adjustment') return runtime.attributeAdjustments[operation.attributeId] || 0;
+  if (['resource.set-current', 'resource.set-max'].includes(operation.type)) {
+    const field = operation.type === 'resource.set-current' ? 'current' : 'max';
+    return resolvePf1eAttribute(actor, `system.resources.${operation.resourceId}.${field}`);
+  }
+  if (['spellSlot.set-current', 'spellSlot.set-max'].includes(operation.type)) {
+    const key = String(operation.level);
+    const baseMax = actor.system.spellcasting.spellSlots[key]?.max ?? 0;
+    const slot = runtime.spellSlots[key] || { current: baseMax, maxOverride: null };
+    return operation.type === 'spellSlot.set-current' ? slot.current : (slot.maxOverride ?? baseMax);
+  }
+  if (operation.type === 'senses.set') {
+    const field = String(operation.field || '');
+    if (field === 'lowLightVision') return actor.system.senses.lowLightVision === true;
+    if (PF1E_SENSE_NUMBER_FIELDS.includes(field)) return nonNegInt(actor.system.senses[field], field === 'normalVisionFeet' ? 120 : 0);
+  }
+  return undefined;
+}
+
+export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
+  actor.system = normalizePf1eSystem(actor.system);
+  const type = String(operation?.type || '');
+  if (Object.hasOwn(operation, 'expectedValue')) {
+    const current = fieldOperationValue(actor, operation);
+    if (current === undefined) return { changed: false, blocked: 'field_precondition_unsupported' };
+    if (String(current ?? '') !== String(operation.expectedValue ?? '')) {
+      return { changed: false, blocked: 'document_field_conflict' };
+    }
+  }
+  if (type === 'health.resolve') return { changed: false, value: derivePf1eActor(actor, context).health };
+  if (['health.set-mode', 'health.runtime', 'health.damage', 'health.healing'].includes(type)) {
+    return healthResult(actor, operation, context);
+  }
+  if (type === 'attribute.set-adjustment') {
+    const id = String(operation.attributeId || '');
+    if (!PF1E_ABILITY_IDS.includes(id)) return { changed: false, blocked: 'unknown_attribute' };
+    const value = intOr(operation.value, 0);
+    if (!value) delete actor.system.runtime.attributeAdjustments[id];
+    else actor.system.runtime.attributeAdjustments[id] = value;
+    return { changed: true, value };
+  }
+  if (type === 'resource.set-current' || type === 'resource.step' || type === 'resource.set-max') {
+    const resourceId = String(operation.resourceId || '');
+    const custom = actor.system.runtime.customResources.find(item => item.id === resourceId);
+    const builtIn = actor.system.resources.find(item => item.id === resourceId);
+    if (!custom && !builtIn) return { changed: false, blocked: 'resource_not_found' };
+    if (custom) {
+      if (type === 'resource.set-current') custom.current = nonNegInt(operation.value, custom.current);
+      else if (type === 'resource.step') custom.current = Math.max(0, custom.current + intOr(operation.amount, 0));
+      else custom.max = nonNegInt(operation.value, custom.max);
+      return { changed: true, value: type === 'resource.set-max' ? custom.max : custom.current };
+    }
+    actor.system.runtime.resources[resourceId] ||= { current: builtIn.max, maxOverride: null };
+    const rt = actor.system.runtime.resources[resourceId];
+    if (type === 'resource.set-current') rt.current = nonNegInt(operation.value, rt.current);
+    else if (type === 'resource.step') rt.current = Math.max(0, rt.current + intOr(operation.amount, 0));
+    else rt.maxOverride = operation.value === '' || operation.value == null ? null : nonNegInt(operation.value, builtIn.max);
+    return { changed: true, value: type === 'resource.set-max' ? (rt.maxOverride ?? builtIn.max) : rt.current };
+  }
+  if (type === 'resource.add-custom') {
+    const resourceId = cleanText(operation.resourceId, (context.idFactory || defaultIdFactory)('res'));
+    const max = nonNegInt(operation.max, 1);
+    const resource = {
+      id: resourceId,
+      name: cleanText(operation.name, '职业资源'),
+      max,
+      current: Math.min(max, nonNegInt(operation.current, max)),
+    };
+    actor.system.runtime.customResources.push(resource);
+    return { changed: true, value: clone(resource) };
+  }
+  if (type === 'resource.remove-custom') {
+    const before = actor.system.runtime.customResources.length;
+    actor.system.runtime.customResources = actor.system.runtime.customResources.filter(item => item.id !== String(operation.resourceId));
+    return { changed: actor.system.runtime.customResources.length !== before };
+  }
+  if (type === 'spellSlot.set-current' || type === 'spellSlot.step' || type === 'spellSlot.set-max') {
+    const level = intOr(operation.level, -1);
+    if (level < 0 || level > 9) return { changed: false, blocked: 'invalid_spell_level' };
+    const key = String(level);
+    const baseMax = actor.system.spellcasting.spellSlots[key]?.max ?? 0;
+    actor.system.runtime.spellSlots[key] ||= { current: baseMax, maxOverride: null };
+    const slot = actor.system.runtime.spellSlots[key];
+    if (type === 'spellSlot.set-max') {
+      slot.maxOverride = operation.value === '' || operation.value == null ? null : nonNegInt(operation.value, baseMax);
+      const effectiveMax = slot.maxOverride ?? baseMax;
+      slot.current = Math.min(slot.current, effectiveMax);
+      return { changed: true, value: effectiveMax };
+    }
+    const effectiveMax = slot.maxOverride ?? baseMax;
+    if (type === 'spellSlot.set-current') slot.current = Math.max(0, Math.min(effectiveMax, nonNegInt(operation.value, slot.current)));
+    else slot.current = Math.max(0, Math.min(effectiveMax, slot.current + intOr(operation.amount, 0)));
+    return { changed: true, value: slot.current };
+  }
+  if (type === 'senses.set') {
+    const field = String(operation.field || '');
+    if (field === 'lowLightVision') {
+      const nextValue = operation.value === true || operation.value === 'true';
+      actor.system.senses.lowLightVision = nextValue;
+      return { changed: true, value: nextValue };
+    }
+    if (PF1E_SENSE_NUMBER_FIELDS.includes(field)) {
+      const nextValue = nonNegInt(operation.value, field === 'normalVisionFeet' ? 120 : 0);
+      actor.system.senses[field] = nextValue;
+      return { changed: true, value: nextValue };
+    }
+    return { changed: false, blocked: 'unknown_sense_field' };
+  }
+  if (type === 'avatar.set') {
+    const ref = typeof operation.avatarDataUrl === 'string' ? operation.avatarDataUrl : null;
+    actor.img = ref;
+    if (actor.prototypeToken?.texture) actor.prototypeToken.texture.src = ref;
+    return { changed: true, value: ref };
+  }
+  return { changed: false, blocked: 'unknown_actor_operation' };
+}
+
+export function describePf1eActor(actor, context = {}) {
+  const derived = derivePf1eActor(actor, context);
+  const idInfo = derived?.identity || {};
+  const labelParts = [
+    idInfo.subtitle || [idInfo.race, idInfo.className].filter(Boolean).join(''),
+    idInfo.level > 0 ? `${idInfo.level}级` : (idInfo.cr ? `CR ${idInfo.cr}` : ''),
+    derived?.sizeLabel && derived.size !== 'medium' ? derived.sizeLabel : '',
+  ].filter(Boolean);
+  return {
+    name: cleanText(actor?.name, '未命名角色'),
+    avatarDataUrl: actor?.img || null,
+    color: cleanText(actor?.prototypeToken?.color || actor?.system?.tokenAppearance?.color, '#2b6cb0'),
+    variantLabel: labelParts.join(' · ') || 'PF1e',
+  };
+}
+
+export function describePf1eActorSheet(actor, context = {}) {
+  const derived = derivePf1eActor(actor, context);
+  const def = derived.defense;
+  const cmb = derived.combat;
+  const resistancesText = Object.entries(def.resistances)
+    .filter(([, value]) => value > 0)
+    .map(([key, value]) => `${RESISTANCE_LABELS[key] || key} ${value}`)
+    .join(' · ');
+
+  const resourceItems = derived.resources.map(res => ({
+    id: res.id,
+    label: res.name,
+    current: res.current,
+    max: res.max,
+    custom: res.custom,
+    currentOperation: { type: 'resource.set-current', resourceId: res.id },
+    maxOperation: { type: 'resource.set-max', resourceId: res.id },
+    decrementOperation: { type: 'resource.step', resourceId: res.id, amount: -1 },
+    deleteOperation: res.custom ? { type: 'resource.remove-custom', resourceId: res.id } : null,
+    explanation: res.calculations?.max?.summary || '',
+  }));
+
+  const abilityItems = PF1E_ABILITIES.map(item => {
+    const ab = derived.abilities[item.id];
+    return {
+      id: item.id,
+      label: `${item.label} (${item.short})`,
+      value: `${ab.score} (${signed(ab.mod)})`,
+      base: ab.base,
+      detail: ab.calculation.summary,
+      adjustment: ab.adjustment,
+      operation: { type: 'attribute.set-adjustment', attributeId: item.id },
+    };
+  });
+
+  const activeSpellSlots = derived.spellcasting.spellSlots.filter(slot => slot.max > 0 || derived.spellcasting.casterLevel > 0);
+
+  return {
+    actorId: String(actor?.id || ''),
+    avatarDataUrl: actor?.img || null,
+    color: cleanText(actor?.prototypeToken?.color || actor?.system?.tokenAppearance?.color, '#2b6cb0'),
+    summary: {
+      type: String(actor?.type || 'other'),
+      subtitle: [
+        derived.identity.race,
+        derived.identity.className,
+        derived.identity.level > 0 ? `${derived.identity.level}级` : (derived.identity.cr ? `CR ${derived.identity.cr}` : ''),
+      ].filter(Boolean).join(' · '),
+      tags: [
+        `AC ${def.ac}`,
+        `HP ${derived.health.current}/${derived.health.max}`,
+        `速度 ${cmb.speedFeet}ft (${cmb.speedMeters}m)`,
+      ],
+    },
+    variants: [],
+    currentVariantId: null,
+    tabs: [
+      {
+        id: 'overview',
+        label: '概览',
+        sections: [
+          {
+            id: 'combat-snapshot',
+            type: 'table',
+            title: '核心数值',
+            columns: ['项目', '数值', '说明'],
+            rows: [
+              ['总 AC / 接触 / 措手不及', `${def.ac} / ${def.touchAc} / ${def.flatFootedAc}`, def.calculations.ac.summary],
+              ['先攻 / 速度', `${signed(cmb.initiative)} / ${cmb.speedFeet} ft (${cmb.speedMeters} m)`, `体型：${derived.sizeLabel} · 触及 ${cmb.reachFeet} ft`],
+              ['BAB / CMB / CMD', `${signed(cmb.bab)} / ${signed(cmb.cmb)} / ${cmb.cmd}`, `近战 ${signed(cmb.meleeAttack)} · 远程 ${signed(cmb.rangedAttack)}`],
+              ['强韧 / 反射 / 意志', `${signed(derived.saves.fort)} / ${signed(derived.saves.ref)} / ${signed(derived.saves.will)}`, '含属性修正与抗力/闪避/减值'],
+              ['DR / 法术抗力 / 能量抗力', `${def.dr || '无'} / SR ${def.sr}`, resistancesText || '无能量抗力'],
+            ],
+          },
+          {
+            id: 'resources',
+            type: 'resources',
+            title: '职业资源池',
+            items: resourceItems,
+            actions: [{
+              label: '+ 添加资源池（狂暴/气池/引导等）',
+              prompts: [
+                { key: 'name', label: '资源名称：', defaultValue: '引导能量' },
+                { key: 'max', label: '每日上限：', defaultValue: '3', number: true },
+                { key: 'current', label: '当前剩余：', defaultFrom: 'max', number: true },
+              ],
+              operation: { type: 'resource.add-custom' },
+            }],
+            help: '用于跟踪狂暴轮数、气池、引导能量次数或奥术联结等 PF1e 职业资源。',
+          },
+          {
+            id: 'pf1e-senses',
+            type: 'detection',
+            title: 'PF1e 视野与感官（单位 ft）',
+            unit: 'ft',
+            hideBase: true,
+            ranges: [
+              { id: 'normalVisionFeet', label: '正常视距', value: derived.system.senses.normalVisionFeet, base: derived.system.senses.normalVisionFeet, note: `${feetToMeters(derived.system.senses.normalVisionFeet)} m`, operation: { type: 'senses.set', field: 'normalVisionFeet' } },
+              { id: 'darkvisionFeet', label: '黑暗视觉', value: derived.system.senses.darkvisionFeet, base: derived.system.senses.darkvisionFeet, note: `${feetToMeters(derived.system.senses.darkvisionFeet)} m`, operation: { type: 'senses.set', field: 'darkvisionFeet' } },
+              { id: 'blindsenseFeet', label: '盲感', value: derived.system.senses.blindsenseFeet, base: derived.system.senses.blindsenseFeet, note: `${feetToMeters(derived.system.senses.blindsenseFeet)} m`, operation: { type: 'senses.set', field: 'blindsenseFeet' } },
+              { id: 'blindsightFeet', label: '盲视', value: derived.system.senses.blindsightFeet, base: derived.system.senses.blindsightFeet, note: `${feetToMeters(derived.system.senses.blindsightFeet)} m`, operation: { type: 'senses.set', field: 'blindsightFeet' } },
+              { id: 'tremorsenseFeet', label: '震颤感知', value: derived.system.senses.tremorsenseFeet, base: derived.system.senses.tremorsenseFeet, note: `${feetToMeters(derived.system.senses.tremorsenseFeet)} m`, operation: { type: 'senses.set', field: 'tremorsenseFeet' } },
+            ],
+            senses: [
+              { id: 'lowLightVision', label: '昏暗视觉（昏暗光照视距 ×2）', value: derived.system.senses.lowLightVision, base: derived.system.senses.lowLightVision, operation: { type: 'senses.set', field: 'lowLightVision' } },
+            ],
+            help: `当前光照有效视距：${derived.detection.effectiveVisionFeet} ft（${derived.detection.preciseRangeMeters} m）· 最大感知 ${derived.detection.effectiveRangeFeet} ft（${derived.detection.vagueRangeMeters} m）。换算比例 5 ft = 1.5 m。`,
+          },
+          ...(derived.system.notes ? [{
+            id: 'notes',
+            type: 'text',
+            title: '特性与备注',
+            blocks: [derived.system.notes],
+          }] : []),
+        ],
+      },
+      {
+        id: 'attributes',
+        label: '六维',
+        sections: [{
+          id: 'abilities',
+          type: 'stats',
+          title: '六维属性与调整值',
+          items: abilityItems,
+          help: '调整值自动按 floor((属性值 - 10) / 2) 派生；同类加值严格按 PF1e 规则取最高正值不叠加。',
+        }],
+      },
+      {
+        id: 'combat',
+        label: '战斗',
+        sections: [
+          {
+            id: 'ac-breakdown',
+            type: 'table',
+            title: '防御与 AC 拆分（同类不叠加）',
+            columns: ['防御项', '数值', '计算明细'],
+            rows: [
+              ['总 AC', def.ac, def.calculations.ac.summary],
+              ['接触 AC', def.touchAc, def.calculations.touchAc.summary],
+              ['措手不及 AC', def.flatFootedAc, def.calculations.flatFootedAc.summary],
+              ['近战 AC / 远程 AC', `${def.meleeAc} / ${def.rangedAc}`, def.loseDexToAc ? '当前失去敏捷 AC 加值' : '含倒地等姿势修正'],
+            ],
+          },
+          {
+            id: 'offense-saves',
+            type: 'table',
+            title: '攻击、战技与三豁免',
+            columns: ['项目', '数值', '计算明细'],
+            rows: [
+              ['近战攻击', signed(cmb.meleeAttack), cmb.calculations.meleeAttack.summary],
+              ['远程攻击', signed(cmb.rangedAttack), cmb.calculations.rangedAttack.summary],
+              ['CMB（战技加值）', signed(cmb.cmb), cmb.calculations.cmb.summary],
+              ['CMD（战技防御）', cmb.cmd, cmb.calculations.cmd.summary],
+              ['强韧豁免 (Fort)', signed(derived.saves.fort), derived.saves.details.fort.calculation.summary],
+              ['反射豁免 (Ref)', signed(derived.saves.ref), derived.saves.details.ref.calculation.summary],
+              ['意志豁免 (Will)', signed(derived.saves.will), derived.saves.details.will.calculation.summary],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'spells',
+        label: '施法',
+        sections: [
+          {
+            id: 'spell-slots',
+            type: 'table',
+            title: `每日法术位（CL ${derived.spellcasting.casterLevel}）`,
+            columns: ['环阶', 'DC', '当前剩余', '每日上限'],
+            rows: activeSpellSlots.map(slot => [
+              `${slot.level} 环`,
+              slot.dc,
+              {
+                value: slot.current,
+                input: true,
+                min: 0,
+                operation: { type: 'spellSlot.set-current', level: slot.level },
+              },
+              {
+                value: slot.max,
+                input: true,
+                min: 0,
+                operation: { type: 'spellSlot.set-max', level: slot.level },
+              },
+            ]),
+            emptyMessage: '当前角色未配置施法者等级或每日法术位。',
+            help: '0–9 环法术位支持直接编辑；DC 自动按 10 + 施法属性调整值 + 法术环阶计算。',
+          },
+        ],
+      },
+      {
+        id: 'checks',
+        label: '技能',
+        sections: [
+          {
+            id: 'pf1e-skills',
+            type: 'table',
+            title: '技能表',
+            columns: ['技能', '关键属性', '总值', '受训级数', '本职'],
+            rows: derived.checks.skills.map(skill => [
+              skill.name,
+              skill.ability.toUpperCase(),
+              signed(skill.total),
+              skill.ranks,
+              skill.classSkill ? '+3' : '—',
+            ]),
+            emptyMessage: '尚未录入技能等级。',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export const PF1E_ACTOR_BASE = Object.freeze({
+  resourceDefinitions: Object.freeze([]),
+  createDefault: createDefaultPf1eActor,
+  createFromImport: createPf1eActorFromImport,
+  migrateLegacy: migratePf1eActor,
+  normalizeSystem: normalizePf1eSystem,
+  validateSystem: validatePf1eSystem,
+  derive: derivePf1eActor,
+  attributePaths: pf1eAttributePaths,
+  resolveAttribute: resolvePf1eAttribute,
+  explainCalculation: explainPf1eCalculation,
+  applyRuntimeOperation: applyPf1eActorOperation,
+  portrait: Object.freeze({
+    describe(actor) {
+      return { variantId: null, reference: actor?.img || null };
+    },
+    update(actor, { reference }) {
+      actor.img = reference;
+      if (actor.prototypeToken?.texture) actor.prototypeToken.texture.src = reference;
+    },
+  }),
+  instances: Object.freeze({
+    createDelta: baseActor => explicitInstanceDelta(baseActor, baseActor),
+    normalizeDelta: normalizePf1eInstanceDelta,
+    fromResolved: (baseActor, resolvedActor, context = {}) => (
+      normalizePf1eInstanceDelta(baseActor, explicitInstanceDelta(baseActor, resolvedActor, context), context)
+    ),
+    rebaseDelta: (_previousBase, nextBase, delta, context = {}) => (
+      normalizePf1eInstanceDelta(nextBase, delta, context)
+    ),
+    templateFingerprint: pf1eTemplateFingerprint,
+  }),
+  presentation: Object.freeze({
+    describe: describePf1eActor,
+    describeSheet: describePf1eActorSheet,
+  }),
+});

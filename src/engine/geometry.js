@@ -327,10 +327,13 @@ export function distanceMeters(from, to, metersPerUnit = 1) {
   return Math.hypot(end.x - start.x, end.y - start.y) * scale;
 }
 
-export function formatDistance(meters) {
+import { formatDistance as formatUnitDistance, normalizeDistanceUnit } from '../measurement/units.js';
+
+export function formatDistance(meters, unit = 'm') {
   const distance = finiteNumber(meters, 'meters');
   if (distance < 0) throw new RangeError('meters must not be negative');
-  return distance >= 1000 ? `${(distance / 1000).toFixed(2)}公里` : `${Math.round(distance)}米`;
+  const resolved = normalizeDistanceUnit(unit);
+  return formatUnitDistance(distance, resolved, { style: resolved === 'ft' ? 'short' : 'zh', showKm: resolved === 'm' });
 }
 
 export function snapValue(value, step = 'free') {

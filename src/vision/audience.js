@@ -556,8 +556,12 @@ function currentVision(world, context, actors) {
   const actor = token ? actors.get(String(token.actorId)) : null;
   if (!token || !actor || token.placement !== 'map' || !tokenControlled(token, actor, context)) return null;
   const resolved = token.actorLink === false ? mergeActorDelta(actor, token.actorDelta) : actor;
+  const sceneLighting = scene?.settings?.lighting || 'normal';
+  const descriptionLighting = (context.ruleset?.vision?.visionModel === 'pf1e' || context.ruleset?.id === 'pf1e')
+    ? sceneLighting
+    : 'normal';
   const description = (context.describeVision || context.ruleset?.vision?.describe)?.(resolved, {
-    token, user: context.user, scene, lighting: 'normal',
+    token, user: context.user, scene, lighting: descriptionLighting,
   }) || {};
   const legacyOverride = token.vision?.rangeOverrideMeters;
   const preciseOverride = token.vision?.preciseRangeOverrideMeters ?? legacyOverride;

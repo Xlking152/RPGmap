@@ -1,5 +1,6 @@
 import { previewTemplateImport, prepareTemplateImport } from './model.js';
 import { persistInlineImages } from '../content/data-url.js';
+import { normalizeActorDocument } from '../actor/index.js';
 
 export function createTemplateLibrarySystem({ serverRuntime = false } = {}) {
   return { register(api) {
@@ -116,6 +117,32 @@ export function createTemplateLibrarySystem({ serverRuntime = false } = {}) {
         await dispatch('actor.copy', { actorId, newActorId }, actorId);
         return newActorId;
       },
+      listPresets() {
+        requireGm();
+        const presets = api.ruleset?.actor?.templates?.presets;
+        return Array.isArray(presets) ? structuredClone(presets) : [];
+      },
+      async importPreset(presetId, context = {}) {
+        requireGm();
+        const factory = api.ruleset?.actor?.templates?.createFromPreset;
+        if (typeof factory !== 'function') {
+          throw Object.assign(new Error('ruleset_presets_unsupported'), { code: 'ruleset_presets_unsupported' });
+        }
+        const rawActor = factory(presetId, context);
+        const actor = normalizeActorDocument(rawActor, { ruleset: api.ruleset });
+        await api.documents.dispatch({
+          action: 'create',
+          document: { type: 'Actor', id: actor.id, parent: null },
+          intent: 'actor.upsert',
+          data: { actor },
+        });
+        return actor.id;
+      },
+      open(initialTab = null) {
+        if (!gm() || opening) return;
+        opening = import('./ui.js').then(module => { requireGm(); view ||= module.createLibraryView(api, { gm }); view.open(initialTab); })
+          .catch(error => api.setStatus(error.message)).finally(() => { opening = null; });
+      },
     };
     api.library = Object.freeze(library);
     const button = doc.createElement('button');
@@ -123,11 +150,7 @@ export function createTemplateLibrarySystem({ serverRuntime = false } = {}) {
     button.dataset.templateLibrary = 'true';
     doc.querySelector('.toolbar-right')?.append(button);
     let view, opening;
-    button.addEventListener('click', () => {
-      if (opening) return;
-      opening = import('./ui.js').then(module => { requireGm(); view ||= module.createLibraryView(api, { gm }); view.open(); })
-        .catch(error => api.setStatus(error.message)).finally(() => { opening = null; });
-    });
+    button.addEventListener('click', () => library.open());
     const refresh = () => { button.hidden = !gm(); if (!gm()) view?.close(); };
     const unsubscribe = api.on('multiplayer:capabilities', refresh);
     refresh();

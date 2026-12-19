@@ -13,7 +13,10 @@ function option(value, expected, label) {
 }
 
 function changesText(changes = []) {
-  return (Array.isArray(changes) ? changes : []).map(change => `${String(change?.target || '').trim()} | ${String(change?.mode || 'add').trim()} | ${Number(change?.value) || 0}`).join('\n');
+  return (Array.isArray(changes) ? changes : []).map(change => {
+    const base = `${String(change?.target || '').trim()} | ${String(change?.mode || 'add').trim()} | ${Number(change?.value) || 0}`;
+    return change?.bonusType ? `${base} | ${String(change.bonusType).trim()}` : base;
+  }).join('\n');
 }
 
 export function renderStatusDefinitionEditor(definition = null) {

@@ -42,7 +42,8 @@ test('Token instance configuration uses four responsive groups and dual inherite
 });
 
 test('Actor and Marker libraries separate PC templates from independent non-PC instances', () => {
-  assert.match(entitySource, /filter\(actor => String\(actor\.type \|\| 'pc'\) === 'pc'\)/);
+  assert.match(entitySource, /buildCampaignDirectoryModel/);
+  assert.match(entitySource, /buildCompendiumModel/);
   assert.match(entitySource, /data-entity-share checked/);
   assert.match(markerSource, /\['monster', 'npc', 'summon', 'other'\]/);
   assert.match(markerSource, /<h2>怪物<\/h2>/);

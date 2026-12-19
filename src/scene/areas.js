@@ -1,6 +1,12 @@
 import L from 'leaflet';
 import { attackAreaToPolygon, worldToLatLng } from '../engine/geometry.js';
 import { createDamagePreview, commitDamageEvent, undoLastSceneEvent } from '../engine/state.js';
+import {
+  convertDisplayToMeters,
+  convertMetersForDisplay,
+  formatDistance,
+  resolveActiveDistanceUnit,
+} from '../measurement/units.js';
 import { buildAttackDraft, buildAttackOperation } from './area-draft.js';
 
 const AREA_COLORS = ['#d63d32', '#e48a28', '#7652a8', '#258a83', '#3f70c5'];
@@ -162,6 +168,15 @@ export function createSceneAreaSystem() {
         return true;
       }
 
+      function areaSizeSummary(area) {
+        const unit = resolveActiveDistanceUnit(api);
+        const scale = Number(api.mapPackage?.metersPerUnit || 1);
+        if (area.shape === 'circle') return formatDistance((Number(area.radius) || 0) * scale, unit);
+        if (area.shape === 'sector') return `${formatDistance((Number(area.range) || 0) * scale, unit)} / ${Math.round(Number(area.angleDeg) || 0)}°`;
+        if (area.shape === 'rectangle') return `${formatDistance((Number(area.length) || 0) * scale, unit)} × ${formatDistance((Number(area.width) || 0) * scale, unit)}`;
+        return '';
+      }
+
       function renderLayers() {
         layer.clearLayers();
         for (const area of areas()) {
@@ -179,7 +194,9 @@ export function createSceneAreaSystem() {
             dashArray: area.destructionEnabled ? null : '10 6',
             interactive: true,
           }).addTo(layer);
-          polygon.bindTooltip(area.name || area.id, { sticky: true, className: 'marker-tooltip' });
+          const sizeLabel = areaSizeSummary(area);
+          const tooltipText = sizeLabel ? `${area.name || area.id} · ${sizeLabel}` : (area.name || area.id);
+          polygon.bindTooltip(tooltipText, { sticky: true, className: 'marker-tooltip' });
           polygon.on('click', event => {
             L.DomEvent.stopPropagation(event.originalEvent);
             selectedAreaId = area.id;
@@ -213,16 +230,23 @@ export function createSceneAreaSystem() {
         const section = createElement(documentNode, 'div', 'section');
         section.append(createElement(documentNode, 'h2', '', area.name || '未命名范围'));
         const grid = createElement(documentNode, 'div', 'field-grid');
+        const unit = resolveActiveDistanceUnit(api);
+        const unitName = unit === 'ft' ? 'ft' : '米';
+        const scale = Number(api.mapPackage?.metersPerUnit || 1);
+        const displayDim = raw => {
+          const val = convertMetersForDisplay((Number(raw) || 0) * scale, unit);
+          return Number(val.toFixed(1));
+        };
         grid.append(inputRow('名称', 'name', area.name, { type: 'text' }));
-        if (area.shape === 'circle') grid.append(inputRow('半径（米）', 'radius', area.radius, { min: 1, step: 1 }));
+        if (area.shape === 'circle') grid.append(inputRow(`半径（${unitName}）`, 'radius', displayDim(area.radius), { min: 0.1, step: unit === 'ft' ? 5 : 1 }));
         if (area.shape === 'sector') {
-          grid.append(inputRow('距离（米）', 'range', area.range, { min: 1, step: 1 }));
+          grid.append(inputRow(`距离（${unitName}）`, 'range', displayDim(area.range), { min: 0.1, step: unit === 'ft' ? 5 : 1 }));
           grid.append(inputRow('夹角（度）', 'angleDeg', area.angleDeg, { min: 1, max: 359, step: 1 }));
           grid.append(inputRow('朝向（度）', 'headingDeg', area.headingDeg, { min: 0, max: 359, step: 1 }));
         }
         if (area.shape === 'rectangle') {
-          grid.append(inputRow('长度（米）', 'length', area.length, { min: 1, step: 1 }));
-          grid.append(inputRow('宽度（米）', 'width', area.width, { min: 1, step: 1 }));
+          grid.append(inputRow(`长度（${unitName}）`, 'length', displayDim(area.length), { min: 0.1, step: unit === 'ft' ? 5 : 1 }));
+          grid.append(inputRow(`宽度（${unitName}）`, 'width', displayDim(area.width), { min: 0.1, step: unit === 'ft' ? 5 : 1 }));
           grid.append(inputRow('朝向（度）', 'headingDeg', area.headingDeg, { min: 0, max: 359, step: 1 }));
         }
         grid.append(inputRow('透明度', 'opacity', area.opacity, { min: 0.05, max: 0.55, step: 0.01 }));
@@ -442,7 +466,18 @@ export function createSceneAreaSystem() {
           void patchArea(area.id, { [target.name]: target.checked }).catch(() => {});
           return;
         }
-        const numeric = ['radius', 'range', 'angleDeg', 'length', 'width', 'headingDeg', 'opacity'];
+        const distanceFields = ['radius', 'range', 'length', 'width'];
+        if (distanceFields.includes(target.name)) {
+          const value = Number(target.value);
+          if (Number.isFinite(value) && value > 0) {
+            const unit = resolveActiveDistanceUnit(api);
+            const scale = Number(api.mapPackage?.metersPerUnit || 1);
+            const mapUnits = convertDisplayToMeters(value, unit) / (scale || 1);
+            void patchArea(area.id, { [target.name]: Number(mapUnits.toFixed(4)) }).catch(() => {});
+          }
+          return;
+        }
+        const numeric = ['angleDeg', 'headingDeg', 'opacity'];
         if (numeric.includes(target.name)) {
           const value = Number(target.value);
           if (Number.isFinite(value)) void patchArea(area.id, { [target.name]: value }).catch(() => {});
@@ -481,7 +516,7 @@ export function createSceneAreaSystem() {
       };
       documentNode.addEventListener('keydown', keydown);
 
-      for (const name of ['state:commit', 'state:import', 'scene:activate']) {
+      for (const name of ['state:commit', 'state:import', 'scene:activate', 'measurement:unit-change', 'state:patch']) {
         off.push(api.on?.(name, event => { refreshAreas(event); render(); }));
       }
       for (const name of ['scene:switch-starting', 'scene:reset-starting']) {

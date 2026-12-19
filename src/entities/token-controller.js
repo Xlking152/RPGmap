@@ -131,6 +131,7 @@ export function createEntityTokenController({
     pendingActorId = target;
     pendingPlacementOptions = {
       actorLink: actor.type === 'pc' ? options.actorLink !== false : false,
+      diameterMeters: options.diameterMeters ?? actor.prototypeToken?.diameterMeters ?? 1,
       name: String(options.name || nextTokenInstanceName(tokens(), actor)).trim().slice(0, 80)
         || nextTokenInstanceName(tokens(), actor),
     };

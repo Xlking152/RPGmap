@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import { latLngToWorld, worldToLatLng, formatDistance } from '../engine/geometry.js';
+import { resolveActiveDistanceUnit } from '../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../path/labels.js';
 import { snapMovementPoint } from './snap.js';
 
@@ -167,6 +168,7 @@ export function createMovementController({ settings } = {}) {
           fillColor: color, fillOpacity: .2, interactive: false,
         }).addTo(routeLayer);
         let total = 0;
+        const unit = resolveActiveDistanceUnit(api);
         for (let index = 1; index < route.length; index += 1) {
           const from = route[index - 1];
           const to = route[index];
@@ -175,9 +177,9 @@ export function createMovementController({ settings } = {}) {
           addPathDistanceLabel(labelLayer, api.mapPackage, {
             x: (Number(from.x) + Number(to.x)) / 2,
             y: (Number(from.y) + Number(to.y)) / 2,
-          }, formatDistance(distance));
+          }, formatDistance(distance, unit));
         }
-        addPathDistanceLabel(labelLayer, api.mapPackage, target, `${pending ? '验证中 · ' : ''}总计 ${formatDistance(total)}`, { total: true });
+        addPathDistanceLabel(labelLayer, api.mapPackage, target, `${pending ? '验证中 · ' : ''}总计 ${formatDistance(total, unit)}`, { total: true });
       }
 
       function reset(message = '') {
@@ -230,7 +232,7 @@ export function createMovementController({ settings } = {}) {
           }
           drawPreview(target, { valid: true });
           suppressClickUntil = Date.now() + 250;
-          status(`${members.length > 1 ? `群组 ${members.length} Token` : 'Token'} 已移动 ${formatDistance(Number(result.distance) || 0)} · ${current.waypoints.length} 个拐点`);
+          status(`${members.length > 1 ? `群组 ${members.length} Token` : 'Token'} 已移动 ${formatDistance(Number(result.distance) || 0, resolveActiveDistanceUnit(api))} · ${current.waypoints.length} 个拐点`);
           reset();
           return true;
         } catch (error) {
@@ -383,7 +385,7 @@ export function createMovementController({ settings } = {}) {
               status(`移动失败：${result?.reason || '当前位置不可通行'}`);
               break;
             }
-            status(`WASD 移动 ${formatDistance(Number(result.distance) || settings.step * count)} · 队列 ${keyboardQueue.reduce((sum, item) => sum + item.count, 0)}`);
+            status(`WASD 移动 ${formatDistance(Number(result.distance) || settings.step * count, resolveActiveDistanceUnit(api))} · 队列 ${keyboardQueue.reduce((sum, item) => sum + item.count, 0)}`);
           }
         } finally {
           if (generation === inputGeneration) {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   STATUS_SCHEMA_VERSION,
+  STATUS_BONUS_TYPE_SET,
   normalizeEntityStatusState,
   reduceStatusOperation,
   resolveStatusCapabilities,
@@ -137,6 +138,12 @@ function validateChange(value, label) {
   const mode = text(change.mode ?? 'add', `${label}.mode`, { required: true, max: 20 });
   if (!CHANGE_MODES.has(mode)) fail(`${label}.mode is invalid`);
   if (!Number.isFinite(Number(change.value))) fail(`${label}.value must be finite`);
+  if (change.bonusType !== undefined && change.bonusType !== null && change.bonusType !== '') {
+    const bonusType = text(change.bonusType, `${label}.bonusType`, { required: true, max: 32 });
+    if (!STATUS_BONUS_TYPE_SET.has(bonusType)) {
+      fail(`${label}.bonusType is invalid`, 'invalid_status_bonus_type');
+    }
+  }
   return change;
 }
 

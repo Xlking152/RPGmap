@@ -1,4 +1,27 @@
 import { getCompatibilityRuleset } from '../ruleset/active-compat.js';
+import {
+  STATUS_BONUS_TYPES,
+  STATUS_BONUS_TYPE_SET,
+  STACKABLE_BONUS_TYPES,
+  BONUS_TYPE_LABELS,
+  aggregateTypedBonuses,
+  bonusTypeLabel,
+  formatBonusCalculationSummary,
+  isValidBonusType,
+  normalizeBonusType,
+} from './bonus-stacking.js';
+
+export {
+  STATUS_BONUS_TYPES,
+  STATUS_BONUS_TYPE_SET,
+  STACKABLE_BONUS_TYPES,
+  BONUS_TYPE_LABELS,
+  aggregateTypedBonuses,
+  bonusTypeLabel,
+  formatBonusCalculationSummary,
+  isValidBonusType,
+  normalizeBonusType,
+};
 
 export const STATUS_SCHEMA_VERSION = 4;
 export const MAX_STACKS = 99;
@@ -79,7 +102,11 @@ function normalizeChanges(value, { token = false } = {}) {
     const target = cleanText(change.target, '', 240);
     const mode = STATUS_CHANGE_MODES.has(String(change.mode || 'add')) ? String(change.mode || 'add') : 'add';
     const amount = Number(change.value);
-    return target && Number.isFinite(amount) ? [{ target, mode, value: amount }] : [];
+    if (!target || !Number.isFinite(amount)) return [];
+    const normalized = { target, mode, value: amount };
+    const bonusType = normalizeBonusType(change.bonusType);
+    if (bonusType) normalized.bonusType = bonusType;
+    return [normalized];
   });
 }
 function normalizeCapabilities(value) {
@@ -408,7 +435,7 @@ export function resolveTokenEffects(token, definitionsOrState = []) {
 
 export function deriveActorStatuses(actor, actorStatuses = [], { ruleset = getCompatibilityRuleset() } = {}) {
   const derive = ruleset?.statuses?.derive;
-  return typeof derive === 'function' ? derive(actor, { statuses: actorStatuses }) : [];
+  return typeof derive === 'function' ? derive(actor, { statuses: actorStatuses, ruleset }) : [];
 }
 
 export function resolveStatusCapabilities(statuses = []) {
@@ -468,6 +495,9 @@ function strictDefinition(value) {
   if (!rawScopes.length) throw statusError('definition.scopes must include actor or token');
   const rawChanges = Array.isArray(value.changes) ? value.changes : [];
   if (rawChanges.some(change => !plainObject(change) || !safeChangeTarget(change.target) || !STATUS_CHANGE_MODES.has(String(change.mode || 'add')) || !Number.isFinite(Number(change.value)))) throw statusError('definition.changes contains an invalid change');
+  if (rawChanges.some(change => change.bonusType !== undefined && change.bonusType !== null && change.bonusType !== '' && !isValidBonusType(change.bonusType))) {
+    throw statusError('definition.changes contains an invalid bonusType', 'invalid_status_bonus_type');
+  }
   if (rawScopes.includes('token') && rawChanges.length) throw statusError('Definitions usable by Token cannot modify Actor numeric values', 'status_scope_forbidden');
   const requestedMax = integer(value.maxStacks, 1);
   if (requestedMax > 1 && rawChanges.some(change => String(change.mode || 'add') !== 'add')) throw statusError('Stacking definitions may only use additive changes', 'status_stacking_invalid');

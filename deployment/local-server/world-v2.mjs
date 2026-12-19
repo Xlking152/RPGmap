@@ -1,5 +1,6 @@
 import { assertStatusState, STATUS_SCHEMA_VERSION } from './status-operations.mjs';
 import { assertFeatureStatePatch, assertTemplateLibrary, isPlainObject } from './world-operations.mjs';
+import { validateActionDefinition } from '../../src/actions/model.js';
 
 const ACTOR_TYPES = new Set(['pc', 'monster', 'npc', 'summon', 'other']);
 const VISIBILITY_MODES = new Set(['public', 'party', 'gm', 'users']);
@@ -177,6 +178,26 @@ function validateWorldV2(value, documentCache = null) {
   const world = object(value, 'worldV2');
   if (Number(world.schemaVersion) !== WORLD_V2_SCHEMA_VERSION) fail('worldV2.schemaVersion must be 4');
   cleanId(world.id, 'worldV2.id');
+  if (world.settings !== undefined) {
+    const settings = object(world.settings, 'worldV2.settings');
+    if (settings.combatResolutionMode !== undefined && !['auto', 'gm-review'].includes(String(settings.combatResolutionMode))) {
+      fail('worldV2.settings.combatResolutionMode must be auto or gm-review');
+    }
+    if (settings.distanceUnit !== undefined && !['m', 'ft'].includes(String(settings.distanceUnit))) {
+      fail('worldV2.settings.distanceUnit must be m or ft');
+    }
+  }
+  if (world.actions !== undefined) {
+    const actions = array(world.actions, 'worldV2.actions');
+    if (actions.length > 200) fail('worldV2.actions exceeds maximum length', 'world_limit');
+    const actionIds = new Set();
+    for (let index = 0; index < actions.length; index += 1) {
+      const checked = validateActionDefinition(actions[index]);
+      if (!checked.valid) fail(`worldV2.actions[${index}]: ${checked.errors.join('; ')}`, 'invalid_action');
+      if (actionIds.has(checked.action.id)) fail(`Duplicate world action id: ${checked.action.id}`, 'duplicate_id');
+      actionIds.add(checked.action.id);
+    }
+  }
   const ruleset = object(world.ruleset, 'worldV2.ruleset');
   cleanId(ruleset.id, 'worldV2.ruleset.id');
   if (typeof ruleset.version !== 'string' || !ruleset.version.trim()) fail('worldV2.ruleset.version is required');
@@ -205,6 +226,17 @@ function validateWorldV2(value, documentCache = null) {
       if (documentCache?.verified('worldActor', actor)) return;
       if (!ACTOR_TYPES.has(String(actor.type))) fail(`worldV2.actors[${index}].type is invalid`);
       if (actor.partyId !== null && typeof actor.partyId !== 'string') fail(`worldV2.actors[${index}].partyId must be a string or null`);
+      if (actor.system?.actions !== undefined) {
+        const actorActions = array(actor.system.actions, `worldV2.actors[${index}].system.actions`);
+        if (actorActions.length > 128) fail(`worldV2.actors[${index}].system.actions exceeds maximum length`, 'world_limit');
+        const seenActionIds = new Set();
+        for (let actionIndex = 0; actionIndex < actorActions.length; actionIndex += 1) {
+          const checked = validateActionDefinition(actorActions[actionIndex]);
+          if (!checked.valid) fail(`worldV2.actors[${index}].system.actions[${actionIndex}]: ${checked.errors.join('; ')}`, 'invalid_action');
+          if (seenActionIds.has(checked.action.id)) fail(`Duplicate actor action id: ${checked.action.id}`, 'duplicate_id');
+          seenActionIds.add(checked.action.id);
+        }
+      }
       documentCache?.stage('worldActor', actor);
     });
     documentCache?.stageCollection('worldActors', world.actors, { ids: actorIds, byId: actorById });
@@ -216,6 +248,12 @@ function validateWorldV2(value, documentCache = null) {
 
   for (const [sceneIndex, sceneRaw] of world.scenes.entries()) {
     const scene = object(sceneRaw, `worldV2.scenes[${sceneIndex}]`);
+    if (scene.settings !== undefined && scene.settings !== null) {
+      const sceneSettings = object(scene.settings, `worldV2.scenes[${sceneIndex}].settings`);
+      if (sceneSettings.distanceUnit !== undefined && !['m', 'ft'].includes(String(sceneSettings.distanceUnit))) {
+        fail(`worldV2.scenes[${sceneIndex}].settings.distanceUnit must be m or ft`);
+      }
+    }
     const mapPackage = object(scene.mapPackage, `worldV2.scenes[${sceneIndex}].mapPackage`);
     cleanId(mapPackage.id, `worldV2.scenes[${sceneIndex}].mapPackage.id`);
     if (typeof mapPackage.version !== 'string' || !mapPackage.version.trim()) {
@@ -246,6 +284,17 @@ function validateWorldV2(value, documentCache = null) {
       }
 
       if (token.actorLink === false && token.actorDelta) {
+        if (token.actorDelta.system?.actions !== undefined) {
+          const deltaActions = array(token.actorDelta.system.actions, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].actorDelta.system.actions`);
+          if (deltaActions.length > 128) fail(`token.actorDelta.system.actions exceeds maximum length`, 'world_limit');
+          const seenDeltaActionIds = new Set();
+          for (let actionIndex = 0; actionIndex < deltaActions.length; actionIndex += 1) {
+            const checked = validateActionDefinition(deltaActions[actionIndex]);
+            if (!checked.valid) fail(`token.actorDelta.system.actions[${actionIndex}]: ${checked.errors.join('; ')}`, 'invalid_action');
+            if (seenDeltaActionIds.has(checked.action.id)) fail(`Duplicate token action id: ${checked.action.id}`, 'duplicate_id');
+            seenDeltaActionIds.add(checked.action.id);
+          }
+        }
         const baseActor = actorById.get(actorId);
         const resolved = syntheticActor(baseActor, token.actorDelta);
         try {

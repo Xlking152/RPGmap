@@ -14,15 +14,25 @@ import {
 } from '../src/ruleset/builtins.js';
 
 test('World Manager resolves lightweight Ruleset metadata before loading implementation', async () => {
-  assert.deepEqual(listBuiltInRulesets(), [{
-    id: 'infinite-horror', title: '无限跑团', version: '1.1.0',
-  }]);
+  assert.deepEqual(listBuiltInRulesets(), [
+    { id: 'infinite-horror', title: '无限跑团', version: '1.1.0' },
+    { id: 'pf1e', title: 'Pathfinder 1e', version: '1.0.0' },
+  ]);
   assert.equal(resolveBuiltInRulesetReference({ id: 'infinite-horror', version: '1.1.0' }).title, '无限跑团');
+  assert.equal(resolveBuiltInRulesetReference({ id: 'pf1e', version: '1.0.0' }).title, 'Pathfinder 1e');
   assert.throws(() => resolveBuiltInRulesetReference({ id: 'missing', version: '1.0.0' }),
     error => error?.code === 'unknown_ruleset');
   assert.throws(() => resolveBuiltInRulesetReference({ id: 'infinite-horror', version: '9.0.0' }),
     error => error?.code === 'ruleset_version_incompatible');
-  assert.equal((await loadBuiltInRulesetReference({ id: 'infinite-horror', version: '1.1.0' })).id, 'infinite-horror');
+  assert.throws(() => resolveBuiltInRulesetReference({ id: 'pf1e', version: '9.0.0' }),
+    error => error?.code === 'ruleset_version_incompatible');
+  try {
+    assert.equal((await loadBuiltInRulesetReference({ id: 'pf1e', version: '1.0.0' })).id, 'pf1e');
+    assert.equal(activeRulesetIdValue(), 'pf1e');
+    assert.equal((await loadBuiltInRulesetReference({ id: 'infinite-horror', version: '1.1.0' })).id, 'infinite-horror');
+  } finally {
+    setActiveRuleset('infinite-horror');
+  }
 });
 
 test('infinite horror is registered as the default built-in ruleset', () => {

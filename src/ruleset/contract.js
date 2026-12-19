@@ -143,7 +143,9 @@ function prepareActorInstances(raw = {}) {
 }
 
 function prepareVision(raw = {}) {
+  const visionModel = raw.visionModel ? text(raw.visionModel) : undefined;
   return Object.freeze({
+    ...(visionModel ? { visionModel } : {}),
     describe: actorFunction(raw.describe, () => ({
       enabled: false,
       rangeMeters: 0,
@@ -189,6 +191,19 @@ function prepareDice(raw = {}) {
   });
 }
 
+import { normalizeActionDefinition } from '../actions/model.js';
+
+function prepareActions(raw = {}) {
+  const presets = (Array.isArray(raw.presets) ? raw.presets : [])
+    .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+    .map(item => Object.freeze(normalizeActionDefinition(item)));
+  return Object.freeze({
+    presets: Object.freeze(presets),
+    resolveActionModifier: optionalFunction(raw.resolveActionModifier),
+    evaluateActionCheck: optionalFunction(raw.evaluateActionCheck),
+  });
+}
+
 function presentationOptions(value) {
   return Object.freeze((Array.isArray(value) ? value : []).map(option => Object.freeze({ ...option })));
 }
@@ -222,6 +237,7 @@ export function prepareRuleset(raw = {}) {
   const movement = raw.movement && typeof raw.movement === 'object' ? raw.movement : {};
   const calculations = raw.calculations && typeof raw.calculations === 'object' ? raw.calculations : {};
   const dice = raw.dice && typeof raw.dice === 'object' ? raw.dice : {};
+  const actions = raw.actions && typeof raw.actions === 'object' ? raw.actions : {};
 
   return Object.freeze({
     apiVersion,
@@ -253,7 +269,11 @@ export function prepareRuleset(raw = {}) {
         blocked: 'unknown_actor_operation',
       })),
       instances: prepareActorInstances(actor.instances),
-      templates: Object.freeze({ copySystem: optionalFunction(actor.templates?.copySystem) }),
+      templates: Object.freeze({
+        copySystem: optionalFunction(actor.templates?.copySystem),
+        presets: frozenArray(actor.templates?.presets),
+        createFromPreset: optionalFunction(actor.templates?.createFromPreset),
+      }),
       portrait: Object.freeze({
         describe: actorFunction(actor.portrait?.describe, document => ({ variantId: null, reference: document.img || null })),
         update: actorFunction(actor.portrait?.update, (document, { reference }) => {
@@ -282,11 +302,13 @@ export function prepareRuleset(raw = {}) {
       definitions: frozenArray(statuses.definitions),
       derive: optionalFunction(statuses.derive),
       canonicalizeChangeTarget: optionalFunction(statuses.canonicalizeChangeTarget),
+      bonusStacking: statuses.bonusStacking === true,
     }),
     vision: prepareVision(vision),
     movement: prepareMovement(movement),
     calculations: prepareCalculations(calculations),
     dice: prepareDice(dice),
+    actions: prepareActions(actions),
     importers: Object.freeze({ ...importers }),
     metadata: Object.freeze({ ...(raw.metadata || {}) }),
   });

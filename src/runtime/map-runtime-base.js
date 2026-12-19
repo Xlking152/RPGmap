@@ -32,6 +32,7 @@ import {
 import { createTokenRendererSystem } from '../render/token-layer.js';
 import { createSceneAreaSystem } from '../scene/areas.js';
 import { createSceneAreaHandleSystem } from '../scene/area-handles.js';
+import { createActionAimingSystem } from '../actions/ui/aiming-controller.js';
 import { createSceneManagerSystem } from '../scene/manager.js';
 import { createVisionFogSystem } from '../vision/index.js';
 import { createLightweightMarkerSystem } from '../marker/index.js';
@@ -103,6 +104,7 @@ export async function startMapRuntimeBase({
       createTokenElevationSystem(),
       createSceneAreaSystem(),
       createSceneAreaHandleSystem(),
+      createActionAimingSystem(),
       createAppShellUi(),
       createSceneManagerSystem({
         mapPackages: mapPackageRegistry,

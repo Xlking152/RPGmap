@@ -2,6 +2,12 @@ import L from 'leaflet';
 import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
 import { ensurePathLabelPane, installPathLabelStyles, addPathDistanceLabel } from '../path/labels.js';
 import { formatRulerDistance, summarizeRulerPath } from './distance.js';
+import {
+  formatDistance,
+  normalizeDistanceUnit,
+  readStoredDistanceUnit,
+  writeStoredDistanceUnit,
+} from './units.js';
 import { RulerSession } from './session.js';
 
 function inside(point, mapPackage) {
@@ -30,7 +36,30 @@ export function createRulerController() {
       const session = new RulerSession();
       let enabled = false;
       let restoreDragging = false;
+      let unitOverride = readStoredDistanceUnit();
       const off = [];
+
+      const activeUnit = () => {
+        if (unitOverride === 'm' || unitOverride === 'ft') return unitOverride;
+        const state = api.getState?.();
+        const world = state?.preferences?.worldV2;
+        const scene = Array.isArray(world?.scenes)
+          ? world.scenes.find(item => String(item?.id ?? '') === String(world.activeSceneId ?? ''))
+          : null;
+        if (scene?.settings?.distanceUnit === 'm' || scene?.settings?.distanceUnit === 'ft') return scene.settings.distanceUnit;
+        if (world?.settings?.distanceUnit === 'm' || world?.settings?.distanceUnit === 'ft') return world.settings.distanceUnit;
+        const rulesetDefault = api.ruleset?.metadata?.defaultDistanceUnit;
+        return normalizeDistanceUnit(rulesetDefault, 'm');
+      };
+      const setUnit = (unit, { persist = true } = {}) => {
+        const next = normalizeDistanceUnit(unit);
+        unitOverride = next;
+        if (persist) writeStoredDistanceUnit(next);
+        render();
+        api.emit?.('measurement:unit-change', { unit: next });
+        return next;
+      };
+      const toggleUnit = (options = {}) => setUnit(activeUnit() === 'ft' ? 'm' : 'ft', options);
 
       const status = message => api.setStatus?.(message);
       const pointFromEvent = event => latLngToWorld(api.map.mouseEventToLatLng(event), api.mapPackage.height);
@@ -57,10 +86,10 @@ export function createRulerController() {
           }).bindTooltip(`拐点 ${index + 1}`, { direction: 'top', pane: 'pathLabelPane' }).addTo(routeLayer);
         });
         summary.segments.forEach(segment => addPathDistanceLabel(
-          labelLayer, api.mapPackage, segment.midpoint, formatRulerDistance(segment.distance),
+          labelLayer, api.mapPackage, segment.midpoint, formatRulerDistance(segment.distance, activeUnit()),
         ));
         if (summary.points.length > 1) addPathDistanceLabel(
-          labelLayer, api.mapPackage, summary.points.at(-1), `总 ${formatRulerDistance(summary.total)}`, { total: true },
+          labelLayer, api.mapPackage, summary.points.at(-1), `总 ${formatRulerDistance(summary.total, activeUnit())}`, { total: true },
         );
       }
 
@@ -153,6 +182,8 @@ export function createRulerController() {
       off.push(api.on?.('token:move', syncTokenButton));
       off.push(api.on?.('token:delete', syncTokenButton));
       off.push(api.on?.('state:import', () => { clear(''); syncTokenButton(); }));
+      off.push(api.on?.('measurement:unit-change', render));
+      off.push(api.on?.('state:patch', render));
       for (const name of ['scene:switch-starting', 'scene:reset-starting', 'scene:activate']) {
         off.push(api.on?.(name, () => { deactivate({ clearRuler: true }); clear(''); syncTokenButton(); }));
       }
@@ -178,7 +209,7 @@ export function createRulerController() {
           status(`已添加拐点 ${session.waypoints.length}`);
         } else {
           session.finish(point);
-          status(`测量完成 · ${formatRulerDistance(summarizeRulerPath(session.points, api.mapPackage.metersPerUnit || 1).total)}`);
+          status(`测量完成 · ${formatRulerDistance(summarizeRulerPath(session.points, api.mapPackage.metersPerUnit || 1).total, activeUnit())}`);
         }
         render();
       };
@@ -234,6 +265,10 @@ export function createRulerController() {
         startFromToken,
         startFromPrimarySelection,
         isActive: () => enabled,
+        getUnit: activeUnit,
+        setUnit,
+        toggleUnit,
+        formatDistance: (meters, unit = activeUnit(), options = {}) => formatDistance(meters, unit, options),
       });
     },
   });

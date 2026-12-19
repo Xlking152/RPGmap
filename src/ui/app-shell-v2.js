@@ -8,6 +8,7 @@ import { describeObjectInspector, inspectorLocation } from './object-inspector.j
 import { updateMoveAction } from './inspector-desk.js';
 import { installVisionPanel } from './vision-panel.js';
 import { worldToLatLng } from '../engine/geometry.js';
+import { resolveActiveDistanceUnit } from '../measurement/units.js';
 
 
 function button(documentNode, label, action, className = 'ui-primary-tool') {
@@ -20,7 +21,7 @@ function button(documentNode, label, action, className = 'ui-primary-tool') {
     '找到我的棋子': 'locate-fixed', '记录': 'book-open', '移动棋子': 'move',
     '恢复地图环境': 'rotate-ccw', '清空当前场景': 'trash-2',
     '移动': 'move', '高度': 'layers', '角色卡': 'user', '打开角色卡': 'user', '公开摘要': 'info',
-    '状态': 'sparkles', '棋子配置': 'sliders-horizontal', '设为视野来源': 'eye',
+    '状态': 'sparkles', '技能': 'swords', '棋子配置': 'sliders-horizontal', '设为视野来源': 'eye',
   }[label];
   node.innerHTML = `${icon ? renderUiIcon(icon) : ''}<span class="ui-command-label">${escapeHtml(label === '设为视野来源' ? '视野' : label)}</span>`;
   node.title = label;
@@ -157,6 +158,9 @@ export function createAppShellUiV2() {
       let actorImport = null;
       let resetButton = null;
       let clearButton = null;
+      let unitSelect = null;
+      let combatModeSelect = null;
+      let combatModeRow = null;
       if (toolbarRight) {
         toolbarRight.replaceChildren();
         exportButton = button(documentNode, '导出', async () => {
@@ -181,11 +185,61 @@ export function createAppShellUiV2() {
         menu.dataset.worldCommands = 'true';
         menu.innerHTML = `<summary title="管理与设置" aria-label="管理与设置">${renderUiIcon('settings')}</summary><div class="ui-command-popover"></div>`;
         const menuBody = menu.querySelector('.ui-command-popover');
+
+        const unitRow = documentNode.createElement('label');
+        unitRow.className = 'field';
+        unitRow.style.padding = '4px 6px';
+        unitRow.innerHTML = '<span>距离单位</span>';
+        unitSelect = documentNode.createElement('select');
+        unitSelect.dataset.distanceUnitSelect = 'true';
+        unitSelect.innerHTML = '<option value="m">米 (m)</option><option value="ft">英尺 (ft)</option>';
+        unitSelect.value = resolveActiveDistanceUnit(api);
+        unitSelect.addEventListener('change', () => {
+          const unit = unitSelect.value === 'ft' ? 'ft' : 'm';
+          api.measurement?.setUnit?.(unit);
+          renderCurrent();
+        });
+        unitRow.append(unitSelect);
+
+        combatModeRow = documentNode.createElement('label');
+        combatModeRow.className = 'field';
+        combatModeRow.style.padding = '4px 6px';
+        combatModeRow.innerHTML = '<span>战斗结算模式</span>';
+        combatModeSelect = documentNode.createElement('select');
+        combatModeSelect.dataset.combatResolutionModeSelect = 'true';
+        combatModeSelect.innerHTML = '<option value="auto">全自动结算</option><option value="gm-review">GM 审批修改</option>';
+        combatModeSelect.addEventListener('change', async () => {
+          const mode = combatModeSelect.value === 'gm-review' ? 'gm-review' : 'auto';
+          try {
+            await api.world?.performOperations?.([{
+              type: 'world.settings.patch',
+              payload: { patch: { combatResolutionMode: mode } },
+            }], { source: 'world-settings:combat-mode', render: false });
+            api.showToast?.(mode === 'gm-review' ? '已切换为 GM 审批修改模式' : '已切换为全自动结算模式', 'success');
+          } catch (error) {
+            api.showToast?.(`切换结算模式失败：${error?.message || error}`, 'error');
+            syncWorldSettingsControls();
+          }
+        });
+        combatModeRow.append(combatModeSelect);
+
         resetButton.classList.add('danger'); clearButton.classList.add('danger');
+        menuBody.append(unitRow, combatModeRow);
         if (actorImport) menuBody.append(actorImport);
         menuBody.append(exportButton, importButton, button(documentNode, '回到底图', () => api.resetView?.()), resetButton, clearButton);
         menuBody.addEventListener('click', event => { if (event.target.closest('button')) menu.open = false; });
         toolbarRight.append(menu);
+      }
+
+      function syncWorldSettingsControls() {
+        if (unitSelect) unitSelect.value = resolveActiveDistanceUnit(api);
+        if (combatModeSelect) {
+          const mode = api.getState?.()?.preferences?.worldV2?.settings?.combatResolutionMode === 'gm-review'
+            ? 'gm-review'
+            : 'auto';
+          combatModeSelect.value = mode;
+        }
+        if (combatModeRow) combatModeRow.hidden = playerShell();
       }
 
       importInput.addEventListener('change', async () => {
@@ -300,6 +354,9 @@ export function createAppShellUiV2() {
         }
         if (canControl) actions.append(button(documentNode, '高度', event => api.elevation?.openTokenElevationEditor?.(token.id, event), 'small-button'));
         if (canControl && !overview.restricted) {
+          actions.append(button(documentNode, '技能', () => {
+            void api.entities?.openToken?.(token.id, 'actions');
+          }, 'small-button'));
           actions.append(button(documentNode, '状态', event => {
             const rect = event.currentTarget.getBoundingClientRect();
             void api.statusUi?.openQuickHud?.(token.id, { x: rect.left, y: rect.bottom });
@@ -311,6 +368,30 @@ export function createAppShellUiV2() {
           }, 'small-button'));
         }
         if (!overview.restricted && actions.childElementCount) card.append(actions);
+        if (canControl && !overview.restricted) {
+          const actorActions = Array.isArray(view.actor?.system?.actions) ? view.actor.system.actions : [];
+          if (actorActions.length) {
+            const quick = documentNode.createElement('section');
+            quick.className = 'ui-quick-actions';
+            const heading = documentNode.createElement('b');
+            heading.style.fontSize = '12px';
+            heading.textContent = '快捷技能';
+            const row = documentNode.createElement('div');
+            row.className = 'ui-quick-actions-row';
+            for (const item of actorActions.slice(0, 4)) {
+              const chip = documentNode.createElement('button');
+              chip.type = 'button';
+              chip.className = 'small-button';
+              chip.textContent = String(item.name || item.id);
+              chip.addEventListener('click', () => {
+                api.actions?.beginCast?.({ action: item, casterTokenId: token.id, casterActorId: view.actor.id });
+              });
+              row.append(chip);
+            }
+            quick.append(heading, row);
+            card.append(quick);
+          }
+        }
         if (overview.properties.length) card.append(meta);
         if (!player) card.append(debug);
         const existing = currentPanel.querySelector('.ui-current-card');
@@ -339,6 +420,7 @@ export function createAppShellUiV2() {
         if (resetButton) resetButton.hidden = player;
         if (clearButton) clearButton.hidden = player;
         if (player && actorPanel?.classList?.contains('active')) activatePanel('current');
+        syncWorldSettingsControls();
         renderCurrent();
       }
 
@@ -360,8 +442,13 @@ export function createAppShellUiV2() {
       }
       const selectionOff = api.selection.subscribe?.(scheduleCurrent);
       if (selectionOff) off.push(selectionOff);
-      for (const eventName of ['token:create', 'token:delete', 'token:move', 'token:property-change', 'elevation:token-change', 'actor:change', 'health:change', 'status:change', 'vision:source-change', 'multiplayer:vision', 'state:import']) {
-        off.push(api.on?.(eventName, scheduleCurrent));
+      for (const eventName of ['token:create', 'token:delete', 'token:move', 'token:property-change', 'elevation:token-change', 'actor:change', 'health:change', 'status:change', 'vision:source-change', 'multiplayer:vision', 'state:import', 'measurement:unit-change', 'state:patch']) {
+        off.push(api.on?.(eventName, event => {
+          if (eventName === 'measurement:unit-change' || eventName === 'state:patch' || eventName === 'state:import') {
+            syncWorldSettingsControls();
+          }
+          scheduleCurrent(event);
+        }));
       }
       off.push(api.on?.('multiplayer:capabilities', applySessionShell));
       off.push(api.on?.('app:destroy', () => {

@@ -2,6 +2,7 @@ import { renderUiIcon } from './icons.js';
 import { installInspectorDesk } from './inspector-desk.js';
 import { inspectorLocation } from './object-inspector.js';
 import { latLngToWorld } from '../engine/geometry.js';
+import { formatDistance, resolveActiveDistanceUnit } from '../measurement/units.js';
 
 // Leaflet CRS.Simple scales world units, not geographic degrees.
 export function workbenchScale(zoom, metersPerUnit = 1, maxWidth = 120) {
@@ -38,7 +39,7 @@ function installMapReadout(api, shell, documentNode) {
   const update = () => {
     const metric = workbenchScale(map.getZoom(), api.mapPackage.metersPerUnit || 1, shell.clientWidth <= 760 ? 62 : 120);
     scale.style.width = metric.width + 'px';
-    scale.textContent = metric.meters + ' m';
+    scale.textContent = formatDistance(metric.meters, resolveActiveDistanceUnit(api), { style: 'short', showKm: false });
     percent.textContent = metric.percent + '%';
   };
   const updatePlace = () => {
@@ -52,9 +53,13 @@ function installMapReadout(api, shell, documentNode) {
   map.on('zoom resize', update);
   map.on('moveend', updatePlace);
   update();
-  const off = api.on('multiplayer:capabilities', updatePlace);
+  const off = [
+    api.on('multiplayer:capabilities', updatePlace),
+    api.on?.('measurement:unit-change', update),
+    api.on?.('state:patch', update),
+  ];
   return () => {
-    off();
+    off.forEach(dispose => dispose?.());
     map.off('zoom resize', update);
     map.off('moveend', updatePlace);
   };

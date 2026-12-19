@@ -44,6 +44,7 @@ import { isCurrentRuntimeOperationInput } from '../engine/state-access.js';
 import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
 import { registeredInfiniteHorrorRuleset } from '../ruleset/index.js';
 import { createDefaultSceneSettings } from './scene-defaults.js';
+import { validateActionDefinition } from '../actions/model.js';
 
 export {
   DOCUMENT_BATCH_LIMIT,
@@ -72,6 +73,11 @@ export const WORLD_OPERATION_CACHE_LIMIT = 512;
 
 const OPERATION_TYPES = new Set([
   'world.rename',
+  'world.settings.patch',
+  'world.action.upsert',
+  'world.action.remove',
+  'world.folder.upsert',
+  'world.folder.remove',
   'world.library.upsert',
   'world.library.delete',
   'journal.upsert',
@@ -84,6 +90,8 @@ const OPERATION_TYPES = new Set([
   'actor.publicProfile.update',
   'actor.delete',
   'actor.runtime.perform',
+  'actor.action.upsert',
+  'actor.action.remove',
   'actor.instances.detach',
   'token.create',
   'token.upsert',
@@ -130,6 +138,13 @@ const CHAT_TYPES = new Set(['chat.append', 'chat.clear']);
 const CHAT_STATE_HOOKS = ['prepareOperation', 'onOperationApplied', 'applyStatus',
   'validateTokenMovePath', 'describeVision', 'mapForScene', 'computeFogExploration'];
 const COPY_ON_WRITE_TYPES = new Set([
+  'world.settings.patch',
+  'world.action.upsert',
+  'world.action.remove',
+  'world.folder.upsert',
+  'world.folder.remove',
+  'actor.action.upsert',
+  'actor.action.remove',
   'token.move', 'token.reposition', 'token.movePath', 'scene.settings.patch',
   'scene.door.use', 'scene.featureState.patch', 'scene.activate',
   'scene.occlusionShape.upsert', 'scene.occlusionShape.delete', 'scene.occlusion.configure',
@@ -138,6 +153,13 @@ const COPY_ON_WRITE_TYPES = new Set([
 ]);
 const TOKEN_POSITION_TYPES = new Set(['token.move', 'token.reposition']);
 const GRANULAR_OPERATION_TYPES = new Set([
+  'world.settings.patch',
+  'world.action.upsert',
+  'world.action.remove',
+  'world.folder.upsert',
+  'world.folder.remove',
+  'actor.action.upsert',
+  'actor.action.remove',
   'token.move', 'token.reposition', 'token.movePath', 'scene.settings.patch', 'scene.door.use', 'scene.featureState.patch', 'scene.activate',
   'scene.occlusionShape.upsert', 'scene.occlusionShape.delete', 'scene.occlusion.configure',
   'scene.fog.explore', 'scene.fog.hide', 'scene.fog.reset',
@@ -657,6 +679,186 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return { action: type, worldId: String(world.id) };
   }
 
+  if (type === 'world.settings.patch') {
+    const patch = object(payload.patch, 'world.settings.patch.patch');
+    const allowed = new Set(['combatResolutionMode', 'distanceUnit']);
+    for (const key of Object.keys(patch)) {
+      if (!allowed.has(key)) fail(`Unsupported World setting: ${key}`, 'world_setting_forbidden');
+    }
+    const next = { ...(plainObject(world.settings) ? world.settings : {}) };
+    if (Object.hasOwn(patch, 'combatResolutionMode')) {
+      const mode = String(patch.combatResolutionMode || '').trim();
+      if (!['auto', 'gm-review'].includes(mode)) {
+        fail('combatResolutionMode must be auto or gm-review', 'world_setting_invalid');
+      }
+      next.combatResolutionMode = mode;
+    }
+    if (Object.hasOwn(patch, 'distanceUnit')) {
+      const unit = String(patch.distanceUnit || '').trim();
+      if (!['m', 'ft'].includes(unit)) {
+        fail('distanceUnit must be m or ft', 'world_setting_invalid');
+      }
+      next.distanceUnit = unit;
+    }
+    world.settings = next;
+    return { action: type, worldId: String(world.id), settings: clone(next) };
+  }
+
+  if (type === 'world.action.upsert') {
+    const validated = validateActionDefinition(payload.action);
+    if (!validated.valid) fail(validated.errors.join('; '), 'invalid_action');
+    const list = Array.isArray(world.actions) ? world.actions.map(item => clone(item)) : [];
+    const index = list.findIndex(item => String(item?.id) === validated.action.id);
+    if (index < 0) {
+      if (list.length >= 200) fail('World actions limit reached (200)', 'world_action_limit');
+      list.push(validated.action);
+    } else {
+      list[index] = validated.action;
+    }
+    world.actions = list;
+    return { action: type, actionId: validated.action.id, created: index < 0 };
+  }
+
+  if (type === 'world.action.remove') {
+    const actionId = identifier(payload.actionId, 'actionId');
+    const list = Array.isArray(world.actions) ? world.actions.map(item => clone(item)) : [];
+    const index = list.findIndex(item => String(item?.id) === actionId);
+    if (index < 0) return { action: type, actionId, removed: false };
+    list.splice(index, 1);
+    world.actions = list;
+    return { action: type, actionId, removed: true };
+  }
+
+  if (type === 'world.folder.upsert') {
+    const folder = object(payload.folder, 'world.folder.upsert.folder');
+    const folderId = identifier(folder.id, 'folder.id');
+    const name = String(folder.name || '').trim().slice(0, 60);
+    if (!name) fail('Folder name is required', 'invalid_folder');
+    const category = String(folder.category || '').trim();
+    if (!['pc', 'npc', 'monster', 'action', 'marker'].includes(category)) {
+      fail(`Invalid folder category: ${category}`, 'invalid_folder');
+    }
+    const list = Array.isArray(world.folders) ? world.folders.map(item => clone(item)) : [];
+    const entry = {
+      id: folderId,
+      name,
+      category,
+      ...(typeof folder.sort === 'number' && Number.isFinite(folder.sort) ? { sort: Math.trunc(folder.sort) } : {}),
+    };
+    const index = list.findIndex(item => String(item?.id) === folderId);
+    if (index < 0) {
+      if (list.length >= 200) fail('World folders limit reached (200)', 'world_folder_limit');
+      list.push(entry);
+    } else {
+      list[index] = entry;
+    }
+    world.folders = list;
+    return { action: type, folderId, created: index < 0 };
+  }
+
+  if (type === 'world.folder.remove') {
+    const folderId = identifier(payload.folderId, 'folderId');
+    const list = Array.isArray(world.folders) ? world.folders.map(item => clone(item)) : [];
+    const index = list.findIndex(item => String(item?.id) === folderId);
+    if (index >= 0) {
+      list.splice(index, 1);
+      world.folders = list;
+    }
+    // 清理引用该子文件夹的角色与共享技能归属，保留条目回到分类根目录
+    if (Array.isArray(world.actors)) {
+      world.actors = world.actors.map(actor => (
+        actor && String(actor.folder || '') === folderId
+          ? { ...actor, folder: null }
+          : actor
+      ));
+    }
+    if (Array.isArray(world.actions)) {
+      world.actions = world.actions.map(action => (
+        action && String(action.folder || '') === folderId
+          ? { ...action, folder: null }
+          : action
+      ));
+    }
+    return { action: type, folderId, removed: index >= 0 };
+  }
+
+  if (type === 'actor.action.upsert' || type === 'actor.action.remove') {
+    const tokenId = payload.tokenId == null || payload.tokenId === '' ? null : identifier(payload.tokenId, 'tokenId');
+    const scene = tokenId ? (payload.sceneId ? sceneById(world, payload.sceneId) : activeScene(world)) : null;
+    const tokenRecord = tokenId ? tokenById(scene, tokenId) : null;
+    const syntheticToken = tokenRecord?.token?.actorLink === false ? tokenRecord.token : null;
+    const actorId = payload.actorId == null || payload.actorId === ''
+      ? (tokenRecord ? String(tokenRecord.token.actorId) : '')
+      : identifier(payload.actorId, 'actorId');
+    if (!actorId) fail(`${type} requires actorId or tokenId`);
+
+    let targetContainer = null;
+    if (syntheticToken) {
+      const nextToken = clone(syntheticToken);
+      nextToken.actorDelta = plainObject(nextToken.actorDelta) ? nextToken.actorDelta : {};
+      nextToken.actorDelta.system = plainObject(nextToken.actorDelta.system) ? nextToken.actorDelta.system : {};
+      const list = Array.isArray(nextToken.actorDelta.system.actions) ? nextToken.actorDelta.system.actions.map(item => clone(item)) : [];
+      targetContainer = {
+        list,
+        commit(updatedList) {
+          nextToken.actorDelta.system.actions = updatedList;
+          const sceneIndex = world.scenes.findIndex(item => String(item?.id) === String(scene.id));
+          world.scenes = world.scenes.slice();
+          world.scenes[sceneIndex] = { ...scene, tokens: scene.tokens.slice() };
+          world.scenes[sceneIndex].tokens[tokenRecord.index] = nextToken;
+          if (String(scene.id) === String(world.activeSceneId) && state.preferences?.entitySystem?.tokens) {
+            const entityTokens = state.preferences.entitySystem.tokens.slice();
+            const eIdx = entityTokens.findIndex(item => String(item?.id) === String(nextToken.id));
+            if (eIdx >= 0) entityTokens[eIdx] = clone(nextToken);
+            state.preferences.entitySystem = { ...state.preferences.entitySystem, tokens: entityTokens };
+          }
+        },
+      };
+    } else {
+      const actorIndex = (world.actors || []).findIndex(item => String(item?.id) === actorId);
+      if (actorIndex < 0) fail(`Actor does not exist: ${actorId}`, 'actor_not_found');
+      const nextActor = clone(world.actors[actorIndex]);
+      nextActor.system = plainObject(nextActor.system) ? nextActor.system : {};
+      const list = Array.isArray(nextActor.system.actions) ? nextActor.system.actions.map(item => clone(item)) : [];
+      targetContainer = {
+        list,
+        commit(updatedList) {
+          nextActor.system.actions = updatedList;
+          nextActor.updatedAt = String(context.now || new Date().toISOString());
+          world.actors = world.actors.slice();
+          world.actors[actorIndex] = nextActor;
+          if (state.preferences?.entitySystem?.actors) {
+            const entityActors = state.preferences.entitySystem.actors.slice();
+            const eIdx = entityActors.findIndex(item => String(item?.id) === actorId);
+            if (eIdx >= 0) entityActors[eIdx] = clone(nextActor);
+            state.preferences.entitySystem = { ...state.preferences.entitySystem, actors: entityActors };
+          }
+        },
+      };
+    }
+
+    if (type === 'actor.action.upsert') {
+      const validated = validateActionDefinition(payload.action);
+      if (!validated.valid) fail(validated.errors.join('; '), 'invalid_action');
+      const idx = targetContainer.list.findIndex(item => String(item?.id) === validated.action.id);
+      if (idx < 0) {
+        if (targetContainer.list.length >= 128) fail('Actor actions limit reached (128)', 'actor_action_limit');
+        targetContainer.list.push(validated.action);
+      } else {
+        targetContainer.list[idx] = validated.action;
+      }
+      targetContainer.commit(targetContainer.list);
+      return { action: type, actorId, tokenId: syntheticToken ? tokenId : null, actionId: validated.action.id, created: idx < 0 };
+    }
+
+    const actionId = identifier(payload.actionId, 'actionId');
+    const idx = targetContainer.list.findIndex(item => String(item?.id) === actionId);
+    if (idx < 0) return { action: type, actorId, tokenId: syntheticToken ? tokenId : null, actionId, removed: false };
+    targetContainer.list.splice(idx, 1);
+    targetContainer.commit(targetContainer.list);
+    return { action: type, actorId, tokenId: syntheticToken ? tokenId : null, actionId, removed: true };
+  }
+
   if (type === 'world.library.upsert' || type === 'world.library.delete') {
     if (payload.worldId != null && payload.worldId !== world.id) fail('Library World target mismatch', 'document_target_mismatch');
     const id = identifier(payload.entry?.id ?? payload.entryId, 'entryId');
@@ -747,7 +949,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const record = actorById(world, actorId);
     const changes = object(payload.changes, 'actor.metadata.update.changes');
     const fields = Object.keys(changes);
-    if (!fields.length || fields.some(key => !['name', 'type', 'partyId'].includes(key))) fail('Actor metadata fields are not allowed', 'actor_metadata_field_forbidden');
+    if (!fields.length || fields.some(key => !['name', 'type', 'partyId', 'folder'].includes(key))) fail('Actor metadata fields are not allowed', 'actor_metadata_field_forbidden');
     const expected = object(payload.expected, 'actor.metadata.update.expected');
     if (Object.keys(expected).some(key => !fields.includes(key)) || fields.some(key => !Object.hasOwn(expected, key))) fail('Each metadata field requires its previous value', 'field_precondition_required');
     for (const key of fields) {
@@ -758,6 +960,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     next.name = String(next.name || '').trim().slice(0, 80) || '未命名角色';
     if (Object.hasOwn(changes, 'type') && !['pc', 'npc', 'monster', 'summon', 'other'].includes(next.type)) fail('Unknown Actor classification');
     if (Object.hasOwn(changes, 'partyId')) next.partyId = String(next.partyId || '').trim().slice(0, 80) || null;
+    if (Object.hasOwn(changes, 'folder')) next.folder = String(changes.folder || '').trim().slice(0, 160) || null;
     if (actorUsesIndependentInstances(next) && allActorTokens(world, actorId).some(({ token }) => token.actorLink !== false)) fail('Independent templates require instance conversion', 'instance_detach_required');
     next.updatedAt = String(context.now || new Date().toISOString());
     world.actors[record.index] = next;
@@ -1157,7 +1360,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const patch = object(payload.patch, 'scene.settings.patch.patch');
     const allowed = new Set([
       'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn',
-      'defaultDoorInteractionRangeMeters',
+      'defaultDoorInteractionRangeMeters', 'distanceUnit',
     ]);
     for (const key of Object.keys(patch)) {
       if (!allowed.has(key)) fail(`Unsupported Scene setting: ${key}`, 'scene_setting_forbidden');
@@ -1173,6 +1376,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
       const range = finite(patch.defaultDoorInteractionRangeMeters, 'defaultDoorInteractionRangeMeters');
       if (range < 0) fail('defaultDoorInteractionRangeMeters must be non-negative', 'scene_setting_invalid');
       next.defaultDoorInteractionRangeMeters = range;
+    }
+    if (Object.hasOwn(patch, 'distanceUnit')) {
+      const unit = String(patch.distanceUnit || '').trim();
+      if (!['m', 'ft'].includes(unit)) fail('distanceUnit must be m or ft', 'scene_setting_invalid');
+      next.distanceUnit = unit;
     }
     scene.settings = next;
     return { action: type, sceneId: String(scene.id), settings: clone(next) };

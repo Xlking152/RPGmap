@@ -103,3 +103,51 @@ test('panel shows authoritative light data, escapes names and preserves compact 
   assert.match(css, /grid-template-columns:36px minmax\(0,1fr\) 30px/);
   assert.match(css, /@media\(max-width:760px\)/);
 });
+
+test('PF1e vision panel renders PF1e senses editor without infinite-horror terms and updates actor senses', async () => {
+  const { pf1eRuleset } = await import('../src/rulesets/pf1e/index.js');
+  const actor = pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-dwarf-cleric-3', { id: 'dwarf-1' });
+  const scene = {
+    id: 's-pf', name: '地下城', settings: { lighting: 'dark' },
+    tokens: [{ id: 't-dwarf', actorId: 'dwarf-1', name: '矮人牧师', placement: 'map', x: 5, y: 5 }],
+    fog: { exploredByParty: {} },
+  };
+  const world = { activeSceneId: 's-pf', actors: [actor], scenes: [scene] };
+  const calls = [];
+  const api = {
+    ruleset: pf1eRuleset,
+    mapPackage: { lights: [] },
+    multiplayer: { getConnectionState: () => ({ connected: false, session: { role: 'gm' } }), canControlToken: () => true },
+    world: { get: () => world, performOperations: async (operations, options) => calls.push({ operations, options }) },
+    tokens: { update: async () => {} },
+    vision: {
+      getSource: () => 't-dwarf',
+      getVisibleRegion: () => ({ visionModel: 'pf1e', preciseRangeMeters: 18, vagueRangeMeters: 18, elevationMeters: 0 }),
+      setSource: async () => {},
+      resetExplored: async () => {},
+      hideExplored: async () => {},
+    },
+  };
+  registerRuntimeStateReader(api, () => ({ preferences: { worldV2: world } }));
+  const state = readVisionPanelState(api);
+  assert.equal(state.visionModel, 'pf1e');
+  assert.equal(state.pf1eVision.effectiveVisionFeet, 60);
+  const html = renderVisionPanel(state);
+  assert.match(html, /data-pf1e-senses-form/);
+  assert.match(html, /data-pf1e-sense="normalVisionFeet"/);
+  assert.match(html, /data-pf1e-sense="darkvisionFeet"/);
+  assert.match(html, /data-pf1e-sense="blindsenseFeet"/);
+  assert.match(html, /data-pf1e-sense="blindsightFeet"/);
+  assert.match(html, /data-pf1e-sense="tremorsenseFeet"/);
+  assert.match(html, /data-pf1e-sense="lowLightVision"/);
+  assert.match(html, /明亮/);
+  assert.match(html, /60<small>ft<\/small>/);
+  assert.doesNotMatch(html, /精确|模糊/);
+
+  const actions = createVisionPanelActions(api);
+  await actions.setPf1eSense('t-dwarf', 'blindsightFeet', 30);
+  await actions.setPf1eSense('t-dwarf', 'lowLightVision', true);
+  assert.equal(calls[0].operations[0].type, 'actor.runtime.perform');
+  assert.deepEqual(calls[0].operations[0].payload.operation, { type: 'senses.set', field: 'blindsightFeet', value: 30 });
+  assert.deepEqual(calls[1].operations[0].payload.operation, { type: 'senses.set', field: 'lowLightVision', value: true });
+});

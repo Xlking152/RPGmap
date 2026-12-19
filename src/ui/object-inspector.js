@@ -1,4 +1,5 @@
 import { describeHealth } from '../health/model.js';
+import { convertMetersForDisplay, formatDistance, resolveActiveDistanceUnit } from '../measurement/units.js';
 
 const MOVEMENT_LABELS = Object.freeze({ walk: '步行', swim: '游泳', waterWalk: '水上行走', fly: '飞行' });
 
@@ -32,11 +33,17 @@ export function describeObjectInspector(api, token, actor) {
   const source = token.id && api.vision?.getSource?.() === token.id ? api.vision.getVisibleRegion?.() : null;
   const precise = Number(source?.preciseRangeMeters ?? source?.rangeMeters);
   const vague = Number(source?.vagueRangeMeters ?? source?.rangeMeters);
+  const unit = resolveActiveDistanceUnit(api);
+  const compactNum = meters => {
+    const val = convertMetersForDisplay(meters, unit);
+    const rounded = Math.round(val * 10) / 10;
+    return Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1);
+  };
   const vision = token.vision?.enabled === false ? '未启用'
     : !source ? '未选为来源'
       : Number.isFinite(precise) && Number.isFinite(vague) && vague !== precise
-        ? `${precise} / ${vague} m`
-        : Number.isFinite(precise) ? `${precise} m` : '未配置';
+        ? `${compactNum(precise)} / ${compactNum(vague)} ${unit}`
+        : Number.isFinite(precise) ? formatDistance(precise, unit, { showKm: false }) : '未配置';
   const mode = api.movement?.getPreferredMode?.(token.id) || token.movement?.mode || 'walk';
   return {
     restricted: false,
@@ -51,7 +58,7 @@ export function describeObjectInspector(api, token, actor) {
     } : null,
     properties: [
       ['移动', MOVEMENT_LABELS[mode] || '未配置'],
-      ['高度', `${Number(token.elevationMeters) || 0} m`],
+      ['高度', formatDistance(Math.max(0, Number(token.elevationMeters) || 0), unit, { showKm: false })],
       ['视野', vision],
       ['队伍', partyLabel(actor)],
     ],

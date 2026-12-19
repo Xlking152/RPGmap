@@ -1,4 +1,5 @@
-import { createElement, X, Copy, Archive, Download, Upload, Star, Trash2, Pencil, Save } from 'lucide';
+import { createElement, X, Copy, Archive, Download, Upload, Star, Trash2, Pencil, Save, Plus } from 'lucide';
+import { contentImageAttributes } from '../content/references.js';
 
 export function createLibraryView(api, { gm }) {
   const doc = api.map.getContainer().ownerDocument;
@@ -6,7 +7,7 @@ export function createLibraryView(api, { gm }) {
   dialog.dataset.libraryDialog = 'true';
   dialog.style.cssText = 'width:760px;max-width:calc(100vw - 24px);max-height:85vh;box-sizing:border-box;padding:16px;border:1px solid #aab8b6;border-radius:6px;color:#253b39;background:#fff';
   dialog.innerHTML = `<header style="display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:2;background:#fff;padding-bottom:8px"><h2 style="font-size:18px;margin:0;min-width:0">模板与图片资料库</h2><span data-close style="flex-shrink:0"></span></header>
-    <div role="tablist" style="display:flex;gap:4px;margin:12px 0"><button type="button" role="tab" data-tab="actors">模板</button><button type="button" role="tab" data-tab="library">资料库</button><button type="button" role="tab" data-tab="assets">图片</button></div>
+    <div role="tablist" style="display:flex;gap:4px;margin:12px 0"><button type="button" role="tab" data-tab="actors">模板</button><button type="button" role="tab" data-tab="library">资料库</button><button type="button" role="tab" data-tab="presets">内置预设</button><button type="button" role="tab" data-tab="assets">图片</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" data-search aria-label="搜索名称或标签" placeholder="名称或标签" style="flex:1;min-width:120px;width:120px"><select data-type aria-label="类型"><option value="">全部类型</option><option value="pc">PC</option><option value="monster">怪物</option><option value="npc">NPC</option><option value="summon">召唤物</option><option value="other">其他</option></select><select data-sort aria-label="排序"><option value="name">名称</option><option value="type">类型</option><option value="favorite">收藏优先</option></select></div>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" data-archived> 显示归档</label><label><input type="checkbox" data-favorites> 仅收藏</label><span data-upload></span><span data-package-control></span></div>
     <p role="status" data-status style="overflow-wrap:anywhere;margin:8px 0;min-height:20px"></p>
@@ -34,6 +35,7 @@ export function createLibraryView(api, { gm }) {
     content_in_use: '仍有 World、正文或备份引用，不能删除。', document_field_conflict: '服务器记录已变化，输入已保留。',
     library_gm_only: '只有 GM 可以管理资料库。', template_ruleset_incompatible: '模板与当前 World 的规则包版本不一致。',
     library_world_changed: 'World 已切换，请重新选择模板。', archive_content_hash_mismatch: '模板包内容校验失败，未导入。',
+    ruleset_presets_unsupported: '当前规则包未提供内置角色/怪物预设。',
   };
   const run = async action => {
     if (pending) return;
@@ -107,16 +109,22 @@ export function createLibraryView(api, { gm }) {
         row.append(name, button(Star, '收藏', () => toggleFavorite(records.find(value => value.id === row.dataset.libraryId)))) ;
         nodes.set(record.id, row);
       }
-      const name = tab === 'assets' ? `${record.type} · ${record.width} × ${record.height} · ${Math.ceil(record.size / 1024)} KiB` : record.name;
+      const name = tab === 'assets' ? `${record.type} · ${record.width} × ${record.height} · ${Math.ceil(record.size / 1024)} KiB`
+        : tab === 'presets' ? `${record.name}（${record.type === 'pc' ? 'PC · 链接角色' : '怪物 · 非链接模板'}）`
+          : record.name;
       if (row.firstChild.textContent !== name) row.firstChild.textContent = name;
-      row.firstChild.title = name;
+      row.firstChild.title = tab === 'presets' && record.summary ? `${name} · ${record.summary}` : name;
       row.lastChild.setAttribute('aria-pressed', String(isFavorite(record)));
       row.lastChild.style.color = isFavorite(record) ? '#996411' : '#314e48';
       if (row !== cursor) list.insertBefore(row, cursor);
       cursor = row.nextSibling;
     }
     for (const [id, row] of nodes) if (!retained.has(id)) { row.remove(); nodes.delete(id); }
-    if (!values.length) { const empty = doc.createElement('p'); empty.textContent = '暂无记录'; empty.dataset.empty = ''; list.append(empty); }
+    if (!values.length) {
+      const empty = doc.createElement('p');
+      empty.textContent = tab === 'presets' ? '当前规则包暂无匹配的内置预设' : '暂无记录';
+      empty.dataset.empty = ''; list.append(empty);
+    }
     list.querySelectorAll('[data-empty]').forEach((node, index, all) => { if (values.length || index < all.length - 1) node.remove(); });
   }
 
@@ -124,7 +132,9 @@ export function createLibraryView(api, { gm }) {
     if (!gm()) { close(); return; }
     const currentTab = tab;
     const values = tab === 'assets' ? (await api.content.list()).filter(record => (record.kind || 'asset') === 'asset')
-      : tab === 'library' ? api.library.list() : actorWorld().actors;
+      : tab === 'library' ? api.library.list()
+        : tab === 'presets' ? api.library.listPresets()
+          : actorWorld().actors;
     if (tab !== currentTab || !dialog.open) return;
     records = values; render();
   }
@@ -136,6 +146,31 @@ export function createLibraryView(api, { gm }) {
     const heading = doc.createElement('h3'); heading.style.cssText = 'font-size:15px;margin:0 0 8px;overflow-wrap:anywhere'; heading.textContent = record.name || record.id;
     const commands = doc.createElement('div'); commands.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
     detail.append(heading, commands);
+    if (tab === 'presets') {
+      if (record.img) {
+        const img = doc.createElement('img'); img.alt = ''; img.style.cssText = 'width:56px;height:56px;border-radius:50%;display:block;margin-bottom:8px';
+        const attrs = contentImageAttributes(record.img, value => value);
+        if (attrs.startsWith('src="')) img.src = record.img;
+        detail.insertBefore(img, heading);
+      }
+      const modeText = record.actorLinkDefault === false || record.type !== 'pc'
+        ? '非链接怪物模板（放置到地图后实例独立，可批量部署）'
+        : '链接角色（PC，放置到地图后共享角色数据）';
+      const meta = doc.createElement('p');
+      meta.style.cssText = 'margin:4px 0 8px;color:#4f6460;font-size:13px';
+      meta.textContent = `${record.summary || ''}${record.summary ? ' · ' : ''}${modeText}`;
+      detail.append(meta);
+      const importBtn = button(Plus, '一键导入创建', () => run(async () => {
+        const actorId = await api.library.importPreset(record.id);
+        message(`已导入「${record.name}」`);
+        api.setStatus?.(`已从内置预设导入「${record.name}」`);
+        if (record.type === 'pc') { close(); api.entities?.openActor?.(actorId); }
+      }));
+      importBtn.append('一键导入');
+      importBtn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;width:auto;flex:0 0 auto;border:1px solid #087e85;border-radius:4px;background:#087e85;color:#fff;font-weight:600';
+      commands.append(importBtn);
+      return;
+    }
     if (tab === 'assets') {
       const img = doc.createElement('img'); img.alt = ''; img.style.cssText = 'display:block;width:100%;height:120px;object-fit:contain;margin:10px 0'; detail.append(img);
       const refs = doc.createElement('p'); refs.style.overflowWrap = 'anywhere'; detail.append(refs);
@@ -226,7 +261,12 @@ export function createLibraryView(api, { gm }) {
     scheduled = true; doc.defaultView.requestAnimationFrame(() => { scheduled = false; refresh().catch(error => message(error.message)); });
   });
   return {
-    open() { if (!gm()) return; if (!dialog.open) dialog.showModal(); dialog.querySelector(`[data-tab="${tab}"]`).click(); },
+    open(initialTab = null) {
+      if (!gm()) return;
+      if (initialTab && ['actors', 'library', 'presets', 'assets'].includes(initialTab)) tab = initialTab;
+      if (!dialog.open) dialog.showModal();
+      dialog.querySelector(`[data-tab="${tab}"]`).click();
+    },
     close,
     destroy() { unsubscribe?.(); clearDetail(); dialog.remove(); },
   };

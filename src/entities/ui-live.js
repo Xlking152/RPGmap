@@ -36,6 +36,21 @@ import {
   renderStatusStrip,
   resolveStatusUiSnapshot,
 } from '../status/ui.js';
+import { resolveActiveDistanceUnit } from '../measurement/units.js';
+import { installActionUiStyles, renderActorActionsTab } from '../actions/ui/sheet-panel.js';
+import { openActionEditorModal } from '../actions/ui/editor-modal.js';
+import { openActionPresetModal } from '../actions/ui/preset-modal.js';
+import { duplicateActionWithNewId, serializeActionsJson } from '../actions/ui/io.js';
+import {
+  buildCampaignDirectoryModel,
+  buildCompendiumModel,
+  installDirectoryStyles,
+  normalizeWorldFolders,
+  renderDirectoryPanelHtml,
+} from '../ui/campaign-directory.js';
+import { createActorTokenAtPoint } from '../token/placement.js';
+import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
+import { normalizeActorDocument } from '../actor/index.js';
 
 function id(value) {
   return String(value ?? '').trim();
@@ -58,6 +73,8 @@ export function createEntityUiTool(options = {}) {
       const shell = mapElement.closest('.app-shell') || documentNode;
       installEntityStyles(documentNode);
       installStatusUiStyles(documentNode);
+      installActionUiStyles(documentNode);
+      installDirectoryStyles(documentNode);
 
       const store = new EntityStore(api, { canonicalTokenReads: true });
       const migration = store.load({
@@ -92,10 +109,21 @@ export function createEntityUiTool(options = {}) {
       const sheetInstances = new Map();
       const fieldDrafts = new Map();
       const pendingSheetRenders = new Map();
+      const actionFilters = new Map();
       let sheetRenderFrame = null;
       let panelRenderFrame = null;
       let actorSearch = '';
       let actorScope = 'all';
+      let directoryTab = 'world';
+      const foldStorageKey = `rpgmap.ui.directory-folds.v1.${worldStorageId(api)}`;
+      const foldedDirectoryKeys = new Set();
+      try {
+        const saved = JSON.parse(windowNode?.localStorage?.getItem?.(foldStorageKey) || '[]');
+        if (Array.isArray(saved)) saved.forEach(item => { if (typeof item === 'string') foldedDirectoryKeys.add(item); });
+      } catch { /* ignore storage errors */ }
+      function persistDirectoryFolds() {
+        try { windowNode?.localStorage?.setItem?.(foldStorageKey, JSON.stringify([...foldedDirectoryKeys])); } catch { /* ignore */ }
+      }
       const actorCardCache = new Map();
       const rulesetCapabilities = actorUiCapabilities(api.ruleset);
 
@@ -453,93 +481,219 @@ export function createEntityUiTool(options = {}) {
         });
       }
 
+      function renderActorDirectoryCard(actor, subfolders = [], counts = new Map(), canManageStructure = false) {
+        const count = counts.get(String(actor.id)) || 0;
+        const canEditActor = capabilities().canEditActor?.(actor.id);
+        const canPlaceActor = capabilities().canPlaceActor?.(actor.id);
+        const isPc = String(actor.type || 'pc') === 'pc';
+        const folderSig = subfolders.map(item => `${item.id}:${item.name}`).join(',');
+        const accessKey = `${canManageStructure}:${canEditActor}:${canPlaceActor}:${actor.folder || ''}:${folderSig}`;
+        const cached = actorCardCache.get(actor.id);
+        if (cached?.actor === actor && cached.count === count && cached.accessKey === accessKey) return cached.html;
+        const presentation = describeActor(actor, { ruleset: api.ruleset }) || {};
+        const sheetCapabilities = actorUiCapabilities(api.ruleset, describeActorSheet(actor));
+        const statusSnapshot = actor.audienceRestricted
+          ? { actorStatuses: [], derivedStatuses: [] }
+          : resolveStatusUiSnapshot(api, { actorId: actor.id });
+        const statuses = [...statusSnapshot.actorStatuses, ...statusSnapshot.derivedStatuses];
+        const subtitle = actor.audienceRestricted
+          ? '公开摘要'
+          : (presentation.variantLabel || (isPc ? '默认形态' : '独立模板'));
+        const folderOptions = canManageStructure && subfolders.length
+          ? `<label class="directory-folder-select">分组<select data-actor-folder data-actor-id="${escapeEntityHtml(actor.id)}" aria-label="${escapeEntityHtml(actor.name)} 所属分组"><option value="">根目录</option>${subfolders.map(sf => `<option value="${escapeEntityHtml(sf.id)}"${String(actor.folder || '') === sf.id ? ' selected' : ''}>${escapeEntityHtml(sf.name)}</option>`).join('')}</select></label>`
+          : '';
+        const cardHtml = `<article class="entity-card directory-entry-row" data-actor-id="${escapeEntityHtml(actor.id)}" data-actor-type="${escapeEntityHtml(actor.type || 'pc')}" data-placement="${count ? 'placed' : 'unplaced'}" draggable="${canPlaceActor ? 'true' : 'false'}">
+          <div class="entity-card-top">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-card-copy">
+            <strong>${escapeEntityHtml(actor.name)}</strong>
+            <small>${escapeEntityHtml(subtitle)} · ${count ? '本场 ' + count + ' 个棋子' : '尚未放置'}</small>
+          </div></div>
+          ${statuses.length ? `<div class="entity-card-status">${renderStatusStrip(statuses, { limit: 4 })}</div>` : ''}
+          <div class="entity-card-actions">
+            ${canPlaceActor ? `<button type="button" class="small-button primary" data-entity-action="place" data-id="${escapeEntityHtml(actor.id)}">放上地图</button>` : ''}
+            <button type="button" class="small-button" data-entity-action="open" data-id="${escapeEntityHtml(actor.id)}">${actor.audienceRestricted ? '公开摘要' : '角色卡'}</button>
+            ${count && !actor.audienceRestricted ? `<button type="button" class="small-button" data-entity-action="scene-tokens" data-id="${escapeEntityHtml(actor.id)}">本场 · ${count}</button>` : ''}
+            ${!canEditActor ? '<small>只读</small>' : ''}
+          </div>
+          ${canPlaceActor || canManageStructure ? `<details class="entity-card-more"><summary>更多操作</summary><div class="entity-card-actions">${canPlaceActor && isPc ? '<label><input type="checkbox" data-entity-share checked> 共享角色数据</label>' : canPlaceActor ? '<small>独立实例</small>' : ''}${folderOptions}${canManageStructure && sheetCapabilities.hasVariants && sheetCapabilities.canImportXlsx ? `<button type="button" class="small-button" data-entity-action="add-form" data-id="${escapeEntityHtml(actor.id)}">导入新形态</button>` : ''}${canManageStructure ? `<button type="button" class="small-button danger" data-entity-action="delete" data-id="${escapeEntityHtml(actor.id)}">${isPc ? '删除角色' : '删除模板'}</button>` : ''}</div></details>` : ''}
+        </article>`;
+        actorCardCache.set(actor.id, { actor, count, accessKey, html: cardHtml });
+        return cardHtml;
+      }
+
+      function currentSelectedActorContext() {
+        const tokenId = selectedTokenId || api.selection?.getPrimaryTokenId?.() || null;
+        if (!tokenId) return null;
+        const token = api.tokens?.get?.(tokenId);
+        if (!token) return null;
+        const canControl = !api.multiplayer?.getStatus?.()?.connected || api.multiplayer?.canControlToken?.(token.id) === true;
+        if (!canControl) return null;
+        return {
+          token,
+          actorId: String(token.actorId || ''),
+          synthetic: token.actorLink === false,
+          sceneId: activeSceneId(api),
+        };
+      }
+
       function renderPanelNow() {
         if (!panel) return;
         renderingPanel = true;
-        const actors = entityState().actors.filter(actor => String(actor.type || 'pc') === 'pc');
+        const world = api.world?.get?.() || api.getState?.()?.preferences?.worldV2 || {};
+        const actors = Array.isArray(entityState().actors) ? entityState().actors : [];
         const counts = new Map();
         for (const token of canonicalTokens()) counts.set(String(token.actorId), (counts.get(String(token.actorId)) || 0) + 1);
         const actorIds = new Set(actors.map(actor => actor.id));
         for (const key of actorCardCache.keys()) if (!actorIds.has(key)) actorCardCache.delete(key);
         const canManageStructure = capabilities().canManageStructure;
         const legacyMarkerCount = Array.isArray(api.getState().markers) ? api.getState().markers.length : 0;
-        const html = `
-          <div class="entity-panel" data-entity-panel>
-            <div class="entity-directory-heading"><h2>角色库</h2><select aria-label="角色范围" data-entity-scope><option value="all">全部角色</option><option value="placed"${actorScope === 'placed' ? ' selected' : ''}>本场已放置</option><option value="unplaced"${actorScope === 'unplaced' ? ' selected' : ''}>尚未放置</option></select><span data-entity-count aria-live="polite">${actors.length} 位角色</span></div>
-            <div class="entity-panel-head">
-              ${canManageStructure && rulesetCapabilities.canImportXlsx ? '<button type="button" class="small-button primary" data-entity-action="import">导入角色卡</button>' : ''}${canManageStructure ? '<button type="button" class="small-button" data-entity-action="new">新建角色</button>' : ''}
-              <button type="button" class="small-button" data-entity-action="markers">角色模板</button>
-              ${canManageStructure && legacyMarkerCount ? `<button type="button" class="small-button" data-entity-action="migrate-markers">迁移 ${legacyMarkerCount} 个旧标记</button>` : ''}
-            </div>
-            <label class="entity-directory-search">${renderUiIcon('search')}<span class="entity-visually-hidden">搜索角色</span><input type="search" data-entity-search placeholder="搜索名称或形态" value="${escapeEntityHtml(actorSearch)}" autocomplete="off"></label>
-            ${legacyMarkerCount ? `<div class="entity-help">检测到 ${legacyMarkerCount} 个旧标记，等待 GM 确认迁移。</div>` : ''}
-            <div data-entity-list>${actors.length ? actors.map(actor => {
-              const count = counts.get(String(actor.id)) || 0;
-              const canEditActor = capabilities().canEditActor?.(actor.id);
-              const canPlaceActor = capabilities().canPlaceActor?.(actor.id);
-              const accessKey = `${canManageStructure}:${canEditActor}:${canPlaceActor}`;
-              const cached = actorCardCache.get(actor.id);
-              if (cached?.actor === actor && cached.count === count && cached.accessKey === accessKey) return cached.html;
-              const presentation = describeActor(actor, { ruleset: api.ruleset }) || {};
-              const sheetCapabilities = actorUiCapabilities(api.ruleset, describeActorSheet(actor));
-              const statusSnapshot = actor.audienceRestricted
-                ? { actorStatuses: [], derivedStatuses: [] }
-                : resolveStatusUiSnapshot(api, { actorId: actor.id });
-              const statuses = [...statusSnapshot.actorStatuses, ...statusSnapshot.derivedStatuses];
-              const html = `<article class="entity-card" data-actor-id="${escapeEntityHtml(actor.id)}" data-placement="${count ? 'placed' : 'unplaced'}">
-                <div class="entity-card-top">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-card-copy">
-                  <strong>${escapeEntityHtml(actor.name)}</strong>
-                  <small>${actor.audienceRestricted ? '公开摘要' : escapeEntityHtml(presentation.variantLabel || '默认形态')} · ${count ? '本场 ' + count + ' 个棋子' : '尚未放置'}</small>
-                </div></div>
-                ${statuses.length ? `<div class="entity-card-status">${renderStatusStrip(statuses, { limit: 4 })}</div>` : ''}
-                <div class="entity-card-actions">
-                  <button type="button" class="small-button primary" data-entity-action="open" data-id="${escapeEntityHtml(actor.id)}">${actor.audienceRestricted ? '公开摘要' : '角色卡'}</button>
-                  ${count && !actor.audienceRestricted ? `<button type="button" class="small-button" data-entity-action="scene-tokens" data-id="${escapeEntityHtml(actor.id)}">本场棋子 · ${count}</button>` : ''}
-                  ${canPlaceActor ? `<button type="button" class="small-button" data-entity-action="place" data-id="${escapeEntityHtml(actor.id)}">放置到地图</button>` : ''}
-                  ${!canEditActor ? '<small>只读</small>' : ''}
-                </div>
-                ${canPlaceActor || canManageStructure ? `<details class="entity-card-more"><summary>更多操作</summary><div class="entity-card-actions">${canPlaceActor ? '<label><input type="checkbox" data-entity-share checked> 共享角色数据</label>' : ''}${canManageStructure && sheetCapabilities.hasVariants && sheetCapabilities.canImportXlsx ? `<button type="button" class="small-button" data-entity-action="add-form" data-id="${escapeEntityHtml(actor.id)}">导入新形态</button>` : ''}${canManageStructure ? `<button type="button" class="small-button danger" data-entity-action="delete" data-id="${escapeEntityHtml(actor.id)}">删除角色</button>` : ''}</div></details>` : ''}
-              </article>`;
-              actorCardCache.set(actor.id, { actor, count, accessKey, html });
-              return html;
-            }).join('') : '<div class="entity-empty">还没有角色</div>'}</div>
-            <div class="entity-empty" data-entity-search-empty hidden>没有匹配的角色</div>
-          </div>`;
+        const worldActions = Array.isArray(world.actions) ? world.actions : [];
+        const activeScene = (world.scenes || []).find(item => String(item.id) === String(world.activeSceneId)) || null;
+        const sceneMarkers = Array.isArray(activeScene?.markers) ? activeScene.markers : (api.markers?.list?.() || []);
+        const actorPresets = Array.isArray(api.ruleset?.actor?.templates?.presets) ? api.ruleset.actor.templates.presets : [];
+        const actionPresets = Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [];
+        const worldModel = buildCampaignDirectoryModel({
+          actors,
+          worldActions,
+          markers: sceneMarkers,
+          folders: world.folders,
+          tokenCounts: counts,
+          query: actorSearch,
+          placementFilter: actorScope,
+        });
+        const compendiumModel = buildCompendiumModel({
+          actorPresets,
+          actionPresets,
+          query: actorSearch,
+        });
+        const hasSelectedToken = Boolean(currentSelectedActorContext());
+        const unit = resolveActiveDistanceUnit(api);
+        const html = renderDirectoryPanelHtml({
+          activeTab: directoryTab,
+          search: actorSearch,
+          placementFilter: actorScope,
+          canManageStructure,
+          canImportXlsx: rulesetCapabilities.canImportXlsx,
+          hasPresets: actorPresets.length > 0,
+          legacyMarkerCount,
+          worldModel,
+          compendiumModel,
+          renderActorCard: (actor, subfolders) => renderActorDirectoryCard(actor, subfolders, counts, canManageStructure),
+          foldedKeys: foldedDirectoryKeys,
+          unit,
+          hasSelectedToken,
+        });
         const template = documentNode.createElement('template');
         template.innerHTML = html.trim();
         const existing = panel.querySelector(':scope > [data-entity-panel]');
         if (existing) reconcileSheetNode(existing, template.content.firstElementChild);
         else panel.replaceChildren(template.content.firstElementChild);
-        filterActorCards();
         queueMicrotask(() => { renderingPanel = false; });
-      }
-
-      function filterActorCards() {
-        const query = actorSearch.trim().toLocaleLowerCase();
-        let visibleCount = 0;
-        for (const card of panel.querySelectorAll('[data-entity-list] > [data-actor-id]')) {
-          const text = card.querySelector('.entity-card-copy')?.textContent || '';
-          card.hidden = (actorScope !== 'all' && card.dataset.placement !== actorScope) || !matchesEntitySearch(text, query);
-          if (!card.hidden) visibleCount++;
-        }
-        const empty = panel.querySelector('[data-entity-search-empty]');
-        if (empty) empty.hidden = (!query && actorScope === 'all') || visibleCount > 0;
-        const count = panel.querySelector('[data-entity-count]');
-        if (count) count.textContent = `${visibleCount} 位角色`;
       }
 
       function handleDirectorySearch(event) {
         if (!event.target.matches?.('[data-entity-search]')) return;
         actorSearch = event.target.value;
-        filterActorCards();
+        renderPanelNow();
       }
       panel.addEventListener('input', handleDirectorySearch);
-      function handleDirectoryScope(event) {
-        if (!event.target.matches?.('[data-entity-scope]')) return;
-        actorScope = event.target.value;
-        filterActorCards();
+      async function handleDirectoryChange(event) {
+        if (event.target.matches?.('[data-entity-scope]')) {
+          actorScope = event.target.value;
+          renderPanelNow();
+          return;
+        }
+        if (event.target.matches?.('[data-actor-folder]')) {
+          if (!requireStructure('只有 GM 可以移动角色分组')) { renderPanelNow(); return; }
+          const actorId = event.target.dataset.actorId;
+          const actor = store.actor(actorId);
+          if (!actor) return;
+          const nextFolder = event.target.value || null;
+          const expectedFolder = actor.folder || null;
+          try {
+            await api.world.performOperations([{
+              type: 'actor.metadata.update',
+              payload: {
+                actorId: actor.id,
+                changes: { folder: nextFolder },
+                expected: { folder: expectedFolder },
+              },
+            }], { source: 'directory:actor.folder' });
+            store.load({ migrateLegacy: false, dropMarkers: false });
+            setStatus(`已移动「${actor.name}」到${nextFolder ? '子文件夹' : '分类根目录'}`);
+          } catch (error) {
+            setStatus(`移动分组失败：${error?.message || error}`);
+          } finally {
+            renderPanelNow();
+          }
+        }
       }
-      panel.addEventListener('change', handleDirectoryScope);
+      panel.addEventListener('change', handleDirectoryChange);
+
+      function handleDirectoryToggle(event) {
+        if (actorSearch.trim()) return;
+        const details = event.target;
+        if (!details?.matches?.('details[data-directory-fold-key]')) return;
+        const key = details.dataset.directoryFoldKey;
+        if (!key) return;
+        if (details.open) foldedDirectoryKeys.delete(key);
+        else foldedDirectoryKeys.add(key);
+        persistDirectoryFolds();
+      }
+      panel.addEventListener('toggle', handleDirectoryToggle, true);
+
+      function handleDirectoryDragStart(event) {
+        const card = event.target?.closest?.('[data-actor-id][draggable="true"]');
+        if (!card || !panel.contains(card)) return;
+        const actorId = card.dataset.actorId;
+        const actor = store.actor(actorId);
+        if (!actor || !event.dataTransfer) return;
+        const shareBox = card.querySelector('[data-entity-share]');
+        const actorLink = String(actor.type || 'pc') === 'pc' ? (shareBox ? shareBox.checked !== false : true) : false;
+        event.dataTransfer.effectAllowed = 'copy';
+        event.dataTransfer.setData('application/x-rpgmap-actor', JSON.stringify({ actorId: actor.id, actorLink }));
+        event.dataTransfer.setData('text/plain', actor.name || actor.id);
+      }
+      panel.addEventListener('dragstart', handleDirectoryDragStart);
+
+      function handleMapDragOver(event) {
+        const types = [...(event.dataTransfer?.types || [])];
+        if (!types.includes('application/x-rpgmap-actor')) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      }
+      async function handleMapDrop(event) {
+        const raw = event.dataTransfer?.getData?.('application/x-rpgmap-actor');
+        if (!raw) return;
+        event.preventDefault();
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch { return; }
+        const actorId = String(parsed?.actorId || '').trim();
+        if (!actorId || !store.actor(actorId)) return;
+        if (!capabilities().canPlaceActor?.(actorId)) {
+          setStatus('当前没有该角色的放置权限');
+          return;
+        }
+        const latlng = api.map.mouseEventToLatLng?.(event);
+        if (!latlng) return;
+        const point = latLngToWorld(latlng, api.mapPackage.height);
+        try {
+          const result = await createActorTokenAtPoint(api, actorId, point, {
+            actorLink: parsed.actorLink !== false,
+          });
+          if (!result.ok || !result.token) {
+            setStatus('该位置不可放置棋子，请拖到地图可通行位置');
+            return;
+          }
+          api.selection?.replace?.([result.token.id], result.token.id);
+          selectedTokenId = String(result.token.id);
+          setStatus(`已拖放棋子「${result.token.name || store.actor(actorId)?.name || actorId}」到地图`);
+          renderPanel();
+        } catch (error) {
+          setStatus(`拖放棋子失败：${error?.message || error}`);
+        }
+      }
+      mapElement.addEventListener('dragover', handleMapDragOver);
+      mapElement.addEventListener('drop', handleMapDrop);
 
       const panelObserver = panel ? new MutationObserver(() => {
         if (!renderingPanel && !panel.querySelector('[data-entity-panel]')) queueMicrotask(renderPanel);
@@ -557,6 +711,20 @@ export function createEntityUiTool(options = {}) {
             feedback: publicProfileFeedback.get(context.record.key) || '',
             preview: publicProfilePreview.has(context.record.key),
             previewProfile: draft,
+          });
+        }
+        if (tab === 'actions') {
+          const canEditActions = actor.audienceRestricted !== true && (token
+            ? (api.multiplayer?.getStatus?.()?.connected ? api.multiplayer?.canControlToken?.(token.id) === true : true)
+            : capabilities().canEditActor?.(actor.id) !== false);
+          const canCastActions = Boolean(token) && canEditActions;
+          return renderActorActionsTab({
+            actor,
+            token,
+            unit: resolveActiveDistanceUnit(api),
+            canEdit: canEditActions,
+            canCast: canCastActions,
+            activeCategory: actionFilters.get(context.record.key) || 'all',
           });
         }
         if (tab === 'status') {
@@ -686,7 +854,7 @@ export function createEntityUiTool(options = {}) {
         const sheetDescription = describeActorSheet(actor) || { variants: [], tabs: [] };
         const sheetKind = String(sheetDescription.kind || ({ pc: 'character', monster: 'monster', npc: 'npc', summon: 'monster' })[actor.type] || 'generic');
         const sheetCapabilities = actorUiCapabilities(api.ruleset, sheetDescription);
-        const tabs = [...(sheetDescription.tabs || []).map(item => [item.id, item.label]), ['status', '状态'], ['token', '棋子']];
+        const tabs = [...(sheetDescription.tabs || []).map(item => [item.id, item.label]), ['actions', '技能 / 法术'], ['status', '状态'], ['token', '棋子']];
         if (!token && api.permissions?.can?.('actor.editPublicProfile', { actorId: actor.id, actor })) tabs.push(['public-profile', '公开资料']);
         let tab = record.tab;
         if (!tabs.some(([tabId]) => id(tabId) === id(tab))) {
@@ -860,7 +1028,233 @@ export function createEntityUiTool(options = {}) {
         } catch (error) { setStatus(`旧标记迁移失败：${error.message}`); }
       }
 
+      async function importPresetActor(presetId) {
+        if (!requireStructure('只有 GM 可以从通用合集导入预设')) return null;
+        if (typeof api.library?.importPreset === 'function') {
+          const createdId = await api.library.importPreset(presetId);
+          store.load({ migrateLegacy: false, dropMarkers: false });
+          return createdId;
+        }
+        const factory = api.ruleset?.actor?.templates?.createFromPreset;
+        if (typeof factory !== 'function') {
+          setStatus('当前规则包未提供内置角色/怪物预设');
+          return null;
+        }
+        const actor = normalizeActorDocument(factory(presetId), { ruleset: api.ruleset });
+        await api.world.performOperations([{
+          type: 'actor.upsert',
+          payload: { actor },
+        }], { source: 'compendium:preset.import', kind: 'actor' });
+        store.load({ migrateLegacy: false, dropMarkers: false });
+        return actor.id;
+      }
+
       async function handlePanelClick(event) {
+        const tabButton = event.target.closest('[data-directory-tab]');
+        if (tabButton) {
+          const nextTab = tabButton.dataset.directoryTab === 'compendium' ? 'compendium' : 'world';
+          if (directoryTab !== nextTab) {
+            directoryTab = nextTab;
+            renderPanelNow();
+          }
+          return;
+        }
+        const folderCreateBtn = event.target.closest('[data-folder-create]');
+        if (folderCreateBtn) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!requireStructure('只有 GM 可以创建子文件夹')) return;
+          const category = folderCreateBtn.dataset.folderCreate;
+          const name = String(windowNode.prompt?.('新建子文件夹名称：', '新建分组') || '').trim();
+          if (!name) return;
+          const folderId = `folder-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+          try {
+            await api.world.performOperations([{
+              type: 'world.folder.upsert',
+              payload: { folder: { id: folderId, name, category } },
+            }], { source: 'directory:folder.create' });
+            foldedDirectoryKeys.delete(`world:${category}`);
+            persistDirectoryFolds();
+            renderPanelNow();
+            setStatus(`已创建子文件夹「${name}」`);
+          } catch (error) { setStatus(`创建子文件夹失败：${error?.message || error}`); }
+          return;
+        }
+        const folderRenameBtn = event.target.closest('[data-folder-rename]');
+        if (folderRenameBtn) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!requireStructure('只有 GM 可以重命名子文件夹')) return;
+          const folderId = folderRenameBtn.dataset.folderRename;
+          const folders = normalizeWorldFolders(api.world?.get?.()?.folders);
+          const target = folders.find(item => item.id === folderId);
+          if (!target) return;
+          const name = String(windowNode.prompt?.('重命名子文件夹：', target.name) || '').trim();
+          if (!name || name === target.name) return;
+          try {
+            await api.world.performOperations([{
+              type: 'world.folder.upsert',
+              payload: { folder: { ...target, name } },
+            }], { source: 'directory:folder.rename' });
+            renderPanelNow();
+            setStatus(`已重命名为「${name}」`);
+          } catch (error) { setStatus(`重命名失败：${error?.message || error}`); }
+          return;
+        }
+        const folderDeleteBtn = event.target.closest('[data-folder-delete]');
+        if (folderDeleteBtn) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!requireStructure('只有 GM 可以删除子文件夹')) return;
+          const folderId = folderDeleteBtn.dataset.folderDelete;
+          if (!windowNode.confirm?.('删除此子文件夹？其中条目将移回大分类根目录，不会丢失。')) return;
+          try {
+            await api.world.performOperations([{
+              type: 'world.folder.remove',
+              payload: { folderId },
+            }], { source: 'directory:folder.remove' });
+            store.load({ migrateLegacy: false, dropMarkers: false });
+            renderPanelNow();
+            setStatus('已删除子文件夹');
+          } catch (error) { setStatus(`删除子文件夹失败：${error?.message || error}`); }
+          return;
+        }
+        const compendiumImportActor = event.target.closest('[data-compendium-import-actor]');
+        if (compendiumImportActor) {
+          const presetId = compendiumImportActor.dataset.compendiumImportActor;
+          const preset = (api.ruleset?.actor?.templates?.presets || []).find(item => item.id === presetId);
+          try {
+            const actorId = await importPresetActor(presetId);
+            if (!actorId) return;
+            renderPanelNow();
+            setStatus(`已从通用合集导入「${preset?.name || presetId}」到当前战役`);
+            if (preset?.type === 'pc') api.entities?.openActor?.(actorId);
+          } catch (error) { setStatus(`导入失败：${error?.message || error}`); }
+          return;
+        }
+        const compendiumPlaceActor = event.target.closest('[data-compendium-place-actor]');
+        if (compendiumPlaceActor) {
+          const presetId = compendiumPlaceActor.dataset.compendiumPlaceActor;
+          const preset = (api.ruleset?.actor?.templates?.presets || []).find(item => item.id === presetId);
+          try {
+            const actorId = await importPresetActor(presetId);
+            if (!actorId) return;
+            renderPanelNow();
+            tokenController.beginPlacement(actorId, { actorLink: preset?.type === 'pc' });
+          } catch (error) { setStatus(`导入并放置失败：${error?.message || error}`); }
+          return;
+        }
+        const compendiumImportAction = event.target.closest('[data-compendium-import-action]');
+        if (compendiumImportAction) {
+          if (!requireStructure('只有 GM 可以导入共享技能')) return;
+          const actionId = compendiumImportAction.dataset.compendiumImportAction;
+          const preset = (api.ruleset?.actions?.presets || []).find(item => String(item.id) === String(actionId));
+          if (!preset) return;
+          try {
+            await api.world.performOperations([{
+              type: 'world.action.upsert',
+              payload: { action: structuredClone(preset) },
+            }], { source: 'compendium:action.import' });
+            renderPanelNow();
+            setStatus(`已导入技能「${preset.name}」到当前战役共享库`);
+          } catch (error) { setStatus(`导入技能失败：${error?.message || error}`); }
+          return;
+        }
+        const grantActionBtn = event.target.closest('[data-compendium-grant-action],[data-dir-action-grant]');
+        if (grantActionBtn) {
+          const selected = currentSelectedActorContext();
+          if (!selected) { setStatus('请先在地图上选中一个可控制的棋子'); return; }
+          const isCompendium = grantActionBtn.hasAttribute('data-compendium-grant-action');
+          const actionId = isCompendium
+            ? grantActionBtn.dataset.compendiumGrantAction
+            : grantActionBtn.dataset.dirActionGrant;
+          const sourceList = isCompendium
+            ? (api.ruleset?.actions?.presets || [])
+            : (api.world?.get?.()?.actions || []);
+          const action = sourceList.find(item => String(item?.id) === String(actionId));
+          if (!action) return;
+          const payload = selected.synthetic
+            ? { actorId: selected.actorId, tokenId: selected.token.id, sceneId: selected.sceneId, action: structuredClone(action) }
+            : { actorId: selected.actorId, action: structuredClone(action) };
+          try {
+            await api.world.performOperations([{ type: 'actor.action.upsert', payload }], { source: 'directory:action.grant' });
+            setStatus(`已将「${action.name}」添加到选中角色`);
+          } catch (error) { setStatus(`添加技能失败：${error?.message || error}`); }
+          return;
+        }
+        if (event.target.closest('[data-dir-action-new]')) {
+          if (!requireStructure('只有 GM 可以新建世界共享技能')) return;
+          const worldState = api.world?.get?.() || {};
+          const worldActions = Array.isArray(worldState.actions) ? worldState.actions : [];
+          openActionEditorModal({
+            documentNode,
+            action: null,
+            statusDefinitions: worldState.statusDefinitions || [],
+            unit: resolveActiveDistanceUnit(api),
+            isGm: true,
+            isNew: true,
+            existingIds: new Set(worldActions.map(item => String(item?.id))),
+            onSave: async nextAction => {
+              await api.world.performOperations([{ type: 'world.action.upsert', payload: { action: nextAction } }], { source: 'directory:world.action.upsert' });
+              renderPanelNow();
+            },
+          });
+          return;
+        }
+        const editWorldAction = event.target.closest('[data-dir-action-edit]');
+        if (editWorldAction) {
+          if (!requireStructure('只有 GM 可以编辑世界共享技能')) return;
+          const actionId = editWorldAction.dataset.dirActionEdit;
+          const worldState = api.world?.get?.() || {};
+          const worldActions = Array.isArray(worldState.actions) ? worldState.actions : [];
+          const match = worldActions.find(item => String(item?.id) === String(actionId));
+          if (!match) return;
+          openActionEditorModal({
+            documentNode,
+            action: match,
+            statusDefinitions: worldState.statusDefinitions || [],
+            unit: resolveActiveDistanceUnit(api),
+            isGm: true,
+            isNew: false,
+            existingIds: new Set(worldActions.map(item => String(item?.id))),
+            onSave: async nextAction => {
+              await api.world.performOperations([{ type: 'world.action.upsert', payload: { action: nextAction } }], { source: 'directory:world.action.upsert' });
+              renderPanelNow();
+            },
+          });
+          return;
+        }
+        const deleteWorldAction = event.target.closest('[data-dir-action-delete]');
+        if (deleteWorldAction) {
+          if (!requireStructure('只有 GM 可以删除世界共享技能')) return;
+          const actionId = deleteWorldAction.dataset.dirActionDelete;
+          if (!windowNode.confirm?.('从当前战役共享技能库中删除此技能？')) return;
+          try {
+            await api.world.performOperations([{ type: 'world.action.remove', payload: { actionId } }], { source: 'directory:world.action.remove' });
+            renderPanelNow();
+            setStatus('已删除共享技能');
+          } catch (error) { setStatus(`删除共享技能失败：${error?.message || error}`); }
+          return;
+        }
+        const locateMarkerBtn = event.target.closest('[data-dir-marker-locate]');
+        if (locateMarkerBtn) {
+          const markerId = locateMarkerBtn.dataset.dirMarkerLocate;
+          const marker = (api.markers?.list?.() || []).find(item => String(item?.id) === String(markerId));
+          if (marker) api.map.panTo?.(worldToLatLng(marker, api.mapPackage.height));
+          return;
+        }
+        const deleteMarkerBtn = event.target.closest('[data-dir-marker-delete]');
+        if (deleteMarkerBtn) {
+          if (!requireStructure('只有 GM 可以删除标记')) return;
+          const markerId = deleteMarkerBtn.dataset.dirMarkerDelete;
+          try {
+            await api.markers?.remove?.(markerId);
+            renderPanelNow();
+            setStatus('已删除标记');
+          } catch (error) { setStatus(`删除标记失败：${error?.message || error}`); }
+          return;
+        }
+
         const button = event.target.closest('[data-entity-action]');
         if (!button) return;
         const action = button.dataset.entityAction;
@@ -869,6 +1263,7 @@ export function createEntityUiTool(options = {}) {
           api.emit?.('ui:marker-templates');
           api.setActivePanel('markers');
         }
+        else if (action === 'presets') api.library?.open?.('presets');
         else if (action === 'import') api.entities.requestImport({ actorId: null, actorType: 'pc' });
         else if (action === 'new') {
           if (!requireStructure()) return;
@@ -982,6 +1377,108 @@ export function createEntityUiTool(options = {}) {
           return;
         }
 
+        const filterBtn = event.target.closest('[data-action-filter]');
+        if (filterBtn) {
+          actionFilters.set(record.key, filterBtn.dataset.actionFilter || 'all');
+          renderSheetRecord(sheetManager.get(record.key));
+          return;
+        }
+        const actorActionBtn = event.target.closest('[data-actor-action-btn]');
+        if (actorActionBtn) {
+          const op = actorActionBtn.dataset.actorActionBtn;
+          const targetActionId = actorActionBtn.dataset.actionId || '';
+          const worldState = api.getState?.()?.preferences?.worldV2 || {};
+          const isGmRole = !api.multiplayer?.getStatus?.()?.connected || api.multiplayer.getStatus()?.session?.role === 'gm';
+          const targetToken = context.token;
+          const synthetic = targetToken?.actorLink === false;
+          const actorActions = Array.isArray(actor?.system?.actions) ? actor.system.actions : [];
+          const targetPayload = synthetic
+            ? { actorId: actor.id, tokenId: targetToken.id, sceneId: record.sceneId || activeSceneId(api) }
+            : { actorId: actor.id };
+          const saveActorAction = async (nextAction, { saveToWorld = false } = {}) => {
+            const ops = [{ type: 'actor.action.upsert', payload: { ...targetPayload, action: nextAction } }];
+            if (saveToWorld && isGmRole) ops.push({ type: 'world.action.upsert', payload: { action: nextAction } });
+            await api.world.performOperations(ops, { source: 'entities:actor.action.upsert' });
+          };
+
+          if (op === 'cast') {
+            const match = actorActions.find(item => String(item?.id) === targetActionId);
+            if (!match) return;
+            if (!targetToken) { setStatus('请从地图上的具体棋子角色卡施放技能'); return; }
+            if (api.actions?.beginCast) {
+              api.actions.beginCast({ action: match, casterTokenId: targetToken.id, casterActorId: actor.id });
+            }
+          } else if (op === 'create') {
+            openActionEditorModal({
+              documentNode,
+              action: null,
+              statusDefinitions: worldState.statusDefinitions || [],
+              unit: resolveActiveDistanceUnit(api),
+              isGm: isGmRole,
+              isNew: true,
+              existingIds: new Set(actorActions.map(item => String(item?.id))),
+              onSave: saveActorAction,
+            });
+          } else if (op === 'edit') {
+            const match = actorActions.find(item => String(item?.id) === targetActionId);
+            if (!match) return;
+            openActionEditorModal({
+              documentNode,
+              action: match,
+              statusDefinitions: worldState.statusDefinitions || [],
+              unit: resolveActiveDistanceUnit(api),
+              isGm: isGmRole,
+              isNew: false,
+              existingIds: new Set(actorActions.map(item => String(item?.id))),
+              onSave: saveActorAction,
+            });
+          } else if (op === 'duplicate') {
+            const match = actorActions.find(item => String(item?.id) === targetActionId);
+            if (!match) return;
+            const copy = duplicateActionWithNewId(match, new Set(actorActions.map(item => String(item?.id))));
+            await saveActorAction(copy);
+          } else if (op === 'delete') {
+            if (!targetActionId) return;
+            await api.world.performOperations([{
+              type: 'actor.action.remove',
+              payload: { ...targetPayload, actionId: targetActionId },
+            }], { source: 'entities:actor.action.remove' });
+          } else if (op === 'presets') {
+            openActionPresetModal({
+              documentNode,
+              rulesetPresets: Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [],
+              worldActions: Array.isArray(worldState.actions) ? worldState.actions : [],
+              actorActions,
+              unit: resolveActiveDistanceUnit(api),
+              isGm: isGmRole,
+              onAddActions: async list => {
+                const ops = list.map(item => ({ type: 'actor.action.upsert', payload: { ...targetPayload, action: item } }));
+                if (ops.length) await api.world.performOperations(ops, { source: 'entities:actor.action.import' });
+              },
+              onRemoveWorldAction: async actionId => {
+                await api.world.performOperations([{
+                  type: 'world.action.remove',
+                  payload: { actionId },
+                }], { source: 'entities:world.action.remove' });
+              },
+            });
+          } else if (op === 'export') {
+            const json = serializeActionsJson(actorActions);
+            try {
+              const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = documentNode.createElement('a');
+              a.href = url;
+              a.download = `${String(actor.name || 'actor').replace(/[^a-zA-Z0-9\u4e00-\u9fa5_-]+/g, '_')}-actions.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+              setStatus(`已导出 ${actorActions.length} 条技能 JSON`);
+            } catch {
+              setStatus('导出 JSON 失败');
+            }
+          }
+          return;
+        }
         const actionNode = event.target.closest('[data-sheet-action]');
         if (!actionNode) return;
         if (await tokenController.handleSheetAction(actionNode, actor)) return;
@@ -1162,6 +1659,7 @@ export function createEntityUiTool(options = {}) {
 
       api.on('token:select', event => {
         selectedTokenId = event.detail?.tokenId || event.detail?.id || null;
+        renderPanel();
         renderAllSheets();
       });
       api.on('token:create', event => {
@@ -1223,8 +1721,18 @@ export function createEntityUiTool(options = {}) {
             renderRelatedSheets({ tokenIds: [address.id], changes: [event.detail] });
           }
           if (address.type === 'StatusDefinition') { actorCardCache.clear(); renderPanel(); renderAllSheets(); }
+          if (address.type === 'World') {
+            renderPanel();
+            for (const record of sheetManager.list()) if (record.tab === 'actions') renderSheetRecord(record);
+          }
+          if (address.type === 'Marker') {
+            renderPanel();
+          }
         });
       }
+      api.on('measurement:unit-change', () => {
+        for (const record of sheetManager.list()) if (record.tab === 'actions') renderSheetRecord(record);
+      });
       api.on('multiplayer:capabilities', () => { renderPanel(); renderAllSheets(); });
       api.on('app:destroy', () => {
         destroyed = true;
@@ -1237,9 +1745,13 @@ export function createEntityUiTool(options = {}) {
         documentNode.removeEventListener('pointerdown', activateEventSheet, true);
         documentNode.removeEventListener('input', trackFieldInput);
         mapElement.removeEventListener('click', tokenController.handleMapClick, true);
+        mapElement.removeEventListener('dragover', handleMapDragOver);
+        mapElement.removeEventListener('drop', handleMapDrop);
         panel.removeEventListener('click', handlePanelClick);
         panel.removeEventListener('input', handleDirectorySearch);
-        panel.removeEventListener('change', handleDirectoryScope);
+        panel.removeEventListener('change', handleDirectoryChange);
+        panel.removeEventListener('toggle', handleDirectoryToggle, true);
+        panel.removeEventListener('dragstart', handleDirectoryDragStart);
         panelObserver?.disconnect();
       });
 

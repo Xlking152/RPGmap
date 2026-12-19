@@ -171,8 +171,9 @@ export function renderEntitySheetSection(section) {
     return `<section class="entity-section" data-sheet-section-id="${escapeEntityHtml(section.id || '')}">${title}<div class="entity-grid">${items || '<div class="entity-empty">暂无数据。</div>'}</div>${help}</section>`;
   }
   if (section.type === 'detection') {
-    const ranges = (section.ranges || []).map(item => `<label class="entity-detection-range"><span>${escapeEntityHtml(item.label)}</span><input type="number" min="0" step="1" value="${escapeEntityHtml(item.value)}"${operationData(item.operation)}><small>形态基础 ${escapeEntityHtml(item.base)} m</small></label>`).join('');
-    const senses = (section.senses || []).map(item => `<label class="entity-detection-sense"><input type="checkbox"${item.value ? ' checked' : ''}${operationData(item.operation)}> ${escapeEntityHtml(item.label)}<small>基础 ${item.base ? '是' : '否'}</small></label>`).join('');
+    const unit = section.unit || 'm';
+    const ranges = (section.ranges || []).map(item => `<label class="entity-detection-range"><span>${escapeEntityHtml(item.label)}</span><input type="number" min="0" step="${section.unit === 'ft' ? '5' : '1'}" value="${escapeEntityHtml(item.value)}"${operationData(item.operation)}><small>${section.hideBase ? escapeEntityHtml(item.note || `${item.value} ${unit}`) : `形态基础 ${escapeEntityHtml(item.base)} ${escapeEntityHtml(unit)}`}</small></label>`).join('');
+    const senses = (section.senses || []).map(item => `<label class="entity-detection-sense"><input type="checkbox"${item.value ? ' checked' : ''}${operationData(item.operation)}> ${escapeEntityHtml(item.label)}${section.hideBase ? '' : `<small>基础 ${item.base ? '是' : '否'}</small>`}</label>`).join('');
     return `<section class="entity-section" data-sheet-section-id="${escapeEntityHtml(section.id || '')}">${title}<div class="entity-detection-ranges">${ranges}</div><div class="entity-detection-senses">${senses}</div>${help}</section>`;
   }
   if (section.type === 'table') {
@@ -205,7 +206,8 @@ export function renderEntityPlayOverview({ sections = [], checks = [], statuses 
   const checksHtml = tables.length ? `<section class="entity-section entity-play-checks" data-sheet-section-id="play-checks"><div class="entity-play-section-head"><h3>常用鉴定</h3><button type="button" class="small-button" data-sheet-overview-target="checks">完整列表${renderUiIcon('chevron-right')}</button></div>${tables.slice(0, 2).map(table => `<div class="entity-play-check-group"><h4>${escapeEntityHtml(table.title || '')}</h4>${table.rows.slice(0, 4).map(row => `<div class="entity-play-check-row">${row.slice(0, Math.min(3, row.length)).map((cell, index) => `<span${index === 0 ? ' class="entity-play-check-label"' : ''}>${escapeEntityHtml(cell && typeof cell === 'object' ? cell.value ?? '' : cell ?? '')}</span>`).join('')}</div>`).join('')}</div>`).join('')}</section>` : '';
   const extra = sections.filter(section => section.type !== 'resources').map(section => {
     if (section.type !== 'detection') return renderEntitySheetSection(section);
-    return `<section class="entity-section entity-play-detection" data-sheet-section-id="${escapeEntityHtml(section.id || '')}"><h3>${escapeEntityHtml(section.title || '侦测')}</h3><div>${(section.ranges || []).map(range => `<span>${escapeEntityHtml(range.label)} <strong>${escapeEntityHtml(range.value)} m</strong></span>`).join('')}</div>${(section.senses || []).filter(sense => sense.value).map(sense => `<small>${escapeEntityHtml(sense.label)}</small>`).join('')}</section>`;
+    const unit = section.unit || 'm';
+    return `<section class="entity-section entity-play-detection" data-sheet-section-id="${escapeEntityHtml(section.id || '')}"><h3>${escapeEntityHtml(section.title || '侦测')}</h3><div>${(section.ranges || []).map(range => `<span>${escapeEntityHtml(range.label)} <strong>${escapeEntityHtml(range.value)} ${escapeEntityHtml(unit)}</strong></span>`).join('')}</div>${(section.senses || []).filter(sense => sense.value).map(sense => `<small>${escapeEntityHtml(sense.label)}</small>`).join('')}</section>`;
   }).join('');
   return `${resourceHtml}${statusHtml}${checksHtml}<details class="entity-play-details" data-sheet-section-id="play-details"><summary>侦测与角色资料${renderUiIcon('chevron-down')}</summary>${extra}</details>`;
 }

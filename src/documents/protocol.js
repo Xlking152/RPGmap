@@ -11,6 +11,11 @@ const DOCUMENT_TYPES = new Set([
 
 const INTENT_TO_OPERATION = new Map([
   ['world.rename', 'world.rename'],
+  ['world.settings.patch', 'world.settings.patch'],
+  ['world.action.upsert', 'world.action.upsert'],
+  ['world.action.remove', 'world.action.remove'],
+  ['world.folder.upsert', 'world.folder.upsert'],
+  ['world.folder.remove', 'world.folder.remove'],
   ['world.library.upsert', 'world.library.upsert'],
   ['world.library.delete', 'world.library.delete'],
   ['journal.upsert', 'journal.upsert'],
@@ -23,6 +28,8 @@ const INTENT_TO_OPERATION = new Map([
   ['actor.publicProfile.update', 'actor.publicProfile.update'],
   ['actor.delete', 'actor.delete'],
   ['actor.runtime.perform', 'actor.runtime.perform'],
+  ['actor.action.upsert', 'actor.action.upsert'],
+  ['actor.action.remove', 'actor.action.remove'],
   ['actor.instances.detach', 'actor.instances.detach'],
   ['token.create', 'token.create'],
   ['token.upsert', 'token.upsert'],
@@ -162,7 +169,7 @@ function withAddress(write) {
     payload.markerId ??= id;
     if (parent?.type === 'Scene') payload.sceneId ??= parent.id;
   }
-  const targetType = write.intent === 'actor.runtime.perform' && payload.tokenId ? 'Token'
+  const targetType = (write.intent === 'actor.runtime.perform' || write.intent.startsWith('actor.action.')) && payload.tokenId ? 'Token'
     : write.intent.startsWith('actor.') ? 'Actor'
       : write.intent.startsWith('token.') ? 'Token'
         : write.intent.startsWith('marker.') ? 'Marker'
@@ -230,7 +237,7 @@ export function worldOperationsToDocumentWrites(operations, { worldId, sceneId, 
     let documentType;
     let id;
     let parent = null;
-    if (type === 'actor.runtime.perform' && data.tokenId) {
+    if ((type === 'actor.runtime.perform' || type.startsWith('actor.action.')) && data.tokenId) {
       documentType = 'Token'; id = data.tokenId;
     } else if (type.startsWith('actor.')) { documentType = 'Actor'; id = data.actor?.id ?? data.actorId; }
     else if (type.startsWith('journal.')) { documentType = 'Journal'; id = data.journal?.id ?? data.journalId; }

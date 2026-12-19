@@ -1,4 +1,4 @@
-import { decodeImageDataUrl } from './data-url.js';
+import { decodeImageDataUrl, isSafeInlineSvgBadgeDataUrl } from './data-url.js';
 import { inspectImage } from './image.js';
 
 /** Validate the complete input before any host writes durable content or World data. */
@@ -13,7 +13,7 @@ export async function prepareInlineImageMigration(raw) {
     for (const [key, child] of Object.entries(node)) {
       if (['__proto__', 'prototype', 'constructor'].includes(key)) throw Object.assign(new Error('migration_unsafe_key'), { code: 'migration_unsafe_key', path: [...path, key] });
       const image = ['img', 'avatarDataUrl'].includes(key) || (key === 'src' && path.at(-1) === 'texture');
-      if (image && typeof child === 'string' && child.startsWith('data:')) {
+      if (image && typeof child === 'string' && child.startsWith('data:') && !isSafeInlineSvgBadgeDataUrl(child)) {
         if (!images.has(child)) images.set(child, { blob: decodeImageDataUrl(child, [...path, key]), targets: [] });
         images.get(child).targets.push({ next, key }); paths.push([...path, key]);
       } else next[key] = visit(child, [...path, key]);

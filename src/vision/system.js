@@ -212,8 +212,12 @@ export function createVisionFogSystem() {
         const actor = token && world?.actors?.find(item => String(item.id) === String(token.actorId));
         if (!token || !actor || token.placement !== 'map') return null;
         const resolved = api.tokens?.resolveActor?.(token.id)?.actor || actor;
+        const sceneLighting = scene?.settings?.lighting || 'normal';
+        const descriptionLighting = (api.ruleset?.vision?.visionModel === 'pf1e' || api.ruleset?.id === 'pf1e')
+          ? sceneLighting
+          : 'normal';
         const description = api.ruleset?.vision?.describe?.(resolved, {
-          token, scene, lighting: 'normal',
+          token, scene, lighting: descriptionLighting,
         }) || {};
         const legacyOverride = token.vision?.rangeOverrideMeters;
         const preciseOverride = token.vision?.preciseRangeOverrideMeters ?? legacyOverride;

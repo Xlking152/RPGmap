@@ -8,6 +8,11 @@ import {
   parseInfiniteHorrorActorSheets,
   importInfiniteHorrorActorXlsx,
 } from './importers/xlsx.js';
+import {
+  INFINITE_HORROR_ACTION_PRESETS,
+  evaluateInfiniteHorrorActionCheck,
+  resolveInfiniteHorrorActionModifier,
+} from './actions.js';
 
 export const infiniteHorrorRuleset = prepareRuleset({
   apiVersion: 1,
@@ -58,6 +63,11 @@ export const infiniteHorrorRuleset = prepareRuleset({
         threshold: options.threshold ?? 7,
       });
     },
+  },
+  actions: {
+    presets: INFINITE_HORROR_ACTION_PRESETS,
+    resolveActionModifier: resolveInfiniteHorrorActionModifier,
+    evaluateActionCheck: evaluateInfiniteHorrorActionCheck,
   },
   importers: {
     xlsx: {

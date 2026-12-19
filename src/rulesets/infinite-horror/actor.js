@@ -6,6 +6,11 @@ import {
   normalizeInfiniteHorrorDetectionOverride,
   resolveInfiniteHorrorDetection,
 } from './detection.js';
+import {
+  aggregateTypedBonuses,
+  formatBonusCalculationSummary,
+  normalizeBonusType,
+} from '../../status/bonus-stacking.js';
 
 export const INFINITE_HORROR_ACTOR_SYSTEM_VERSION = 3;
 
@@ -463,44 +468,49 @@ export function canonicalizeInfiniteHorrorAttributePath(path) {
 function calculationEffectSources(actor, target, context = {}) {
   const effects = Array.isArray(context.effects) ? context.effects : (Array.isArray(actor?.effects) ? actor.effects : []);
   return effects
-    .flatMap(effect => (effect.changes || []).map(change => ({
-      sourceId: String(effect.id || effect.definitionId || effect.statusId || ''),
-      label: text(effect.label || effect.name || effect.definitionId || effect.statusId, 'Status'),
-      priority: finite(change?.priority ?? effect?.priority, 0),
-      mode: String(change?.mode || 'add'),
-      value: change?.mode === 'add'
-        ? finite(change?.value) * Math.max(1, Math.floor(finite(effect?.stacks, 1)))
-        : change?.value,
-      enabled: effect?.enabled !== false,
-      target: canonicalizeInfiniteHorrorAttributePath(change?.target),
-    })))
+    .flatMap(effect => (effect.changes || []).map(change => {
+      const entry = {
+        sourceId: String(effect.id || effect.definitionId || effect.statusId || ''),
+        label: text(effect.label || effect.name || effect.definitionId || effect.statusId, 'Status'),
+        priority: finite(change?.priority ?? effect?.priority, 0),
+        mode: String(change?.mode || 'add'),
+        value: change?.mode === 'add'
+          ? finite(change?.value) * Math.max(1, Math.floor(finite(effect?.stacks, 1)))
+          : change?.value,
+        enabled: effect?.enabled !== false,
+        target: canonicalizeInfiniteHorrorAttributePath(change?.target),
+      };
+      const bonusType = normalizeBonusType(change?.bonusType);
+      if (bonusType) entry.bonusType = bonusType;
+      return entry;
+    }))
     .filter(change => change.target === canonicalizeInfiniteHorrorAttributePath(target))
     .sort((left, right) => left.priority - right.priority || left.sourceId.localeCompare(right.sourceId));
 }
 
 function resolveCalculation(actor, target, baseValue, context = {}, initialSources = [], minimum = null) {
-  let result = finite(baseValue);
-  const sources = [...initialSources, ...calculationEffectSources(actor, target, context)]
-    .sort((left, right) => finite(left.priority) - finite(right.priority)
-      || String(left.sourceId || '').localeCompare(String(right.sourceId || '')))
-    .map(source => {
-      const before = result;
-      const enabled = source.enabled !== false;
-      if (enabled) result = applyMode(result, source.mode, source.value);
-      if (minimum !== null) result = Math.max(minimum, result);
-      return {
-        sourceId: String(source.sourceId || ''),
-        label: text(source.label, String(source.sourceId || 'Modifier')),
-        priority: finite(source.priority),
-        mode: String(source.mode || 'add'),
-        value: finite(source.value),
-        before,
-        after: result,
-        applied: enabled,
-        reason: enabled ? null : 'disabled',
-      };
-    });
-  return { target: canonicalizeInfiniteHorrorAttributePath(target), baseValue: finite(baseValue), sources, result };
+  const canonicalTarget = canonicalizeInfiniteHorrorAttributePath(target);
+  const enableBonusStacking = context.bonusStacking === true
+    || context.ruleset?.statuses?.bonusStacking === true;
+  const aggregated = aggregateTypedBonuses(
+    [...initialSources, ...calculationEffectSources(actor, canonicalTarget, context)],
+    {
+      baseValue: finite(baseValue),
+      minimum,
+      enableBonusStacking,
+      target: canonicalTarget,
+    },
+  );
+  const result = {
+    target: canonicalTarget,
+    baseValue: aggregated.baseValue,
+    sources: aggregated.sources,
+    result: aggregated.result,
+  };
+  if (enableBonusStacking || aggregated.superseded.length > 0) {
+    result.superseded = aggregated.superseded;
+  }
+  return result;
 }
 
 function resolveAttributeValue(actor, form, attributeId, context = {}) {
@@ -925,13 +935,7 @@ function statusLevel(status) {
 }
 
 function calculationSummary(calculation) {
-  if (!calculation) return '';
-  const applied = calculation.sources?.filter(source => source.applied).map(source => {
-    const sign = source.mode === 'add' && Number(source.value) >= 0 ? '+' : '';
-    return `${source.label} ${sign}${source.value}`;
-  }) || [];
-  const ignored = calculation.sources?.filter(source => !source.applied).map(source => `${source.label}（未生效）`) || [];
-  return [`基础 ${calculation.baseValue}`, ...applied, ...ignored, `结果 ${calculation.result}`].join(' · ');
+  return formatBonusCalculationSummary(calculation);
 }
 
 export function describeInfiniteHorrorActor(actor, context = {}) {

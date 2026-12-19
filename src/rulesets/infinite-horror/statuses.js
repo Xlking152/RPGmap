@@ -167,8 +167,8 @@ function deriveBadStatusThresholds(actor, derivedActor) {
   });
 }
 
-export function deriveInfiniteHorrorStatuses(actor, { statuses = [] } = {}) {
-  const derivedActor = deriveInfiniteHorrorStatusInputs(actor, { effects: statuses });
+export function deriveInfiniteHorrorStatuses(actor, { statuses = [], ruleset = null } = {}) {
+  const derivedActor = deriveInfiniteHorrorStatusInputs(actor, { effects: statuses, ruleset });
   const health = derivedActor?.health || null;
   const badStatusThresholds = deriveBadStatusThresholds(actor, derivedActor);
   if (!health) return badStatusThresholds;

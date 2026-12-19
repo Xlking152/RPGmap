@@ -27,7 +27,6 @@ export function resolveBuiltInRulesetReference(reference = {}) {
 
 export async function loadBuiltInRulesetReference(reference) {
   const metadata = resolveBuiltInRulesetReference(reference);
-  if (metadata.id !== 'infinite-horror') rulesetError(`Unknown ruleset: ${metadata.id}`, 'unknown_ruleset');
   const registry = await import('./index.js');
   const ruleset = registry.resolveRulesetReference(metadata);
   registry.setActiveRuleset(ruleset.id);

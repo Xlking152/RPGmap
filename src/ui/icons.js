@@ -1,7 +1,8 @@
 import {
-  BookOpen, Check, ChevronDown, ChevronRight, Circle, CircleDashed, Dices, Download, Droplet, Eye, Info, Layers, Map,
+  BookOpen, Check, ChevronDown, ChevronRight, Circle, CircleDashed, Dices, Download, Droplet, Eye,
+  Folder, FolderPlus, Info, Layers, Map,
   LocateFixed, MapPin, Minus, MoreHorizontal, MousePointer2, Move, PanelRightClose, PanelRightOpen,
-  Plus, RotateCcw, Ruler, Search, Settings, Shield, SlidersHorizontal, Sparkles, Trash2,
+  Pencil, Plus, RotateCcw, Ruler, Search, Settings, Shield, SlidersHorizontal, Sparkles, Swords, Trash2,
   Undo2, Upload, User, Users, X,
 } from 'lucide';
 
@@ -16,6 +17,8 @@ const ICONS = Object.freeze({
   download: Download,
   droplet: Droplet,
   eye: Eye,
+  folder: Folder,
+  'folder-plus': FolderPlus,
   info: Info,
   layers: Layers,
   'locate-fixed': LocateFixed,
@@ -27,6 +30,7 @@ const ICONS = Object.freeze({
   move: Move,
   'panel-right-close': PanelRightClose,
   'panel-right-open': PanelRightOpen,
+  pencil: Pencil,
   plus: Plus,
   'rotate-ccw': RotateCcw,
   ruler: Ruler,
@@ -34,6 +38,7 @@ const ICONS = Object.freeze({
   settings: Settings,
   shield: Shield,
   sparkles: Sparkles,
+  swords: Swords,
   sliders: SlidersHorizontal,
   'sliders-horizontal': SlidersHorizontal,
   'trash-2': Trash2,
