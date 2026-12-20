@@ -12,6 +12,7 @@ import { importLegacyDirectory } from './legacy-import.mjs';
 import { inspectContentPackage } from './package-inspection.mjs';
 import { listRulesets, rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
 import { applyActorEditPatchToState, summarizeActorEditPatch } from '../../src/actor/edit-patch.js';
+import { buildGhostDiceHint } from '../../src/contracts/dice3d.js';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { canPermission, canPlaceActorTemplate } from './permissions-model.mjs';
@@ -2728,12 +2729,24 @@ server.on('upgrade', (req, socket) => {
         results: applied.results,
         originSessionId: session.id,
       });
+      const ghostDiceHint = blind ? buildGhostDiceHint(rollResult, publicSession(session).name) : null;
+      if (blind && ghostDiceHint && ghostDiceHint.dice.length) {
+        for (const [peerSocket, peerSession] of sessions) {
+          if (peerSession.role === 'gm' || peerSession.identityStatus !== 'active') continue;
+          sendSocket(peerSocket, {
+            type: 'dice.ghost',
+            operationId,
+            revision: world.revision,
+            ghostDiceHint,
+          });
+        }
+      }
       return sendSocket(socket, {
         type: 'dice.roll.ack',
         operationId,
         blind,
         revision: world.revision,
-        ...(blind && session.role !== 'gm' ? { redacted: true } : { result: rollResult }),
+        ...(blind && session.role !== 'gm' ? { redacted: true, ghostDiceHint } : { result: rollResult }),
       });
     }
 

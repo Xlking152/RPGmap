@@ -131,6 +131,8 @@ export function createDiceTraySystem() {
           <div class="dice-tray-3d-row" data-dice3d-controls>
             <label class="dice-check" title="开启或关闭本机 3D 物理骰子动画"><input type="checkbox" data-dice3d-enabled checked><span>3D 骰子</span></label>
             <label class="dice-check" title="开启后，聊天卡片等待 3D 骰子落地后再揭晓最终点数"><input type="checkbox" data-dice3d-reveal checked><span>落地揭晓</span></label>
+            <label class="dice-check" title="开启或关闭 3D 骰子碰撞音效"><input type="checkbox" data-dice3d-sound checked><span>骰子音效</span></label>
+            <button type="button" class="dice-appearance-btn" data-dice3d-appearance title="自定义 3D 骰子皮肤、材质与逐面符号">外观设置</button>
           </div>
           <div class="dice-tray-footer">
             <span class="dice-tray-status" role="status" aria-live="polite" data-dice-status>点击快捷骰或输入公式后掷骰</span>
@@ -153,6 +155,8 @@ export function createDiceTraySystem() {
       const blindInput = tray.querySelector('[data-dice-blind]');
       const dice3dEnabledInput = tray.querySelector('[data-dice3d-enabled]');
       const dice3dRevealInput = tray.querySelector('[data-dice3d-reveal]');
+      const dice3dSoundInput = tray.querySelector('[data-dice3d-sound]');
+      const dice3dAppearanceBtn = tray.querySelector('[data-dice3d-appearance]');
       const statusNode = tray.querySelector('[data-dice-status]');
       const submitButton = tray.querySelector('[data-dice-submit]');
 
@@ -348,10 +352,15 @@ export function createDiceTraySystem() {
       function syncDice3dSwitches(settings = api.dice3d?.getSettings?.()) {
         const enabled = settings ? Boolean(settings.enabled) : true;
         const reveal = settings ? Boolean(settings.revealOnLand) : true;
+        const sound = settings ? Boolean(settings.soundEnabled) : true;
         if (dice3dEnabledInput) dice3dEnabledInput.checked = enabled;
         if (dice3dRevealInput) {
           dice3dRevealInput.checked = reveal;
           dice3dRevealInput.disabled = !enabled;
+        }
+        if (dice3dSoundInput) {
+          dice3dSoundInput.checked = sound;
+          dice3dSoundInput.disabled = !enabled;
         }
       }
 
@@ -362,6 +371,13 @@ export function createDiceTraySystem() {
       dice3dRevealInput?.addEventListener('change', () => {
         api.dice3d?.setRevealOnLand?.(dice3dRevealInput.checked);
         syncDice3dSwitches();
+      });
+      dice3dSoundInput?.addEventListener('change', () => {
+        api.dice3d?.setSoundEnabled?.(dice3dSoundInput.checked);
+        syncDice3dSwitches();
+      });
+      dice3dAppearanceBtn?.addEventListener('click', () => {
+        void api.dice3d?.openAppearanceEditor?.();
       });
       const offDice3d = api.dice3d?.subscribe?.(syncDice3dSwitches);
 

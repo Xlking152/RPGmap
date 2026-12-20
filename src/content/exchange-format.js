@@ -1,7 +1,7 @@
 const clone = structuredClone;
 
 export const EXCHANGE_SCHEMA_VERSION = 1;
-export const EXCHANGE_KINDS = Object.freeze(['actor-card', 'compendium-pack']);
+export const EXCHANGE_KINDS = Object.freeze(['actor-card', 'compendium-pack', 'dice-preset']);
 export const COMPENDIUM_PACK_CATEGORIES = Object.freeze([
   'actors',
   'monsters',
@@ -341,8 +341,216 @@ export function parseCompendiumPackJson(raw, expectedRulesetId = null) {
   };
 }
 
+const VALID_DICE_TIERS = new Set(['procedural', 'glb']);
+const VALID_DICE_MATERIAL_TYPES = new Set(['matte', 'glossy', 'metallic', 'stone', 'plastic', 'glass']);
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const UNSAFE_SVG_PATTERN = /<\s*(?:script|iframe|object|embed|foreignObject|link|style)\b|on[a-z]+\s*=|javascript:|data:|https?:\/\//i;
+const SAFE_SVG_ROOT_PATTERN = /^<svg\b[^>]*>[\s\S]*<\/svg>$/i;
+const VALID_FACE_DIE_TYPES = new Set(['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100-tens', 'd100-ones']);
+
+function validateDiceMaterial(raw, fieldPrefix) {
+  if (!plainObject(raw)) {
+    return { ok: false, code: 'invalid_material', error: `${fieldPrefix} 必须是对象` };
+  }
+  const type = cleanString(raw.type);
+  if (!VALID_DICE_MATERIAL_TYPES.has(type)) {
+    return {
+      ok: false,
+      code: 'invalid_material_type',
+      error: `${fieldPrefix}.type 无效（允许值：${[...VALID_DICE_MATERIAL_TYPES].join(', ')}）`,
+    };
+  }
+  for (const colorKey of ['bodyColor', 'labelColor', 'edgeColor']) {
+    const color = cleanString(raw[colorKey]);
+    if (!HEX_COLOR_PATTERN.test(color)) {
+      return {
+        ok: false,
+        code: 'invalid_material_color',
+        error: `${fieldPrefix}.${colorKey} 必须是合法的十六进制颜色（如 #1e293b）`,
+      };
+    }
+  }
+  const roughness = Number(raw.roughness);
+  const metalness = Number(raw.metalness);
+  if (!Number.isFinite(roughness) || roughness < 0 || roughness > 1) {
+    return { ok: false, code: 'invalid_material_roughness', error: `${fieldPrefix}.roughness 必须在 0 到 1 之间` };
+  }
+  if (!Number.isFinite(metalness) || metalness < 0 || metalness > 1) {
+    return { ok: false, code: 'invalid_material_metalness', error: `${fieldPrefix}.metalness 必须在 0 到 1 之间` };
+  }
+  return {
+    ok: true,
+    value: {
+      type,
+      bodyColor: cleanString(raw.bodyColor),
+      labelColor: cleanString(raw.labelColor),
+      edgeColor: cleanString(raw.edgeColor),
+      roughness,
+      metalness,
+    },
+  };
+}
+
+function validateDiceFaces(raw, fieldPrefix) {
+  if (raw === undefined || raw === null) return { ok: true, value: {} };
+  if (!plainObject(raw)) {
+    return { ok: false, code: 'invalid_faces', error: `${fieldPrefix} 必须是按骰型索引的对象` };
+  }
+  const normalized = {};
+  for (const [dieType, faceMap] of Object.entries(raw)) {
+    if (!VALID_FACE_DIE_TYPES.has(dieType)) {
+      return { ok: false, code: 'invalid_face_die_type', error: `${fieldPrefix}.${dieType} 不是受支持的多面体类型` };
+    }
+    if (!plainObject(faceMap)) {
+      return { ok: false, code: 'invalid_face_map', error: `${fieldPrefix}.${dieType} 必须是面映射对象` };
+    }
+    normalized[dieType] = {};
+    for (const [faceKey, faceConfig] of Object.entries(faceMap)) {
+      const cleanKey = cleanString(faceKey);
+      if (!cleanKey || !plainObject(faceConfig)) {
+        return { ok: false, code: 'invalid_face_entry', error: `${fieldPrefix}.${dieType}.${faceKey} 必须是对象` };
+      }
+      const entry = {};
+      if (faceConfig.text !== undefined) {
+        const faceText = cleanString(faceConfig.text);
+        if (faceText.length > 12) {
+          return { ok: false, code: 'invalid_face_text', error: `${fieldPrefix}.${dieType}.${cleanKey}.text 长度不能超过 12` };
+        }
+        if (faceText) entry.text = faceText;
+      }
+      if (faceConfig.svg !== undefined) {
+        const svg = cleanString(faceConfig.svg);
+        if (svg) {
+          if (svg.length > 4096 || !SAFE_SVG_ROOT_PATTERN.test(svg) || UNSAFE_SVG_PATTERN.test(svg)) {
+            return {
+              ok: false,
+              code: 'unsafe_face_svg',
+              error: `${fieldPrefix}.${dieType}.${cleanKey}.svg 未通过安全校验（仅允许无脚本、无外链的简易 <svg>）`,
+            };
+          }
+          entry.svg = svg;
+        }
+      }
+      if (Object.keys(entry).length) {
+        normalized[dieType][cleanKey] = entry;
+      }
+    }
+  }
+  return { ok: true, value: normalized };
+}
+
+function validateDicePresetObject(raw) {
+  if (!plainObject(raw)) {
+    return { ok: false, code: 'missing_preset', error: '缺少有效的 preset 对象' };
+  }
+  const id = cleanString(raw.id);
+  const name = cleanString(raw.name);
+  if (!id) return { ok: false, code: 'missing_preset_id', error: 'dice-preset 缺少必填字段 preset.id' };
+  if (!name) return { ok: false, code: 'missing_preset_name', error: 'dice-preset 缺少必填字段 preset.name' };
+  const tier = cleanString(raw.tier);
+  if (!VALID_DICE_TIERS.has(tier)) {
+    return { ok: false, code: 'invalid_tier', error: `无效的 preset.tier="${tier}"（仅支持 procedural 或 glb）` };
+  }
+  const matResult = validateDiceMaterial(raw.material, 'preset.material');
+  if (!matResult.ok) return matResult;
+
+  const font = cleanString(raw.font);
+  if (!font || font.length > 160) {
+    return { ok: false, code: 'invalid_font', error: 'preset.font 必须是非空字符串（不超过 160 字符）' };
+  }
+  const facesResult = validateDiceFaces(raw.faces, 'preset.faces');
+  if (!facesResult.ok) return facesResult;
+
+  if (!plainObject(raw.proceduralFallback)) {
+    return { ok: false, code: 'missing_procedural_fallback', error: 'dice-preset 必须包含必填的 preset.proceduralFallback 降级定义' };
+  }
+  const fbMatResult = validateDiceMaterial(raw.proceduralFallback.material, 'preset.proceduralFallback.material');
+  if (!fbMatResult.ok) return fbMatResult;
+  const fbFont = cleanString(raw.proceduralFallback.font, font);
+  const fbFacesResult = validateDiceFaces(raw.proceduralFallback.faces, 'preset.proceduralFallback.faces');
+  if (!fbFacesResult.ok) return fbFacesResult;
+
+  const preset = {
+    id,
+    name,
+    tier,
+    material: matResult.value,
+    font,
+    faces: facesResult.value,
+    proceduralFallback: {
+      material: fbMatResult.value,
+      font: fbFont,
+      faces: fbFacesResult.value,
+    },
+  };
+  if (tier === 'glb' && cleanString(raw.glbUrl)) {
+    preset.glbUrl = cleanString(raw.glbUrl);
+  }
+  return { ok: true, value: preset };
+}
+
 /**
- * 探测任意 JSON 属于 actor-card 还是 compendium-pack。
+ * 导出 3D 骰子外观预设为跨端统一 JSON 信封（schemaVersion: 1, kind: 'dice-preset'）。
+ */
+export function exportDicePresetJson(preset, options = {}) {
+  const validated = validateDicePresetObject(preset);
+  if (!validated.ok) {
+    throw new Error(validated.error);
+  }
+  return {
+    schemaVersion: EXCHANGE_SCHEMA_VERSION,
+    kind: 'dice-preset',
+    exportedAt: cleanString(options.exportedAt, new Date().toISOString()),
+    preset: clone(validated.value),
+  };
+}
+
+/**
+ * 校验并解析 3D 骰子外观预设 JSON 信封。
+ */
+export function parseDicePresetJson(raw) {
+  const decoded = parseRawJson(raw);
+  if (!decoded.ok) return decoded;
+  const data = decoded.value;
+
+  if (!plainObject(data)) {
+    return { ok: false, code: 'invalid_envelope', error: '骰子预设 JSON 顶层必须是对象' };
+  }
+  if (data.schemaVersion !== EXCHANGE_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      code: 'unsupported_schema_version',
+      error: `不支持的数据交换格式版本：schemaVersion=${String(data.schemaVersion)}（仅支持 ${EXCHANGE_SCHEMA_VERSION}）`,
+    };
+  }
+  if (data.kind !== 'dice-preset') {
+    return {
+      ok: false,
+      code: 'invalid_kind',
+      error: `文件类型不匹配：期望 kind="dice-preset"，实际为 "${String(data.kind || '')}"`,
+    };
+  }
+  const validated = validateDicePresetObject(data.preset);
+  if (!validated.ok) return validated;
+
+  const exportedAt = cleanString(data.exportedAt, null);
+  return {
+    ok: true,
+    schemaVersion: EXCHANGE_SCHEMA_VERSION,
+    kind: 'dice-preset',
+    exportedAt,
+    preset: validated.value,
+    envelope: {
+      schemaVersion: EXCHANGE_SCHEMA_VERSION,
+      kind: 'dice-preset',
+      exportedAt: exportedAt || new Date().toISOString(),
+      preset: clone(validated.value),
+    },
+  };
+}
+
+/**
+ * 探测任意 JSON 属于 actor-card、compendium-pack 还是 dice-preset。
  */
 export function detectExchangeEnvelopeKind(raw) {
   const decoded = parseRawJson(raw);

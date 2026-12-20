@@ -14,11 +14,14 @@ import {
 import { createDieGeometry } from './geometry.js';
 import { DiceTextureAtlas } from './texture-atlas.js';
 import { PHYSICS_FIXED_DT, simulateDiceRoll } from './physics.js';
+import { createDiceAudioSynthesizer } from './audio.js';
 
 const HOLD_AFTER_SETTLE_SEC = 2.2;
+const GHOST_HOLD_AFTER_SETTLE_SEC = 0.85;
 const FADE_OUT_SEC = 0.6;
 const DROPPED_FINAL_OPACITY = 0.34;
 const DROPPED_FADE_SEC = 0.35;
+const GHOST_BASE_OPACITY = 0.44;
 
 export function createDice3dEngine({ container, documentNode = document } = {}) {
   const host = container || documentNode.body;
@@ -83,6 +86,7 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
 
   const geometryCache = new Map();
   const atlas = new DiceTextureAtlas();
+  const audio = createDiceAudioSynthesizer({ windowNode: win });
 
   let degraded = false;
   let disposed = false;
@@ -160,6 +164,15 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     const dt = roll.dt;
     let allLanded = true;
 
+    // 同步触发与当前时间点匹配的物理碰撞音效
+    if (roll.soundEnabled && roll.collisions.length) {
+      while (roll.collisionCursor < roll.collisions.length && roll.collisions[roll.collisionCursor].time <= elapsedSec) {
+        const ev = roll.collisions[roll.collisionCursor];
+        roll.collisionCursor += 1;
+        audio.playImpact(ev);
+      }
+    }
+
     for (const actor of roll.actors) {
       const localSec = elapsedSec - actor.startDelay;
       if (localSec < 0) {
@@ -178,7 +191,7 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
         actor.mesh.quaternion.set(last.quat[0], last.quat[1], last.quat[2], last.quat[3]);
 
         // dropped 骰落地后平滑淡化
-        if (actor.dropped) {
+        if (actor.dropped && !actor.ghost) {
           const sinceLanded = localSec - lastIdx * dt;
           const dropT = Math.min(1, Math.max(0, sinceLanded / DROPPED_FADE_SEC));
           actor.baseOpacity = 0.92 + (DROPPED_FINAL_OPACITY - 0.92) * dropT;
@@ -206,16 +219,17 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
       try { roll.onSettled?.(); } catch {}
     }
 
-    // 落地停留后整体淡出并释放本轮材质
+    // 落地停留后整体淡出并释放本轮材质（幽灵骰停留更短，落地即渐隐消散）
+    const holdSec = roll.ghost ? GHOST_HOLD_AFTER_SETTLE_SEC : HOLD_AFTER_SETTLE_SEC;
     let fadeFactor = 1;
     if (roll.settledAtSec !== null) {
       const holdElapsed = elapsedSec - roll.settledAtSec;
-      if (holdElapsed >= HOLD_AFTER_SETTLE_SEC + FADE_OUT_SEC) {
+      if (holdElapsed >= holdSec + FADE_OUT_SEC) {
         clearActiveRoll({ settle: true });
         return;
       }
-      if (holdElapsed > HOLD_AFTER_SETTLE_SEC) {
-        fadeFactor = Math.max(0, 1 - (holdElapsed - HOLD_AFTER_SETTLE_SEC) / FADE_OUT_SEC);
+      if (holdElapsed > holdSec) {
+        fadeFactor = Math.max(0, 1 - (holdElapsed - holdSec) / FADE_OUT_SEC);
       }
     }
 
@@ -233,7 +247,7 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     rafId = win.requestAnimationFrame(animateFrame);
   }
 
-  function playRoll(items, { onSettled } = {}) {
+  function playRoll(items, { onSettled, appearance = null, ghost = false, soundEnabled = true } = {}) {
     if (disposed || degraded || !Array.isArray(items) || !items.length) {
       onSettled?.();
       return false;
@@ -252,15 +266,19 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
       return false;
     }
 
+    const isGhostRoll = Boolean(ghost || sim.results.every(item => item.ghost));
     const actors = sim.results.map(item => {
+      const itemGhost = Boolean(isGhostRoll || item.ghost);
       const geo = getCachedGeometry(item.dieType);
       const materials = atlas.createMaterialsForDie(item.dieType, item.faceRemap, {
         dropped: item.dropped,
         critSuccess: item.critSuccess,
         critFail: item.critFail,
+        ghost: itemGhost,
+        appearance,
       });
       const mesh = new Mesh(geo, materials);
-      mesh.castShadow = true;
+      mesh.castShadow = !itemGhost;
       mesh.receiveShadow = false;
       mesh.visible = item.startDelay <= 0;
       const first = item.frames[0];
@@ -269,14 +287,16 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
         mesh.quaternion.set(first.quat[0], first.quat[1], first.quat[2], first.quat[3]);
       }
       scene.add(mesh);
+      const baseOpacity = itemGhost ? GHOST_BASE_OPACITY : (item.dropped ? 0.92 : (appearance?.material?.type === 'glass' ? 0.84 : 1.0));
       return {
         mesh,
         materials,
         frames: item.frames,
         startDelay: item.startDelay || 0,
         dropped: Boolean(item.dropped),
-        baseOpacity: item.dropped ? 0.92 : 1.0,
-        lastOpacity: 1.0,
+        ghost: itemGhost,
+        baseOpacity,
+        lastOpacity: baseOpacity,
       };
     });
 
@@ -284,6 +304,10 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     activeRoll = {
       actors,
       dt: sim.dt,
+      collisions: Array.isArray(sim.collisions) ? sim.collisions : [],
+      collisionCursor: 0,
+      soundEnabled: Boolean(soundEnabled),
+      ghost: isGhostRoll,
       startMs: win.performance?.now?.() ?? Date.now(),
       settledCalled: false,
       settledAtSec: null,
@@ -306,6 +330,7 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     floorGeo.dispose?.();
     floorMat.dispose?.();
     atlas.dispose();
+    audio.dispose();
     renderer.dispose?.();
     canvas.remove();
   }

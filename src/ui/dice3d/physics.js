@@ -218,17 +218,40 @@ function simulateWave(items, { bounds, rand, maxSteps, dt, wave, obstacles = [] 
 
   const bodies = items.map((item, index) => {
     const body = createDieBody(item, index, items.length, { diceMaterial, halfW, halfD, rand, wave });
+    body._dice3dKind = 'die';
     world.addBody(body);
     return body;
   });
 
   const tracks = items.map(() => []);
+  const collisions = [];
+  const lastCollisionByPair = new Map();
   let settledFrames = 0;
   let stepsExecuted = 0;
 
   for (let step = 0; step < maxSteps; step += 1) {
     world.step(dt);
     stepsExecuted = step + 1;
+    const simTime = stepsExecuted * dt;
+
+    // 采集有效碰撞事件（桌面撞击 vs 骰子互撞）与相对速度，供 WebAudio 合成器回放
+    if (collisions.length < 32 && Array.isArray(world.contacts)) {
+      for (let c = 0; c < world.contacts.length; c += 1) {
+        const contact = world.contacts[c];
+        const bi = contact?.bi;
+        const bj = contact?.bj;
+        if (!bi || !bj) continue;
+        const relVel = Math.abs(contact.getImpactVelocityAlongNormal?.() || 0);
+        if (relVel < 1.15) continue;
+        const pairKey = bi.id < bj.id ? `${bi.id}:${bj.id}` : `${bj.id}:${bi.id}`;
+        const prevTime = lastCollisionByPair.get(pairKey) ?? -1;
+        if (simTime - prevTime < 0.06) continue;
+        lastCollisionByPair.set(pairKey, simTime);
+        const kind = bi._dice3dKind === 'die' && bj._dice3dKind === 'die' ? 'dice' : 'table';
+        collisions.push({ time: simTime, kind, speed: Number(relVel.toFixed(2)) });
+        if (collisions.length >= 32) break;
+      }
+    }
 
     let allSettled = true;
     for (let i = 0; i < bodies.length; i += 1) {
@@ -254,7 +277,7 @@ function simulateWave(items, { bounds, rand, maxSteps, dt, wave, obstacles = [] 
     }
   }
 
-  return items.map((item, index) => {
+  const simulated = items.map((item, index) => {
     const frames = tracks[index];
     const last = frames[frames.length - 1];
     const landedFaceIndex = detectLandedFaceIndex(item.dieType, last.quat);
@@ -269,11 +292,13 @@ function simulateWave(items, { bounds, rand, maxSteps, dt, wave, obstacles = [] 
       faceRemap,
     };
   });
+
+  return { results: simulated, collisions };
 }
 
 /**
  * 离线同步模拟整批 3D 骰子抛掷轨迹，并完成落地朝上面材质重映射校准。
- * 支持常规波次（wave 0）与爆骰二段延迟波次（wave 1）。
+ * 支持常规波次（wave 0）与爆骰二段延迟波次（wave 1），同时输出碰撞音效时间表。
  */
 export function simulateDiceRoll(items, {
   bounds = { halfWidth: 9.5, halfDepth: 6.0 },
@@ -287,6 +312,7 @@ export function simulateDiceRoll(items, {
       dt,
       totalDuration: 0,
       results: [],
+      collisions: [],
     };
   }
 
@@ -294,21 +320,28 @@ export function simulateDiceRoll(items, {
   const wave0Items = list.filter(item => (item.wave || 0) === 0);
   const wave1Items = list.filter(item => (item.wave || 0) > 0);
 
-  const wave0Results = wave0Items.length
+  const wave0Sim = wave0Items.length
     ? simulateWave(wave0Items, { bounds, rand, maxSteps, dt, wave: 0 })
-    : [];
+    : { results: [], collisions: [] };
+  const wave0Results = wave0Sim.results;
 
   const wave0MaxSteps = wave0Results.reduce((max, r) => Math.max(max, r.frames.length), 0);
   const wave1StartDelay = wave0Items.length ? Math.min(1.1, Math.max(0.45, wave0MaxSteps * dt * 0.55)) : 0;
 
-  const wave1Results = wave1Items.length
+  const wave1Sim = wave1Items.length
     ? simulateWave(wave1Items, { bounds, rand, maxSteps, dt, wave: 1, obstacles: wave0Results })
-    : [];
+    : { results: [], collisions: [] };
+  const wave1Results = wave1Sim.results;
 
   const allResults = [
     ...wave0Results.map(r => ({ ...r, startDelay: 0 })),
     ...wave1Results.map(r => ({ ...r, startDelay: wave1StartDelay })),
   ];
+
+  const collisions = [
+    ...wave0Sim.collisions,
+    ...wave1Sim.collisions.map(ev => ({ ...ev, time: ev.time + wave1StartDelay })),
+  ].sort((a, b) => a.time - b.time);
 
   const totalDuration = allResults.reduce(
     (max, r) => Math.max(max, r.startDelay + r.frames.length * dt),
@@ -319,5 +352,6 @@ export function simulateDiceRoll(items, {
     dt,
     totalDuration,
     results: allResults,
+    collisions,
   };
 }

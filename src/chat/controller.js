@@ -989,13 +989,15 @@ export function createChatController({ selection } = {}) {
           knownMessageIds.add(id);
           if (message.type !== 'roll' || !message.data || typeof message.data !== 'object') continue;
           const kind = message.data.kind;
-          const isDicePayload = kind === 'dice-roll' || kind === 'dice-roll-batch' || Boolean(message.data.roll) || Array.isArray(message.data.results);
+          const hasGhostHint = Boolean(message.data.ghostDiceHint);
+          const isDicePayload = kind === 'dice-roll' || kind === 'dice-roll-batch' || Boolean(message.data.roll) || Array.isArray(message.data.results) || hasGhostHint;
           if (!isDicePayload) continue;
           const dice3d = api.dice3d;
           if (!dice3d || typeof dice3d.playFromChatData !== 'function') continue;
-          const delayReveal = Boolean(dice3d.shouldDelayReveal?.());
+          const delayReveal = !hasGhostHint && Boolean(dice3d.shouldDelayReveal?.());
           let settledSync = false;
           const started = dice3d.playFromChatData(message.data, {
+            sender: message.sender || null,
             onSettled: () => {
               settledSync = true;
               revealPendingRoll(id);
@@ -1008,6 +1010,11 @@ export function createChatController({ selection } = {}) {
           }
         }
       }
+
+      const offDiceGhost = api.on?.('dice:ghost', ghostDiceHint => {
+        if (!ghostDiceHint || typeof ghostDiceHint !== 'object') return;
+        api.dice3d?.playGhostHint?.(ghostDiceHint);
+      });
 
       api.chat = {
         message: (text, data = null) => append('chat', text, data),
@@ -1449,6 +1456,7 @@ export function createChatController({ selection } = {}) {
       documentNode.addEventListener('keydown', handleEscape);
       off.push(api.on?.('app:destroy', () => {
         for (const timer of revealTimers.values()) clearTimeout(timer);
+        offDiceGhost?.();
         revealTimers.clear();
         pendingRevealIds.clear();
         documentNode.removeEventListener('keydown', handleEscape);

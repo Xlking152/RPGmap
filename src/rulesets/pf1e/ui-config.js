@@ -286,6 +286,23 @@ export const PF1E_UI_CONFIG = {
     fullEditGrid: true,
     defaultRollMode: 'd20',
   },
+  dice: {
+    defaultPresetId: 'emerald-mithril',
+    rollKindColors: {
+      attack: { bodyColor: '#7c2d12', edgeColor: '#fb923c', labelColor: '#fff7ed' },
+      damage: { bodyColor: '#7f1d1d', edgeColor: '#f87171', labelColor: '#fef2f2' },
+      save: { bodyColor: '#1e3a8a', edgeColor: '#60a5fa', labelColor: '#eff6ff' },
+      initiative: { bodyColor: '#4c1d95', edgeColor: '#c084fc', labelColor: '#faf5ff' },
+      skill: { bodyColor: '#064e3b', edgeColor: '#34d399', labelColor: '#ecfdf5' },
+    },
+    damageTypeColors: {
+      fire: { bodyColor: '#9a3412', edgeColor: '#fb923c', labelColor: '#fef08a' },
+      cold: { bodyColor: '#0c4a6e', edgeColor: '#38bdf8', labelColor: '#e0f2fe' },
+      electricity: { bodyColor: '#312e81', edgeColor: '#a5b4fc', labelColor: '#fef08a' },
+      acid: { bodyColor: '#1a2e05', edgeColor: '#84cc16', labelColor: '#ecfccb' },
+      sonic: { bodyColor: '#581c87', edgeColor: '#e879f9', labelColor: '#fdf4ff' },
+    },
+  },
   modifierTargetOptions: PF1E_MODIFIER_TARGET_OPTIONS,
   bonusTypeOptions: PF1E_BONUS_TYPE_OPTIONS,
   resistanceOptions: PF1E_RESISTANCE_OPTIONS,

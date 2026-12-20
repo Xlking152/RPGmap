@@ -227,8 +227,9 @@
 
 .dice-tray-3d-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 10px 14px;
   padding: 6px 9px;
   border-radius: 6px;
   background: var(--ui-surface-alt);
@@ -236,6 +237,21 @@
 
 .dice-tray-3d-row input:disabled + span {
   opacity: 0.48;
+}
+
+.dice-appearance-btn {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dice-appearance-btn:hover {
+  border-color: var(--ui-accent);
 }
 
 .dice-tray-footer {

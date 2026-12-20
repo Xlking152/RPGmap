@@ -202,7 +202,7 @@ export default defineConfig(({ command }) => ({
             },
             {
               name: 'dice-3d-engine',
-              test: /[\\/]node_modules[\\/](?:three|cannon-es)[\\/]|[\\/]src[\\/]ui[\\/]dice3d[\\/](?:engine|physics|geometry|texture-atlas)\.js$/,
+              test: /[\\/]node_modules[\\/](?:three|cannon-es)[\\/]|[\\/]src[\\/]ui[\\/]dice3d[\\/](?:engine|physics|geometry|texture-atlas|audio|editor-modal)\.js$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -218,7 +218,7 @@ export default defineConfig(({ command }) => ({
                   || runtimeWorkers.workerDependencies.has(moduleId)
                   || runtimeWorkers.bootDependencies.has(moduleId)) return false;
                 if (/\/node_modules\/(?:three|cannon-es)\//.test(moduleId)
-                  || /\/src\/ui\/dice3d\/(?:engine|physics|geometry|texture-atlas)\.js$/.test(moduleId)) return false;
+                  || /\/src\/ui\/dice3d\/(?:engine|physics|geometry|texture-atlas|audio|editor-modal)\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/lucide\//.test(moduleId) || /\/src\/ui\/icons\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/(?:leaflet|polygon-clipping)\//.test(moduleId)) return true;
                 if (!moduleId.includes('/src/')) return false;

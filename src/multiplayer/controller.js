@@ -1118,6 +1118,11 @@ export function createMultiplayerController() {
           return;
         }
 
+        if (message.type === 'dice.ghost' && message.ghostDiceHint) {
+          api.emit?.('dice:ghost', message.ghostDiceHint);
+          return;
+        }
+
         if ([
           'action.cast.ack', 'action.resolve.ack', 'action.undo.ack',
           'actor.edit.request.ack', 'actor.edit.review.ack',

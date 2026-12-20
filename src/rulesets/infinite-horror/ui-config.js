@@ -150,6 +150,20 @@ export const INFINITE_HORROR_UI_CONFIG = {
     fullEditGrid: false,
     defaultRollMode: 'pool-d10',
   },
+  dice: {
+    defaultPresetId: 'crimson-obsidian',
+    rollKindColors: {
+      pool: { bodyColor: '#2b0d14', edgeColor: '#dc2626', labelColor: '#fde68a' },
+      check: { bodyColor: '#1e1b4b', edgeColor: '#818cf8', labelColor: '#e0e7ff' },
+      attack: { bodyColor: '#7f1d1d', edgeColor: '#ef4444', labelColor: '#fef2f2' },
+      initiative: { bodyColor: '#134e4a', edgeColor: '#2dd4bf', labelColor: '#f0fdfa' },
+    },
+    damageTypeColors: {
+      aggravated: { bodyColor: '#450a0a', edgeColor: '#f43f5e', labelColor: '#ffe4e6' },
+      lethal: { bodyColor: '#7c2d12', edgeColor: '#f97316', labelColor: '#ffedd5' },
+      bashing: { bodyColor: '#334155', edgeColor: '#94a3b8', labelColor: '#f1f5f9' },
+    },
+  },
   modifierTargetOptions: INFINITE_HORROR_MODIFIER_TARGET_OPTIONS,
   bonusTypeOptions: INFINITE_HORROR_BONUS_TYPE_OPTIONS,
   resistanceOptions: [],

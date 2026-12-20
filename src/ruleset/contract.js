@@ -223,6 +223,31 @@ function prepareHealthPresentation(raw = {}) {
   });
 }
 
+function normalizeDiceColorMap(raw) {
+  const source = plainObject(raw);
+  const out = {};
+  for (const [key, value] of Object.entries(source)) {
+    const cleanKey = text(key);
+    if (!cleanKey || !value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const entry = {};
+    if (text(value.presetId)) entry.presetId = text(value.presetId);
+    if (text(value.bodyColor)) entry.bodyColor = text(value.bodyColor);
+    if (text(value.labelColor)) entry.labelColor = text(value.labelColor);
+    if (text(value.edgeColor)) entry.edgeColor = text(value.edgeColor);
+    if (Object.keys(entry).length) out[cleanKey] = Object.freeze(entry);
+  }
+  return Object.freeze(out);
+}
+
+function prepareDiceUiConfig(raw = {}) {
+  const source = plainObject(raw);
+  return Object.freeze({
+    defaultPresetId: text(source.defaultPresetId) || null,
+    rollKindColors: normalizeDiceColorMap(source.rollKindColors),
+    damageTypeColors: normalizeDiceColorMap(source.damageTypeColors),
+  });
+}
+
 function prepareUiConfig(raw = {}) {
   const source = plainObject(raw);
   const radar = plainObject(source.radar);
@@ -248,6 +273,7 @@ function prepareUiConfig(raw = {}) {
       fullEditGrid: features.fullEditGrid === true,
       defaultRollMode: text(features.defaultRollMode, 'pool-d10'),
     }),
+    dice: prepareDiceUiConfig(source.dice),
     modifierTargetOptions: frozenArray(source.modifierTargetOptions),
     bonusTypeOptions: frozenArray(source.bonusTypeOptions),
     resistanceOptions: frozenArray(source.resistanceOptions),
