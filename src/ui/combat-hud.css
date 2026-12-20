@@ -115,11 +115,11 @@
 .rpg-hud-shell {
   position: relative;
   display: grid;
-  grid-template-columns: 112px minmax(92px, 112px) minmax(220px, 300px) auto;
+  grid-template-columns: 118px minmax(92px, 112px) minmax(220px, 300px) auto;
   gap: 10px;
   align-items: stretch;
   padding: 12px 12px 10px;
-  min-height: 176px;
+  min-height: 184px;
   max-height: 420px;
   box-sizing: border-box;
   border-radius: 14px;
@@ -161,37 +161,40 @@
   background: rgba(56, 189, 248, 0.85);
 }
 
-/* Col 1: Portrait card + centered name/level below */
+/* Col 1: Portrait card (fuller 1-inch vertical photo ratio) + centered name/level below */
 .rpg-hud-col-portrait {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 5px;
   min-width: 0;
+  height: 100%;
 }
 
 .rpg-hud-portrait {
   position: relative;
-  width: 92px;
-  height: 92px;
-  border-radius: 12px;
+  width: 108px;
+  flex: 1 1 138px;
+  min-height: 136px;
+  max-height: 220px;
+  border-radius: 10px;
   overflow: hidden;
-  border: 2px solid rgba(245, 158, 11, 0.65);
-  background: #1e293b;
+  border: 2px solid rgba(245, 158, 11, 0.72);
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   cursor: pointer;
-  flex-shrink: 0;
   display: grid;
   place-items: center;
   color: #f8fafc;
   font-weight: 700;
-  font-size: 28px;
+  font-size: 36px;
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .rpg-hud-portrait:hover {
   border-color: #fbbf24;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.42);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.2);
   transform: translateY(-1px);
 }
 
@@ -199,6 +202,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center top;
   display: block;
 }
 
@@ -207,7 +211,7 @@
   font-weight: 700;
   color: #f8fafc;
   text-align: center;
-  max-width: 108px;
+  max-width: 114px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -218,7 +222,7 @@
   font-size: 10px;
   color: #cbd5e1;
   text-align: center;
-  max-width: 108px;
+  max-width: 114px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
