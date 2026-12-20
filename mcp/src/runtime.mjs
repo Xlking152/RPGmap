@@ -7,6 +7,11 @@ import {
   parseExplicitDisposition,
   resolveActorDisposition,
 } from '../../src/actor/classification.js';
+import {
+  buildWeaponSummary,
+  findPrimaryWeaponItem,
+  isInfiniteAmmoEnabled,
+} from '../../src/actor/weapon-ammo.js';
 import { isAlly } from '../../src/actions/targeting.js';
 import {
   awardActorXp,
@@ -488,7 +493,7 @@ function extractHealthSummary(actor, token, activeRuleset = null) {
   };
 }
 
-function buildActorSheetSummary(actor, token, activeRuleset, byId) {
+function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettings = null } = {}) {
   let derived = null;
   if (actor && typeof activeRuleset?.actor?.derive === 'function') {
     try {
@@ -618,15 +623,44 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId) {
   }
 
   // Inventory & Charges
-  const inventory = (Array.isArray(system.inventory) ? system.inventory : []).slice(0, 80).map(item => ({
+  const rawInventory = Array.isArray(system.inventory) ? system.inventory : [];
+  const inventory = rawInventory.slice(0, 80).map(item => ({
     id: String(item.id || ''),
     name: item.name || String(item.id || '未命名物品'),
+    ...(item.category ? { category: String(item.category) } : {}),
     quantity: Number(item.quantity ?? 1),
+    ...(Number(item.weight) > 0 ? { weight: Number(item.weight) } : {}),
     equipped: Boolean(item.equipped),
+    ...(item.isPrimary === true ? { isPrimary: true } : {}),
     ...(item.charges && Number(item.charges.max) > 0
       ? { charges: { current: Number(item.charges.current ?? 0), max: Number(item.charges.max) } }
       : {}),
   }));
+  const primaryItem = findPrimaryWeaponItem(actor);
+  const primaryWeapon = primaryItem ? buildWeaponSummary(primaryItem, actor, { worldSettings }) : null;
+  const ammo = rawInventory
+    .filter(item => item && String(item.category) === 'ammo')
+    .slice(0, 40)
+    .map(item => {
+      const qty = Math.max(0, Number(item.quantity ?? 0));
+      const w = Math.max(0, Number(item.weight ?? 0));
+      return {
+        id: String(item.id || ''),
+        name: item.name || String(item.id || '弹药'),
+        quantity: qty,
+        weight: w,
+        totalWeight: Math.round(qty * w * 100) / 100,
+      };
+    });
+  const encumbrance = derived?.encumbrance && typeof derived.encumbrance === 'object'
+    ? {
+      totalWeight: Number(derived.encumbrance.totalWeight ?? 0),
+      loadLevel: String(derived.encumbrance.loadLevel || 'light'),
+      ...(derived.encumbrance.lightMax != null ? { lightMax: Number(derived.encumbrance.lightMax) } : {}),
+      ...(derived.encumbrance.mediumMax != null ? { mediumMax: Number(derived.encumbrance.mediumMax) } : {}),
+      ...(derived.encumbrance.heavyMax != null ? { heavyMax: Number(derived.encumbrance.heavyMax) } : {}),
+    }
+    : null;
 
   // Features
   const features = (Array.isArray(system.features) ? system.features : []).slice(0, 60).map(feat => ({
@@ -667,6 +701,10 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId) {
     spellSlots,
     resources,
     inventory,
+    primaryWeapon,
+    ammo,
+    ...(encumbrance ? { encumbrance } : {}),
+    ...(worldSettings?.infiniteAmmo === true ? { infiniteAmmoMode: true } : {}),
     features,
     actions,
     statuses: [
@@ -2677,6 +2715,32 @@ export function createMcpRuntime({
         const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
         const inv = Array.isArray(actor.system?.inventory) ? actor.system.inventory : [];
         const foundItem = inv.find(entry => String(entry?.id) === itemId);
+        const bypassAmmo = Boolean(
+          delta < 0
+          && foundItem?.category === 'ammo'
+          && isInfiniteAmmoEnabled({ worldSettings: worldV2?.settings }),
+        );
+        if (bypassAmmo) {
+          const defaultLog = `${actorName} 发射了 ${Math.abs(delta)} 发「${foundItem?.name || itemId}」（无限弹药模式，未扣除库存）`;
+          ops.push({
+            type: 'chat.append',
+            payload: {
+              event: 'combat',
+              text: args.narration ? asString(args.narration, 'narration') : defaultLog,
+            },
+          });
+          summary = {
+            tool: 'spend_resource',
+            actorId: String(actor.id),
+            actorName,
+            resourceKind: 'ammo',
+            target: itemId,
+            delta: 0,
+            requestedDelta: delta,
+            infiniteAmmo: true,
+          };
+          return { ops, summary };
+        }
         if (delta < 0) {
           ops.push({
             type: 'actor.runtime.perform',
@@ -3096,7 +3160,9 @@ export function createMcpRuntime({
       } else {
         throw fail('请提供 actorId 或 tokenId');
       }
-      const summary = buildActorSheetSummary(actor, token, activeRuleset, byId);
+      const summary = buildActorSheetSummary(actor, token, activeRuleset, byId, {
+        worldSettings: worldV2?.settings || null,
+      });
       return toolJsonResult({
         worldId: worldSnapshot.worldId,
         rulesetId: worldV2?.ruleset?.id || activeRuleset?.id || null,

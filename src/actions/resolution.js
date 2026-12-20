@@ -1,4 +1,5 @@
 import { performActorOperation } from '../actor/model.js';
+import { findActorAmmoItem, isInfiniteAmmoEnabled, normalizeAmmoSpec } from '../actor/weapon-ammo.js';
 import { describeHealth } from '../health/model.js';
 import { commitDamageEvent, createDamagePreview } from '../engine/state.js';
 import { getStatusDefinitions, reduceStatusOperation } from '../status/model.js';
@@ -236,7 +237,52 @@ function readActorResourceCurrentMax(actor, resourceId, ruleset) {
   return null;
 }
 
-export function inspectActionResourceCost(action, casterActor = null, { ruleset = null } = {}) {
+export function resolveActionAmmoSpec(action) {
+  if (!action || typeof action !== 'object') return null;
+  if (action.cost?.type === 'ammo') {
+    return normalizeAmmoSpec({
+      itemId: action.cost.itemId,
+      itemName: action.cost.itemName || (action.cost.label && action.cost.label !== '弹药' ? action.cost.label : ''),
+      perShot: action.cost.perShot ?? action.cost.amount ?? 1,
+      infinite: action.cost.infinite === true,
+    }, { allowEmpty: true });
+  }
+  if (action.ammo && typeof action.ammo === 'object') {
+    return normalizeAmmoSpec(action.ammo, { allowEmpty: false });
+  }
+  return null;
+}
+
+export function inspectActionResourceCost(action, casterActor = null, {
+  ruleset = null,
+  worldSettings = null,
+  perShotOverride = null,
+  forceInfiniteAmmo = false,
+} = {}) {
+  const ammoSpec = resolveActionAmmoSpec(action);
+  if (ammoSpec) {
+    const perShot = perShotOverride !== null && perShotOverride !== undefined && Number(perShotOverride) >= 1
+      ? Math.max(1, Math.floor(Number(perShotOverride)))
+      : ammoSpec.perShot;
+    const matched = casterActor ? findActorAmmoItem(casterActor, ammoSpec) : null;
+    const current = matched ? finiteNonNegativeInt(matched.quantity, 0) : 0;
+    const infinite = forceInfiniteAmmo === true || isInfiniteAmmoEnabled({ ammoSpec, worldSettings });
+    const label = matched?.name || ammoSpec.itemName || action?.cost?.label || '弹药';
+    return {
+      type: 'ammo',
+      spellLevel: null,
+      resourceId: null,
+      itemId: matched?.id ? String(matched.id) : (ammoSpec.itemId || ''),
+      itemName: matched?.name || ammoSpec.itemName || '弹药',
+      amount: perShot,
+      perShot,
+      label,
+      current,
+      max: Math.max(current, perShot),
+      infinite,
+      sufficient: infinite || current >= perShot,
+    };
+  }
   const cost = action?.cost;
   if (!cost || typeof cost !== 'object') return null;
   const type = String(cost.type || '');
@@ -291,6 +337,8 @@ export function consumeCasterResourceInState(rawState, {
   action = null,
   force = false,
   ruleset = null,
+  perShotOverride = null,
+  forceInfiniteAmmo = false,
 } = {}) {
   const state = clone(rawState);
   const world = state?.preferences?.worldV2;
@@ -318,36 +366,62 @@ export function consumeCasterResourceInState(rawState, {
     if (base) actor = clone(base);
   }
 
-  const check = inspectActionResourceCost(action, actor, { ruleset });
+  const check = inspectActionResourceCost(action, actor, {
+    ruleset,
+    worldSettings: world.settings || null,
+    perShotOverride,
+    forceInfiniteAmmo,
+  });
   if (!check) return { state, resourceConsumed: null };
   if (!actor) {
-    if (force) return { state, resourceConsumed: null };
+    if (force || check.infinite) return { state, resourceConsumed: null };
     throw Object.assign(new Error(`${check.label}不足（找不到施放者角色）`), { code: 'insufficient_resource' });
   }
   if (!check.sufficient && !force) {
+    const errMsg = check.type === 'ammo'
+      ? `${check.label}不足（当前 ${check.current}，需要 ${check.amount}）`
+      : `${check.label}不足（当前 ${check.current}/${check.max}）`;
     throw Object.assign(
-      new Error(`${check.label}不足（当前 ${check.current}/${check.max}）`),
+      new Error(errMsg),
       { code: 'insufficient_resource', resource: check },
     );
   }
 
   const beforeCurrent = check.current;
-  const deductAmount = Math.min(beforeCurrent, check.amount);
+  const deductAmount = check.infinite ? 0 : Math.min(beforeCurrent, check.amount);
   let afterCurrent = beforeCurrent;
   if (deductAmount > 0) {
-    const op = check.type === 'spellSlot'
-      ? { type: 'spellSlot.step', level: check.spellLevel, amount: -deductAmount }
-      : { type: 'resource.step', resourceId: check.resourceId, amount: -deductAmount };
-    const result = performActorOperation(actor, op, { ruleset });
-    if (result?.changed) {
-      afterCurrent = Number.isFinite(Number(result.value)) ? Number(result.value) : Math.max(0, beforeCurrent - deductAmount);
-      if (token) {
-        writeResolvedActorBack({ world, scene, token, actor, ruleset });
-      } else {
-        const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
-        if (idx >= 0) world.actors[idx] = actor;
+    if (check.type === 'ammo') {
+      const targetItem = findActorAmmoItem(actor, { itemId: check.itemId, itemName: check.itemName });
+      if (targetItem) {
+        const nextQty = Math.max(0, finiteNonNegativeInt(targetItem.quantity, 0) - deductAmount);
+        const result = performActorOperation(actor, { type: 'item.upsert', item: { ...targetItem, quantity: nextQty } }, { ruleset });
+        if (result?.changed) {
+          afterCurrent = nextQty;
+          if (token) {
+            writeResolvedActorBack({ world, scene, token, actor, ruleset });
+          } else {
+            const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
+            if (idx >= 0) world.actors[idx] = actor;
+          }
+          syncEntitySystemMirror(state, world, scene);
+        }
       }
-      syncEntitySystemMirror(state, world, scene);
+    } else {
+      const op = check.type === 'spellSlot'
+        ? { type: 'spellSlot.step', level: check.spellLevel, amount: -deductAmount }
+        : { type: 'resource.step', resourceId: check.resourceId, amount: -deductAmount };
+      const result = performActorOperation(actor, op, { ruleset });
+      if (result?.changed) {
+        afterCurrent = Number.isFinite(Number(result.value)) ? Number(result.value) : Math.max(0, beforeCurrent - deductAmount);
+        if (token) {
+          writeResolvedActorBack({ world, scene, token, actor, ruleset });
+        } else {
+          const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
+          if (idx >= 0) world.actors[idx] = actor;
+        }
+        syncEntitySystemMirror(state, world, scene);
+      }
     }
   }
 
@@ -358,6 +432,13 @@ export function consumeCasterResourceInState(rawState, {
     type: check.type,
     ...(check.type === 'spellSlot' ? { spellLevel: check.spellLevel } : {}),
     ...(check.type === 'resource' ? { resourceId: check.resourceId } : {}),
+    ...(check.type === 'ammo' ? {
+      itemId: check.itemId,
+      itemName: check.itemName,
+      perShot: check.perShot,
+      deducted: beforeCurrent - afterCurrent,
+      ...(check.infinite ? { infinite: true } : {}),
+    } : {}),
     amount: check.amount,
     label: check.label,
     beforeCurrent,
@@ -376,9 +457,10 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   const scene = world.scenes.find(item => String(item?.id) === String(world.activeSceneId)) || world.scenes[0];
   if (!scene) return { state, refunded: false, refundAmount: 0 };
 
+  if (resourceConsumed.infinite === true) return { state, refunded: true, refundAmount: 0 };
   const actualSpent = Math.max(0, Number(resourceConsumed.beforeCurrent) - Number(resourceConsumed.afterCurrent));
   const requested = Number.isFinite(actualSpent)
-    ? (resourceConsumed.forced ? actualSpent : Math.max(actualSpent, finiteNonNegativeInt(resourceConsumed.amount, 0)))
+    ? (resourceConsumed.forced || resourceConsumed.type === 'ammo' ? actualSpent : Math.max(actualSpent, finiteNonNegativeInt(resourceConsumed.amount, 0)))
     : finiteNonNegativeInt(resourceConsumed.amount, 0);
   if (requested <= 0) return { state, refunded: true, refundAmount: 0 };
 
@@ -398,6 +480,23 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
     if (base) actor = clone(base);
   }
   if (!actor) return { state, refunded: false, refundAmount: 0 };
+
+  if (resourceConsumed.type === 'ammo') {
+    const targetItem = findActorAmmoItem(actor, { itemId: resourceConsumed.itemId, itemName: resourceConsumed.itemName });
+    if (!targetItem) return { state, refunded: false, refundAmount: 0 };
+    const curQty = finiteNonNegativeInt(targetItem.quantity, 0);
+    const nextQty = curQty + requested;
+    const result = performActorOperation(actor, { type: 'item.upsert', item: { ...targetItem, quantity: nextQty } }, { ruleset });
+    if (result?.changed) {
+      if (token) writeResolvedActorBack({ world, scene, token, actor, ruleset });
+      else {
+        const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
+        if (idx >= 0) world.actors[idx] = actor;
+      }
+      syncEntitySystemMirror(state, world, scene);
+    }
+    return { state, refunded: true, refundAmount: requested, beforeCurrent: curQty, afterCurrent: nextQty };
+  }
 
   let beforeCurrent = 0;
   let effectiveMax = 0;

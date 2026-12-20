@@ -38,9 +38,9 @@ function sendJson(res, status, body) {
   res.body = body;
 }
 
-test('builtin icon catalog contains 96-110 named RPG Lucide icons', () => {
+test('builtin icon catalog contains 96-120 named RPG Lucide icons and custom weapon silhouettes', () => {
   const count = Object.keys(BUILTIN_ICONS).length;
-  assert.ok(count >= 96 && count <= 110, `expected 96..110 builtin icons, got ${count}`);
+  assert.ok(count >= 96 && count <= 120, `expected 96..120 builtin icons, got ${count}`);
 });
 
 test('normalizeActionDefinition preserves sanitized icon and whitelisted iconTone', () => {

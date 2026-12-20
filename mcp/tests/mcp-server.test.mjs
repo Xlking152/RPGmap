@@ -1395,3 +1395,45 @@ test('set_actor_disposition dynamically switches disposition and updates friendl
   assert.ok(!qHostileData.excludedAllyTokenIds.includes('tok-npc'));
   assert.ok(qHostileData.hitTargets.some(t => t.tokenId === 'tok-npc' && t.disposition === 'hostile'));
 });
+
+test('get_actor_sheet exposes primaryWeapon, ammo, encumbrance and spend_resource honors infiniteAmmo', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  const { runtime, world, commits } = createHarness({ rulesetId: 'pf1e', getRuleset: () => pf1eRuleset });
+  const hero = world.state.preferences.worldV2.actors.find(a => a.id === 'actor-hero');
+  hero.system.attributes = { str: 14, dex: 16, con: 12, int: 10, wis: 10, cha: 10 };
+  hero.system.inventory = [
+    {
+      id: 'w-bow', name: '长弓', category: 'weapon', quantity: 1, weight: 3, valueGp: 75, equipped: true, isPrimary: true,
+      weapon: { damageFormula: '1d8', damageType: '穿刺', attackType: 'ranged', rangeMeters: 30, ammoItemId: 'ammo-1', ammoName: '箭矢', ammoPerShot: 1 },
+    },
+    { id: 'ammo-1', name: '箭矢', category: 'ammo', quantity: 10, weight: 0.2, valueGp: 0.05, equipped: false },
+  ];
+
+  const sheet1 = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 950, method: 'tools/call',
+    params: { name: 'get_actor_sheet', arguments: { actorId: 'actor-hero' } },
+  })).result.content[0].text);
+  assert.equal(sheet1.primaryWeapon.name, '长弓');
+  assert.equal(sheet1.primaryWeapon.ammoRemaining, 10);
+  assert.equal(sheet1.primaryWeapon.infiniteAmmo, false);
+  assert.equal(sheet1.ammo.length, 1);
+  assert.equal(sheet1.ammo[0].quantity, 10);
+  assert.equal(sheet1.encumbrance.totalWeight, 5);
+
+  // Enable global infiniteAmmo and verify spend_resource skips item.consume
+  world.state.preferences.worldV2.settings = { infiniteAmmo: true };
+  const sheet2 = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 951, method: 'tools/call',
+    params: { name: 'get_actor_sheet', arguments: { actorId: 'actor-hero' } },
+  })).result.content[0].text);
+  assert.equal(sheet2.infiniteAmmoMode, true);
+  assert.equal(sheet2.primaryWeapon.infiniteAmmo, true);
+
+  const spend = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 952, method: 'tools/call',
+    params: { name: 'spend_resource', arguments: { actorId: 'actor-hero', itemId: 'ammo-1', delta: -3 } },
+  })).result.content[0].text);
+  assert.equal(spend.infiniteAmmo, true);
+  assert.equal(spend.delta, 0);
+  assert.equal(commits.at(-1).operations.some(op => op.type === 'actor.runtime.perform'), false);
+});

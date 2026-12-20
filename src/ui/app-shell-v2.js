@@ -169,6 +169,8 @@ export function createAppShellUiV2() {
       let combatModeRow = null;
       let sheetEditModeSelect = null;
       let sheetEditModeRow = null;
+      let infiniteAmmoCheckbox = null;
+      let infiniteAmmoRow = null;
       if (toolbarRight) {
         toolbarRight.replaceChildren();
         exportButton = button(documentNode, '导出', async () => {
@@ -253,8 +255,30 @@ export function createAppShellUiV2() {
         });
         sheetEditModeRow.append(sheetEditModeSelect);
 
+        infiniteAmmoRow = documentNode.createElement('label');
+        infiniteAmmoRow.className = 'field';
+        infiniteAmmoRow.style.cssText = 'padding:4px 6px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;';
+        infiniteAmmoRow.innerHTML = '<span>无限弹药模式</span>';
+        infiniteAmmoCheckbox = documentNode.createElement('input');
+        infiniteAmmoCheckbox.type = 'checkbox';
+        infiniteAmmoCheckbox.dataset.infiniteAmmoToggle = 'true';
+        infiniteAmmoCheckbox.addEventListener('change', async () => {
+          const enabled = infiniteAmmoCheckbox.checked === true;
+          try {
+            await api.world?.performOperations?.([{
+              type: 'world.settings.patch',
+              payload: { patch: { infiniteAmmo: enabled } },
+            }], { source: 'world-settings:infinite-ammo', render: true });
+            api.showToast?.(enabled ? '已开启全局无限弹药模式' : '已关闭全局无限弹药模式', 'success');
+          } catch (error) {
+            api.showToast?.(`切换无限弹药失败：${error?.message || error}`, 'error');
+            syncWorldSettingsControls();
+          }
+        });
+        infiniteAmmoRow.append(infiniteAmmoCheckbox);
+
         resetButton.classList.add('danger'); clearButton.classList.add('danger');
-        menuBody.append(unitRow, combatModeRow, sheetEditModeRow);
+        menuBody.append(unitRow, combatModeRow, sheetEditModeRow, infiniteAmmoRow);
         if (actorImport) menuBody.append(actorImport);
         menuBody.append(exportButton, importButton, button(documentNode, '回到底图', () => api.resetView?.()), resetButton, clearButton);
         menuBody.addEventListener('click', event => { if (event.target.closest('button')) menu.open = false; });
@@ -277,6 +301,10 @@ export function createAppShellUiV2() {
           sheetEditModeSelect.value = editMode;
         }
         if (sheetEditModeRow) sheetEditModeRow.hidden = playerShell();
+        if (infiniteAmmoCheckbox) {
+          infiniteAmmoCheckbox.checked = api.getState?.()?.preferences?.worldV2?.settings?.infiniteAmmo === true;
+        }
+        if (infiniteAmmoRow) infiniteAmmoRow.hidden = playerShell();
       }
 
       importInput.addEventListener('change', async () => {

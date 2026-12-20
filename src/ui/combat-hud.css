@@ -559,6 +559,22 @@ body[data-combat-hud-active="true"] .selected-token-summary {
   line-height: 1;
 }
 
+.rpg-hud-slot-ammo {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 8px;
+  font-weight: 700;
+  color: #fde68a;
+  line-height: 1;
+}
+
+.rpg-hud-slot-ammo.is-short,
+.rpg-hud-slot.is-ammo-short {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.72);
+}
+
 /* Macro editor modal (dark high-contrast) */
 .rpg-macro-modal-backdrop {
   position: fixed;

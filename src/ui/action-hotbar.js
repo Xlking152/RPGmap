@@ -78,11 +78,12 @@ export function resolveHotbarSlots(actor, { ruleset = null, limit = 9 } = {}) {
     const costInfo = inspectActionResourceCost(action, actor, { ruleset });
     const costBadge = costInfo
       ? {
-        text: `${costInfo.current}/${costInfo.max}`,
+        text: costInfo.infinite ? '∞' : `${costInfo.current}/${costInfo.max}`,
         depleted: !costInfo.sufficient,
         label: costInfo.label,
         current: costInfo.current,
         max: costInfo.max,
+        infinite: costInfo.infinite === true,
       }
       : null;
     slots.push({ index: i + 1, action, costBadge });
@@ -161,6 +162,7 @@ export function createActionHotbarSystem() {
           casterToken: ctx.token,
           selectedTargetIds: selectedIds,
           ruleset: api.ruleset,
+          worldSettings: api.getState?.()?.preferences?.worldV2?.settings || null,
           isGm: isGmRole(),
           bypassIfPreferred: true,
           onAim: opts => {

@@ -301,10 +301,14 @@ function prepareHudConfig(raw = {}) {
       filter: item.filter && typeof item.filter === 'object' ? Object.freeze({ ...item.filter }) : null,
     }))
     : defaultMenus;
+  const defaultUnarmedAction = source.defaultUnarmedAction && typeof source.defaultUnarmedAction === 'object'
+    ? Object.freeze(structuredClone(source.defaultUnarmedAction))
+    : null;
   return Object.freeze({
     leftBadges: Object.freeze(leftBadges),
     primaryResources: Object.freeze(primaryResources),
     commandMenus: Object.freeze(commandMenus),
+    ...(defaultUnarmedAction ? { defaultUnarmedAction } : {}),
   });
 }
 

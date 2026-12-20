@@ -14,7 +14,7 @@ import {
 } from 'lucide';
 
 /**
- * 106 个高频 RPG 语义内置矢量兜底图标（具名按需导入，归入 ui-icons chunk，严禁 import *）。
+ * 114 个高频 RPG 语义内置矢量兜底图标（具名按需导入，归入 ui-icons chunk，严禁 import *）。
  */
 export const BUILTIN_ICONS = Object.freeze({
   activity: Activity,
@@ -46,8 +46,21 @@ export const BUILTIN_ICONS = Object.freeze({
   'circle-slash': CircleSlash,
   compass: Compass,
   cpu: Cpu,
+  crossbow: [
+    ['path', { d: 'M4 10c2-3.5 5.2-5 8-5s6 1.5 8 5' }],
+    ['path', { d: 'M4 10l8 2 8-2' }],
+    ['path', { d: 'M12 3v18' }],
+    ['path', { d: 'M10 5l2-2 2 2' }],
+    ['path', { d: 'M9 17h6' }],
+  ],
   crosshair: Crosshair,
   crown: Crown,
+  dagger: [
+    ['path', { d: 'M18 6l-1.2 4.2-4.8 4.8-3-3 4.8-4.8z' }],
+    ['path', { d: 'M7.5 11.5l5 5' }],
+    ['path', { d: 'M9.5 14.5l-4 4' }],
+    ['circle', { cx: '4.5', cy: '19.5', r: '1' }],
+  ],
   dices: Dices,
   droplet: Droplet,
   droplets: Droplets,
@@ -66,6 +79,13 @@ export const BUILTIN_ICONS = Object.freeze({
   ghost: Ghost,
   globe: Globe,
   'graduation-cap': GraduationCap,
+  greatsword: [
+    ['path', { d: 'M20 4l-1.5 5.5L9.5 18.5 5.5 14.5 14.5 5.5z' }],
+    ['path', { d: 'M14 10l-4 4' }],
+    ['path', { d: 'M4 13l7 7' }],
+    ['path', { d: 'M7 17l-3.5 3.5' }],
+    ['circle', { cx: '3', cy: '21', r: '1' }],
+  ],
   hammer: Hammer,
   hand: Hand,
   heart: Heart,
@@ -73,6 +93,11 @@ export const BUILTIN_ICONS = Object.freeze({
   'heart-pulse': HeartPulse,
   'help-circle': HelpCircle,
   hourglass: Hourglass,
+  katana: [
+    ['path', { d: 'M20 3c-2.5 5.5-6.5 9.8-12 13l-1.5-1.5C11.5 11.2 15.8 7 20 3z' }],
+    ['path', { d: 'M5.5 13.5l5 5' }],
+    ['path', { d: 'M7.5 16l-4.5 4.5' }],
+  ],
   key: Key,
   lamp: Lamp,
   leaf: Leaf,
@@ -88,8 +113,18 @@ export const BUILTIN_ICONS = Object.freeze({
   'paw-print': PawPrint,
   pickaxe: Pickaxe,
   pill: Pill,
+  pistol: [
+    ['path', { d: 'M3 9h16v3.5H11l-2.5 7H5l2-7H3z' }],
+    ['path', { d: 'M10.5 12.5v2.5h-2.5' }],
+    ['path', { d: 'M17 7.5v1.5' }],
+  ],
   radio: Radio,
   'refresh-cw': RefreshCw,
+  rifle: [
+    ['path', { d: 'M2 14l4-3h10l1-1h5v2h-5l-1 1.5H12l-.5 4.5H9.5l.5-4.5H7.5L4 17l-2-1z' }],
+    ['path', { d: 'M19 10V8.5' }],
+    ['path', { d: 'M12 10V8.5h3V10' }],
+  ],
   scroll: Scroll,
   'scroll-text': ScrollText,
   search: Search,
@@ -102,7 +137,18 @@ export const BUILTIN_ICONS = Object.freeze({
   snowflake: Snowflake,
   sparkle: Sparkle,
   sparkles: Sparkles,
+  spear: [
+    ['path', { d: 'M3 21L16 8' }],
+    ['path', { d: 'M21 3l-6.5 2.5 4 4z' }],
+    ['path', { d: 'M13.5 7.5l3 3' }],
+  ],
   sprout: Sprout,
+  staff: [
+    ['path', { d: 'M4 21L15.5 9.5' }],
+    ['path', { d: 'M14 7l3-3 3 3-3 3z' }],
+    ['circle', { cx: '17', cy: '7', r: '1' }],
+    ['path', { d: 'M12.5 9.5l2 2' }],
+  ],
   star: Star,
   sun: Sun,
   sword: Sword,
@@ -226,6 +272,11 @@ export const SEMANTIC_ICON_MAP = Object.freeze({
   'sem:combat.*': { builtin: 'swords', tone: 'martial', label: '战斗' },
   'sem:combat.melee.*': { builtin: 'sword', tone: 'martial', label: '近战攻击' },
   'sem:combat.melee.slash': { builtin: 'sword', tone: 'martial', label: '挥砍' },
+  'sem:combat.melee.greatsword': { builtin: 'greatsword', tone: 'martial', label: '巨剑/双手剑' },
+  'sem:combat.melee.katana': { builtin: 'katana', tone: 'martial', label: '太刀/武士刀' },
+  'sem:combat.melee.dagger': { builtin: 'dagger', tone: 'martial', label: '匕首/短剑' },
+  'sem:combat.melee.spear': { builtin: 'spear', tone: 'martial', label: '长枪/战戟' },
+  'sem:combat.melee.staff': { builtin: 'staff', tone: 'arcane', label: '法杖/木杖' },
   'sem:combat.melee.twin': { builtin: 'swords', tone: 'martial', label: '双持连击' },
   'sem:combat.melee.axe': { builtin: 'axe', tone: 'martial', label: '斧击/重劈' },
   'sem:combat.melee.hammer': { builtin: 'hammer', tone: 'martial', label: '锤击/钝击' },
@@ -234,6 +285,7 @@ export const SEMANTIC_ICON_MAP = Object.freeze({
   'sem:combat.melee.bite': { builtin: 'paw-print', tone: 'martial', label: '啃咬/爪击' },
   'sem:combat.ranged.*': { builtin: 'bow-arrow', tone: 'martial', label: '远程攻击' },
   'sem:combat.ranged.bow': { builtin: 'bow-arrow', tone: 'martial', label: '弓箭/射击' },
+  'sem:combat.ranged.crossbow': { builtin: 'crossbow', tone: 'martial', label: '弩/重弩' },
   'sem:combat.ranged.throw': { builtin: 'target', tone: 'martial', label: '投掷' },
   'sem:combat.ranged.snipe': { builtin: 'crosshair', tone: 'martial', label: '瞄准/狙击' },
   'sem:combat.defense.*': { builtin: 'shield', tone: 'martial', label: '防御/格挡' },
@@ -249,10 +301,16 @@ export const SEMANTIC_ICON_MAP = Object.freeze({
   'sem:item.*': { builtin: 'package', tone: 'item', label: '物品' },
   'sem:item.weapon.*': { builtin: 'sword', tone: 'martial', label: '武器' },
   'sem:item.weapon.sword': { builtin: 'sword', tone: 'martial', label: '剑刃' },
+  'sem:item.weapon.greatsword': { builtin: 'greatsword', tone: 'martial', label: '巨剑/双手剑' },
+  'sem:item.weapon.katana': { builtin: 'katana', tone: 'martial', label: '太刀/武士刀' },
+  'sem:item.weapon.dagger': { builtin: 'dagger', tone: 'martial', label: '匕首/短剑' },
+  'sem:item.weapon.spear': { builtin: 'spear', tone: 'martial', label: '长枪/战戟' },
   'sem:item.weapon.axe': { builtin: 'axe', tone: 'martial', label: '战斧' },
   'sem:item.weapon.hammer': { builtin: 'hammer', tone: 'martial', label: '战锤/钝器' },
-  'sem:item.weapon.bow': { builtin: 'bow-arrow', tone: 'martial', label: '弓弩' },
-  'sem:item.weapon.staff': { builtin: 'wand', tone: 'arcane', label: '法杖/魔杖' },
+  'sem:item.weapon.bow': { builtin: 'bow-arrow', tone: 'martial', label: '弓箭' },
+  'sem:item.weapon.crossbow': { builtin: 'crossbow', tone: 'martial', label: '弩/重弩' },
+  'sem:item.weapon.staff': { builtin: 'staff', tone: 'arcane', label: '法杖/木杖' },
+  'sem:item.ammo': { builtin: 'crosshair', tone: 'item', label: '弹药' },
   'sem:item.armor.*': { builtin: 'shirt', tone: 'item', label: '护甲' },
   'sem:item.armor.shield': { builtin: 'shield', tone: 'item', label: '盾牌' },
   'sem:item.armor.heavy': { builtin: 'shield-check', tone: 'martial', label: '重甲' },
@@ -341,6 +399,8 @@ export const SEMANTIC_ICON_MAP = Object.freeze({
   // === 6. scifi 科幻与现代域 ===
   'sem:scifi.*': { builtin: 'cpu', tone: 'tech', label: '科技' },
   'sem:scifi.weapon.*': { builtin: 'crosshair', tone: 'tech', label: '热武器/枪械' },
+  'sem:scifi.weapon.pistol': { builtin: 'pistol', tone: 'tech', label: '手枪/左轮' },
+  'sem:scifi.weapon.rifle': { builtin: 'rifle', tone: 'tech', label: '步枪/自动武器' },
   'sem:scifi.weapon.energy': { builtin: 'zap', tone: 'tech', label: '能量武器/激光' },
   'sem:scifi.weapon.explosive': { builtin: 'bomb', tone: 'fire', label: '爆破/手雷' },
   'sem:scifi.cyber.*': { builtin: 'cpu', tone: 'tech', label: '义体/芯片' },
@@ -428,6 +488,18 @@ function lookupBuiltinBySemantic(semKey) {
   return { builtin: 'circle-dot', tone: 'neutral', label: '默认', matchedKey: '' };
 }
 
+function inferGranularWeaponKey(titleText, isItem = false) {
+  if (/手枪|左轮|pistol|revolver/i.test(titleText)) return 'sem:scifi.weapon.pistol';
+  if (/步枪|冲锋枪|霰弹枪|狙击枪|机枪|rifle|shotgun|smg|carbine/i.test(titleText)) return 'sem:scifi.weapon.rifle';
+  if (/巨剑|大剑|双手剑|重剑|greatsword|claymore/i.test(titleText)) return isItem ? 'sem:item.weapon.greatsword' : 'sem:combat.melee.greatsword';
+  if (/太刀|武士刀|打刀|野太刀|长刀|katana|odachi|wakizashi/i.test(titleText)) return isItem ? 'sem:item.weapon.katana' : 'sem:combat.melee.katana';
+  if (/匕首|短剑|小刀|刺刃|dagger|knife|dirk/i.test(titleText)) return isItem ? 'sem:item.weapon.dagger' : 'sem:combat.melee.dagger';
+  if (/长枪|长矛|骑枪|战戟|长戟|标枪|spear|lance|pike|halberd|javelin/i.test(titleText)) return isItem ? 'sem:item.weapon.spear' : 'sem:combat.melee.spear';
+  if (/弩|crossbow/i.test(titleText)) return isItem ? 'sem:item.weapon.crossbow' : 'sem:combat.ranged.crossbow';
+  if (/法杖|木杖|长杖|魔杖|quarterstaff|staff/i.test(titleText)) return isItem ? 'sem:item.weapon.staff' : 'sem:combat.melee.staff';
+  return '';
+}
+
 /**
  * 纯函数语义推导：根据条目类型、名称、伤害类型、描述与学派自动推断 sem:* 槽位键（100% 规则无关）。
  */
@@ -477,11 +549,16 @@ export function inferSemanticIconKey(entry = {}) {
   }
 
   // Items
-  if (category === 'item' || category === 'items' || category === 'gear' || category === 'consumable' || category === 'magic' || category === 'valuable') {
-    if (/手枪|步枪|霰弹|狙击|激光|高斯|能量|枪|gun|rifle|pistol|laser|plasma/i.test(titleText)) {
-      return /激光|高斯|能量|等离子|电浆|电磁|laser|plasma|energy|gauss/i.test(titleText) ? 'sem:scifi.weapon.energy' : 'sem:scifi.weapon.*';
+  if (category === 'item' || category === 'items' || category === 'gear' || category === 'consumable' || category === 'magic' || category === 'valuable' || category === 'weapon' || category === 'ammo') {
+    if (category === 'ammo') {
+      if (/箭|矢|arrow|bolt/i.test(titleText)) return 'sem:item.weapon.bow';
+      return 'sem:item.ammo';
     }
     if (/手雷|炸弹|爆破|grenade|bomb|c4/i.test(titleText)) return 'sem:scifi.weapon.explosive';
+    if (/激光|高斯|能量|等离子|电浆|电磁|laser|plasma|energy|gauss/i.test(titleText)) return 'sem:scifi.weapon.energy';
+    const granularItem = inferGranularWeaponKey(titleText, true);
+    if (granularItem) return granularItem;
+    if (/枪|gun/i.test(titleText)) return 'sem:scifi.weapon.*';
     if (/急救|绷带|医疗包|止血|bandage|medkit/i.test(titleText)) return 'sem:item.medical.*';
     if (/血清|基因|注射|针剂|药剂|t-病毒|serum|syringe/i.test(titleText)) return 'sem:scifi.bio.*';
     if (/药水|药剂|魔药|potion|elixir/i.test(titleText)) {
@@ -493,18 +570,19 @@ export function inferSemanticIconKey(entry = {}) {
     if (/书|典籍|法典|book|tome|grimoire/i.test(titleText)) return 'sem:item.book.*';
     if (/戒指|ring/i.test(titleText)) return 'sem:item.magic.ring';
     if (/护符|项链|吊坠|头冠|头饰|冠|amulet|necklace|crown|headband/i.test(titleText)) return 'sem:item.magic.amulet';
-    if (/魔杖|权杖|法杖|wand|rod|staff/i.test(titleText)) return 'sem:item.magic.wand';
+    if (/权杖|wand|rod/i.test(titleText)) return 'sem:item.magic.wand';
     if (/盾|shield|buckler/i.test(titleText)) return 'sem:item.armor.shield';
     if (/甲|铠|皮衣|护胸|长袍|护腕|护肩|斗篷|腰带|靴|armor|mail|plate|cloak|robe|boots|belt/i.test(titleText)) return 'sem:item.armor.*';
     if (/斧|axe/i.test(titleText)) return 'sem:item.weapon.axe';
     if (/锤|钉头|棍|棒|hammer|mace|club|flail/i.test(titleText)) return 'sem:item.weapon.hammer';
-    if (/弓|弩|箭|bow|crossbow/i.test(titleText)) return 'sem:item.weapon.bow';
-    if (/剑|刀|匕首|枪|矛|戟|镰|刃|sword|dagger|blade|spear|glaive/i.test(titleText)) return 'sem:item.weapon.sword';
+    if (/弓|箭|bow/i.test(titleText)) return 'sem:item.weapon.bow';
+    if (/剑|刀|刃|矛|戟|镰|sword|blade|glaive/i.test(titleText)) return 'sem:item.weapon.sword';
     if (/钥匙|撬锁|工具|key|lockpick|tool/i.test(titleText)) return 'sem:item.tool.key';
     if (/灯|火把|照明|lamp|lantern|torch/i.test(titleText)) return 'sem:item.tool.lamp';
     if (/艾恩石|宝石|宝玉|珍珠|水晶|gem|stone|pearl|crystal/i.test(titleText)) return 'sem:item.treasure.*';
     if (category === 'magic') return 'sem:item.magic.*';
     if (category === 'valuable') return 'sem:item.treasure.*';
+    if (category === 'weapon') return 'sem:item.weapon.sword';
     return 'sem:item.gear.*';
   }
 
@@ -594,7 +672,9 @@ export function inferSemanticIconKey(entry = {}) {
     return 'sem:scifi.*';
   }
   if (/手雷|榴弹|炸弹|爆破|爆炸|grenade|bomb|explos/i.test(titleText)) return 'sem:combat.explosion';
-  if (/手枪|步枪|霰弹|狙击|机枪|射击|开火|gun|rifle|pistol|shotgun|snipe/i.test(titleText)) return 'sem:scifi.weapon.*';
+  const granularAction = inferGranularWeaponKey(titleText, false);
+  if (granularAction) return granularAction;
+  if (/射击|开火|gun|snipe/i.test(titleText)) return 'sem:scifi.weapon.*';
 
   // Combat attacks & abilities
   if (category === 'attack' || category === 'actions' || category === 'action' || category === 'ability') {
@@ -603,13 +683,13 @@ export function inferSemanticIconKey(entry = {}) {
     if (/绊摔|缴械|擒抱|推撞|trip|disarm|grappl/i.test(titleText)) return 'sem:combat.maneuver.trip';
     if (/格挡|防御|招架|举盾|guard|block|parry/i.test(titleText)) return 'sem:combat.defense.block';
     if (/闪避|撤步|翻滚|dodge|evade/i.test(titleText)) return 'sem:combat.defense.dodge';
-    if (/弓|弩|射|箭|bow|arrow|shoot/i.test(titleText)) return 'sem:combat.ranged.bow';
+    if (/弓|射|箭|bow|arrow|shoot/i.test(titleText)) return 'sem:combat.ranged.bow';
     if (/投掷|飞刀|飞镖|throw/i.test(titleText)) return 'sem:combat.ranged.throw';
     if (/斧|劈|axe|cleave/i.test(titleText)) return 'sem:combat.melee.axe';
     if (/锤|砸|钝击|hammer|mace/i.test(titleText)) return 'sem:combat.melee.hammer';
     if (/咬|爪|扑|撕|bite|claw/i.test(titleText)) return 'sem:combat.melee.bite';
     if (/拳|掌|踢|徒手|fist|punch|kick|unarmed/i.test(titleText)) return 'sem:combat.melee.unarmed';
-    if (/刺|枪|矛|pierce|thrust|spear/i.test(titleText)) return 'sem:combat.melee.pierce';
+    if (/刺|枪|矛|pierce|thrust/i.test(titleText)) return 'sem:combat.melee.pierce';
     if (/火焰|火|fire/i.test(titleText)) return 'sem:spell.fire.*';
     if (/冰|寒|frost|ice/i.test(titleText)) return 'sem:spell.frost.*';
     if (/雷|电|lightning|shock/i.test(titleText)) return 'sem:spell.lightning.*';

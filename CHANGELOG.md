@@ -17,6 +17,13 @@
 - 新增工具 `set_actor_disposition`（`actorId`/`tokenId` 二选一、`disposition` 必填、可选 `actorType` 与 `narration`），支持剧情中动态切换角色/独立棋子阵营并实时刷新前端画布与友伤判定。
 - `get_map_state` 与 `get_actor_sheet` 摘要显式返回 `actorType` 与 `disposition`。
 
+### 细分武器图标、1 号位主武器联动与弹药/负重系统
+- **8 种细分武器 SVG 图标**：在 `src/ui/icon-catalog.js` 的 `BUILTIN_ICONS` 与 `SEMANTIC_ICON_MAP` 中补充 `greatsword`、`katana`、`dagger`、`spear`、`crossbow`、`staff`、`pistol`、`rifle` 线条矢量剪影及中英文名称自动识别规则，并同步更新 `src/rulesets/pf1e/actions.js` 与 `packs/pf1e/actions.json`（巨剑、匕首、短剑、标枪）。
+- **战斗栏 1 号位自动绑定主武器**：在 `src/ui/combat-hud.js` 新增规则无关的 `resolvePrimaryWeaponAction()`，自动绑定 `category === 'weapon' && equipped && quantity > 0`（优先 `isPrimary`）；支持关联 `actionId` 或按 `weapon` 参数动态构造攻击动作；法杖无战斗参数默认 `1d6` 钝击，徒手回退规则集 `hud.defaultUnarmedAction`。格子右上角显示剩余弹药角标（`20` / `∞`），不足时标红提示。
+- **武器/弹药负重与编辑器**：在 `src/actor/weapon-ammo.js`、`src/rulesets/pf1e/actor.js`、`src/rulesets/infinite-horror/actor.js` 支持 `weapon`、`ammo` 分类及可选 `weapon` 结构与 `isPrimary`（仅显式提供时写入，旧存档迁移字节级兼容），补齐常用武器/法杖/弹药预设并支持角色卡武器参数与弹药编辑。每次消耗或增减弹药实时重算负重总重与负重等级。
+- **通用弹药消耗与全局无限弹药模式**：`action.cost` 支持 `type: 'ammo'` 与 `action.ammo`，`world.settings.patch` 新增 `infiniteAmmo` 全局开关（右上角设置菜单可一键切换），动作编辑器与施法确认窗支持单发/3连发/5扫射临时调整 `perShot`、0 弹药拦截与 GM 放行/无限弹药切换，归零保留条目并支持退回。
+- **MCP 同步**：`get_actor_sheet` 新增透出 `primaryWeapon`、`ammo`、`encumbrance` 与 `infiniteAmmoMode`；`spend_resource` 在全局无限弹药模式下自动放行不扣弹药库存。
+
 ## v3.6.0
 
 ### Phase 0 — 语义图标引擎、三层技能槽与外置资产包底座

@@ -1844,6 +1844,7 @@ export function createEntityUiTool(options = {}) {
               casterToken: targetToken,
               selectedTargetIds: selectedIds,
               ruleset: api.ruleset,
+              worldSettings: api.getState?.()?.preferences?.worldV2?.settings || null,
               isGm: isGmRole,
               bypassIfPreferred: true,
               onAim: opts => {
@@ -2398,16 +2399,52 @@ export function createEntityUiTool(options = {}) {
             ? { max: chargesMax, current: Math.min(chargesMax, Math.max(0, Math.floor(rawCur === '' ? chargesMax : (Number(rawCur) || 0)))) }
             : null;
           const useEffect = usable ? String(fd.get('useEffect') || '').trim() : '';
+          const category = String(fd.get('category') || 'gear');
+          const icon = String(fd.get('icon') || '').trim();
+          const iconTone = String(fd.get('iconTone') || '').trim();
+          let weapon = null;
+          if (category === 'weapon') {
+            const dmgFormula = String(fd.get('weaponDamageFormula') || '').trim();
+            const dmgType = String(fd.get('weaponDamageType') || '').trim();
+            const attackType = String(fd.get('weaponAttackType') || 'melee').trim();
+            const rangeRaw = String(fd.get('weaponRangeMeters') ?? '').trim();
+            const critMinRaw = String(fd.get('weaponCritThreatMin') ?? '').trim();
+            const critMulRaw = String(fd.get('weaponCritMultiplier') ?? '').trim();
+            const ammoItemId = String(fd.get('weaponAmmoItemId') || '').trim();
+            const ammoName = String(fd.get('weaponAmmoName') || '').trim();
+            const ammoPerShotRaw = String(fd.get('weaponAmmoPerShot') ?? '').trim();
+            const infiniteAmmo = fd.get('weaponInfiniteAmmo') === 'on';
+            weapon = {
+              ...(dmgFormula ? { damageFormula: dmgFormula } : {}),
+              ...(dmgType ? { damageType: dmgType } : {}),
+              attackType,
+              ...(rangeRaw !== '' ? { rangeMeters: Math.max(0, Number(rangeRaw) || 0) } : {}),
+              ...(critMinRaw !== '' ? { critThreatMin: Math.max(2, Math.min(20, Math.trunc(Number(critMinRaw) || 20))) } : {}),
+              ...(critMulRaw !== '' ? { critMultiplier: Math.max(1, Math.min(6, Math.trunc(Number(critMulRaw) || 2))) } : {}),
+              ...(icon ? { icon } : {}),
+              ...(ammoItemId ? { ammoItemId } : {}),
+              ...(ammoName ? { ammoName } : {}),
+              ...(ammoItemId || ammoName || infiniteAmmo || Number(ammoPerShotRaw) > 1
+                ? { ammoPerShot: Math.max(1, Math.floor(Number(ammoPerShotRaw) || 1)) }
+                : {}),
+              ...(infiniteAmmo ? { infiniteAmmo: true } : {}),
+            };
+          }
+          const hasValuePoints = fd.has('valuePoints');
           const item = {
             id: itemId,
             name,
-            category: String(fd.get('category') || 'gear'),
-            ...(String(fd.get('icon') || '').trim() ? { icon: String(fd.get('icon')).trim() } : {}),
-            ...(String(fd.get('iconTone') || '').trim() ? { iconTone: String(fd.get('iconTone')).trim() } : {}),
+            category,
+            ...(icon ? { icon } : {}),
+            ...(iconTone ? { iconTone } : {}),
             quantity: Math.max(0, Math.floor(Number(fd.get('quantity')) || 0)),
             weight: Math.max(0, Number(fd.get('weight')) || 0),
-            valueGp: Math.max(0, Number(fd.get('valueGp')) || 0),
+            ...(hasValuePoints
+              ? { valuePoints: Math.max(0, Number(fd.get('valuePoints')) || 0) }
+              : { valueGp: Math.max(0, Number(fd.get('valueGp')) || 0) }),
             equipped: fd.get('equipped') === 'on',
+            ...(category === 'weapon' && fd.get('isPrimary') === 'on' ? { isPrimary: true } : {}),
+            ...(weapon ? { weapon } : {}),
             usable,
             charges,
             useEffect,
@@ -2535,6 +2572,18 @@ export function createEntityUiTool(options = {}) {
           const nextHp = Math.trunc(Number(event.target.value));
           if (!Number.isFinite(nextHp)) return;
           await performCanonicalRuntimeOperation({ type: 'health.set', value: nextHp }, { source: 'entities:hero.hp-set', record });
+          return;
+        }
+        if (event.target.matches('[data-sheet-item-category]')) {
+          const form = event.target.closest('[data-sheet-item-form]');
+          const cat = event.target.value;
+          const isW = cat === 'weapon';
+          const isA = cat === 'ammo';
+          form?.querySelectorAll('[data-sheet-item-weapon-extra]').forEach(el => { el.hidden = !isW; });
+          const wLbl = form?.querySelector('[data-sheet-item-weight-label]');
+          if (wLbl) wLbl.textContent = isA ? '单发重量 (lb)' : '单重 (lb)';
+          const vLbl = form?.querySelector('[data-sheet-item-value-label]');
+          if (vLbl) vLbl.textContent = vLbl.textContent.replace(/^(单发)?价值/, isA ? '单发价值' : '价值');
           return;
         }
         if (event.target.matches('[data-sheet-item-usable-toggle]')) {

@@ -12,7 +12,7 @@ export const ACTION_SAVE_OUTCOMES = Object.freeze(['half', 'negates', 'partial']
 export const ACTION_EFFECT_TRIGGERS = Object.freeze(['onHit', 'onCrit', 'onSaveFail', 'always']);
 export const ACTION_WOUND_TYPES = Object.freeze(['B', 'L', 'A']);
 export const ACTION_DURATION_UNITS = Object.freeze(['turns', 'rounds']);
-export const ACTION_COST_TYPES = Object.freeze(['none', 'action', 'spellSlot', 'resource']);
+export const ACTION_COST_TYPES = Object.freeze(['none', 'action', 'spellSlot', 'resource', 'ammo']);
 export const ICON_TONES = Object.freeze(['fire', 'frost', 'lightning', 'acid', 'holy', 'arcane', 'martial', 'nature', 'shadow', 'tech', 'item', 'neutral']);
 
 const CATEGORY_SET = new Set(ACTION_CATEGORIES);
@@ -361,8 +361,18 @@ export function normalizeCost(raw) {
   if (raw.resourceId !== undefined && raw.resourceId !== null && raw.resourceId !== '') {
     cost.resourceId = cleanText(String(raw.resourceId), '', 80);
   }
-
-  if (raw.amount !== undefined && raw.amount !== null && raw.amount !== '') {
+  if (raw.itemId !== undefined && raw.itemId !== null && raw.itemId !== '') {
+    cost.itemId = cleanText(String(raw.itemId), '', 120);
+  }
+  if (raw.itemName !== undefined && raw.itemName !== null && raw.itemName !== '') {
+    cost.itemName = cleanText(String(raw.itemName), '', 120);
+  }
+  if (cost.type === 'ammo') {
+    const perShot = Math.max(1, Math.floor(finite(raw.perShot ?? raw.amount, 1) || 1));
+    cost.perShot = perShot;
+    cost.amount = perShot;
+    if (raw.infinite === true) cost.infinite = true;
+  } else if (raw.amount !== undefined && raw.amount !== null && raw.amount !== '') {
     cost.amount = nonNegative(raw.amount, 1);
   } else if (cost.type === 'spellSlot' || cost.type === 'resource') {
     cost.amount = (cost.type === 'spellSlot' && spellLevel === 0) ? 0 : 1;
@@ -374,6 +384,8 @@ export function normalizeCost(raw) {
     cost.label = spellLevel === 0 ? '0 环戏法' : `${spellLevel} 环法术位`;
   } else if (cost.type === 'resource' && cost.resourceId) {
     cost.label = cost.resourceId;
+  } else if (cost.type === 'ammo') {
+    cost.label = cost.itemName || '弹药';
   }
 
   return Object.keys(cost).length ? cost : null;
@@ -390,6 +402,21 @@ export function normalizeActionDefinition(raw = {}) {
   const rawIcon = cleanText(source.icon, '', 160);
   const rawIconTone = cleanText(source.iconTone, '', 24).toLowerCase();
   const iconTone = ICON_TONE_SET.has(rawIconTone) ? rawIconTone : '';
+  const rawAmmo = plainObject(source.ammo) ? source.ammo : null;
+  let ammo = null;
+  if (rawAmmo) {
+    const ammoItemId = cleanText(rawAmmo.itemId, '', 120);
+    const ammoItemName = cleanText(rawAmmo.itemName ?? rawAmmo.ammoName, '', 120);
+    const ammoInfinite = rawAmmo.infinite === true;
+    if (ammoItemId || ammoItemName || ammoInfinite || rawAmmo.perShot !== undefined) {
+      ammo = {
+        ...(ammoItemId ? { itemId: ammoItemId } : {}),
+        ...(ammoItemName ? { itemName: ammoItemName } : {}),
+        perShot: Math.max(1, Math.floor(finite(rawAmmo.perShot, 1) || 1)),
+        ...(ammoInfinite ? { infinite: true } : {}),
+      };
+    }
+  }
   return {
     id,
     name,
@@ -397,6 +424,7 @@ export function normalizeActionDefinition(raw = {}) {
     category,
     ...(rawIcon ? { icon: rawIcon } : {}),
     ...(iconTone ? { iconTone } : {}),
+    ...(ammo ? { ammo } : {}),
     rangeMeters: nonNegative(source.rangeMeters, 0),
     cost: normalizeCost(source.cost),
     targeting: normalizeTargeting(source.targeting),

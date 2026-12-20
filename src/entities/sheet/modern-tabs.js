@@ -65,6 +65,8 @@ function parseResistanceEntries(resistances, options = []) {
 
 const ITEM_CATEGORIES = [
   ['all', '全部'],
+  ['weapon', '武器'],
+  ['ammo', '弹药'],
   ['gear', '普通物品'],
   ['consumable', '消耗物品'],
   ['magic', '魔法物品'],
@@ -72,6 +74,8 @@ const ITEM_CATEGORIES = [
 ];
 
 const ITEM_CATEGORY_LABEL = {
+  weapon: '武器',
+  ammo: '弹药',
   gear: '普通',
   consumable: '消耗',
   magic: '魔法',
@@ -832,7 +836,15 @@ export function renderModernInventoryTab({
     return true;
   });
 
-  const editingUsable = editingItem ? (typeof editingItem.usable === 'boolean' ? editingItem.usable : editingItem.category === 'consumable') : false;
+  const editingCat = editingItem?.category || 'gear';
+  const editingWeapon = editingItem?.weapon && typeof editingItem.weapon === 'object' ? editingItem.weapon : {};
+  const ammoItems = items.filter(it => String(it.category) === 'ammo');
+  const editingIsWeapon = editingCat === 'weapon';
+  const editingIsAmmo = editingCat === 'ammo';
+  const valueFieldName = ui.showCurrency ? 'valueGp' : 'valuePoints';
+  const valueFieldLabel = ui.showCurrency ? (editingIsAmmo ? '单发价值 (GP)' : '价值 (GP)') : (editingIsAmmo ? '单发价值 (奖励点)' : '价值 (奖励点)');
+  const editingValue = ui.showCurrency ? Number(editingItem?.valueGp ?? 0) : Number(editingItem?.valuePoints ?? editingItem?.valueGp ?? 0);
+  const editingUsable = editingItem ? (typeof editingItem.usable === 'boolean' ? editingItem.usable : editingCat === 'consumable') : false;
   const editingChargesMax = editingItem?.charges && Number(editingItem.charges.max) > 0 ? Number(editingItem.charges.max) : '';
   const editingChargesCur = editingItem?.charges && Number(editingItem.charges.max) > 0 ? Number(editingItem.charges.current ?? editingItem.charges.max) : '';
   const itemEditorHtml = editingItem ? `<form class="sheet-inline-editor" data-sheet-item-form data-item-id="${escapeEntityHtml(editingItem.id || '')}">
@@ -845,11 +857,22 @@ export function renderModernInventoryTab({
     </div>
     <div class="sheet-form-grid">
       <label>物品名称<input type="text" name="name" required value="${escapeEntityHtml(editingItem.name || '')}"></label>
-      <label>分类<select name="category">${ITEM_CATEGORIES.slice(1).map(([v, l]) => `<option value="${v}" ${(editingItem.category || 'gear') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>分类<select name="category" data-sheet-item-category>${ITEM_CATEGORIES.slice(1).map(([v, l]) => `<option value="${v}" ${editingCat === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>数量<input type="number" name="quantity" min="0" value="${Number(editingItem.quantity ?? 1)}"></label>
-      <label>单重 (lb)<input type="number" name="weight" min="0" step="0.1" value="${Number(editingItem.weight ?? 0)}"></label>
-      <label>价值 (GP)<input type="number" name="valueGp" min="0" step="0.01" value="${Number(editingItem.valueGp ?? 0)}"></label>
+      <label><span data-sheet-item-weight-label>${editingIsAmmo ? '单发重量 (lb)' : '单重 (lb)'}</span><input type="number" name="weight" min="0" step="0.01" value="${Number(editingItem.weight ?? 0)}"></label>
+      <label><span data-sheet-item-value-label>${valueFieldLabel}</span><input type="number" name="${valueFieldName}" min="0" step="0.01" value="${editingValue}"></label>
       <label class="sheet-check-inline"><input type="checkbox" name="equipped" ${editingItem.equipped ? 'checked' : ''}>已装备（启用被动修正）</label>
+      <label class="sheet-check-inline" data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}><input type="checkbox" name="isPrimary" ${editingItem.isPrimary ? 'checked' : ''}>设为主武器（绑定战斗栏 1 号位）</label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>伤害骰<input type="text" name="weaponDamageFormula" value="${escapeEntityHtml(editingWeapon.damageFormula || '')}" placeholder="如 1d8+@abilities.str.mod"></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>伤害类型<input type="text" name="weaponDamageType" value="${escapeEntityHtml(editingWeapon.damageType || '')}" placeholder="挥砍 / 穿刺 / 钝击"></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>攻击类型<select name="weaponAttackType">${[['melee', '近战'], ['ranged', '远程'], ['touch', '接触'], ['ranged_touch', '远程接触']].map(([v, l]) => `<option value="${v}" ${(editingWeapon.attackType || 'melee') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>射程 (m)<input type="number" name="weaponRangeMeters" min="0" step="0.5" value="${editingWeapon.rangeMeters ?? 1.5}"></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>重击威胁<input type="number" name="weaponCritThreatMin" min="2" max="20" step="1" value="${editingWeapon.critThreatMin ?? 20}"></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>重击倍率<input type="number" name="weaponCritMultiplier" min="1" max="6" step="1" value="${editingWeapon.critMultiplier ?? 2}"></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>绑定弹药条目<select name="weaponAmmoItemId"><option value="">无 / 按名称匹配</option>${ammoItems.map(a => `<option value="${escapeEntityHtml(a.id)}" ${editingWeapon.ammoItemId === a.id ? 'selected' : ''}>${escapeEntityHtml(a.name)}（余 ${Number(a.quantity) || 0}）</option>`).join('')}</select></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>弹药名称匹配<input type="text" name="weaponAmmoName" value="${escapeEntityHtml(editingWeapon.ammoName || '')}" placeholder="如 箭矢 / 9mm 子弹"></label>
+      <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>每次消耗数量<input type="number" name="weaponAmmoPerShot" min="1" step="1" value="${editingWeapon.ammoPerShot ?? 1}"></label>
+      <label class="sheet-check-inline" data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}><input type="checkbox" name="weaponInfiniteAmmo" ${editingWeapon.infiniteAmmo ? 'checked' : ''}>单武器无限弹药</label>
       <label class="sheet-check-inline"><input type="checkbox" name="usable" data-sheet-item-usable-toggle ${editingUsable ? 'checked' : ''}>可使用物品（显示“使用”按钮）</label>
       <label data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>最大充能/次数<input type="number" name="chargesMax" min="0" max="9999" value="${editingChargesMax}" placeholder="留空按数量消耗"></label>
       <label data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>当前剩余充能<input type="number" name="chargesCurrent" min="0" max="9999" value="${editingChargesCur}" placeholder="默认等于上限"></label>
@@ -858,7 +881,7 @@ export function renderModernInventoryTab({
       <div class="span-2" style="display:flex;align-items:center;gap:8px;">
         <input type="hidden" name="icon" value="${escapeEntityHtml(editingItem.icon || '')}" data-sheet-icon-input>
         <input type="hidden" name="iconTone" value="${escapeEntityHtml(editingItem.iconTone || '')}" data-sheet-icon-tone-input>
-        <span data-sheet-icon-preview>${renderIconBadge({ ...editingItem, category: editingItem.category || 'item' }, { size: 32 })}</span>
+        <span data-sheet-icon-preview>${renderIconBadge({ ...editingItem, category: editingCat || 'item' }, { size: 32 })}</span>
         <button type="button" class="small-button" data-sheet-pick-icon="item">选择图标与色板</button>
       </div>
     </div>
@@ -885,14 +908,17 @@ export function renderModernInventoryTab({
           <span class="sheet-cat-badge cat-${escapeEntityHtml(item.category || 'gear')}">${escapeEntityHtml(ITEM_CATEGORY_LABEL[item.category] || '普通')}</span>
           <strong>${escapeEntityHtml(item.name || '未命名物品')}</strong>
           ${item.equipped ? '<span class="sheet-equipped-pill">已装备</span>' : ''}
+          ${item.category === 'weapon' && item.isPrimary ? '<span class="sheet-equipped-pill">主武器</span>' : ''}
           ${hasCharges ? `<span class="sheet-charges-pill${chargesCur <= 0 ? ' empty' : ''}" data-item-charges="${escapeEntityHtml(item.id)}">充能 ${chargesCur} / ${chargesMax}</span>` : ''}
         </div>
+        ${item.category === 'weapon' && item.weapon ? `<p class="sheet-item-desc">武器：${escapeEntityHtml(item.weapon.damageFormula || '1d4')} ${escapeEntityHtml(item.weapon.damageType || '')}${item.weapon.infiniteAmmo ? ' · 无限弹药' : (item.weapon.ammoName || item.weapon.ammoItemId ? ` · 弹药 ${escapeEntityHtml(item.weapon.ammoName || item.weapon.ammoItemId)} ×${Number(item.weapon.ammoPerShot) || 1}` : '')}</p>` : ''}
         ${item.useEffect ? `<p class="sheet-item-desc">使用效果：${escapeEntityHtml(item.useEffect)}</p>` : ''}
         ${item.description ? `<p class="sheet-item-desc">${escapeEntityHtml(item.description)}</p>` : ''}
         ${renderModifierBadges(item.modifiers, ui)}
         <div class="sheet-item-meta">
-          <span>重量 ${totalW} ${wUnit}</span>
-          ${Number(item.valueGp) ? `<span>价值 ${Number(item.valueGp)} GP</span>` : ''}
+          <span>重量 ${totalW} ${wUnit}${item.category === 'ammo' ? `（单发 ${fmtW(item.weight)} ${wUnit}）` : ''}</span>
+          ${ui.showCurrency && Number(item.valueGp) ? `<span>价值 ${Number(item.valueGp)} GP</span>` : ''}
+          ${!ui.showCurrency && Number(item.valuePoints) ? `<span>价值 ${Number(item.valuePoints)} 奖励点</span>` : ''}
         </div>
       </div>
       <div class="sheet-item-actions">

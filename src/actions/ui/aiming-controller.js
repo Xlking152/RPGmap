@@ -370,6 +370,8 @@ export function createActionAimingSystem() {
         situationalModifiers = null,
         consumeResource = true,
         forceConsume = false,
+        forceInfiniteAmmo = false,
+        perShotOverride = null,
         preferInlineAction = false,
       }) => {
         const savedId = preferInlineAction ? null : findSavedActionId(api, action, casterActor);
@@ -385,6 +387,8 @@ export function createActionAimingSystem() {
             ...(situationalModifiers ? { situationalModifiers } : {}),
             consumeResource,
             forceConsume,
+            ...(forceInfiniteAmmo ? { forceInfiniteAmmo: true } : {}),
+            ...(perShotOverride ? { perShotOverride } : {}),
           });
           if (ack?.status === 'pending') {
             api.chat?.activate?.();
@@ -409,6 +413,8 @@ export function createActionAimingSystem() {
             action,
             force: forceConsume === true,
             ruleset: api.ruleset,
+            perShotOverride,
+            forceInfiniteAmmo: forceInfiniteAmmo === true,
           });
           baseState = consumed.state;
           resourceConsumed = consumed.resourceConsumed;
@@ -507,6 +513,8 @@ export function createActionAimingSystem() {
             situationalModifiers: active.situationalModifiers || null,
             consumeResource: active.consumeResource !== false,
             forceConsume: active.forceConsume === true,
+            forceInfiniteAmmo: active.forceInfiniteAmmo === true,
+            perShotOverride: active.perShotOverride ?? null,
             preferInlineAction: active.allyOverridden === true,
           });
           const casterId = active.casterToken?.id ? String(active.casterToken.id) : null;
@@ -537,6 +545,8 @@ export function createActionAimingSystem() {
         situationalModifiers = null,
         consumeResource = true,
         forceConsume = false,
+        forceInfiniteAmmo = false,
+        perShotOverride = null,
       } = {}) => {
         if (!rawAction) return false;
         const action = normalizeActionDefinition(rawAction);
@@ -585,6 +595,8 @@ export function createActionAimingSystem() {
             situationalModifiers,
             consumeResource,
             forceConsume,
+            forceInfiniteAmmo,
+            perShotOverride,
           });
         } catch (error) {
           const msg = `施放失败：${error?.message || error}`;
@@ -601,6 +613,8 @@ export function createActionAimingSystem() {
         situationalModifiers = null,
         consumeResource = true,
         forceConsume = false,
+        forceInfiniteAmmo = false,
+        perShotOverride = null,
       } = {}) => {
         if (!rawAction) return false;
         if (api.world?.isSceneTransitionPending?.()) return false;
@@ -626,6 +640,8 @@ export function createActionAimingSystem() {
           situationalModifiers,
           consumeResource,
           forceConsume,
+          forceInfiniteAmmo,
+          perShotOverride,
           allyOverridden: false,
           submitting: false,
         };

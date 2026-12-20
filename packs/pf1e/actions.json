@@ -132,7 +132,7 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:combat.melee.slash"
+      "icon": "sem:combat.melee.greatsword"
     },
     {
       "id": "pf1e-longbow",
@@ -258,7 +258,7 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:combat.melee.pierce"
+      "icon": "sem:combat.melee.dagger"
     },
     {
       "id": "pf1e-unarmed-strike",
@@ -600,7 +600,7 @@
       "weight": 2,
       "source": "CRB",
       "sourceFile": "page_207.html",
-      "icon": "sem:combat.melee.pierce"
+      "icon": "sem:combat.melee.dagger"
     },
     {
       "id": "chm-weapon-战斧",
@@ -807,7 +807,7 @@
       "weight": 2,
       "source": "CRB",
       "sourceFile": "page_207.html",
-      "icon": "sem:combat.melee.pierce"
+      "icon": "sem:combat.melee.spear"
     },
     {
       "id": "chm-combat-disarm",

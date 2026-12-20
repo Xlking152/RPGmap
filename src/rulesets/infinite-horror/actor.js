@@ -1,3 +1,4 @@
+import { normalizeWeaponSpec } from '../../actor/weapon-ammo.js';
 import { INFINITE_HORROR_BAD_STATUS_DEFS, INFINITE_HORROR_RESOURCE_DEFS } from './definitions.js';
 import { INFINITE_HORROR_HEALTH } from './health.js';
 import {
@@ -292,12 +293,14 @@ const IH_FEATURE_PREFIX = Object.freeze({
   trait: '特质',
   background: '背景',
 });
-const IH_ITEM_CATEGORIES = new Set(['gear', 'consumable', 'magic', 'valuable']);
+const IH_ITEM_CATEGORIES = new Set(['gear', 'consumable', 'magic', 'valuable', 'weapon', 'ammo']);
 const IH_ITEM_PREFIX = Object.freeze({
   magic: '主神物品',
   gear: '装备',
   consumable: '消耗品',
   valuable: '贵重物品',
+  weapon: '武器',
+  ammo: '弹药',
 });
 
 function normalizeInfiniteHorrorModifier(raw = {}, index = 0) {
@@ -355,6 +358,9 @@ function normalizeInfiniteHorrorInventory(raw) {
     const usable = typeof item.usable === 'boolean' ? item.usable : category === 'consumable';
     const charges = normalizeInfiniteHorrorCharges(item.charges);
     const useEffect = typeof item.useEffect === 'string' ? item.useEffect.trim() : '';
+    const icon = typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : '';
+    const iconTone = typeof item.iconTone === 'string' && item.iconTone.trim() ? item.iconTone.trim() : '';
+    const weapon = normalizeWeaponSpec(item.weapon);
     return {
       id,
       name: text(item.name, id),
@@ -368,6 +374,10 @@ function normalizeInfiniteHorrorInventory(raw) {
       useEffect,
       description: typeof item.description === 'string' ? item.description : '',
       ...(actionId ? { actionId } : {}),
+      ...(icon ? { icon } : {}),
+      ...(iconTone ? { iconTone } : {}),
+      ...(typeof item.isPrimary === 'boolean' ? { isPrimary: item.isPrimary } : {}),
+      ...(weapon ? { weapon } : {}),
       modifiers: normalizeInfiniteHorrorModifiers(item.modifiers),
     };
   });
@@ -1294,7 +1304,7 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
     item.quantity -= amount;
     if (item.quantity <= 0) {
       item.quantity = 0;
-      item.equipped = false;
+      if (item.category !== 'ammo') item.equipped = false;
     }
     return { changed: true, value: clone(item), consumed: amount, mode: 'quantity' };
   }

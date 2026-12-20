@@ -1249,6 +1249,7 @@ export function createCompendiumBrowser(api) {
       casterToken: target.token,
       selectedTargetIds: selectedIds,
       ruleset: api.ruleset,
+      worldSettings: api.getState?.()?.preferences?.worldV2?.settings || null,
       isGm: true,
       bypassIfPreferred: true,
       onAim: opts => {

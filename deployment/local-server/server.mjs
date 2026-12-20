@@ -2946,6 +2946,10 @@ server.on('upgrade', (req, socket) => {
 
       const consumeResource = message.consumeResource !== false;
       const forceConsume = session.role === 'gm' && message.forceConsume === true;
+      const forceInfiniteAmmo = session.role === 'gm' && message.forceInfiniteAmmo === true;
+      const perShotOverride = message.perShotOverride !== undefined && message.perShotOverride !== null && Number(message.perShotOverride) >= 1
+        ? Math.max(1, Math.floor(Number(message.perShotOverride)))
+        : null;
       const situationalModifiers = normalizeSituationalModifiers(message.situationalModifiers);
       const castOrigin = validPoint(message.origin);
       const castTargetPoint = validPoint(message.targetPoint);
@@ -2984,6 +2988,8 @@ server.on('upgrade', (req, socket) => {
             action: actionDef,
             force: forceConsume,
             ruleset: serverRuleset,
+            perShotOverride,
+            forceInfiniteAmmo,
           });
           baseState = consumed.state;
           resourceConsumed = consumed.resourceConsumed;

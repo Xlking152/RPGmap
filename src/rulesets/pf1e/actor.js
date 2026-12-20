@@ -1,4 +1,5 @@
 import { feetToMeters } from '../../measurement/units.js';
+import { normalizeWeaponSpec } from '../../actor/weapon-ammo.js';
 import {
   aggregateTypedBonuses,
   formatBonusCalculationSummary,
@@ -293,7 +294,7 @@ function normalizeMovementCapabilities(raw) {
 }
 
 const PF1E_FEATURE_CATEGORIES = new Set(['feat', 'trait', 'classFeature', 'background']);
-const PF1E_ITEM_CATEGORIES = new Set(['gear', 'consumable', 'magic', 'valuable']);
+const PF1E_ITEM_CATEGORIES = new Set(['gear', 'consumable', 'magic', 'valuable', 'weapon', 'ammo']);
 const PF1E_FEATURE_PREFIX = Object.freeze({
   feat: '专长',
   trait: '特质',
@@ -305,6 +306,8 @@ const PF1E_ITEM_PREFIX = Object.freeze({
   gear: '装备',
   consumable: '消耗品',
   valuable: '物品',
+  weapon: '武器',
+  ammo: '弹药',
 });
 
 const PF1E_HEAVY_LOAD_TABLE = Object.freeze([
@@ -472,6 +475,9 @@ function normalizePf1eInventory(raw) {
     const usable = typeof item.usable === 'boolean' ? item.usable : category === 'consumable';
     const charges = normalizeItemCharges(item.charges);
     const useEffect = typeof item.useEffect === 'string' ? item.useEffect.trim() : '';
+    const icon = typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : '';
+    const iconTone = typeof item.iconTone === 'string' && item.iconTone.trim() ? item.iconTone.trim() : '';
+    const weapon = normalizeWeaponSpec(item.weapon);
     return {
       id,
       name: cleanText(item.name, id),
@@ -485,6 +491,10 @@ function normalizePf1eInventory(raw) {
       useEffect,
       description: typeof item.description === 'string' ? item.description : '',
       ...(actionId ? { actionId } : {}),
+      ...(icon ? { icon } : {}),
+      ...(iconTone ? { iconTone } : {}),
+      ...(typeof item.isPrimary === 'boolean' ? { isPrimary: item.isPrimary } : {}),
+      ...(weapon ? { weapon } : {}),
       modifiers: normalizePf1eModifiers(item.modifiers),
     };
   });
@@ -1933,7 +1943,7 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     item.quantity -= amount;
     if (item.quantity <= 0) {
       item.quantity = 0;
-      item.equipped = false;
+      if (item.category !== 'ammo') item.equipped = false;
     }
     return { changed: true, value: clone(item), consumed: amount, mode: 'quantity' };
   }

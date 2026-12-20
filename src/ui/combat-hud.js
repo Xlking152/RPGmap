@@ -1,4 +1,9 @@
 import { renderIconBadge } from './icon-badge.js';
+import { inferSemanticIconKey } from './icon-catalog.js';
+import { normalizeActionDefinition } from '../actions/model.js';
+import { inspectActionResourceCost } from '../actions/resolution.js';
+import { openCastDialog } from '../actions/ui/cast-dialog.js';
+import { findPrimaryWeaponItem, isStaffLikeName, normalizeAmmoSpec, weaponItemUsesAmmo } from '../actor/weapon-ammo.js';
 import { isKeyboardShortcutBlocked } from './keyboard-guard.js';
 
 const VALID_EFFECTS = new Set(['liquid', 'energy', 'flame', 'calm']);
@@ -146,10 +151,118 @@ export function evaluateSimpleDiceFormula(rawFormula) {
   return { formula: expr, label, total, detail: parts.join('') };
 }
 
+const GENERIC_UNARMED_ACTION = Object.freeze({
+  id: 'default-unarmed-strike',
+  name: '徒手打击',
+  description: '基础近战徒手打击。',
+  category: 'attack',
+  icon: 'sem:combat.melee.unarmed',
+  iconTone: 'martial',
+  rangeMeters: 1.5,
+  cost: { type: 'action', label: '标准动作' },
+  targeting: { mode: 'single', sizeMeters: 1.5 },
+  check: { kind: 'attack', attackType: 'melee', bonusFormula: '@combat.meleeAttack', critThreatMin: 20, critMultiplier: 2, confirmCrit: true, defenseStat: 'ac' },
+  effects: { damage: [{ formula: '1d3', damageType: '钝击', woundType: 'B', label: '徒手打击' }] },
+});
+
+/**
+ * 解析当前角色已装备主武器对应的攻击动作；未装备武器时回退到规则集默认徒手打击（100% 规则无关）。
+ */
+export function resolvePrimaryWeaponAction(actor, {
+  ruleset = null,
+  itemsBySource = {},
+  worldSettings = null,
+} = {}) {
+  const primaryItem = findPrimaryWeaponItem(actor);
+  if (primaryItem) {
+    const allActions = [
+      ...(Array.isArray(itemsBySource?.actions) ? itemsBySource.actions : []),
+      ...(Array.isArray(actor?.system?.actions) ? actor.system.actions : []),
+      ...(Array.isArray(ruleset?.actions?.presets) ? ruleset.actions.presets : []),
+    ];
+    const w = primaryItem.weapon && typeof primaryItem.weapon === 'object' ? primaryItem.weapon : {};
+    const ammoSpec = weaponItemUsesAmmo(primaryItem)
+      ? normalizeAmmoSpec({
+        itemId: w.ammoItemId,
+        itemName: w.ammoName,
+        perShot: w.ammoPerShot ?? 1,
+        infinite: w.infiniteAmmo === true,
+      }, { allowEmpty: true })
+      : null;
+    const icon = primaryItem.icon || w.icon || inferSemanticIconKey({ ...primaryItem, category: 'weapon' });
+    const linked = primaryItem.actionId
+      ? allActions.find(a => a && String(a.id) === String(primaryItem.actionId))
+      : null;
+    if (linked) {
+      const merged = normalizeActionDefinition({
+        ...linked,
+        name: primaryItem.name || linked.name,
+        icon: linked.icon || icon,
+        ...(ammoSpec && !linked.ammo && linked.cost?.type !== 'ammo' ? {
+          ammo: ammoSpec,
+          cost: { type: 'ammo', ...ammoSpec, amount: ammoSpec.perShot, label: ammoSpec.itemName || '弹药' },
+        } : {}),
+      });
+      return { ...merged, _weaponItemId: primaryItem.id };
+    }
+    const isStaff = !w.damageFormula && isStaffLikeName(primaryItem.name);
+    const damageFormula = w.damageFormula || (isStaff ? '1d6' : '1d4');
+    const damageType = w.damageType || (isStaff ? '钝击' : '挥砍');
+    const attackType = w.attackType || 'melee';
+    const isRanged = attackType === 'ranged' || attackType === 'ranged_touch';
+    const rangeMeters = Number.isFinite(Number(w.rangeMeters)) ? Number(w.rangeMeters) : (isRanged ? 15 : 1.5);
+    const critThreatMin = Number.isFinite(Number(w.critThreatMin)) ? Number(w.critThreatMin) : 20;
+    const critMultiplier = Number.isFinite(Number(w.critMultiplier)) ? Number(w.critMultiplier) : 2;
+    const built = normalizeActionDefinition({
+      id: `weapon:${primaryItem.id}`,
+      name: primaryItem.name || '主武器攻击',
+      description: primaryItem.description || '',
+      category: 'attack',
+      icon: isStaff && !primaryItem.icon && !w.icon ? 'sem:combat.melee.staff' : icon,
+      ...(primaryItem.iconTone ? { iconTone: primaryItem.iconTone } : {}),
+      rangeMeters,
+      cost: ammoSpec
+        ? { type: 'ammo', ...ammoSpec, amount: ammoSpec.perShot, label: ammoSpec.itemName || '弹药' }
+        : { type: 'action', label: '标准动作' },
+      ...(ammoSpec ? { ammo: ammoSpec } : {}),
+      targeting: { mode: 'single', sizeMeters: rangeMeters || 1.5 },
+      check: {
+        kind: 'attack',
+        attackType,
+        bonusFormula: isRanged ? '@combat.rangedAttack' : '@combat.meleeAttack',
+        critThreatMin,
+        critMultiplier,
+        confirmCrit: true,
+        defenseStat: 'ac',
+      },
+      effects: {
+        damage: [{ formula: damageFormula, damageType, woundType: isStaff ? 'B' : 'L', label: primaryItem.name || '武器伤害' }],
+      },
+    });
+    return { ...built, _weaponItemId: primaryItem.id, _isPrimaryWeapon: true, _worldSettings: worldSettings || undefined };
+  }
+  const fallbackRaw = ruleset?.ui?.hud?.defaultUnarmedAction || GENERIC_UNARMED_ACTION;
+  return { ...normalizeActionDefinition(fallbackRaw), _isUnarmedFallback: true };
+}
+
+function buildAmmoBadgeForAction(action, actor, { ruleset = null, worldSettings = null } = {}) {
+  if (!action || !actor) return null;
+  const info = inspectActionResourceCost(action, actor, { ruleset, worldSettings });
+  if (!info || info.type !== 'ammo') return null;
+  return {
+    text: info.infinite ? '∞' : String(info.current),
+    infinite: info.infinite === true,
+    insufficient: !info.sufficient,
+    current: info.current,
+    perShot: info.perShot,
+    label: info.label,
+  };
+}
+
 /**
  * Pure helper building the 12-slot (4x3) Warcraft III / FVTT dual-mode action bar.
  * - Home mode:
- *   - Row 1 (slots 0..3, keys 1-4): pinned/prefilled action slots
+ *   - Row 1 (slots 0..3, keys 1-4): slot 1 binds equipped primary weapon (or unarmed fallback); slots 2-4 hold pinned/other actions
  *   - Row 2 (slots 4..7, keys 5-8): FVTT-style custom macro slots
  *   - Row 3 (slots 8..11, keys 9/0/-/=): declarative commandMenus
  * - Submenu mode: 11 paginated items + slot 12 fixed "↩ 返回" button.
@@ -161,14 +274,38 @@ export function buildCombatHudSlots({
   macros = [],
   activeMenuId = null,
   page = 0,
+  primaryAction = null,
+  actor = null,
+  ruleset = null,
+  worldSettings = null,
 } = {}) {
   const menus = Array.isArray(commandMenus) ? commandMenus.slice(0, 4) : [];
   const allItems = Object.values(itemsBySource).flat().filter(Boolean);
   const byId = new Map(allItems.map(item => [String(item.id), item]));
+  const resolvedPrimary = primaryAction || (actor ? resolvePrimaryWeaponAction(actor, { ruleset, itemsBySource, worldSettings }) : null);
+
+  const decorateActionSlot = (item, key) => {
+    const ammoBadge = buildAmmoBadgeForAction(item, actor, { ruleset, worldSettings });
+    const dmgFormula = item?.effects?.damage?.[0]?.formula || '';
+    return {
+      kind: 'action',
+      key,
+      id: String(item.id),
+      label: item.name || item.label || item.id,
+      icon: item.icon || '',
+      item,
+      ...(dmgFormula ? { damageFormula: dmgFormula } : {}),
+      ...(ammoBadge ? { ammoBadge } : {}),
+    };
+  };
 
   if (!activeMenuId) {
     const pinned = [];
     const seen = new Set();
+    if (resolvedPrimary) {
+      seen.add(String(resolvedPrimary.id));
+      pinned.push(resolvedPrimary);
+    }
     for (const id of Array.isArray(pinnedIds) ? pinnedIds : []) {
       const hit = byId.get(String(id));
       if (hit && !seen.has(String(hit.id))) {
@@ -188,9 +325,7 @@ export function buildCombatHudSlots({
     const slots = [];
     for (let i = 0; i < 4; i += 1) {
       const item = pinned[i] || null;
-      slots.push(item
-        ? { kind: 'action', key: String(i + 1), id: String(item.id), label: item.name || item.label || item.id, icon: item.icon || '', item }
-        : { kind: 'empty', key: String(i + 1) });
+      slots.push(item ? decorateActionSlot(item, String(i + 1)) : { kind: 'empty', key: String(i + 1) });
     }
     const macroList = Array.isArray(macros) ? macros : [];
     for (let i = 0; i < 4; i += 1) {
@@ -218,7 +353,7 @@ export function buildCombatHudSlots({
   for (let i = 0; i < 11; i += 1) {
     const item = slice[i] || null;
     slots.push(item
-      ? { kind: 'action', key: i < 9 ? String(i + 1) : '', id: String(item.id), label: item.name || item.label || item.id, icon: item.icon || activeMenu?.icon || '', item }
+      ? decorateActionSlot({ ...item, icon: item.icon || activeMenu?.icon || '' }, i < 9 ? String(i + 1) : '')
       : { kind: 'empty', key: '' });
   }
   slots.push({ kind: 'back', key: 'Esc', id: '__hud_back__', label: '↩ 返回', icon: '' });
@@ -753,7 +888,9 @@ export function createCombatHud(api, {
     const statuses = Array.isArray(ctx.derived?.statuses) ? ctx.derived.statuses : [];
     const statusHtml = statuses.slice(0, 8).map(st => `<span class="rpg-hud-status-chip" title="${escapeHtml(st.name || st.id)}">${renderIconBadge({ icon: st.icon || 'sem:status.buff', size: 14 })}<span>${escapeHtml(st.name || st.id)}</span></span>`).join('');
 
+    const worldSettings = api?.getState?.()?.preferences?.worldV2?.settings || null;
     const itemsBySource = extractItemsBySource(ctx.actor, ctx.derived);
+    const primaryAction = resolvePrimaryWeaponAction(ctx.actor, { ruleset: api?.ruleset, itemsBySource, worldSettings });
     const grid = buildCombatHudSlots({
       commandMenus,
       itemsBySource,
@@ -761,6 +898,10 @@ export function createCombatHud(api, {
       macros: getActorMacros(ctx.actor),
       activeMenuId,
       page,
+      primaryAction,
+      actor: ctx.actor,
+      ruleset: api?.ruleset,
+      worldSettings,
     });
     const gridHtml = grid.slots.map(slot => {
       if (slot.kind === 'empty') return `<button type="button" class="rpg-hud-slot" disabled aria-hidden="true"></button>`;
@@ -774,7 +915,12 @@ export function createCombatHud(api, {
       if (slot.kind === 'menu') {
         return `<button type="button" class="rpg-hud-slot is-menu" data-hud-menu="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge({ icon: slot.icon, size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
       }
-      return `<button type="button" class="rpg-hud-slot" data-hud-action-id="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge(slot.icon ? { icon: slot.icon, name: slot.label, category: slot.item?.category, iconTone: slot.item?.iconTone } : (slot.item || { name: slot.label }), { size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
+      const ammo = slot.ammoBadge || null;
+      const tipParts = [slot.label];
+      if (slot.damageFormula) tipParts.push(slot.damageFormula);
+      if (ammo) tipParts.push(ammo.infinite ? '弹药 ∞' : `弹药 ${ammo.current}${ammo.insufficient ? '（不足）' : ''}`);
+      const ammoHtml = ammo ? `<span class="rpg-hud-slot-ammo${ammo.insufficient ? ' is-short' : ''}">${escapeHtml(ammo.text)}</span>` : '';
+      return `<button type="button" class="rpg-hud-slot${ammo?.insufficient ? ' is-ammo-short' : ''}" data-hud-action-id="${escapeHtml(slot.id)}" title="${escapeHtml(tipParts.join(' · '))}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${ammoHtml}${renderIconBadge(slot.icon ? { icon: slot.icon, name: slot.label, category: slot.item?.category, iconTone: slot.item?.iconTone } : (slot.item || { name: slot.label }), { size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
     }).join('');
 
     const isCustomLayout = savedPos.snap !== 'bottom-center' || customHeight !== null;
@@ -885,9 +1031,32 @@ export function createCombatHud(api, {
     if (actionBtn) {
       const ctx = getActiveContext();
       if (!ctx) return;
+      const worldSettings = api?.getState?.()?.preferences?.worldV2?.settings || null;
       const itemsBySource = extractItemsBySource(ctx.actor, ctx.derived);
-      const hit = Object.values(itemsBySource).flat().find(item => String(item?.id) === String(actionBtn.dataset.hudActionId));
-      if (hit) api?.actions?.beginCast?.({ action: hit, casterTokenId: ctx.tokenId, casterActorId: ctx.actor.id });
+      const primaryAction = resolvePrimaryWeaponAction(ctx.actor, { ruleset: api?.ruleset, itemsBySource, worldSettings });
+      const targetId = String(actionBtn.dataset.hudActionId);
+      const hit = (primaryAction && String(primaryAction.id) === targetId)
+        ? primaryAction
+        : Object.values(itemsBySource).flat().find(item => String(item?.id) === targetId);
+      if (!hit) return;
+      const ammoBadge = buildAmmoBadgeForAction(hit, ctx.actor, { ruleset: api?.ruleset, worldSettings });
+      if (ammoBadge) {
+        const isGm = Boolean(api?.permissions?.isGm?.() ?? api?.session?.role === 'gm');
+        openCastDialog({
+          documentNode,
+          action: hit,
+          casterActor: ctx.actor,
+          casterToken: ctx.token,
+          selectedTargetIds: api?.selection?.getSelectedTokenIds?.() || [],
+          ruleset: api?.ruleset,
+          worldSettings,
+          isGm,
+          onAim: opts => api?.actions?.beginCast?.({ action: hit, casterTokenId: ctx.tokenId, casterActorId: ctx.actor.id, ...opts }),
+          onCastNow: opts => void api?.actions?.castImmediate?.({ action: hit, casterTokenId: ctx.tokenId, casterActorId: ctx.actor.id, ...opts }),
+        });
+      } else {
+        api?.actions?.beginCast?.({ action: hit, casterTokenId: ctx.tokenId, casterActorId: ctx.actor.id });
+      }
     }
   };
 

@@ -15,7 +15,24 @@ import { isAlly, resolveActionTargets } from '../src/actions/targeting.js';
 import { renderActionEditorHtml } from '../src/actions/ui/editor-modal.js';
 import { classifyNewImportedActor } from '../src/entities/sheet-renderer.js';
 import { PF1E_ACTION_PRESETS } from '../src/rulesets/pf1e/actions.js';
+import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
 import { INFINITE_HORROR_ACTION_PRESETS } from '../src/rulesets/infinite-horror/actions.js';
+import { infiniteHorrorRuleset } from '../src/rulesets/infinite-horror/index.js';
+import {
+  BUILTIN_ICONS,
+  inferSemanticIconKey,
+  renderBuiltinIconSvg,
+} from '../src/ui/icon-catalog.js';
+import {
+  buildCombatHudSlots,
+  resolvePrimaryWeaponAction,
+} from '../src/ui/combat-hud.js';
+import {
+  consumeCasterResourceInState,
+  inspectActionResourceCost,
+  refundCasterResourceInState,
+} from '../src/actions/resolution.js';
+import { renderCastDialogHtml } from '../src/actions/ui/cast-dialog.js';
 import { renderCompendiumHtml, renderCampaignDirectoryHtml } from '../src/ui/campaign-directory.js';
 import { CompendiumStore, resolveDefaultBuiltinCompendiumsDir } from '../deployment/local-server/compendium-store.mjs';
 import { assertDesktopPayloadPath } from '../scripts/verify-desktop-package.mjs';
@@ -191,4 +208,178 @@ test('desktop payload whitelist accepts bundled-compendium JSON packs and pins r
   const mapped = releaseMapFor('3.6.1');
   assert.equal(mapped.version, '1.1.5');
   assert.equal(mapped.filename, 'Lanzhou-1.1.5.rpgmap');
+});
+
+test('granular weapon SVG icons exist, render, and infer accurately for all 8 weapon classes', async () => {
+  const cases = [
+    ['巨剑', 'attack', 'sem:combat.melee.greatsword', 'greatsword'],
+    ['双手重剑', 'weapon', 'sem:item.weapon.greatsword', 'greatsword'],
+    ['太刀', 'attack', 'sem:combat.melee.katana', 'katana'],
+    ['武士刀', 'weapon', 'sem:item.weapon.katana', 'katana'],
+    ['匕首', 'attack', 'sem:combat.melee.dagger', 'dagger'],
+    ['短剑', 'weapon', 'sem:item.weapon.dagger', 'dagger'],
+    ['长枪', 'attack', 'sem:combat.melee.spear', 'spear'],
+    ['战戟', 'weapon', 'sem:item.weapon.spear', 'spear'],
+    ['重弩', 'attack', 'sem:combat.ranged.crossbow', 'crossbow'],
+    ['crossbow', 'weapon', 'sem:item.weapon.crossbow', 'crossbow'],
+    ['法杖', 'attack', 'sem:combat.melee.staff', 'staff'],
+    ['木杖', 'weapon', 'sem:item.weapon.staff', 'staff'],
+    ['手枪', 'weapon', 'sem:scifi.weapon.pistol', 'pistol'],
+    ['左轮', 'attack', 'sem:scifi.weapon.pistol', 'pistol'],
+    ['突击步枪', 'weapon', 'sem:scifi.weapon.rifle', 'rifle'],
+    ['狙击枪', 'attack', 'sem:scifi.weapon.rifle', 'rifle'],
+  ];
+  for (const [name, category, expectedKey, builtinId] of cases) {
+    assert.ok(Object.hasOwn(BUILTIN_ICONS, builtinId), `missing BUILTIN_ICONS.${builtinId}`);
+    assert.equal(inferSemanticIconKey({ name, category }), expectedKey, `${name} (${category})`);
+    const svg = renderBuiltinIconSvg(builtinId, { size: 18 });
+    assert.match(svg, /^<svg /);
+    assert.match(svg, /viewBox="0 0 24 24"/);
+  }
+  const gs = PF1E_ACTION_PRESETS.find(a => a.id === 'pf1e-greatsword');
+  const dg = PF1E_ACTION_PRESETS.find(a => a.id === 'pf1e-dagger');
+  assert.equal(gs.icon, 'sem:combat.melee.greatsword');
+  assert.equal(dg.icon, 'sem:combat.melee.dagger');
+
+  const packActions = JSON.parse(await readFile(path.join(root, 'packs', 'pf1e', 'actions.json'), 'utf8'));
+  assert.equal(packActions.items.find(a => a.id === 'pf1e-greatsword').icon, 'sem:combat.melee.greatsword');
+  assert.equal(packActions.items.find(a => a.id === 'pf1e-dagger').icon, 'sem:combat.melee.dagger');
+  assert.equal(packActions.items.find(a => a.id === 'chm-weapon-短剑').icon, 'sem:combat.melee.dagger');
+  assert.equal(packActions.items.find(a => a.id === 'chm-weapon-标枪').icon, 'sem:combat.melee.spear');
+});
+
+test('combat HUD slot 1 binds equipped primary weapon with staff and unarmed fallbacks', () => {
+  const actor = {
+    id: 'actor-archer',
+    name: '弓手',
+    type: 'pc',
+    rulesetId: 'pf1e',
+    system: {
+      attributes: { str: 12, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+      inventory: [
+        {
+          id: 'w-bow', name: '复合长弓', category: 'weapon', quantity: 1, weight: 3, valueGp: 100, equipped: true, isPrimary: true,
+          weapon: { damageFormula: '1d8+1', damageType: '穿刺', attackType: 'ranged', rangeMeters: 33, critThreatMin: 20, critMultiplier: 3, ammoName: '箭矢', ammoPerShot: 1 },
+        },
+        { id: 'w-staff', name: '老橡木杖', category: 'weapon', quantity: 1, weight: 4, valueGp: 0, equipped: true, isPrimary: false },
+        { id: 'ammo-arrow', name: '箭矢', category: 'ammo', quantity: 5, weight: 0.15, valueGp: 0.05, equipped: false },
+      ],
+    },
+  };
+
+  // Equipped primary bow -> slot 1 with ammo badge 5
+  const gridBow = buildCombatHudSlots({ actor, ruleset: pf1eRuleset, itemsBySource: { actions: [] } });
+  assert.equal(gridBow.slots[0].label, '复合长弓');
+  assert.equal(gridBow.slots[0].damageFormula, '1d8+1');
+  assert.equal(gridBow.slots[0].ammoBadge.text, '5');
+  assert.equal(gridBow.slots[0].ammoBadge.insufficient, false);
+
+  // Unequip bow -> falls back to equipped staff (1d6 钝击)
+  actor.system.inventory[0].equipped = false;
+  const staffAction = resolvePrimaryWeaponAction(actor, { ruleset: pf1eRuleset });
+  assert.equal(staffAction.name, '老橡木杖');
+  assert.equal(staffAction.effects.damage[0].formula, '1d6');
+  assert.equal(staffAction.effects.damage[0].damageType, '钝击');
+  assert.equal(staffAction.icon, 'sem:combat.melee.staff');
+
+  // Unequip staff too -> falls back to ruleset default unarmed strike
+  actor.system.inventory[1].equipped = false;
+  const unarmed = resolvePrimaryWeaponAction(actor, { ruleset: pf1eRuleset });
+  assert.equal(unarmed.id, 'pf1e-unarmed-strike');
+  assert.equal(unarmed.effects.damage[0].formula, '1d3+@abilities.str.mod');
+
+  // Infinite Horror unarmed fallback comes from ruleset config (no hardcoded ruleset id in UI)
+  const ihUnarmed = resolvePrimaryWeaponAction({ id: 'ih-1', system: { inventory: [] } }, { ruleset: infiniteHorrorRuleset });
+  assert.equal(ihUnarmed.id, 'ih-unarmed-strike');
+});
+
+test('ammo consumption deducts perShot, updates encumbrance, blocks zero ammo, and honors infinite ammo modes', () => {
+  const makeState = ({ ammoQty = 4, infiniteAmmoGlobal = false, infiniteWeapon = false, perShot = 3 } = {}) => ({
+    preferences: {
+      worldV2: {
+        schemaVersion: 4,
+        activeSceneId: 's1',
+        settings: infiniteAmmoGlobal ? { infiniteAmmo: true } : {},
+        actors: [{
+          id: 'a-gun',
+          name: '突击手',
+          type: 'pc',
+          rulesetId: 'pf1e',
+          system: {
+            attributes: { str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 10 },
+            inventory: [
+              {
+                id: 'w-rifle', name: '突击步枪', category: 'weapon', quantity: 1, weight: 4, valueGp: 200, equipped: true, isPrimary: true,
+                weapon: { damageFormula: '3d6', damageType: '穿刺', attackType: 'ranged', rangeMeters: 40, ammoItemId: 'ammo-556', ammoName: '5.56mm 子弹', ammoPerShot: perShot, ...(infiniteWeapon ? { infiniteAmmo: true } : {}) },
+              },
+              { id: 'ammo-556', name: '5.56mm 子弹', category: 'ammo', quantity: ammoQty, weight: 0.5, valueGp: 1, equipped: false },
+            ],
+          },
+        }],
+        scenes: [{ id: 's1', tokens: [{ id: 't-gun', actorId: 'a-gun', actorLink: true, name: '突击手', x: 10, y: 10 }] }],
+        statusDefinitions: [],
+      },
+    },
+  });
+
+  // 1. 3-round burst deducts 3 ammo and drops encumbrance by 1.5 lb
+  const s0 = makeState({ ammoQty: 4, perShot: 3 });
+  const act = resolvePrimaryWeaponAction(s0.preferences.worldV2.actors[0], { ruleset: pf1eRuleset });
+  const wBefore = pf1eRuleset.actor.derive(s0.preferences.worldV2.actors[0]).encumbrance.totalWeight;
+  assert.equal(wBefore, 6); // 4 + 4 * 0.5
+
+  const res1 = consumeCasterResourceInState(s0, { casterTokenId: 't-gun', action: act, ruleset: pf1eRuleset });
+  assert.equal(res1.resourceConsumed.deducted, 3);
+  const invAfter = res1.state.preferences.worldV2.actors[0].system.inventory;
+  assert.equal(invAfter.find(i => i.id === 'ammo-556').quantity, 1);
+  assert.equal(pf1eRuleset.actor.derive(res1.state.preferences.worldV2.actors[0]).encumbrance.totalWeight, 4.5);
+
+  // 2. Trying another 3-round burst with 1 left throws insufficient_resource
+  assert.throws(
+    () => consumeCasterResourceInState(res1.state, { casterTokenId: 't-gun', action: act, ruleset: pf1eRuleset }),
+    err => err.code === 'insufficient_resource',
+  );
+
+  // 3. Single shot (perShotOverride: 1) drains to 0 but keeps item entry for reload
+  const res2 = consumeCasterResourceInState(res1.state, { casterTokenId: 't-gun', action: act, perShotOverride: 1, ruleset: pf1eRuleset });
+  const ammoZero = res2.state.preferences.worldV2.actors[0].system.inventory.find(i => i.id === 'ammo-556');
+  assert.ok(ammoZero);
+  assert.equal(ammoZero.quantity, 0);
+
+  // 4. Refund restores ammo quantity
+  const refunded = refundCasterResourceInState(res2.state, res2.resourceConsumed, { ruleset: pf1eRuleset });
+  assert.equal(refunded.refundAmount, 1);
+  assert.equal(refunded.state.preferences.worldV2.actors[0].system.inventory.find(i => i.id === 'ammo-556').quantity, 1);
+
+  // 5. Per-weapon infinite ammo bypasses block and skips deduction
+  const sInfW = makeState({ ammoQty: 0, infiniteWeapon: true, perShot: 5 });
+  const actInfW = resolvePrimaryWeaponAction(sInfW.preferences.worldV2.actors[0], { ruleset: pf1eRuleset });
+  const checkInfW = inspectActionResourceCost(actInfW, sInfW.preferences.worldV2.actors[0], { ruleset: pf1eRuleset });
+  assert.equal(checkInfW.infinite, true);
+  assert.equal(checkInfW.sufficient, true);
+  const resInfW = consumeCasterResourceInState(sInfW, { casterTokenId: 't-gun', action: actInfW, ruleset: pf1eRuleset });
+  assert.equal(resInfW.resourceConsumed.infinite, true);
+  assert.equal(resInfW.resourceConsumed.deducted, 0);
+
+  // 6. Global world.settings.infiniteAmmo bypasses block and renders ∞ badge
+  const sInfG = makeState({ ammoQty: 0, infiniteAmmoGlobal: true, perShot: 3 });
+  const actInfG = resolvePrimaryWeaponAction(sInfG.preferences.worldV2.actors[0], { ruleset: pf1eRuleset, worldSettings: sInfG.preferences.worldV2.settings });
+  const gridInf = buildCombatHudSlots({ actor: sInfG.preferences.worldV2.actors[0], ruleset: pf1eRuleset, worldSettings: sInfG.preferences.worldV2.settings });
+  assert.equal(gridInf.slots[0].ammoBadge.text, '∞');
+  const resInfG = consumeCasterResourceInState(sInfG, { casterTokenId: 't-gun', action: actInfG, ruleset: pf1eRuleset });
+  assert.equal(resInfG.resourceConsumed.infinite, true);
+  assert.equal(resInfG.resourceConsumed.deducted, 0);
+
+  // 7. Cast dialog blocks non-GM on insufficient ammo and shows burst presets
+  const blockedHtml = renderCastDialogHtml({
+    action: act,
+    casterName: '突击手',
+    resourceInfo: inspectActionResourceCost(act, res2.state.preferences.worldV2.actors[0], { ruleset: pf1eRuleset }),
+    isGm: false,
+    canCastImmediate: true,
+    immediateTargetCount: 1,
+  });
+  assert.match(blockedHtml, /3连发/);
+  assert.match(blockedHtml, /data-cast-now disabled/);
+  assert.match(blockedHtml, /data-cast-aim disabled/);
 });

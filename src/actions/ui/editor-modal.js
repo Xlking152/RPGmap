@@ -195,11 +195,13 @@ export function renderActionEditorHtml(rawAction = null, {
   const heal = action.effects.healing || {};
   const t = action.terrain;
   const cost = action.cost || null;
-  const costType = ['none', 'action', 'spellSlot', 'resource'].includes(cost?.type)
+  const costType = ['none', 'action', 'spellSlot', 'resource', 'ammo'].includes(cost?.type)
     ? cost.type
     : (cost?.type === 'spell' ? 'none' : (cost?.label ? 'action' : 'none'));
   const costSpellLevel = Number.isInteger(cost?.spellLevel) ? cost.spellLevel : 1;
-  const costAmount = cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' ? 1 : 0);
+  const costAmount = cost?.type === 'ammo'
+    ? (cost?.perShot ?? cost?.amount ?? 1)
+    : (cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' ? 1 : 0));
   const showId = isNew ? '' : action.id;
   const hasPresets = (rulesetPresets?.length || 0) > 0 || (worldActions?.length || 0) > 0;
   const presetBar = hasPresets
@@ -220,9 +222,12 @@ export function renderActionEditorHtml(rawAction = null, {
           <label class="field"><span>分类</span><select name="category">${optionsHtml(ACTION_CATEGORY_LABELS, action.category)}</select></label>
           <label class="field"><span>射程（${unitTag}）</span><input name="range" type="number" min="0" step="${resolvedUnit === 'ft' ? '5' : '0.5'}" value="${escapeHtml(String(dim(action.rangeMeters)))}"></label>
           <label class="field"><span>标识 ID（可选）</span><input name="id" maxlength="120" value="${escapeHtml(showId)}" placeholder="留空自动生成"${isNew ? '' : ' readonly'}></label>
-          <label class="field"><span>资源消耗</span><select name="costType" data-editor-cost-type><option value="none"${costType === 'none' ? ' selected' : ''}>无</option><option value="action"${costType === 'action' ? ' selected' : ''}>动作标签</option><option value="spellSlot"${costType === 'spellSlot' ? ' selected' : ''}>法术位</option><option value="resource"${costType === 'resource' ? ' selected' : ''}>角色资源</option></select></label>
+          <label class="field"><span>资源消耗</span><select name="costType" data-editor-cost-type><option value="none"${costType === 'none' ? ' selected' : ''}>无</option><option value="action"${costType === 'action' ? ' selected' : ''}>动作标签</option><option value="spellSlot"${costType === 'spellSlot' ? ' selected' : ''}>法术位</option><option value="resource"${costType === 'resource' ? ' selected' : ''}>角色资源</option><option value="ammo"${costType === 'ammo' ? ' selected' : ''}>弹药</option></select></label>
           <label class="field" data-editor-cost-field="spellSlot"><span>法术环阶</span><select name="costSpellLevel">${Array.from({ length: 10 }, (_, lvl) => `<option value="${lvl}"${costSpellLevel === lvl ? ' selected' : ''}>${lvl} 环${lvl === 0 ? '（戏法）' : ''}</option>`).join('')}</select></label>
           <label class="field" data-editor-cost-field="resource"><span>消耗资源</span><select name="costResourceId">${resourceOptionsHtml(actorResources, cost?.resourceId || '')}</select></label>
+          <label class="field" data-editor-cost-field="ammo"><span>弹药名称</span><input name="costAmmoName" maxlength="120" value="${escapeHtml(cost?.itemName || action?.ammo?.itemName || '')}" placeholder="如：箭矢 / 9mm 子弹"></label>
+          <label class="field" data-editor-cost-field="ammo"><span>弹药 ID（可选）</span><input name="costAmmoItemId" maxlength="120" value="${escapeHtml(cost?.itemId || action?.ammo?.itemId || '')}" placeholder="优先按 ID 匹配"></label>
+          <label class="rpg-action-inline-check" data-editor-cost-field="ammo"><input name="costAmmoInfinite" type="checkbox"${(cost?.infinite || action?.ammo?.infinite) ? ' checked' : ''}>无限弹药</label>
           <label class="field" data-editor-cost-field="amount"><span>消耗数量</span><input name="costAmount" type="number" min="0" step="1" value="${escapeHtml(String(costAmount))}"></label>
           <label class="field" data-editor-cost-field="label"><span>消耗标签</span><input name="costLabel" maxlength="80" value="${escapeHtml(cost?.label || '')}" placeholder="如：标准动作 / 3 环法术位"></label>
           <label class="field full"><span>描述</span><textarea name="description" rows="2" maxlength="1000" placeholder="简短描述技能效果">${escapeHtml(action.description)}</textarea></label>
@@ -383,6 +388,20 @@ export function collectActionFromEditorForm(form, { unit = 'm', existingIds = ne
         label: String(val('costLabel')).trim() || resourceId,
       };
     }
+  } else if (costType === 'ammo') {
+    const itemId = String(val('costAmmoItemId')).trim();
+    const itemName = String(val('costAmmoName')).trim();
+    const perShot = Math.max(1, Math.floor(Number(val('costAmount')) || 1));
+    const infinite = checked('costAmmoInfinite');
+    cost = {
+      type: 'ammo',
+      ...(itemId ? { itemId } : {}),
+      ...(itemName ? { itemName } : {}),
+      perShot,
+      amount: perShot,
+      ...(infinite ? { infinite: true } : {}),
+      label: String(val('costLabel')).trim() || itemName || '弹药',
+    };
   } else if (costType === 'action') {
     cost = {
       type: 'action',
@@ -456,7 +475,8 @@ function syncEditorVisibility(form) {
   const costType = form.querySelector('[data-editor-cost-type]')?.value || 'none';
   form.querySelectorAll('[data-editor-cost-field="spellSlot"]').forEach(el => { el.hidden = costType !== 'spellSlot'; });
   form.querySelectorAll('[data-editor-cost-field="resource"]').forEach(el => { el.hidden = costType !== 'resource'; });
-  form.querySelectorAll('[data-editor-cost-field="amount"]').forEach(el => { el.hidden = !['spellSlot', 'resource'].includes(costType); });
+  form.querySelectorAll('[data-editor-cost-field="ammo"]').forEach(el => { el.hidden = costType !== 'ammo'; });
+  form.querySelectorAll('[data-editor-cost-field="amount"]').forEach(el => { el.hidden = !['spellSlot', 'resource', 'ammo'].includes(costType); });
   form.querySelectorAll('[data-editor-cost-field="label"]').forEach(el => { el.hidden = costType === 'none'; });
 }
 
@@ -484,14 +504,17 @@ export function fillEditorFormFromAction(form, rawAction, {
   setVal('description', action.description);
 
   const cost = action.cost;
-  const costType = ['none', 'action', 'spellSlot', 'resource'].includes(cost?.type)
+  const costType = ['none', 'action', 'spellSlot', 'resource', 'ammo'].includes(cost?.type)
     ? cost.type
     : (cost?.type === 'spell' ? 'none' : (cost?.label ? 'action' : 'none'));
   setVal('costType', costType);
   setVal('costSpellLevel', String(Number.isInteger(cost?.spellLevel) ? cost.spellLevel : 1));
   const resSelect = form.querySelector('[name="costResourceId"]');
   if (resSelect) resSelect.innerHTML = resourceOptionsHtml(actorResources, cost?.resourceId || '');
-  setVal('costAmount', String(cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' ? 1 : 0)));
+  setVal('costAmmoName', cost?.itemName || action?.ammo?.itemName || '');
+  setVal('costAmmoItemId', cost?.itemId || action?.ammo?.itemId || '');
+  setCheck('costAmmoInfinite', Boolean(cost?.infinite || action?.ammo?.infinite));
+  setVal('costAmount', String(cost?.perShot ?? cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' || costType === 'ammo' ? 1 : 0)));
   setVal('costLabel', cost?.label || '');
 
   setVal('targetingMode', action.targeting.mode);
