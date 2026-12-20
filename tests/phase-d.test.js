@@ -295,13 +295,16 @@ test('Phase D Module 3: CHM HTML parser extracts spells, feats, and monsters int
   assert.deepEqual(manifest.counts, { spells: 1, feats: 1, monsters: 1 });
 });
 
-test('Phase D Module 4: v3.4.0 version bump and release-map registration', async () => {
+test('Phase D Module 4: app version alignment and release-map registration', async () => {
   const pkg = JSON.parse(await readFile(path.join(repoRoot, 'package.json'), 'utf8'));
   const html = await readFile(path.join(repoRoot, 'index.html'), 'utf8');
   const changelog = await readFile(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
-  assert.equal(pkg.version, '3.4.0');
-  assert.match(html, /content="3\.4\.0"/);
-  assert.match(html, /RPGmap 3\.4\.0/);
+  const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.match(html, new RegExp(`content="${escapedVersion}"`));
+  assert.match(html, new RegExp(`RPGmap ${escapedVersion}`));
+  assert.match(changelog, new RegExp(`^## v${escapedVersion}$`, 'm'));
   assert.match(changelog, /^## v3\.4\.0$/m);
   assert.equal(releaseMapFor('3.4.0').version, '1.1.5');
+  assert.equal(releaseMapFor(pkg.version).version, '1.1.5');
 });
