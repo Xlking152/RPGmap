@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "archetypes",
+  "packId": "pf1e-starter-archetypes",
+  "name": "PF1e 经典变体包（8 套变体）",
+  "version": "1.0.0",
+  "description": "涵盖双武器战士、弓箭手、不破狂战、灵刃游荡者、兽王游侠、秘术师等 8 套经典职业变体。",
+  "exportedAt": "2026-12-20T11:27:53.366Z",
+  "items": [
+    {
+      "id": "arch-two-weapon-warrior",
+      "name": "双武器战士",
+      "baseClassId": "fighter",
+      "baseClassName": "战士",
+      "icon": "sem:class.martial.dualblade",
+      "summary": "牺牲部分护甲训练换取极致双持连击与招架。",
+      "tags": [
+        "fighter",
+        "twf",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 3,
+          "id": "ftr-armor-training-1",
+          "name": "护甲训练"
+        }
+      ],
+      "grants": [
+        {
+          "level": 3,
+          "id": "tww-flurry",
+          "name": "双刃舞动",
+          "description": "同时使用双武器攻击时攻击减值降低。"
+        },
+        {
+          "level": 5,
+          "id": "tww-balance",
+          "name": "均衡架势",
+          "description": "双手同时持械获得 +1 闪避 AC。"
+        }
+      ]
+    },
+    {
+      "id": "arch-archer",
+      "name": "弓箭手",
+      "baseClassId": "fighter",
+      "baseClassName": "战士",
+      "icon": "sem:class.martial.archer",
+      "summary": "专注于远程精准射击、战技箭与反击射击的战士变体。",
+      "tags": [
+        "fighter",
+        "ranged",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 2,
+          "id": "ftr-bravery",
+          "name": "无畏"
+        }
+      ],
+      "grants": [
+        {
+          "level": 2,
+          "id": "arc-hawkeye",
+          "name": "鹰眼",
+          "description": "视觉察觉 +1 且弓箭射程增量提升。"
+        },
+        {
+          "level": 3,
+          "id": "arc-trick-shot",
+          "name": "花式射击",
+          "description": "可用弓箭远程发动缴械、破甲等战技。"
+        }
+      ]
+    },
+    {
+      "id": "arch-invulnerable-rager",
+      "name": "不破狂战",
+      "baseClassId": "barbarian",
+      "baseClassName": "野蛮人",
+      "icon": "sem:class.martial.rage",
+      "summary": "以陷阱感与闪避换取更高常驻伤害减免的坦克变体。",
+      "tags": [
+        "barbarian",
+        "tank",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 2,
+          "id": "bbn-uncanny-dodge",
+          "name": "直觉闪避"
+        },
+        {
+          "level": 3,
+          "id": "bbn-trap-sense",
+          "name": "陷阱感"
+        }
+      ],
+      "grants": [
+        {
+          "level": 2,
+          "id": "inv-dr",
+          "name": "无敌体魄",
+          "description": "获得等同于一半野蛮人等级的伤害减免 DR/-。"
+        },
+        {
+          "level": 3,
+          "id": "inv-endurance",
+          "name": "极端耐受",
+          "description": "提升极端冷热环境抗性。"
+        }
+      ]
+    },
+    {
+      "id": "arch-hospitaler",
+      "name": "圣剑士（医护）",
+      "baseClassId": "paladin",
+      "baseClassName": "圣武士",
+      "icon": "sem:class.divine.paladin",
+      "summary": "拥有独立引导能量池的高续航光辉圣武士。",
+      "tags": [
+        "paladin",
+        "healing",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 3,
+          "id": "pal-aura-courage",
+          "name": "勇气灵光"
+        }
+      ],
+      "grants": [
+        {
+          "level": 3,
+          "id": "hos-channel",
+          "name": "独立引导能量",
+          "description": "获得独立的每日引导能量次数，不消耗圣疗。"
+        }
+      ]
+    },
+    {
+      "id": "arch-knife-master",
+      "name": "灵刃游荡者",
+      "baseClassId": "rogue",
+      "baseClassName": "游荡者",
+      "icon": "sem:class.stealth.rogue",
+      "summary": "使用匕首等轻型利刃时偷袭骰升级为 d8。",
+      "tags": [
+        "rogue",
+        "dagger",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 1,
+          "id": "rog-trapfinding",
+          "name": "寻找陷阱"
+        }
+      ],
+      "grants": [
+        {
+          "level": 1,
+          "id": "km-hidden-blade",
+          "name": "藏刃",
+          "description": "隐藏轻型利刃检定获得一半等级加值。"
+        },
+        {
+          "level": 1,
+          "id": "km-sneak-stab",
+          "name": "致命刺杀",
+          "description": "匕首/短刃偷袭伤害骰提升为 d8。"
+        }
+      ]
+    },
+    {
+      "id": "arch-beast-master",
+      "name": "兽王游侠",
+      "baseClassId": "ranger",
+      "baseClassName": "游侠",
+      "icon": "sem:class.nature.ranger",
+      "summary": "放弃部分宿地专精，获得更强大的多只动物伙伴。",
+      "tags": [
+        "ranger",
+        "companion",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 3,
+          "id": "rng-favored-terrain",
+          "name": "宿地"
+        }
+      ],
+      "grants": [
+        {
+          "level": 3,
+          "id": "bm-improved-empathy",
+          "name": "精通野性共情",
+          "description": "对动物进行野性共情获得 +4 加值。"
+        },
+        {
+          "level": 4,
+          "id": "bm-full-companion",
+          "name": "全效动物伙伴",
+          "description": "动物伙伴有效德鲁伊等级等于游侠等级。"
+        }
+      ]
+    },
+    {
+      "id": "arch-arcanist-sage",
+      "name": "秘术师",
+      "baseClassId": "wizard",
+      "baseClassName": "法师",
+      "icon": "sem:class.arcane.wizard",
+      "summary": "将奥术学派改造为灵活的秘术池与法术超频。",
+      "tags": [
+        "wizard",
+        "arcane",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 1,
+          "id": "wiz-scribe-scroll",
+          "name": "抄录卷轴"
+        }
+      ],
+      "grants": [
+        {
+          "level": 1,
+          "id": "arc-reservoir",
+          "name": "秘术能量池",
+          "description": "消耗能量提升单发法术施法者等级 +1 或 DC +1。"
+        }
+      ]
+    },
+    {
+      "id": "arch-grenadier",
+      "name": "手雷专家",
+      "baseClassId": "fighter",
+      "baseClassName": "战士",
+      "icon": "sem:class.tech.grenadier",
+      "summary": "融合炼金炸弹与战术投掷的火力支援战士。",
+      "tags": [
+        "fighter",
+        "alchemical",
+        "archetype"
+      ],
+      "replaces": [
+        {
+          "level": 1,
+          "id": "ftr-bonus-feat-1",
+          "name": "战士奖励专长"
+        }
+      ],
+      "grants": [
+        {
+          "level": 1,
+          "id": "grd-bomb-training",
+          "name": "炼金爆破训练",
+          "description": "投掷炼金武器与炸弹攻击 +1 并可精确避开盟友。"
+        }
+      ]
+    }
+  ]
+}

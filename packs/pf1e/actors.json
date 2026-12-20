@@ -561,7 +561,8 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.npc"
     },
     {
       "id": "pf1e-preset-elf-wizard-5",
@@ -1468,7 +1469,8 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.npc"
     },
     {
       "id": "pf1e-preset-dwarf-cleric-3",
@@ -2163,7 +2165,8 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.npc"
     },
     {
       "id": "pf1e-preset-halfling-rogue-3",
@@ -2739,7 +2742,8 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.npc"
     }
   ]
 }

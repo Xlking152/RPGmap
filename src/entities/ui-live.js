@@ -1953,6 +1953,51 @@ export function createEntityUiTool(options = {}) {
         } else if (action === 'add-form') {
           if (requireActorStructureEdit(record)) api.entities.requestImport({ actorId: record.actorId, actorType: 'pc' });
         }
+        else if (action === 'toggle-custom-res-form') {
+          const form = sheet.querySelector('[data-custom-res-form]');
+          if (form) {
+            const willOpen = form.hasAttribute('hidden');
+            if (willOpen) {
+              form.removeAttribute('hidden');
+              form.style.display = 'flex';
+              form.querySelector('[data-custom-res-name]')?.focus?.();
+            } else {
+              form.setAttribute('hidden', '');
+              form.style.display = 'none';
+            }
+          }
+        }
+        else if (action === 'add-custom-res') {
+          if (!requireRuntimeEdit(actor, record)) return;
+          const form = sheet.querySelector('[data-custom-res-form]');
+          const name = String(form?.querySelector('[data-custom-res-name]')?.value || '').trim();
+          if (!name) {
+            setStatus('请先输入自定义资源名称');
+            return;
+          }
+          const max = Math.max(0, Math.round(Number(form?.querySelector('[data-custom-res-max]')?.value) || 0));
+          const color = String(form?.querySelector('[data-custom-res-color]')?.value || '#38bdf8');
+          const effect = String(form?.querySelector('[data-custom-res-effect]')?.value || 'liquid');
+          const showInHud = form?.querySelector('[data-custom-res-hud]')?.checked !== false;
+          await performCanonicalRuntimeOperation({
+            type: 'resource.customUpsert',
+            name,
+            max,
+            current: max,
+            color,
+            effect,
+            showInHud,
+          }, { source: 'entities:actor.resource.customUpsert', record });
+        }
+        else if (action === 'remove-custom-res') {
+          if (!requireRuntimeEdit(actor, record)) return;
+          const resourceId = actionNode.dataset.resourceId || '';
+          if (!resourceId) return;
+          await performCanonicalRuntimeOperation({
+            type: 'resource.customRemove',
+            resourceId,
+          }, { source: 'entities:actor.resource.customRemove', record });
+        }
         else if (action === 'export-json') {
           const envelope = exportActorCardJson(actor, api.ruleset?.id || actor.rulesetId || 'unknown');
           const safeName = String(actor.name || 'actor').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'actor';
@@ -2066,6 +2111,69 @@ export function createEntityUiTool(options = {}) {
             summaryLine: `移除能量抗力 ${typeKey}`,
             source: 'entities:defense.resistances',
           });
+          return;
+        }
+        if (event.target.closest('[data-sheet-level-up]')) {
+          const { openLevelUpWizard } = await import('../ui/level-up-wizard.js');
+          const { getActiveRuleset } = await import('../ruleset/index.js');
+          const rs = getActiveRuleset();
+          await openLevelUpWizard({
+            documentNode,
+            actor: previewActor,
+            ruleset: rs,
+            onCommit: async ({ plan, context: wizardCtx }) => {
+              await stageOrApplyEdit(record, context, {
+                operation: { type: 'progression.applyLevelUp', plan, context: wizardCtx },
+                summaryLine: `角色升级：${previewActor.name}`,
+                source: 'entities:progression.applyLevelUp',
+              });
+            },
+          });
+          return;
+        }
+        if (event.target.closest('[data-sheet-level-revert]')) {
+          const ok = typeof window?.confirm === 'function'
+            ? window.confirm(`确认撤销「${previewActor.name}」的最近一次升级？`)
+            : true;
+          if (!ok) return;
+          await stageOrApplyEdit(record, context, {
+            operation: { type: 'progression.revertLastLevelUp' },
+            summaryLine: `撤销升级：${previewActor.name}`,
+            source: 'entities:progression.revertLastLevelUp',
+          });
+          return;
+        }
+        const pickIconBtn = event.target.closest('[data-sheet-pick-icon]');
+        if (pickIconBtn) {
+          const kind = pickIconBtn.dataset.sheetPickIcon || 'item';
+          const form = pickIconBtn.closest('form');
+          const iconInput = form?.querySelector('[data-sheet-icon-input]');
+          const toneInput = form?.querySelector('[data-sheet-icon-tone-input]');
+          const previewEl = form?.querySelector('[data-sheet-icon-preview]');
+          const initialIcon = iconInput?.value || '';
+          const initialTone = toneInput?.value || '';
+          const [{ openIconPicker }, { renderIconBadge }] = await Promise.all([
+            import('../ui/icon-picker.js'),
+            import('../ui/icon-badge.js'),
+          ]);
+          const picked = await openIconPicker({
+            documentNode,
+            initialIcon,
+            initialTone,
+            title: kind === 'feature' ? '选择专长 / 特质图标' : '选择物品图标',
+          });
+          if (picked) {
+            if (iconInput) iconInput.value = picked.icon || '';
+            if (toneInput) toneInput.value = picked.iconTone || '';
+            if (previewEl) {
+              previewEl.innerHTML = renderIconBadge({
+                icon: picked.icon || '',
+                iconTone: picked.iconTone || '',
+                category: kind,
+                name: String(form?.querySelector('input[name="name"]')?.value || ''),
+              }, { size: 32 });
+            }
+          }
           return;
         }
         if (event.target.closest('[data-sheet-item-new]')) {
@@ -2260,6 +2368,8 @@ export function createEntityUiTool(options = {}) {
             id: itemId,
             name,
             category: String(fd.get('category') || 'gear'),
+            ...(String(fd.get('icon') || '').trim() ? { icon: String(fd.get('icon')).trim() } : {}),
+            ...(String(fd.get('iconTone') || '').trim() ? { iconTone: String(fd.get('iconTone')).trim() } : {}),
             quantity: Math.max(0, Math.floor(Number(fd.get('quantity')) || 0)),
             weight: Math.max(0, Number(fd.get('weight')) || 0),
             valueGp: Math.max(0, Number(fd.get('valueGp')) || 0),
@@ -2289,6 +2399,8 @@ export function createEntityUiTool(options = {}) {
             id: featId,
             name,
             category: String(fd.get('category') || 'feat'),
+            ...(String(fd.get('icon') || '').trim() ? { icon: String(fd.get('icon')).trim() } : {}),
+            ...(String(fd.get('iconTone') || '').trim() ? { iconTone: String(fd.get('iconTone')).trim() } : {}),
             enabled: fd.get('enabled') === 'on',
             description: String(fd.get('description') || '').trim(),
             modifiers: collectModifiersFromForm(featForm),

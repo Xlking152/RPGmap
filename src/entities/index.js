@@ -72,12 +72,90 @@ export function createEntitySystem(options = {}) {
         if (!loading) loading = import('../ui/lazy-runtime-tools.js').then(({
           createEntityUiTool,
           installActorSheetOpenPolicy,
+          createCombatHud,
+          createAudioEngine,
+          createAudioPanel,
+          createHandoutsPanel,
+          evaluateAuraEffects,
+          applyAuraDiffsToTokens,
         }) => {
           if (destroyed) return null;
           actorTabbar?.removeEventListener('click', handleActorTabClick, true);
           mapElement.removeEventListener('dblclick', handleTokenDoubleClick, true);
           createEntityUiTool(options).register(api);
           installActorSheetOpenPolicy(api);
+          if (typeof createCombatHud === 'function') {
+            const hud = createCombatHud(api, { documentNode, windowNode });
+            api.combatHud = hud;
+            api.on?.('app:destroy', () => hud?.destroy?.());
+          }
+          // Phase C: Audio mixer & Handouts panels (lazy toolbar triggers)
+          const toolbar = shell.querySelector('.toolbar-right') || shell;
+          if (typeof createAudioEngine === 'function' && typeof createAudioPanel === 'function' && !api.audioPanel) {
+            const audioEngine = createAudioEngine({ windowNode });
+            const audioPanel = createAudioPanel({
+              documentNode,
+              fetchFn: windowNode?.fetch?.bind(windowNode),
+              engine: audioEngine,
+              isGm: () => Boolean(api.combat?.canManage?.() ?? true),
+              onBroadcastSync: payload => api.emit?.('audio:sync', payload),
+            });
+            api.audioEngine = audioEngine;
+            api.audioPanel = audioPanel;
+            const audioBtn = documentNode.createElement('button');
+            audioBtn.type = 'button';
+            audioBtn.className = 'small-button';
+            audioBtn.dataset.rpgAudioToggle = '1';
+            audioBtn.title = '音频混音面板';
+            audioBtn.textContent = '🎵';
+            audioBtn.addEventListener('click', () => { void audioPanel.open(); }, { signal: abort.signal });
+            toolbar.append(audioBtn);
+            api.on?.('audio:sync', evt => { if (evt?.detail) audioEngine.applySync(evt.detail); });
+            api.on?.('app:destroy', () => { audioPanel.destroy(); audioEngine.destroy(); audioBtn.remove(); });
+          }
+          if (typeof createHandoutsPanel === 'function' && !api.handoutsPanel) {
+            const handoutsPanel = createHandoutsPanel({ documentNode });
+            api.handoutsPanel = handoutsPanel;
+            const handoutBtn = documentNode.createElement('button');
+            handoutBtn.type = 'button';
+            handoutBtn.className = 'small-button';
+            handoutBtn.dataset.rpgHandoutsToggle = '1';
+            handoutBtn.title = '资料夹';
+            handoutBtn.textContent = '📜';
+            handoutBtn.addEventListener('click', () => {
+              const latest = api.handouts?.list?.() || [];
+              if (latest.length) handoutsPanel.show(latest[latest.length - 1]);
+            }, { signal: abort.signal });
+            toolbar.append(handoutBtn);
+            api.on?.('handout:push', evt => { if (evt?.detail) handoutsPanel.show(evt.detail); });
+            api.on?.('app:destroy', () => { handoutsPanel.destroy(); handoutBtn.remove(); });
+          }
+          // Phase C: Idempotent Aura sync hook on state:commit
+          if (typeof evaluateAuraEffects === 'function' && typeof applyAuraDiffsToTokens === 'function') {
+            let auraTimer = null;
+            api.on?.('state:commit', () => {
+              if (auraTimer) clearTimeout(auraTimer);
+              auraTimer = setTimeout(() => {
+                auraTimer = null;
+                const tokens = api.tokens?.list?.() || [];
+                const auras = tokens.flatMap(t => Array.isArray(t?.auras)
+                  ? t.auras.map(a => ({ ...a, sourceTokenId: t.id }))
+                  : []);
+                if (!auras.length) return;
+                const diffs = evaluateAuraEffects({
+                  tokens,
+                  auras,
+                  metersPerUnit: Number(api.mapPackage?.metersPerUnit) || 1,
+                });
+                if (diffs.toAdd.length || diffs.toRemove.length) {
+                  api.emit?.('aura:sync', {
+                    diffs,
+                    nextTokens: applyAuraDiffsToTokens(tokens, diffs),
+                  });
+                }
+              }, 80);
+            });
+          }
           return api.entities;
         });
         return loading;
@@ -135,6 +213,17 @@ export function createEntitySystem(options = {}) {
         if (tokenId) void invoke('openToken', tokenId);
       }
 
+      // Auto-load Combat HUD when a token is selected or combat becomes active
+      const unsubscribeSelection = api.selection?.subscribe?.(snapshot => {
+        if (snapshot?.primaryId || snapshot?.ids?.length) void load();
+      });
+      const unsubscribeCombatAutoLoad = api.on?.('state:commit', () => {
+        if (!loading && api.combat?.getCombat?.()?.active) void load();
+      });
+      if (api.selection?.getPrimaryTokenId?.() || api.combat?.getCombat?.()?.active) {
+        void load();
+      }
+
       api.entities = {
         canImportXlsx: typeof api.ruleset?.importers?.xlsx?.importFile === 'function',
         openActor: (...args) => invoke('openActor', ...args),
@@ -150,6 +239,8 @@ export function createEntitySystem(options = {}) {
       api.on?.('app:destroy', () => {
         destroyed = true;
         abort.abort();
+        unsubscribeSelection?.();
+        unsubscribeCombatAutoLoad?.();
         actorTabbar?.removeEventListener('click', handleActorTabClick, true);
         mapElement.removeEventListener('dblclick', handleTokenDoubleClick, true);
         documentNode.removeEventListener('keydown', handleCharacterSheetKey, true);

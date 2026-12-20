@@ -466,10 +466,25 @@ export function normalizeInfiniteHorrorSystem(rawSystem = {}) {
     forms,
     ...(source.features !== undefined || features.length ? { features } : {}),
     ...(source.inventory !== undefined || inventory.length ? { inventory } : {}),
+    ...(Array.isArray(source.hudPins) ? {
+      hudPins: [...new Set(source.hudPins.map(x => String(x || '').trim()).filter(Boolean))].slice(0, 10),
+    } : {}),
     runtime: {
       ...runtimeSource,
       resources,
-      customResources: Array.isArray(runtimeSource.customResources) ? clone(runtimeSource.customResources) : [],
+      customResources: Array.isArray(runtimeSource.customResources)
+        ? runtimeSource.customResources.filter(item => item && typeof item === 'object').map(item => {
+          const cloned = clone(item);
+          const color = typeof cloned.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(cloned.color.trim())
+            ? cloned.color.trim() : undefined;
+          const effect = ['liquid', 'energy', 'flame', 'calm'].includes(String(cloned.effect || ''))
+            ? String(cloned.effect) : undefined;
+          if (color) cloned.color = color; else delete cloned.color;
+          if (effect) cloned.effect = effect; else delete cloned.effect;
+          if (cloned.showInHud !== undefined) cloned.showInHud = cloned.showInHud !== false;
+          return cloned;
+        })
+        : [],
       attributeAdjustments: clone(object(runtimeSource.attributeAdjustments)),
       detectionOverrides: normalizeInfiniteHorrorDetectionOverride(runtimeSource.detectionOverrides),
       badStatuses,
@@ -1061,24 +1076,57 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
       ? { changed: true, value: resolveInfiniteHorrorAttribute(actor, `system.resources.${operation.resourceId}.max`) }
       : { changed: false, blocked: 'resource_not_found' };
   }
-  if (type === 'resource.add-custom') {
-    const resourceId = identifier(operation.resourceId, (context.idFactory || defaultIdFactory)('resource'));
+  if (type === 'resource.add-custom' || type === 'resource.customUpsert') {
+    const raw = operation.resource && typeof operation.resource === 'object' ? operation.resource : operation;
+    const resourceId = identifier(raw.resourceId ?? raw.id, (context.idFactory || defaultIdFactory)('resource'));
     if (resourceId === 'hp') return { changed: false, blocked: 'reserved_resource_id' };
+    const existingIndex = actor.system.runtime.customResources.findIndex(item => String(item.id) === String(resourceId));
+    const existing = existingIndex >= 0 ? actor.system.runtime.customResources[existingIndex] : null;
+    const max = Math.max(0, finite(raw.max ?? existing?.max));
+    const currentRaw = raw.current !== undefined ? finite(raw.current) : (existing?.current ?? max);
+    const color = typeof raw.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(raw.color.trim())
+      ? raw.color.trim() : (existing?.color || '#38bdf8');
+    const effect = ['liquid', 'energy', 'flame', 'calm'].includes(String(raw.effect || ''))
+      ? String(raw.effect) : (existing?.effect || 'liquid');
+    const showInHud = raw.showInHud !== undefined ? raw.showInHud !== false : (existing?.showInHud !== false);
     const resource = {
       id: resourceId,
-      name: text(operation.name, '特殊能量'),
-      current: finite(operation.current),
-      max: Math.max(0, finite(operation.max)),
-      policy: 'preserve',
+      name: text(raw.name, existing?.name || '特殊能量'),
+      current: Math.max(0, max > 0 ? Math.min(max, currentRaw) : currentRaw),
+      max,
+      color,
+      effect,
+      showInHud,
+      policy: existing?.policy || 'preserve',
     };
-    actor.system.runtime.customResources.push(resource);
+    if (existingIndex >= 0 && type === 'resource.customUpsert') {
+      actor.system.runtime.customResources[existingIndex] = resource;
+    } else {
+      actor.system.runtime.customResources.push(resource);
+    }
     return { changed: true, value: clone(resource) };
   }
-  if (type === 'resource.remove-custom') {
+  if (type === 'resource.customDelta') {
+    const resourceId = String(operation.resourceId ?? operation.id ?? '');
+    const custom = actor.system.runtime.customResources.find(item => String(item.id) === resourceId);
+    if (!custom) return { changed: false, blocked: 'resource_not_found' };
+    const delta = finite(operation.amount ?? operation.delta);
+    const next = finite(custom.current) + delta;
+    const max = Math.max(0, finite(custom.max));
+    custom.current = Math.max(0, max > 0 ? Math.min(max, next) : next);
+    return { changed: true, value: custom.current };
+  }
+  if (type === 'resource.remove-custom' || type === 'resource.customRemove') {
+    const resourceId = String(operation.resourceId ?? operation.id ?? '');
     const before = actor.system.runtime.customResources.length;
     actor.system.runtime.customResources = actor.system.runtime.customResources
-      .filter(item => String(item.id) !== String(operation.resourceId));
+      .filter(item => String(item.id) !== resourceId);
     return { changed: actor.system.runtime.customResources.length !== before };
+  }
+  if (type === 'hud.setPins') {
+    actor.system.hudPins = [...new Set((Array.isArray(operation.pins) ? operation.pins : [])
+      .map(item => String(item || '').trim()).filter(Boolean))].slice(0, 10);
+    return { changed: true, value: [...actor.system.hudPins] };
   }
   if (type === 'attribute.set-adjustment') {
     const value = finite(operation.value);

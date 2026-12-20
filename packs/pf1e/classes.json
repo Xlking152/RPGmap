@@ -1,0 +1,1875 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "classes",
+  "packId": "pf1e-starter-classes",
+  "name": "PF1e 核心职业包（11 大职业）",
+  "version": "1.0.0",
+  "description": "涵盖 PF1e 核心 11 大职业 1–20 级生命骰、BAB、豁免、法术位与关键特性。",
+  "exportedAt": "2026-12-20T11:27:53.366Z",
+  "items": [
+    {
+      "id": "barbarian",
+      "name": "野蛮人",
+      "hitDie": "d12",
+      "icon": "sem:class.martial.rage",
+      "babProgression": "full",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "poor",
+        "will": "poor"
+      },
+      "skillRanksPerLevel": 4,
+      "maxLevel": 20,
+      "summary": "高生命值与狂暴爆发的近战狂战士。",
+      "tags": [
+        "core",
+        "martial",
+        "d12"
+      ],
+      "classFeatures": [
+        {
+          "id": "bbn-fast-movement",
+          "level": 1,
+          "name": "快速移动",
+          "description": "轻甲或中甲下基础速度 +10 ft。"
+        },
+        {
+          "id": "bbn-rage",
+          "level": 1,
+          "name": "狂暴",
+          "description": "进入狂暴获得力量/体质与意志豁免加值。"
+        },
+        {
+          "id": "bbn-rage-power-2",
+          "level": 2,
+          "name": "狂暴之力",
+          "description": "从狂暴之力列表中选择一项。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "rp-animal-fury",
+                "name": "野兽之怒",
+                "description": "狂暴时获得啮咬天生武器。"
+              },
+              {
+                "id": "rp-beast-totem-lesser",
+                "name": "低等野兽图腾",
+                "description": "狂暴时获得两道爪击。"
+              },
+              {
+                "id": "rp-superstition",
+                "name": "迷信",
+                "description": "狂暴时对抗法术豁免获得士气加值。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "bbn-uncanny-dodge",
+          "level": 2,
+          "name": "直觉闪避",
+          "description": "措手不及仍保留敏捷 AC 加值。"
+        },
+        {
+          "id": "bbn-trap-sense",
+          "level": 3,
+          "name": "陷阱感",
+          "description": "对抗陷阱反射豁免与 AC +1（每 3 级递增）。"
+        },
+        {
+          "id": "bbn-improved-uncanny",
+          "level": 5,
+          "name": "精通直觉闪避",
+          "description": "无法被低等级敌人夹击。"
+        },
+        {
+          "id": "bbn-dr",
+          "level": 7,
+          "name": "伤害减免",
+          "description": "获得 DR 1/-，之后每 3 级提升。"
+        },
+        {
+          "id": "bbn-greater-rage",
+          "level": 11,
+          "name": "高等狂暴",
+          "description": "狂暴力量/体质加值提升至 +6。"
+        },
+        {
+          "id": "bbn-indomitable-will",
+          "level": 14,
+          "name": "不屈意志",
+          "description": "狂暴时对抗附魔效果意志豁免 +4。"
+        },
+        {
+          "id": "bbn-tireless-rage",
+          "level": 17,
+          "name": "不知疲倦",
+          "description": "结束狂暴后不再力竭。"
+        },
+        {
+          "id": "bbn-mighty-rage",
+          "level": 20,
+          "name": "强力狂暴",
+          "description": "狂暴力量/体质加值提升至 +8。"
+        }
+      ]
+    },
+    {
+      "id": "bard",
+      "name": "吟游诗人",
+      "hitDie": "d8",
+      "icon": "sem:class.bard.music",
+      "babProgression": "medium",
+      "saveProgressions": {
+        "fort": "poor",
+        "ref": "good",
+        "will": "good"
+      },
+      "skillRanksPerLevel": 6,
+      "maxLevel": 20,
+      "summary": "兼顾奥术施法、激励演出与技能专精的支援职业。",
+      "tags": [
+        "core",
+        "arcane",
+        "support"
+      ],
+      "spellcasting": {
+        "ability": "cha",
+        "type": "spontaneous",
+        "maxSpellLevel": 6
+      },
+      "spellSlotsByLevel": {
+        "1": {
+          "0": 4,
+          "1": 1
+        },
+        "2": {
+          "0": 5,
+          "1": 2
+        },
+        "3": {
+          "0": 6,
+          "1": 3
+        },
+        "4": {
+          "0": 6,
+          "1": 3,
+          "2": 1
+        },
+        "5": {
+          "0": 6,
+          "1": 4,
+          "2": 2
+        },
+        "6": {
+          "0": 6,
+          "1": 4,
+          "2": 3
+        },
+        "7": {
+          "0": 6,
+          "1": 4,
+          "2": 3,
+          "3": 1
+        },
+        "8": {
+          "0": 6,
+          "1": 4,
+          "2": 4,
+          "3": 2
+        },
+        "9": {
+          "0": 6,
+          "1": 5,
+          "2": 4,
+          "3": 3
+        },
+        "10": {
+          "0": 6,
+          "1": 5,
+          "2": 4,
+          "3": 3,
+          "4": 1
+        },
+        "11": {
+          "0": 6,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 2
+        },
+        "12": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 3
+        },
+        "13": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 3,
+          "5": 1
+        },
+        "14": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 2
+        },
+        "15": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 4,
+          "5": 3
+        },
+        "16": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 4,
+          "5": 3,
+          "6": 1
+        },
+        "17": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 4,
+          "5": 4,
+          "6": 2
+        },
+        "18": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 4,
+          "6": 3
+        },
+        "19": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 4
+        },
+        "20": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 5
+        }
+      },
+      "classFeatures": [
+        {
+          "id": "brd-knowledge",
+          "level": 1,
+          "name": "吟游诗人知识",
+          "description": "所有知识技能检定获得一半职业等级加值。"
+        },
+        {
+          "id": "brd-performance",
+          "level": 1,
+          "name": "吟游诗人表演",
+          "description": "可通过表演鼓舞勇气、魅惑敌人或反制音波。"
+        },
+        {
+          "id": "brd-versatile-perf",
+          "level": 2,
+          "name": "多才多艺",
+          "description": "以表演检定替代两项关联技能。"
+        },
+        {
+          "id": "brd-well-versed",
+          "level": 2,
+          "name": "博学多闻",
+          "description": "对抗音波、语言依赖与吟游表演豁免 +4。"
+        },
+        {
+          "id": "brd-lore-master",
+          "level": 5,
+          "name": "学识大师",
+          "description": "知识技能可常驻取 10，每日可取 20。"
+        },
+        {
+          "id": "brd-jack-of-all-trades",
+          "level": 10,
+          "name": "万事通",
+          "description": "可使用所有未受训技能。"
+        },
+        {
+          "id": "brd-deadly-performance",
+          "level": 20,
+          "name": "致命演出",
+          "description": "以表演令单个目标致死或震慑。"
+        }
+      ]
+    },
+    {
+      "id": "cleric",
+      "name": "牧师",
+      "hitDie": "d8",
+      "icon": "sem:class.divine.cleric",
+      "babProgression": "medium",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "poor",
+        "will": "good"
+      },
+      "skillRanksPerLevel": 2,
+      "maxLevel": 20,
+      "summary": "引导神圣能量、掌握治疗与九环神术的核心辅助。",
+      "tags": [
+        "core",
+        "divine",
+        "caster"
+      ],
+      "spellcasting": {
+        "ability": "wis",
+        "type": "prepared",
+        "maxSpellLevel": 9
+      },
+      "spellSlotsByLevel": {
+        "1": {
+          "0": 3,
+          "1": 1
+        },
+        "2": {
+          "0": 4,
+          "1": 2
+        },
+        "3": {
+          "0": 4,
+          "1": 2,
+          "2": 1
+        },
+        "4": {
+          "0": 4,
+          "1": 3,
+          "2": 2
+        },
+        "5": {
+          "0": 4,
+          "1": 3,
+          "2": 2,
+          "3": 1
+        },
+        "6": {
+          "0": 4,
+          "1": 3,
+          "2": 3,
+          "3": 2
+        },
+        "7": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "8": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 3,
+          "4": 2
+        },
+        "9": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 2,
+          "5": 1
+        },
+        "10": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 3,
+          "5": 2
+        },
+        "11": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 2,
+          "6": 1
+        },
+        "12": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 3,
+          "6": 2
+        },
+        "13": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 2,
+          "7": 1
+        },
+        "14": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 3,
+          "7": 2
+        },
+        "15": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 2,
+          "8": 1
+        },
+        "16": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 2
+        },
+        "17": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 2,
+          "9": 1
+        },
+        "18": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 3,
+          "9": 2
+        },
+        "19": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 3,
+          "9": 3
+        },
+        "20": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 4,
+          "9": 4
+        }
+      },
+      "classFeatures": [
+        {
+          "id": "clr-aura",
+          "level": 1,
+          "name": "神圣灵光",
+          "description": "散发与信仰神祇一致的强烈灵光。"
+        },
+        {
+          "id": "clr-channel",
+          "level": 1,
+          "name": "引导能量",
+          "description": "引导正能量或负能量进行范围治疗或伤害。"
+        },
+        {
+          "id": "clr-domain",
+          "level": 1,
+          "name": "领域选择",
+          "description": "选择 2 个信仰领域获得领域法术与能力。",
+          "choiceGroup": {
+            "chooseCount": 2,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "dom-healing",
+                "name": "医疗领域",
+                "description": "强化治疗法术与每日抚平伤痛。"
+              },
+              {
+                "id": "dom-war",
+                "name": "战争领域",
+                "description": "赋予战斗之触与武器专精加成。"
+              },
+              {
+                "id": "dom-sun",
+                "name": "太阳领域",
+                "description": "强化对抗不死生物的引导能量。"
+              },
+              {
+                "id": "dom-protection",
+                "name": "防护领域",
+                "description": "提供豁免加值与神圣结界。"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "druid",
+      "name": "德鲁伊",
+      "hitDie": "d8",
+      "icon": "sem:class.nature.druid",
+      "babProgression": "medium",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "poor",
+        "will": "good"
+      },
+      "skillRanksPerLevel": 4,
+      "maxLevel": 20,
+      "summary": "自然神术施法者，拥有动物伙伴与荒野变形能力。",
+      "tags": [
+        "core",
+        "divine",
+        "nature"
+      ],
+      "spellcasting": {
+        "ability": "wis",
+        "type": "prepared",
+        "maxSpellLevel": 9
+      },
+      "spellSlotsByLevel": {
+        "1": {
+          "0": 3,
+          "1": 1
+        },
+        "2": {
+          "0": 4,
+          "1": 2
+        },
+        "3": {
+          "0": 4,
+          "1": 2,
+          "2": 1
+        },
+        "4": {
+          "0": 4,
+          "1": 3,
+          "2": 2
+        },
+        "5": {
+          "0": 4,
+          "1": 3,
+          "2": 2,
+          "3": 1
+        },
+        "6": {
+          "0": 4,
+          "1": 3,
+          "2": 3,
+          "3": 2
+        },
+        "7": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "8": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 3,
+          "4": 2
+        },
+        "9": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 2,
+          "5": 1
+        },
+        "10": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 3,
+          "5": 2
+        },
+        "11": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 2,
+          "6": 1
+        },
+        "12": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 3,
+          "6": 2
+        },
+        "13": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 2,
+          "7": 1
+        },
+        "14": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 3,
+          "7": 2
+        },
+        "15": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 2,
+          "8": 1
+        },
+        "16": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 2
+        },
+        "17": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 2,
+          "9": 1
+        },
+        "18": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 3,
+          "9": 2
+        },
+        "19": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 3,
+          "9": 3
+        },
+        "20": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 4,
+          "9": 4
+        }
+      },
+      "classFeatures": [
+        {
+          "id": "drd-nature-bond",
+          "level": 1,
+          "name": "自然纽带",
+          "description": "选择动物伙伴或自然领域。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "nb-companion",
+                "name": "动物伙伴",
+                "description": "获得忠实动物伙伴协同作战。"
+              },
+              {
+                "id": "nb-domain",
+                "name": "自然领域",
+                "description": "获得一个自然系领域法术与能力。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "drd-nature-sense",
+          "level": 1,
+          "name": "自然感知",
+          "description": "自然知识与生存检定 +2。"
+        },
+        {
+          "id": "drd-woodland-stride",
+          "level": 2,
+          "name": "林地穿行",
+          "description": "无视自然灌木与荆棘地形减速。"
+        },
+        {
+          "id": "drd-wild-shape",
+          "level": 4,
+          "name": "荒野变形",
+          "description": "化身为动物、元素或植物形态。"
+        },
+        {
+          "id": "drd-venom-immunity",
+          "level": 9,
+          "name": "毒素免疫",
+          "description": "免疫一切毒素效果。"
+        },
+        {
+          "id": "drd-timeless-body",
+          "level": 15,
+          "name": "永恒之躯",
+          "description": "不再承受衰老减值。"
+        }
+      ]
+    },
+    {
+      "id": "fighter",
+      "name": "战士",
+      "hitDie": "d10",
+      "icon": "sem:class.martial.warrior",
+      "babProgression": "full",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "poor",
+        "will": "poor"
+      },
+      "skillRanksPerLevel": 2,
+      "maxLevel": 20,
+      "summary": "精通全系武器护甲与大量战斗专长的纯粹战线核心。",
+      "tags": [
+        "core",
+        "martial",
+        "d10"
+      ],
+      "classFeatures": [
+        {
+          "id": "ftr-bonus-feat-1",
+          "level": 1,
+          "name": "战士奖励专长",
+          "description": "额外获得 1 个战斗专长。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feat",
+            "options": [
+              {
+                "id": "feat-power-attack",
+                "name": "猛力攻击",
+                "description": "牺牲攻击加值换取额外近战伤害。"
+              },
+              {
+                "id": "feat-weapon-focus",
+                "name": "武器专攻",
+                "description": "指定武器攻击检定 +1。"
+              },
+              {
+                "id": "feat-dodge",
+                "name": "闪避",
+                "description": "AC 获得 +1 闪避加值。"
+              },
+              {
+                "id": "feat-point-blank",
+                "name": "近距射击",
+                "description": "30 ft 内远程攻击与伤害 +1。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ftr-bonus-feat-2",
+          "level": 2,
+          "name": "战士奖励专长",
+          "description": "额外获得 1 个战斗专长。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feat",
+            "options": [
+              {
+                "id": "feat-cleave",
+                "name": "顺势斩",
+                "description": "命中后可顺势攻击相邻敌人。"
+              },
+              {
+                "id": "feat-two-weapon",
+                "name": "双武器战斗",
+                "description": "大幅降低双持攻击减值。"
+              },
+              {
+                "id": "feat-precise-shot",
+                "name": "精准射击",
+                "description": "射击近战交战目标无 -4 减值。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ftr-bravery",
+          "level": 2,
+          "name": "无畏",
+          "description": "对抗恐惧效果意志豁免 +1（每 4 级递增）。"
+        },
+        {
+          "id": "ftr-armor-training-1",
+          "level": 3,
+          "name": "护甲训练",
+          "description": "护甲检定减值降低且敏捷上限 +1。"
+        },
+        {
+          "id": "ftr-weapon-training-1",
+          "level": 5,
+          "name": "武器训练",
+          "description": "选定武器组攻击与伤害 +1（每 4 级递增）。"
+        },
+        {
+          "id": "ftr-armor-mastery",
+          "level": 19,
+          "name": "护甲大师",
+          "description": "穿戴护甲或持盾获得 DR 5/-。"
+        },
+        {
+          "id": "ftr-weapon-mastery",
+          "level": 20,
+          "name": "武器大师",
+          "description": "指定武器重击自动确认且倍率 +1。"
+        }
+      ]
+    },
+    {
+      "id": "monk",
+      "name": "武僧",
+      "hitDie": "d8",
+      "icon": "sem:class.martial.monk",
+      "babProgression": "medium",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "good",
+        "will": "good"
+      },
+      "skillRanksPerLevel": 4,
+      "maxLevel": 20,
+      "summary": "以徒手连击、气池与全好豁免见长的灵巧武者。",
+      "tags": [
+        "core",
+        "martial",
+        "ki"
+      ],
+      "classFeatures": [
+        {
+          "id": "mnk-flurry",
+          "level": 1,
+          "name": "疾风连击",
+          "description": "以整轮动作打出额外徒手攻击。"
+        },
+        {
+          "id": "mnk-unarmed",
+          "level": 1,
+          "name": "徒手击打",
+          "description": "徒手伤害随等级稳步提升。"
+        },
+        {
+          "id": "mnk-evasion",
+          "level": 2,
+          "name": "反射闪避",
+          "description": "成功反射减半效果改为不受伤。"
+        },
+        {
+          "id": "mnk-ki-pool",
+          "level": 4,
+          "name": "气池",
+          "description": "消耗气点获得额外攻击、速度或护甲加值。"
+        },
+        {
+          "id": "mnk-purity-body",
+          "level": 5,
+          "name": "净体",
+          "description": "免疫所有疾病（魔法疾病除外）。"
+        },
+        {
+          "id": "mnk-diamond-soul",
+          "level": 13,
+          "name": "金刚之魂",
+          "description": "获得 10 + 职业等级法术抗力。"
+        },
+        {
+          "id": "mnk-perfect-self",
+          "level": 20,
+          "name": "完美自我",
+          "description": "成为异界生物并获得 DR 10/混乱。"
+        }
+      ]
+    },
+    {
+      "id": "paladin",
+      "name": "圣武士",
+      "hitDie": "d10",
+      "icon": "sem:class.divine.paladin",
+      "babProgression": "full",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "poor",
+        "will": "good"
+      },
+      "skillRanksPerLevel": 2,
+      "maxLevel": 20,
+      "summary": "兼备重甲斩邪、圣疗与神圣恩典的守序正义骑士。",
+      "tags": [
+        "core",
+        "divine",
+        "martial",
+        "d10"
+      ],
+      "spellcasting": {
+        "ability": "cha",
+        "type": "prepared",
+        "maxSpellLevel": 4
+      },
+      "spellSlotsByLevel": {
+        "4": {
+          "1": 0
+        },
+        "5": {
+          "1": 1
+        },
+        "6": {
+          "1": 1
+        },
+        "7": {
+          "1": 1,
+          "2": 0
+        },
+        "8": {
+          "1": 1,
+          "2": 1
+        },
+        "9": {
+          "1": 2,
+          "2": 1
+        },
+        "10": {
+          "1": 2,
+          "2": 1,
+          "3": 0
+        },
+        "11": {
+          "1": 2,
+          "2": 1,
+          "3": 1
+        },
+        "12": {
+          "1": 2,
+          "2": 2,
+          "3": 1
+        },
+        "13": {
+          "1": 3,
+          "2": 2,
+          "3": 1,
+          "4": 0
+        },
+        "14": {
+          "1": 3,
+          "2": 2,
+          "3": 1,
+          "4": 1
+        },
+        "15": {
+          "1": 3,
+          "2": 2,
+          "3": 2,
+          "4": 1
+        },
+        "16": {
+          "1": 3,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "17": {
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "18": {
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 2
+        },
+        "19": {
+          "1": 4,
+          "2": 3,
+          "3": 3,
+          "4": 2
+        },
+        "20": {
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 3
+        }
+      },
+      "classFeatures": [
+        {
+          "id": "pal-detect-evil",
+          "level": 1,
+          "name": "侦测邪恶",
+          "description": "随意施放侦测邪恶。"
+        },
+        {
+          "id": "pal-smite-evil",
+          "level": 1,
+          "name": "制裁邪恶",
+          "description": "对邪恶目标攻击、伤害与偏斜 AC 获得加值。"
+        },
+        {
+          "id": "pal-divine-grace",
+          "level": 2,
+          "name": "神圣恩典",
+          "description": "魅力调整值加入所有豁免。"
+        },
+        {
+          "id": "pal-lay-on-hands",
+          "level": 2,
+          "name": "圣疗",
+          "description": "触碰治疗自身或盟友并可解除负面状态。"
+        },
+        {
+          "id": "pal-aura-courage",
+          "level": 3,
+          "name": "勇气灵光",
+          "description": "免疫恐惧并鼓舞周围盟友。"
+        },
+        {
+          "id": "pal-divine-bond",
+          "level": 5,
+          "name": "神圣纽带",
+          "description": "强化圣剑或召唤天界坐骑。"
+        },
+        {
+          "id": "pal-holy-champion",
+          "level": 20,
+          "name": "圣洁冠军",
+          "description": "获得 DR 10/邪恶，制裁必中时可放逐邪恶异界生物。"
+        }
+      ]
+    },
+    {
+      "id": "ranger",
+      "name": "游侠",
+      "hitDie": "d10",
+      "icon": "sem:class.nature.ranger",
+      "babProgression": "full",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "good",
+        "will": "poor"
+      },
+      "skillRanksPerLevel": 6,
+      "maxLevel": 20,
+      "summary": "精通追踪、宿敌与弓箭/双持战斗流派的荒野猎手。",
+      "tags": [
+        "core",
+        "martial",
+        "nature",
+        "d10"
+      ],
+      "spellcasting": {
+        "ability": "wis",
+        "type": "prepared",
+        "maxSpellLevel": 4
+      },
+      "spellSlotsByLevel": {
+        "4": {
+          "1": 0
+        },
+        "5": {
+          "1": 1
+        },
+        "6": {
+          "1": 1
+        },
+        "7": {
+          "1": 1,
+          "2": 0
+        },
+        "8": {
+          "1": 1,
+          "2": 1
+        },
+        "9": {
+          "1": 2,
+          "2": 1
+        },
+        "10": {
+          "1": 2,
+          "2": 1,
+          "3": 0
+        },
+        "11": {
+          "1": 2,
+          "2": 1,
+          "3": 1
+        },
+        "12": {
+          "1": 2,
+          "2": 2,
+          "3": 1
+        },
+        "13": {
+          "1": 3,
+          "2": 2,
+          "3": 1,
+          "4": 0
+        },
+        "14": {
+          "1": 3,
+          "2": 2,
+          "3": 1,
+          "4": 1
+        },
+        "15": {
+          "1": 3,
+          "2": 2,
+          "3": 2,
+          "4": 1
+        },
+        "16": {
+          "1": 3,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "17": {
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "18": {
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 2
+        },
+        "19": {
+          "1": 4,
+          "2": 3,
+          "3": 3,
+          "4": 2
+        },
+        "20": {
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 3
+        }
+      },
+      "classFeatures": [
+        {
+          "id": "rng-favored-enemy",
+          "level": 1,
+          "name": "宿敌",
+          "description": "对选定生物类型的检定、攻击与伤害 +2。"
+        },
+        {
+          "id": "rng-track",
+          "level": 1,
+          "name": "追踪",
+          "description": "追踪生存检定获得一半职业等级加值。"
+        },
+        {
+          "id": "rng-combat-style",
+          "level": 2,
+          "name": "战斗风格专长",
+          "description": "选择弓箭或双武器战斗流派。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "cs-archery",
+                "name": "箭术流派",
+                "description": "解锁快速射击、多重射击等远程专长。"
+              },
+              {
+                "id": "cs-twf",
+                "name": "双武器流派",
+                "description": "解锁双武器战斗、精通双持等近战专长。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "rng-favored-terrain",
+          "level": 3,
+          "name": "宿地",
+          "description": "在选定地形先攻与知识/潜行/察觉/生存 +2。"
+        },
+        {
+          "id": "rng-hunters-bond",
+          "level": 4,
+          "name": "猎手纽带",
+          "description": "选择同伴分享或动物伙伴。"
+        },
+        {
+          "id": "rng-evasion",
+          "level": 9,
+          "name": "反射闪避",
+          "description": "成功反射减半效果改为不受伤。"
+        },
+        {
+          "id": "rng-master-hunter",
+          "level": 20,
+          "name": "狩猎大师",
+          "description": "对宿敌攻击可触发致命或致昏。"
+        }
+      ]
+    },
+    {
+      "id": "rogue",
+      "name": "游荡者",
+      "hitDie": "d8",
+      "icon": "sem:class.stealth.rogue",
+      "babProgression": "medium",
+      "saveProgressions": {
+        "fort": "poor",
+        "ref": "good",
+        "will": "poor"
+      },
+      "skillRanksPerLevel": 8,
+      "maxLevel": 20,
+      "summary": "依赖偷袭爆发、陷阱解除与海量技能的敏捷专家。",
+      "tags": [
+        "core",
+        "stealth",
+        "skill"
+      ],
+      "classFeatures": [
+        {
+          "id": "rog-sneak-attack",
+          "level": 1,
+          "name": "偷袭",
+          "description": "对夹击或失去敏捷 AC 目标造成额外 1d6 伤害（每奇数级递增）。"
+        },
+        {
+          "id": "rog-trapfinding",
+          "level": 1,
+          "name": "寻找陷阱",
+          "description": "察觉与解除装置获得一半等级加值并可解除魔法陷阱。"
+        },
+        {
+          "id": "rog-evasion",
+          "level": 2,
+          "name": "反射闪避",
+          "description": "成功反射减半效果改为不受伤。"
+        },
+        {
+          "id": "rog-talent-2",
+          "level": 2,
+          "name": "游荡者天赋",
+          "description": "从游荡者天赋中选择一项。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "rt-finesse",
+                "name": "诡诈专精",
+                "description": "获得武器娴熟专长。"
+              },
+              {
+                "id": "rt-combat-trick",
+                "name": "战斗诡计",
+                "description": "获得一个额外战斗专长。"
+              },
+              {
+                "id": "rt-fast-stealth",
+                "name": "高速潜行",
+                "description": "全速移动时仍可正常潜行。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "rog-uncanny-dodge",
+          "level": 4,
+          "name": "直觉闪避",
+          "description": "措手不及仍保留敏捷 AC 加值。"
+        },
+        {
+          "id": "rog-master-strike",
+          "level": 20,
+          "name": "致命打击",
+          "description": "偷袭可尝试一击必杀、麻痹或击昏。"
+        }
+      ]
+    },
+    {
+      "id": "sorcerer",
+      "name": "术士",
+      "hitDie": "d6",
+      "icon": "sem:class.arcane.sorcerer",
+      "babProgression": "poor",
+      "saveProgressions": {
+        "fort": "poor",
+        "ref": "poor",
+        "will": "good"
+      },
+      "skillRanksPerLevel": 2,
+      "maxLevel": 20,
+      "summary": "依靠血脉魔力与高容量自发奥术施法的爆发法师。",
+      "tags": [
+        "core",
+        "arcane",
+        "caster"
+      ],
+      "spellcasting": {
+        "ability": "cha",
+        "type": "spontaneous",
+        "maxSpellLevel": 9
+      },
+      "spellSlotsByLevel": {
+        "1": {
+          "0": 4,
+          "1": 3
+        },
+        "2": {
+          "0": 5,
+          "1": 4
+        },
+        "3": {
+          "0": 5,
+          "1": 5
+        },
+        "4": {
+          "0": 6,
+          "1": 6,
+          "2": 3
+        },
+        "5": {
+          "0": 6,
+          "1": 6,
+          "2": 4
+        },
+        "6": {
+          "0": 7,
+          "1": 6,
+          "2": 5,
+          "3": 3
+        },
+        "7": {
+          "0": 7,
+          "1": 6,
+          "2": 6,
+          "3": 4
+        },
+        "8": {
+          "0": 8,
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 3
+        },
+        "9": {
+          "0": 8,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 4
+        },
+        "10": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 3
+        },
+        "11": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 4
+        },
+        "12": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 5,
+          "6": 3
+        },
+        "13": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 4
+        },
+        "14": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 5,
+          "7": 3
+        },
+        "15": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 4
+        },
+        "16": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 5,
+          "8": 3
+        },
+        "17": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 4
+        },
+        "18": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 5,
+          "9": 3
+        },
+        "19": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 4
+        },
+        "20": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        }
+      },
+      "classFeatures": [
+        {
+          "id": "sor-bloodline",
+          "level": 1,
+          "name": "术士血脉",
+          "description": "选择一种奥术血脉获得血脉能力与额外法术。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "bl-draconic",
+                "name": "龙族血脉",
+                "description": "提升元素伤害并赋予天生护甲与爪击。"
+              },
+              {
+                "id": "bl-arcane",
+                "name": "奥术血脉",
+                "description": "获得奥术纽带并强化超魔施法。"
+              },
+              {
+                "id": "bl-celestial",
+                "name": "天界血脉",
+                "description": "赋予神圣抗性与治疗能量。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sor-eschew",
+          "level": 1,
+          "name": "施法免材",
+          "description": "免费获得施法免材专长。"
+        }
+      ]
+    },
+    {
+      "id": "wizard",
+      "name": "法师",
+      "hitDie": "d6",
+      "icon": "sem:class.arcane.wizard",
+      "babProgression": "poor",
+      "saveProgressions": {
+        "fort": "poor",
+        "ref": "poor",
+        "will": "good"
+      },
+      "skillRanksPerLevel": 2,
+      "maxLevel": 20,
+      "summary": "研习法术书与奥术学派、掌控全系九环奥术的学者。",
+      "tags": [
+        "core",
+        "arcane",
+        "caster"
+      ],
+      "spellcasting": {
+        "ability": "int",
+        "type": "prepared",
+        "maxSpellLevel": 9
+      },
+      "spellSlotsByLevel": {
+        "1": {
+          "0": 3,
+          "1": 1
+        },
+        "2": {
+          "0": 4,
+          "1": 2
+        },
+        "3": {
+          "0": 4,
+          "1": 2,
+          "2": 1
+        },
+        "4": {
+          "0": 4,
+          "1": 3,
+          "2": 2
+        },
+        "5": {
+          "0": 4,
+          "1": 3,
+          "2": 2,
+          "3": 1
+        },
+        "6": {
+          "0": 4,
+          "1": 3,
+          "2": 3,
+          "3": 2
+        },
+        "7": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "8": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 3,
+          "4": 2
+        },
+        "9": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 2,
+          "5": 1
+        },
+        "10": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 3,
+          "5": 2
+        },
+        "11": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 2,
+          "6": 1
+        },
+        "12": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 3,
+          "6": 2
+        },
+        "13": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 2,
+          "7": 1
+        },
+        "14": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 3,
+          "7": 2
+        },
+        "15": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 2,
+          "8": 1
+        },
+        "16": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 2
+        },
+        "17": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 2,
+          "9": 1
+        },
+        "18": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 3,
+          "9": 2
+        },
+        "19": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 3,
+          "9": 3
+        },
+        "20": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 4,
+          "9": 4
+        }
+      },
+      "classFeatures": [
+        {
+          "id": "wiz-arcane-bond",
+          "level": 1,
+          "name": "奥术纽带",
+          "description": "绑定魔宠或奥术器物（每日可额外重施一道已知法术）。"
+        },
+        {
+          "id": "wiz-arcane-school",
+          "level": 1,
+          "name": "奥术学派",
+          "description": "专精一个奥术学派获得每日额外学派法术位。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "sch-evocation",
+                "name": "塑能学派",
+                "description": "强化元素与力场伤害法术。"
+              },
+              {
+                "id": "sch-conjuration",
+                "name": "咒法学派",
+                "description": "强化召唤、传送与范围控制。"
+              },
+              {
+                "id": "sch-abjuration",
+                "name": "防护学派",
+                "description": "获得元素抗性与强化解除魔法。"
+              },
+              {
+                "id": "sch-illusion",
+                "name": "幻术学派",
+                "description": "强化隐形、镜像与幻影控制。"
+              }
+            ]
+          }
+        },
+        {
+          "id": "wiz-scribe-scroll",
+          "level": 1,
+          "name": "抄录卷轴",
+          "description": "免费获得抄录卷轴专长。"
+        },
+        {
+          "id": "wiz-bonus-feat-5",
+          "level": 5,
+          "name": "法师奖励专长",
+          "description": "额外获得一个超魔或造物专长。"
+        },
+        {
+          "id": "wiz-bonus-feat-10",
+          "level": 10,
+          "name": "法师奖励专长",
+          "description": "额外获得一个超魔或造物专长。"
+        }
+      ]
+    }
+  ]
+}

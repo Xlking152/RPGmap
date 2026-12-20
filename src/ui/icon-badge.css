@@ -1,0 +1,169 @@
+.rpg-slot {
+  --slot-size: 36px;
+  --slot-bg: #1f2830;
+  --slot-border: #6c7c89;
+  --slot-fg: #e2e9ef;
+  --slot-glow: rgba(108, 124, 137, 0.28);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--slot-size);
+  height: var(--slot-size);
+  min-width: var(--slot-size);
+  min-height: var(--slot-size);
+  border-radius: 7px;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.14), transparent 62%), var(--slot-bg);
+  color: var(--slot-fg);
+  box-sizing: border-box;
+  overflow: hidden;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, filter 0.14s ease, box-shadow 0.16s ease;
+}
+
+.rpg-slot--interactive {
+  cursor: pointer;
+}
+
+.rpg-slot--interactive:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 0 0 1px var(--slot-border), 0 0 10px var(--slot-glow);
+}
+
+.rpg-slot--interactive:active {
+  transform: scale(0.95);
+}
+
+/* 第 1 层：画芯层（图片 + 兜底矢量 + 径向暗角） */
+.rpg-slot-core {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.rpg-slot-img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rpg-slot-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--slot-fg);
+}
+
+.rpg-slot-core.has-img .rpg-slot-fallback {
+  display: none;
+}
+
+.rpg-slot-core.is-fallback .rpg-slot-img {
+  display: none;
+}
+
+.rpg-slot-core.is-fallback .rpg-slot-fallback {
+  display: flex;
+}
+
+.rpg-slot-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 48%, rgba(8, 12, 16, 0.56) 100%);
+}
+
+/* 第 2 层：语义边框与状态层 */
+.rpg-slot-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1.5px solid var(--slot-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.rpg-slot--buff .rpg-slot-frame {
+  border-color: #3fbf7f;
+  box-shadow: inset 0 0 0 1px rgba(63, 191, 127, 0.35), 0 0 6px rgba(63, 191, 127, 0.28);
+}
+
+.rpg-slot--debuff .rpg-slot-frame {
+  border-color: #d64f4f;
+  box-shadow: inset 0 0 0 1px rgba(214, 79, 79, 0.38), 0 0 6px rgba(214, 79, 79, 0.28);
+}
+
+.rpg-slot--aura-active .rpg-slot-frame {
+  border-color: #e8b948;
+  box-shadow: inset 0 0 8px rgba(232, 185, 72, 0.45), 0 0 10px rgba(232, 185, 72, 0.55);
+}
+
+.rpg-slot--disabled {
+  filter: grayscale(0.75) brightness(0.72);
+  opacity: 0.72;
+}
+
+/* 第 3 层：可选四角插槽（供 Phase B 4×3 动作栏直接复用） */
+.rpg-slot-corner {
+  position: absolute;
+  z-index: 4;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  letter-spacing: -0.02em;
+  color: #fff;
+  background: rgba(12, 16, 20, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.rpg-slot-corner--tl { top: 2px; left: 2px; }
+.rpg-slot-corner--tr { top: 2px; right: 2px; }
+.rpg-slot-corner--br { bottom: 2px; right: 2px; }
+
+/* 微缩剪影态（size <= 20）：强制高对比度矢量剪影 + 语义底色 */
+.rpg-slot--micro {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background: var(--slot-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.rpg-slot--micro .rpg-slot-vignette,
+.rpg-slot--micro .rpg-slot-frame,
+.rpg-slot--micro .rpg-slot-corner {
+  display: none;
+}
+
+.rpg-slot--micro .rpg-builtin-svg {
+  width: 72%;
+  height: 72%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rpg-slot,
+  .rpg-slot--interactive:hover,
+  .rpg-slot--interactive:active {
+    transition: none;
+    transform: none;
+  }
+}

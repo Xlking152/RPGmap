@@ -10,6 +10,7 @@ import {
   resolvePf1eActionModifier,
 } from './actions.js';
 import { PF1E_ACTOR_PRESETS, createPf1eActorFromPreset } from './presets.js';
+import { PF1E_PROGRESSION } from './progression.js';
 import { PF1E_UI_CONFIG } from './ui-config.js';
 import { parsePf1eDnnActorSheets, importPf1eDnnActorXlsx } from './importers/xlsx.js';
 
@@ -86,6 +87,7 @@ export const pf1eRuleset = prepareRuleset({
     resolveActionModifier: resolvePf1eActionModifier,
     evaluateActionCheck: evaluatePf1eActionCheck,
   },
+  progression: PF1E_PROGRESSION,
   ui: PF1E_UI_CONFIG,
   importers: {
     xlsx: {

@@ -1,7 +1,7 @@
 const clone = structuredClone;
 
 export const EXCHANGE_SCHEMA_VERSION = 1;
-export const EXCHANGE_KINDS = Object.freeze(['actor-card', 'compendium-pack', 'dice-preset']);
+export const EXCHANGE_KINDS = Object.freeze(['actor-card', 'compendium-pack', 'dice-preset', 'aura-preset']);
 export const COMPENDIUM_PACK_CATEGORIES = Object.freeze([
   'actors',
   'monsters',
@@ -10,6 +10,8 @@ export const COMPENDIUM_PACK_CATEGORIES = Object.freeze([
   'items',
   'features',
   'statuses',
+  'classes',
+  'archetypes',
   'mixed',
 ]);
 
@@ -223,6 +225,12 @@ function classifyMixedPackItem(item) {
   if (item.usable !== undefined || item.weight !== undefined || item.equipped !== undefined || item.quantity !== undefined) {
     return 'items';
   }
+  if (item.baseClassId && (Array.isArray(item.replaces) || Array.isArray(item.grants))) {
+    return 'archetypes';
+  }
+  if (item.hitDie && (item.babProgression || item.saveProgressions || Array.isArray(item.classFeatures))) {
+    return 'classes';
+  }
   if (item.featureType || item.source || item.prerequisites !== undefined || Array.isArray(item.modifiers)) {
     return 'features';
   }
@@ -238,6 +246,8 @@ export function bucketCompendiumPackItems(category, items) {
     items: [],
     features: [],
     statuses: [],
+    classes: [],
+    archetypes: [],
   };
   for (const rawItem of Array.isArray(items) ? items : []) {
     if (!plainObject(rawItem)) continue;
@@ -549,8 +559,86 @@ export function parseDicePresetJson(raw) {
   };
 }
 
+const VALID_AURA_PULSE_STYLES = new Set(['calm', 'pulse', 'rotate', 'wave']);
+
+export function validateAuraPresetObject(raw) {
+  if (!plainObject(raw)) {
+    return { ok: false, code: 'invalid_aura_preset', error: 'aura-preset.preset 必须是对象' };
+  }
+  const id = cleanString(raw.id);
+  if (!id) return { ok: false, code: 'missing_aura_id', error: '光环预设 id 不能为空' };
+  const name = cleanString(raw.name, id);
+  const color = cleanString(raw.color, '#f59e0b');
+  if (!HEX_COLOR_PATTERN.test(color)) {
+    return { ok: false, code: 'invalid_aura_color', error: '光环颜色必须是合法十六进制色值（如 #f59e0b）' };
+  }
+  const radiusMeters = Number(raw.radiusMeters);
+  if (!Number.isFinite(radiusMeters) || radiusMeters <= 0 || radiusMeters > 200) {
+    return { ok: false, code: 'invalid_aura_radius', error: '光环半径必须在 0 到 200 米之间' };
+  }
+  const pulse = VALID_AURA_PULSE_STYLES.has(cleanString(raw.pulse)) ? cleanString(raw.pulse) : 'pulse';
+  const texturePath = cleanString(raw.texturePath, '');
+  if (texturePath && (texturePath.includes('..') || texturePath.includes('\\') || /^https?:\/\//i.test(texturePath))) {
+    return { ok: false, code: 'invalid_texture_path', error: '光环外置贴图路径不允许穿越或外部 URL' };
+  }
+  return {
+    ok: true,
+    value: {
+      id,
+      name,
+      color,
+      radiusMeters,
+      pulse,
+      ...(texturePath ? { texturePath } : {}),
+      proceduralFallback: raw.proceduralFallback !== false,
+    },
+  };
+}
+
+export function exportAuraPresetJson(preset, options = {}) {
+  const validated = validateAuraPresetObject(preset);
+  if (!validated.ok) throw new Error(validated.error);
+  return {
+    schemaVersion: EXCHANGE_SCHEMA_VERSION,
+    kind: 'aura-preset',
+    exportedAt: cleanString(options.exportedAt, new Date().toISOString()),
+    preset: clone(validated.value),
+  };
+}
+
+export function parseAuraPresetJson(raw) {
+  const decoded = parseRawJson(raw);
+  if (!decoded.ok) return decoded;
+  const data = decoded.value;
+  if (!plainObject(data)) {
+    return { ok: false, code: 'invalid_envelope', error: '光环预设 JSON 顶层必须是对象' };
+  }
+  if (data.schemaVersion !== EXCHANGE_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      code: 'unsupported_schema_version',
+      error: `不支持的数据交换格式版本：schemaVersion=${String(data.schemaVersion)}（仅支持 ${EXCHANGE_SCHEMA_VERSION}）`,
+    };
+  }
+  if (data.kind !== 'aura-preset') {
+    return {
+      ok: false,
+      code: 'invalid_kind',
+      error: `文件类型不匹配：期望 kind="aura-preset"，实际为 "${String(data.kind || '')}"`,
+    };
+  }
+  const validated = validateAuraPresetObject(data.preset);
+  if (!validated.ok) return validated;
+  return {
+    ok: true,
+    schemaVersion: EXCHANGE_SCHEMA_VERSION,
+    kind: 'aura-preset',
+    preset: validated.value,
+  };
+}
+
 /**
- * 探测任意 JSON 属于 actor-card、compendium-pack 还是 dice-preset。
+ * 探测任意 JSON 属于 actor-card、compendium-pack、dice-preset 还是 aura-preset。
  */
 export function detectExchangeEnvelopeKind(raw) {
   const decoded = parseRawJson(raw);

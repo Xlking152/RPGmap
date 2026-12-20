@@ -22,7 +22,8 @@
           "mode": "add",
           "label": "第一阶基因锁"
         }
-      ]
+      ],
+      "icon": "sem:class.feat.*"
     },
     {
       "id": "preset-ih-quick-draw",
@@ -38,7 +39,8 @@
           "mode": "add",
           "label": "快速拔枪"
         }
-      ]
+      ],
+      "icon": "sem:class.feat.*"
     }
   ]
 }

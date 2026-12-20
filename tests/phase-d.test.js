@@ -255,11 +255,11 @@ test('Phase D Module 3: CHM HTML parser extracts spells, feats, and monsters int
   assert.equal(spell.spellLevel, 3);
   assert.equal(spell.cost.type, 'spellSlot');
   assert.equal(spell.cost.spellLevel, 3);
-  assert.equal(spell.check.type, 'save');
-  assert.equal(spell.check.saveType, 'ref');
+  assert.equal(spell.check.kind, 'save');
+  assert.equal(spell.check.saveAbility, 'ref');
   assert.equal(spell.check.saveOutcome, 'half');
   assert.equal(spell.targeting.mode, 'circle');
-  assert.equal(spell.effects.damage.formula, '6d6');
+  assert.equal(spell.effects.damage[0].formula, '6d6');
 
   const feat = parseChmFeatHtml(featHtml, { filePath: 'feats/improved-init.htm' });
   assert.equal(feat.name, '精通先攻');
@@ -283,7 +283,7 @@ test('Phase D Module 3: CHM HTML parser extracts spells, feats, and monsters int
   assert.equal(decodeHtmlBuffer(Buffer.from(spellHtml, 'utf8')).includes('火球术'), true);
 
   // Verify buildChmCompendiumPacks produces valid compendium-pack envelopes
-  const { spellsPack, featsPack, monstersPack, manifest } = buildChmCompendiumPacks({
+  const { spellsPack, featsPack, traitsPack, actionsPack, itemsPack, monstersPack, manifest } = buildChmCompendiumPacks({
     spells: [spell],
     feats: [feat],
     monsters: [monster],
@@ -291,8 +291,13 @@ test('Phase D Module 3: CHM HTML parser extracts spells, feats, and monsters int
   });
   assert.equal(parseCompendiumPackJson(spellsPack, 'pf1e').ok, true);
   assert.equal(parseCompendiumPackJson(featsPack, 'pf1e').ok, true);
+  assert.equal(parseCompendiumPackJson(traitsPack, 'pf1e').ok, true);
+  assert.equal(parseCompendiumPackJson(actionsPack, 'pf1e').ok, true);
+  assert.equal(parseCompendiumPackJson(itemsPack, 'pf1e').ok, true);
   assert.equal(parseCompendiumPackJson(monstersPack, 'pf1e').ok, true);
-  assert.deepEqual(manifest.counts, { spells: 1, feats: 1, monsters: 1 });
+  assert.equal(manifest.counts.spells, 1);
+  assert.equal(manifest.counts.feats, 1);
+  assert.equal(manifest.counts.monsters, 1);
 });
 
 test('Phase D Module 4: app version alignment and release-map registration', async () => {

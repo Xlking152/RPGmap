@@ -13,6 +13,7 @@ export const ACTION_EFFECT_TRIGGERS = Object.freeze(['onHit', 'onCrit', 'onSaveF
 export const ACTION_WOUND_TYPES = Object.freeze(['B', 'L', 'A']);
 export const ACTION_DURATION_UNITS = Object.freeze(['turns', 'rounds']);
 export const ACTION_COST_TYPES = Object.freeze(['none', 'action', 'spellSlot', 'resource']);
+export const ICON_TONES = Object.freeze(['fire', 'frost', 'lightning', 'acid', 'holy', 'arcane', 'martial', 'nature', 'shadow', 'tech', 'item', 'neutral']);
 
 const CATEGORY_SET = new Set(ACTION_CATEGORIES);
 const TARGETING_MODE_SET = new Set(ACTION_TARGETING_MODES);
@@ -24,6 +25,7 @@ const TRIGGER_SET = new Set(ACTION_EFFECT_TRIGGERS);
 const WOUND_TYPE_SET = new Set(ACTION_WOUND_TYPES);
 const DURATION_UNIT_SET = new Set(ACTION_DURATION_UNITS);
 const COST_TYPE_SET = new Set(ACTION_COST_TYPES);
+const ICON_TONE_SET = new Set(ICON_TONES);
 const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
 function plainObject(value) {
@@ -385,11 +387,16 @@ export function normalizeActionDefinition(raw = {}) {
     ? String(source.category || 'ability')
     : 'ability';
   const terrainInput = source.terrain ?? (source.terrainDamage !== undefined ? { damageValue: source.terrainDamage } : null);
+  const rawIcon = cleanText(source.icon, '', 160);
+  const rawIconTone = cleanText(source.iconTone, '', 24).toLowerCase();
+  const iconTone = ICON_TONE_SET.has(rawIconTone) ? rawIconTone : '';
   return {
     id,
     name,
     description: cleanText(source.description, '', 1_000),
     category,
+    ...(rawIcon ? { icon: rawIcon } : {}),
+    ...(iconTone ? { iconTone } : {}),
     rangeMeters: nonNegative(source.rangeMeters, 0),
     cost: normalizeCost(source.cost),
     targeting: normalizeTargeting(source.targeting),

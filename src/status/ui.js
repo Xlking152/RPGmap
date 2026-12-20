@@ -2,10 +2,7 @@ import { escapeHtml as escapeStatusHtml } from '../ui/html.js';
 import { STATUS_SCHEMA_VERSION } from './model.js';
 import { openInputDialog } from '../ui/input-dialog.js';
 import { getActiveRuleset } from '../ruleset/index.js';
-import {
-  Activity, Anchor, CircleAlert, CircleDot, CircleSlash, Droplet, EyeOff,
-  Flame, Ghost, Moon, Skull, Sparkles, TriangleAlert,
-} from 'lucide';
+import { renderIconBadge } from '../ui/icon-badge.js';
 
 const STATUS_STYLE_ID = 'rpgmap-status-ui-style';
 
@@ -24,21 +21,6 @@ const IMPORTANT_STATUS_PATTERNS = Object.freeze([
   { pattern: /phase|ghost|灵体/i, priority: 300, glyph: '灵' },
 ]);
 
-const LUCIDE_STATUS_ICONS = Object.freeze({
-  activity: Activity,
-  anchor: Anchor,
-  'circle-alert': CircleAlert,
-  'circle-dot': CircleDot,
-  'circle-slash': CircleSlash,
-  droplet: Droplet,
-  'eye-off': EyeOff,
-  flame: Flame,
-  ghost: Ghost,
-  moon: Moon,
-  skull: Skull,
-  sparkles: Sparkles,
-  'triangle-alert': TriangleAlert,
-});
 export { escapeStatusHtml };
 
 function safeColor(value, fallback = '#59686b') {
@@ -63,17 +45,15 @@ export function statusGlyph(status) {
   return Array.from(label)[0] || '?';
 }
 
-function iconAttribute(value) {
-  return escapeStatusHtml(String(value ?? ''));
-}
-
-function statusIconHtml(status) {
-  const name = String(status?.icon || '').trim().toLowerCase();
-  const icon = LUCIDE_STATUS_ICONS[name] || (name ? CircleDot : null);
-  if (!icon) return escapeStatusHtml(statusGlyph(status));
-  const children = icon.map(([tag, attributes]) => `<${tag} ${Object.entries(attributes || {})
-    .map(([key, value]) => `${key}="${iconAttribute(value)}"`).join(' ')}></${tag}>`).join('');
-  return `<svg class="status-lucide" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${children}</svg>`;
+function statusIconHtml(status, { size = 16 } = {}) {
+  const category = String(status?.category || '').toLowerCase();
+  const variant = category === 'buff' ? 'buff' : (category === 'debuff' ? 'debuff' : 'action');
+  return renderIconBadge({
+    icon: status?.icon || '',
+    iconTone: status?.iconTone || '',
+    name: status?.label || status?.name || statusIdentity(status),
+    category: category || 'status',
+  }, { size, variant });
 }
 
 export function sortStatuses(statuses = [], { includeDisabled = false } = {}) {
@@ -356,7 +336,7 @@ function statusCards(statuses, { canManage, pendingKeys, scope, targetId, defini
       <button type="button" class="small-button danger" data-status-action="remove" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" ${pending ? 'disabled' : ''}>移除</button>
     </span>` : `<small class="status-readonly">${status.derived ? '自动派生' : '仅 GM 可修改'}</small>`;
     return `<article class="status-card${pending ? ' pending' : ''}${status.enabled === false ? ' disabled' : ''}" style="--status-color:${safeColor(status.color)}" data-active-status-card="${escapeStatusHtml(status.definitionId)}">
-      <span class="status-card-icon" aria-hidden="true">${statusIconHtml(status)}</span>
+      <span class="status-card-icon" aria-hidden="true">${statusIconHtml(status, { size: 30 })}</span>
       <span class="status-card-copy"><strong>${escapeStatusHtml(status.label)}${status.stacks > 1 ? ` <em class="status-stack-pill">×${status.stacks}</em>` : ''}${sourceBadge}${status.enabled === false ? ' · 已暂停' : ''}</strong><small>${escapeStatusHtml(briefDesc)}${status.duration ? ` · 剩余 ${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}` : ''}${status.note ? ` · 备注：${escapeStatusHtml(status.note)}` : ''}</small>${modTagsHtml}${pending ? '<em>正在等待服务器确认…</em>' : ''}</span>
       ${controls}
     </article>`;
@@ -441,7 +421,7 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
   const renderLibItem = def => {
     const brief = formatStatusBriefDescription(def, 1);
     return `<div class="status-lib-item" style="--status-color:${safeColor(def.color)}">
-      <span class="status-card-icon" aria-hidden="true">${statusIconHtml(def)}</span>
+      <span class="status-card-icon" aria-hidden="true">${statusIconHtml(def, { size: 28 })}</span>
       <div class="status-lib-copy"><strong>${escapeStatusHtml(def.label)}</strong><small>${escapeStatusHtml(brief)}</small></div>
       <button type="button" class="small-button status-lib-apply-btn" data-status-action="quick-apply" data-status-scope="${escapeStatusHtml(quickTargetScope)}" data-status-target="${escapeStatusHtml(quickTargetId || '')}" data-status-definition="${escapeStatusHtml(def.id)}" ${pendingStatus || !quickTargetId ? 'disabled' : ''}>施加</button>
     </div>`;

@@ -248,6 +248,66 @@ function prepareDiceUiConfig(raw = {}) {
   });
 }
 
+function prepareHudConfig(raw = {}) {
+  const source = plainObject(raw);
+  const hasLeftBadges = Array.isArray(source.leftBadges);
+  const leftBadges = (hasLeftBadges ? source.leftBadges : []).slice(0, 3)
+    .filter(item => item && typeof item === 'object')
+    .map(item => Object.freeze({
+      id: text(item.id, 'badge'),
+      label: text(item.label, '数值'),
+      path: text(item.path),
+      icon: text(item.icon, 'sem:status.shield'),
+      tone: text(item.tone, 'neutral'),
+    }));
+  const defaultResources = [
+    Object.freeze({
+      id: 'hp',
+      label: '生命',
+      path: 'health.current',
+      maxPath: 'health.max',
+      tempPath: '',
+      nonlethalPath: '',
+      color: '#dc2626',
+      effect: 'liquid',
+      icon: 'sem:status.hp',
+    }),
+  ];
+  const primaryResources = Array.isArray(source.primaryResources) && source.primaryResources.length
+    ? source.primaryResources.filter(item => item && typeof item === 'object').map(item => Object.freeze({
+      id: text(item.id, 'hp'),
+      label: text(item.label, '资源'),
+      path: text(item.path, 'health.current'),
+      maxPath: text(item.maxPath, 'health.max'),
+      tempPath: text(item.tempPath),
+      nonlethalPath: text(item.nonlethalPath),
+      color: text(item.color, '#dc2626'),
+      effect: ['liquid', 'energy', 'flame', 'calm'].includes(text(item.effect)) ? text(item.effect) : 'liquid',
+      icon: text(item.icon, 'sem:status.hp'),
+    }))
+    : defaultResources;
+  const allowedSources = new Set(['actions', 'spells', 'items', 'features', 'stances']);
+  const defaultMenus = [
+    Object.freeze({ id: 'actions', label: '动作', icon: 'sem:weapon.sword', tone: 'combat', source: 'actions', filter: null }),
+    Object.freeze({ id: 'items', label: '物品', icon: 'sem:item.potion', tone: 'utility', source: 'items', filter: null }),
+  ];
+  const commandMenus = Array.isArray(source.commandMenus) && source.commandMenus.length
+    ? source.commandMenus.slice(0, 4).filter(item => item && typeof item === 'object').map(item => Object.freeze({
+      id: text(item.id, 'menu'),
+      label: text(item.label, '菜单'),
+      icon: text(item.icon, 'sem:weapon.sword'),
+      tone: text(item.tone, 'combat'),
+      source: allowedSources.has(text(item.source)) ? text(item.source) : 'actions',
+      filter: item.filter && typeof item.filter === 'object' ? Object.freeze({ ...item.filter }) : null,
+    }))
+    : defaultMenus;
+  return Object.freeze({
+    leftBadges: Object.freeze(leftBadges),
+    primaryResources: Object.freeze(primaryResources),
+    commandMenus: Object.freeze(commandMenus),
+  });
+}
+
 function prepareUiConfig(raw = {}) {
   const source = plainObject(raw);
   const radar = plainObject(source.radar);
@@ -274,6 +334,7 @@ function prepareUiConfig(raw = {}) {
       defaultRollMode: text(features.defaultRollMode, 'pool-d10'),
     }),
     dice: prepareDiceUiConfig(source.dice),
+    hud: prepareHudConfig(source.hud),
     modifierTargetOptions: frozenArray(source.modifierTargetOptions),
     bonusTypeOptions: frozenArray(source.bonusTypeOptions),
     resistanceOptions: frozenArray(source.resistanceOptions),
@@ -281,6 +342,52 @@ function prepareUiConfig(raw = {}) {
     itemPresets: frozenArray(source.itemPresets),
     featPresets: frozenArray(source.featPresets),
     statusChangeLabels: Object.freeze({ ...plainObject(source.statusChangeLabels) }),
+  });
+}
+
+function prepareProgression(raw = {}) {
+  const source = plainObject(raw);
+  const supported = [
+    source.resolveXpStatus,
+    source.previewLevelUp,
+    source.applyLevelUp,
+    source.revertLastLevelUp,
+  ].some(fn => typeof fn === 'function');
+  const tracks = Object.freeze(Object.fromEntries(
+    Object.entries(plainObject(source.tracks)).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? Object.freeze([...value]) : (value && typeof value === 'object' ? Object.freeze(structuredClone(value)) : value),
+    ]),
+  ));
+  return Object.freeze({
+    supported,
+    tracks,
+    resolveXpStatus: actorFunction(source.resolveXpStatus, actor => Object.freeze({
+      xp: Math.max(0, Number(actor?.system?.progression?.xp) || 0),
+      currentLevel: Math.max(0, Number(actor?.system?.identity?.level) || 0),
+      nextLevelXp: null,
+      pendingLevels: 0,
+      track: text(actor?.system?.progression?.track, 'medium'),
+      canLevelUp: false,
+      supported: false,
+    })),
+    previewLevelUp: actorFunction(source.previewLevelUp, () => Object.freeze({
+      ok: false,
+      blocked: 'progression_not_supported',
+      errors: Object.freeze(['当前规则集尚未声明升级成长契约']),
+    })),
+    applyLevelUp: actorFunction(source.applyLevelUp, () => Object.freeze({
+      ok: false,
+      changed: false,
+      blocked: 'progression_not_supported',
+      errors: Object.freeze(['当前规则集尚未声明升级成长契约']),
+    })),
+    revertLastLevelUp: actorFunction(source.revertLastLevelUp, () => Object.freeze({
+      ok: false,
+      changed: false,
+      blocked: 'progression_not_supported',
+      errors: Object.freeze(['当前规则集尚未声明升级成长契约']),
+    })),
   });
 }
 
@@ -299,6 +406,7 @@ export function prepareRuleset(raw = {}) {
   const calculations = raw.calculations && typeof raw.calculations === 'object' ? raw.calculations : {};
   const dice = raw.dice && typeof raw.dice === 'object' ? raw.dice : {};
   const actions = raw.actions && typeof raw.actions === 'object' ? raw.actions : {};
+  const progression = raw.progression && typeof raw.progression === 'object' ? raw.progression : {};
 
   return Object.freeze({
     apiVersion,
@@ -370,6 +478,7 @@ export function prepareRuleset(raw = {}) {
     calculations: prepareCalculations(calculations),
     dice: prepareDice(dice),
     actions: prepareActions(actions),
+    progression: prepareProgression(progression),
     ui: prepareUiConfig(raw.ui),
     importers: Object.freeze({ ...importers }),
     metadata: Object.freeze({ ...(raw.metadata || {}) }),

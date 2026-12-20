@@ -68,7 +68,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:combat.melee.slash"
     },
     {
       "id": "ih-explosive-burst",
@@ -167,7 +168,8 @@
           "vegetation",
           "bridge"
         ]
-      }
+      },
+      "icon": "sem:spell.fire.ball"
     },
     {
       "id": "ih-first-aid",
@@ -230,7 +232,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:item.medical.*"
     }
   ]
 }

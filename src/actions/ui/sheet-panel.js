@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../ui/html.js';
+import { renderIconBadge } from '../../ui/icon-badge.js';
 import { summarizeActionCard } from './io.js';
 
 const STYLE_ID = 'rpgmap-action-ui-style';
@@ -87,9 +88,11 @@ export function renderActorActionsTab({
   const cardsHtml = filtered.length
     ? filtered.map(item => {
       const summary = summarizeActionCard(item, unit);
+      const iconBadge = renderIconBadge(item, { size: 32, variant: 'action' });
       return `<article class="rpg-action-card" data-action-card-id="${escapeHtml(item.id)}">
         <div class="rpg-action-card-head">
           <div class="rpg-action-card-title">
+            ${iconBadge}
             <strong>${escapeHtml(item.name)}</strong>
             <span class="rpg-action-badge">${escapeHtml(summary.categoryLabel)}</span>
             ${summary.costText ? `<span class="rpg-action-badge is-cost">${escapeHtml(summary.costText)}</span>` : ''}

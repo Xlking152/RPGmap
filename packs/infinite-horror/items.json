@@ -19,7 +19,8 @@
       "charges": null,
       "useEffect": "恢复 2 点轻伤或 1 点严重伤害",
       "description": "主神兑换的高效战地医疗喷雾。",
-      "modifiers": []
+      "modifiers": [],
+      "icon": "sem:item.medical.*"
     },
     {
       "id": "preset-ih-t-serum",
@@ -35,7 +36,8 @@
       },
       "useEffect": "快速稳定伤势并恢复 1 点恶性/严重伤害",
       "description": "可分次注射 3 剂的便携强化注射器。",
-      "modifiers": []
+      "modifiers": [],
+      "icon": "sem:scifi.bio.*"
     },
     {
       "id": "preset-ih-kevlar",
@@ -54,7 +56,8 @@
           "mode": "add",
           "label": "战术防弹衣"
         }
-      ]
+      ],
+      "icon": "sem:item.gear.*"
     },
     {
       "id": "preset-ih-flashlight",
@@ -65,7 +68,8 @@
       "equipped": false,
       "usable": false,
       "description": "普通照明装备，无需消耗次数。",
-      "modifiers": []
+      "modifiers": [],
+      "icon": "sem:item.gear.*"
     }
   ]
 }

@@ -1,6 +1,12 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
 import { CompendiumStore, COMPENDIUM_SUMMARY_MAX_LENGTH } from '../../deployment/local-server/compendium-store.mjs';
+import {
+  awardActorXp,
+  getActorProgressionSummary,
+  previewActorLevelUp,
+  applyActorLevelUp,
+} from '../../src/progression/level-up-engine.js';
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
@@ -27,6 +33,8 @@ export const READONLY_TOOLS = Object.freeze([
   'roll_dice',
   'search_compendium',
   'get_compendium_item',
+  'preview_level_up',
+  'list_audio_playlists',
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
@@ -50,6 +58,9 @@ const WRITE_TOOLS = [
   'set_token_visibility',
   'add_marker',
   'remove_marker',
+  'play_audio',
+  'push_handout',
+  'ping_map',
 ];
 
 function fail(message, code = 'mcp_invalid_params') {
@@ -1585,6 +1596,147 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'award_xp',
+    description: '向单个或多个角色（省略 actorIds 时默认全队 PC）发放 XP 或触发里程碑升级，返回各角色最新 XP、当前等级及是否可升级提示，并向聊天栏发布结算卡片。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        actorIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '目标角色 ID 数组；省略时自动选取当前世界所有 type=pc 的角色。',
+        },
+        mode: {
+          type: 'string',
+          enum: ['xp', 'milestone'],
+          description: '发放模式：xp（经验值，默认）或 milestone（里程碑升级）。',
+        },
+        amount: {
+          type: 'number',
+          description: '发放的 XP 数值（mode=xp 时使用）或里程碑等级数（mode=milestone 时默认 1）。',
+        },
+        milestoneLevels: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 20,
+          description: 'mode=milestone 时显式增加的待升级等级数。',
+        },
+        track: {
+          type: 'string',
+          enum: ['fast', 'medium', 'slow', 'milestone'],
+          description: '可选，同时切换经验轨。',
+        },
+        reason: { type: 'string', description: '可选，发放原因（如「击败哥布林伏兵」）。' },
+        narration: { type: 'string', description: '可选，自定义聊天栏结算说明。' },
+      },
+    },
+  },
+  {
+    name: 'preview_level_up',
+    description: '只读预览指定角色按目标职业（及可选变体）升级后的完整数值差异（HP、BAB、三豁免、法术位、新增特性与待选 N 选 K 列表），方便 AI 与玩家协商升级方案。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['actorId', 'classId'],
+      properties: {
+        actorId: { type: 'string', description: '目标角色 ID。' },
+        classId: { type: 'string', description: '目标职业 ID 或名称（如 fighter / wizard）。' },
+        archetypeId: { type: 'string', description: '可选，变体（Archetype）ID。' },
+        hpMode: { type: 'string', enum: ['average', 'max', 'roll', 'fixed'], description: '生命骰取值方式，默认规则均值（1 级满血）。' },
+        hpRoll: { type: 'integer', minimum: 1, maximum: 12, description: 'hpMode=roll/fixed 时的生命骰点数。' },
+        abilityBump: { type: 'string', enum: ['str', 'dex', 'con', 'int', 'wis', 'cha'], description: '可选，每 4 总等级的 +1 属性加点目标。' },
+        favoredBonus: { type: 'string', enum: ['hp', 'skill', 'none'], description: '偏爱职业奖励，默认 hp。' },
+        skillAllocations: { type: 'object', description: '技能点分配映射 { skillId: ranksToAdd }。' },
+        chosenFeats: { type: 'array', items: { type: 'string' }, description: '已选择的常规专长 ID 或名称列表。' },
+        chosenFeatures: { type: 'array', items: { type: 'string' }, description: '已选择的 N 选 K 职业特性选项 ID 或名称列表。' },
+        enforceChoices: { type: 'boolean', description: '是否严格校验 N 选 K 必选已填满。' },
+      },
+    },
+  },
+  {
+    name: 'apply_level_up',
+    description: '使用与前端升级向导完全一致的纯核心升级状态机提交并持久化角色升级结果，自动同步房间广播与聊天栏升级公告。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['actorId', 'classId'],
+      properties: {
+        actorId: { type: 'string', description: '目标角色 ID。' },
+        classId: { type: 'string', description: '目标职业 ID 或名称（如 fighter / wizard）。' },
+        archetypeId: { type: 'string', description: '可选，变体（Archetype）ID。' },
+        hpMode: { type: 'string', enum: ['average', 'max', 'roll', 'fixed'], description: '生命骰取值方式。' },
+        hpRoll: { type: 'integer', minimum: 1, maximum: 12, description: 'hpMode=roll/fixed 时的生命骰点数。' },
+        abilityBump: { type: 'string', enum: ['str', 'dex', 'con', 'int', 'wis', 'cha'], description: '可选，每 4 总等级的 +1 属性加点目标。' },
+        favoredBonus: { type: 'string', enum: ['hp', 'skill', 'none'], description: '偏爱职业奖励，默认 hp。' },
+        skillAllocations: { type: 'object', description: '技能点分配映射 { skillId: ranksToAdd }。' },
+        chosenFeats: { type: 'array', items: { type: 'string' }, description: '已选择的常规专长 ID 或名称列表。' },
+        chosenFeatures: { type: 'array', items: { type: 'string' }, description: '已选择的 N 选 K 职业特性选项 ID 或名称列表。' },
+        enforceChoices: { type: 'boolean', description: '是否严格校验 N 选 K 必选已填满。' },
+        narration: { type: 'string', description: '可选，自定义写入聊天栏的升级公告。' },
+      },
+    },
+  },
+  {
+    name: 'list_audio_playlists',
+    description: '只读列出内置零体积 WebAudio 环境底噪（rain/wind/fireplace/tavern）与 UserData/audio-packs/ 下所有外置音频包及曲目 ID。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+    },
+  },
+  {
+    name: 'play_audio',
+    description: '控制全桌同步音频轨（播放/切换/暂停 BGM 曲目或程序化环境底噪、设置音量与循环），并向房间广播同步状态。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        trackId: { type: 'string', description: '可选，外置音频包曲目 ID。' },
+        trackUrl: { type: 'string', description: '可选，曲目 URL（如 /api/audio-packs/...）。' },
+        ambienceId: { type: 'string', enum: ['rain', 'wind', 'fireplace', 'tavern', ''], description: '可选，内置程序化环境底噪 ID。' },
+        volume: { type: 'number', minimum: 0, maximum: 1, description: '音量 0..1。' },
+        loop: { type: 'boolean', description: '是否循环播放。' },
+        paused: { type: 'boolean', description: '是否暂停。' },
+      },
+    },
+  },
+  {
+    name: 'push_handout',
+    description: '创建并向全员（all）、指定玩家（selected）或仅 GM（gm）推送讲义弹窗，并持久化至房间活跃讲义列表。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['title', 'content'],
+      properties: {
+        id: { type: 'string', description: '可选，讲义 ID。' },
+        title: { type: 'string', description: '讲义标题。' },
+        content: { type: 'string', description: '讲义正文（支持纯文本或 Markdown）。' },
+        imageUrl: { type: 'string', description: '可选，讲义配图 URL。' },
+        visibility: { type: 'string', enum: ['all', 'selected', 'gm'], description: '可见范围，默认 all。' },
+        recipientIds: { type: 'array', items: { type: 'string' }, description: 'visibility=selected 时的目标玩家 ID 列表。' },
+      },
+    },
+  },
+  {
+    name: 'ping_map',
+    description: '在指定地图坐标或指定 Token 所在位置发送高亮 Ping 涟漪，可选 pullCamera=true 拉动全员镜头。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sceneId: { type: 'string', description: '可选，目标场景 ID。' },
+        tokenId: { type: 'string', description: '可选，目标棋子 ID（提供时自动读取其坐标）。' },
+        x: { type: 'number', description: '地图 X 坐标。' },
+        y: { type: 'number', description: '地图 Y 坐标。' },
+        senderName: { type: 'string', description: '发送者名称，默认 GM。' },
+        color: { type: 'string', description: '涟漪高亮颜色。' },
+        pullCamera: { type: 'boolean', description: '是否拉动全员镜头至该位置。' },
+      },
+    },
+  },
 ];
 
 function toolJsonResult(data, isError = false) {
@@ -1603,6 +1755,10 @@ export function createMcpRuntime({
   validateTokenMovePath = null,
   createDamagePreview = null,
   commitDamageEvent = null,
+  audioPackStore = null,
+  onAudioSync = null,
+  onPushHandout = null,
+  onPingMap = null,
   readOnly = false,
   appVersion = '3.5.2',
 }) {
@@ -1611,6 +1767,7 @@ export function createMcpRuntime({
     ? MCP_TOOLS.filter(tool => READONLY_TOOL_SET.has(tool.name))
     : MCP_TOOLS;
   let fallbackCompendiumStore = null;
+  const activeHandouts = [];
   function resolveCompendiumStore() {
     if (compendiumStore) return compendiumStore;
     if (!fallbackCompendiumStore) fallbackCompendiumStore = new CompendiumStore();
@@ -2839,6 +2996,270 @@ export function createMcpRuntime({
         custom: resolvedPackId === null,
         operationType: ops[0].type,
       });
+    }
+
+    if (name === 'award_xp') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const worldV2 = activeWorldV2(state);
+      const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
+      if (!activeRuleset?.progression?.supported) {
+        throw fail('当前规则集尚未声明 XP 与升级成长契约', 'progression_not_supported');
+      }
+      const rawIds = Array.isArray(args.actorIds) && args.actorIds.length
+        ? args.actorIds
+        : (worldV2.actors || []).filter(a => a && a.type === 'pc').map(a => String(a.id));
+      if (!rawIds.length) {
+        throw fail('未找到可发放经验的目标角色（请传 actorIds 或确保世界中有 PC）', 'actor_not_found');
+      }
+      const mode = args.mode === 'milestone' ? 'milestone' : 'xp';
+      const amount = args.amount !== undefined && args.amount !== null
+        ? asFiniteNumber(Number(args.amount), 'amount', { min: -1000000, max: 10000000 })
+        : (mode === 'milestone' ? 1 : 0);
+      const milestoneLevels = args.milestoneLevels !== undefined && args.milestoneLevels !== null
+        ? Math.max(1, Math.trunc(asFiniteNumber(Number(args.milestoneLevels), 'milestoneLevels', { min: 1, max: 20 })))
+        : undefined;
+      const track = args.track !== undefined ? asString(args.track, 'track', { required: false, maxLength: 32 }) : undefined;
+      const reason = args.reason !== undefined ? asString(args.reason, 'reason', { required: false, maxLength: 200 }) : '';
+
+      const ops = [];
+      const results = [];
+      for (const rawId of rawIds) {
+        const actorId = asString(String(rawId), 'actorIds[]', { maxLength: 160 });
+        const actor = findActor(worldV2, actorId);
+        if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+        const awardRes = awardActorXp(actor, { mode, amount, milestoneLevels, track, reason }, activeRuleset);
+        if (!awardRes.ok) {
+          throw fail(awardRes.error || 'XP 发放失败', awardRes.blocked || 'award_xp_failed');
+        }
+        ops.push({
+          type: 'actor.runtime.perform',
+          payload: {
+            actorId: String(actor.id),
+            operation: {
+              type: 'progression.awardXp',
+              mode,
+              amount,
+              ...(milestoneLevels !== undefined ? { milestoneLevels } : {}),
+              ...(track ? { track } : {}),
+              ...(reason ? { reason } : {}),
+            },
+          },
+        });
+        results.push({
+          actorId: String(actor.id),
+          name: actor.name || String(actor.id),
+          xpDelta: awardRes.xpDelta,
+          milestoneDelta: awardRes.milestoneDelta,
+          xp: awardRes.status.xp,
+          currentLevel: awardRes.status.currentLevel,
+          nextLevelXp: awardRes.status.nextLevelXp,
+          pendingLevels: awardRes.status.pendingLevels,
+          track: awardRes.status.track,
+          canLevelUp: awardRes.status.canLevelUp,
+        });
+      }
+      const namesText = results.map(r => r.name).join('、');
+      const levelUpNames = results.filter(r => r.canLevelUp).map(r => r.name);
+      const defaultMsg = mode === 'milestone'
+        ? `【里程碑】${namesText} 获得 +${milestoneLevels ?? Math.max(1, Math.trunc(amount))} 个可升级等级${reason ? `（${reason}）` : ''}。`
+        : `【XP 结算】${namesText} 获得 ${amount >= 0 ? `+${amount}` : amount} XP${reason ? `（${reason}）` : ''}${levelUpNames.length ? `；✨ ${levelUpNames.join('、')} 已可升级！` : '。'}`;
+      ops.push({
+        type: 'chat.append',
+        payload: {
+          event: 'narration',
+          text: args.narration ? asString(args.narration, 'narration') : defaultMsg,
+          data: { kind: 'xp-award', mode, amount, reason, results },
+        },
+      });
+      const committed = await commitOperations({
+        operations: ops,
+        operationId: `mcp-${randomUUID()}`,
+        sourceLabel: 'MCP:award_xp',
+      });
+      return toolJsonResult({
+        status: 'committed',
+        revision: committed?.revision ?? null,
+        tool: 'award_xp',
+        mode,
+        amount,
+        reason,
+        actors: results,
+      });
+    }
+
+    if (name === 'preview_level_up' || name === 'apply_level_up') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const worldV2 = activeWorldV2(state);
+      const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
+      if (!activeRuleset?.progression?.supported) {
+        throw fail('当前规则集尚未声明 XP 与升级成长契约', 'progression_not_supported');
+      }
+      const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
+      const actor = findActor(worldV2, actorId);
+      if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+
+      const rulesetId = resolveCompendiumRulesetId(undefined, state);
+      const store = resolveCompendiumStore();
+      const loadCategoryItems = async (category) => {
+        const res = await store.search({ rulesetId, category, limit: 200 });
+        const out = [];
+        for (const summaryItem of res.items || []) {
+          const full = await store.getItem({ rulesetId, packId: summaryItem.packId, itemId: summaryItem.id });
+          if (full?.item) out.push(full.item);
+        }
+        return out;
+      };
+      const [classes, archetypes, feats] = await Promise.all([
+        loadCategoryItems('classes'),
+        loadCategoryItems('archetypes'),
+        loadCategoryItems('features'),
+      ]);
+      const context = { classes, archetypes, feats };
+      const plan = {
+        classId: asString(args.classId, 'classId', { maxLength: 120 }),
+        ...(args.archetypeId ? { archetypeId: asString(args.archetypeId, 'archetypeId', { maxLength: 120 }) } : {}),
+        ...(args.hpMode ? { hpMode: asString(args.hpMode, 'hpMode', { maxLength: 16 }) } : {}),
+        ...(args.hpRoll !== undefined ? { hpRoll: Math.trunc(asFiniteNumber(Number(args.hpRoll), 'hpRoll', { min: 1, max: 12 })) } : {}),
+        ...(args.abilityBump ? { abilityBump: asString(args.abilityBump, 'abilityBump', { maxLength: 12 }) } : {}),
+        ...(args.favoredBonus ? { favoredBonus: asString(args.favoredBonus, 'favoredBonus', { maxLength: 16 }) } : {}),
+        ...(args.skillAllocations && typeof args.skillAllocations === 'object' ? { skillAllocations: args.skillAllocations } : {}),
+        ...(Array.isArray(args.chosenFeats) ? { chosenFeats: args.chosenFeats } : {}),
+        ...(Array.isArray(args.chosenFeatures) ? { chosenFeatures: args.chosenFeatures } : {}),
+        ...(args.enforceChoices === true ? { enforceChoices: true } : {}),
+      };
+
+      if (name === 'preview_level_up') {
+        const preview = previewActorLevelUp(actor, plan, activeRuleset, context);
+        return toolJsonResult({
+          tool: 'preview_level_up',
+          actorId: String(actor.id),
+          actorName: actor.name || String(actor.id),
+          progression: getActorProgressionSummary(actor, activeRuleset),
+          preview,
+        });
+      }
+
+      const applied = applyActorLevelUp(actor, plan, activeRuleset, context);
+      if (!applied.ok) {
+        throw fail((applied.errors || []).join('；') || '升级计划校验未通过', applied.blocked || 'level_up_invalid');
+      }
+      const p = applied.preview;
+      const defaultMsg = `✨【升级公告】${actor.name || actor.id} 升至总等级 Lv.${p.after.totalLevel}（${p.className} Lv.${p.nextClassLevel}${p.archetypeName ? `·${p.archetypeName}` : ''}），HP +${p.hpGain}（最大 ${p.after.hpMax}），BAB +${p.after.bab}。`;
+      const ops = [
+        {
+          type: 'actor.runtime.perform',
+          payload: {
+            actorId: String(actor.id),
+            operation: { type: 'progression.applyLevelUp', plan, context },
+          },
+        },
+        {
+          type: 'chat.append',
+          payload: {
+            event: 'narration',
+            text: args.narration ? asString(args.narration, 'narration') : defaultMsg,
+            data: { kind: 'level-up', actorId: String(actor.id), audit: applied.audit },
+          },
+        },
+      ];
+      const committed = await commitOperations({
+        operations: ops,
+        operationId: `mcp-${randomUUID()}`,
+        sourceLabel: 'MCP:apply_level_up',
+      });
+      return toolJsonResult({
+        status: 'committed',
+        revision: committed?.revision ?? null,
+        tool: 'apply_level_up',
+        actorId: String(actor.id),
+        actorName: actor.name || String(actor.id),
+        audit: applied.audit,
+        preview: p,
+        progression: applied.status,
+      });
+    }
+
+    if (name === 'list_audio_playlists') {
+      const packs = typeof audioPackStore?.listPacks === 'function'
+        ? await audioPackStore.listPacks()
+        : [];
+      return toolJsonResult({
+        status: 'ok',
+        tool: 'list_audio_playlists',
+        builtinAmbience: [
+          { id: 'rain', title: '雨声（程序化）', procedural: true },
+          { id: 'wind', title: '寒风（程序化）', procedural: true },
+          { id: 'fireplace', title: '壁炉（程序化）', procedural: true },
+          { id: 'tavern', title: '酒馆低噪（程序化）', procedural: true },
+        ],
+        packs,
+      });
+    }
+
+    if (name === 'play_audio') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const syncPayload = {
+        trackId: args.trackId ? String(args.trackId).trim() : null,
+        trackUrl: args.trackUrl ? String(args.trackUrl).trim() : null,
+        ambienceId: args.ambienceId ? String(args.ambienceId).trim() : null,
+        volume: args.volume !== undefined ? Math.max(0, Math.min(1, Number(args.volume) || 0)) : 0.5,
+        loop: args.loop !== false,
+        paused: Boolean(args.paused),
+        startedAtEpoch: Date.now(),
+      };
+      if (typeof onAudioSync === 'function') await onAudioSync(syncPayload);
+      return toolJsonResult({ status: 'ok', tool: 'play_audio', audio: syncPayload });
+    }
+
+    if (name === 'push_handout') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const title = asString(args.title, 'title', { required: true, maxLength: 160 });
+      const content = asString(args.content, 'content', { required: true, maxLength: 20000 });
+      const visibility = ['all', 'selected', 'gm'].includes(String(args.visibility || ''))
+        ? String(args.visibility) : 'all';
+      const handout = {
+        id: args.id ? String(args.id).trim() : `handout-${randomUUID().slice(0, 8)}`,
+        title,
+        content,
+        ...(args.imageUrl ? { imageUrl: String(args.imageUrl).trim() } : {}),
+        visibility,
+        recipientIds: Array.isArray(args.recipientIds) ? args.recipientIds.map(String) : [],
+        createdAt: new Date().toISOString(),
+      };
+      const idx = activeHandouts.findIndex(h => h.id === handout.id);
+      if (idx >= 0) activeHandouts[idx] = handout;
+      else activeHandouts.push(handout);
+      if (typeof onPushHandout === 'function') await onPushHandout(handout);
+      return toolJsonResult({ status: 'ok', tool: 'push_handout', handout, totalHandouts: activeHandouts.length });
+    }
+
+    if (name === 'ping_map') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const scene = findScene(state, args.sceneId || null);
+      const map = getMapForScene(scene) || {};
+      let x = Number(args.x);
+      let y = Number(args.y);
+      if (args.tokenId) {
+        const tok = (scene.tokens || []).find(t => String(t.id) === String(args.tokenId));
+        if (!tok) throw fail(`未找到棋子：${args.tokenId}`);
+        const pos = tokenPosition(tok, map);
+        x = pos.x;
+        y = pos.y;
+      }
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        throw fail('必须提供有效的 (x, y) 坐标或 tokenId');
+      }
+      const ping = {
+        sceneId: String(scene.id),
+        x,
+        y,
+        senderName: args.senderName ? String(args.senderName).trim() : 'GM',
+        color: args.color ? String(args.color).trim() : '#f59e0b',
+        pullCamera: args.pullCamera === true,
+        timestamp: Date.now(),
+      };
+      if (typeof onPingMap === 'function') await onPingMap(ping);
+      return toolJsonResult({ status: 'ok', tool: 'ping_map', ping });
     }
 
     if (name === 'get_map_state') {

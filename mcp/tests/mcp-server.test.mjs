@@ -67,13 +67,14 @@ function createFixtureWorld() {
   };
 }
 
-function createHarness({ readOnly = false, compendiumStore = null, rulesetId = 'pf1e' } = {}) {
+function createHarness({ readOnly = false, compendiumStore = null, rulesetId = 'pf1e', getRuleset = undefined } = {}) {
   const world = createFixtureWorld();
   world.state.preferences.worldV2.ruleset = { id: rulesetId, version: '1.0.0' };
   const commits = [];
   const runtime = createMcpRuntime({
     readOnly,
     compendiumStore,
+    ...(typeof getRuleset === 'function' ? { getRuleset } : {}),
     getWorld: () => world,
     getMapForScene: () => ({
       width: 500,
@@ -161,7 +162,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 29 native map control, story, and compendium tools', async () => {
+test('MCP initialize and tools/list expose all 36 native map control, story, compendium, progression, audio, handout, and ping tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -172,7 +173,8 @@ test('MCP initialize and tools/list expose all 29 native map control, story, and
   assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 29);
+  assert.equal(names.length, 36);
+  assert.equal(READONLY_TOOLS.length, 9);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
     'search_compendium', 'get_compendium_item', 'grant_compendium_item',
@@ -182,6 +184,8 @@ test('MCP initialize and tools/list expose all 29 native map control, story, and
     'post_narration', 'spend_resource', 'rest_actor',
     'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
+    'award_xp', 'preview_level_up', 'apply_level_up',
+    'list_audio_playlists', 'play_audio', 'push_handout', 'ping_map',
   ]) {
     assert.ok(names.includes(required), `missing tool ${required}`);
   }
@@ -606,7 +610,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 29);
+  assert.equal(resGet.body.tools.length, 36);
   assert.equal(resGet.body.readOnly, false);
 
   // Untrusted browser Origin is rejected on loopback without secret
@@ -1060,11 +1064,13 @@ test('MCP full story & combat loop tools: get_actor_sheet, post_narration, spend
   assert.equal(batchBody.status, 'committed');
   assert.equal(batchBody.steps.length, 4);
 
-  // 9. Read-only mode allows get_actor_sheet and blocks all new write tools
+  // 9. Read-only mode allows get_actor_sheet and preview_level_up and blocks all write tools
   const ro = createHarness({ readOnly: true, rulesetId: 'pf1e' });
   const roList = await ro.runtime.handleRpcMessage({ jsonrpc: '2.0', id: 416, method: 'tools/list' });
-  assert.equal(roList.result.tools.length, 7);
+  assert.equal(roList.result.tools.length, 9);
   assert.ok(roList.result.tools.some(t => t.name === 'get_actor_sheet'));
+  assert.ok(roList.result.tools.some(t => t.name === 'preview_level_up'));
+  assert.ok(roList.result.tools.some(t => t.name === 'list_audio_playlists'));
   const roBlocked = await ro.runtime.handleRpcMessage({
     jsonrpc: '2.0',
     id: 417,
@@ -1072,4 +1078,122 @@ test('MCP full story & combat loop tools: get_actor_sheet, post_narration, spend
     params: { name: 'post_narration', arguments: { text: 'should block' } },
   });
   assert.equal(roBlocked.result.isError, true);
+});
+
+test('Phase A MCP progression tools: award_xp, preview_level_up, apply_level_up end-to-end', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  assert.ok(READONLY_TOOLS.includes('preview_level_up'));
+  assert.ok(!READONLY_TOOLS.includes('award_xp'));
+  assert.ok(!READONLY_TOOLS.includes('apply_level_up'));
+
+  const h = createHarness({ rulesetId: 'pf1e', getRuleset: () => pf1eRuleset });
+  const awardRes = await h.runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 501,
+    method: 'tools/call',
+    params: {
+      name: 'award_xp',
+      arguments: {
+        actorIds: ['actor-hero'],
+        amount: 2000,
+        track: 'medium',
+        reason: '击退哥布林伏兵',
+      },
+    },
+  });
+  const awardBody = JSON.parse(awardRes.result.content[0].text);
+  assert.equal(awardBody.status, 'committed');
+  assert.equal(awardBody.actors[0].xp, 2000);
+  assert.equal(awardBody.actors[0].canLevelUp, true);
+
+  const previewRes = await h.runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 502,
+    method: 'tools/call',
+    params: {
+      name: 'preview_level_up',
+      arguments: {
+        actorId: 'actor-hero',
+        classId: 'fighter',
+        hpMode: 'average',
+        favoredBonus: 'hp',
+      },
+    },
+  });
+  const previewBody = JSON.parse(previewRes.result.content[0].text);
+  assert.equal(previewBody.preview.ok, true);
+  assert.equal(previewBody.preview.classId, 'fighter');
+  assert.ok(previewBody.preview.hpGain > 0);
+
+  const applyRes = await h.runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 503,
+    method: 'tools/call',
+    params: {
+      name: 'apply_level_up',
+      arguments: {
+        actorId: 'actor-hero',
+        classId: 'fighter',
+        hpMode: 'average',
+        favoredBonus: 'hp',
+      },
+    },
+  });
+  const applyBody = JSON.parse(applyRes.result.content[0].text);
+  assert.equal(applyBody.status, 'committed');
+  assert.equal(applyBody.preview.after.hpMax, previewBody.preview.after.hpMax);
+  assert.equal(applyBody.preview.after.bab, previewBody.preview.after.bab);
+  assert.equal(applyBody.audit.hpGain, previewBody.preview.hpGain);
+});
+
+test('Phase C MCP tools: list_audio_playlists, play_audio, push_handout, ping_map', async () => {
+  assert.ok(READONLY_TOOLS.includes('list_audio_playlists'));
+  assert.ok(!READONLY_TOOLS.includes('play_audio'));
+  assert.ok(!READONLY_TOOLS.includes('push_handout'));
+  assert.ok(!READONLY_TOOLS.includes('ping_map'));
+
+  const world = createFixtureWorld();
+  let lastAudio = null;
+  let lastHandout = null;
+  let lastPing = null;
+  const runtime = createMcpRuntime({
+    getWorld: () => world,
+    getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
+    commitOperations: async () => ({ revision: world.revision + 1, results: [] }),
+    audioPackStore: { listPacks: async () => [{ packId: 'test-bgm', name: '测试歌单', tracks: [{ id: 't1', title: '主题曲' }] }] },
+    onAudioSync: async payload => { lastAudio = payload; },
+    onPushHandout: async payload => { lastHandout = payload; },
+    onPingMap: async payload => { lastPing = payload; },
+  });
+
+  const listRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 601, method: 'tools/call', params: { name: 'list_audio_playlists', arguments: {} },
+  });
+  const listBody = JSON.parse(listRes.result.content[0].text);
+  assert.equal(listBody.builtinAmbience.length, 4);
+  assert.equal(listBody.packs[0].packId, 'test-bgm');
+
+  const playRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 602, method: 'tools/call',
+    params: { name: 'play_audio', arguments: { ambienceId: 'rain', volume: 0.7, loop: true, paused: false } },
+  });
+  assert.equal(JSON.parse(playRes.result.content[0].text).status, 'ok');
+  assert.equal(lastAudio.ambienceId, 'rain');
+  assert.equal(lastAudio.volume, 0.7);
+
+  const handoutRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 603, method: 'tools/call',
+    params: { name: 'push_handout', arguments: { title: '遗迹信函', content: '午夜钟声响起时开启北门。', visibility: 'selected', recipientIds: ['p1'] } },
+  });
+  const handoutBody = JSON.parse(handoutRes.result.content[0].text);
+  assert.equal(handoutBody.handout.visibility, 'selected');
+  assert.equal(lastHandout.title, '遗迹信函');
+
+  const pingRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 604, method: 'tools/call',
+    params: { name: 'ping_map', arguments: { tokenId: 'tok-hero', pullCamera: true } },
+  });
+  const pingBody = JSON.parse(pingRes.result.content[0].text);
+  assert.equal(pingBody.ping.pullCamera, true);
+  assert.equal(lastPing.pullCamera, true);
 });

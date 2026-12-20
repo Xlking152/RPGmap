@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "rulesetId": "pf1e",
   "version": "1.0.0",
-  "generatedAt": "2026-12-19T00:00:00.000Z",
+  "generatedAt": "2026-12-20T11:27:53.366Z",
   "packs": [
     {
       "file": "actors.json",
@@ -16,35 +16,49 @@
       "packId": "pf1e-starter-monsters",
       "category": "monsters",
       "name": "PF1e 预设怪物图鉴包",
-      "count": 4
+      "count": 9
     },
     {
       "file": "actions.json",
       "packId": "pf1e-starter-actions",
       "category": "actions",
       "name": "PF1e 武器与战技动作包",
-      "count": 8
+      "count": 15
     },
     {
       "file": "spells.json",
       "packId": "pf1e-starter-spells",
       "category": "spells",
       "name": "PF1e 经典法术包",
-      "count": 8
+      "count": 35
     },
     {
       "file": "items.json",
       "packId": "pf1e-starter-items",
       "category": "items",
       "name": "PF1e 常用装备与药水包",
-      "count": 7
+      "count": 11
     },
     {
       "file": "features.json",
       "packId": "pf1e-starter-features",
       "category": "features",
       "name": "PF1e 常用专长与特性包",
-      "count": 7
+      "count": 22
+    },
+    {
+      "file": "classes.json",
+      "packId": "pf1e-starter-classes",
+      "category": "classes",
+      "name": "PF1e 核心职业包（11 大职业）",
+      "count": 11
+    },
+    {
+      "file": "archetypes.json",
+      "packId": "pf1e-starter-archetypes",
+      "category": "archetypes",
+      "name": "PF1e 经典变体包（8 套变体）",
+      "count": 8
     }
   ]
 }

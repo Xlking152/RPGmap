@@ -26,6 +26,11 @@ const CATEGORY_ALIASES = new Map([
   ['features', 'features'],
   ['status', 'statuses'],
   ['statuses', 'statuses'],
+  ['class', 'classes'],
+  ['classes', 'classes'],
+  ['archetype', 'archetypes'],
+  ['archetypes', 'archetypes'],
+  ['classes_archetypes', 'classes_archetypes'],
   ['actor', 'actors'],
   ['actors', 'actors'],
   ['monster', 'monsters'],
@@ -133,7 +138,7 @@ function classifySingleItem(packCategory, item) {
     return packCategory;
   }
   const buckets = bucketCompendiumPackItems('mixed', [item]);
-  for (const key of ['spells', 'actions', 'items', 'features', 'statuses', 'actors', 'monsters']) {
+  for (const key of ['spells', 'actions', 'items', 'features', 'statuses', 'classes', 'archetypes', 'actors', 'monsters']) {
     if (buckets[key]?.length) return key;
   }
   return 'items';
@@ -162,6 +167,9 @@ function normalizePackEntries(pack, { source, readonly }) {
       cleanString(item.cost?.label),
       cleanString(item.featureType),
       cleanString(item.source),
+      cleanString(item.baseClassId),
+      cleanString(item.baseClassName),
+      cleanString(item.archetypeId),
       ...(Array.isArray(item.tags) ? item.tags.map(t => String(t || '')) : []),
       ...(Array.isArray(item.effects?.damage) ? item.effects.damage.map(d => `${d?.formula || ''} ${d?.damageType || ''}`) : []),
     ].join(' ').toLocaleLowerCase();
@@ -355,6 +363,8 @@ export class CompendiumStore {
         if (mappedCat) {
           if (mappedCat === 'actors_monsters') {
             if (entry.category !== 'actors' && entry.category !== 'monsters') continue;
+          } else if (mappedCat === 'classes_archetypes') {
+            if (entry.category !== 'classes' && entry.category !== 'archetypes') continue;
           } else if (entry.category !== mappedCat) {
             continue;
           }

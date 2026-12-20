@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { prepareRuleset } from '../src/ruleset/contract.js';
+import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
+import { infiniteHorrorRuleset } from '../src/rulesets/infinite-horror/index.js';
+import { normalizePf1eSystem, applyPf1eActorOperation } from '../src/rulesets/pf1e/actor.js';
+import { createDefaultInfiniteHorrorActor, applyInfiniteHorrorActorOperation } from '../src/rulesets/infinite-horror/actor.js';
+import { isKeyboardShortcutBlocked } from '../src/ui/keyboard-guard.js';
+import {
+  buildCombatHudSlots,
+  normalizeCustomResource,
+  resolveHudBadgeValue,
+} from '../src/ui/combat-hud.js';
+import { buildAimConfirmState } from '../src/actions/ui/aim-confirm-state.js';
+
+test('ruleset.ui.hud normalizes safely with fallback defaults', () => {
+  const emptyPrepared = prepareRuleset({ id: 'empty-test', title: 'Empty Test', version: '1.0.0', apiVersion: 1 });
+  assert.deepEqual(emptyPrepared.ui.hud.leftBadges, []);
+  assert.ok(emptyPrepared.ui.hud.primaryResources.length >= 1);
+  assert.ok(emptyPrepared.ui.hud.commandMenus.length >= 1);
+
+  assert.equal(pf1eRuleset.ui.hud.leftBadges.length, 3);
+  assert.deepEqual(pf1eRuleset.ui.hud.leftBadges.map(b => b.label), ['AC', '先攻', '速度']);
+  assert.equal(pf1eRuleset.ui.hud.commandMenus.length, 4);
+
+  assert.equal(infiniteHorrorRuleset.ui.hud.leftBadges.length, 3);
+  assert.deepEqual(infiniteHorrorRuleset.ui.hud.leftBadges.map(b => b.label), ['防御', '先攻', '移速']);
+  assert.equal(infiniteHorrorRuleset.ui.hud.commandMenus.length, 3);
+});
+
+test('customResources CRUD, clamping, and hudPins work across both rulesets without breaking legacy actors', () => {
+  const pfNorm = {
+    name: 'Legacy Hero',
+    system: normalizePf1eSystem({
+      identity: { level: 1, name: 'Legacy Hero' },
+      attributes: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },
+    }),
+  };
+  assert.deepEqual(pfNorm.system.runtime.customResources, []);
+  assert.equal(pfNorm.system.hudPins, undefined);
+
+  const upserted = applyPf1eActorOperation(pfNorm, {
+    type: 'resource.customUpsert',
+    resourceId: 'ki',
+    name: '气池',
+    max: 5,
+    current: 9,
+    color: '#0ea5e9',
+    effect: 'energy',
+    showInHud: true,
+  });
+  assert.equal(upserted.changed, true);
+  assert.equal(upserted.value.current, 5);
+  assert.equal(upserted.value.effect, 'energy');
+
+  const deltaDown = applyPf1eActorOperation(pfNorm, {
+    type: 'resource.customDelta',
+    resourceId: 'ki',
+    amount: -10,
+  });
+  assert.equal(deltaDown.value, 0);
+
+  const deltaUp = applyPf1eActorOperation(pfNorm, {
+    type: 'resource.customDelta',
+    resourceId: 'ki',
+    amount: 3,
+  });
+  assert.equal(deltaUp.value, 3);
+
+  const pins = applyPf1eActorOperation(pfNorm, {
+    type: 'hud.setPins',
+    pins: Array.from({ length: 14 }, (_, i) => `act-${i}`),
+  });
+  assert.equal(pins.changed, true);
+  assert.equal(pins.value.length, 10);
+
+  const removed = applyPf1eActorOperation(pfNorm, {
+    type: 'resource.customRemove',
+    resourceId: 'ki',
+  });
+  assert.equal(removed.changed, true);
+  assert.equal(pfNorm.system.runtime.customResources.length, 0);
+
+  const ihNorm = createDefaultInfiniteHorrorActor({ name: 'Survivor' });
+  const ihRes = applyInfiniteHorrorActorOperation(ihNorm, {
+    type: 'resource.customUpsert',
+    resourceId: 'spiral',
+    name: '螺旋力',
+    max: 6,
+    current: 4,
+    color: '#f97316',
+    effect: 'flame',
+  });
+  assert.equal(ihRes.changed, true);
+  assert.equal(ihRes.value.color, '#f97316');
+  assert.equal(normalizeCustomResource({ name: 'SAN', max: 100, current: 120, effect: 'bad' }).effect, 'liquid');
+  assert.equal(normalizeCustomResource({ name: 'SAN', max: 100, current: 120 }).current, 100);
+});
+
+test('keyboard-guard blocks editable elements, keyboard traps, and modifier combos', () => {
+  assert.equal(isKeyboardShortcutBlocked({ target: { tagName: 'INPUT' } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ target: { tagName: 'TEXTAREA' } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ target: { tagName: 'SELECT' } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ target: { isContentEditable: true } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ target: { closest: sel => sel.includes('data-keyboard-trap') ? {} : null } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ ctrlKey: true, target: { tagName: 'DIV' } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ metaKey: true, target: { tagName: 'DIV' } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ altKey: true, target: { tagName: 'DIV' } }, {}), true);
+  assert.equal(isKeyboardShortcutBlocked({ target: { tagName: 'DIV', getAttribute: () => null, closest: () => null } }, { activeElement: null }), false);
+});
+
+test('4x3 dual-mode action bar builds 8 pinned + 4 menus on home and 11 paginated + back on submenu', () => {
+  const commandMenus = [
+    { id: 'weapons', label: '武器', source: 'actions', icon: 'sem:weapon.sword' },
+    { id: 'spells', label: '法术', source: 'spells', icon: 'sem:spell.arcane' },
+    { id: 'feats', label: '专长', source: 'features', icon: 'sem:class.fighter' },
+    { id: 'items', label: '物品', source: 'items', icon: 'sem:item.potion' },
+  ];
+  const actions = Array.from({ length: 13 }, (_, i) => ({ id: `a-${i + 1}`, name: `动作 ${i + 1}` }));
+  const home = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, pinnedIds: ['a-5', 'a-2'] });
+  assert.equal(home.mode, 'home');
+  assert.equal(home.slots.length, 12);
+  assert.equal(home.slots[0].id, 'a-5');
+  assert.equal(home.slots[1].id, 'a-2');
+  assert.equal(home.slots[8].kind, 'menu');
+  assert.equal(home.slots[11].kind, 'menu');
+
+  const sub0 = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, activeMenuId: 'weapons', page: 0 });
+  assert.equal(sub0.mode, 'submenu');
+  assert.equal(sub0.totalPages, 2);
+  assert.equal(sub0.slots.length, 12);
+  assert.equal(sub0.slots[0].id, 'a-1');
+  assert.equal(sub0.slots[10].id, 'a-11');
+  assert.equal(sub0.slots[11].kind, 'back');
+  assert.equal(sub0.slots[11].label, '↩ 返回');
+
+  const sub1 = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, activeMenuId: 'weapons', page: 1 });
+  assert.equal(sub1.slots[0].id, 'a-12');
+  assert.equal(sub1.slots[1].id, 'a-13');
+  assert.equal(sub1.slots[2].kind, 'empty');
+  assert.equal(sub1.slots[11].kind, 'back');
+
+  assert.equal(resolveHudBadgeValue({ summary: { ac: 18 } }, 'summary.ac'), '18');
+  assert.equal(resolveHudBadgeValue({ summary: {} }, 'summary.ac'), '—');
+});
+
+test('targeting confirm state summarizes locked targets and disables invalid out-of-range casts', () => {
+  const selfState = buildAimConfirmState({ action: { name: '自我治疗' }, mode: 'self' });
+  assert.equal(selfState.canConfirm, true);
+  assert.equal(selfState.confirmLabel, '确认释放（Enter）');
+
+  const emptySingle = buildAimConfirmState({ action: { name: '猛击' }, mode: 'single', selectedTargets: [], rangeText: '5 ft' });
+  assert.equal(emptySingle.canConfirm, false);
+
+  const validSingle = buildAimConfirmState({ action: { name: '猛击' }, mode: 'single', selectedTargets: [{ id: 't1', name: '哥布林', inRange: true }], rangeText: '5 ft' });
+  assert.equal(validSingle.canConfirm, true);
+  assert.match(validSingle.summary, /哥布林/);
+
+  const invalidSingle = buildAimConfirmState({ action: { name: '猛击' }, mode: 'single', selectedTargets: [{ id: 't1', name: '哥布林', inRange: false }], rangeText: '5 ft' });
+  assert.equal(invalidSingle.canConfirm, false);
+  assert.equal(invalidSingle.invalid, true);
+  assert.match(invalidSingle.summary, /超出射程/);
+});

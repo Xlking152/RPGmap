@@ -6,7 +6,7 @@
   "packId": "pf1e-starter-spells",
   "name": "PF1e 经典法术包",
   "version": "1.0.0",
-  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "exportedAt": "2026-12-20T10:09:48.147Z",
   "items": [
     {
       "id": "pf1e-acid-splash",
@@ -69,7 +69,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.acid.splash"
     },
     {
       "id": "pf1e-ray-of-frost",
@@ -132,7 +133,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.frost.ray"
     },
     {
       "id": "pf1e-daze",
@@ -198,7 +200,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.arcane.*"
     },
     {
       "id": "pf1e-magic-missile",
@@ -262,7 +265,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.force.missile"
     },
     {
       "id": "pf1e-burning-hands",
@@ -326,7 +330,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.fire.*"
     },
     {
       "id": "pf1e-grease",
@@ -390,7 +395,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.arcane.*"
     },
     {
       "id": "pf1e-mage-armor",
@@ -454,7 +460,8 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.abjuration.ward"
     },
     {
       "id": "pf1e-shield",
@@ -521,7 +528,2038 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      }
+      },
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "chm-spell-侦测魔法",
+      "name": "侦测魔法",
+      "description": "你可以侦测魔法的灵氲。你能获得的信息量取决于你研究一片特定区域或对象的时间。 第一轮 ：确定是否有魔法灵氲。 第二轮 ：察知魔法灵氲的数量，以及最强灵氲的强度。 第三轮 ：每处灵氲的位置和强度。若与灵氲有关联的物品或生物在你的视线内，则可以进行知识 (奥秘) 技能检定来得知每个牵涉其中的灵氲所属的学派 (为每个灵氲进行一次检定, DC为{15+法术环位}, 若为非法术效果则为 {15+1/2CL})。若是魔法物品散发的灵氲，那么你能够尝试鉴别它的特性 (详见法术辨识技能)。 魔法区域，多种类型的魔法或强大的区域型法术可能会歪曲或掩盖较弱的魔法灵氲。 灵氲强度 (Aura Strength) : 一个灵氲的强度取决于正在生效的法术环位或物品的CL；详见下表。若一道灵氲包含了多个类型，则侦测魔法会显示其中较强者。 残存的灵氲 (Lingering Aura) : 魔法灵氲在其发生源被摧毁 (在发生源是魔法物品的情况下) 或消散 (在发生源是法术的情况下) 后，会留下残存的灵氲。若以侦测魔法观察并定向至这些位置，法术则会标示出此处有暗淡 (dim) 的灵氲 (比昏暗灵氲更暗)。暗淡等级的灵氲残存时间取决于其发生源的力量。 发生源强度 灵氲残存时间 昏暗 (Faint) 1d6 轮 中等 (Moderate) 1d6 分钟 强烈 (Strong) 1d6 ×10分钟 刺目 (Overwhelming) 1d6 天 异界生物和元素生物本身不具有魔法灵氲，但如果它们是被召唤来的，则会显示为咒法系法术。每轮你都可以转而侦测新的区域。该法术可穿透障碍，不过1尺厚的岩石，1英吋厚的普通金属，铅薄片或3尺厚的木头或泥土都可以挡住它。 侦测魔法可以被‘魔法恒定术 (permanency)’恒定。 表：侦测魔法 法术或物体 灵氲强度 昏暗 中等 强烈 刺目 正在生效的法术 (法术环位) 3 以下 4 – 6 7 – 9 10 以上 ( 神祇等级 ) 魔法物品 (CL) 5 以下 6 – 11 12 – 20 21 以上 ( 神器等级 )",
+      "category": "spell",
+      "rangeMeters": 18,
+      "cost": {
+        "type": "none",
+        "spellLevel": 0,
+        "amount": 0,
+        "label": "0 环戏法"
+      },
+      "targeting": {
+        "mode": "cone",
+        "sizeMeters": 18,
+        "widthMeters": 0,
+        "angleDeg": 90,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Detect Magic",
+      "spellLevel": 0,
+      "school": "预言系",
+      "classLevels": "吟游诗人 0, 牧师/先知 0, 德鲁伊 0, 审判者 0, 魔战士 0, 术士/法师 0, 召唤师 0, 女巫 0",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "60 尺",
+      "areaText": "锥形发散区域",
+      "duration": "专注, 至多每等级1分钟 (可解消)",
+      "saveText": "无",
+      "spellResistance": "否",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.divination.detect"
+    },
+    {
+      "id": "chm-spell-光亮术",
+      "name": "光亮术",
+      "description": "这个法术可以使被接触到的物体像火炬一样发光，在半径20尺范围内提供常光，并使得额外20尺的范围内的光照等级提升1级，至多为常光，也就是说黑暗变为昏暗，昏暗变为常光。在常光或者强光的区域中，该法术没有效果。这个效果是固定不动的，但是你可以将它施放在可以移动的物体上。 在任意时间点内，你都只让一个光亮术生效。若你在已经有其他光亮术生效的时候施放该法术，那么之前施放的效果会被解消。若你将该法术恒定，即通过‘魔法恒定术 (permanency)’或者类似效果达到这点，那么被恒定的法术便不再受此限制。光亮术可以用于反制或解除任何与其法术环位相同或更低的黑暗法术 (darkness spell)。",
+      "category": "spell",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "none",
+        "spellLevel": 0,
+        "amount": 0,
+        "label": "0 环戏法"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Light",
+      "spellLevel": 0,
+      "school": "塑能系 [光亮]",
+      "classLevels": "吟游诗人 0, 牧师/先知 0, 德鲁伊 0, 审判者 0, 魔战士 0, 术士/法师 0, 召唤师 0, 女巫 0",
+      "castingTime": "标准动作",
+      "components": "语言, 材料/法器 (萤火虫)",
+      "rangeText": "接触",
+      "areaText": "接触到的物体",
+      "duration": "10 分钟/等级",
+      "saveText": "无",
+      "spellResistance": "否",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "chm-spell-稳定伤势",
+      "name": "稳定伤势",
+      "description": "在施放该法术时，你要将一名HP为-1或更低的活物作为目标。该名生物会自动稳定伤势并且不会进一步损失HP。如果该名生物在之后受到伤害，会如常回到濒死状态。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "none",
+        "spellLevel": 0,
+        "amount": 0,
+        "label": "0 环戏法"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Stabilize",
+      "spellLevel": 0,
+      "school": "咒法系 (医疗)",
+      "classLevels": "牧师/先知 0, 德鲁伊 0, 审判者 0, 女巫 0",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "近距",
+      "areaText": "一个活物",
+      "duration": "立即",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.holy.heal"
+    },
+    {
+      "id": "chm-spell-治疗轻伤",
+      "name": "治疗轻伤",
+      "description": "医疗领域 1 (无害); 见后文 当你用手掌接触活物时，可以将导入正能量，治疗 {1d8+CL (最高+5)} 点伤害。由于不死生物是由负能量驱动的，所以该法术会对它们造成伤害而非治疗。不死生物可以应用法术抗力抵抗法术，也可尝试意志豁免检定来将伤害减半。",
+      "category": "spell",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Cure Light Wounds",
+      "spellLevel": 1,
+      "school": "咒法系 (医疗)",
+      "classLevels": "炼金术师 1, 吟游诗人 1, 牧师/先知 1, 德鲁伊 1, 审判者 1, 圣武士 1, 游侠 2, 女巫 1",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "接触",
+      "areaText": "接触到的生物",
+      "duration": "立即",
+      "saveText": "意志, 通过则减半 (无害); 见后文",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.holy.heal"
+    },
+    {
+      "id": "chm-spell-祝福术",
+      "name": "祝福术",
+      "description": "团队领域 1, 领导子域 1, 决意子域 1 祝福术让你的盟友充满了勇气。每个盟友都在攻击检定和对抗恐惧的豁免检定中获得+1士气加值。 祝福术反制和解除‘绝望术 (bane)’。",
+      "category": "spell",
+      "rangeMeters": 15,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "circle",
+        "sizeMeters": 15,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-bless",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Bless",
+      "spellLevel": 1,
+      "school": "惑控系 (胁迫) [影响心灵]",
+      "classLevels": "牧师/先知 1, 审判者 1, 圣武士 1",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 法器",
+      "rangeText": "50 尺",
+      "areaText": "施法者，以及以施法者为中心半径50尺爆发区域内的所有盟友",
+      "duration": "1 分钟/等级",
+      "saveText": "无",
+      "spellResistance": "可 (无害)",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.holy.bless"
+    },
+    {
+      "id": "chm-spell-防护邪恶",
+      "name": "防护邪恶",
+      "description": "善良领域 1, 纯净子域 1 见后文 这个法术能让一个生物在邪恶生物的攻击中获得防护，也可以防护精神控制，以及对召唤生物获得防护。它能在受术者身边1尺处制造出一道魔法屏障。这个魔法屏障随着受术者移动，具有以下三种主要效果。 首先，受术者的AC获得+2偏斜加值，在豁免上获得+2抗力加值。所有这些加值都只对邪恶生物发起的攻击或效果有效。 第二，受术者立刻获得另一次豁免机会 (如果对抗的效果最初允许豁免)，用于对抗任何占据 (possess) 或精神控制 (exercise mental) 该生物的任何法术或效果，包括惑控系 [魅惑] 以及惑控系 [胁迫] 效果，比如‘魅惑人类 (charm person)’、‘命令术 (command)’和‘支配人类 (dominate person)’。这次豁免检定会获得+2士气加值，使用与最初效果相同的DC。若成功，这些效果会在法术的持续时间内被压制。该法术持续时间结束后这些效果会再次恢复。在处于该法术影响之时，目标免疫任何对其进行占据或精神控制的新尝试。该法术不会驱离操控生命的力量，比如幽魂 (Ghost) 的附身以及施法者使用‘魔魂壶 (magic jar)’法术，但是这可以防止他们操控目标。第二种效果只对邪恶生物或物体创造的法术或效果起作用，由GM进行判定。 第三，这个法术能阻止邪恶召唤生物进行的肢体接触。因此此类生物的天生武器攻击会失败，如果攻击需要接触被防护的生物，那么它会被弹回去。非邪恶的召唤生物免疫此效果。如果被防护的生物对被阻拦的生物进行攻击，或者尝试用该法术的屏障逼迫被阻拦的生物，那么此种防护召唤生物接触的保护会终止。法术抗力可以让一个生物突破这种防护，从而接触被防护的生物。 防护善良",
+      "category": "spell",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1,
+        "label": "1 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-protection-from-evil",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Protection from Evil",
+      "spellLevel": 1,
+      "school": "防护系 [善良]",
+      "classLevels": "牧师/先知 1, 审判者 1, 圣武士 1, 术士/法师 1, 召唤师 1",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料/法器",
+      "rangeText": "接触",
+      "areaText": "接触到的生物",
+      "duration": "1 分钟/等级 (可解消)",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "否;",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "chm-spell-灼热射线",
+      "name": "灼热射线",
+      "description": "你用炽热的射线冲击你的敌人。你可以发射一道射线，每比3级每多4个等级就可以再加一道射线 (11级时达到最多三道射线)。每道射线都需要一个远程接触攻击来命中，并且造成4d6点火焰伤害。射线可以对准同一个目标发射，也可以瞄准不同目标，但是所有射线瞄准的目标间的距离不得超过30尺，而且必须同时发射。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1,
+        "label": "2 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged_touch",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "touchAc",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "4d6",
+            "damageType": "火焰",
+            "woundType": "L",
+            "label": "灼热射线",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Scorching Ray",
+      "spellLevel": 2,
+      "school": "塑能系 [火]",
+      "classLevels": "魔战士 2, 术士/法师 2",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "近距",
+      "areaText": "一条或多条射线",
+      "duration": "立即",
+      "saveText": "无",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.fire.ray"
+    },
+    {
+      "id": "chm-spell-隐形术",
+      "name": "隐形术",
+      "description": "诡术领域 2 (无害) 或 可 (无害, 物体) 接触到的生物或物品变得隐形。若受术者持有装备，则并消失。如果施放在别人身上，那么除非你在正常情况下就能看到隐形的事物或者使用魔法来达成这点，否则你和你的盟友也无法看到受术者。 从隐形生物身上掉出或放下的物品会显形；若物体被其拿起并放入他穿戴的衣服或口袋内则会消失。光线是不会隐形的，但是光源可以隐形 (因此光的效果是从看不见的光源上发出)。受术者携带的物品若超出10尺远，则超出的部分会变为可见。 当然目标并非被魔法消声，而且在有些情况下依然会被注意到 (比如游泳或者在泥地中行走)。若需要检定，静止不动的隐形生物的隐匿检定获得+40加值。这个加值在该生物移动时降低至+20点。如果受术者攻击任何生物，则法术结束。在判断该法术的作用时，攻击包含任何以一个敌人为目标，或者区域及效果内包含一个敌人的法术。而判断谁是敌人则以隐形角色的认知为准。只针对无主物品的动作不会打破该法术。间接伤害不是攻击。所以隐形者可以开门、交谈、进食、爬楼梯、召唤怪物并指引它们攻击、当敌人过吊桥时剪断系住桥的绳索、从远处触动陷阱、开门放狗等等。如果受术者直接攻击，那么隐形者将和他的装备一起立即现形。‘祝福术 (bless)’这样只影响盟友而不影响敌人的法术在判断该法术的作用时并不算攻击，就算法术区域内有敌人存在也是如此。 隐形术可以使用‘魔法恒定术 (permanency)’恒定 (仅限物体)。",
+      "category": "spell",
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1,
+        "label": "2 环法术位"
+      },
+      "targeting": {
+        "mode": "self",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-invisible",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Invisibility",
+      "spellLevel": 2,
+      "school": "幻术系 (五官幻觉)",
+      "classLevels": "炼金术师 2, 反圣武士 2, 吟游诗人 2, 审判者 2, 魔战士 2, 术士/法师 2, 召唤师 2",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料/法器 (包裹在透明胶内的睫毛)",
+      "rangeText": "个人 或 接触",
+      "areaText": "自己 或 一个生物 或 重量不超过每等级100磅的一个物体",
+      "duration": "1 分钟/等级 (可解消)",
+      "saveText": "意志, 通过则无效 (无害) 或 意志, 通过则无效 (无害, 物体)",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.illusion.invis"
+    },
+    {
+      "id": "chm-spell-镜影术",
+      "name": "镜影术",
+      "description": "欺骗子域 2 (总数最多8个)。这些镜像会保持在你占据的空间内，与你一同移动，并且精确地模仿你的移动、声音以及动作。每当你被攻击、或者成为需要进行攻击检定的法术目标时，都会有可能攻击到你的分身来替代你的本体。如果攻击命中，随机掷骰来决定被打到的目标是本体还是分身，如果是分身的话分身会被摧毁。若攻击失手5点以内，一个分身会被几乎命中的攻击摧毁。区域法术如常影响你，并且不会摧毁任何镜像。不需要进行攻击检定的法术与效果会如常影响你，并且不会摧毁任何镜像。若需要接触攻击的法术用于摧毁一个镜像，则会无害耗散。",
+      "category": "spell",
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1,
+        "label": "2 环法术位"
+      },
+      "targeting": {
+        "mode": "self",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Mirror Image",
+      "spellLevel": 2,
+      "school": "幻术系 (虚假幻觉)",
+      "classLevels": "吟游诗人 2, 魔战士 2, 术士/法师 2",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "个人",
+      "areaText": "自己",
+      "duration": "1 分钟/等级 该法术会在你所占据的空间内创造出数个你的镜像分身。这些分身会使得敌人难以对你进行攻击和判断你的位置。 当镜影术被施放之后，总共会创造出1d4加每三个CL 1个镜像 攻击者必须能够看到镜像才会被这个法术所愚弄。若你是隐身的或者攻击者目盲，则法术不会有任何效果 (尽管正常的失手率仍旧适用)。",
+      "saveText": "",
+      "spellResistance": "",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "chm-spell-蛛网术",
+      "name": "蛛网术",
+      "description": "蛛网术可造出一大片多层又坚韧又粘稠的丝状物。这些粘丝会困住其中的生物。它们看起来像蜘蛛网，但远比蜘蛛网更大更粗。这些粘丝必须固定在两个或多个完全相对的固定点上，否则就会因不能完全张开而消失。在蛛网中的生物会被粘丝擒抱。但攻击蛛网内的生物不会让你也被擒抱。 在施放法术时处于效果区域内的任何人都必须进行反射豁免。若豁免成功，生物就会处于蜘蛛网内但是不受影响。若豁免失败，生物会获得擒抱状态，但是可以通过以标准动作进行战技检定或者逃脱检定对抗法术的DC。蛛网区域内被视为困难地形。任何生物若在蛛网内移动，则必须以移动动作的一部分进行战技检定或者逃脱检定，DC等同于法术的DC。检定失败的生物会失去他们的移动并且被擒抱在他们在蛛网内进入的第一个方格。 若你与一名敌人之间至少有5尺的蛛网，那么它会提供掩蔽。若你们之间至少有20尺的蛛网，则会提供全掩蔽。 蛛网术创造的丝状物是可燃的。〈炽焰〉武器可以简单扯开这些蛛网，就如同用手拨开普通的蜘蛛网一般。任何火焰都可以点燃蛛网，以每轮5尺方格的速度烧掉蛛网。所有在燃烧的蛛网内的生物会由于这些火焰受到2d4点火焰伤害。 蛛网术能够被‘魔法恒定术 (permanency)’恒定。被损坏 (或被摧毁) 的永久蛛网术会在10分钟后复原。",
+      "category": "spell",
+      "rangeMeters": 30,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1,
+        "label": "2 环法术位"
+      },
+      "targeting": {
+        "mode": "circle",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "ref",
+        "dc": "10+2+@spellcasting.abilityMod",
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d4",
+            "damageType": "火焰",
+            "woundType": "L",
+            "label": "蛛网术",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Web",
+      "spellLevel": 2,
+      "school": "咒法系 (创造)",
+      "classLevels": "魔战士 2, 术士/法师 2, 女巫 2",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料 (蜘蛛网)",
+      "rangeText": "中距",
+      "areaText": "半径20尺扩散范围的蜘蛛网",
+      "duration": "10 分钟/等级 (可解消)",
+      "saveText": "反射, 通过则无效; 见后文",
+      "spellResistance": "否",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "chm-spell-树肤术",
+      "name": "树肤术",
+      "description": "植物领域 2, 防御子域 2 树肤术让生物的皮肤变得坚韧。该效果会使生物现有的天生护甲加值获得+2增强加值。在3级之后，每具有3个CL会使这个增强加值增加1点，最高为12级时的+5点。 由树肤术提供的增强加值和目标本身的天生护甲加值相叠加，但是和天生防御上的其它增强加值不叠加。没有天生防御的生物的具有+0点天生护甲加值。",
+      "category": "spell",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1,
+        "label": "2 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-barkskin",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Barkskin",
+      "spellLevel": 2,
+      "school": "变化系",
+      "classLevels": "炼金术师 2, 德鲁伊 2, 游侠 2, 召唤师 2",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 法器",
+      "rangeText": "接触",
+      "areaText": "接触到的活物",
+      "duration": "10 分钟/等级",
+      "saveText": "无",
+      "spellResistance": "可 (无害)",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.nature.entangle"
+    },
+    {
+      "id": "chm-spell-火球术",
+      "name": "火球术",
+      "description": "火领域 3 火球术会造成一团带着低鸣的火焰爆炸，对区域内所有生物造成每CL 1d6点火焰伤害 (最高10d6)。无主物品也会受到这个伤害。这股爆发爆炸几乎不会产生气压。 你用手指指向目标点，并决定火球术爆发起点的范围 (距离和高度)。一颗豌豆大小的炽热小球会从指尖飞出，之后除非在到达前小球撞上物体或固体阻碍物，否则会在指定点爆炸开。提前碰撞会使它在碰撞点炸开。如果你尝试让小球通过狭窄通道，例如箭孔等，你必须通过一个远程接触攻击来“命中”那个开口，否则就会撞上阻碍而过早引爆。 火球术会引燃易燃物，并且对区域内的物品造成伤害。它可以熔化低熔点的金属，例如铅、金、铜、银、青铜。如果伤害足以粉碎或破坏这类阻碍，火球术可以扩散到这阻碍之后法术限定的区域内；否则和其他法术效果一样被这阻碍所阻止。",
+      "category": "spell",
+      "rangeMeters": 120,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1,
+        "label": "3 环法术位"
+      },
+      "targeting": {
+        "mode": "circle",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "ref",
+        "dc": "10+3+@spellcasting.abilityMod",
+        "saveOutcome": "half",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "火焰",
+            "woundType": "L",
+            "label": "火球术",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Fireball",
+      "spellLevel": 3,
+      "school": "塑能系 [火]",
+      "classLevels": "魔战士 3, 术士/法师 3",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料 (蝙蝠粪便和硫磺小球)",
+      "rangeText": "远距",
+      "areaText": "半径20尺扩散区域",
+      "duration": "立即",
+      "saveText": "反射, 通过则减半",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.fire.ball"
+    },
+    {
+      "id": "chm-spell-闪电束",
+      "name": "闪电束",
+      "description": "你从指尖释放出一道强力的电能，它对区域内的每个生物造成每CL 1d6点闪电伤害 (最多10d6)。 闪电束会引燃可燃物，同时会伤害路径上的物品。闪电会融化某些低熔点金属，如：铅、金、铜、银和青铜。如果闪电造成的伤害将障碍物击穿或是击碎，那么闪电会穿过障碍物继续在法术的范围内前进；否则就会像其他法术效果一样会被障碍物挡住。",
+      "category": "spell",
+      "rangeMeters": 36,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1,
+        "label": "3 环法术位"
+      },
+      "targeting": {
+        "mode": "line",
+        "sizeMeters": 36,
+        "widthMeters": 1.5,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "ref",
+        "dc": "10+3+@spellcasting.abilityMod",
+        "saveOutcome": "half",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "闪电",
+            "woundType": "L",
+            "label": "闪电束",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Lightning Bolt",
+      "spellLevel": 3,
+      "school": "塑能系 [电]",
+      "classLevels": "魔战士 3, 术士/法师 3, 女巫 3",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料 (毛皮与玻璃棒)",
+      "rangeText": "120 尺",
+      "areaText": "120 尺线形区域",
+      "duration": "立即",
+      "saveText": "反射, 通过则减半",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.lightning.bolt"
+    },
+    {
+      "id": "chm-spell-加速术",
+      "name": "加速术",
+      "description": "受术者的移动和动作速度远快于平时。动作的加快会带来以下效果。 在进行全力攻击时，加速后的生物可以进行一次额外的攻击，该次攻击可以使用天生武器或人造武器进行。这次攻击使用该生物完整的BAB，附加任何符合该情况的修正。该效果无法与类似能力叠加，例如〈追击〉武器，它也不会真的带来额外的动作，因此你也无法利用这效果每轮多行动或施法一次。 加速生物的攻击检定获得+1加值，并且AC和反射豁免获得+1闪避加值。无论由于何种情况，只要在你失去AC的敏捷加值 (若有的话) 时，你也失去该闪避加值。 加速生物的所有移动方式 (包括陆上移动、掘地、攀爬、飞行、游泳) 的速度均会增加30尺，最高达到受术者该移动方式正常速度的两倍。增加的速度是增强加值，同时也会按正常方式影响该生物的跳跃距离。多个加速术无法叠加。加速术会解除和反制‘缓慢术 (slow)’。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1,
+        "label": "2 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-haste",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Haste",
+      "spellLevel": 2,
+      "school": "变化系",
+      "classLevels": "炼金术师 3, 吟游诗人 3, 魔战士 3, 术士/法师 3, 召唤师 2",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料 (甘草的根)",
+      "rangeText": "近距",
+      "areaText": "每等级一个生物, 任意两者之间的距离不超过30尺",
+      "duration": "1 轮/等级",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.transmutation.haste"
+    },
+    {
+      "id": "chm-spell-飞行术",
+      "name": "飞行术",
+      "description": "飞羽子域 3, 灵使子域 3, 旅行领域 3 受术者能以60尺的速度飞行 (如果他穿戴中型或重型护甲，或者负重达到中载或重载，那么速度为40尺)。他能以半速上升，也能以倍速下降，他的飞行机动性为良好。使用飞行术所需要的专注力就好像和在地面上行走一样，因此受术者可以正常地攻击或施法。飞行术的受术者可以冲锋但不能奔跑，他的携带重量也不能超过它最大负重，加上其穿戴的所有护甲。受术者的飞行技能检定会获得相当于你的CL一半的加值。 如果法术持续时间结束时受术者还在空中，这个魔法会缓慢的结束掉。受术者会以每轮60尺的速度漂浮着下降1d6轮。如果在此期间内他接触到了地面，那么他将安全着陆。如果没有，他会从剩余的高度处跌落，受到每10尺坠落距离1d6点伤害。由于解除一个魔法实际上就是结束它，因此如果飞行术被解除掉，受术者依然能以这种方式下降。但是如果是被‘反魔场 (antimagic field)’所抵消就不能这样飘落。",
+      "category": "spell",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1,
+        "label": "3 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "魔法",
+            "woundType": "L",
+            "label": "飞行术",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Fly",
+      "spellLevel": 3,
+      "school": "变化系",
+      "classLevels": "炼金术师 3, 魔战士 3, 术士/法师 3, 召唤师 3, 女巫 3",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 器材 (翅膀羽毛)",
+      "rangeText": "接触",
+      "areaText": "接触到的生物",
+      "duration": "1 分钟/等级",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.transmutation.fly"
+    },
+    {
+      "id": "chm-spell-解除魔法",
+      "name": "解除魔法",
+      "description": "魔法领域 3 你能够使用解除魔法来中断已经施放至一个生物或物体上的一个正在持续的法术、或是暂时压制一件魔法物品的魔法能力、或反制其他施法者的法术。被解除的法术立即结束，就如同于它的持续时间结束一般。部分法术无法被解除魔法所消除，这会在相关法术的描述中注明。解除魔法可以如同解除法术一般解除 (但无法反制) 类法术效果。持续时间为“立即”的法术效果不能被解除，因为在解除魔法生效前，这些法术的魔法效果就已经结束了。 你可以选择以下两种方式之一来施放解除魔法：目标型解除，或反制法术。 目标型解除 (Targeted Dispel) : 解除魔法的目标为一个物体、生物或法术。你进行一次解除检定 (1d20+你的CL)，并用结果与CL最高的法术进行比较 (DC为 {11+法术CL})。若成功则该法术结束。若失败，则拿相同的解除检定结果与CL第二高的法术比较。重复执行上述步骤，直至你解除一个正在影响目标的法术，或者对每个法术的解除均以失败告终为止。 例如：若7级施法者施放解除魔法，目标为一个受‘石肤术 (CL 12)’和‘飞行术 (CL 6)’影响的生物。施法者等级检定的结果为19。这个检定结果不足以结束石肤术 (因为这么做需要23或更高)，但是这足够结束飞行术 (因为这只需要17)。若解除检定的结果为23或更高的话，石肤术则会被解除，留下飞行术不受影响。若解除检定结果为16或更低，则没有法术会被解除魔法影响。 你还能利用目标型解除来解除一个影响目标或区域 (比如火墙术) 的特定法术。要这么做的话，你必须说出要作为目标的特定法术效果的名称。若你的施法者等级检定与该法术的解除DC相同或更高，则可以结束它。即便你的检定结果不够高而无法结束目标效果，影响目标的其他法术或效果也不会因此被解除。 若成为目标的物体或生物就是正在持续的效果 (比如由‘召唤怪物’召唤出的生物)，则可以进行一次解除检定来结束这个造出物体或生物的魔法。 若成为目标的物体是魔法物品，你可以进行一次解除检定来对抗物品的CL (DC为 {11+物品CL})。若成功，物品所有的魔法能力都会在1d4轮内被压制，之后则会恢复原本的效用。被压制的物品在该效果持续时间内变为非魔法物品。跨维度的开口会被暂时关闭，比如<次元袋 (bag of holding)>。魔法物品的物理性质不会改变：被压制的魔法剑仍旧是剑 (准确地说是精制品剑",
+      "category": "spell",
+      "rangeMeters": 30,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1,
+        "label": "3 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 30,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Dispel Magic",
+      "spellLevel": 3,
+      "school": "防护系",
+      "classLevels": "反圣武士 3, 吟游诗人 3, 牧师/先知 3, 德鲁伊 4, 审判者 3, 魔战士 3, 圣武士 3, 术士/法师 3, 召唤师 3, 女巫 3",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "中距 目标或区域 一个施法者, 生物或物体",
+      "duration": "立即",
+      "saveText": "无",
+      "spellResistance": "否",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.abjuration.dispel"
+    },
+    {
+      "id": "chm-spell-任意门",
+      "name": "任意门",
+      "description": "旅行领域 4 或 可 (物体) 你可以立即将自己从当前的所在地传送至法术范围内的任何地点。你总是可以准确地到达你想到达的位置——不管你只是看到那地方还是仅仅声明了方向。使用完该法术后，直至你的下个回合之前不能再做任何动作。你可以携带不超过你最大负载能力的物品。你每具有三个CL还可以携带一个自愿的中型或更小体型的生物 (携带不超过其最大负载能力的装备和物品) 或相当于此的生物。一个大型生物算作两个中型生物，一个超大型生物视作两个大型生物，以此类推。所有被传送的生物之间必须相互接触，并且它们中至少有一个与你接触。 若你传送到一个由实体占据的空间，那么你和每个随你旅行的生物都会受到1d6点伤害，并被挤到距离目标地点100尺内随机开放空间的固体表面上。 若100尺内没有开阔空间，你和随你旅行的每个生物都会受到额外的2d6点伤害，并被随机挤到1000尺内的开放空间。若1000尺内没有开放空间，你和随你旅行的每个生物都受到额外4d6点伤害，并且施法失败。",
+      "category": "spell",
+      "rangeMeters": 120,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1,
+        "label": "3 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 120,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "will",
+        "dc": "10+3+@spellcasting.abilityMod",
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "魔法",
+            "woundType": "L",
+            "label": "任意门",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Dimension Door",
+      "spellLevel": 3,
+      "school": "咒法系 (传送)",
+      "classLevels": "吟游诗人 4, 魔战士 4, 术士/法师 4, 召唤师 3, 女巫 4",
+      "castingTime": "标准动作",
+      "components": "语言",
+      "rangeText": "远距",
+      "areaText": "你和接触到的物体或其他接触到的自愿生物",
+      "duration": "立即",
+      "saveText": "无 或 意志, 通过则无效 (物体)",
+      "spellResistance": "否",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.conjuration.teleport"
+    },
+    {
+      "id": "chm-spell-高等隐形术",
+      "name": "高等隐形术",
+      "description": "幻术系 (五官幻觉)（3环）",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1,
+        "label": "3 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-invisible",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Invisibility, Greater",
+      "spellLevel": 3,
+      "school": "幻术系 (五官幻觉)",
+      "classLevels": "炼金术师 4, 反圣武士 4, 吟游诗人 4, 审判者 4, 魔战士 4, 术士/法师 4, 召唤师 3",
+      "castingTime": "1 标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "",
+      "areaText": "自己 或 接触到的生物",
+      "duration": "1 轮/等级 (可解消)",
+      "saveText": "意志, 通过则无效 (无害) 该法术的功能如同‘隐形术 (invisibility)’一般，不过它并不会在受术者攻击时结束。",
+      "spellResistance": "",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.illusion.invis"
+    },
+    {
+      "id": "chm-spell-石肤术",
+      "name": "石肤术",
+      "description": "土领域 6, 力量领域 6 受术者获得对刀砍斧削的抵抗能力。受术者获得DR 10/精金。每次受到武器伤害时吸收前10点伤害，但无法吸收精金武器造成的伤害。当法术吸收的总伤害值达到每CL 10点 (最高150点) 后，法术效果消失。",
+      "category": "spell",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1,
+        "label": "3 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Stoneskin",
+      "spellLevel": 3,
+      "school": "防护系",
+      "classLevels": "炼金术师 4, 德鲁伊 5, 审判者 4, 魔战士 4, 术士/法师 4, 召唤师 3",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料 (价值250gp的花岗岩与钻石粉末)",
+      "rangeText": "接触",
+      "areaText": "接触到的生物",
+      "duration": "10 分钟/等级 或 直至能量散发",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "chm-spell-传送术",
+      "name": "传送术",
+      "description": "旅行领域 5 和 可 (物体) 本法术可将你立即传送到指定地点，距离最大可达每CL 100英里，但不能进行位面间旅行。你可以携带物体，只要它们的重量不超过你的最大负重。你每具有3个CL就可以多带一个自愿的中型或更小体型的生物 (该生物可携带最多不超过其最大负重的装备) 或等同于此的生物 (见后文)。大型生物视为两个中型生物，超大体型生物视为四个中型生物，以此类推。所有被传送的生物必须和其他一个被传送者接触，并且至少有一个被传送者要与你接触。和任何法术范围为“个人”、且目标是“自己”的法术一样，你自己不需要进行豁免检定，自己的法术抗力也对法术无效。只有为他人所有或使用的物品，才允许进行豁免和应用法术抗力。 你必须对目的地的位置和大致地形有清晰的了解。你头脑中的图像越清晰，传送成功的可能性就越大。试图传送到那些有着巨大物理或魔法能量的地区会很危险，甚至使得传送失败。 想要确定传送的工作状态，可以通过掷百分骰并对照下表来决定传送是否成功。表格意义如下： 熟悉度 ：“非常熟悉”指的是你总去的地方，让你有家的感觉的地方。“极有研究”指的是你很了解的地方，你可能当时看得见那里，或者经常去的地方。“偶尔见过”是你见过几次的地方，但你不是很熟悉。“见过一次”是你只见过一次的地方，可能是透过魔法研究过该地点，比如施展‘探知 (scrying)’。“查无此地”是根本不存在的地方，或者是你曾经熟悉的地方，但如今已经不再存在或完全改变以致于你不再熟悉。当向“查无此地”旅行时，所掷的不是百分骰而是掷1d20+80再查表。因为地点完全错误，所以无所谓目标正确或目标误差。 目标正确 ：你出现在想要到达的正确地点。 目标误差 ：你安全出现和目的地有一定距离和随机方向误差的位置上。百分比所得出的数字就是你所传送的距离占总距离的百分比。而误差方向为随机决定的。 相似地区 ：你被误传送到某个视觉上或风格上相似的地方。通常你会出现在法术距离内最近的相似地点。如果法术范围内没有这样的地方，则传送失败。 遇难 ：你和其他被传送者发生意外并“迫降”。所有人都受到1d10点伤害，然后你重新掷1d20+80来决定再次出现的位置。若再出现“遇难”，所有人再度受伤，且再需要重投。 熟悉度 目标正确 目标误差 相似地区 遇难 非常熟悉 01 – 97 98 – 99 100 – 极有研究 01 – 94 95 – 97",
+      "category": "spell",
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1,
+        "label": "4 环法术位"
+      },
+      "targeting": {
+        "mode": "self",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "will",
+        "dc": "10+4+@spellcasting.abilityMod",
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10",
+            "damageType": "魔法",
+            "woundType": "L",
+            "label": "传送术",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Teleport",
+      "spellLevel": 4,
+      "school": "咒法系 (传送)",
+      "classLevels": "魔战士 5, 术士/法师 5, 召唤师 4, 女巫 5",
+      "castingTime": "标准动作",
+      "components": "语言",
+      "rangeText": "个人 和 接触",
+      "areaText": "自己和接触到的物品或其它接触到的自愿生物",
+      "duration": "立即",
+      "saveText": "无 和 意志, 通过则无效 (物体)",
+      "spellResistance": "否",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.conjuration.teleport"
+    },
+    {
+      "id": "chm-spell-寒冰锥",
+      "name": "寒冰锥",
+      "description": "水领域 6 寒冰锥制造出一片极度严寒的区域，它从你的掌心中产生并延伸出一片锥形区域。它会耗干热量，造成每CL 1d6点寒冷伤害 (最高15d6)。",
+      "category": "spell",
+      "rangeMeters": 18,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1,
+        "label": "5 环法术位"
+      },
+      "targeting": {
+        "mode": "cone",
+        "sizeMeters": 18,
+        "widthMeters": 0,
+        "angleDeg": 90,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "ref",
+        "dc": "10+5+@spellcasting.abilityMod",
+        "saveOutcome": "half",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "寒冷",
+            "woundType": "L",
+            "label": "寒冰锥",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Cone of Cold",
+      "spellLevel": 5,
+      "school": "塑能系 [寒冷]",
+      "classLevels": "魔战士 5, 术士/法师 5, 女巫 6",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料 (小块锥形水晶或玻璃)",
+      "rangeText": "60 尺",
+      "areaText": "锥形爆发区域",
+      "duration": "立即",
+      "saveText": "反射, 通过则减半",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.frost.cone"
+    },
+    {
+      "id": "chm-spell-解离术",
+      "name": "解离术",
+      "description": "毁灭领域 7, 灰烬子域 7 一道细细的绿色射线从你指尖射出。你必须进行一次成功的远程接触攻击来命中目标。被击中的生物会受到每CL 2d6点伤害 (最高40d6)。HP被此射线降到0或更低则立即被完全分解，只留下一点微细的灰烬痕迹。被解离生物的装备不受影响。 当你用将该法术用于物体时，射线可解离至多10立方尺的非生命物质。因此，该法术只能解离庞大物体或建筑的一部分。该法术甚至对完全由力场构成的物体也有效，如‘飞击掌 (forceful hand)’或‘力墙术 (wall of force)’，但对‘法术无效结界 (globe of invulnerability)’或‘反魔场 (antimagic field)’之类的法术效果无效。 成功通过强韧检定的生物或物体只会受到部分影响，承受5d6点伤害。若它们的HP因此降到0或更低则立即被完全分解。 只有第一个被击中的生物或物体会被影响；也就是说，每次施法射线只对一个目标有效。",
+      "category": "spell",
+      "rangeMeters": 30,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 6,
+        "amount": 1,
+        "label": "6 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 30,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged_touch",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "touchAc",
+        "saveAbility": "fort",
+        "dc": "10+6+@spellcasting.abilityMod",
+        "saveOutcome": "partial",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d6",
+            "damageType": "力场",
+            "woundType": "L",
+            "label": "解离术",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Disintegrate",
+      "spellLevel": 6,
+      "school": "变化系",
+      "classLevels": "魔战士 6, 术士/法师 6",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料/法器 (天然磁石与一撮灰尘)",
+      "rangeText": "中距",
+      "areaText": "射线",
+      "duration": "立即",
+      "saveText": "强韧, 通过则部分生效 (物体)",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.force.shield"
+    },
+    {
+      "id": "chm-spell-高等传送术",
+      "name": "高等传送术",
+      "description": "旅行领域 7 该法术作用类似‘传送术 (teleport)’，但没有距离限制，也不会出现目标误差情况。你不需要看见目的地，但在这种情况下，你必须至少在传送时准确地描述出目的地。如果你没有足够的信息 (或者掌握了错误的信息) 就进行传送，你会消失一下然后出现在原地。不能利用本法术进行跨位面传送。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1,
+        "label": "5 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Teleport, Greater",
+      "spellLevel": 5,
+      "school": "咒法系 (传送)",
+      "classLevels": "术士/法师 7, 召唤师 5, 女巫 7",
+      "castingTime": "1 标准动作",
+      "rangeText": "",
+      "saveText": "",
+      "spellResistance": "",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.conjuration.teleport"
+    },
+    {
+      "id": "chm-spell-虹光喷射",
+      "name": "虹光喷射",
+      "description": "这个法术能让你手中喷出七道闪烁不定、互相混杂的多彩光束。每道光束具有不同的威力。法术区域内的生物若HD为8或更少就会自动目盲2d4轮。区域内的每个生物都会随机的被一道或多道光束击中，每道光束都有不同的额外效果。 d8 光束颜色 效果 1 红色 造成20点火焰伤害 (反射, 通过则减半) 2 橙色 造成40点酸蚀伤害 (反射, 通过则减半) 3 黄色 造成80点闪电伤害 (反射, 通过则减半) 4 绿色 毒素 ( 频率 1次/轮, 共6轮； 初始效果 死亡; 后续效果 1点体质/轮; 痊愈 2次连续强韧豁免) 5 蓝色 变为石头 (强韧, 通过则无效) 6 靛色 变疯, 如同‘精神错乱 (insanity)’法术一般 (意志, 通过则无效) 7 紫色 被送至其他位面 (意志, 通过则无效) 8 被两道光线击中 再检定2次, 忽略任何为8的结果",
+      "category": "spell",
+      "rangeMeters": 18,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 7,
+        "amount": 1,
+        "label": "7 环法术位"
+      },
+      "targeting": {
+        "mode": "cone",
+        "sizeMeters": 18,
+        "widthMeters": 0,
+        "angleDeg": 90,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-blinded",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "always",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Prismatic Spray",
+      "spellLevel": 7,
+      "school": "塑能系",
+      "classLevels": "术士/法师 7",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "60 尺",
+      "areaText": "锥形爆发区域",
+      "duration": "立即",
+      "saveText": "见后文",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "chm-spell-阳炎爆",
+      "name": "阳炎爆",
+      "description": "太阳领域 8, 季节子域 8 阳炎爆可产生灼热的光球，在你所指定的位置无声地爆发。球内的所有生物陷入目盲状态，并且受到6d6点伤害。会被因为阳光而受到伤害或者不适 (unnatural) 的生物会受到双倍伤害。成功通过反射豁免则不会目盲并且伤害减半。 光球内的不死生物受到的伤害为每CL1d6点伤害 (最高25d6)，成功通过豁免则伤害减半。此外，特别畏惧阳光的不死生物若豁免失败就会被强光摧毁。 法术产生的紫外线会对覃 (fungi)，霉菌 (mold)，泥形怪物 (oozes) 以及黏怪 (slimes) 造成伤害，效果如同对不死生物。 阳炎爆可以驱散区域内所有低于9环的黑暗法术 (darkness spells)。",
+      "category": "spell",
+      "rangeMeters": 120,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 8,
+        "amount": 1,
+        "label": "8 环法术位"
+      },
+      "targeting": {
+        "mode": "circle",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "save",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": "ref",
+        "dc": "10+8+@spellcasting.abilityMod",
+        "saveOutcome": "partial",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "6d6",
+            "damageType": "魔法",
+            "woundType": "L",
+            "label": "阳炎爆",
+            "multiplyOnCrit": false
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-blinded",
+            "stacks": 1,
+            "duration": null,
+            "trigger": "onSaveFail",
+            "note": ""
+          }
+        ],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Sunburst",
+      "spellLevel": 8,
+      "school": "塑能系 [光亮]",
+      "classLevels": "德鲁伊 8, 术士/法师 8",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势, 材料/法器 (日长石与火源)",
+      "rangeText": "远距",
+      "areaText": "80 半径爆发区域",
+      "duration": "立即",
+      "saveText": "反射, 通过则部分生效; 见后文",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "chm-spell-心灵屏障",
+      "name": "心灵屏障",
+      "description": "思想子域 8, 解放领域 8, 保护领域 8 此法术能使受术者抵御所有通过预言系法术获取目标信息的法术或装置，比如‘侦测邪恶 (detect evil)’、‘生物定位术 (locate creature)’、探知 (scry) 以及‘识破隐形 (see invisibility)’。该法术还会使目标在对抗所有影响心灵法术与效果时，豁免获得+8抗力加值。心灵屏障甚至还能挫败用于获取目标相关信息时的‘有限祈愿术 (limited wish)’、‘神迹术 (miracle)’和‘祈愿术 (wish)’。在生物处于探知类法术扫瞄区域范围之内的情况时，比如‘秘法眼 (arcane eye)’法术，虽然法术起作用，但是该生物不会被侦测到。对受术者进行探知特定目标的尝试则完全不会产生效果。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 8,
+        "amount": 1,
+        "label": "8 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": true,
+        "includeSelf": true,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Mind Blank",
+      "spellLevel": 8,
+      "school": "防护系",
+      "classLevels": "术士/法师 8, 女巫 8",
+      "castingTime": "标准动作",
+      "components": "语言, 姿势",
+      "rangeText": "近距",
+      "areaText": "一个生物",
+      "duration": "24 小时",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "chm-spell-真言术-死",
+      "name": "真言术：死",
+      "description": "战争领域 9 你仅说出一个威力无比的词就能立即杀死你选定的一个生物，不管它是否能听见那个词。任何当前具有101或者更多HP的生物都不受真言术：死影响。",
+      "category": "spell",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 9,
+        "amount": 1,
+        "label": "9 环法术位"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "none",
+        "attackType": null,
+        "bonusFormula": "",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "englishName": "Power Word Kill",
+      "spellLevel": 9,
+      "school": "惑控系 (胁迫) [死亡，影响心灵]",
+      "classLevels": "术士/法师 9, 女巫 9",
+      "castingTime": "标准动作",
+      "components": "语言",
+      "rangeText": "近距",
+      "areaText": "一个HP为100或更低的活物",
+      "duration": "立即",
+      "saveText": "无",
+      "spellResistance": "可",
+      "source": "CRB-核心规则书",
+      "sourceFile": "Spell CRB.html",
+      "icon": "sem:spell.arcane.*"
     }
   ]
 }

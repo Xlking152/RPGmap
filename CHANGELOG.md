@@ -1,5 +1,28 @@
 # Changelog
 
+## v3.6.0
+
+### Phase 0 — 语义图标引擎、三层技能槽与外置资产包底座
+- 新增 `deployment/local-server/asset-pack-store.mjs` 通用外置资产包安全底座（`isValidPackId`、路径穿越与符号链接越界拦截、ETag / `304`、HTTP `Range` 分片支持），`dice-pack-store.mjs` 完全复用并保持 100% 向下兼容。
+- 新增 `deployment/local-server/icon-pack-store.mjs` 并挂载 `/api/icon-packs`（`<= 512 KB`、SVG 安全正则校验与官方默认画册挂载位）。
+- 完成语义图标引擎、三层技能槽（`icon-badge.js` / `icon-badge.css`）与全量规则无关 `sem:*` 图标打标（`artifact/pf1e-chm-packs/` 3,279/3,279、`packs/pf1e/` 96/96、`packs/infinite-horror/` 11/11）。
+
+### Phase A — XP 成长轨、职业/变体合集与升级兼职向导
+- 向后兼容扩展 `COMPENDIUM_PACK_CATEGORIES`（新增 `classes` / `archetypes`），补齐 `packs/pf1e/classes.json`（11 个核心职业）与 `archetypes.json`（8 个变体），全部使用 `sem:class.*` 图标。
+- 在 `src/ruleset/contract.js` 新增可选 `progression` 契约，落地纯核心规则无关升级引擎 `src/progression/level-up-engine.js` 与懒加载向导 `src/ui/level-up-wizard.js`，支持同职业升级、兼职、变体替换、N 选 K 与无损回退。
+- 新增 3 个 MCP 成长工具：`award_xp`、`preview_level_up`（只读）、`apply_level_up`。
+
+### Phase B — 魔兽 III 风底部战斗 HUD、自定义动态资源条与高辨识度瞄准确认栏
+- 在 `src/ruleset/contract.js` 新增 `ruleset.ui.hud` 声明式配置契约，补齐 `pf1e`（AC / 先攻 / 速度）与 `infinite-horror`（防御 / 先攻 / 移速）配置。
+- 扩展 `customResources`（`color`、`effect: liquid | energy | flame | calm`、`showInHud`）与 `hudPins`（最多 10 项），并在角色卡资源区新增「＋ 添加自定义资源 / 计数器」编辑器。
+- 新增 `src/ui/keyboard-guard.js` 与懒加载 `src/ui/combat-hud.js` / `combat-hud.css`（纯 CSS GPU 合成动画，遵守减动效降级），实现左头像 + 3 核心徽章、中流动性资源条 + Buff 条、右 4×3 双模式动作栏（首页 8 钉选 + 4 菜单 `9/0/-/=`，子菜单 11 项分页 + 槽 12 固定 `↩ 返回`）及顶部战斗先攻条。
+- 升级 `src/actions/ui/aiming-controller.js` 并抽离纯函数 `src/actions/ui/aim-confirm-state.js`，提供高对比度四角准星锁定环与悬浮确认条（`Enter`/`Space` 确认、`Esc` 取消）。
+
+### Phase C — L1/L2 光环引擎、双轨音频与 SMTC、Ping 与讲义弹窗
+- 新增 `deployment/local-server/aura-pack-store.mjs`、`exchange-format.js` 的 `aura-preset` 交换格式，以及规则无关纯核心 `src/aura/engine.js`（进出圈自动挂/卸 `aura:<sourceTokenId>:<auraId>` Buff，不覆盖手动状态）。
+- 新增 `deployment/local-server/audio-pack-store.mjs`（支持 HTTP `Range` 流式分发）、零字节 WebAudio 程序化底噪引擎 `src/ui/audio-engine.js`（`rain`/`wind`/`fireplace`/`tavern`）、双标签音频控制台 `src/ui/audio-panel.js`，以及可选 Windows SMTC 桥接 `deployment/local-server/smtc-bridge.mjs`（仅本机控制，不抓取第三方音频流）。
+- 新增 `src/ui/handouts-panel.js` 讲义弹窗（`all` / `selected` / `gm` 三级权限隔离），并在 `mcp/src/runtime.mjs` 新增 4 个 MCP 工具：`list_audio_playlists`（只读）、`play_audio`、`push_handout`、`ping_map`（工具总数增至 **36**，只读 **9**）。
+
 ## v3.5.2
 
 ### 跨世界外置技能 / 法术合集库持久化

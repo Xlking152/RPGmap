@@ -5,6 +5,7 @@ import {
   normalizeBonusType,
 } from '../../status/bonus-stacking.js';
 import { PF1E_HEALTH } from './health.js';
+import { PF1E_XP_TRACKS, applyPf1eLevelUp, resolvePf1eXpStatus, revertPf1eLastLevelUp } from './progression.js';
 
 export const PF1E_ACTOR_SYSTEM_VERSION = 1;
 
@@ -141,16 +142,41 @@ function normalizeSpellSlots(raw) {
   return slots;
 }
 
+const VALID_RESOURCE_EFFECTS = new Set(['liquid', 'energy', 'flame', 'calm']);
+
+function normalizeHudPins(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const id = String(item || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
 function normalizeResources(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.filter(item => item && typeof item === 'object').map((item, index) => {
     const id = cleanText(item.id, `res-${index + 1}`);
     const max = nonNegInt(item.max, 0);
+    const color = typeof item.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(item.color.trim())
+      ? item.color.trim()
+      : undefined;
+    const effect = VALID_RESOURCE_EFFECTS.has(String(item.effect || ''))
+      ? String(item.effect)
+      : undefined;
     return {
       id,
       name: cleanText(item.name || item.label, id),
       max,
       current: Math.min(max, nonNegInt(item.current, max)),
+      ...(color ? { color } : {}),
+      ...(effect ? { effect } : {}),
+      ...(item.showInHud !== undefined ? { showInHud: item.showInHud !== false } : {}),
     };
   });
 }
@@ -389,6 +415,10 @@ function normalizePf1eClasses(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.filter(item => item && typeof item === 'object').map((item, index) => {
     const id = cleanText(item.id, `class-${index + 1}`);
+    const classPackId = cleanText(item.classPackId, '');
+    const archetypeId = cleanText(item.archetypeId, '');
+    const archetypeName = cleanText(item.archetypeName, '');
+    const icon = cleanText(item.icon, '');
     return {
       id,
       name: cleanText(item.name, id),
@@ -399,6 +429,11 @@ function normalizePf1eClasses(raw) {
       refBonus: intOr(item.refBonus, 0),
       willBonus: intOr(item.willBonus, 0),
       notes: typeof item.notes === 'string' ? item.notes : '',
+      ...(classPackId ? { classPackId } : {}),
+      ...(archetypeId ? { archetypeId } : {}),
+      ...(archetypeName ? { archetypeName } : {}),
+      ...(icon ? { icon } : {}),
+      ...(item.favoredClass === true ? { favoredClass: true } : {}),
       modifiers: normalizePf1eModifiers(item.modifiers),
     };
   });
@@ -582,7 +617,24 @@ export function normalizePf1eSystem(rawSystem = {}) {
     currency: normalizePf1eCurrency(source.currency),
     senses: normalizeSenses(source.senses),
     actions: Array.isArray(source.actions) ? clone(source.actions) : [],
+    ...(source.progression && typeof source.progression === 'object' && !Array.isArray(source.progression)
+      ? {
+        progression: {
+          xp: nonNegInt(source.progression.xp, 0),
+          track: Object.prototype.hasOwnProperty.call(PF1E_XP_TRACKS, String(source.progression.track))
+            ? String(source.progression.track)
+            : 'medium',
+          ...(nonNegInt(source.progression.milestoneLevels, 0) > 0
+            ? { milestoneLevels: nonNegInt(source.progression.milestoneLevels, 0) }
+            : {}),
+          levelHistory: Array.isArray(source.progression.levelHistory)
+            ? clone(source.progression.levelHistory.slice(-40))
+            : [],
+        },
+      }
+      : {}),
     tokenAppearance,
+    ...(Array.isArray(source.hudPins) ? { hudPins: normalizeHudPins(source.hudPins) } : {}),
     notes: typeof source.notes === 'string' ? source.notes : '',
     runtime: {
       ...rawRuntime,
@@ -1533,22 +1585,52 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     else rt.maxOverride = operation.value === '' || operation.value == null ? null : nonNegInt(operation.value, builtIn.max);
     return { changed: true, value: type === 'resource.set-max' ? (rt.maxOverride ?? builtIn.max) : rt.current };
   }
-  if (type === 'resource.add-custom') {
-    const resourceId = cleanText(operation.resourceId, (context.idFactory || defaultIdFactory)('res'));
-    const max = nonNegInt(operation.max, 1);
+  if (type === 'resource.add-custom' || type === 'resource.customUpsert') {
+    const raw = operation.resource && typeof operation.resource === 'object' ? operation.resource : operation;
+    const resourceId = cleanText(raw.resourceId ?? raw.id, (context.idFactory || defaultIdFactory)('res'));
+    const existingIndex = actor.system.runtime.customResources.findIndex(item => item.id === resourceId);
+    const existing = existingIndex >= 0 ? actor.system.runtime.customResources[existingIndex] : null;
+    const max = nonNegInt(raw.max, existing?.max ?? 1);
+    const currentRaw = raw.current !== undefined ? nonNegInt(raw.current, existing?.current ?? max) : (existing?.current ?? max);
+    const color = typeof raw.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(raw.color.trim())
+      ? raw.color.trim() : (existing?.color || '#38bdf8');
+    const effect = VALID_RESOURCE_EFFECTS.has(String(raw.effect || ''))
+      ? String(raw.effect) : (existing?.effect || 'liquid');
+    const showInHud = raw.showInHud !== undefined ? raw.showInHud !== false : (existing?.showInHud !== false);
     const resource = {
       id: resourceId,
-      name: cleanText(operation.name, '职业资源'),
+      name: cleanText(raw.name, existing?.name || '职业资源'),
       max,
-      current: Math.min(max, nonNegInt(operation.current, max)),
+      current: Math.max(0, max > 0 ? Math.min(max, currentRaw) : currentRaw),
+      color,
+      effect,
+      showInHud,
     };
-    actor.system.runtime.customResources.push(resource);
+    if (existingIndex >= 0 && type === 'resource.customUpsert') {
+      actor.system.runtime.customResources[existingIndex] = resource;
+    } else {
+      actor.system.runtime.customResources.push(resource);
+    }
     return { changed: true, value: clone(resource) };
   }
-  if (type === 'resource.remove-custom') {
+  if (type === 'resource.customDelta') {
+    const resourceId = String(operation.resourceId ?? operation.id ?? '');
+    const custom = actor.system.runtime.customResources.find(item => item.id === resourceId);
+    if (!custom) return { changed: false, blocked: 'resource_not_found' };
+    const delta = intOr(operation.amount ?? operation.delta, 0);
+    const next = custom.current + delta;
+    custom.current = Math.max(0, custom.max > 0 ? Math.min(custom.max, next) : next);
+    return { changed: true, value: custom.current };
+  }
+  if (type === 'resource.remove-custom' || type === 'resource.customRemove') {
+    const resourceId = String(operation.resourceId ?? operation.id ?? '');
     const before = actor.system.runtime.customResources.length;
-    actor.system.runtime.customResources = actor.system.runtime.customResources.filter(item => item.id !== String(operation.resourceId));
+    actor.system.runtime.customResources = actor.system.runtime.customResources.filter(item => item.id !== resourceId);
     return { changed: actor.system.runtime.customResources.length !== before };
+  }
+  if (type === 'hud.setPins') {
+    actor.system.hudPins = normalizeHudPins(operation.pins);
+    return { changed: true, value: [...actor.system.hudPins] };
   }
   if (type === 'spellSlot.set-current' || type === 'spellSlot.step' || type === 'spellSlot.set-max') {
     const level = intOr(operation.level, -1);
@@ -1854,6 +1936,50 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     const patch = plainObject(operation.currency ?? operation.patch ?? operation);
     actor.system.currency = normalizePf1eCurrency({ ...actor.system.currency, ...patch });
     return { changed: true, value: clone(actor.system.currency) };
+  }
+  if (type === 'progression.awardXp') {
+    const prev = plainObject(actor.system.progression);
+    const track = cleanText(operation.track, Object.prototype.hasOwnProperty.call(PF1E_XP_TRACKS, String(prev.track)) ? String(prev.track) : 'medium');
+    if (!Object.prototype.hasOwnProperty.call(PF1E_XP_TRACKS, track)) {
+      return { changed: false, blocked: 'invalid_track' };
+    }
+    const mode = cleanText(operation.mode, operation.milestoneLevels !== undefined ? 'milestone' : 'xp');
+    const amount = intOr(operation.amount, 0);
+    const nextProg = {
+      xp: nonNegInt(prev.xp, 0),
+      track,
+      ...(nonNegInt(prev.milestoneLevels, 0) > 0 ? { milestoneLevels: nonNegInt(prev.milestoneLevels, 0) } : {}),
+      levelHistory: Array.isArray(prev.levelHistory) ? clone(prev.levelHistory.slice(-40)) : [],
+    };
+    let changed = track !== (prev.track || 'medium');
+    if (mode === 'milestone' || track === 'milestone') {
+      const addLevels = nonNegInt(operation.milestoneLevels, amount > 0 ? amount : 1);
+      if (addLevels > 0) {
+        nextProg.milestoneLevels = nonNegInt(nextProg.milestoneLevels, 0) + addLevels;
+        changed = true;
+      }
+    } else if (amount !== 0) {
+      nextProg.xp = Math.max(0, nextProg.xp + amount);
+      changed = true;
+    }
+    actor.system.progression = nextProg;
+    return { changed, value: resolvePf1eXpStatus(actor) };
+  }
+  if (type === 'progression.applyLevelUp') {
+    const result = applyPf1eLevelUp(actor, plainObject(operation.plan ?? operation), plainObject(operation.context ?? context));
+    if (!result.ok) {
+      return { changed: false, blocked: result.blocked || 'level_up_invalid', errors: result.errors };
+    }
+    actor.system = clone(result.actor.system);
+    return { changed: true, value: { audit: result.audit, preview: result.preview, status: resolvePf1eXpStatus(actor) } };
+  }
+  if (type === 'progression.revertLastLevelUp') {
+    const result = revertPf1eLastLevelUp(actor);
+    if (!result.ok) {
+      return { changed: false, blocked: result.blocked || 'revert_failed', errors: result.errors };
+    }
+    actor.system = clone(result.actor.system);
+    return { changed: true, value: { reverted: result.reverted, status: resolvePf1eXpStatus(actor) } };
   }
   return { changed: false, blocked: 'unknown_actor_operation' };
 }

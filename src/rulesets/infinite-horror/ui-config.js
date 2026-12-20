@@ -164,6 +164,38 @@ export const INFINITE_HORROR_UI_CONFIG = {
       bashing: { bodyColor: '#334155', edgeColor: '#94a3b8', labelColor: '#f1f5f9' },
     },
   },
+  hud: {
+    leftBadges: [
+      { id: 'defense', label: '防御', path: 'combat.defenses.0.value', icon: 'sem:status.shield', tone: 'defense' },
+      { id: 'init', label: '先攻', path: 'combat.initiative', icon: 'sem:status.speed', tone: 'initiative' },
+      { id: 'speed', label: '移速', path: 'combat.speed', icon: 'sem:status.boot', tone: 'mobility' },
+    ],
+    primaryResources: [
+      {
+        id: 'hp',
+        label: '生命',
+        path: 'health.current',
+        maxPath: 'health.max',
+        color: '#b91c1c',
+        effect: 'liquid',
+        icon: 'sem:status.hp',
+      },
+      {
+        id: 'willpower',
+        label: '意志力',
+        path: 'resources.willpower.current',
+        maxPath: 'resources.willpower.max',
+        color: '#6366f1',
+        effect: 'energy',
+        icon: 'sem:spell.mind',
+      },
+    ],
+    commandMenus: [
+      { id: 'moves', label: '招式与武器', icon: 'sem:weapon.blade', tone: 'combat', source: 'actions' },
+      { id: 'bloodline', label: '血统与强化', icon: 'sem:class.blood', tone: 'arcane', source: 'features' },
+      { id: 'items', label: '道具与消耗品', icon: 'sem:item.potion', tone: 'utility', source: 'items' },
+    ],
+  },
   modifierTargetOptions: INFINITE_HORROR_MODIFIER_TARGET_OPTIONS,
   bonusTypeOptions: INFINITE_HORROR_BONUS_TYPE_OPTIONS,
   resistanceOptions: [],

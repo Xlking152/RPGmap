@@ -1,5 +1,6 @@
 import { escapeHtml } from './html.js';
 import { renderUiIcon } from './icons.js';
+import { renderIconBadge } from './icon-badge.js';
 import { exportCompendiumPackJson, parseCompendiumPackJson } from '../content/exchange-format.js';
 import { openCastDialog } from '../actions/ui/cast-dialog.js';
 import { resolveActiveDistanceUnit, formatDistance } from '../measurement/units.js';
@@ -15,6 +16,7 @@ const CATEGORY_TABS = Object.freeze([
   { id: 'actions', label: '动作' },
   { id: 'items', label: '物品' },
   { id: 'features', label: '专长' },
+  { id: 'classes_archetypes', label: '职业与变体' },
   { id: 'actors_monsters', label: '角色与怪物' },
 ]);
 
@@ -24,6 +26,8 @@ const CATEGORY_LABELS = Object.freeze({
   items: '物品',
   features: '专长',
   statuses: '状态',
+  classes: '职业',
+  archetypes: '变体',
   actors: '角色',
   monsters: '怪物',
 });
@@ -685,15 +689,24 @@ function renderItemDetailsHtml(record, { unit }) {
 
   const desc = item.description || item.summary || item.notes || record.summary || '暂无详细说明。';
 
+  const detailBadge = renderIconBadge({
+    ...item,
+    name: record.name || item.name || record.id,
+    category: record.category || item.category,
+  }, { size: 42 });
+
   return `
-    <div class="rpg-cb-detail-head">
-      <h3 class="rpg-cb-detail-title">${escapeHtml(record.name || item.name || record.id)}</h3>
-      <div class="rpg-cb-detail-meta">
-        <span class="rpg-cb-badge">${escapeHtml(categoryLabel)}</span>
-        ${spellTag}
-        ${sourceTag}
-        <span>所属包：${escapeHtml(record.packName || record.packId)}</span>
-        <span>ID：<code>${escapeHtml(record.id)}</code></span>
+    <div class="rpg-cb-detail-head" style="flex-direction:row;align-items:center;gap:12px;">
+      ${detailBadge}
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
+        <h3 class="rpg-cb-detail-title">${escapeHtml(record.name || item.name || record.id)}</h3>
+        <div class="rpg-cb-detail-meta">
+          <span class="rpg-cb-badge">${escapeHtml(categoryLabel)}</span>
+          ${spellTag}
+          ${sourceTag}
+          <span>所属包：${escapeHtml(record.packName || record.packId)}</span>
+          <span>ID：<code>${escapeHtml(record.id)}</code></span>
+        </div>
       </div>
     </div>
     ${stats.length ? `
@@ -953,16 +966,28 @@ export function createCompendiumBrowser(api) {
       const spellBadge = entry.spellLevel !== null && entry.spellLevel !== undefined
         ? `<span class="rpg-cb-badge spell">${entry.spellLevel}环</span>`
         : '';
+      const badge = renderIconBadge({
+        icon: entry.icon || '',
+        iconTone: entry.iconTone || '',
+        name: entry.name,
+        category: entry.category,
+        spellLevel: entry.spellLevel,
+      }, { size: 30 });
       return `
         <button type="button" class="rpg-cb-item${activeClass}" data-cb-item-pack="${escapeHtml(entry.packId)}" data-cb-item-id="${escapeHtml(entry.id)}">
-          <div class="rpg-cb-item-top">
-            <span class="rpg-cb-item-name">${escapeHtml(entry.name)}</span>
-            <span class="rpg-cb-badges">
-              ${spellBadge}
-              <span class="rpg-cb-badge">${escapeHtml(catLabel)}</span>
-            </span>
+          <div style="display:flex;align-items:center;gap:8px;width:100%;">
+            ${badge}
+            <div style="display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;">
+              <div class="rpg-cb-item-top">
+                <span class="rpg-cb-item-name">${escapeHtml(entry.name)}</span>
+                <span class="rpg-cb-badges">
+                  ${spellBadge}
+                  <span class="rpg-cb-badge">${escapeHtml(catLabel)}</span>
+                </span>
+              </div>
+              ${entry.summary ? `<div class="rpg-cb-item-summary">${escapeHtml(entry.summary)}</div>` : ''}
+            </div>
           </div>
-          ${entry.summary ? `<div class="rpg-cb-item-summary">${escapeHtml(entry.summary)}</div>` : ''}
         </button>
       `;
     }).join('');

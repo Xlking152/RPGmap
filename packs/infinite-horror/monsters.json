@@ -270,7 +270,8 @@
             "current": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.monster.*"
     }
   ]
 }

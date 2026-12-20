@@ -2,7 +2,9 @@ import { encodeEntityData, escapeEntityHtml, entityAvatarHtml } from '../sheet-r
 import { renderAbilityRadarSvg, buildRadarAxes } from './radar-chart.js';
 import { renderStatusStrip } from '../../status/ui.js';
 import { renderUiIcon } from '../../ui/icons.js';
+import { renderIconBadge } from '../../ui/icon-badge.js';
 import { getActiveRuleset, rulesetRegistry } from '../../ruleset/index.js';
+import { getActorProgressionSummary } from '../../progression/level-up-engine.js';
 
 const DEFAULT_BONUS_TYPE_OPTIONS = [
   ['untyped', '无类型（可叠加）'],
@@ -337,6 +339,25 @@ export function renderModernSheetHero({
     ? `<div class="sheet-hero-variants"><label class="entity-form-selector"><span>形态</span><select data-form-select>${(sheetDescription.variants || []).map(item => `<option value="${escapeEntityHtml(item.id)}" ${String(item.id) === String(sheetDescription.currentVariantId) ? 'selected' : ''}>${escapeEntityHtml(item.label)}</option>`).join('')}</select></label>${sheetCapabilities.canCycleVariants ? '<button type="button" class="small-button" title="切换到下一个形态" data-sheet-action="cycle-form">切换</button>' : ''}${!instanceMode && sheetCapabilities.canImportXlsx && editable ? `<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="add-form">${renderUiIcon('plus')}形态</button>` : ''}</div>`
     : '';
 
+  const prog = getActorProgressionSummary(actor, ui.ruleset);
+  let progressionBarHtml = '';
+  if (prog.supported && actor?.type === 'pc') {
+    const nextXp = prog.nextLevelXp;
+    const prevXp = prog.prevLevelXp || 0;
+    const pct = prog.track === 'milestone'
+      ? (prog.canLevelUp ? 100 : 0)
+      : (nextXp && nextXp > prevXp ? Math.max(0, Math.min(100, Math.round(((prog.xp - prevXp) / (nextXp - prevXp)) * 100))) : 100);
+    const xpText = prog.track === 'milestone'
+      ? `里程碑 · Lv.${prog.currentLevel}${prog.pendingLevels > 0 ? `（待升 ${prog.pendingLevels} 级）` : ''}`
+      : `XP ${prog.xp}${nextXp ? ` / ${nextXp}` : ' (MAX)'}`;
+    progressionBarHtml = `<div class="sheet-hero-xp" data-sheet-progression-bar style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
+      <span style="font-size:11px;color:var(--ui-ink-muted,#64748b);white-space:nowrap">${escapeEntityHtml(xpText)}</span>
+      <span style="flex:1 1 80px;max-width:160px;height:6px;border-radius:999px;background:rgba(148,163,184,0.28);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:${prog.canLevelUp ? '#10b981' : 'var(--ui-accent,#087e85)'}"></span></span>
+      ${editable ? `<button type="button" class="small-button${prog.canLevelUp ? ' primary' : ''}" data-sheet-level-up title="打开升级 / 兼职向导">✨ 升级 / 兼职${prog.pendingLevels > 0 ? ` (+${prog.pendingLevels})` : ''}</button>` : ''}
+      ${editable && prog.canRevert ? `<button type="button" class="small-button danger" data-sheet-level-revert title="撤销最近一次升级">撤销上一级</button>` : ''}
+    </div>`;
+  }
+
   return `<header class="entity-sheet-header sheet-hero-header">
     <div class="sheet-hero-left">
       <div class="sheet-hero-avatar-wrap${!instanceMode && editable ? ' clickable' : ''}" ${!instanceMode && editable ? 'data-sheet-action="avatar" role="button" tabindex="0" title="点击更换角色头像"' : ''}>
@@ -347,6 +368,7 @@ export function renderModernSheetHero({
         <input type="text" class="sheet-hero-name-input" aria-label="角色名称" maxlength="80" title="${escapeEntityHtml(displayName)}" value="${escapeEntityHtml(displayName)}" data-actor-name ${editable ? '' : 'disabled'}>
         <div class="sheet-hero-pills">${pills.map(p => `<span class="sheet-meta-pill">${escapeEntityHtml(p)}</span>`).join('')}</div>
         ${variantsBar}
+        ${progressionBarHtml}
       </div>
     </div>
     <div class="sheet-hero-center">
@@ -542,26 +564,51 @@ export function renderModernOverviewTab({
     <div class="sheet-overview-statuses">${renderStatusStrip(statuses, { limit: 12, emptyText: '当前没有激活中的状态或 Buff' })}</div>
   </section>`;
 
-  // Resources progress bars
+  // Resources progress bars (including custom HUD resources)
   const resources = Array.isArray(derived?.resources) ? derived.resources : [];
-  const resourcesHtml = resources.length ? `<section class="sheet-panel-card">
-    <div class="sheet-card-head"><h3>职业与特殊资源</h3></div>
+  const customList = Array.isArray(actor?.system?.runtime?.customResources)
+    ? actor.system.runtime.customResources
+    : [];
+  const customById = new Map(customList.map(r => [String(r.id), r]));
+  const canEditCustomRes = editable || runtimeInteractive;
+  const resourcesHtml = (resources.length || canEditCustomRes) ? `<section class="sheet-panel-card" data-sheet-resources-panel>
+    <div class="sheet-card-head">
+      <h3>职业与自定义资源</h3>
+      ${canEditCustomRes ? `<button type="button" class="small-button" data-sheet-action="toggle-custom-res-form">＋ 添加自定义资源 / 计数器</button>` : ''}
+    </div>
+    ${canEditCustomRes ? `<div class="sheet-custom-res-form" data-custom-res-form hidden style="display:none;gap:6px;flex-wrap:wrap;padding:8px;margin-bottom:8px;border:1px solid rgba(148,163,184,0.28);border-radius:8px;background:rgba(15,23,42,0.25);">
+      <input type="text" data-custom-res-name placeholder="名称（如：气 / 螺旋力 / SAN）" style="flex:1 1 130px;min-width:110px;">
+      <input type="number" data-custom-res-max min="0" value="10" placeholder="上限" title="上限" style="width:68px;">
+      <input type="color" data-custom-res-color value="#38bdf8" title="资源条颜色" style="width:36px;height:28px;padding:1px;">
+      <select data-custom-res-effect title="动态效果" style="width:88px;">
+        <option value="liquid">流动液面</option>
+        <option value="energy">充能脉动</option>
+        <option value="flame">烈焰燃烧</option>
+        <option value="calm">平静静态</option>
+      </select>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" data-custom-res-hud checked>在 HUD 显示</label>
+      <button type="button" class="small-button primary" data-sheet-action="add-custom-res">保存</button>
+    </div>` : ''}
     <div class="sheet-resource-bars">${resources.map(res => {
       const cur = Number(res.current ?? 0);
       const max = Math.max(1, Number(res.max ?? 1));
       const pct = Math.max(0, Math.min(100, Math.round((cur / max) * 100)));
-      return `<div class="sheet-resource-row">
+      const meta = customById.get(String(res.id));
+      const barColor = meta?.color || '';
+      const isCustom = Boolean(res.custom || meta);
+      return `<div class="sheet-resource-row" data-resource-id="${escapeEntityHtml(res.id)}">
         <div class="sheet-resource-top">
           <strong>${escapeEntityHtml(res.label || res.name || res.id)}</strong>
           <span>${cur} / ${max}</span>
           ${runtimeInteractive ? `<span class="sheet-resource-btns">
-            <button type="button" class="small-button" data-actor-operation="${encodeEntityData({ type: 'resource.adjust', resourceId: res.id, delta: -1 })}">−</button>
-            <button type="button" class="small-button" data-actor-operation="${encodeEntityData({ type: 'resource.adjust', resourceId: res.id, delta: 1 })}">+</button>
+            <button type="button" class="small-button" data-actor-operation="${encodeEntityData({ type: isCustom ? 'resource.customDelta' : 'resource.adjust', resourceId: res.id, delta: -1, amount: -1 })}">−</button>
+            <button type="button" class="small-button" data-actor-operation="${encodeEntityData({ type: isCustom ? 'resource.customDelta' : 'resource.adjust', resourceId: res.id, delta: 1, amount: 1 })}">+</button>
+            ${isCustom ? `<button type="button" class="small-button danger" title="删除自定义资源" data-sheet-action="remove-custom-res" data-resource-id="${escapeEntityHtml(res.id)}">×</button>` : ''}
           </span>` : ''}
         </div>
-        <div class="sheet-progress-track"><span style="width:${pct}%"></span></div>
+        <div class="sheet-progress-track"><span style="width:${pct}%${barColor ? `;background:${escapeEntityHtml(barColor)}` : ''}"></span></div>
       </div>`;
-    }).join('')}</div>
+    }).join('') || '<div class="entity-help">暂无自定义资源，可点击上方按钮添加气、螺旋力、SAN 值、弹药计数或狂暴轮数。</div>'}</div>
   </section>` : '';
 
   // Compact inline Vision & Senses row
@@ -792,6 +839,12 @@ export function renderModernInventoryTab({
       <label data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>当前剩余充能<input type="number" name="chargesCurrent" min="0" max="9999" value="${editingChargesCur}" placeholder="默认等于上限"></label>
       <label class="span-2" data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>使用效果说明<input type="text" name="useEffect" value="${escapeEntityHtml(editingItem.useEffect || '')}" placeholder="如 回复 1d8+1 HP"></label>
       <label class="span-2">描述<textarea name="description" rows="2">${escapeEntityHtml(editingItem.description || '')}</textarea></label>
+      <div class="span-2" style="display:flex;align-items:center;gap:8px;">
+        <input type="hidden" name="icon" value="${escapeEntityHtml(editingItem.icon || '')}" data-sheet-icon-input>
+        <input type="hidden" name="iconTone" value="${escapeEntityHtml(editingItem.iconTone || '')}" data-sheet-icon-tone-input>
+        <span data-sheet-icon-preview>${renderIconBadge({ ...editingItem, category: editingItem.category || 'item' }, { size: 32 })}</span>
+        <button type="button" class="small-button" data-sheet-pick-icon="item">选择图标与色板</button>
+      </div>
     </div>
     ${renderModifierRowsEditor(editingItem.modifiers, ui)}
     <div class="sheet-inline-editor-actions">
@@ -812,6 +865,7 @@ export function renderModernInventoryTab({
     return `<article class="sheet-item-card${item.equipped ? ' equipped' : ''}" data-item-id="${escapeEntityHtml(item.id)}">
       <div class="sheet-item-main">
         <div class="sheet-item-title-row">
+          ${renderIconBadge({ ...item, category: item.category || 'item' }, { size: 28 })}
           <span class="sheet-cat-badge cat-${escapeEntityHtml(item.category || 'gear')}">${escapeEntityHtml(ITEM_CATEGORY_LABEL[item.category] || '普通')}</span>
           <strong>${escapeEntityHtml(item.name || '未命名物品')}</strong>
           ${item.equipped ? '<span class="sheet-equipped-pill">已装备</span>' : ''}
@@ -935,6 +989,12 @@ export function renderModernFeaturesTab({
       <label>分类<select name="category">${FEATURE_CATEGORIES.slice(1).map(([v, l]) => `<option value="${v}" ${(editingFeature.category || 'feat') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="sheet-check-inline"><input type="checkbox" name="enabled" ${editingFeature.enabled !== false ? 'checked' : ''}>启用（使被动加值生效）</label>
       <label class="span-2">描述<textarea name="description" rows="2">${escapeEntityHtml(editingFeature.description || '')}</textarea></label>
+      <div class="span-2" style="display:flex;align-items:center;gap:8px;">
+        <input type="hidden" name="icon" value="${escapeEntityHtml(editingFeature.icon || '')}" data-sheet-icon-input>
+        <input type="hidden" name="iconTone" value="${escapeEntityHtml(editingFeature.iconTone || '')}" data-sheet-icon-tone-input>
+        <span data-sheet-icon-preview>${renderIconBadge({ ...editingFeature, category: editingFeature.category || 'feature' }, { size: 32 })}</span>
+        <button type="button" class="small-button" data-sheet-pick-icon="feature">选择图标与色板</button>
+      </div>
     </div>
     ${renderModifierRowsEditor(editingFeature.modifiers, ui)}
     <div class="sheet-inline-editor-actions">
@@ -946,6 +1006,7 @@ export function renderModernFeaturesTab({
   const featuresListHtml = filteredFeatures.length ? `<div class="sheet-feature-list">${filteredFeatures.map(feat => `<article class="sheet-feature-card${feat.enabled === false ? ' disabled' : ''}" data-feature-id="${escapeEntityHtml(feat.id)}">
     <div class="sheet-feature-main">
       <div class="sheet-item-title-row">
+        ${renderIconBadge({ ...feat, category: feat.category || 'feature' }, { size: 28 })}
         <span class="sheet-cat-badge cat-${escapeEntityHtml(feat.category || 'feat')}">${escapeEntityHtml(FEATURE_CATEGORY_LABEL[feat.category] || '专长')}</span>
         <strong>${escapeEntityHtml(feat.name || '未命名特质')}</strong>
         ${feat.enabled === false ? '<span class="sheet-muted">（已停用）</span>' : ''}

@@ -19,8 +19,22 @@ import {
   formatActionSummaryText,
 } from '../resolution.js';
 import { installActionUiStyles } from './sheet-panel.js';
+import { isKeyboardShortcutBlocked } from '../../ui/keyboard-guard.js';
+import { renderIconBadge } from '../../ui/icon-badge.js';
+import { buildAimConfirmState } from './aim-confirm-state.js';
+
+export { buildAimConfirmState };
 
 const AIM_PANE = 'actionAimPane';
+
+function escapeAimHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
 
 function tokenPoint(token) {
   if (!token || token.placement !== 'map') return null;
@@ -142,9 +156,9 @@ export function createActionAimingSystem() {
         }
         if (!hud) {
           hud = documentNode.createElement('div');
-          hud.className = 'rpg-aim-hud';
+          hud.className = 'rpg-aim-hud rpg-aim-confirm-bar';
           hud.setAttribute('role', 'region');
-          hud.setAttribute('aria-label', '技能施放瞄准栏');
+          hud.setAttribute('aria-label', '技能施放确认栏');
           documentNode.body.append(hud);
           hud.addEventListener('click', event => {
             if (event.target.closest('[data-aim-cancel]')) {
@@ -161,41 +175,42 @@ export function createActionAimingSystem() {
           ? formatDistance(session.action.rangeMeters, unit, { showKm: false })
           : '触及';
 
-        let detail = '';
-        let canConfirm = true;
-        if (mode === 'self') {
-          detail = '目标：施放者自身';
-        } else if (mode === 'single' || mode === 'multi') {
-          const count = session.selectedTargetIds.size;
-          const maxLabel = mode === 'single' ? '/1' : (session.action.targeting.maxTargets ? `/${session.action.targeting.maxTargets}` : '');
-          detail = `射程 ${rangeText} · 点击高亮棋子选择目标（已选 ${count}${maxLabel}）`;
-          canConfirm = count > 0;
-        } else {
-          const { hitTokens, terrainCount } = evaluateAoEPreview();
-          const sizeText = formatDistance(session.action.targeting.sizeMeters || 0, unit, { showKm: false });
-          const lockText = session.locked ? '已定锚（可滚轮旋转或点击重定位）' : '移动鼠标瞄准，点击地图定锚';
-          const terrainText = session.action.terrain?.enabled ? ` · 预计波及 ${terrainCount} 处地物` : '';
-          detail = `${lockText} · 范围 ${sizeText} · 命中 ${hitTokens.length} 个目标${terrainText}`;
-          canConfirm = session.locked || mode === 'circle' || Boolean(session.targetPoint);
-        }
+        const selectedTargets = [...session.selectedTargetIds].map(id => {
+          const token = api.tokens?.get?.(id) || candidateTokens().find(t => String(t.id) === String(id)) || null;
+          const point = tokenPoint(token);
+          const isSelf = session.casterToken && String(id) === String(session.casterToken.id);
+          const check = (!isSelf && point && session.action.rangeMeters > 0)
+            ? isTargetInActionRange({
+              origin: session.origin,
+              targetPoint: point,
+              rangeMeters: session.action.rangeMeters,
+              casterToken: session.casterToken,
+              targetToken: token,
+              mapPackage: api.mapPackage,
+            })
+            : { inRange: true, effectiveDistanceMeters: 0 };
+          return { id, name: token?.name || token?.label || id, inRange: check.inRange };
+        });
+        const aoe = ['circle', 'cone', 'line', 'rect'].includes(mode)
+          ? evaluateAoEPreview()
+          : { hitTokens: [], terrainCount: 0 };
+        const sizeText = formatDistance(session.action.targeting.sizeMeters || 0, unit, { showKm: false });
+        const state = buildAimConfirmState({
+          action: session.action,
+          mode,
+          locked: session.locked,
+          selectedTargets,
+          hitTokens: aoe.hitTokens,
+          terrainCount: aoe.terrainCount,
+          rangeText,
+          sizeText,
+        });
 
-        hud.replaceChildren();
-        const title = documentNode.createElement('strong');
-        title.textContent = `【${name}】`;
-        const textSpan = documentNode.createElement('span');
-        textSpan.textContent = detail;
-        const confirmBtn = documentNode.createElement('button');
-        confirmBtn.type = 'button';
-        confirmBtn.className = 'small-button primary';
-        confirmBtn.dataset.aimConfirm = 'true';
-        confirmBtn.textContent = '确认施放';
-        confirmBtn.disabled = !canConfirm || session.submitting;
-        const cancelBtn = documentNode.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'small-button';
-        cancelBtn.dataset.aimCancel = 'true';
-        cancelBtn.textContent = '取消 (Esc)';
-        hud.append(title, textSpan, confirmBtn, cancelBtn);
+        hud.innerHTML = `${renderIconBadge({ icon: session.action.icon || 'sem:weapon.sword', size: 22 })}
+          <strong>【${escapeAimHtml(name)}】</strong>
+          <span>${escapeAimHtml(state.summary)}</span>
+          <button type="button" class="primary-confirm" data-aim-confirm="true"${!state.canConfirm || session.submitting ? ' disabled' : ''}>${escapeAimHtml(state.confirmLabel)}</button>
+          <button type="button" class="secondary-cancel" data-aim-cancel="true">取消（Esc）</button>`;
       };
 
       const renderOverlays = () => {
@@ -228,6 +243,23 @@ export function createActionAimingSystem() {
           );
         }
 
+        const addReticleMarker = (token, point, inRange, distMeters) => {
+          const label = inRange
+            ? `🎯 已锁定：${escapeAimHtml(token.name || token.id)}${distMeters > 0 ? ` · 距离 ${escapeAimHtml(formatDistance(distMeters, unit, { showKm: false }))}` : ''}`
+            : `✖ 超出射程`;
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="rpg-aim-reticle${inRange ? '' : ' is-invalid'}"><div class="rpg-aim-reticle-ring"></div><span class="rpg-aim-reticle-tick tl"></span><span class="rpg-aim-reticle-tick tr"></span><span class="rpg-aim-reticle-tick bl"></span><span class="rpg-aim-reticle-tick br"></span><div class="rpg-aim-lock-label">${label}</div></div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          });
+          L.marker(worldToLatLng(point, api.mapPackage.height), {
+            pane: AIM_PANE,
+            icon,
+            interactive: false,
+          }).addTo(aimLayer);
+        };
+
         if (mode === 'single' || mode === 'multi') {
           for (const token of candidateTokens()) {
             const point = tokenPoint(token);
@@ -243,15 +275,19 @@ export function createActionAimingSystem() {
             const inRange = rangeCheck.inRange;
             const selected = session.selectedTargetIds.has(String(token.id));
             if (!inRange && !selected) continue;
-            L.circleMarker(worldToLatLng(point, api.mapPackage.height), {
-              pane: AIM_PANE,
-              radius: selected ? 18 : 14,
-              color: selected ? '#d63d32' : '#087e85',
-              weight: selected ? 3 : 2,
-              fillColor: selected ? '#d63d32' : '#087e85',
-              fillOpacity: selected ? 0.25 : 0.08,
-              interactive: false,
-            }).addTo(aimLayer);
+            if (selected) {
+              addReticleMarker(token, point, inRange, rangeCheck.effectiveDistanceMeters || 0);
+            } else {
+              L.circleMarker(worldToLatLng(point, api.mapPackage.height), {
+                pane: AIM_PANE,
+                radius: 14,
+                color: '#087e85',
+                weight: 2,
+                fillColor: '#087e85',
+                fillOpacity: 0.08,
+                interactive: false,
+              }).addTo(aimLayer);
+            }
           }
         } else if (['circle', 'cone', 'line', 'rect'].includes(mode)) {
           const { polygon, hitTokens } = evaluateAoEPreview();
@@ -269,15 +305,8 @@ export function createActionAimingSystem() {
           for (const token of hitTokens) {
             const point = tokenPoint(token);
             if (!point) continue;
-            L.circleMarker(worldToLatLng(point, api.mapPackage.height), {
-              pane: AIM_PANE,
-              radius: 17,
-              color: '#d63d32',
-              weight: 3,
-              fillColor: '#d63d32',
-              fillOpacity: 0.24,
-              interactive: false,
-            }).addTo(aimLayer);
+            const dist = session.origin ? distanceMeters(session.origin, point, api.mapPackage) : 0;
+            addReticleMarker(token, point, true, dist);
           }
         }
         renderHud();
@@ -700,14 +729,22 @@ export function createActionAimingSystem() {
 
       const onKeydown = event => {
         if (!session) return;
-        if (event.target?.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+        if (isKeyboardShortcutBlocked(event, documentNode)) return;
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopImmediatePropagation();
           cancel();
-        } else if (event.key === 'Enter' && session.action.targeting.mode === 'self') {
-          event.preventDefault();
-          void confirmCast();
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          const confirmBtn = hud?.querySelector?.('[data-aim-confirm]');
+          if (confirmBtn && !confirmBtn.disabled) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void confirmCast();
+          } else if (session.action.targeting.mode === 'self') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void confirmCast();
+          }
         }
       };
 

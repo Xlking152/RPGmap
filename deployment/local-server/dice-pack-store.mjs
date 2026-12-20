@@ -1,10 +1,14 @@
-import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import {
+  isValidPackId,
+  readPackAsset,
+  sanitizeRelativeAssetPath as sanitizeSharedAssetPath,
+  sendAssetResponse,
+} from './asset-pack-store.mjs';
 
 export const MAX_GLB_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_TEXTURE_FILE_BYTES = 4 * 1024 * 1024;
-const VALID_PACK_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const VALID_COLLIDERS = new Set(['convex', 'box']);
 const ALLOWED_ASSET_EXTENSIONS = new Map([
   ['.glb', 'model/gltf-binary'],
@@ -27,42 +31,20 @@ function isValidVec3(v) {
   return lenSq > 1e-8;
 }
 
-export function isValidPackId(packId) {
-  return typeof packId === 'string' && VALID_PACK_ID_RE.test(packId);
-}
+export { isValidPackId };
 
 /**
- * 严格校验相对资源路径：禁止绝对路径、空字节、反斜杠、编码穿越（%2e%2e / %2f / %5c）与 .. 段。
+ * 严格校验相对资源路径：复用通用 asset-pack-store 校验，仅放行骰子包扩展名。
  */
 export function sanitizeRelativeAssetPath(rawPath) {
-  if (typeof rawPath !== 'string' || !rawPath.trim()) {
-    return { ok: false, code: 'invalid_asset_path', error: '资源路径不能为空' };
+  const result = sanitizeSharedAssetPath(rawPath, ALLOWED_ASSET_EXTENSIONS);
+  if (!result.ok && result.code === 'unsupported_asset_type') {
+    return {
+      ...result,
+      error: `不支持的骰子包资源类型：${path.extname(String(rawPath || '')).toLowerCase() || '(无扩展名)'}`,
+    };
   }
-  if (rawPath.includes('\0') || /%00/i.test(rawPath)) {
-    return { ok: false, code: 'invalid_asset_path', error: '资源路径包含非法空字节' };
-  }
-  if (/(?:^|[\\/])\.\.(?:$|[\\/])|%2e%2e|%2f|%5c|\\/i.test(rawPath)) {
-    return { ok: false, code: 'path_traversal_blocked', error: '检测到非法路径穿越字符' };
-  }
-  let decoded;
-  try {
-    decoded = decodeURIComponent(rawPath);
-  } catch {
-    return { ok: false, code: 'invalid_asset_path', error: '资源路径 URI 编码无效' };
-  }
-  if (!decoded || decoded.includes('\0') || decoded.includes('\\') || decoded.startsWith('/') || /^[a-zA-Z]:/.test(decoded)) {
-    return { ok: false, code: 'path_traversal_blocked', error: '禁止绝对路径或盘符路径' };
-  }
-  const segments = decoded.split('/').filter(Boolean);
-  if (!segments.length || segments.some(seg => seg === '.' || seg === '..')) {
-    return { ok: false, code: 'path_traversal_blocked', error: '禁止包含 . 或 .. 路径段' };
-  }
-  const normalized = segments.join('/');
-  const ext = path.extname(normalized).toLowerCase();
-  if (!ALLOWED_ASSET_EXTENSIONS.has(ext)) {
-    return { ok: false, code: 'unsupported_asset_type', error: `不支持的骰子包资源类型：${ext || '(无扩展名)'}` };
-  }
-  return { ok: true, normalized, ext, contentType: ALLOWED_ASSET_EXTENSIONS.get(ext) };
+  return result;
 }
 
 function validateModelSpec(model, label) {
@@ -184,61 +166,14 @@ export class DicePackStore {
   }
 
   async readAsset(packId, rawAssetPath) {
-    if (!isValidPackId(packId)) {
-      return { ok: false, status: 400, code: 'invalid_pack_id', error: '无效的骰子包 ID' };
-    }
-    const sanitized = sanitizeRelativeAssetPath(rawAssetPath);
-    if (!sanitized.ok) {
-      return { ok: false, status: 400, code: sanitized.code, error: sanitized.error };
-    }
-
-    const packDir = path.join(this.root, packId);
-    let realPackDir;
-    try {
-      realPackDir = await realpath(packDir);
-    } catch {
-      return { ok: false, status: 404, code: 'pack_not_found', error: '未找到指定骰子包' };
-    }
-
-    const candidate = path.resolve(realPackDir, sanitized.normalized);
-    if (candidate !== realPackDir && !candidate.startsWith(`${realPackDir}${path.sep}`)) {
-      return { ok: false, status: 403, code: 'path_traversal_blocked', error: '禁止越界访问骰子包外文件' };
-    }
-
-    let realAsset;
-    try {
-      realAsset = await realpath(candidate);
-    } catch {
-      return { ok: false, status: 404, code: 'asset_not_found', error: '未找到指定骰子包资源' };
-    }
-    if (!realAsset.startsWith(`${realPackDir}${path.sep}`)) {
-      return { ok: false, status: 403, code: 'symlink_escape_blocked', error: '禁止通过符号链接越界读取文件' };
-    }
-
-    const fileStat = await stat(realAsset);
-    if (!fileStat.isFile()) {
-      return { ok: false, status: 404, code: 'asset_not_found', error: '目标不是有效文件' };
-    }
-    const limit = sanitized.ext === '.glb' ? MAX_GLB_FILE_BYTES : MAX_TEXTURE_FILE_BYTES;
-    if (fileStat.size > limit) {
-      return {
-        ok: false,
-        status: 413,
-        code: 'asset_too_large',
-        error: `资源体积超过上限（${fileStat.size} B > ${limit} B）`,
-      };
-    }
-
-    const body = await readFile(realAsset);
-    const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 24)}"`;
-    return {
-      ok: true,
-      status: 200,
-      contentType: sanitized.contentType,
-      etag,
-      body,
-      size: fileStat.size,
-    };
+    return readPackAsset({
+      root: this.root,
+      packId,
+      rawAssetPath,
+      allowedExtensions: ALLOWED_ASSET_EXTENSIONS,
+      maxBytesForExt: ext => (ext === '.glb' ? MAX_GLB_FILE_BYTES : MAX_TEXTURE_FILE_BYTES),
+      label: '骰子包',
+    });
   }
 
   async installPack({ manifest, files = {} }) {
@@ -374,23 +309,7 @@ export function createDicePackStore({ directory, authenticate, readBody } = {}) 
       return true;
     }
 
-    if (req.headers['if-none-match'] === result.etag) {
-      res.writeHead(304, {
-        ETag: result.etag,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      });
-      res.end();
-      return true;
-    }
-
-    res.writeHead(200, {
-      'Content-Type': result.contentType,
-      'Content-Length': String(result.body.byteLength),
-      ETag: result.etag,
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    res.end(method === 'HEAD' ? undefined : result.body);
+    sendAssetResponse(req, res, result, { method });
     return true;
   }
 

@@ -95,6 +95,10 @@ import { createWorldCheckpoint } from './world-checkpoint.mjs';
 import { mapForScene, setServerMapResolver, validateAuthoritativeTokenMovePath } from './movement-authority.mjs';
 import { createContentStorage, prepareContentUpgrade, publishManagedContentReplacements } from './content-storage.mjs';
 import { createDicePackStore, resolveDefaultDicePacksDir } from './dice-pack-store.mjs';
+import { createIconPackStore, resolveDefaultIconPacksDir } from './icon-pack-store.mjs';
+import { createAuraPackStore, resolveDefaultAuraPacksDir } from './aura-pack-store.mjs';
+import { createAudioPackStore, resolveDefaultAudioPacksDir } from './audio-pack-store.mjs';
+import { createSmtcBridge } from './smtc-bridge.mjs';
 import { createCompendiumStore, resolveDefaultCompendiumsDir } from './compendium-store.mjs';
 import { clearRuntimeEndpoint, writeRuntimeEndpoint } from './runtime-discovery.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
@@ -1715,6 +1719,28 @@ const dicePackStore = createDicePackStore({
   readBody: (req, limit) => requestBody(req, limit),
 });
 
+const iconPackStore = createIconPackStore({
+  directory: resolveDefaultIconPacksDir(process.env),
+  activeConfigFile: path.join(MANAGEMENT_ROOT, 'config', 'icon-packs-active.json'),
+  bundledDir: process.env.RPGMAP_BUNDLED_ICONS_DIR || '',
+  bundledStateFile: path.join(MANAGEMENT_ROOT, 'config', 'bundled-icons.json'),
+  authenticate: localOrGmAuthenticated,
+  readBody: (req, limit) => requestBody(req, limit),
+});
+await iconPackStore.initialize();
+
+const auraPackStore = createAuraPackStore({
+  directory: resolveDefaultAuraPacksDir(process.env),
+});
+await auraPackStore.initialize();
+
+const audioPackStore = createAudioPackStore({
+  directory: resolveDefaultAudioPacksDir(process.env),
+});
+await audioPackStore.initialize();
+
+const smtcBridge = createSmtcBridge();
+
 const compendiumStore = createCompendiumStore({
   userDir: resolveDefaultCompendiumsDir(process.env),
   getActiveRulesetId: () => world?.state?.preferences?.worldV2?.ruleset?.id || serverRuleset?.id || '',
@@ -2056,6 +2082,19 @@ const server = http.createServer(async (req, res) => {
     if (await handleMcpRequest(req, res, url)) return;
     if (await contentStorage.handle(req, res, sendJson)) return;
     if (await dicePackStore.handle(req, res, sendJson)) return;
+    if (await iconPackStore.handle(req, res, sendJson)) return;
+    if (await auraPackStore.handleRequest(req, res, url)) return;
+    if (await audioPackStore.handleRequest(req, res, url)) return;
+    if (url.pathname === '/api/audio/smtc' && req.method === 'GET') {
+      return sendJson(res, 200, await smtcBridge.getStatus());
+    }
+    if (url.pathname === '/api/audio/smtc/control' && req.method === 'POST') {
+      if (!localOrGmAuthenticated(req)) return sendJson(res, 403, { error: 'gm_required' });
+      const raw = await requestBody(req, 16 * 1024);
+      let body = {};
+      try { body = JSON.parse(raw.toString('utf8') || '{}'); } catch { return sendJson(res, 400, { error: 'invalid_json' }); }
+      return sendJson(res, 200, await smtcBridge.control(body.action));
+    }
     if (await compendiumStore.handle(req, res, sendJson)) return;
     if (!['GET', 'HEAD'].includes(req.method || 'GET')) return sendJson(res, 405, { error: 'method_not_allowed' });
     if (req.url === '/api/health') return sendJson(res, 200, {

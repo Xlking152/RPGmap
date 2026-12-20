@@ -6,7 +6,7 @@
   "packId": "pf1e-starter-monsters",
   "name": "PF1e 预设怪物图鉴包",
   "version": "1.0.0",
-  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "exportedAt": "2026-12-20T10:09:48.154Z",
   "items": [
     {
       "id": "pf1e-preset-goblin-warrior",
@@ -354,7 +354,8 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.monster.*"
     },
     {
       "id": "pf1e-preset-skeleton",
@@ -685,7 +686,8 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.monster.undead"
     },
     {
       "id": "pf1e-preset-orc-warrior",
@@ -1016,7 +1018,8 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.monster.beast"
     },
     {
       "id": "pf1e-preset-wolf",
@@ -1364,7 +1367,738 @@
             "nonlethal": 0
           }
         }
-      }
+      },
+      "icon": "sem:class.monster.beast"
+    },
+    {
+      "id": "chm-monster-蝙蝠",
+      "name": "蝙蝠",
+      "englishName": "Bat",
+      "type": "monster",
+      "summary": "CR 1/8 · HP 2 · AC 16 (接触 16 / 措手不及 14)",
+      "tags": [
+        "CHM",
+        "CR 1/8",
+        "diminutive"
+      ],
+      "system": {
+        "identity": {
+          "cr": "1/8",
+          "size": "diminutive",
+          "alignment": "绝对中立",
+          "subtitle": "CR 1/8 怪物"
+        },
+        "attributes": {
+          "str": 1,
+          "dex": 15,
+          "con": 6,
+          "int": 2,
+          "wis": 14,
+          "cha": 5
+        },
+        "health": {
+          "max": 2
+        },
+        "defense": {
+          "armorBonus": 0,
+          "shieldBonus": 0,
+          "naturalArmorBonus": 4,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 0,
+          "speedFeet": 5,
+          "speedMeters": 1.5,
+          "reachFeet": 0,
+          "miscInitiative": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": false,
+            "waterWalk": false,
+            "fly": true,
+            "flySpeedFeet": 40,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 2,
+          "baseRef": 2,
+          "baseWill": 0,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": true,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 20,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "actions": [
+          {
+            "id": "chm-atk-蝙蝠-melee",
+            "name": "蝙蝠 近战攻击",
+            "description": "啮咬 +6 (1d3–5)",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "6",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": null,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d3-5",
+                  "damageType": "物理",
+                  "woundType": "L",
+                  "label": "近战伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "notes": "感官 盲感20尺, 昏暗视觉; 察觉 +6\n近战 啮咬 +6 (1d3–5)"
+      },
+      "sourceFile": "page_301.html",
+      "icon": "sem:class.monster.*"
+    },
+    {
+      "id": "chm-monster-蓝环章鱼",
+      "name": "蓝环章鱼",
+      "englishName": "Blue-ringed octopus",
+      "type": "monster",
+      "summary": "CR 1/2 · HP 4 · AC 17 (接触 17 / 措手不及 12)",
+      "tags": [
+        "CHM",
+        "CR 1/2",
+        "tiny"
+      ],
+      "system": {
+        "identity": {
+          "cr": "1/2",
+          "size": "tiny",
+          "alignment": "绝对中立",
+          "subtitle": "CR 1/2 怪物"
+        },
+        "attributes": {
+          "str": 8,
+          "dex": 21,
+          "con": 10,
+          "int": 2,
+          "wis": 13,
+          "cha": 3
+        },
+        "health": {
+          "max": 4
+        },
+        "defense": {
+          "armorBonus": 0,
+          "shieldBonus": 0,
+          "naturalArmorBonus": 2,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 0,
+          "speedFeet": 20,
+          "speedMeters": 6,
+          "reachFeet": 0,
+          "miscInitiative": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": true,
+            "waterWalk": false,
+            "fly": false,
+            "flySpeedFeet": 0,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 2,
+          "baseRef": 2,
+          "baseWill": 0,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": true,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "actions": [
+          {
+            "id": "chm-atk-蓝环章鱼-melee",
+            "name": "蓝环章鱼 近战攻击",
+            "description": "啮咬 +7 (1d2–1 外加 毒素), 触手 +5 (攫抓)",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "7",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": null,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d2-1",
+                  "damageType": "物理",
+                  "woundType": "L",
+                  "label": "近战伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "notes": "感官 昏暗视觉; 察觉\n近战 啮咬 +7 (1d2–1 外加 毒素), 触手 +5 (攫抓)"
+      },
+      "sourceFile": "page_301.html",
+      "icon": "sem:class.monster.*"
+    },
+    {
+      "id": "chm-monster-猫头鹰",
+      "name": "猫头鹰",
+      "englishName": "Owl",
+      "type": "monster",
+      "summary": "CR 1/3 · HP 4 · AC 15 (接触 15 / 措手不及 12)",
+      "tags": [
+        "CHM",
+        "CR 1/3",
+        "tiny"
+      ],
+      "system": {
+        "identity": {
+          "cr": "1/3",
+          "size": "tiny",
+          "alignment": "绝对中立",
+          "subtitle": "CR 1/3 怪物"
+        },
+        "attributes": {
+          "str": 6,
+          "dex": 17,
+          "con": 11,
+          "int": 2,
+          "wis": 15,
+          "cha": 6
+        },
+        "health": {
+          "max": 4
+        },
+        "defense": {
+          "armorBonus": 0,
+          "shieldBonus": 0,
+          "naturalArmorBonus": 2,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 0,
+          "speedFeet": 10,
+          "speedMeters": 3,
+          "reachFeet": 0,
+          "miscInitiative": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": false,
+            "waterWalk": false,
+            "fly": true,
+            "flySpeedFeet": 60,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 2,
+          "baseRef": 2,
+          "baseWill": 0,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": true,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "actions": [
+          {
+            "id": "chm-atk-猫头鹰-melee",
+            "name": "猫头鹰 近战攻击",
+            "description": "2 爪抓 +5 (1d4–2)",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "5",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": null,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d4-2",
+                  "damageType": "物理",
+                  "woundType": "L",
+                  "label": "近战伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "notes": "感官 昏暗视觉; 察觉\n近战 2 爪抓 +5 (1d4–2)"
+      },
+      "sourceFile": "page_301.html",
+      "icon": "sem:class.monster.*"
+    },
+    {
+      "id": "chm-monster-渡鸦",
+      "name": "渡鸦",
+      "englishName": "Raven",
+      "type": "monster",
+      "summary": "CR 1/6 · HP 3 · AC 14 (接触 14 / 措手不及 12)",
+      "tags": [
+        "CHM",
+        "CR 1/6",
+        "tiny"
+      ],
+      "system": {
+        "identity": {
+          "cr": "1/6",
+          "size": "tiny",
+          "alignment": "绝对中立",
+          "subtitle": "CR 1/6 怪物"
+        },
+        "attributes": {
+          "str": 2,
+          "dex": 15,
+          "con": 8,
+          "int": 2,
+          "wis": 15,
+          "cha": 7
+        },
+        "health": {
+          "max": 3
+        },
+        "defense": {
+          "armorBonus": 0,
+          "shieldBonus": 0,
+          "naturalArmorBonus": 2,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 0,
+          "speedFeet": 10,
+          "speedMeters": 3,
+          "reachFeet": 0,
+          "miscInitiative": 0,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": false,
+            "waterWalk": false,
+            "fly": true,
+            "flySpeedFeet": 40,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 2,
+          "baseRef": 2,
+          "baseWill": 0,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": true,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "actions": [
+          {
+            "id": "chm-atk-渡鸦-melee",
+            "name": "渡鸦 近战攻击",
+            "description": "啮咬 +4 (1d3–4)",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "4",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": null,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d3-4",
+                  "damageType": "物理",
+                  "woundType": "L",
+                  "label": "近战伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "notes": "感官 昏暗视觉; 察觉\n近战 啮咬 +4 (1d3–4)"
+      },
+      "sourceFile": "page_301.html",
+      "icon": "sem:class.monster.*"
+    },
+    {
+      "id": "chm-monster-蝮蛇",
+      "name": "蝮蛇",
+      "englishName": "Snake, Viper",
+      "type": "monster",
+      "summary": "CR 1/2 · HP 3 · AC 16 (接触 15 / 措手不及 13)",
+      "tags": [
+        "CHM",
+        "CR 1/2",
+        "tiny"
+      ],
+      "system": {
+        "identity": {
+          "cr": "1/2",
+          "size": "tiny",
+          "alignment": "绝对中立",
+          "subtitle": "CR 1/2 怪物"
+        },
+        "attributes": {
+          "str": 4,
+          "dex": 17,
+          "con": 8,
+          "int": 1,
+          "wis": 13,
+          "cha": 2
+        },
+        "health": {
+          "max": 3
+        },
+        "defense": {
+          "armorBonus": 0,
+          "shieldBonus": 0,
+          "naturalArmorBonus": 3,
+          "deflectionBonus": 0,
+          "dodgeBonus": 0,
+          "miscAcBonus": 0,
+          "dr": "",
+          "sr": 0,
+          "resistances": {
+            "fire": 0,
+            "cold": 0,
+            "electricity": 0,
+            "acid": 0,
+            "sonic": 0
+          }
+        },
+        "combat": {
+          "bab": 0,
+          "speedFeet": 20,
+          "speedMeters": 6,
+          "reachFeet": 0,
+          "miscInitiative": -2,
+          "movementCapabilities": {
+            "walk": true,
+            "swim": true,
+            "waterWalk": false,
+            "fly": false,
+            "flySpeedFeet": 0,
+            "swimCostMultiplier": 2
+          }
+        },
+        "saves": {
+          "baseFort": 2,
+          "baseRef": 2,
+          "baseWill": 0,
+          "miscFort": 0,
+          "miscRef": 0,
+          "miscWill": 0
+        },
+        "senses": {
+          "normalVisionFeet": 120,
+          "lowLightVision": true,
+          "darkvisionFeet": 0,
+          "blindsenseFeet": 0,
+          "blindsightFeet": 0,
+          "tremorsenseFeet": 0
+        },
+        "actions": [
+          {
+            "id": "chm-atk-蝮蛇-melee",
+            "name": "蝮蛇 近战攻击",
+            "description": "啮咬 +5 (1d2–2 外加 毒素)",
+            "category": "attack",
+            "rangeMeters": 1.5,
+            "cost": {
+              "type": "action",
+              "label": "标准动作"
+            },
+            "targeting": {
+              "mode": "single",
+              "sizeMeters": 1.5,
+              "widthMeters": 0,
+              "angleDeg": 60,
+              "includeAllies": false,
+              "includeSelf": false,
+              "maxTargets": null
+            },
+            "check": {
+              "kind": "attack",
+              "attackType": "melee",
+              "bonusFormula": "5",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "confirmCrit": true,
+              "defenseStat": "ac",
+              "saveAbility": null,
+              "dc": null,
+              "saveOutcome": "negates",
+              "partialMultiplier": 0.5,
+              "diceMode": null,
+              "target": null,
+              "threshold": null,
+              "expression": ""
+            },
+            "effects": {
+              "damage": [
+                {
+                  "formula": "1d2-2",
+                  "damageType": "物理",
+                  "woundType": "L",
+                  "label": "近战伤害",
+                  "multiplyOnCrit": true
+                }
+              ],
+              "healing": null,
+              "conditionalEffects": [],
+              "applyStatuses": [],
+              "removeStatuses": []
+            },
+            "terrain": {
+              "enabled": false,
+              "damageValue": 0,
+              "affectsDoors": false,
+              "affectsWalls": false,
+              "affectsDestructible": false,
+              "severeDamage": false,
+              "craterEnabled": false,
+              "categories": []
+            }
+          }
+        ],
+        "notes": "感官 昏暗视觉, 灵敏嗅觉; 察觉\n近战 啮咬 +5 (1d2–2 外加 毒素)"
+      },
+      "sourceFile": "page_301.html",
+      "icon": "sem:class.monster.beast"
     }
   ]
 }

@@ -303,6 +303,32 @@ export const PF1E_UI_CONFIG = {
       sonic: { bodyColor: '#581c87', edgeColor: '#e879f9', labelColor: '#fdf4ff' },
     },
   },
+  hud: {
+    leftBadges: [
+      { id: 'ac', label: 'AC', path: 'combat.ac', icon: 'sem:status.shield', tone: 'defense' },
+      { id: 'init', label: '先攻', path: 'combat.initiative', icon: 'sem:status.speed', tone: 'initiative' },
+      { id: 'speed', label: '速度', path: 'combat.speedFeet', icon: 'sem:status.boot', tone: 'mobility' },
+    ],
+    primaryResources: [
+      {
+        id: 'hp',
+        label: '生命',
+        path: 'health.current',
+        maxPath: 'health.max',
+        tempPath: 'health.temp',
+        nonlethalPath: 'health.nonlethal',
+        color: '#dc2626',
+        effect: 'liquid',
+        icon: 'sem:status.hp',
+      },
+    ],
+    commandMenus: [
+      { id: 'weapons', label: '近战与武器', icon: 'sem:weapon.sword', tone: 'combat', source: 'actions' },
+      { id: 'spells', label: '法术书', icon: 'sem:spell.arcane', tone: 'arcane', source: 'spells' },
+      { id: 'features', label: '战技与专长', icon: 'sem:class.fighter', tone: 'feat', source: 'features' },
+      { id: 'items', label: '背包消耗品', icon: 'sem:item.potion', tone: 'utility', source: 'items' },
+    ],
+  },
   modifierTargetOptions: PF1E_MODIFIER_TARGET_OPTIONS,
   bonusTypeOptions: PF1E_BONUS_TYPE_OPTIONS,
   resistanceOptions: PF1E_RESISTANCE_OPTIONS,
