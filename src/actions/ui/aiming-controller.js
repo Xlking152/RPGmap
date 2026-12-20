@@ -148,6 +148,27 @@ export function createActionAimingSystem() {
         return { areaSnapshot, polygon, hitTokens, terrainCount, scale };
       };
 
+      const positionConfirmBar = () => {
+        if (!hud) return;
+        const mapRect = mapElement?.getBoundingClientRect?.();
+        const centerX = mapRect && mapRect.width > 0
+          ? Math.round(mapRect.left + mapRect.width / 2)
+          : Math.round((windowNode?.innerWidth || 1280) / 2);
+        const vh = windowNode?.innerHeight || 720;
+        const combatHudEl = documentNode.querySelector?.('[data-combat-hud]');
+        const combatHudVisible = combatHudEl && !combatHudEl.hidden && documentNode.body?.dataset?.combatHudCollapsed !== 'true';
+        let bottomPx = 24;
+        if (combatHudVisible) {
+          const hudRect = combatHudEl.getBoundingClientRect?.();
+          if (hudRect && hudRect.height > 0 && hudRect.top > vh * 0.35) {
+            bottomPx = Math.max(24, Math.min(vh - 72, Math.round(vh - hudRect.top + 14)));
+          }
+        }
+        hud.style.left = `${centerX}px`;
+        hud.style.bottom = `${bottomPx}px`;
+        hud.style.transform = 'translateX(-50%)';
+      };
+
       const renderHud = () => {
         if (!session) {
           hud?.remove();
@@ -168,6 +189,7 @@ export function createActionAimingSystem() {
             }
           });
         }
+        positionConfirmBar();
         const unit = resolveActiveDistanceUnit(api);
         const mode = session.action.targeting.mode;
         const name = session.action.name;
@@ -755,6 +777,10 @@ export function createActionAimingSystem() {
       mapElement.addEventListener('contextmenu', onContextMenu, true);
       windowNode.addEventListener('keydown', onKeydown, true);
 
+      const onHudLayout = () => { if (session && hud) positionConfirmBar(); };
+      windowNode.addEventListener('resize', onHudLayout);
+      windowNode.addEventListener('rpg:combat-hud-layout', onHudLayout);
+
       const off = [
         api.on?.('tool:change', event => {
           if (session && event.detail?.tool !== 'action-aim') cancel('');
@@ -769,6 +795,8 @@ export function createActionAimingSystem() {
           mapElement.removeEventListener('wheel', onWheel, { capture: true });
           mapElement.removeEventListener('contextmenu', onContextMenu, true);
           windowNode.removeEventListener('keydown', onKeydown, true);
+          windowNode.removeEventListener('resize', onHudLayout);
+          windowNode.removeEventListener('rpg:combat-hud-layout', onHudLayout);
           aimLayer.clearLayers();
           labelLayer.clearLayers();
           api.map.removeLayer?.(aimLayer);

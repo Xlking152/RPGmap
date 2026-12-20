@@ -41,13 +41,13 @@ export function createHandoutsPanel({ documentNode = globalThis.document } = {})
     const img = typeof handout.imageUrl === 'string' && handout.imageUrl.trim()
       ? `<img src="${escapeHtml(handout.imageUrl)}" alt="" style="max-width:100%;max-height:52vh;border-radius:8px;margin-bottom:10px;">`
       : '';
-    root.innerHTML = `<div style="width:min(560px,92vw);max-height:82vh;overflow:auto;padding:18px;border-radius:14px;background:#0f172a;border:1px solid rgba(148,163,184,0.35);color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+    root.innerHTML = `<div style="width:min(560px,92vw);max-height:82vh;overflow:auto;padding:18px;border-radius:14px;background:rgba(15,23,42,0.96);border:1px solid rgba(148,163,184,0.3);backdrop-filter:blur(12px);color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.68);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;font-size:16px;">${escapeHtml(handout.title || '讲义')}</h3>
-        <button type="button" class="small-button" data-handout-close>关闭</button>
+        <h3 style="margin:0;font-size:16px;color:#f8fafc;">${escapeHtml(handout.title || '讲义')}</h3>
+        <button type="button" data-handout-close style="padding:4px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.94);color:#f1f5f9;font-size:12px;cursor:pointer;">关闭</button>
       </div>
       ${img}
-      <div style="white-space:pre-wrap;line-height:1.6;font-size:13px;color:#e2e8f0;">${escapeHtml(handout.content || '')}</div>
+      <div style="white-space:pre-wrap;line-height:1.6;font-size:13px;color:#cbd5e1;">${escapeHtml(handout.content || '')}</div>
     </div>`;
     root.hidden = false;
     root.style.display = 'grid';

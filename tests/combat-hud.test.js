@@ -8,6 +8,7 @@ import { createDefaultInfiniteHorrorActor, applyInfiniteHorrorActorOperation } f
 import { isKeyboardShortcutBlocked } from '../src/ui/keyboard-guard.js';
 import {
   buildCombatHudSlots,
+  computeHudSnapPosition,
   normalizeCustomResource,
   resolveHudBadgeValue,
 } from '../src/ui/combat-hud.js';
@@ -160,4 +161,26 @@ test('targeting confirm state summarizes locked targets and disables invalid out
   assert.equal(invalidSingle.canConfirm, false);
   assert.equal(invalidSingle.invalid, true);
   assert.match(invalidSingle.summary, /超出射程/);
+});
+
+test('computeHudSnapPosition centers on visible map rect, snaps within threshold, and clamps custom drag', () => {
+  const mapRect = { left: 60, top: 0, width: 900, height: 720 };
+  const centered = computeHudSnapPosition({ width: 600, height: 160, mapRect, viewportWidth: 1280, viewportHeight: 720 });
+  assert.equal(centered.snap, 'bottom-center');
+  assert.equal(centered.x, 210);
+  assert.equal(centered.y, 548);
+
+  const snappedRight = computeHudSnapPosition({ x: 342, y: 540, width: 600, height: 160, mapRect, viewportWidth: 1280, viewportHeight: 720, threshold: 24 });
+  assert.equal(snappedRight.snap, 'bottom-right');
+  assert.equal(snappedRight.x, 348);
+  assert.equal(snappedRight.y, 548);
+
+  const snappedTop = computeHudSnapPosition({ x: 205, y: 65, width: 600, height: 160, mapRect, viewportWidth: 1280, viewportHeight: 720, threshold: 24 });
+  assert.equal(snappedTop.snap, 'top-center');
+  assert.equal(snappedTop.y, 58);
+
+  const customClamped = computeHudSnapPosition({ x: -100, y: 260, width: 600, height: 160, mapRect, viewportWidth: 1280, viewportHeight: 720, threshold: 24 });
+  assert.equal(customClamped.snap, null);
+  assert.equal(customClamped.x, 6);
+  assert.equal(customClamped.y, 260);
 });

@@ -130,6 +130,85 @@ function defaultExtractItemsBySource(actor, derived) {
   return { actions, spells, items, features, stances };
 }
 
+const HUD_POS_STORAGE_KEY = 'rpgmap.combatHudPos.v1';
+
+/**
+ * Pure helper computing clamped/snapped coordinates for the Combat HUD relative
+ * to the real visible map canvas rectangle (excluding expanded side panels).
+ */
+export function computeHudSnapPosition({
+  x = null,
+  y = null,
+  width = 640,
+  height = 170,
+  mapRect = null,
+  viewportWidth = 1280,
+  viewportHeight = 720,
+  snap = null,
+  margin = 12,
+  topMargin = 58,
+  threshold = 24,
+} = {}) {
+  const vw = Math.max(1, Number(viewportWidth) || 1280);
+  const vh = Math.max(1, Number(viewportHeight) || 720);
+  const w = Math.max(0, Number(width) || 0);
+  const h = Math.max(0, Number(height) || 0);
+  const rect = mapRect && mapRect.width > 0 && mapRect.height > 0
+    ? {
+        left: Number(mapRect.left) || 0,
+        top: Number(mapRect.top) || 0,
+        width: Number(mapRect.width),
+        height: Number(mapRect.height),
+      }
+    : { left: 0, top: 0, width: vw, height: vh };
+
+  const clampX = rawX => Math.max(6, Math.min(Math.max(6, vw - w - 6), Math.round(rawX)));
+  const clampY = rawY => Math.max(6, Math.min(Math.max(6, vh - h - 6), Math.round(rawY)));
+
+  const anchors = {
+    'bottom-center': {
+      x: clampX(rect.left + (rect.width - w) / 2),
+      y: clampY(rect.top + rect.height - h - margin),
+    },
+    'bottom-left': {
+      x: clampX(rect.left + margin),
+      y: clampY(rect.top + rect.height - h - margin),
+    },
+    'bottom-right': {
+      x: clampX(rect.left + rect.width - w - margin),
+      y: clampY(rect.top + rect.height - h - margin),
+    },
+    'top-center': {
+      x: clampX(rect.left + (rect.width - w) / 2),
+      y: clampY(rect.top + topMargin),
+    },
+  };
+
+  if (snap && anchors[snap]) {
+    return { ...anchors[snap], snap };
+  }
+
+  if (x !== null && y !== null && Number.isFinite(Number(x)) && Number.isFinite(Number(y))) {
+    const cx = clampX(Number(x));
+    const cy = clampY(Number(y));
+    let bestSnap = null;
+    let bestDist = Infinity;
+    for (const [id, pt] of Object.entries(anchors)) {
+      const dist = Math.hypot(cx - pt.x, cy - pt.y);
+      if (dist <= threshold && dist < bestDist) {
+        bestDist = dist;
+        bestSnap = id;
+      }
+    }
+    if (bestSnap) {
+      return { ...anchors[bestSnap], snap: bestSnap };
+    }
+    return { x: cx, y: cy, snap: null };
+  }
+
+  return { ...anchors['bottom-center'], snap: 'bottom-center' };
+}
+
 export function createCombatHud(api, {
   documentNode = globalThis.document,
   windowNode = globalThis.window,
@@ -140,6 +219,51 @@ export function createCombatHud(api, {
   let page = 0;
   let collapsed = false;
   let lastTokenId = null;
+  let dragging = false;
+  let dragStart = null;
+
+  const loadSavedPos = () => {
+    try {
+      const raw = windowNode?.localStorage?.getItem?.(HUD_POS_STORAGE_KEY);
+      if (!raw) return { snap: 'bottom-center' };
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.snap === 'string') return { snap: parsed.snap };
+        if (Number.isFinite(Number(parsed.x)) && Number.isFinite(Number(parsed.y))) {
+          return { x: Number(parsed.x), y: Number(parsed.y), snap: null };
+        }
+      }
+    } catch {}
+    return { snap: 'bottom-center' };
+  };
+
+  let savedPos = loadSavedPos();
+
+  const savePos = pos => {
+    savedPos = pos;
+    try {
+      windowNode?.localStorage?.setItem?.(HUD_POS_STORAGE_KEY, JSON.stringify(pos));
+    } catch {}
+  };
+
+  const getMapRect = () => {
+    const container = api?.map?.getContainer?.();
+    const rect = container?.getBoundingClientRect?.();
+    if (rect && rect.width > 0 && rect.height > 0) return rect;
+    return {
+      left: 0,
+      top: 0,
+      width: windowNode?.innerWidth || 1280,
+      height: windowNode?.innerHeight || 720,
+    };
+  };
+
+  const emitHudLayout = () => {
+    try {
+      const EventCtor = windowNode?.CustomEvent || globalThis.CustomEvent;
+      if (EventCtor) windowNode?.dispatchEvent?.(new EventCtor('rpg:combat-hud-layout'));
+    } catch {}
+  };
 
   const root = documentNode.createElement('div');
   root.className = 'rpg-combat-hud-root';
@@ -150,6 +274,41 @@ export function createCombatHud(api, {
   initStrip.className = 'rpg-hud-init-strip';
   initStrip.hidden = true;
   documentNode.body.appendChild(initStrip);
+
+  const applyPosition = ({ useSnap = true } = {}) => {
+    if (root.hidden) {
+      delete documentNode.body.dataset.combatHudActive;
+      emitHudLayout();
+      return;
+    }
+    const vw = windowNode?.innerWidth || 1280;
+    const vh = windowNode?.innerHeight || 720;
+    const mapRect = getMapRect();
+    const rect = root.getBoundingClientRect?.() || { width: 640, height: 160 };
+    const w = rect.width || 640;
+    const h = rect.height || 160;
+    const next = computeHudSnapPosition({
+      x: savedPos.snap ? null : savedPos.x,
+      y: savedPos.snap ? null : savedPos.y,
+      width: w,
+      height: h,
+      mapRect,
+      viewportWidth: vw,
+      viewportHeight: vh,
+      snap: useSnap ? savedPos.snap : null,
+    });
+    root.style.left = `${next.x}px`;
+    root.style.top = `${next.y}px`;
+    root.style.bottom = 'auto';
+    root.style.transform = 'none';
+    root.dataset.hudSnap = next.snap || 'custom';
+    documentNode.body.dataset.combatHudActive = 'true';
+    documentNode.body.dataset.combatHudCollapsed = collapsed ? 'true' : 'false';
+    if (!initStrip.hidden) {
+      initStrip.style.left = `${Math.round(mapRect.left + mapRect.width / 2)}px`;
+    }
+    emitHudLayout();
+  };
 
   const getActiveContext = () => {
     const tokenId = api?.selection?.getPrimaryTokenId?.() || null;
@@ -202,6 +361,9 @@ export function createCombatHud(api, {
     if (!ctx) {
       root.hidden = true;
       root.innerHTML = '';
+      delete documentNode.body.dataset.combatHudActive;
+      delete documentNode.body.dataset.combatHudCollapsed;
+      emitHudLayout();
       return;
     }
     if (lastTokenId !== ctx.tokenId) {
@@ -210,6 +372,8 @@ export function createCombatHud(api, {
       page = 0;
     }
     root.hidden = false;
+    documentNode.body.dataset.combatHudActive = 'true';
+    documentNode.body.dataset.combatHudCollapsed = collapsed ? 'true' : 'false';
     const hudCfg = api?.ruleset?.ui?.hud || {};
     const leftBadges = Array.isArray(hudCfg.leftBadges) ? hudCfg.leftBadges.slice(0, 3) : [];
     const primaryResources = Array.isArray(hudCfg.primaryResources) && hudCfg.primaryResources.length
@@ -288,7 +452,12 @@ export function createCombatHud(api, {
       return `<button type="button" class="rpg-hud-slot" data-hud-action-id="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge({ icon: slot.icon, size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
     }).join('');
 
-    root.innerHTML = `<button type="button" class="rpg-hud-collapse-btn" data-hud-toggle>${collapsed ? '展开战斗栏' : '收起战斗栏'}</button>
+    const isCustomPos = savedPos.snap !== 'bottom-center';
+    root.innerHTML = `<div class="rpg-hud-toolbar">
+        <button type="button" class="rpg-hud-drag-handle" data-hud-drag title="按住拖动战斗栏（靠近边缘自动吸附）" aria-label="拖动战斗栏">⋮⋮ 拖动</button>
+        <button type="button" class="rpg-hud-collapse-btn" data-hud-toggle>${collapsed ? '展开战斗栏' : '收起战斗栏'}</button>
+        ${isCustomPos ? '<button type="button" class="rpg-hud-collapse-btn rpg-hud-reset-btn" data-hud-reset-pos title="复位到地图底部正中">复位居中</button>' : ''}
+      </div>
       <div class="rpg-hud-shell${collapsed ? ' is-collapsed' : ''}">
         <div class="rpg-hud-left">
           <div class="rpg-hud-portrait" data-hud-portrait title="单击打开角色卡 / 双击居中镜头">${portrait ? `<img src="${escapeHtml(portrait)}" alt="">` : escapeHtml(actorName.slice(0, 1))}</div>
@@ -304,9 +473,16 @@ export function createCombatHud(api, {
         </div>
         <div class="rpg-hud-grid">${gridHtml}</div>
       </div>`;
+    applyPosition();
   };
 
   const onClick = event => {
+    const resetBtn = event.target?.closest?.('[data-hud-reset-pos]');
+    if (resetBtn) {
+      savePos({ snap: 'bottom-center' });
+      render();
+      return;
+    }
     const toggle = event.target?.closest?.('[data-hud-toggle]');
     if (toggle) { collapsed = !collapsed; render(); return; }
     const back = event.target?.closest?.('[data-hud-back]');
@@ -418,10 +594,82 @@ export function createCombatHud(api, {
     }
   };
 
+  const onDragStart = event => {
+    const handle = event.target?.closest?.('[data-hud-drag]');
+    if (!handle || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const rect = root.getBoundingClientRect?.();
+    if (!rect) return;
+    event.preventDefault();
+    dragging = true;
+    root.classList.add('is-dragging');
+    dragStart = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: rect.left,
+      originY: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    handle.setPointerCapture?.(event.pointerId);
+  };
+
+  const onDragMove = event => {
+    if (!dragging || !dragStart || event.pointerId !== dragStart.pointerId) return;
+    const dx = event.clientX - dragStart.startX;
+    const dy = event.clientY - dragStart.startY;
+    const vw = windowNode?.innerWidth || 1280;
+    const vh = windowNode?.innerHeight || 720;
+    const x = Math.max(6, Math.min(Math.max(6, vw - dragStart.width - 6), Math.round(dragStart.originX + dx)));
+    const y = Math.max(6, Math.min(Math.max(6, vh - dragStart.height - 6), Math.round(dragStart.originY + dy)));
+    root.style.left = `${x}px`;
+    root.style.top = `${y}px`;
+    root.style.bottom = 'auto';
+    root.style.transform = 'none';
+    emitHudLayout();
+  };
+
+  const onDragEnd = event => {
+    if (!dragging || !dragStart || event.pointerId !== dragStart.pointerId) return;
+    dragging = false;
+    root.classList.remove('is-dragging');
+    const rect = root.getBoundingClientRect?.();
+    const vw = windowNode?.innerWidth || 1280;
+    const vh = windowNode?.innerHeight || 720;
+    const next = computeHudSnapPosition({
+      x: rect ? rect.left : dragStart.originX,
+      y: rect ? rect.top : dragStart.originY,
+      width: rect?.width || dragStart.width,
+      height: rect?.height || dragStart.height,
+      mapRect: getMapRect(),
+      viewportWidth: vw,
+      viewportHeight: vh,
+      threshold: 24,
+    });
+    dragStart = null;
+    if (next.snap) savePos({ snap: next.snap });
+    else savePos({ x: next.x, y: next.y, snap: null });
+    render();
+  };
+
+  const onResize = () => applyPosition();
+
   root.addEventListener('click', onClick);
   root.addEventListener('dblclick', onDblClick);
+  root.addEventListener('pointerdown', onDragStart);
+  windowNode?.addEventListener?.('pointermove', onDragMove);
+  windowNode?.addEventListener?.('pointerup', onDragEnd);
+  windowNode?.addEventListener?.('pointercancel', onDragEnd);
+  windowNode?.addEventListener?.('resize', onResize);
   initStrip.addEventListener('click', onInitClick);
   windowNode?.addEventListener?.('keydown', onKeydown);
+
+  let resizeObserver = null;
+  const mapContainer = api?.map?.getContainer?.();
+  if (mapContainer && typeof windowNode?.ResizeObserver === 'function') {
+    resizeObserver = new windowNode.ResizeObserver(() => applyPosition());
+    resizeObserver.observe(mapContainer);
+  }
 
   const offs = [
     api?.selection?.subscribe?.(render),
@@ -434,13 +682,26 @@ export function createCombatHud(api, {
 
   return {
     render,
-    getState: () => ({ visible: !root.hidden, collapsed, activeMenuId, page }),
+    resetPosition() {
+      savePos({ snap: 'bottom-center' });
+      render();
+    },
+    getState: () => ({ visible: !root.hidden, collapsed, activeMenuId, page, snap: savedPos.snap || 'custom' }),
     destroy() {
       root.removeEventListener('click', onClick);
       root.removeEventListener('dblclick', onDblClick);
+      root.removeEventListener('pointerdown', onDragStart);
+      windowNode?.removeEventListener?.('pointermove', onDragMove);
+      windowNode?.removeEventListener?.('pointerup', onDragEnd);
+      windowNode?.removeEventListener?.('pointercancel', onDragEnd);
+      windowNode?.removeEventListener?.('resize', onResize);
       initStrip.removeEventListener('click', onInitClick);
       windowNode?.removeEventListener?.('keydown', onKeydown);
+      resizeObserver?.disconnect?.();
       offs.forEach(off => off?.());
+      delete documentNode.body.dataset.combatHudActive;
+      delete documentNode.body.dataset.combatHudCollapsed;
+      emitHudLayout();
       root.remove();
       initStrip.remove();
     },

@@ -15,7 +15,8 @@ export function installHotbarStyles(documentNode) {
   style.id = STYLE_ID;
   style.textContent = `
     .rpg-hotbar { position:absolute; z-index:1650; left:50%; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:6px; max-width:calc(100% - 260px); padding:5px 8px; border:1px solid rgba(38,60,62,.28); border-radius:10px; background:rgba(248,250,247,.96); box-shadow:0 10px 28px rgba(18,27,29,.22); color:#223134; font-size:12px; overflow-x:auto; scrollbar-width:thin; }
-    .rpg-hotbar[hidden] { display:none !important; }
+    .rpg-hotbar[hidden],
+    body[data-combat-hud-active="true"] .rpg-hotbar { display:none !important; }
     .rpg-hotbar-hp { display:flex; align-items:center; gap:5px; padding-right:6px; border-right:1px solid rgba(38,60,62,.16); flex:0 0 auto; }
     .rpg-hotbar-hp-label { font-weight:700; white-space:nowrap; font-size:11px; color:#2b4744; max-width:96px; overflow:hidden; text-overflow:ellipsis; }
     .rpg-hotbar-hp-val { font-family:ui-monospace,Consolas,monospace; font-size:11px; font-weight:700; color:#1c6c4d; white-space:nowrap; }
@@ -228,7 +229,8 @@ export function createActionHotbarSystem() {
       const render = () => {
         if (destroyed) return;
         const ctx = resolveActiveCaster();
-        if (!ctx || aiming || api.actions?.isAiming?.()) {
+        const combatHudActive = documentNode.body?.dataset?.combatHudActive === 'true';
+        if (!ctx || aiming || api.actions?.isAiming?.() || combatHudActive) {
           bar.hidden = true;
           return;
         }
