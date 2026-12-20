@@ -8,8 +8,11 @@ import { createDefaultInfiniteHorrorActor, applyInfiniteHorrorActorOperation } f
 import { isKeyboardShortcutBlocked } from '../src/ui/keyboard-guard.js';
 import {
   buildCombatHudSlots,
+  clampHudHeight,
   computeHudSnapPosition,
+  evaluateSimpleDiceFormula,
   normalizeCustomResource,
+  normalizeHudMacro,
   resolveHudBadgeValue,
 } from '../src/ui/combat-hud.js';
 import { buildAimConfirmState } from '../src/actions/ui/aim-confirm-state.js';
@@ -110,7 +113,7 @@ test('keyboard-guard blocks editable elements, keyboard traps, and modifier comb
   assert.equal(isKeyboardShortcutBlocked({ target: { tagName: 'DIV', getAttribute: () => null, closest: () => null } }, { activeElement: null }), false);
 });
 
-test('4x3 dual-mode action bar builds 8 pinned + 4 menus on home and 11 paginated + back on submenu', () => {
+test('4x3 dual-mode action bar builds 4 pinned + 4 macros + 4 menus on home and 11 paginated + back on submenu', () => {
   const commandMenus = [
     { id: 'weapons', label: '武器', source: 'actions', icon: 'sem:weapon.sword' },
     { id: 'spells', label: '法术', source: 'spells', icon: 'sem:spell.arcane' },
@@ -118,11 +121,25 @@ test('4x3 dual-mode action bar builds 8 pinned + 4 menus on home and 11 paginate
     { id: 'items', label: '物品', source: 'items', icon: 'sem:item.potion' },
   ];
   const actions = Array.from({ length: 13 }, (_, i) => ({ id: `a-${i + 1}`, name: `动作 ${i + 1}` }));
-  const home = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, pinnedIds: ['a-5', 'a-2'] });
+  const macros = [
+    { id: 'm1', label: '察觉检定', type: 'roll', payload: '1d20+7 察觉' },
+    null,
+    { id: 'm3', label: '喊话', type: 'chat', payload: '准备迎敌！' },
+  ];
+  const home = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, pinnedIds: ['a-5', 'a-2'], macros });
   assert.equal(home.mode, 'home');
   assert.equal(home.slots.length, 12);
   assert.equal(home.slots[0].id, 'a-5');
   assert.equal(home.slots[1].id, 'a-2');
+  assert.equal(home.slots[3].kind, 'action');
+  assert.equal(home.slots[4].kind, 'macro');
+  assert.equal(home.slots[4].key, '5');
+  assert.equal(home.slots[4].label, '察觉检定');
+  assert.equal(home.slots[5].kind, 'macro-empty');
+  assert.equal(home.slots[5].key, '6');
+  assert.equal(home.slots[6].kind, 'macro');
+  assert.equal(home.slots[6].macro.type, 'chat');
+  assert.equal(home.slots[7].kind, 'macro-empty');
   assert.equal(home.slots[8].kind, 'menu');
   assert.equal(home.slots[11].kind, 'menu');
 
@@ -143,6 +160,30 @@ test('4x3 dual-mode action bar builds 8 pinned + 4 menus on home and 11 paginate
 
   assert.equal(resolveHudBadgeValue({ summary: { ac: 18 } }, 'summary.ac'), '18');
   assert.equal(resolveHudBadgeValue({ summary: {} }, 'summary.ac'), '—');
+});
+
+test('hud macros normalize safely, roll simple dice formulas, and clamp HUD height bounds', () => {
+  assert.equal(normalizeHudMacro(null), null);
+  assert.equal(normalizeHudMacro({ label: '', type: 'roll', payload: '' }), null);
+  const rollMacro = normalizeHudMacro({ label: '火球', type: 'roll', payload: '2d6+3', tone: 'fire' }, 0);
+  assert.equal(rollMacro.type, 'roll');
+  assert.equal(rollMacro.tone, 'fire');
+  const resMacro = normalizeHudMacro({ label: '圣疗', type: 'resource', resourceId: 'lay-on-hands', delta: -1 }, 1);
+  assert.equal(resMacro.type, 'resource');
+  assert.equal(resMacro.resourceId, 'lay-on-hands');
+  assert.equal(resMacro.delta, -1);
+
+  const rolled = evaluateSimpleDiceFormula('2d6+3 伤害');
+  assert.ok(rolled);
+  assert.equal(rolled.formula, '2d6+3');
+  assert.equal(rolled.label, '伤害');
+  assert.ok(rolled.total >= 5 && rolled.total <= 15);
+  assert.equal(evaluateSimpleDiceFormula('invalid'), null);
+
+  assert.equal(clampHudHeight(100), 180);
+  assert.equal(clampHudHeight(260), 260);
+  assert.equal(clampHudHeight(900), 420);
+  assert.equal(clampHudHeight(NaN), 200);
 });
 
 test('targeting confirm state summarizes locked targets and disables invalid out-of-range casts', () => {

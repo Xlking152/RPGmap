@@ -301,6 +301,14 @@ export const SEMANTIC_ICON_MAP = Object.freeze({
   'sem:status.control.ghost': { builtin: 'ghost', tone: 'arcane', label: '灵体/虚化' },
   'sem:status.fatigue': { builtin: 'activity', tone: 'neutral', label: '疲乏/力竭' },
   'sem:status.alert': { builtin: 'circle-alert', tone: 'fire', label: '警戒/危险' },
+  'sem:status.shield': { builtin: 'shield', tone: 'arcane', label: '防御/护甲' },
+  'sem:status.speed': { builtin: 'zap', tone: 'lightning', label: '先攻/迅捷' },
+  'sem:status.boot': { builtin: 'footprints', tone: 'nature', label: '移速/行动力' },
+  'sem:status.hp': { builtin: 'heart-pulse', tone: 'martial', label: '生命值' },
+  'sem:weapon.sword': { builtin: 'sword', tone: 'martial', label: '剑刃' },
+  'sem:weapon.blade': { builtin: 'swords', tone: 'martial', label: '刀刃/武技' },
+  'sem:class.fighter': { builtin: 'swords', tone: 'martial', label: '战士/战技' },
+  'sem:class.blood': { builtin: 'droplet', tone: 'fire', label: '血统/强化' },
 
   // === 5. class 职业与特性域 ===
   'sem:class.*': { builtin: 'star', tone: 'holy', label: '职业/特性' },

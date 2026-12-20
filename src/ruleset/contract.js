@@ -251,7 +251,7 @@ function prepareDiceUiConfig(raw = {}) {
 function prepareHudConfig(raw = {}) {
   const source = plainObject(raw);
   const hasLeftBadges = Array.isArray(source.leftBadges);
-  const leftBadges = (hasLeftBadges ? source.leftBadges : []).slice(0, 3)
+  const leftBadges = (hasLeftBadges ? source.leftBadges : []).slice(0, 6)
     .filter(item => item && typeof item === 'object')
     .map(item => Object.freeze({
       id: text(item.id, 'badge'),

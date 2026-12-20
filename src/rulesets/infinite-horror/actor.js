@@ -1128,6 +1128,11 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
       .map(item => String(item || '').trim()).filter(Boolean))].slice(0, 10);
     return { changed: true, value: [...actor.system.hudPins] };
   }
+  if (type === 'hud.setMacros') {
+    const raw = Array.isArray(operation.macros) ? operation.macros : [];
+    actor.system.hudMacros = raw.slice(0, 8).map(m => (m && typeof m === 'object' ? { ...m } : null));
+    return { changed: true, value: actor.system.hudMacros };
+  }
   if (type === 'attribute.set-adjustment') {
     const value = finite(operation.value);
     if (!value) delete actor.system.runtime.attributeAdjustments[operation.attributeId];

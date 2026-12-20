@@ -2,6 +2,41 @@ import { renderIconBadge } from './icon-badge.js';
 import { isKeyboardShortcutBlocked } from './keyboard-guard.js';
 
 const VALID_EFFECTS = new Set(['liquid', 'energy', 'flame', 'calm']);
+const VALID_MACRO_TYPES = new Set(['roll', 'chat', 'resource']);
+const MACRO_ICON_CHOICES = [
+  ['sem:spell.arcane', '奥术'],
+  ['sem:combat.melee.slash', '近战'],
+  ['sem:spell.fire.ball', '火焰'],
+  ['sem:spell.holy.heal', '治疗'],
+  ['sem:status.shield', '防御'],
+  ['sem:status.speed', '迅捷'],
+  ['sem:item.potion.heal', '药剂'],
+  ['sem:item.scroll.*', '卷轴'],
+  ['sem:class.feat.*', '专长'],
+  ['sem:status.buff.*', '增益'],
+];
+const MACRO_TONE_CHOICES = [
+  ['arcane', '奥术'], ['fire', '烈焰'], ['holy', '神圣'], ['frost', '冰霜'],
+  ['lightning', '雷电'], ['martial', '武技'], ['nature', '自然'], ['item', '物品'],
+];
+
+const HUD_POS_STORAGE_KEY = 'rpgmap.combatHudPos.v1';
+const HUD_HEIGHT_STORAGE_KEY = 'rpgmap.combatHudHeight.v1';
+const HUD_MACROS_FALLBACK_PREFIX = 'rpgmap.hudMacros.v1:';
+
+export const HUD_MIN_HEIGHT = 180;
+export const HUD_MAX_HEIGHT = 420;
+export const HUD_DEFAULT_HEIGHT = 200;
+
+export function clampHudHeight(height, {
+  min = HUD_MIN_HEIGHT,
+  max = HUD_MAX_HEIGHT,
+  fallback = HUD_DEFAULT_HEIGHT,
+} = {}) {
+  const num = Number(height);
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
 
 function readPath(obj, path) {
   if (!obj || !path) return undefined;
@@ -49,15 +84,81 @@ export function normalizeCustomResource(raw = {}, index = 0) {
   };
 }
 
+export function normalizeHudMacro(raw, index = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const type = VALID_MACRO_TYPES.has(String(raw.type || '')) ? String(raw.type) : 'roll';
+  const label = String(raw.label || raw.name || '').trim();
+  const payload = String(raw.payload ?? raw.expression ?? raw.text ?? '').trim();
+  const resourceId = String(raw.resourceId || '').trim();
+  const delta = Number.isFinite(Number(raw.delta)) ? Math.round(Number(raw.delta)) : -1;
+  if (!label && !payload && type !== 'resource') return null;
+  return {
+    id: String(raw.id || `macro-${index + 1}`),
+    label: label || (type === 'roll' ? '掷骰' : type === 'chat' ? '喊话' : '资源'),
+    icon: typeof raw.icon === 'string' && raw.icon.trim() ? raw.icon.trim() : 'sem:spell.arcane',
+    tone: typeof raw.tone === 'string' && raw.tone.trim() ? raw.tone.trim() : 'arcane',
+    type,
+    payload,
+    resourceId,
+    delta,
+    note: String(raw.note || '').trim(),
+  };
+}
+
 /**
- * Pure helper building the 12-slot (4x3) Warcraft III dual-mode action bar.
- * - Home mode: 8 pinned/prefilled action slots + up to 4 commandMenus.
+ * Simple safe NdM+K roller for local fallback when no dice engine method is wired.
+ */
+export function evaluateSimpleDiceFormula(rawFormula) {
+  const cleaned = String(rawFormula || '').trim();
+  if (!cleaned) return null;
+  const exprMatch = /^([0-9dDkK+\-\s()]+)/.exec(cleaned);
+  if (!exprMatch) return null;
+  const expr = exprMatch[1].replace(/\s+/g, '');
+  const label = cleaned.slice(exprMatch[1].length).trim();
+  const terms = expr.match(/[+-]?[^+-]+/g);
+  if (!terms?.length) return null;
+  let total = 0;
+  const parts = [];
+  for (const term of terms) {
+    const sign = term.startsWith('-') ? -1 : 1;
+    const body = term.replace(/^[+-]/, '');
+    const dm = /^(\d*)[dD](\d+)$/.exec(body);
+    if (dm) {
+      const count = Math.max(1, Math.min(30, Number(dm[1] || 1)));
+      const sides = Math.max(2, Math.min(1000, Number(dm[2])));
+      const rolls = [];
+      let sum = 0;
+      for (let i = 0; i < count; i += 1) {
+        const r = 1 + Math.floor(Math.random() * sides);
+        rolls.push(r);
+        sum += r;
+      }
+      total += sign * sum;
+      parts.push(`${sign < 0 ? '-' : parts.length ? '+' : ''}[${rolls.join(',')}]`);
+    } else if (/^\d+$/.test(body)) {
+      const val = Number(body);
+      total += sign * val;
+      parts.push(`${sign < 0 ? '-' : parts.length ? '+' : ''}${val}`);
+    } else {
+      return null;
+    }
+  }
+  return { formula: expr, label, total, detail: parts.join('') };
+}
+
+/**
+ * Pure helper building the 12-slot (4x3) Warcraft III / FVTT dual-mode action bar.
+ * - Home mode:
+ *   - Row 1 (slots 0..3, keys 1-4): pinned/prefilled action slots
+ *   - Row 2 (slots 4..7, keys 5-8): FVTT-style custom macro slots
+ *   - Row 3 (slots 8..11, keys 9/0/-/=): declarative commandMenus
  * - Submenu mode: 11 paginated items + slot 12 fixed "↩ 返回" button.
  */
 export function buildCombatHudSlots({
   commandMenus = [],
   itemsBySource = {},
   pinnedIds = [],
+  macros = [],
   activeMenuId = null,
   page = 0,
 } = {}) {
@@ -74,22 +175,29 @@ export function buildCombatHudSlots({
         seen.add(String(hit.id));
         pinned.push(hit);
       }
-      if (pinned.length >= 8) break;
+      if (pinned.length >= 4) break;
     }
-    if (pinned.length < 8) {
+    if (pinned.length < 4) {
       for (const item of allItems) {
         if (seen.has(String(item.id))) continue;
         seen.add(String(item.id));
         pinned.push(item);
-        if (pinned.length >= 8) break;
+        if (pinned.length >= 4) break;
       }
     }
     const slots = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       const item = pinned[i] || null;
       slots.push(item
         ? { kind: 'action', key: String(i + 1), id: String(item.id), label: item.name || item.label || item.id, icon: item.icon || 'sem:weapon.sword', item }
         : { kind: 'empty', key: String(i + 1) });
+    }
+    const macroList = Array.isArray(macros) ? macros : [];
+    for (let i = 0; i < 4; i += 1) {
+      const macro = normalizeHudMacro(macroList[i], i);
+      slots.push(macro
+        ? { kind: 'macro', key: String(5 + i), macroIndex: i, id: macro.id, label: macro.label, icon: macro.icon, tone: macro.tone, macro }
+        : { kind: 'macro-empty', key: String(5 + i), macroIndex: i, label: '宏' });
     }
     const menuKeys = ['9', '0', '-', '='];
     for (let i = 0; i < 4; i += 1) {
@@ -129,8 +237,6 @@ function defaultExtractItemsBySource(actor, derived) {
   const stances = Array.isArray(sys.stances) ? sys.stances : [];
   return { actions, spells, items, features, stances };
 }
-
-const HUD_POS_STORAGE_KEY = 'rpgmap.combatHudPos.v1';
 
 /**
  * Pure helper computing clamped/snapped coordinates for the Combat HUD relative
@@ -221,6 +327,9 @@ export function createCombatHud(api, {
   let lastTokenId = null;
   let dragging = false;
   let dragStart = null;
+  let resizing = false;
+  let resizeStart = null;
+  let macroModal = null;
 
   const loadSavedPos = () => {
     try {
@@ -237,13 +346,220 @@ export function createCombatHud(api, {
     return { snap: 'bottom-center' };
   };
 
+  const loadSavedHeight = () => {
+    try {
+      const raw = windowNode?.localStorage?.getItem?.(HUD_HEIGHT_STORAGE_KEY);
+      return raw ? clampHudHeight(raw) : null;
+    } catch { return null; }
+  };
+
   let savedPos = loadSavedPos();
+  let customHeight = loadSavedHeight();
 
   const savePos = pos => {
     savedPos = pos;
     try {
       windowNode?.localStorage?.setItem?.(HUD_POS_STORAGE_KEY, JSON.stringify(pos));
     } catch {}
+  };
+
+  const saveHeight = h => {
+    customHeight = h === null ? null : clampHudHeight(h);
+    try {
+      if (customHeight === null) windowNode?.localStorage?.removeItem?.(HUD_HEIGHT_STORAGE_KEY);
+      else windowNode?.localStorage?.setItem?.(HUD_HEIGHT_STORAGE_KEY, String(customHeight));
+    } catch {}
+  };
+
+  const getActorMacros = actor => {
+    const actorMacros = Array.isArray(actor?.system?.hudMacros) ? actor.system.hudMacros : null;
+    if (actorMacros && actorMacros.length) return actorMacros;
+    if (actor?.id) {
+      try {
+        const raw = windowNode?.localStorage?.getItem?.(`${HUD_MACROS_FALLBACK_PREFIX}${actor.id}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  };
+
+  const saveActorMacros = async (ctx, nextMacros) => {
+    const clean = nextMacros.slice(0, 4).map((m, i) => normalizeHudMacro(m, i));
+    try {
+      windowNode?.localStorage?.setItem?.(`${HUD_MACROS_FALLBACK_PREFIX}${ctx.actor.id}`, JSON.stringify(clean));
+    } catch {}
+    if (typeof api?.world?.performOperations === 'function') {
+      try {
+        await api.world.performOperations([{
+          type: 'actor.runtime.perform',
+          payload: {
+            sceneId: api?.tokens?.getActiveSceneId?.(),
+            tokenId: ctx.tokenId,
+            operation: { type: 'hud.setMacros', macros: clean },
+          },
+        }], { source: 'combat-hud:set-macros' });
+      } catch {}
+    }
+    render();
+  };
+
+  const executeMacro = async (ctx, macro) => {
+    if (!ctx || !macro) return;
+    const actorName = ctx.token?.name || ctx.actor?.name || '角色';
+    if (macro.type === 'roll') {
+      const expr = macro.payload || '1d20';
+      const rolled = evaluateSimpleDiceFormula(expr);
+      const label = rolled?.label || macro.label || '检定';
+      const summary = rolled
+        ? `${actorName} 执行宏【${label}】(${rolled.formula}): ${rolled.detail} = ${rolled.total}`
+        : `${actorName} 执行宏【${macro.label}】：${expr}`;
+      if (typeof api?.chat?.roll === 'function') {
+        api.chat.roll(summary, { formula: rolled?.formula || expr, total: rolled?.total });
+      } else if (typeof api?.chat?.message === 'function') {
+        api.chat.message(summary);
+      } else if (typeof api?.chat?.say === 'function') {
+        api.chat.say(summary);
+      }
+      api?.setStatus?.(summary);
+      return;
+    }
+    if (macro.type === 'chat') {
+      const text = macro.payload || macro.label || '';
+      const msg = `${actorName}：${text}`;
+      if (typeof api?.chat?.message === 'function') api.chat.message(msg);
+      else if (typeof api?.chat?.say === 'function') api.chat.say(msg);
+      api?.setStatus?.(msg);
+      return;
+    }
+    if (macro.type === 'resource' && macro.resourceId) {
+      const delta = Number.isFinite(Number(macro.delta)) ? Math.round(Number(macro.delta)) : -1;
+      void api?.world?.performOperations?.([{
+        type: 'actor.runtime.perform',
+        payload: {
+          sceneId: api?.tokens?.getActiveSceneId?.(),
+          tokenId: ctx.tokenId,
+          operation: { type: 'resource.customDelta', resourceId: macro.resourceId, amount: delta },
+        },
+      }], { source: 'combat-hud:macro-resource' });
+      if (macro.note) {
+        const msg = `${actorName}：${macro.note}`;
+        if (typeof api?.chat?.message === 'function') api.chat.message(msg);
+        else if (typeof api?.chat?.say === 'function') api.chat.say(msg);
+      }
+    }
+  };
+
+  const closeMacroModal = () => {
+    macroModal?.remove();
+    macroModal = null;
+  };
+
+  const openMacroEditor = (ctx, macroIndex) => {
+    closeMacroModal();
+    if (!ctx) return;
+    const currentMacros = getActorMacros(ctx.actor);
+    const existing = normalizeHudMacro(currentMacros[macroIndex], macroIndex) || {
+      id: `macro-${macroIndex + 1}`,
+      label: '',
+      icon: 'sem:spell.arcane',
+      tone: 'arcane',
+      type: 'roll',
+      payload: '1d20+5',
+      resourceId: '',
+      delta: -1,
+      note: '',
+    };
+    const customList = Array.isArray(ctx.actor?.system?.runtime?.customResources)
+      ? ctx.actor.system.runtime.customResources.map(normalizeCustomResource)
+      : [];
+
+    macroModal = documentNode.createElement('div');
+    macroModal.className = 'rpg-macro-modal-backdrop';
+    macroModal.setAttribute('data-keyboard-trap', 'true');
+    const iconOptions = MACRO_ICON_CHOICES.map(([val, lbl]) => `<option value="${escapeHtml(val)}"${existing.icon === val ? ' selected' : ''}>${escapeHtml(lbl)}</option>`).join('');
+    const toneOptions = MACRO_TONE_CHOICES.map(([val, lbl]) => `<option value="${escapeHtml(val)}"${existing.tone === val ? ' selected' : ''}>${escapeHtml(lbl)}</option>`).join('');
+    const resOptions = customList.length
+      ? customList.map(r => `<option value="${escapeHtml(r.id)}"${existing.resourceId === r.id ? ' selected' : ''}>${escapeHtml(r.name)} (${r.current}/${r.max})</option>`).join('')
+      : '<option value="">（无自定义资源）</option>';
+
+    macroModal.innerHTML = `<form class="rpg-macro-modal" data-macro-form>
+      <div class="rpg-macro-modal-head">
+        <strong>编辑宏槽位 #${5 + macroIndex}</strong>
+        <button type="button" class="rpg-macro-btn" data-macro-close>×</button>
+      </div>
+      <label>名称<input type="text" name="label" value="${escapeHtml(existing.label)}" placeholder="例如：察觉检定 / 圣疗喊话" autocomplete="off"></label>
+      <div class="rpg-macro-row">
+        <label>类型<select name="type" data-macro-type>
+          <option value="roll"${existing.type === 'roll' ? ' selected' : ''}>掷骰宏 (roll)</option>
+          <option value="chat"${existing.type === 'chat' ? ' selected' : ''}>喊话/描写 (chat)</option>
+          <option value="resource"${existing.type === 'resource' ? ' selected' : ''}>资源增减 (resource)</option>
+        </select></label>
+        <label>图标<select name="icon">${iconOptions}</select></label>
+        <label>色调<select name="tone">${toneOptions}</select></label>
+      </div>
+      <div data-macro-field="payload" ${existing.type === 'resource' ? 'hidden' : ''}>
+        <label>${existing.type === 'chat' ? '台词/动作描写' : '骰子表达式与标签'}<input type="text" name="payload" value="${escapeHtml(existing.payload)}" placeholder="${existing.type === 'chat' ? '例如：举起圣徽高声祈祷！' : '例如：1d20+7 察觉检定'}" autocomplete="off"></label>
+      </div>
+      <div class="rpg-macro-row" data-macro-field="resource" ${existing.type === 'resource' ? '' : 'hidden'}>
+        <label style="flex:2">目标资源<select name="resourceId">${resOptions}</select></label>
+        <label style="flex:1">增减值<input type="number" name="delta" value="${escapeHtml(existing.delta)}"></label>
+      </div>
+      <div data-macro-field="note" ${existing.type === 'resource' ? '' : 'hidden'}>
+        <label>可选附带提示<input type="text" name="note" value="${escapeHtml(existing.note)}" placeholder="例如：消耗 1 点充能" autocomplete="off"></label>
+      </div>
+      <div class="rpg-macro-modal-actions">
+        <button type="button" class="rpg-macro-btn is-danger" data-macro-delete>清空槽位</button>
+        <span style="flex:1"></span>
+        <button type="button" class="rpg-macro-btn" data-macro-close>取消</button>
+        <button type="submit" class="rpg-macro-btn is-primary">保存宏</button>
+      </div>
+    </form>`;
+    documentNode.body.appendChild(macroModal);
+
+    const form = macroModal.querySelector('[data-macro-form]');
+    const typeSelect = form.querySelector('[data-macro-type]');
+    typeSelect?.addEventListener('change', () => {
+      const t = typeSelect.value;
+      const payloadWrap = form.querySelector('[data-macro-field="payload"]');
+      const resWrap = form.querySelector('[data-macro-field="resource"]');
+      const noteWrap = form.querySelector('[data-macro-field="note"]');
+      if (payloadWrap) payloadWrap.hidden = t === 'resource';
+      if (resWrap) resWrap.hidden = t !== 'resource';
+      if (noteWrap) noteWrap.hidden = t !== 'resource';
+    });
+    macroModal.addEventListener('click', ev => {
+      if (ev.target === macroModal || ev.target?.closest?.('[data-macro-close]')) {
+        closeMacroModal();
+        return;
+      }
+      if (ev.target?.closest?.('[data-macro-delete]')) {
+        const next = [...currentMacros];
+        next[macroIndex] = null;
+        closeMacroModal();
+        void saveActorMacros(ctx, next);
+      }
+    });
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const next = [...currentMacros];
+      next[macroIndex] = normalizeHudMacro({
+        id: existing.id,
+        label: fd.get('label'),
+        type: fd.get('type'),
+        icon: fd.get('icon'),
+        tone: fd.get('tone'),
+        payload: fd.get('payload'),
+        resourceId: fd.get('resourceId'),
+        delta: fd.get('delta'),
+        note: fd.get('note'),
+      }, macroIndex);
+      closeMacroModal();
+      void saveActorMacros(ctx, next);
+    });
   };
 
   const getMapRect = () => {
@@ -284,9 +600,9 @@ export function createCombatHud(api, {
     const vw = windowNode?.innerWidth || 1280;
     const vh = windowNode?.innerHeight || 720;
     const mapRect = getMapRect();
-    const rect = root.getBoundingClientRect?.() || { width: 640, height: 160 };
-    const w = rect.width || 640;
-    const h = rect.height || 160;
+    const rect = root.getBoundingClientRect?.() || { width: 720, height: 200 };
+    const w = rect.width || 720;
+    const h = rect.height || 200;
     const next = computeHudSnapPosition({
       x: savedPos.snap ? null : savedPos.x,
       y: savedPos.snap ? null : savedPos.y,
@@ -374,8 +690,9 @@ export function createCombatHud(api, {
     root.hidden = false;
     documentNode.body.dataset.combatHudActive = 'true';
     documentNode.body.dataset.combatHudCollapsed = collapsed ? 'true' : 'false';
+
     const hudCfg = api?.ruleset?.ui?.hud || {};
-    const leftBadges = Array.isArray(hudCfg.leftBadges) ? hudCfg.leftBadges.slice(0, 3) : [];
+    const leftBadges = Array.isArray(hudCfg.leftBadges) ? hudCfg.leftBadges.slice(0, 6) : [];
     const primaryResources = Array.isArray(hudCfg.primaryResources) && hudCfg.primaryResources.length
       ? hudCfg.primaryResources
       : [{ id: 'hp', label: '生命', path: 'health.current', maxPath: 'health.max', color: '#dc2626', effect: 'liquid', icon: 'sem:status.hp' }];
@@ -386,9 +703,10 @@ export function createCombatHud(api, {
     const subParts = [];
     if (level) subParts.push(`Lv.${level}`);
     if (ctx.actor?.system?.currentFormId) subParts.push(ctx.actor.system.currentFormId);
+
     const badgesHtml = leftBadges.map(b => {
       const val = resolveHudBadgeValue(ctx.derived, b.path);
-      return `<span class="rpg-hud-badge" data-tone="${escapeHtml(b.tone || 'neutral')}" title="${escapeHtml(b.label)}">${renderIconBadge({ icon: b.icon, size: 14 })}<span>${escapeHtml(b.label)} ${escapeHtml(val)}</span></span>`;
+      return `<span class="rpg-hud-badge" data-tone="${escapeHtml(b.tone || 'neutral')}" title="${escapeHtml(b.label)}">${renderIconBadge({ icon: b.icon, size: 15 })}<span class="rpg-hud-badge-label">${escapeHtml(b.label)}</span><span class="rpg-hud-badge-val">${escapeHtml(val)}</span></span>`;
     }).join('');
 
     const barsHtml = [];
@@ -414,7 +732,7 @@ export function createCombatHud(api, {
     const customList = Array.isArray(ctx.actor?.system?.runtime?.customResources)
       ? ctx.actor.system.runtime.customResources.map(normalizeCustomResource).filter(r => r.showInHud)
       : [];
-    for (const res of customList.slice(0, 3)) {
+    for (const res of customList.slice(0, 8)) {
       const max = Math.max(1, res.max || 1);
       const pct = Math.max(0, Math.min(100, Math.round((res.current / max) * 100)));
       barsHtml.push(`<div class="rpg-hud-bar-row">
@@ -440,32 +758,41 @@ export function createCombatHud(api, {
       commandMenus,
       itemsBySource,
       pinnedIds: ctx.actor?.system?.hudPins || [],
+      macros: getActorMacros(ctx.actor),
       activeMenuId,
       page,
     });
     const gridHtml = grid.slots.map(slot => {
       if (slot.kind === 'empty') return `<button type="button" class="rpg-hud-slot" disabled aria-hidden="true"></button>`;
       if (slot.kind === 'back') return `<button type="button" class="rpg-hud-slot is-back" data-hud-back="1"><span class="rpg-hud-slot-key">Esc</span><span>↩ 返回</span></button>`;
+      if (slot.kind === 'macro-empty') {
+        return `<button type="button" class="rpg-hud-slot is-macro-empty" data-hud-macro-edit="${slot.macroIndex}" title="点击添加宏按键（快捷键 ${slot.key}）"><span class="rpg-hud-slot-key">${slot.key}</span><span class="rpg-hud-macro-plus">+</span><span class="rpg-hud-slot-label">宏</span></button>`;
+      }
+      if (slot.kind === 'macro') {
+        return `<button type="button" class="rpg-hud-slot is-macro" data-hud-macro-idx="${slot.macroIndex}" title="${escapeHtml(slot.label)}（左键执行 / 右键编辑）"><span class="rpg-hud-slot-key">${slot.key}</span>${renderIconBadge({ icon: slot.icon, tone: slot.tone, size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
+      }
       if (slot.kind === 'menu') {
         return `<button type="button" class="rpg-hud-slot is-menu" data-hud-menu="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge({ icon: slot.icon, size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
       }
       return `<button type="button" class="rpg-hud-slot" data-hud-action-id="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge({ icon: slot.icon, size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
     }).join('');
 
-    const isCustomPos = savedPos.snap !== 'bottom-center';
+    const isCustomLayout = savedPos.snap !== 'bottom-center' || customHeight !== null;
+    const shellStyle = !collapsed && customHeight ? ` style="height:${customHeight}px"` : '';
     root.innerHTML = `<div class="rpg-hud-toolbar">
         <button type="button" class="rpg-hud-drag-handle" data-hud-drag title="按住拖动战斗栏（靠近边缘自动吸附）" aria-label="拖动战斗栏">⋮⋮ 拖动</button>
         <button type="button" class="rpg-hud-collapse-btn" data-hud-toggle>${collapsed ? '展开战斗栏' : '收起战斗栏'}</button>
-        ${isCustomPos ? '<button type="button" class="rpg-hud-collapse-btn rpg-hud-reset-btn" data-hud-reset-pos title="复位到地图底部正中">复位居中</button>' : ''}
+        ${isCustomLayout ? '<button type="button" class="rpg-hud-collapse-btn rpg-hud-reset-btn" data-hud-reset-pos title="复位位置与高度">复位居中</button>' : ''}
       </div>
-      <div class="rpg-hud-shell${collapsed ? ' is-collapsed' : ''}">
-        <div class="rpg-hud-left">
+      <div class="rpg-hud-shell${collapsed ? ' is-collapsed' : ''}"${shellStyle}>
+        <div class="rpg-hud-resize-handle" data-hud-resize title="向上/向下拖拽调整战斗栏高度"></div>
+        <div class="rpg-hud-col-portrait">
           <div class="rpg-hud-portrait" data-hud-portrait title="单击打开角色卡 / 双击居中镜头">${portrait ? `<img src="${escapeHtml(portrait)}" alt="">` : escapeHtml(actorName.slice(0, 1))}</div>
-          <div class="rpg-hud-meta">
-            <div class="rpg-hud-name">${escapeHtml(actorName)}</div>
-            ${subParts.length ? `<div class="rpg-hud-sub">${escapeHtml(subParts.join(' · '))}</div>` : ''}
-            <div class="rpg-hud-badges">${badgesHtml}</div>
-          </div>
+          <div class="rpg-hud-name" title="${escapeHtml(actorName)}">${escapeHtml(actorName)}</div>
+          ${subParts.length ? `<div class="rpg-hud-sub">${escapeHtml(subParts.join(' · '))}</div>` : ''}
+        </div>
+        <div class="rpg-hud-col-badges">
+          ${badgesHtml}
         </div>
         <div class="rpg-hud-center">
           ${barsHtml.join('')}
@@ -480,6 +807,7 @@ export function createCombatHud(api, {
     const resetBtn = event.target?.closest?.('[data-hud-reset-pos]');
     if (resetBtn) {
       savePos({ snap: 'bottom-center' });
+      saveHeight(null);
       render();
       return;
     }
@@ -489,6 +817,22 @@ export function createCombatHud(api, {
     if (back) { activeMenuId = null; page = 0; render(); return; }
     const menuBtn = event.target?.closest?.('[data-hud-menu]');
     if (menuBtn) { activeMenuId = menuBtn.dataset.hudMenu; page = 0; render(); return; }
+    const macroEmptyBtn = event.target?.closest?.('[data-hud-macro-edit]');
+    if (macroEmptyBtn) {
+      const ctx = getActiveContext();
+      if (ctx) openMacroEditor(ctx, Number(macroEmptyBtn.dataset.hudMacroEdit) || 0);
+      return;
+    }
+    const macroBtn = event.target?.closest?.('[data-hud-macro-idx]');
+    if (macroBtn) {
+      const ctx = getActiveContext();
+      if (ctx) {
+        const idx = Number(macroBtn.dataset.hudMacroIdx) || 0;
+        const macro = normalizeHudMacro(getActorMacros(ctx.actor)[idx], idx);
+        if (macro) void executeMacro(ctx, macro);
+      }
+      return;
+    }
     const portrait = event.target?.closest?.('[data-hud-portrait]');
     if (portrait) {
       const ctx = getActiveContext();
@@ -547,6 +891,16 @@ export function createCombatHud(api, {
     }
   };
 
+  const onContextMenu = event => {
+    const macroBtn = event.target?.closest?.('[data-hud-macro-idx],[data-hud-macro-edit]');
+    if (!macroBtn) return;
+    event.preventDefault();
+    const ctx = getActiveContext();
+    if (!ctx) return;
+    const rawIdx = macroBtn.dataset.hudMacroIdx ?? macroBtn.dataset.hudMacroEdit;
+    openMacroEditor(ctx, Number(rawIdx) || 0);
+  };
+
   const onDblClick = event => {
     if (event.target?.closest?.('[data-hud-portrait]')) {
       const ctx = getActiveContext();
@@ -594,7 +948,25 @@ export function createCombatHud(api, {
     }
   };
 
-  const onDragStart = event => {
+  const onPointerDown = event => {
+    const resizeHandle = event.target?.closest?.('[data-hud-resize]');
+    if (resizeHandle && !(event.pointerType === 'mouse' && event.button !== 0)) {
+      const shell = root.querySelector?.('.rpg-hud-shell');
+      const shellRect = shell?.getBoundingClientRect?.();
+      const rootRect = root.getBoundingClientRect?.();
+      if (!shellRect || !rootRect) return;
+      event.preventDefault();
+      resizing = true;
+      root.classList.add('is-resizing');
+      resizeStart = {
+        pointerId: event.pointerId,
+        startY: event.clientY,
+        startHeight: shellRect.height,
+        bottomEdge: rootRect.bottom,
+      };
+      resizeHandle.setPointerCapture?.(event.pointerId);
+      return;
+    }
     const handle = event.target?.closest?.('[data-hud-drag]');
     if (!handle || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const rect = root.getBoundingClientRect?.();
@@ -614,7 +986,23 @@ export function createCombatHud(api, {
     handle.setPointerCapture?.(event.pointerId);
   };
 
-  const onDragMove = event => {
+  const onPointerMove = event => {
+    if (resizing && resizeStart && event.pointerId === resizeStart.pointerId) {
+      const shell = root.querySelector?.('.rpg-hud-shell');
+      if (!shell) return;
+      const dy = resizeStart.startY - event.clientY;
+      const nextHeight = clampHudHeight(resizeStart.startHeight + dy);
+      shell.style.height = `${nextHeight}px`;
+      const rootRect = root.getBoundingClientRect?.();
+      if (rootRect) {
+        const vh = windowNode?.innerHeight || 720;
+        const top = Math.max(6, Math.min(vh - rootRect.height - 6, Math.round(resizeStart.bottomEdge - rootRect.height)));
+        root.style.top = `${top}px`;
+      }
+      customHeight = nextHeight;
+      emitHudLayout();
+      return;
+    }
     if (!dragging || !dragStart || event.pointerId !== dragStart.pointerId) return;
     const dx = event.clientX - dragStart.startX;
     const dy = event.clientY - dragStart.startY;
@@ -629,7 +1017,16 @@ export function createCombatHud(api, {
     emitHudLayout();
   };
 
-  const onDragEnd = event => {
+  const onPointerUp = event => {
+    if (resizing && resizeStart && event.pointerId === resizeStart.pointerId) {
+      resizing = false;
+      root.classList.remove('is-resizing');
+      const finalH = clampHudHeight(customHeight ?? HUD_DEFAULT_HEIGHT);
+      resizeStart = null;
+      saveHeight(finalH);
+      render();
+      return;
+    }
     if (!dragging || !dragStart || event.pointerId !== dragStart.pointerId) return;
     dragging = false;
     root.classList.remove('is-dragging');
@@ -655,11 +1052,12 @@ export function createCombatHud(api, {
   const onResize = () => applyPosition();
 
   root.addEventListener('click', onClick);
+  root.addEventListener('contextmenu', onContextMenu);
   root.addEventListener('dblclick', onDblClick);
-  root.addEventListener('pointerdown', onDragStart);
-  windowNode?.addEventListener?.('pointermove', onDragMove);
-  windowNode?.addEventListener?.('pointerup', onDragEnd);
-  windowNode?.addEventListener?.('pointercancel', onDragEnd);
+  root.addEventListener('pointerdown', onPointerDown);
+  windowNode?.addEventListener?.('pointermove', onPointerMove);
+  windowNode?.addEventListener?.('pointerup', onPointerUp);
+  windowNode?.addEventListener?.('pointercancel', onPointerUp);
   windowNode?.addEventListener?.('resize', onResize);
   initStrip.addEventListener('click', onInitClick);
   windowNode?.addEventListener?.('keydown', onKeydown);
@@ -684,16 +1082,26 @@ export function createCombatHud(api, {
     render,
     resetPosition() {
       savePos({ snap: 'bottom-center' });
+      saveHeight(null);
       render();
     },
-    getState: () => ({ visible: !root.hidden, collapsed, activeMenuId, page, snap: savedPos.snap || 'custom' }),
+    getState: () => ({
+      visible: !root.hidden,
+      collapsed,
+      activeMenuId,
+      page,
+      snap: savedPos.snap || 'custom',
+      height: customHeight,
+    }),
     destroy() {
+      closeMacroModal();
       root.removeEventListener('click', onClick);
+      root.removeEventListener('contextmenu', onContextMenu);
       root.removeEventListener('dblclick', onDblClick);
-      root.removeEventListener('pointerdown', onDragStart);
-      windowNode?.removeEventListener?.('pointermove', onDragMove);
-      windowNode?.removeEventListener?.('pointerup', onDragEnd);
-      windowNode?.removeEventListener?.('pointercancel', onDragEnd);
+      root.removeEventListener('pointerdown', onPointerDown);
+      windowNode?.removeEventListener?.('pointermove', onPointerMove);
+      windowNode?.removeEventListener?.('pointerup', onPointerUp);
+      windowNode?.removeEventListener?.('pointercancel', onPointerUp);
       windowNode?.removeEventListener?.('resize', onResize);
       initStrip.removeEventListener('click', onInitClick);
       windowNode?.removeEventListener?.('keydown', onKeydown);

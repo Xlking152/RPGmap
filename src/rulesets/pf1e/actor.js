@@ -1632,6 +1632,11 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     actor.system.hudPins = normalizeHudPins(operation.pins);
     return { changed: true, value: [...actor.system.hudPins] };
   }
+  if (type === 'hud.setMacros') {
+    const raw = Array.isArray(operation.macros) ? operation.macros : [];
+    actor.system.hudMacros = raw.slice(0, 8).map(m => (m && typeof m === 'object' ? { ...m } : null));
+    return { changed: true, value: actor.system.hudMacros };
+  }
   if (type === 'spellSlot.set-current' || type === 'spellSlot.step' || type === 'spellSlot.set-max') {
     const level = intOr(operation.level, -1);
     if (level < 0 || level > 9) return { changed: false, blocked: 'invalid_spell_level' };
