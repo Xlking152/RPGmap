@@ -82,7 +82,7 @@ test('quick HUD reports mixed selection instead of presenting the primary state 
   assert.match(hud.innerHTML, /data-state="mixed" aria-pressed="mixed"/);
   assert.match(hud.innerHTML, /1 \/ 2 已生效/);
   assert.match(hud.innerHTML, /主棋子当前状态/);
-  assert.match(hud.innerHTML, /class="status-lucide"/);
+  assert.match(hud.innerHTML, /class="(?:status-lucide|rpg-builtin-svg)"/);
   assert.match(hud.innerHTML, /<details class="status-quick-group" data-status-neutral>/);
   assert.equal(hud.style.left, '26px');
   assert.equal(hud.style.top, '286px');

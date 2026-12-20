@@ -8,6 +8,7 @@ const maps = new Map([
   ['3.5.0', '1.1.5'],
   ['3.5.1', '1.1.5'],
   ['3.5.2', '1.1.5'],
+  ['3.6.0', '1.1.5'],
 ]);
 export function releaseMapFor(appVersion) {
   const version = maps.get(String(appVersion).replace(/-rc\.\d+$/, ''));

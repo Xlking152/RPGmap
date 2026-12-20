@@ -1760,7 +1760,7 @@ export function createMcpRuntime({
   onPushHandout = null,
   onPingMap = null,
   readOnly = false,
-  appVersion = '3.5.2',
+  appVersion = '3.6.0',
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
