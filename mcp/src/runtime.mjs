@@ -17,8 +17,11 @@ const STATUS_ICONS = [
 const MOVE_MODES = ['walk', 'jump', 'fly', 'teleport', 'forced'];
 const DESTRUCTION_TARGETS = ['building', 'wall', 'vegetation', 'bridge', 'terrain'];
 const ACTOR_TYPES = ['pc', 'npc', 'monster', 'summon', 'other'];
+const MARKER_KINDS = ['note', 'trap', 'target', 'area'];
+const TOKEN_VISIBILITY_MODES = ['public', 'gm', 'party'];
 export const READONLY_TOOLS = Object.freeze([
   'get_map_state',
+  'get_actor_sheet',
   'query_area_targets',
   'preview_move_path',
   'roll_dice',
@@ -41,6 +44,12 @@ const WRITE_TOOLS = [
   'remove_token',
   'use_door',
   'switch_scene',
+  'post_narration',
+  'spend_resource',
+  'rest_actor',
+  'set_token_visibility',
+  'add_marker',
+  'remove_marker',
 ];
 
 function fail(message, code = 'mcp_invalid_params') {
@@ -248,6 +257,12 @@ function normalizeDamageType(rawType) {
   const text = String(rawType ?? '').trim();
   if (!text) return { canonical: 'L', requested: null };
   const lower = text.toLowerCase();
+  if (lower === 'nonlethal' || text.includes('非致命')) {
+    return { canonical: 'nonlethal', requested: text };
+  }
+  if (lower === 'temp' || lower === 'temphp' || lower === 'temp_hp' || text.includes('临时')) {
+    return { canonical: 'temp', requested: text };
+  }
   if (lower === 'b' || lower === 'bashing' || lower === 'blunt' || text.includes('冲击')) {
     return { canonical: 'B', requested: text };
   }
@@ -258,7 +273,7 @@ function normalizeDamageType(rawType) {
     return { canonical: 'A', requested: text };
   }
   // Flavor damage types (e.g. fire/physical/psychic) default to Lethal ('L')
-  // so Infinite Horror wound-track actors always apply damage cleanly.
+  // so wound-track actors always apply damage cleanly.
   return { canonical: 'L', requested: text };
 }
 
@@ -352,18 +367,38 @@ function tokenPosition(token, map) {
   return null;
 }
 
-function extractHealthSummary(actor, token) {
+function extractHealthSummary(actor, token, activeRuleset = null) {
   const deltaSystem = token?.actorLink === false ? token?.actorDelta?.system : null;
   const baseSystem = actor?.system && typeof actor.system === 'object' ? actor.system : null;
 
-  // Support Infinite Horror canonical runtime.health + forms[].healthBase.baseMax
-  const hasInfiniteHorrorHealth = Boolean(
-    deltaSystem?.runtime?.health
-    || baseSystem?.runtime?.health
-    || Array.isArray(baseSystem?.forms),
-  );
-  if (hasInfiniteHorrorHealth) {
-    const forms = Array.isArray(baseSystem?.forms) ? baseSystem.forms : [];
+  if (actor && typeof activeRuleset?.actor?.derive === 'function' && token?.actorLink !== false) {
+    try {
+      const derived = activeRuleset.actor.derive(actor);
+      const h = derived?.health;
+      if (h && typeof h === 'object' && (h.current !== undefined || h.max !== undefined)) {
+        return {
+          ...(h.mode ? { mode: h.mode } : {}),
+          current: Number(h.current ?? 0),
+          max: Number(h.max ?? 0),
+          ...(h.temp !== undefined ? { temp: Number(h.temp) || 0 } : {}),
+          ...(h.nonlethal !== undefined ? { nonlethal: Number(h.nonlethal) || 0 } : {}),
+          ...(h.mode === 'wound-track' ? {
+            healthy: Number(h.healthy ?? h.current ?? 0),
+            bashing: Number(h.bashing ?? 0),
+            lethal: Number(h.lethal ?? 0),
+            aggravated: Number(h.aggravated ?? 0),
+          } : {}),
+          ...(h.statusLabel ? { statusLabel: h.statusLabel } : {}),
+        };
+      }
+    } catch {
+      // Fall through to structural extraction
+    }
+  }
+
+  // Form-based health runtime (supports wound-track & simple HP)
+  if (Array.isArray(baseSystem?.forms)) {
+    const forms = baseSystem.forms;
     const formId = deltaSystem?.currentFormId || baseSystem?.currentFormId;
     const form = forms.find(item => String(item?.id) === String(formId)) || forms[0] || null;
     const healthRuntime = deltaSystem?.runtime?.health || baseSystem?.runtime?.health || {};
@@ -399,6 +434,25 @@ function extractHealthSummary(actor, token) {
     };
   }
 
+  // Standard HP runtime (HP + optional temp + nonlethal)
+  const runtimeHealth = deltaSystem?.runtime?.health || baseSystem?.runtime?.health || null;
+  if (runtimeHealth && typeof runtimeHealth === 'object') {
+    const rawMax = runtimeHealth.maxOverride !== undefined && runtimeHealth.maxOverride !== null
+      ? Number(runtimeHealth.maxOverride)
+      : Number(baseSystem?.health?.max ?? baseSystem?.health?.maxHp ?? runtimeHealth.max ?? 0);
+    const max = Number.isFinite(rawMax) ? Math.max(0, Math.floor(rawMax)) : 0;
+    const current = runtimeHealth.current !== undefined && runtimeHealth.current !== null
+      ? Math.trunc(Number(runtimeHealth.current))
+      : max;
+    return {
+      mode: runtimeHealth.mode || 'hp',
+      current,
+      max,
+      ...(runtimeHealth.temp !== undefined ? { temp: Math.max(0, Math.trunc(Number(runtimeHealth.temp) || 0)) } : {}),
+      ...(runtimeHealth.nonlethal !== undefined ? { nonlethal: Math.max(0, Math.trunc(Number(runtimeHealth.nonlethal) || 0)) } : {}),
+    };
+  }
+
   // Fallback for generic/custom rulesets storing system.health directly
   const deltaHealth = token?.actorLink === false ? (deltaSystem?.health || token?.actorDelta?.health) : null;
   const baseHealth = baseSystem?.health || actor?.health || null;
@@ -411,6 +465,193 @@ function extractHealthSummary(actor, token) {
     ...(current !== undefined ? { current: Number(current) } : {}),
     ...(max !== undefined ? { max: Number(max) } : {}),
     ...(source.temp !== undefined ? { temp: Number(source.temp) } : {}),
+    ...(source.nonlethal !== undefined ? { nonlethal: Number(source.nonlethal) } : {}),
+  };
+}
+
+function buildActorSheetSummary(actor, token, activeRuleset, byId) {
+  let derived = null;
+  if (actor && typeof activeRuleset?.actor?.derive === 'function') {
+    try {
+      derived = activeRuleset.actor.derive(actor);
+    } catch {
+      derived = null;
+    }
+  }
+  const system = actor?.system && typeof actor.system === 'object' ? actor.system : {};
+  const runtime = system.runtime && typeof system.runtime === 'object' ? system.runtime : {};
+
+  // Attributes / Abilities
+  const attributes = [];
+  if (derived?.abilities && typeof derived.abilities === 'object') {
+    for (const [id, entry] of Object.entries(derived.abilities)) {
+      if (!entry || typeof entry !== 'object') continue;
+      attributes.push({
+        id,
+        name: entry.label || entry.name || id,
+        score: Number(entry.score ?? entry.value ?? 0),
+        ...(entry.mod !== undefined ? { mod: Number(entry.mod) } : {}),
+      });
+    }
+  } else if (Array.isArray(derived?.attributes)) {
+    for (const entry of derived.attributes) {
+      attributes.push({
+        id: String(entry.id || entry.name || ''),
+        name: entry.name || entry.label || String(entry.id || ''),
+        value: Number(entry.total ?? entry.value ?? entry.score ?? 0),
+      });
+    }
+  } else if (Array.isArray(system.forms)) {
+    const form = system.forms.find(f => String(f?.id) === String(system.currentFormId)) || system.forms[0];
+    for (const entry of form?.attributes || []) {
+      attributes.push({
+        id: String(entry.id || entry.name || ''),
+        name: entry.name || entry.label || String(entry.id || ''),
+        value: Number(entry.value ?? entry.base ?? 0),
+      });
+    }
+  }
+
+  // Saving Throws
+  const saves = [];
+  if (derived?.saves && typeof derived.saves === 'object' && !Array.isArray(derived.saves)) {
+    for (const [id, entry] of Object.entries(derived.saves)) {
+      if (!entry || typeof entry !== 'object') continue;
+      saves.push({ id, name: entry.label || entry.name || id, total: Number(entry.total ?? entry.value ?? 0) });
+    }
+  } else if (Array.isArray(derived?.checks?.saves)) {
+    for (const entry of derived.checks.saves) {
+      saves.push({ id: String(entry.id || entry.name || ''), name: entry.name || String(entry.id || ''), total: Number(entry.total ?? entry.value ?? 0) });
+    }
+  } else if (Array.isArray(system.forms)) {
+    const form = system.forms.find(f => String(f?.id) === String(system.currentFormId)) || system.forms[0];
+    for (const entry of form?.checks?.saves || []) {
+      saves.push({ id: String(entry.id || entry.name || ''), name: entry.name || String(entry.id || ''), total: Number(entry.total ?? entry.value ?? 0) });
+    }
+  }
+
+  // Skills
+  const skills = [];
+  const rawSkills = Array.isArray(derived?.skills)
+    ? derived.skills
+    : (Array.isArray(derived?.checks?.skills)
+      ? derived.checks.skills
+      : (Array.isArray(system.skills) ? system.skills : []));
+  for (const entry of rawSkills.slice(0, 60)) {
+    if (!entry || typeof entry !== 'object') continue;
+    skills.push({
+      id: String(entry.id || entry.name || ''),
+      name: entry.name || entry.label || String(entry.id || ''),
+      total: Number(entry.total ?? entry.value ?? entry.bonus ?? 0),
+      ...(entry.ranks !== undefined ? { ranks: Number(entry.ranks) } : {}),
+    });
+  }
+
+  // Spell Slots
+  const spellSlots = [];
+  const rawSlots = derived?.spellcasting?.spellSlots || system.spellcasting?.spellSlots || null;
+  if (rawSlots && typeof rawSlots === 'object') {
+    for (let lvl = 0; lvl <= 9; lvl += 1) {
+      const key = String(lvl);
+      const base = rawSlots[key];
+      const rt = runtime.spellSlots?.[key];
+      const max = Number(rt?.maxOverride ?? base?.max ?? 0);
+      const current = Number(rt?.current ?? base?.current ?? max);
+      if (max > 0 || current > 0) {
+        spellSlots.push({ level: lvl, current, max });
+      }
+    }
+  }
+
+  // Resources (built-in + custom)
+  const resources = [];
+  const seenRes = new Set();
+  if (Array.isArray(derived?.resources)) {
+    for (const res of derived.resources) {
+      if (!res?.id || seenRes.has(String(res.id))) continue;
+      seenRes.add(String(res.id));
+      resources.push({
+        id: String(res.id),
+        name: res.name || res.label || String(res.id),
+        current: Number(res.current ?? 0),
+        max: Number(res.max ?? 0),
+      });
+    }
+  } else {
+    for (const res of system.resources || []) {
+      if (!res?.id || seenRes.has(String(res.id))) continue;
+      seenRes.add(String(res.id));
+      const rt = runtime.resources?.[res.id];
+      const max = Number(rt?.maxOverride ?? res.max ?? 0);
+      const current = Number(rt?.current ?? res.current ?? max);
+      resources.push({ id: String(res.id), name: res.name || String(res.id), current, max });
+    }
+    for (const custom of runtime.customResources || []) {
+      if (!custom?.id || seenRes.has(String(custom.id))) continue;
+      seenRes.add(String(custom.id));
+      resources.push({
+        id: String(custom.id),
+        name: custom.name || String(custom.id),
+        current: Number(custom.current ?? 0),
+        max: Number(custom.max ?? 0),
+      });
+    }
+  }
+
+  // Inventory & Charges
+  const inventory = (Array.isArray(system.inventory) ? system.inventory : []).slice(0, 80).map(item => ({
+    id: String(item.id || ''),
+    name: item.name || String(item.id || '未命名物品'),
+    quantity: Number(item.quantity ?? 1),
+    equipped: Boolean(item.equipped),
+    ...(item.charges && Number(item.charges.max) > 0
+      ? { charges: { current: Number(item.charges.current ?? 0), max: Number(item.charges.max) } }
+      : {}),
+  }));
+
+  // Features
+  const features = (Array.isArray(system.features) ? system.features : []).slice(0, 60).map(feat => ({
+    id: String(feat.id || ''),
+    name: feat.name || String(feat.id || '未命名专长'),
+    ...(feat.category || feat.type ? { category: feat.category || feat.type } : {}),
+  }));
+
+  // Actions & Spells
+  const actions = (Array.isArray(actor?.actions) ? actor.actions : []).slice(0, 80).map(action => ({
+    id: String(action.id || ''),
+    name: action.name || String(action.id || '未命名动作'),
+    ...(action.category || action.kind ? { category: action.category || action.kind } : {}),
+    ...(action.cost?.spellLevel !== undefined && action.cost?.spellLevel !== null
+      ? { spellLevel: Number(action.cost.spellLevel) }
+      : {}),
+    ...(action.cost?.actionType ? { actionType: action.cost.actionType } : {}),
+    ...(action.targeting?.rangeMeters !== undefined ? { rangeMeters: Number(action.targeting.rangeMeters) } : {}),
+  }));
+
+  const actorEffects = token?.actorLink === false
+    ? (token?.actorDelta?.effects || [])
+    : (actor?.effects || []);
+
+  return {
+    actorId: String(actor.id),
+    ...(token ? { tokenId: String(token.id) } : {}),
+    name: actor.name || token?.name || String(actor.id),
+    type: actor.type || 'other',
+    health: extractHealthSummary(actor, token, activeRuleset),
+    ...(derived?.combat?.ac !== undefined ? { ac: derived.combat.ac } : {}),
+    ...(derived?.combat?.initiative !== undefined ? { initiative: derived.combat.initiative } : {}),
+    attributes,
+    saves,
+    skills,
+    spellSlots,
+    resources,
+    inventory,
+    features,
+    actions,
+    statuses: [
+      ...formatEffects(actorEffects, byId),
+      ...(token ? formatEffects(token.effects || [], byId) : []),
+    ],
   };
 }
 
@@ -997,7 +1238,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'apply_hp_change',
-    description: '对一个或多个棋子造成伤害或进行治疗，并同步更新生命条。',
+    description: '对一个或多个棋子造成致命/非致命伤害、治疗恢复或赋予/覆盖临时生命值，并同步更新生命条（兼容多规则生命模型与 B/L/A 伤势类型）。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -1005,9 +1246,10 @@ export const MCP_TOOLS = [
       properties: {
         sceneId: { type: 'string' },
         tokenIds: { type: 'array', minItems: 1, items: { type: 'string' }, description: '目标棋子 ID 数组。' },
-        mode: { type: 'string', enum: ['damage', 'heal'], description: 'damage（造成伤害）或 heal（治疗恢复）。' },
-        amount: { type: 'number', minimum: 1, description: '伤害或治疗数值（正数）。' },
-        damageType: { type: 'string', description: '可选，伤害或恢复对应的伤势类型：B（冲击）/ L（严重，默认）/ A（恶性）。' },
+        mode: { type: 'string', enum: ['damage', 'heal', 'tempHp', 'nonlethal'], description: 'damage（造成伤害）、heal（治疗恢复）、tempHp（临时生命值）或 nonlethal（非致命伤害）。' },
+        amount: { type: 'number', minimum: 0, description: '伤害、治疗或临时生命数值（除 tempHp+set 可为 0 外需为正数）。' },
+        tempHpMode: { type: 'string', enum: ['add', 'set'], description: '仅 mode=tempHp 时有效：add（按规则取较高值给予，默认）或 set（直接覆盖为指定数值，传 0 可清空）。' },
+        damageType: { type: 'string', description: '可选，伤害或恢复类型：B（冲击）/ L（严重，默认）/ A（恶性）/ nonlethal / temp。' },
         narration: { type: 'string', description: '可选，写入聊天栏的战报描述。' },
       },
     },
@@ -1132,7 +1374,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'execute_operations',
-    description: '参考 AIRPCombat 的原子批量执行工具：按顺序在一个原子事务中组合执行多个地图操控动作（移动、范围攻击、Buff、生命值、战斗回合、召唤/移除棋子、开关门、切换场景），任一步骤失败则整批不提交。',
+    description: '参考 AIRPCombat 的原子批量执行工具：按顺序在一个原子事务中组合执行多个跑团与地图操控动作（移动、范围攻击、Buff、生命值/临时生命/非致命伤、战斗回合、召唤/移除棋子、开关门、切换场景、旁白、资源消耗、长休、棋子显隐、地图标记），任一步骤失败则整批不提交。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -1195,17 +1437,151 @@ export const MCP_TOOLS = [
   },
   {
     name: 'grant_compendium_item',
-    description: '将合集库中指定的法术、动作、物品或专长直接复制赋予目标角色，并提交权威世界变更（只读模式禁用）。',
+    description: '将合集库中指定的法术、动作、物品或专长（或可选传入 customItem 临时剧情小道具）直接复制赋予目标角色，并提交权威世界变更（只读模式禁用）。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['actorId', 'itemId'],
+      required: ['actorId'],
       properties: {
         actorId: { type: 'string', description: '目标角色 ID（可从 get_map_state 的 actors 列表获取）。' },
-        itemId: { type: 'string', description: '要赋予的合集条目 ID。' },
+        itemId: { type: 'string', description: '要赋予的合集条目 ID（与 customItem 二选一）。' },
         packId: { type: 'string', description: '可选，条目所属合集包 ID。' },
         rulesetId: { type: 'string', description: '可选，规则集 ID；省略时默认当前世界规则集。' },
+        category: {
+          type: 'string',
+          enum: ['spells', 'actions', 'items', 'features'],
+          description: '可选，搭配 customItem 使用时指定归属分类（默认 items）。',
+        },
+        customItem: {
+          type: 'object',
+          description: '可选，直接赋予的临时剧情物品/技能/专长对象（至少包含 name，无需先入合集库）。',
+          properties: {
+            id: { type: 'string' },
+            name: { type: 'string' },
+            category: { type: 'string', enum: ['spells', 'actions', 'items', 'features'] },
+            description: { type: 'string' },
+            quantity: { type: 'number' },
+            charges: {
+              type: 'object',
+              properties: {
+                current: { type: 'number' },
+                max: { type: 'number' },
+              },
+            },
+          },
+        },
         narration: { type: 'string', description: '可选，赋予完成后写入跑团聊天栏的说明。' },
+      },
+    },
+  },
+  {
+    name: 'get_actor_sheet',
+    description: '只读按需读取单张角色卡核心数值摘要：包含生命值、属性、豁免、技能、法术位、职业与自定义资源、背包物品与充能、专长特性、动作/法术列表及当前状态，便于精准判定而不拉取无关数据。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        actorId: { type: 'string', description: '目标角色 ID（与 tokenId 二选一）。' },
+        tokenId: { type: 'string', description: '目标棋子 ID（与 actorId 二选一，自动解析其关联角色）。' },
+        sceneId: { type: 'string', description: '可选场景 ID，传 tokenId 时默认使用当前活动场景。' },
+      },
+    },
+  },
+  {
+    name: 'post_narration',
+    description: '向跑团聊天栏发送纯剧情旁白、NPC 台词或系统提示（支持指定发言人 speaker 与公开/仅 GM 可见性）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['text'],
+      properties: {
+        text: { type: 'string', description: '旁白、台词或系统提示正文（最多 4000 字）。' },
+        speaker: { type: 'string', description: '可选，发言人或 NPC 名称（如「酒馆老板」「旁白」）。' },
+        visibility: { type: 'string', enum: ['public', 'gm'], description: '可见性：public（全员可见，默认）或 gm（仅 GM 可见）。' },
+      },
+    },
+  },
+  {
+    name: 'spend_resource',
+    description: '扣除或恢复指定角色的法术位（按环位 spellLevel）、职业/自定义资源（resourceId）或物品充能/数量（itemId），并自动写入跑团战报。delta 为负表示消耗（默认 -1），为正表示恢复。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['actorId'],
+      properties: {
+        actorId: { type: 'string', description: '目标角色 ID。' },
+        spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '要消耗或恢复的法术环位（0–9，与 resourceId/itemId 三选一）。' },
+        resourceId: { type: 'string', description: '要消耗或恢复的职业资源或自定义资源 ID（与 spellLevel/itemId 三选一）。' },
+        itemId: { type: 'string', description: '要消耗或恢复充能/数量的背包物品 ID（与 spellLevel/resourceId 三选一）。' },
+        delta: { type: 'integer', description: '变化量：负数表示消耗（默认 -1），正数表示恢复。' },
+        narration: { type: 'string', description: '可选，自定义写入聊天栏的消耗/恢复说明。' },
+      },
+    },
+  },
+  {
+    name: 'rest_actor',
+    description: '对一个或多个角色执行长休恢复：复用现有长休逻辑回满生命值、清除非致命伤，并恢复法术位、职业资源与可充能物品。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['actorIds'],
+      properties: {
+        actorIds: {
+          type: 'array',
+          minItems: 1,
+          items: { type: 'string' },
+          description: '要执行长休的角色 ID 数组。',
+        },
+        narration: { type: 'string', description: '可选，写入聊天栏的长休剧情说明。' },
+      },
+    },
+  },
+  {
+    name: 'set_token_visibility',
+    description: '切换场景中指定棋子的可见性（public 公开 / gm 仅 GM 可见 / party 仅同队可见），支持提前埋伏兵一键现形或角色潜行隐身。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['tokenId', 'visibility'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        tokenId: { type: 'string', description: '目标棋子 ID。' },
+        visibility: { type: 'string', enum: TOKEN_VISIBILITY_MODES, description: '目标可见性：public / gm / party。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的现形/隐匿描述。' },
+      },
+    },
+  },
+  {
+    name: 'add_marker',
+    description: '在地图指定坐标 (x, y) 放置线索点、陷阱、路标或区域标记（支持公开或仅 GM 可见）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['x', 'y', 'label'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        markerId: { type: 'string', description: '可选，自定义标记 ID；省略时自动生成。' },
+        x: { type: 'number', description: '横坐标（地图单位）。' },
+        y: { type: 'number', description: '纵坐标（地图单位）。' },
+        label: { type: 'string', description: '标记显示名称（如「隐秘绊线」「线索：血字」）。' },
+        kind: { type: 'string', enum: MARKER_KINDS, description: '标记类型：note（线索/注释，默认）、trap（陷阱）、target（路标/目标点）、area（区域）。' },
+        visibility: { type: 'string', enum: TOKEN_VISIBILITY_MODES, description: '可见性：public / gm / party（陷阱默认 gm，其余默认 public）。' },
+        description: { type: 'string', description: '可选，标记详细备注。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的提示说明。' },
+      },
+    },
+  },
+  {
+    name: 'remove_marker',
+    description: '从当前场景中移除指定 ID 的地图标记（如已触发陷阱或已探索线索点）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['markerId'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        markerId: { type: 'string', description: '要移除的标记 ID。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的移除说明。' },
       },
     },
   },
@@ -1522,11 +1898,39 @@ export function createMcpRuntime({
 
     if (toolName === 'apply_hp_change') {
       if (!Array.isArray(args.tokenIds) || !args.tokenIds.length) throw fail('tokenIds 不能为空');
-      const mode = args.mode === 'heal' ? 'heal' : args.mode === 'damage' ? 'damage' : null;
-      if (!mode) throw fail('mode 必须是 damage 或 heal');
-      const amount = asFiniteNumber(Number(args.amount), 'amount', { min: 0.0001 });
+      const mode = ['damage', 'heal', 'tempHp', 'nonlethal'].includes(args.mode) ? args.mode : null;
+      if (!mode) throw fail('mode 必须是 damage、heal、tempHp 或 nonlethal');
+      const tempHpMode = args.tempHpMode === 'set' ? 'set' : 'add';
+      const minAmount = mode === 'tempHp' && tempHpMode === 'set' ? 0 : 0.0001;
+      const amount = asFiniteNumber(Number(args.amount), 'amount', { min: minAmount });
       const damageSpec = normalizeDamageType(args.damageType);
-      const operationType = mode === 'heal' ? 'health.healing' : 'health.damage';
+
+      let operationType = 'health.damage';
+      let buildOp = () => ({ type: 'health.damage', amount, damageType: damageSpec.canonical });
+      let effectiveDamageType = damageSpec.canonical;
+      let chatEvent = 'damage';
+
+      if (mode === 'heal') {
+        operationType = 'health.healing';
+        buildOp = () => ({ type: 'health.healing', amount, damageType: damageSpec.canonical });
+        chatEvent = 'healing';
+      } else if (mode === 'nonlethal') {
+        operationType = 'health.damage';
+        effectiveDamageType = 'nonlethal';
+        buildOp = () => ({ type: 'health.damage', amount, damageType: 'nonlethal' });
+        chatEvent = 'damage';
+      } else if (mode === 'tempHp') {
+        effectiveDamageType = 'temp';
+        chatEvent = 'healing';
+        if (tempHpMode === 'set') {
+          operationType = 'health.runtime';
+          buildOp = () => ({ type: 'health.runtime', operation: { type: 'set-temp', value: Math.max(0, Math.trunc(amount)) } });
+        } else {
+          operationType = 'health.healing';
+          buildOp = () => ({ type: 'health.healing', amount, damageType: 'temp' });
+        }
+      }
+
       const targets = args.tokenIds.map(tid => {
         const token = findToken(scene, tid, draftState);
         return String(token.id);
@@ -1537,23 +1941,20 @@ export function createMcpRuntime({
           payload: {
             sceneId: String(scene.id),
             tokenId: tid,
-            operation: {
-              type: operationType,
-              amount,
-              damageType: damageSpec.canonical,
-            },
+            operation: buildOp(),
           },
         });
       }
       if (args.narration) {
-        ops.push({ type: 'chat.append', payload: { event: mode === 'heal' ? 'healing' : 'damage', text: asString(args.narration, 'narration') } });
+        ops.push({ type: 'chat.append', payload: { event: chatEvent, text: asString(args.narration, 'narration') } });
       }
       summary = {
         tool: 'apply_hp_change',
         mode,
         operationType,
         amount,
-        damageType: damageSpec.canonical,
+        damageType: effectiveDamageType,
+        ...(mode === 'tempHp' ? { tempHpMode } : {}),
         ...(damageSpec.requested ? { requestedDamageType: damageSpec.requested } : {}),
         tokenIds: targets,
       };
@@ -1842,6 +2243,312 @@ export function createMcpRuntime({
       return { ops, summary };
     }
 
+    if (toolName === 'post_narration') {
+      const text = asString(args.text, 'text', { maxLength: 4000 });
+      const speaker = args.speaker !== undefined
+        ? asString(args.speaker, 'speaker', { required: false, maxLength: 80 })
+        : '';
+      const rawVisibility = args.visibility !== undefined
+        ? asString(args.visibility, 'visibility', { required: false, maxLength: 16 }).toLowerCase()
+        : 'public';
+      if (!['public', 'gm'].includes(rawVisibility)) {
+        throw fail('visibility 必须为 public 或 gm', 'invalid_argument');
+      }
+      const displayText = speaker ? `【${speaker}】${text}` : text;
+      ops.push({
+        type: 'chat.append',
+        payload: {
+          event: 'narration',
+          text: displayText,
+          data: {
+            kind: 'narration',
+            visibility: rawVisibility,
+            ...(speaker ? { speaker } : {}),
+          },
+        },
+      });
+      summary = {
+        tool: 'post_narration',
+        ...(speaker ? { speaker } : {}),
+        text: displayText,
+        visibility: rawVisibility,
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'spend_resource') {
+      const worldV2 = activeWorldV2(state);
+      const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
+      const actor = findActor(worldV2, actorId, draftState);
+      if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+      const delta = args.delta !== undefined && args.delta !== null
+        ? Math.trunc(asFiniteNumber(Number(args.delta), 'delta', { min: -999, max: 999 }))
+        : -1;
+      if (delta === 0) throw fail('delta 不能为 0');
+
+      const hasSpell = args.spellLevel !== undefined && args.spellLevel !== null;
+      const hasResource = typeof args.resourceId === 'string' && args.resourceId.trim().length > 0;
+      const hasItem = typeof args.itemId === 'string' && args.itemId.trim().length > 0;
+      const targetKinds = [hasSpell, hasResource, hasItem].filter(Boolean).length;
+      if (targetKinds !== 1) {
+        throw fail('请在 spellLevel、resourceId、itemId 中恰好指定一项');
+      }
+
+      const actorName = actor.name || String(actor.id);
+      let resourceKind = '';
+      let targetLabel = '';
+      let targetKey = null;
+
+      if (hasSpell) {
+        const level = Math.trunc(asFiniteNumber(Number(args.spellLevel), 'spellLevel', { min: 0, max: 9 }));
+        ops.push({
+          type: 'actor.runtime.perform',
+          payload: {
+            actorId: String(actor.id),
+            operation: { type: 'spellSlot.step', level, amount: delta },
+          },
+        });
+        resourceKind = 'spellSlot';
+        targetKey = level;
+        targetLabel = `${level} 环法术位`;
+      } else if (hasResource) {
+        const resourceId = asString(args.resourceId, 'resourceId', { maxLength: 160 });
+        ops.push({
+          type: 'actor.runtime.perform',
+          payload: {
+            actorId: String(actor.id),
+            operation: { type: 'resource.step', resourceId, amount: delta },
+          },
+        });
+        resourceKind = 'resource';
+        targetKey = resourceId;
+        const foundRes = (actor.system?.resources || []).find(r => String(r?.id) === resourceId)
+          || (actor.system?.runtime?.customResources || []).find(r => String(r?.id) === resourceId);
+        targetLabel = foundRes?.name || resourceId;
+      } else {
+        const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
+        const inv = Array.isArray(actor.system?.inventory) ? actor.system.inventory : [];
+        const foundItem = inv.find(entry => String(entry?.id) === itemId);
+        if (delta < 0) {
+          ops.push({
+            type: 'actor.runtime.perform',
+            payload: {
+              actorId: String(actor.id),
+              operation: { type: 'item.consume', itemId, amount: Math.abs(delta) },
+            },
+          });
+        } else {
+          if (!foundItem) throw fail(`角色「${actorName}」背包中找不到物品：${itemId}`, 'item_not_found');
+          const nextItem = structuredClone(foundItem);
+          if (nextItem.charges && Number(nextItem.charges.max) > 0) {
+            nextItem.charges.current = Math.min(
+              Number(nextItem.charges.max),
+              Math.max(0, Number(nextItem.charges.current ?? 0) + delta),
+            );
+          } else {
+            nextItem.quantity = Math.max(0, Number(nextItem.quantity ?? 0) + delta);
+          }
+          ops.push({
+            type: 'actor.runtime.perform',
+            payload: {
+              actorId: String(actor.id),
+              operation: { type: 'item.upsert', item: nextItem },
+            },
+          });
+        }
+        resourceKind = 'item';
+        targetKey = itemId;
+        targetLabel = foundItem?.name || itemId;
+      }
+
+      const defaultLog = `${actorName} ${delta < 0 ? '消耗' : '恢复'}了 ${Math.abs(delta)} 点「${targetLabel}」`;
+      ops.push({
+        type: 'chat.append',
+        payload: {
+          event: 'combat',
+          text: args.narration ? asString(args.narration, 'narration') : defaultLog,
+        },
+      });
+      summary = {
+        tool: 'spend_resource',
+        actorId: String(actor.id),
+        actorName,
+        resourceKind,
+        target: targetKey,
+        delta,
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'rest_actor') {
+      const worldV2 = activeWorldV2(state);
+      const rawIds = Array.isArray(args.actorIds) && args.actorIds.length
+        ? args.actorIds
+        : (args.actorId ? [args.actorId] : []);
+      if (!rawIds.length) throw fail('请提供至少一个 actorIds');
+      const restedActors = [];
+      for (const rawId of rawIds) {
+        const actorId = asString(rawId, 'actorIds[]', { maxLength: 160 });
+        const actor = findActor(worldV2, actorId, draftState);
+        if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+        const usesFormHealth = Array.isArray(actor.system?.forms) && !actor.system?.spellcasting;
+        if (usesFormHealth) {
+          ops.push({
+            type: 'actor.runtime.perform',
+            payload: { actorId: String(actor.id), operation: { type: 'health.healing', amount: 9999, damageType: 'B' } },
+          });
+          ops.push({
+            type: 'actor.runtime.perform',
+            payload: { actorId: String(actor.id), operation: { type: 'health.healing', amount: 9999, damageType: 'L' } },
+          });
+          for (const res of actor.system?.runtime?.customResources || []) {
+            if (res?.id && Number(res.max) > 0) {
+              ops.push({
+                type: 'actor.runtime.perform',
+                payload: { actorId: String(actor.id), operation: { type: 'resource.set-current', resourceId: String(res.id), value: Number(res.max) } },
+              });
+            }
+          }
+        } else {
+          ops.push({
+            type: 'actor.runtime.perform',
+            payload: { actorId: String(actor.id), operation: { type: 'rest.long' } },
+          });
+        }
+        restedActors.push({ actorId: String(actor.id), name: actor.name || String(actor.id) });
+      }
+      const namesText = restedActors.map(a => a.name).join('、');
+      ops.push({
+        type: 'chat.append',
+        payload: {
+          event: 'healing',
+          text: args.narration ? asString(args.narration, 'narration') : `${namesText} 完成了长休，生命值与资源已恢复。`,
+        },
+      });
+      summary = {
+        tool: 'rest_actor',
+        actorIds: restedActors.map(a => a.actorId),
+        actors: restedActors,
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'set_token_visibility') {
+      const tokenId = asString(args.tokenId, 'tokenId', { maxLength: 160 });
+      const token = findToken(scene, tokenId, draftState);
+      const visibility = asString(args.visibility, 'visibility', { maxLength: 16 }).toLowerCase();
+      if (!TOKEN_VISIBILITY_MODES.includes(visibility)) {
+        throw fail(`visibility 必须是 ${TOKEN_VISIBILITY_MODES.join(' / ')}`, 'invalid_argument');
+      }
+      ops.push({
+        type: 'token.access.patch',
+        payload: {
+          sceneId: String(scene.id),
+          tokenId: String(token.id),
+          patch: { visibility: { mode: visibility } },
+        },
+      });
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'set_token_visibility',
+        sceneId: String(scene.id),
+        tokenId: String(token.id),
+        name: token.name || String(token.id),
+        visibility,
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'add_marker') {
+      const x = asFiniteNumber(Number(args.x), 'x');
+      const y = asFiniteNumber(Number(args.y), 'y');
+      const label = asString(args.label, 'label', { maxLength: 80 });
+      const kind = args.kind !== undefined
+        ? asString(args.kind, 'kind', { maxLength: 24 }).toLowerCase()
+        : 'note';
+      if (!MARKER_KINDS.includes(kind)) {
+        throw fail(`kind 必须是 ${MARKER_KINDS.join(' / ')}`, 'invalid_argument');
+      }
+      const defaultVis = kind === 'trap' ? 'gm' : 'public';
+      const visibility = args.visibility !== undefined
+        ? asString(args.visibility, 'visibility', { maxLength: 16 }).toLowerCase()
+        : defaultVis;
+      if (!['public', 'gm', 'party'].includes(visibility)) {
+        throw fail('visibility 必须是 public、gm 或 party', 'invalid_argument');
+      }
+      const markerId = args.markerId
+        ? asString(args.markerId, 'markerId', { maxLength: 160 })
+        : `marker-${randomUUID().slice(0, 8)}`;
+      const description = args.description !== undefined
+        ? asString(args.description, 'description', { required: false, maxLength: 1000 })
+        : '';
+      const marker = {
+        id: markerId,
+        kind,
+        name: label,
+        x,
+        y,
+        ...(description ? { description } : {}),
+        visibility: { mode: visibility, userIds: [] },
+      };
+      ops.push({
+        type: 'marker.upsert',
+        payload: { sceneId: String(scene.id), marker },
+      });
+      if (draftState?.addedMarkersByScene) {
+        const sid = String(scene.id);
+        if (!draftState.addedMarkersByScene.has(sid)) draftState.addedMarkersByScene.set(sid, new Map());
+        draftState.addedMarkersByScene.get(sid).set(markerId, marker);
+        draftState.removedMarkerIdsByScene?.get(sid)?.delete(markerId);
+      }
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'narration', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'add_marker',
+        sceneId: String(scene.id),
+        markerId,
+        label,
+        kind,
+        position: { x, y },
+        visibility,
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'remove_marker') {
+      const markerId = asString(args.markerId, 'markerId', { maxLength: 160 });
+      const sid = String(scene.id);
+      const removedSet = draftState?.removedMarkerIdsByScene?.get(sid);
+      const addedMap = draftState?.addedMarkersByScene?.get(sid);
+      const existsInScene = (scene.markers || []).some(m => String(m?.id) === markerId)
+        && !(removedSet && removedSet.has(markerId));
+      const existsInDraft = Boolean(addedMap && addedMap.has(markerId));
+      if (!existsInScene && !existsInDraft) {
+        throw fail(`在场景「${scene.name || scene.id}」中找不到标记：${markerId}`, 'marker_not_found');
+      }
+      ops.push({
+        type: 'marker.delete',
+        payload: { sceneId: sid, markerId },
+      });
+      if (draftState?.removedMarkerIdsByScene) {
+        if (!draftState.removedMarkerIdsByScene.has(sid)) draftState.removedMarkerIdsByScene.set(sid, new Set());
+        draftState.removedMarkerIdsByScene.get(sid).add(markerId);
+        draftState.addedMarkersByScene?.get(sid)?.delete(markerId);
+      }
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'narration', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'remove_marker',
+        sceneId: sid,
+        markerId,
+      };
+      return { ops, summary };
+    }
+
     throw fail(`不支持的写入工具：${toolName}`);
   }
 
@@ -2020,38 +2727,96 @@ export function createMcpRuntime({
       });
     }
 
+    if (name === 'get_actor_sheet') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const worldV2 = activeWorldV2(state);
+      const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
+      const { byId } = resolveStatusCatalog(state);
+      let token = null;
+      let actor = null;
+      if (args.tokenId) {
+        const scene = findScene(state, args.sceneId || null);
+        token = findToken(scene, asString(args.tokenId, 'tokenId', { maxLength: 160 }));
+        actor = findActor(worldV2, token.actorId);
+        if (!actor) throw fail(`棋子 ${token.id} 关联的角色不存在`, 'actor_not_found');
+      } else if (args.actorId) {
+        const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
+        actor = findActor(worldV2, actorId);
+        if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+        const scene = findScene(state, args.sceneId || null);
+        token = (scene.tokens || []).find(t => String(t.actorId) === String(actor.id)) || null;
+      } else {
+        throw fail('请提供 actorId 或 tokenId');
+      }
+      const summary = buildActorSheetSummary(actor, token, activeRuleset, byId);
+      return toolJsonResult({
+        worldId: worldSnapshot.worldId,
+        rulesetId: worldV2?.ruleset?.id || activeRuleset?.id || null,
+        ...summary,
+      });
+    }
+
     if (name === 'grant_compendium_item') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
       const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
       const actor = findActor(worldV2, actorId);
       if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
-      const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
-      const packId = args.packId !== undefined ? asString(args.packId, 'packId', { required: false, maxLength: 64 }) : '';
-      const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
-      const store = resolveCompendiumStore();
-      const found = await store.getItem({ rulesetId, packId, itemId });
-      if (!found) {
-        throw fail(`未找到合集条目：${packId ? `${packId}/` : ''}${itemId}（规则集 ${rulesetId}）`, 'compendium_item_not_found');
+
+      let resolvedCategory = '';
+      let payloadItem = null;
+      let resolvedPackId = null;
+      let resolvedItemId = '';
+      let resolvedItemName = '';
+
+      if (args.customItem && typeof args.customItem === 'object' && !Array.isArray(args.customItem)) {
+        const rawCustom = structuredClone(args.customItem);
+        resolvedItemName = asString(rawCustom.name || '剧情物品', 'customItem.name', { maxLength: 120 });
+        resolvedItemId = rawCustom.id
+          ? asString(String(rawCustom.id), 'customItem.id', { maxLength: 160 })
+          : `custom-${randomUUID().slice(0, 8)}`;
+        rawCustom.id = resolvedItemId;
+        rawCustom.name = resolvedItemName;
+        const catCandidate = String(args.category || rawCustom.category || 'items').trim().toLowerCase();
+        if (!['spells', 'actions', 'items', 'features'].includes(catCandidate)) {
+          throw fail(`customItem 分类不支持：${catCandidate}（仅支持 spells / actions / items / features）`, 'unsupported_grant_category');
+        }
+        resolvedCategory = catCandidate;
+        payloadItem = rawCustom;
+      } else {
+        const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
+        const packId = args.packId !== undefined ? asString(args.packId, 'packId', { required: false, maxLength: 64 }) : '';
+        const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
+        const store = resolveCompendiumStore();
+        const found = await store.getItem({ rulesetId, packId, itemId });
+        if (!found) {
+          throw fail(`未找到合集条目：${packId ? `${packId}/` : ''}${itemId}（规则集 ${rulesetId}）`, 'compendium_item_not_found');
+        }
+        resolvedCategory = found.category;
+        payloadItem = structuredClone(found.item);
+        resolvedPackId = found.packId;
+        resolvedItemId = found.id;
+        resolvedItemName = found.name;
       }
+
       const ops = [];
-      if (found.category === 'spells' || found.category === 'actions') {
+      if (resolvedCategory === 'spells' || resolvedCategory === 'actions') {
         ops.push({
           type: 'actor.action.upsert',
-          payload: { actorId: String(actor.id), action: structuredClone(found.item) },
+          payload: { actorId: String(actor.id), action: payloadItem },
         });
-      } else if (found.category === 'items') {
+      } else if (resolvedCategory === 'items') {
         ops.push({
           type: 'actor.runtime.perform',
-          payload: { actorId: String(actor.id), operation: { type: 'inventory.upsert', item: structuredClone(found.item) } },
+          payload: { actorId: String(actor.id), operation: { type: 'item.upsert', item: payloadItem } },
         });
-      } else if (found.category === 'features') {
+      } else if (resolvedCategory === 'features') {
         ops.push({
           type: 'actor.runtime.perform',
-          payload: { actorId: String(actor.id), operation: { type: 'feature.upsert', feature: structuredClone(found.item) } },
+          payload: { actorId: String(actor.id), operation: { type: 'feature.upsert', feature: payloadItem } },
         });
       } else {
-        throw fail(`合集分类「${found.category}」不支持直接赋予角色卡`, 'unsupported_grant_category');
+        throw fail(`合集分类「${resolvedCategory}」不支持直接赋予角色卡`, 'unsupported_grant_category');
       }
       if (args.narration) {
         ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
@@ -2067,10 +2832,11 @@ export function createMcpRuntime({
         tool: 'grant_compendium_item',
         actorId: String(actor.id),
         actorName: actor.name || String(actor.id),
-        packId: found.packId,
-        itemId: found.id,
-        itemName: found.name,
-        category: found.category,
+        packId: resolvedPackId,
+        itemId: resolvedItemId,
+        itemName: resolvedItemName,
+        category: resolvedCategory,
+        custom: resolvedPackId === null,
         operationType: ops[0].type,
       });
     }
@@ -2080,6 +2846,7 @@ export function createMcpRuntime({
       const worldV2 = activeWorldV2(state);
       const scene = findScene(state, args.sceneId || null);
       const map = getMapForScene(scene) || {};
+      const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       const { definitions, byId } = resolveStatusCatalog(state);
       const tokens = (scene.tokens || []).map(token => {
         const actor = findActor(worldV2, token.actorId);
@@ -2094,8 +2861,9 @@ export function createMcpRuntime({
           actorType: actor?.type || null,
           actorLink: token.actorLink !== false,
           placement: token.placement || 'map',
+          visibility: token.visibility?.mode || 'public',
           position: pos,
-          health: extractHealthSummary(actor, token),
+          health: extractHealthSummary(actor, token, activeRuleset),
           statuses: [
             ...formatEffects(actorEffects, byId),
             ...formatEffects(token.effects || [], byId),
@@ -2121,10 +2889,18 @@ export function createMcpRuntime({
           actorId: String(actor.id),
           name: actor.name || String(actor.id),
           type: actor.type || 'other',
-          health: extractHealthSummary(actor, null),
+          health: extractHealthSummary(actor, null, activeRuleset),
         })),
         combat: formatCombatSummary(state?.preferences?.combatSystem?.combat || null, scene, worldV2),
         doors: listSceneDoors(scene, map),
+        markers: (scene.markers || []).map(marker => ({
+          markerId: String(marker.id),
+          label: marker.name || String(marker.id),
+          kind: marker.kind || 'note',
+          position: { x: Number(marker.x) || 0, y: Number(marker.y) || 0 },
+          visibility: marker.visibility?.mode || 'public',
+          ...(marker.description ? { description: marker.description } : {}),
+        })),
         tokens,
         attackAreas: (scene.attackAreas || []).map(area => ({
           id: area.id,
@@ -2309,6 +3085,8 @@ export function createMcpRuntime({
         removedTokenIdsByScene: new Map(),
         movedTokensByScene: new Map(),
         createdStatusDefinitions: new Map(),
+        addedMarkersByScene: new Map(),
+        removedMarkerIdsByScene: new Map(),
       };
       const allOps = [];
       const summaries = [];
@@ -2387,8 +3165,8 @@ export function createMcpRuntime({
             version: appVersion,
           },
           instructions: isReadOnly
-            ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
-            : 'RPGmap 原生跑团地图 MCP 服务。调用前建议先调用 get_map_state 获取当前场景、棋子、战斗先攻与门 ID，可用 search_compendium / get_compendium_item 按需查阅技能与法术合集，用 grant_compendium_item 赋予角色技能/法术/物品/专长，用 preview_move_path / query_area_targets 预演寻路与范围，用 roll_dice 掷骰，再执行 move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene 或原子组合 execute_operations。',
+            ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、get_actor_sheet、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
+            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；施法或消耗道具后用 spend_resource 扣减法术位/资源/充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
         },
       };
     }

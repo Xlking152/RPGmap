@@ -15,12 +15,20 @@
 - 支持可拖拽大窗与 `Esc` 关闭，配备合集包下拉、分类切换、环位快速胶囊（存在 `cost.spellLevel` 条目时自动显示 `0环`–`9环`）、实时关键词搜索、导入/导出/删除外置包，以及左分页列表 + 右完整详情视图。
 - 提供三大一键操作：**复制到选中角色**（遵循三态改卡权限）、**复制 JSON 模板**（便于玩家微调自创技能再导入）与 **导入至当前世界 / 直接施放**（GM 权限下支持加入世界共享库或直接拉起施放面板）。
 
-### MCP 按需查库工具（零上下文膨胀）
+### MCP 跑团全闭环工具集（29 个工具，栖羽终端免更新自动发现）
 
-- 在 `mcp/src/runtime.mjs` 新增 3 个按需合集工具（工具总数增至 22 个）：
+- **按需合集查库（3 个）**：
   - `search_compendium`（只读可用）：按关键词、分类、环位与合集包检索，仅返回 `<= 80` 字精简摘要，避免撑爆 AI 上下文；
-  - `get_compendium_item`（只读可用）：按需返回单条完整结构化数据（`description`、`cost`、`targeting`、`check`、`effects`、`rangeMeters` 等），便于栖羽终端精准衔接 `roll_dice` / `cast_area_attack` / `add_buff`；
-  - `grant_compendium_item`（写入工具，只读模式禁用）：将合集中的法术/动作/物品/专长直接赋予目标角色并提交权威世界变更。
+  - `get_compendium_item`（只读可用）：按需返回单条完整结构化数据（`description`、`cost`、`targeting`、`check`、`effects`、`rangeMeters` 等）；
+  - `grant_compendium_item`（写入工具，只读模式禁用）：将合集中的法术/动作/物品/专长或临时剧情小道具（`customItem`）直接赋予目标角色并提交权威世界变更。
+- **过剧情与战斗全闭环（7 个新增 + 1 个增强，均纳入 `execute_operations` 原子批处理并更新 `initialize` 引导）**：
+  - `get_actor_sheet`（只读可用）：按 `actorId` 或 `tokenId` 按需读取单张角色卡核心数值摘要（属性、豁免、技能、法术位、职业/自定义资源、背包与充能、专长、动作与状态）；
+  - `post_narration`（写入）：向聊天栏发送剧情旁白、NPC 台词或系统提示（支持 `speaker`、`visibility: 'public' | 'gm'`）；
+  - `spend_resource`（写入）：扣除或恢复角色的法术位（`spellLevel`）、职业/自定义资源（`resourceId`）或物品充能/数量（`itemId` + `delta`），并写入战报；
+  - `rest_actor`（写入）：对一个或多个角色执行长休恢复（回满 HP、清除非致命伤、恢复法术位/资源/充能）；
+  - `set_token_visibility`（写入）：切换棋子可见性（`public` / `gm` / `party`），支持伏兵现形与潜行隐身；
+  - `add_marker` & `remove_marker`（写入）：在地图 `(x, y)` 放置或移除线索点/陷阱/路标/区域标记（支持 `public` / `gm` / `party`），并在 `get_map_state` 中返回场景 `markers` 列表；
+  - 增强 `apply_hp_change`：支持 `tempHp`（`add` / `set` 临时生命）与 `nonlethal`（非致命伤害）模式，保持无限恐怖 `B/L/A` 100% 向后兼容。
 
 ## v3.5.1
 

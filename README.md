@@ -56,13 +56,13 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 ## 与栖羽终端（AI 主持人 / 多智能体工作台）联机
 
-RPGmap 内置原生 **MCP（Model Context Protocol）** 服务端（Streamable HTTP，默认运行于本地端口的 `/mcp`，提供 22 个地图态势查询、寻路预演、棋子移动/召唤、范围攻击、Buff/生命管理、回合推进、掷骰与按需合集查库工具），并在 `v3.5.1`–`v3.5.2` 持续增强了**跨应用自动发现握手协议**与**按需合集查库能力**：
+RPGmap 内置原生 **MCP（Model Context Protocol）** 服务端（Streamable HTTP，默认运行于本地端口的 `/mcp`，提供 29 个地图态势与角色卡查询、寻路预演、棋子移动/召唤/显隐、范围攻击、Buff/生命（含临时生命与非致命伤）、剧情旁白、法术位/资源/充能消耗、长休恢复、地图线索/陷阱标记、回合推进、掷骰与按需合集查库工具），并在 `v3.5.1`–`v3.5.2` 持续增强了**跨应用自动发现握手协议**与**跑团全闭环工具集**：
 
 - **零配置自动发现**：RPGmap 启动并监听本地端口后，自动原子写入 `%LOCALAPPDATA%\RPGmap\runtime-endpoint.json`（含 `url`、`mcpEndpoint`、`version`、`pid`、`worldId` 等元数据，**绝不写入任何密钥**），退出时按 PID 自动清理；桌面端同步写入 `install-manifest.json` 供外部工作台在未启动时一键拉起。
 - **与 [栖羽终端（Qiyu Terminal）](https://github.com/Xlking152/QiyuTerminal) 双向联动**：
   - 免填端口自动发现并直连 RPGmap `/mcp`；
-  - AI 主持人实时读取地图态势、战局棋子与角色状态并权威控图；
-  - 通过 `search_compendium` / `get_compendium_item` / `grant_compendium_item` 按需检索外置与内置合集库（精简摘要零上下文膨胀，按需取完整公式并一键赋予角色）；
+  - AI 主持人通过 `get_map_state` / `get_actor_sheet` 实时读取地图态势与角色卡，结合 `post_narration`、`add_marker`/`remove_marker`、`set_token_visibility`、`spend_resource`、`rest_actor` 与权威控图工具完成过剧情与战斗全闭环；
+  - 通过 `search_compendium` / `get_compendium_item` / `grant_compendium_item` 按需检索外置与内置合集库（精简摘要零上下文膨胀，按需取完整公式并一键赋予角色或临时剧情道具）；
   - 基于统一 `schemaVersion: 1` 交换格式实现角色卡（`actor-card`）、合集包（`compendium-pack`）与 3D 骰子预设（`dice-preset`）跨端无损互通；
   - 在栖羽终端发起的公开或暗骰 `roll_dice` 会实时同步写入 RPGmap 聊天栏，并在桌面上滚出对应的 3D 物理骰子或暗骰幽灵骰。
 
@@ -80,7 +80,7 @@ RPGmap 内置原生 **MCP（Model Context Protocol）** 服务端（Streamable H
 | maps/ | 地图制作源与实际依赖资源 |
 | 素材库/ | 公共制图素材和稳定资源索引 |
 | src/contracts/、src/adapters/、deployment/local-server/ | 共享契约、环境适配、网络、存储与跨应用发现握手 |
-| mcp/ | 零依赖独立原生 MCP 子项目（22 个地图与合集工具、`/mcp` HTTP 与 Stdio 桥接） |
+| mcp/ | 零依赖独立原生 MCP 子项目（29 个跑团全闭环与合集工具、`/mcp` HTTP 与 Stdio 桥接） |
 | tests/、scripts/ | 回归测试、必要夹具和构建检查 |
 | 文档/ | 当前用户和开发说明 |
 

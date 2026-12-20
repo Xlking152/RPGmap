@@ -128,6 +128,21 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
           scene.featureStates[op.payload.featureId] = { open: op.payload.action === 'open' };
         } else if (op.type === 'scene.activate') {
           worldV2.activeSceneId = op.payload.sceneId;
+        } else if (op.type === 'token.access.patch') {
+          const scene = getScene(op.payload.sceneId);
+          const tok = scene.tokens.find(t => t.id === op.payload.tokenId);
+          if (tok && op.payload.patch?.visibility) {
+            tok.visibility = { ...(tok.visibility || {}), ...op.payload.patch.visibility };
+          }
+        } else if (op.type === 'marker.upsert') {
+          const scene = getScene(op.payload.sceneId);
+          scene.markers = Array.isArray(scene.markers) ? scene.markers : [];
+          const idx = scene.markers.findIndex(m => m.id === op.payload.marker.id);
+          if (idx < 0) scene.markers.push(structuredClone(op.payload.marker));
+          else scene.markers[idx] = structuredClone(op.payload.marker);
+        } else if (op.type === 'marker.delete') {
+          const scene = getScene(op.payload.sceneId);
+          scene.markers = (scene.markers || []).filter(m => m.id !== op.payload.markerId);
         } else if (op.type === 'combat.replace') {
           world.state.preferences.combatSystem = structuredClone(op.payload.combatSystem);
         } else if (op.type === 'combat.advance') {
@@ -146,20 +161,26 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 22 native map control and compendium tools', async () => {
+test('MCP initialize and tools/list expose all 29 native map control, story, and compendium tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
   assert.equal(init.result.protocolVersion, '2025-03-26');
+  assert.match(init.result.instructions, /search_compendium/);
+  assert.match(init.result.instructions, /post_narration/);
+  assert.match(init.result.instructions, /spend_resource/);
+  assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 22);
+  assert.equal(names.length, 29);
   for (const required of [
-    'get_map_state', 'query_area_targets', 'preview_move_path', 'roll_dice',
+    'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
     'search_compendium', 'get_compendium_item', 'grant_compendium_item',
     'move_token', 'cast_area_attack', 'clear_area_attacks',
     'add_buff', 'update_buff', 'remove_buff', 'apply_hp_change',
     'start_combat', 'next_turn', 'end_combat', 'spawn_token', 'remove_token', 'use_door', 'switch_scene',
+    'post_narration', 'spend_resource', 'rest_actor',
+    'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
   ]) {
     assert.ok(names.includes(required), `missing tool ${required}`);
@@ -585,7 +606,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 22);
+  assert.equal(resGet.body.tools.length, 29);
   assert.equal(resGet.body.readOnly, false);
 
   // Untrusted browser Origin is rejected on loopback without secret
@@ -827,8 +848,228 @@ test('search_compendium, get_compendium_item, and grant_compendium_item work on-
     const grantItemBody = JSON.parse(grantItem.result.content[0].text);
     assert.equal(grantItemBody.status, 'committed');
     assert.equal(grantItemBody.operationType, 'actor.runtime.perform');
-    assert.equal(rw.commits.at(-1).operations[0].payload.operation.type, 'inventory.upsert');
+    assert.equal(rw.commits.at(-1).operations[0].payload.operation.type, 'item.upsert');
+
+    // customItem story prop grant without compendium lookup
+    const grantCustom = await rw.runtime.handleRpcMessage({
+      jsonrpc: '2.0',
+      id: 306,
+      method: 'tools/call',
+      params: {
+        name: 'grant_compendium_item',
+        arguments: {
+          actorId: 'actor-hero',
+          customItem: { name: '生锈的地下室钥匙', description: '似乎能打开酒馆后门', quantity: 1 },
+          narration: '林风在桌上捡到了生锈的地下室钥匙。',
+        },
+      },
+    });
+    const grantCustomBody = JSON.parse(grantCustom.result.content[0].text);
+    assert.equal(grantCustomBody.status, 'committed');
+    assert.equal(grantCustomBody.custom, true);
+    assert.equal(grantCustomBody.category, 'items');
+    assert.equal(rw.commits.at(-1).operations[0].payload.operation.type, 'item.upsert');
+    assert.equal(rw.commits.at(-1).operations[0].payload.operation.item.name, '生锈的地下室钥匙');
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
+});
+
+test('MCP full story & combat loop tools: get_actor_sheet, post_narration, spend_resource, rest_actor, set_token_visibility, markers, tempHp/nonlethal', async () => {
+  const { world, commits, runtime } = createHarness({ rulesetId: 'pf1e' });
+  const hero = world.state.preferences.worldV2.actors[0];
+  hero.system = {
+    spellcasting: { spellSlots: { '1': { max: 4 }, '3': { max: 2 } } },
+    resources: [{ id: 'ki-pool', name: '气池', max: 5 }],
+    inventory: [
+      { id: 'wand-cure', name: '治疗轻伤魔杖', quantity: 1, equipped: true, charges: { current: 8, max: 50 } },
+    ],
+    features: [{ id: 'feat-dodge', name: '闪避', category: 'combat' }],
+    runtime: {
+      health: { current: 22, maxOverride: 30, temp: 5, nonlethal: 3 },
+      spellSlots: { '1': { current: 3, maxOverride: null }, '3': { current: 2, maxOverride: null } },
+      resources: { 'ki-pool': { current: 4, maxOverride: null } },
+      customResources: [],
+    },
+  };
+  hero.actions = [
+    { id: 'act-fireball', name: '火球术', category: 'spell', cost: { spellLevel: 3, actionType: 'standard' }, targeting: { rangeMeters: 120 } },
+  ];
+
+  // 1. get_actor_sheet (readonly, works by tokenId or actorId)
+  const sheetRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 401,
+    method: 'tools/call',
+    params: { name: 'get_actor_sheet', arguments: { tokenId: 'tok-hero' } },
+  });
+  const sheet = JSON.parse(sheetRes.result.content[0].text);
+  assert.equal(sheet.actorId, 'actor-hero');
+  assert.equal(sheet.tokenId, 'tok-hero');
+  assert.equal(sheet.health.current, 22);
+  assert.equal(sheet.health.temp, 5);
+  assert.equal(sheet.health.nonlethal, 3);
+  assert.equal(sheet.spellSlots.length, 2);
+  assert.equal(sheet.resources[0].id, 'ki-pool');
+  assert.equal(sheet.inventory[0].charges.current, 8);
+  assert.equal(sheet.actions[0].spellLevel, 3);
+
+  // 2. post_narration (public + gm whisper)
+  const narrRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 402,
+    method: 'tools/call',
+    params: { name: 'post_narration', arguments: { speaker: '酒馆老板', text: '北边废墟昨晚传出怪声。', visibility: 'public' } },
+  });
+  const narrBody = JSON.parse(narrRes.result.content[0].text);
+  assert.equal(narrBody.status, 'committed');
+  assert.equal(narrBody.visibility, 'public');
+  assert.equal(commits.at(-1).operations[0].type, 'chat.append');
+  assert.equal(commits.at(-1).operations[0].payload.data.speaker, '酒馆老板');
+
+  // 3. spend_resource (spellLevel, resourceId, itemId consume & restore)
+  const spendSpell = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 403,
+    method: 'tools/call',
+    params: { name: 'spend_resource', arguments: { actorId: 'actor-hero', spellLevel: 3, delta: -1 } },
+  });
+  assert.equal(JSON.parse(spendSpell.result.content[0].text).resourceKind, 'spellSlot');
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation, { type: 'spellSlot.step', level: 3, amount: -1 });
+
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 404,
+    method: 'tools/call',
+    params: { name: 'spend_resource', arguments: { actorId: 'actor-hero', resourceId: 'ki-pool', delta: -2 } },
+  });
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation, { type: 'resource.step', resourceId: 'ki-pool', amount: -2 });
+
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 405,
+    method: 'tools/call',
+    params: { name: 'spend_resource', arguments: { actorId: 'actor-hero', itemId: 'wand-cure', delta: -1 } },
+  });
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation, { type: 'item.consume', itemId: 'wand-cure', amount: 1 });
+
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 406,
+    method: 'tools/call',
+    params: { name: 'spend_resource', arguments: { actorId: 'actor-hero', itemId: 'wand-cure', delta: 5 } },
+  });
+  assert.equal(commits.at(-1).operations[0].payload.operation.type, 'item.upsert');
+  assert.equal(commits.at(-1).operations[0].payload.operation.item.charges.current, 13);
+
+  // 4. rest_actor
+  const restRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 407,
+    method: 'tools/call',
+    params: { name: 'rest_actor', arguments: { actorIds: ['actor-hero'] } },
+  });
+  assert.equal(JSON.parse(restRes.result.content[0].text).status, 'committed');
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation, { type: 'rest.long' });
+
+  // 5. set_token_visibility
+  const visRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 408,
+    method: 'tools/call',
+    params: { name: 'set_token_visibility', arguments: { tokenId: 'tok-e1', visibility: 'gm', narration: '伏兵隐入阴影。' } },
+  });
+  assert.equal(JSON.parse(visRes.result.content[0].text).visibility, 'gm');
+  assert.equal(commits.at(-1).operations[0].type, 'token.access.patch');
+  assert.equal(commits.at(-1).operations[0].payload.patch.visibility.mode, 'gm');
+
+  // 6. add_marker & remove_marker + get_map_state markers check
+  const addM = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 409,
+    method: 'tools/call',
+    params: { name: 'add_marker', arguments: { x: 250, y: 300, label: '隐秘绊线', kind: 'trap', visibility: 'gm' } },
+  });
+  const addMBody = JSON.parse(addM.result.content[0].text);
+  assert.equal(addMBody.status, 'committed');
+  assert.equal(addMBody.kind, 'trap');
+  assert.equal(addMBody.visibility, 'gm');
+
+  const mapState = JSON.parse((await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 410,
+    method: 'tools/call',
+    params: { name: 'get_map_state', arguments: {} },
+  })).result.content[0].text);
+  assert.equal(mapState.markers.length, 1);
+  assert.equal(mapState.markers[0].markerId, addMBody.markerId);
+
+  const remM = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 411,
+    method: 'tools/call',
+    params: { name: 'remove_marker', arguments: { markerId: addMBody.markerId } },
+  });
+  assert.equal(JSON.parse(remM.result.content[0].text).status, 'committed');
+  assert.equal(commits.at(-1).operations[0].type, 'marker.delete');
+
+  // 7. apply_hp_change enhanced modes: tempHp (add & set) and nonlethal
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 412,
+    method: 'tools/call',
+    params: { name: 'apply_hp_change', arguments: { tokenIds: ['tok-hero'], mode: 'tempHp', amount: 12 } },
+  });
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation, { type: 'health.healing', amount: 12, damageType: 'temp' });
+
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 413,
+    method: 'tools/call',
+    params: { name: 'apply_hp_change', arguments: { tokenIds: ['tok-hero'], mode: 'tempHp', tempHpMode: 'set', amount: 0 } },
+  });
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation, { type: 'health.runtime', operation: { type: 'set-temp', value: 0 } });
+
+  await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 414,
+    method: 'tools/call',
+    params: { name: 'apply_hp_change', arguments: { tokenIds: ['tok-e1'], mode: 'nonlethal', amount: 7 } },
+  });
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation, { type: 'health.damage', amount: 7, damageType: 'nonlethal' });
+
+  // 8. execute_operations batching with new write tools
+  const batchRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 415,
+    method: 'tools/call',
+    params: {
+      name: 'execute_operations',
+      arguments: {
+        name: '伏兵现形与线索标记',
+        calls: [
+          { tool: 'set_token_visibility', arguments: { tokenId: 'tok-e1', visibility: 'public' } },
+          { tool: 'add_marker', arguments: { markerId: 'clue-1', x: 180, y: 180, label: '暗门机关', kind: 'note' } },
+          { tool: 'post_narration', arguments: { speaker: '旁白', text: '伏兵从阴影中跃出！' } },
+          { tool: 'remove_marker', arguments: { markerId: 'clue-1' } },
+        ],
+      },
+    },
+  });
+  const batchBody = JSON.parse(batchRes.result.content[0].text);
+  assert.equal(batchBody.status, 'committed');
+  assert.equal(batchBody.steps.length, 4);
+
+  // 9. Read-only mode allows get_actor_sheet and blocks all new write tools
+  const ro = createHarness({ readOnly: true, rulesetId: 'pf1e' });
+  const roList = await ro.runtime.handleRpcMessage({ jsonrpc: '2.0', id: 416, method: 'tools/list' });
+  assert.equal(roList.result.tools.length, 7);
+  assert.ok(roList.result.tools.some(t => t.name === 'get_actor_sheet'));
+  const roBlocked = await ro.runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 417,
+    method: 'tools/call',
+    params: { name: 'post_narration', arguments: { text: 'should block' } },
+  });
+  assert.equal(roBlocked.result.isError, true);
 });
