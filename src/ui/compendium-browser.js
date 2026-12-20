@@ -1,0 +1,1445 @@
+import { escapeHtml } from './html.js';
+import { renderUiIcon } from './icons.js';
+import { exportCompendiumPackJson, parseCompendiumPackJson } from '../content/exchange-format.js';
+import { openCastDialog } from '../actions/ui/cast-dialog.js';
+import { resolveActiveDistanceUnit, formatDistance } from '../measurement/units.js';
+import { createActorFromImport } from '../entities/model.js';
+import { normalizeActorDocument } from '../actor/index.js';
+
+const STYLE_ID = 'rpgmap-compendium-browser-style';
+const PAGE_SIZE = 50;
+
+const CATEGORY_TABS = Object.freeze([
+  { id: 'all', label: '全部' },
+  { id: 'spells', label: '法术' },
+  { id: 'actions', label: '动作' },
+  { id: 'items', label: '物品' },
+  { id: 'features', label: '专长' },
+  { id: 'actors_monsters', label: '角色与怪物' },
+]);
+
+const CATEGORY_LABELS = Object.freeze({
+  spells: '法术',
+  actions: '动作',
+  items: '物品',
+  features: '专长',
+  statuses: '状态',
+  actors: '角色',
+  monsters: '怪物',
+});
+
+const TARGETING_MODE_LABELS = Object.freeze({
+  single: '单体目标',
+  multi: '多目标',
+  self: '自身',
+  circle: '圆形范围',
+  cone: '锥形/扇形',
+  sector: '扇形范围',
+  line: '直线范围',
+  rect: '矩形范围',
+});
+
+function installCompendiumBrowserStyles(documentNode) {
+  if (!documentNode?.head || documentNode.getElementById(STYLE_ID)) return;
+  const style = documentNode.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = `
+    .rpg-cb-window {
+      position: fixed;
+      z-index: 2150;
+      width: min(980px, calc(100vw - 32px));
+      height: min(680px, calc(100vh - 48px));
+      min-width: 560px;
+      min-height: 420px;
+      display: flex;
+      flex-direction: column;
+      font-family: var(--ui-font, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif);
+      color: var(--ui-ink, #222c33);
+      background: var(--ui-surface, #ffffff);
+      border: 1px solid var(--ui-line-strong, #c5cfd7);
+      border-radius: var(--ui-radius-lg, 10px);
+      box-shadow: var(--ui-shadow, 0 8px 30px #17293218), 0 18px 44px rgba(17, 29, 36, 0.22);
+      overflow: hidden;
+    }
+    .rpg-cb-window[hidden] { display: none !important; }
+    .rpg-cb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--ui-surface-alt, #f5f7f9);
+      border-bottom: 1px solid var(--ui-line, #dce3e8);
+      cursor: move;
+      user-select: none;
+    }
+    .rpg-cb-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .rpg-cb-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rpg-cb-ruleset-pill {
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ui-accent, #087e85);
+      background: var(--ui-accent-soft, #e7f3f5);
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .rpg-cb-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .rpg-cb-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: var(--ui-btn-h-sm, 28px);
+      padding: 0 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ui-ink, #222c33);
+      background: var(--ui-surface, #ffffff);
+      border: 1px solid var(--ui-line-strong, #c5cfd7);
+      border-radius: var(--ui-radius, 6px);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .rpg-cb-btn:hover:not(:disabled) {
+      border-color: var(--ui-accent, #087e85);
+      background: var(--ui-accent-soft, #e7f3f5);
+    }
+    .rpg-cb-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .rpg-cb-btn.primary {
+      color: #ffffff;
+      background: var(--ui-accent, #087e85);
+      border-color: var(--ui-accent, #087e85);
+    }
+    .rpg-cb-btn.primary:hover:not(:disabled) {
+      background: var(--ui-accent-hover, #066775);
+      border-color: var(--ui-accent-hover, #066775);
+    }
+    .rpg-cb-btn.danger {
+      color: var(--ui-danger, #b94143);
+      border-color: #e4b5b6;
+    }
+    .rpg-cb-btn.danger:hover:not(:disabled) {
+      background: #fdf0f0;
+      border-color: var(--ui-danger, #b94143);
+    }
+    .rpg-cb-close {
+      width: 28px;
+      padding: 0;
+    }
+    .rpg-cb-filters {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--ui-surface, #ffffff);
+      border-bottom: 1px solid var(--ui-line, #dce3e8);
+    }
+    .rpg-cb-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rpg-cb-select {
+      height: 30px;
+      min-width: 180px;
+      max-width: 280px;
+      padding: 0 8px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--ui-ink, #222c33);
+      background: var(--ui-surface, #ffffff);
+      border: 1px solid var(--ui-line-strong, #c5cfd7);
+      border-radius: var(--ui-radius, 6px);
+    }
+    .rpg-cb-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 180px;
+    }
+    .rpg-cb-search-wrap .ui-icon {
+      position: absolute;
+      left: 8px;
+      color: var(--ui-muted, #64717e);
+      pointer-events: none;
+    }
+    .rpg-cb-search {
+      width: 100%;
+      height: 30px;
+      padding: 0 10px 0 30px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--ui-ink, #222c33);
+      background: var(--ui-surface-alt, #f5f7f9);
+      border: 1px solid var(--ui-line-strong, #c5cfd7);
+      border-radius: var(--ui-radius, 6px);
+    }
+    .rpg-cb-search:focus {
+      outline: none;
+      background: var(--ui-surface, #ffffff);
+      border-color: var(--ui-accent, #087e85);
+    }
+    .rpg-cb-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .rpg-cb-pill {
+      height: 26px;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ui-muted, #64717e);
+      background: var(--ui-surface-alt, #f5f7f9);
+      border: 1px solid var(--ui-line, #dce3e8);
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .rpg-cb-pill:hover {
+      color: var(--ui-ink, #222c33);
+      border-color: var(--ui-line-strong, #c5cfd7);
+    }
+    .rpg-cb-pill.active {
+      color: #ffffff;
+      background: var(--ui-accent, #087e85);
+      border-color: var(--ui-accent, #087e85);
+    }
+    .rpg-cb-spell-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .rpg-cb-spell-pills[hidden] { display: none !important; }
+    .rpg-cb-spell-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ui-muted, #64717e);
+      margin-right: 2px;
+    }
+    .rpg-cb-body {
+      display: grid;
+      grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .rpg-cb-list-pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--ui-line, #dce3e8);
+      background: var(--ui-surface-alt, #f5f7f9);
+      min-height: 0;
+    }
+    .rpg-cb-list-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--ui-muted, #64717e);
+      border-bottom: 1px solid var(--ui-line, #dce3e8);
+    }
+    .rpg-cb-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rpg-cb-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      width: 100%;
+      padding: 8px 10px;
+      text-align: left;
+      font: inherit;
+      color: var(--ui-ink, #222c33);
+      background: var(--ui-surface, #ffffff);
+      border: 1px solid var(--ui-line, #dce3e8);
+      border-radius: var(--ui-radius, 6px);
+      cursor: pointer;
+    }
+    .rpg-cb-item:hover {
+      border-color: var(--ui-accent, #087e85);
+    }
+    .rpg-cb-item.active {
+      border-color: var(--ui-accent, #087e85);
+      background: var(--ui-accent-soft, #e7f3f5);
+    }
+    .rpg-cb-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .rpg-cb-item-name {
+      font-size: 13px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .rpg-cb-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .rpg-cb-badge {
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 999px;
+      background: var(--ui-surface-alt, #f5f7f9);
+      color: var(--ui-muted, #64717e);
+      border: 1px solid var(--ui-line, #dce3e8);
+      white-space: nowrap;
+    }
+    .rpg-cb-badge.spell {
+      color: #4f46a5;
+      background: #eef0ff;
+      border-color: #d2d6ff;
+    }
+    .rpg-cb-badge.user {
+      color: var(--ui-success, #27815b);
+      background: #e9f6ef;
+      border-color: #bde4cf;
+    }
+    .rpg-cb-item-summary {
+      font-size: 11px;
+      color: var(--ui-muted, #64717e);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rpg-cb-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 10px;
+      border-top: 1px solid var(--ui-line, #dce3e8);
+      background: var(--ui-surface, #ffffff);
+      font-size: 11px;
+      color: var(--ui-muted, #64717e);
+    }
+    .rpg-cb-detail-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--ui-surface, #ffffff);
+    }
+    .rpg-cb-detail-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+    }
+    .rpg-cb-detail-empty {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      color: var(--ui-muted, #64717e);
+      font-size: 13px;
+      text-align: center;
+      padding: 24px;
+    }
+    .rpg-cb-detail-head {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--ui-line, #dce3e8);
+      margin-bottom: 12px;
+    }
+    .rpg-cb-detail-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .rpg-cb-detail-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--ui-muted, #64717e);
+    }
+    .rpg-cb-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .rpg-cb-stat-card {
+      padding: 8px 10px;
+      background: var(--ui-surface-alt, #f5f7f9);
+      border: 1px solid var(--ui-line, #dce3e8);
+      border-radius: var(--ui-radius, 6px);
+    }
+    .rpg-cb-stat-label {
+      font-size: 11px;
+      color: var(--ui-muted, #64717e);
+      margin-bottom: 2px;
+    }
+    .rpg-cb-stat-val {
+      font-size: 12px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    .rpg-cb-section {
+      margin-bottom: 14px;
+    }
+    .rpg-cb-section h4 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-muted, #64717e);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .rpg-cb-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .rpg-cb-effect-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .rpg-cb-actions-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      background: var(--ui-surface-alt, #f5f7f9);
+      border-top: 1px solid var(--ui-line, #dce3e8);
+    }
+    .rpg-cb-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rpg-cb-status {
+      padding: 5px 14px;
+      font-size: 11px;
+      color: var(--ui-muted, #64717e);
+      background: var(--ui-surface, #ffffff);
+      border-top: 1px solid var(--ui-line, #dce3e8);
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+    }
+    @media (max-width: 780px) {
+      .rpg-cb-window {
+        left: 8px !important;
+        top: 8px !important;
+        width: calc(100vw - 16px);
+        height: calc(100vh - 16px);
+        min-width: 0;
+      }
+      .rpg-cb-body {
+        grid-template-columns: 1fr;
+        grid-template-rows: 42% 58%;
+      }
+      .rpg-cb-list-pane {
+        border-right: 0;
+        border-bottom: 1px solid var(--ui-line, #dce3e8);
+      }
+    }
+  `;
+  documentNode.head.append(style);
+}
+
+function isUserGm(api) {
+  const mp = api.multiplayer?.getStatus?.();
+  if (!mp?.connected) return true;
+  return mp?.session?.role === 'gm';
+}
+
+function resolveSelectedActorContext(api) {
+  const tokenId = api.selection?.getPrimaryTokenId?.();
+  if (tokenId) {
+    const token = api.tokens?.get?.(tokenId);
+    if (token) {
+      let resolvedActor = null;
+      let synthetic = false;
+      try {
+        const res = api.tokens.resolveActor(token.id);
+        resolvedActor = res?.actor || null;
+        synthetic = res?.synthetic === true;
+      } catch {
+        resolvedActor = null;
+      }
+      const actorId = String(token.actorId || resolvedActor?.id || '').trim();
+      if (actorId) {
+        return {
+          actorId,
+          actor: resolvedActor,
+          token,
+          synthetic,
+          sceneId: String(api.tokens?.getActiveSceneId?.() || api.world?.get?.()?.activeSceneId || ''),
+        };
+      }
+    }
+  }
+  const defaultActorId = api.multiplayer?.getStatus?.()?.session?.defaultActorId;
+  if (defaultActorId) {
+    const actors = api.world?.get?.()?.actors || [];
+    const actor = actors.find(a => String(a?.id) === String(defaultActorId)) || null;
+    if (actor) {
+      return {
+        actorId: String(actor.id),
+        actor,
+        token: null,
+        synthetic: false,
+        sceneId: String(api.tokens?.getActiveSceneId?.() || api.world?.get?.()?.activeSceneId || ''),
+      };
+    }
+  }
+  return null;
+}
+
+async function copyTextToClipboard(documentNode, windowNode, text) {
+  if (windowNode?.navigator?.clipboard?.writeText) {
+    await windowNode.navigator.clipboard.writeText(text);
+    return true;
+  }
+  const area = documentNode.createElement('textarea');
+  area.value = text;
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  documentNode.body?.append(area);
+  area.focus();
+  area.select();
+  const ok = documentNode.execCommand?.('copy') === true;
+  area.remove();
+  return ok;
+}
+
+function downloadJson(documentNode, windowNode, filename, data) {
+  const text = `${JSON.stringify(data, null, 2)}\n`;
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+  const url = windowNode.URL?.createObjectURL?.(blob);
+  if (!url) return false;
+  const link = documentNode.createElement('a');
+  link.href = url;
+  link.download = filename;
+  documentNode.body?.append(link);
+  link.click();
+  link.remove();
+  windowNode.setTimeout?.(() => windowNode.URL?.revokeObjectURL?.(url), 1000);
+  return true;
+}
+
+function buildFallbackLocalItems(api) {
+  const rulesetId = api.ruleset?.id || 'default';
+  const items = [];
+  const actions = Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [];
+  for (const act of actions) {
+    const spellLevel = act?.cost?.spellLevel ?? act?.spellLevel ?? null;
+    const category = act?.category === 'spell' || spellLevel !== null ? 'spells' : 'actions';
+    items.push({
+      packId: `${rulesetId}-builtin-actions`,
+      packName: '规则内置动作与法术',
+      source: 'builtin',
+      id: String(act.id || act.name),
+      name: String(act.name || act.id),
+      category,
+      spellLevel: Number.isInteger(Number(spellLevel)) ? Number(spellLevel) : null,
+      summary: String(act.description || '').slice(0, 80),
+      item: structuredClone(act),
+    });
+  }
+  const actors = Array.isArray(api.ruleset?.actor?.templates?.presets) ? api.ruleset.actor.templates.presets : [];
+  for (const actor of actors) {
+    items.push({
+      packId: `${rulesetId}-builtin-actors`,
+      packName: '规则内置角色与怪物',
+      source: 'builtin',
+      id: String(actor.id || actor.name),
+      name: String(actor.name || actor.id),
+      category: actor.type === 'pc' ? 'actors' : 'monsters',
+      spellLevel: null,
+      summary: String(actor.summary || '').slice(0, 80),
+      item: structuredClone(actor),
+    });
+  }
+  return items;
+}
+
+function renderItemDetailsHtml(record, { unit }) {
+  const item = record.item || {};
+  const categoryLabel = CATEGORY_LABELS[record.category] || record.category || '条目';
+  const spellTag = record.spellLevel !== null && record.spellLevel !== undefined
+    ? `<span class="rpg-cb-badge spell">${escapeHtml(String(record.spellLevel))} 环</span>`
+    : '';
+  const sourceTag = record.source === 'user'
+    ? '<span class="rpg-cb-badge user">外置用户包</span>'
+    : '<span class="rpg-cb-badge">内置基线</span>';
+
+  const stats = [];
+  if (item.cost && typeof item.cost === 'object') {
+    const costText = [
+      item.cost.label,
+      item.cost.spellLevel !== undefined && item.cost.spellLevel !== null ? `${item.cost.spellLevel} 环法术位` : '',
+      item.cost.amount ? `消耗 ${item.cost.amount}` : '',
+    ].filter(Boolean).join(' · ') || item.cost.type || '无';
+    stats.push({ label: '消耗', value: costText });
+  }
+  if (Number.isFinite(Number(item.rangeMeters)) && Number(item.rangeMeters) > 0) {
+    stats.push({ label: '射程', value: formatDistance(Number(item.rangeMeters), unit) });
+  }
+  if (item.targeting && typeof item.targeting === 'object') {
+    const mode = TARGETING_MODE_LABELS[item.targeting.mode] || item.targeting.mode || '单体';
+    const size = Number(item.targeting.sizeMeters) > 0 ? ` ${formatDistance(Number(item.targeting.sizeMeters), unit)}` : '';
+    const width = Number(item.targeting.widthMeters) > 0 ? ` × 宽 ${formatDistance(Number(item.targeting.widthMeters), unit)}` : '';
+    const angle = item.targeting.mode === 'cone' || item.targeting.mode === 'sector'
+      ? (Number(item.targeting.angleDeg) > 0 ? ` (${item.targeting.angleDeg}°)` : '')
+      : '';
+    stats.push({ label: '目标 / 范围', value: `${mode}${size}${width}${angle}` });
+  }
+  if (item.check && typeof item.check === 'object' && item.check.kind) {
+    const parts = [];
+    if (item.check.attackType) parts.push(`攻击：${item.check.attackType}`);
+    if (item.check.bonusFormula) parts.push(`加值 ${item.check.bonusFormula}`);
+    if (item.check.defenseStat) parts.push(`对抗 ${item.check.defenseStat}`);
+    if (item.check.saveAbility) parts.push(`豁免 ${item.check.saveAbility}`);
+    if (item.check.dc !== undefined && item.check.dc !== null && item.check.dc !== '') parts.push(`DC ${item.check.dc}`);
+    if (item.check.saveOutcome) parts.push(`(${item.check.saveOutcome})`);
+    if (item.check.critThreatMin) parts.push(`重击 ${item.check.critThreatMin}–20/×${item.check.critMultiplier || 2}`);
+    if (item.check.expression) parts.push(`公式 ${item.check.expression}`);
+    stats.push({ label: '判定公式', value: parts.join(' · ') || item.check.kind });
+  }
+  if (item.weight !== undefined && item.weight !== null) {
+    stats.push({ label: '重量', value: String(item.weight) });
+  }
+  if (item.quantity !== undefined && item.quantity !== null) {
+    stats.push({ label: '数量', value: String(item.quantity) });
+  }
+  if (item.featureType || item.source) {
+    stats.push({ label: '类型 / 来源', value: [item.featureType, item.source].filter(Boolean).join(' · ') });
+  }
+
+  const effectLines = [];
+  if (Array.isArray(item.effects?.damage)) {
+    for (const dmg of item.effects.damage) {
+      if (!dmg) continue;
+      effectLines.push(`伤害：${[dmg.formula, dmg.damageType, dmg.label ? `(${dmg.label})` : ''].filter(Boolean).join(' ')}`);
+    }
+  }
+  if (item.effects?.healing && typeof item.effects.healing === 'object' && item.effects.healing.formula) {
+    effectLines.push(`治疗：${item.effects.healing.formula}`);
+  }
+  if (Array.isArray(item.effects?.applyStatuses) && item.effects.applyStatuses.length) {
+    const names = item.effects.applyStatuses.map(s => s?.name || s?.statusId || String(s)).filter(Boolean);
+    if (names.length) effectLines.push(`附加状态：${names.join('、')}`);
+  }
+  if (Array.isArray(item.effects?.removeStatuses) && item.effects.removeStatuses.length) {
+    effectLines.push(`移除状态：${item.effects.removeStatuses.join('、')}`);
+  }
+  if (Array.isArray(item.modifiers) && item.modifiers.length) {
+    for (const mod of item.modifiers) {
+      if (!mod) continue;
+      const sign = Number(mod.value) >= 0 ? '+' : '';
+      effectLines.push(`被动修正：${mod.target || mod.attribute || '属性'} ${sign}${mod.value}${mod.bonusType ? ` (${mod.bonusType})` : ''}`);
+    }
+  }
+
+  const desc = item.description || item.summary || item.notes || record.summary || '暂无详细说明。';
+
+  return `
+    <div class="rpg-cb-detail-head">
+      <h3 class="rpg-cb-detail-title">${escapeHtml(record.name || item.name || record.id)}</h3>
+      <div class="rpg-cb-detail-meta">
+        <span class="rpg-cb-badge">${escapeHtml(categoryLabel)}</span>
+        ${spellTag}
+        ${sourceTag}
+        <span>所属包：${escapeHtml(record.packName || record.packId)}</span>
+        <span>ID：<code>${escapeHtml(record.id)}</code></span>
+      </div>
+    </div>
+    ${stats.length ? `
+      <div class="rpg-cb-stats-grid">
+        ${stats.map(s => `<div class="rpg-cb-stat-card"><div class="rpg-cb-stat-label">${escapeHtml(s.label)}</div><div class="rpg-cb-stat-val">${escapeHtml(s.value)}</div></div>`).join('')}
+      </div>
+    ` : ''}
+    <div class="rpg-cb-section">
+      <h4>效果描述</h4>
+      <p class="rpg-cb-desc">${escapeHtml(desc)}</p>
+    </div>
+    ${effectLines.length ? `
+      <div class="rpg-cb-section">
+        <h4>数值与效果</h4>
+        <ul class="rpg-cb-effect-list">
+          ${effectLines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}
+        </ul>
+      </div>
+    ` : ''}
+  `;
+}
+
+const controllersByDocument = new WeakMap();
+
+export function createCompendiumBrowser(api) {
+  const mapElement = api.map.getContainer();
+  const documentNode = mapElement.ownerDocument || document;
+  const windowNode = documentNode.defaultView || globalThis;
+  installCompendiumBrowserStyles(documentNode);
+
+  const root = documentNode.createElement('section');
+  root.className = 'rpg-cb-window';
+  root.dataset.compendiumBrowser = 'true';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', '技能与法术合集浏览器');
+  root.hidden = true;
+
+  const fileInput = documentNode.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = '.json,application/json';
+  fileInput.hidden = true;
+
+  root.innerHTML = `
+    <header class="rpg-cb-header" data-cb-drag-handle>
+      <div class="rpg-cb-title-wrap">
+        ${renderUiIcon('book-open', { size: 18 })}
+        <h2 class="rpg-cb-title">技能 / 法术合集浏览器</h2>
+        <span class="rpg-cb-ruleset-pill" data-cb-ruleset-badge></span>
+      </div>
+      <div class="rpg-cb-header-actions">
+        <button type="button" class="rpg-cb-btn primary" data-cb-import>${renderUiIcon('upload', { size: 14 })}<span>导入合集 JSON 包</span></button>
+        <button type="button" class="rpg-cb-btn" data-cb-export>${renderUiIcon('download', { size: 14 })}<span>导出当前包</span></button>
+        <button type="button" class="rpg-cb-btn danger" data-cb-delete-pack hidden title="删除选中的用户外置合集包">${renderUiIcon('trash-2', { size: 14 })}<span>删除外置包</span></button>
+        <button type="button" class="rpg-cb-btn rpg-cb-close" data-cb-close title="关闭 (Esc)" aria-label="关闭">${renderUiIcon('x', { size: 16 })}</button>
+      </div>
+    </header>
+    <div class="rpg-cb-filters">
+      <div class="rpg-cb-filter-row">
+        <select class="rpg-cb-select" data-cb-pack aria-label="选择合集包">
+          <option value="">全部合集包</option>
+        </select>
+        <div class="rpg-cb-search-wrap">
+          ${renderUiIcon('search', { size: 14 })}
+          <input type="search" class="rpg-cb-search" data-cb-search placeholder="实时搜索名称、效果、伤害类型或 ID…" autocomplete="off" />
+        </div>
+      </div>
+      <div class="rpg-cb-filter-row">
+        <div class="rpg-cb-pills" role="tablist" aria-label="合集分类" data-cb-categories>
+          ${CATEGORY_TABS.map(tab => `<button type="button" role="tab" class="rpg-cb-pill${tab.id === 'all' ? ' active' : ''}" data-cb-category="${tab.id}" aria-selected="${tab.id === 'all'}">${escapeHtml(tab.label)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="rpg-cb-spell-pills" data-cb-spell-levels hidden>
+        <span class="rpg-cb-spell-label">环位：</span>
+        <button type="button" class="rpg-cb-pill active" data-cb-spell-level="">全部</button>
+        ${Array.from({ length: 10 }, (_, lvl) => `<button type="button" class="rpg-cb-pill" data-cb-spell-level="${lvl}">${lvl}环</button>`).join('')}
+      </div>
+    </div>
+    <div class="rpg-cb-body">
+      <div class="rpg-cb-list-pane">
+        <div class="rpg-cb-list-meta">
+          <span data-cb-count>加载中…</span>
+          <span data-cb-page-info></span>
+        </div>
+        <div class="rpg-cb-list" data-cb-list></div>
+        <div class="rpg-cb-pager" data-cb-pager hidden>
+          <button type="button" class="rpg-cb-btn" data-cb-prev>上一页</button>
+          <span data-cb-pager-label></span>
+          <button type="button" class="rpg-cb-btn" data-cb-next>下一页</button>
+        </div>
+      </div>
+      <div class="rpg-cb-detail-pane">
+        <div class="rpg-cb-detail-scroll" data-cb-detail>
+          <div class="rpg-cb-detail-empty">从左侧选择一个条目查看完整效果与判定公式</div>
+        </div>
+        <div class="rpg-cb-actions-bar" data-cb-actions hidden>
+          <div class="rpg-cb-actions-group">
+            <button type="button" class="rpg-cb-btn primary" data-cb-grant>复制到选中角色</button>
+            <button type="button" class="rpg-cb-btn" data-cb-copy-json>复制 JSON 模板</button>
+          </div>
+          <div class="rpg-cb-actions-group">
+            <button type="button" class="rpg-cb-btn" data-cb-import-world hidden>导入至当前世界</button>
+            <button type="button" class="rpg-cb-btn primary" data-cb-cast-now hidden>直接施放</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rpg-cb-status" role="status" aria-live="polite" data-cb-status>就绪</div>
+  `;
+  root.append(fileInput);
+  documentNode.body?.append(root);
+
+  const packSelect = root.querySelector('[data-cb-pack]');
+  const searchInput = root.querySelector('[data-cb-search]');
+  const categoryBar = root.querySelector('[data-cb-categories]');
+  const spellLevelsBar = root.querySelector('[data-cb-spell-levels]');
+  const listEl = root.querySelector('[data-cb-list]');
+  const countEl = root.querySelector('[data-cb-count]');
+  const pageInfoEl = root.querySelector('[data-cb-page-info]');
+  const pagerEl = root.querySelector('[data-cb-pager]');
+  const pagerLabelEl = root.querySelector('[data-cb-pager-label]');
+  const prevBtn = root.querySelector('[data-cb-prev]');
+  const nextBtn = root.querySelector('[data-cb-next]');
+  const detailEl = root.querySelector('[data-cb-detail]');
+  const actionsBar = root.querySelector('[data-cb-actions]');
+  const grantBtn = root.querySelector('[data-cb-grant]');
+  const copyJsonBtn = root.querySelector('[data-cb-copy-json]');
+  const importWorldBtn = root.querySelector('[data-cb-import-world]');
+  const castNowBtn = root.querySelector('[data-cb-cast-now]');
+  const importPackBtn = root.querySelector('[data-cb-import]');
+  const exportPackBtn = root.querySelector('[data-cb-export]');
+  const deletePackBtn = root.querySelector('[data-cb-delete-pack]');
+  const rulesetBadge = root.querySelector('[data-cb-ruleset-badge]');
+  const statusEl = root.querySelector('[data-cb-status]');
+
+  let packs = [];
+  let items = [];
+  let total = 0;
+  let offset = 0;
+  let selectedPackId = '';
+  let selectedCategory = 'all';
+  let selectedSpellLevel = '';
+  let searchQuery = '';
+  let selectedKey = '';
+  let activeDetail = null;
+  let searchTimer = null;
+  let offlineFallback = false;
+  let fallbackItemsCache = [];
+  let positioned = false;
+
+  function setStatus(text) {
+    statusEl.textContent = String(text || '');
+  }
+
+  function currentRulesetId() {
+    return String(api.ruleset?.id || api.world?.get?.()?.ruleset?.id || 'default').trim();
+  }
+
+  function positionCenter() {
+    if (positioned) return;
+    const width = Math.min(980, Math.max(560, windowNode.innerWidth - 32));
+    const height = Math.min(680, Math.max(420, windowNode.innerHeight - 48));
+    const left = Math.max(12, Math.round((windowNode.innerWidth - width) / 2));
+    const top = Math.max(16, Math.round((windowNode.innerHeight - height) / 2));
+    root.style.left = `${left}px`;
+    root.style.top = `${top}px`;
+    positioned = true;
+  }
+
+  // Draggable header
+  let dragState = null;
+  const dragHandle = root.querySelector('[data-cb-drag-handle]');
+  dragHandle?.addEventListener('pointerdown', event => {
+    if (windowNode.innerWidth <= 780 || event.button !== 0 || event.target.closest('button,input,select')) return;
+    const rect = root.getBoundingClientRect();
+    dragState = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+    event.preventDefault();
+  });
+  const onPointerMove = event => {
+    if (!dragState) return;
+    const maxLeft = Math.max(8, windowNode.innerWidth - 120);
+    const maxTop = Math.max(8, windowNode.innerHeight - 64);
+    root.style.left = `${Math.max(8, Math.min(maxLeft, event.clientX - dragState.dx))}px`;
+    root.style.top = `${Math.max(8, Math.min(maxTop, event.clientY - dragState.dy))}px`;
+  };
+  const onPointerUp = () => { dragState = null; };
+  const onKeyDown = event => {
+    if (event.key === 'Escape' && !root.hidden) {
+      event.preventDefault();
+      close();
+    }
+  };
+  documentNode.addEventListener('pointermove', onPointerMove);
+  documentNode.addEventListener('pointerup', onPointerUp);
+  documentNode.addEventListener('pointercancel', onPointerUp);
+  documentNode.addEventListener('keydown', onKeyDown);
+
+  function syncPermissions() {
+    const gm = isUserGm(api);
+    importPackBtn.hidden = !gm;
+    const selectedPack = packs.find(p => p.packId === selectedPackId);
+    deletePackBtn.hidden = !(gm && selectedPack && selectedPack.source === 'user');
+    syncActionButtons();
+  }
+
+  function syncActionButtons() {
+    if (!activeDetail) {
+      actionsBar.hidden = true;
+      return;
+    }
+    actionsBar.hidden = false;
+    const gm = isUserGm(api);
+    const cat = activeDetail.category;
+    const isActionLike = cat === 'spells' || cat === 'actions';
+    const isGrantable = isActionLike || cat === 'items' || cat === 'features';
+    const isActorLike = cat === 'actors' || cat === 'monsters';
+
+    grantBtn.hidden = !isGrantable;
+    importWorldBtn.hidden = !(gm && (isActionLike || isActorLike));
+    castNowBtn.hidden = !(gm && isActionLike);
+  }
+
+  function renderPackOptions() {
+    const prev = selectedPackId;
+    const options = ['<option value="">全部合集包</option>'];
+    for (const pack of packs) {
+      const sourceLabel = pack.source === 'user' ? '外置' : '内置';
+      const selected = pack.packId === prev ? ' selected' : '';
+      options.push(`<option value="${escapeHtml(pack.packId)}"${selected}>${escapeHtml(pack.name)}（${pack.count} · ${sourceLabel}）</option>`);
+    }
+    packSelect.innerHTML = options.join('');
+    if (prev && !packs.some(p => p.packId === prev)) {
+      selectedPackId = '';
+      packSelect.value = '';
+    }
+    syncPermissions();
+  }
+
+  function renderList() {
+    countEl.textContent = `共 ${total} 条结果`;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+    pageInfoEl.textContent = total > PAGE_SIZE ? `第 ${currentPage}/${totalPages} 页` : '';
+    pagerEl.hidden = total <= PAGE_SIZE;
+    pagerLabelEl.textContent = `${currentPage} / ${totalPages}`;
+    prevBtn.disabled = offset <= 0;
+    nextBtn.disabled = offset + PAGE_SIZE >= total;
+
+    if (!items.length) {
+      listEl.innerHTML = '<div class="rpg-cb-detail-empty">没有符合筛选条件的合集条目</div>';
+      return;
+    }
+
+    listEl.innerHTML = items.map(entry => {
+      const key = `${entry.packId}::${entry.id}`;
+      const activeClass = key === selectedKey ? ' active' : '';
+      const catLabel = CATEGORY_LABELS[entry.category] || entry.category;
+      const spellBadge = entry.spellLevel !== null && entry.spellLevel !== undefined
+        ? `<span class="rpg-cb-badge spell">${entry.spellLevel}环</span>`
+        : '';
+      return `
+        <button type="button" class="rpg-cb-item${activeClass}" data-cb-item-pack="${escapeHtml(entry.packId)}" data-cb-item-id="${escapeHtml(entry.id)}">
+          <div class="rpg-cb-item-top">
+            <span class="rpg-cb-item-name">${escapeHtml(entry.name)}</span>
+            <span class="rpg-cb-badges">
+              ${spellBadge}
+              <span class="rpg-cb-badge">${escapeHtml(catLabel)}</span>
+            </span>
+          </div>
+          ${entry.summary ? `<div class="rpg-cb-item-summary">${escapeHtml(entry.summary)}</div>` : ''}
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderDetail() {
+    if (!activeDetail) {
+      detailEl.innerHTML = '<div class="rpg-cb-detail-empty">从左侧选择一个条目查看完整效果与判定公式</div>';
+      syncActionButtons();
+      return;
+    }
+    detailEl.innerHTML = renderItemDetailsHtml(activeDetail, { unit: resolveActiveDistanceUnit(api) });
+    syncActionButtons();
+  }
+
+  async function loadPacks() {
+    const rulesetId = currentRulesetId();
+    rulesetBadge.textContent = api.ruleset?.title || rulesetId;
+    try {
+      const res = await windowNode.fetch(`/api/compendiums?rulesetId=${encodeURIComponent(rulesetId)}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      offlineFallback = false;
+      packs = Array.isArray(data.packs) ? data.packs : [];
+      renderPackOptions();
+    } catch {
+      offlineFallback = true;
+      fallbackItemsCache = buildFallbackLocalItems(api);
+      const map = new Map();
+      for (const entry of fallbackItemsCache) {
+        const curr = map.get(entry.packId) || {
+          packId: entry.packId,
+          rulesetId,
+          name: entry.packName,
+          category: 'mixed',
+          count: 0,
+          source: 'builtin',
+          readonly: true,
+          hasSpellLevels: false,
+        };
+        curr.count += 1;
+        if (entry.spellLevel !== null) curr.hasSpellLevels = true;
+        map.set(entry.packId, curr);
+      }
+      packs = [...map.values()];
+      renderPackOptions();
+      setStatus('当前为离线本地模式，已加载内置规则合集');
+    }
+  }
+
+  async function loadSearch({ resetOffset = false } = {}) {
+    if (resetOffset) offset = 0;
+    const rulesetId = currentRulesetId();
+    if (offlineFallback) {
+      const q = searchQuery.trim().toLocaleLowerCase();
+      const filtered = fallbackItemsCache.filter(entry => {
+        if (selectedPackId && entry.packId !== selectedPackId) return false;
+        if (selectedCategory !== 'all') {
+          if (selectedCategory === 'actors_monsters') {
+            if (entry.category !== 'actors' && entry.category !== 'monsters') return false;
+          } else if (entry.category !== selectedCategory) return false;
+        }
+        if (selectedSpellLevel !== '' && String(entry.spellLevel) !== selectedSpellLevel) return false;
+        if (q && !`${entry.name} ${entry.id} ${entry.summary}`.toLocaleLowerCase().includes(q)) return false;
+        return true;
+      });
+      const hasSpells = fallbackItemsCache.some(e => e.spellLevel !== null);
+      spellLevelsBar.hidden = !hasSpells;
+      total = filtered.length;
+      items = filtered.slice(offset, offset + PAGE_SIZE);
+      renderList();
+      return;
+    }
+
+    const params = new URLSearchParams({
+      rulesetId,
+      limit: String(PAGE_SIZE),
+      offset: String(offset),
+    });
+    if (selectedPackId) params.set('packId', selectedPackId);
+    if (selectedCategory && selectedCategory !== 'all') params.set('category', selectedCategory);
+    if (selectedSpellLevel !== '') params.set('spellLevel', selectedSpellLevel);
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+
+    try {
+      const res = await windowNode.fetch(`/api/compendiums/search?${params.toString()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      total = Number(data.total) || 0;
+      items = Array.isArray(data.items) ? data.items : [];
+      const anyPackHasSpells = packs.some(p => p.hasSpellLevels) || data.hasSpellLevels === true;
+      spellLevelsBar.hidden = !anyPackHasSpells;
+      renderList();
+    } catch (error) {
+      setStatus(`检索合集失败：${error?.message || error}`);
+    }
+  }
+
+  async function selectItem(packId, itemId) {
+    selectedKey = `${packId}::${itemId}`;
+    renderList();
+    if (offlineFallback) {
+      const found = fallbackItemsCache.find(e => e.packId === packId && e.id === itemId);
+      activeDetail = found ? { ...found, rulesetId: currentRulesetId() } : null;
+      renderDetail();
+      return;
+    }
+    const rulesetId = currentRulesetId();
+    detailEl.innerHTML = '<div class="rpg-cb-detail-empty">正在读取条目详情…</div>';
+    try {
+      const url = `/api/compendiums/item/${encodeURIComponent(packId)}/${encodeURIComponent(itemId)}?rulesetId=${encodeURIComponent(rulesetId)}`;
+      const res = await windowNode.fetch(url, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
+      }
+      activeDetail = data;
+      renderDetail();
+    } catch (error) {
+      activeDetail = null;
+      detailEl.innerHTML = `<div class="rpg-cb-detail-empty">读取条目失败：${escapeHtml(error?.message || String(error))}</div>`;
+      syncActionButtons();
+    }
+  }
+
+  async function handleGrantToSelectedActor() {
+    if (!activeDetail?.item) return;
+    const target = resolveSelectedActorContext(api);
+    if (!target) {
+      setStatus('请先在地图上选中一个可控制的棋子（或确认已分配默认角色）');
+      api.showToast?.('请先选中一个角色棋子', 'info');
+      return;
+    }
+    const gm = isUserGm(api);
+    const mpConnected = api.multiplayer?.getStatus?.()?.connected === true;
+    const editMode = api.world?.get?.()?.settings?.playerSheetEditMode || 'approval';
+    const itemClone = structuredClone(activeDetail.item);
+    const cat = activeDetail.category;
+
+    try {
+      if (cat === 'spells' || cat === 'actions') {
+        const payload = target.synthetic
+          ? { actorId: target.actorId, tokenId: target.token.id, sceneId: target.sceneId, action: itemClone }
+          : { actorId: target.actorId, action: itemClone };
+        if (mpConnected && !gm && editMode === 'approval' && typeof api.multiplayer?.requestActorEdit === 'function') {
+          await api.multiplayer.requestActorEdit({
+            actorId: target.actorId,
+            ...(target.token ? { tokenId: target.token.id } : {}),
+            patch: { operations: [{ type: 'action.upsert', action: itemClone }] },
+            summaryLines: [`从合集添加${cat === 'spells' ? '法术' : '动作'}：${activeDetail.name}`],
+          });
+          setStatus(`已向 GM 提交审批：将「${activeDetail.name}」添加到角色`);
+          api.showToast?.(`已提交审批：添加「${activeDetail.name}」`, 'info');
+          return;
+        }
+        await api.world.performOperations([{ type: 'actor.action.upsert', payload }], { source: 'compendium-browser:grant-action' });
+        setStatus(`已将「${activeDetail.name}」复制到选中角色`);
+        api.showToast?.(`已复制「${activeDetail.name}」到选中角色`, 'success');
+        return;
+      }
+
+      const op = cat === 'items'
+        ? { type: 'inventory.upsert', item: itemClone }
+        : { type: 'feature.upsert', feature: itemClone };
+      const label = cat === 'items' ? '物品' : '专长/特性';
+
+      if (mpConnected && !gm && typeof api.multiplayer?.requestActorEdit === 'function') {
+        await api.multiplayer.requestActorEdit({
+          actorId: target.actorId,
+          ...(target.token ? { tokenId: target.token.id } : {}),
+          patch: { operations: [op] },
+          summaryLines: [`从合集添加${label}：${activeDetail.name}`],
+        });
+        const msg = editMode === 'direct'
+          ? `已将${label}「${activeDetail.name}」添加到选中角色`
+          : `已向 GM 提交审批：添加${label}「${activeDetail.name}」`;
+        setStatus(msg);
+        api.showToast?.(msg, 'success');
+        return;
+      }
+
+      const payload = target.synthetic
+        ? { actorId: target.actorId, tokenId: target.token.id, sceneId: target.sceneId, operation: op }
+        : { actorId: target.actorId, operation: op };
+      await api.world.performOperations([{ type: 'actor.runtime.perform', payload }], { source: `compendium-browser:grant-${cat}` });
+      setStatus(`已将${label}「${activeDetail.name}」复制到选中角色`);
+      api.showToast?.(`已复制「${activeDetail.name}」到选中角色`, 'success');
+    } catch (error) {
+      setStatus(`复制到选中角色失败：${error?.message || error}`);
+      api.showToast?.(`复制失败：${error?.message || error}`, 'error');
+    }
+  }
+
+  async function handleCopyJsonTemplate() {
+    if (!activeDetail?.item) return;
+    try {
+      const jsonText = JSON.stringify(activeDetail.item, null, 2);
+      await copyTextToClipboard(documentNode, windowNode, jsonText);
+      setStatus(`已复制「${activeDetail.name}」的标准 JSON 模板到剪贴板`);
+      api.showToast?.('已复制 JSON 模板到剪贴板', 'success');
+    } catch (error) {
+      setStatus(`复制 JSON 失败：${error?.message || error}`);
+    }
+  }
+
+  async function handleImportToWorld() {
+    if (!activeDetail?.item) return;
+    if (!isUserGm(api)) {
+      setStatus('仅 GM 可导入至当前世界');
+      return;
+    }
+    const cat = activeDetail.category;
+    try {
+      if (cat === 'spells' || cat === 'actions') {
+        await api.world.performOperations([{
+          type: 'world.action.upsert',
+          payload: { action: structuredClone(activeDetail.item) },
+        }], { source: 'compendium-browser:world-action-import' });
+        setStatus(`已将「${activeDetail.name}」加入当前世界共享技能库`);
+        api.showToast?.(`已加入世界共享库：${activeDetail.name}`, 'success');
+        return;
+      }
+      if (cat === 'actors' || cat === 'monsters') {
+        const imported = normalizeActorDocument(
+          createActorFromImport(structuredClone(activeDetail.item), { ruleset: api.ruleset }),
+          { ruleset: api.ruleset },
+        );
+        await api.world.performOperations([{
+          type: 'actor.upsert',
+          payload: { actor: imported },
+        }], { source: 'compendium-browser:world-actor-import' });
+        setStatus(`已将「${activeDetail.name}」导入至当前世界角色列表`);
+        api.showToast?.(`已导入角色：${activeDetail.name}`, 'success');
+      }
+    } catch (error) {
+      setStatus(`导入至当前世界失败：${error?.message || error}`);
+      api.showToast?.(`导入失败：${error?.message || error}`, 'error');
+    }
+  }
+
+  function handleCastNow() {
+    if (!activeDetail?.item) return;
+    if (!isUserGm(api)) {
+      setStatus('仅 GM 可从合集直接施放');
+      return;
+    }
+    const target = resolveSelectedActorContext(api);
+    if (!target?.token || !target?.actor) {
+      setStatus('请先在地图上选中一个施法者棋子后再点击「直接施放」');
+      api.showToast?.('请先在地图上选中施法者棋子', 'info');
+      return;
+    }
+    const action = structuredClone(activeDetail.item);
+    const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
+    openCastDialog({
+      documentNode,
+      action,
+      casterActor: target.actor,
+      casterToken: target.token,
+      selectedTargetIds: selectedIds,
+      ruleset: api.ruleset,
+      isGm: true,
+      bypassIfPreferred: true,
+      onAim: opts => {
+        close();
+        api.actions?.beginCast?.({
+          action,
+          casterTokenId: target.token.id,
+          casterActorId: target.actor.id,
+          ...opts,
+        });
+      },
+      onCastNow: opts => {
+        close();
+        void api.actions?.castImmediate?.({
+          action,
+          casterTokenId: target.token.id,
+          casterActorId: target.actor.id,
+          ...opts,
+        });
+      },
+    });
+  }
+
+  async function handleExportCurrentPack() {
+    const rulesetId = currentRulesetId();
+    try {
+      if (selectedPackId && !offlineFallback) {
+        const res = await windowNode.fetch(`/api/compendiums/pack/${encodeURIComponent(rulesetId)}/${encodeURIComponent(selectedPackId)}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const packJson = await res.json();
+        downloadJson(documentNode, windowNode, `${selectedPackId}.json`, packJson);
+        setStatus(`已导出合集包「${packJson.name || selectedPackId}」`);
+        return;
+      }
+      const packJson = exportCompendiumPackJson({
+        rulesetId,
+        category: selectedCategory === 'all' || selectedCategory === 'actors_monsters' ? 'mixed' : selectedCategory,
+        packId: selectedPackId || `${rulesetId}-compendium-export`,
+        name: `${api.ruleset?.title || rulesetId} 合集导出包`,
+        version: '1.0.0',
+        items: activeDetail?.item ? [activeDetail.item] : items.map(e => ({ id: e.id, name: e.name, category: e.category, description: e.summary })),
+      });
+      downloadJson(documentNode, windowNode, `${packJson.packId}.json`, packJson);
+      setStatus(`已导出当前视图合集（${packJson.items.length} 项）`);
+    } catch (error) {
+      setStatus(`导出合集包失败：${error?.message || error}`);
+    }
+  }
+
+  async function handleDeleteUserPack() {
+    const selectedPack = packs.find(p => p.packId === selectedPackId && p.source === 'user');
+    if (!selectedPack || !isUserGm(api)) return;
+    if (windowNode.confirm?.(`确定删除外置合集包「${selectedPack.name}」吗？（不会影响内置基线包）`) !== true) return;
+    try {
+      const rulesetId = currentRulesetId();
+      const res = await windowNode.fetch(`/api/compendiums/${encodeURIComponent(rulesetId)}/${encodeURIComponent(selectedPack.packId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
+      selectedPackId = '';
+      activeDetail = null;
+      selectedKey = '';
+      await loadPacks();
+      await loadSearch({ resetOffset: true });
+      renderDetail();
+      setStatus(`已删除外置合集包「${selectedPack.name}」`);
+    } catch (error) {
+      setStatus(`删除外置合集包失败：${error?.message || error}`);
+    }
+  }
+
+  // Event bindings
+  root.querySelector('[data-cb-close]')?.addEventListener('click', close);
+  importPackBtn.addEventListener('click', () => {
+    if (!isUserGm(api)) return;
+    fileInput.value = '';
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 8 * 1024 * 1024) {
+        setStatus('导入失败：合集包体积超过 8 MB 上限');
+        return;
+      }
+      const text = await file.text();
+      const parsed = parseCompendiumPackJson(text, currentRulesetId());
+      if (!parsed.ok) {
+        setStatus(`导入校验失败：${parsed.error}`);
+        api.showToast?.(parsed.error, 'error');
+        return;
+      }
+      const res = await windowNode.fetch(`/api/compendiums/import?rulesetId=${encodeURIComponent(currentRulesetId())}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: text,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
+      }
+      await loadPacks();
+      selectedPackId = data.pack?.packId || '';
+      packSelect.value = selectedPackId;
+      syncPermissions();
+      await loadSearch({ resetOffset: true });
+      setStatus(`已持久化导入外置合集包「${data.pack?.name || parsed.name}」（共 ${data.pack?.count ?? parsed.items.length} 条），新建同规则世界可直接复用`);
+      api.showToast?.(`已导入合集包「${data.pack?.name || parsed.name}」`, 'success');
+    } catch (error) {
+      setStatus(`导入合集包失败：${error?.message || error}`);
+      api.showToast?.(`导入失败：${error?.message || error}`, 'error');
+    }
+  });
+  exportPackBtn.addEventListener('click', () => void handleExportCurrentPack());
+  deletePackBtn.addEventListener('click', () => void handleDeleteUserPack());
+
+  packSelect.addEventListener('change', () => {
+    selectedPackId = packSelect.value;
+    syncPermissions();
+    void loadSearch({ resetOffset: true });
+  });
+
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value;
+    if (searchTimer) windowNode.clearTimeout(searchTimer);
+    searchTimer = windowNode.setTimeout(() => void loadSearch({ resetOffset: true }), 140);
+  });
+
+  categoryBar?.addEventListener('click', event => {
+    const btn = event.target.closest('[data-cb-category]');
+    if (!btn) return;
+    selectedCategory = btn.dataset.cbCategory || 'all';
+    for (const tab of categoryBar.querySelectorAll('[data-cb-category]')) {
+      const active = tab === btn;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    }
+    void loadSearch({ resetOffset: true });
+  });
+
+  spellLevelsBar?.addEventListener('click', event => {
+    const btn = event.target.closest('[data-cb-spell-level]');
+    if (!btn) return;
+    selectedSpellLevel = btn.dataset.cbSpellLevel ?? '';
+    for (const pill of spellLevelsBar.querySelectorAll('[data-cb-spell-level]')) {
+      pill.classList.toggle('active', pill === btn);
+    }
+    void loadSearch({ resetOffset: true });
+  });
+
+  listEl.addEventListener('click', event => {
+    const row = event.target.closest('[data-cb-item-id]');
+    if (!row) return;
+    void selectItem(row.dataset.cbItemPack || '', row.dataset.cbItemId || '');
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (offset <= 0) return;
+    offset = Math.max(0, offset - PAGE_SIZE);
+    void loadSearch({ resetOffset: false });
+  });
+
+  nextBtn.addEventListener('click', () => {
+    if (offset + PAGE_SIZE >= total) return;
+    offset += PAGE_SIZE;
+    void loadSearch({ resetOffset: false });
+  });
+
+  grantBtn.addEventListener('click', () => void handleGrantToSelectedActor());
+  copyJsonBtn.addEventListener('click', () => void handleCopyJsonTemplate());
+  importWorldBtn.addEventListener('click', () => void handleImportToWorld());
+  castNowBtn.addEventListener('click', () => handleCastNow());
+
+  async function open() {
+    positionCenter();
+    root.hidden = false;
+    syncPermissions();
+    setStatus('正在加载合集库…');
+    await loadPacks();
+    await loadSearch({ resetOffset: true });
+    setStatus('就绪');
+    searchInput.focus?.();
+  }
+
+  function close() {
+    root.hidden = true;
+  }
+
+  function destroy() {
+    if (searchTimer) windowNode.clearTimeout(searchTimer);
+    documentNode.removeEventListener('pointermove', onPointerMove);
+    documentNode.removeEventListener('pointerup', onPointerUp);
+    documentNode.removeEventListener('pointercancel', onPointerUp);
+    documentNode.removeEventListener('keydown', onKeyDown);
+    root.remove();
+  }
+
+  api.on?.('app:destroy', () => {
+    destroy();
+    controllersByDocument.delete(documentNode);
+  });
+
+  return { open, close, destroy, element: root };
+}
+
+export async function openCompendiumBrowser(api) {
+  const mapElement = api.map.getContainer();
+  const documentNode = mapElement.ownerDocument || document;
+  let controller = controllersByDocument.get(documentNode);
+  if (!controller) {
+    controller = createCompendiumBrowser(api);
+    controllersByDocument.set(documentNode, controller);
+  }
+  await controller.open();
+  return controller;
+}

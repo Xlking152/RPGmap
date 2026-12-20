@@ -499,7 +499,8 @@ export function renderDirectoryPanelHtml({
     <div class="entity-panel-head">
       ${!isCompendium && canManageStructure && canImportXlsx ? '<button type="button" class="small-button primary" data-entity-action="import">导入角色卡</button>' : ''}
       ${!isCompendium && canManageStructure ? '<button type="button" class="small-button" data-entity-action="new">新建角色</button>' : ''}
-      ${isCompendium && canManageStructure ? '<button type="button" class="small-button primary" data-compendium-pack-import>导入合集 JSON 包</button>' : ''}
+      ${isCompendium ? '<button type="button" class="small-button primary" data-compendium-open-browser>打开合集库</button>' : ''}
+      ${isCompendium && canManageStructure ? '<button type="button" class="small-button" data-compendium-pack-import>导入合集 JSON 包</button>' : ''}
       ${isCompendium ? '<button type="button" class="small-button" data-compendium-pack-export>导出当前合集</button>' : ''}
       ${canManageStructure && hasPresets ? '<button type="button" class="small-button" data-entity-action="presets">资料库弹窗</button>' : ''}
       ${!isCompendium ? '<button type="button" class="small-button" data-entity-action="markers">角色模板</button>' : ''}

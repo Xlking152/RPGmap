@@ -18,7 +18,7 @@ function button(documentNode, label, action, className = 'ui-primary-tool') {
   node.className = className;
   const icon = {
     '选择': 'mouse-pointer-2', '范围': 'circle-dashed', '检查': 'search', '视野': 'eye', '掷骰': 'dices',
-    '我的角色卡': 'user', '导出': 'download', '导入': 'upload', '导入角色卡': 'upload', '回到底图': 'map',
+    '打开合集库': 'book-open', '我的角色卡': 'user', '导出': 'download', '导入': 'upload', '导入角色卡': 'upload', '回到底图': 'map',
     '找到我的棋子': 'locate-fixed', '记录': 'book-open', '移动棋子': 'move',
     '恢复地图环境': 'rotate-ccw', '清空当前场景': 'trash-2',
     '移动': 'move', '高度': 'layers', '角色卡': 'user', '打开角色卡': 'user', '公开摘要': 'info',
@@ -151,7 +151,11 @@ export function createAppShellUiV2() {
         const dice = button(documentNode, '掷骰', () => { api.dice?.toggle?.(); });
         dice.dataset.diceTool = 'true';
         dice.setAttribute('aria-expanded', 'false');
-        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision, dice);
+        const compendiumBtn = button(documentNode, '打开合集库', () => {
+          void import('./compendium-browser.js').then(({ openCompendiumBrowser }) => openCompendiumBrowser(api));
+        });
+        compendiumBtn.dataset.compendiumBrowserTool = 'true';
+        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision, dice, compendiumBtn);
       }
 
       let exportButton = null;

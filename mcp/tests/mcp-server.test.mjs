@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import {
   createMcpRuntime,
   createMcpHttpHandler,
@@ -9,6 +12,8 @@ import {
   READONLY_TOOLS,
 } from '../index.mjs';
 import { forwardStdioLine } from '../src/stdio.mjs';
+import { CompendiumStore } from '../../deployment/local-server/compendium-store.mjs';
+import { exportCompendiumPackJson } from '../../src/content/exchange-format.js';
 
 function createFixtureWorld() {
   return {
@@ -62,10 +67,13 @@ function createFixtureWorld() {
   };
 }
 
-function createHarness() {
+function createHarness({ readOnly = false, compendiumStore = null, rulesetId = 'pf1e' } = {}) {
   const world = createFixtureWorld();
+  world.state.preferences.worldV2.ruleset = { id: rulesetId, version: '1.0.0' };
   const commits = [];
   const runtime = createMcpRuntime({
+    readOnly,
+    compendiumStore,
     getWorld: () => world,
     getMapForScene: () => ({
       width: 500,
@@ -138,16 +146,17 @@ function createHarness() {
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 19 native map control tools', async () => {
+test('MCP initialize and tools/list expose all 22 native map control and compendium tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
   assert.equal(init.result.protocolVersion, '2025-03-26');
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 19);
+  assert.equal(names.length, 22);
   for (const required of [
     'get_map_state', 'query_area_targets', 'preview_move_path', 'roll_dice',
+    'search_compendium', 'get_compendium_item', 'grant_compendium_item',
     'move_token', 'cast_area_attack', 'clear_area_attacks',
     'add_buff', 'update_buff', 'remove_buff', 'apply_hp_change',
     'start_combat', 'next_turn', 'end_combat', 'spawn_token', 'remove_token', 'use_door', 'switch_scene',
@@ -576,7 +585,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 19);
+  assert.equal(resGet.body.tools.length, 22);
   assert.equal(resGet.body.readOnly, false);
 
   // Untrusted browser Origin is rejected on loopback without secret
@@ -697,4 +706,129 @@ test('roll_dice supports blind and visibility="blind"|"gm" for single and batch 
     },
   });
   assert.equal(invalidVis.result.isError, true);
+});
+
+test('search_compendium, get_compendium_item, and grant_compendium_item work on-demand with compact summaries and readonly gating', async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-mcp-compendium-'));
+  try {
+    const compendiumStore = new CompendiumStore({ userDir: tempDir });
+    await compendiumStore.initialize();
+    const longDescription = '这是一段极长的自创法术描述文本，专门用于测试 search_compendium 只返回八十字以内的精简摘要而不会把完整原文塞进大语言模型上下文窗口，确保栖羽终端零上下文膨胀。';
+    await compendiumStore.importPack(exportCompendiumPackJson({
+      rulesetId: 'pf1e',
+      category: 'mixed',
+      packId: 'mcp-test-pack',
+      name: 'MCP 测试扩展包',
+      items: [
+        {
+          id: 'mcp-meteor-burst',
+          name: '流星爆裂（5环）',
+          description: longDescription,
+          category: 'spell',
+          rangeMeters: 24,
+          cost: { type: 'spellSlot', spellLevel: 5, label: '5 环法术位' },
+          targeting: { mode: 'circle', sizeMeters: 6 },
+          check: { kind: 'save', saveAbility: 'ref', dc: 18, saveOutcome: 'half' },
+          effects: { damage: [{ formula: '10d6', damageType: '火焰' }] },
+        },
+        {
+          id: 'mcp-healing-elixir',
+          name: '高等生命药剂',
+          description: '饮用后立即回复 4d8+8 点生命值。',
+          usable: true,
+          quantity: 2,
+          weight: 0.5,
+        },
+      ],
+    }));
+
+    assert.ok(READONLY_TOOLS.includes('search_compendium'));
+    assert.ok(READONLY_TOOLS.includes('get_compendium_item'));
+    assert.ok(!READONLY_TOOLS.includes('grant_compendium_item'));
+
+    // Read-only runtime allows search_compendium and get_compendium_item, blocks grant_compendium_item
+    const ro = createHarness({ readOnly: true, compendiumStore, rulesetId: 'pf1e' });
+    const roSearch = await ro.runtime.handleRpcMessage({
+      jsonrpc: '2.0',
+      id: 301,
+      method: 'tools/call',
+      params: {
+        name: 'search_compendium',
+        arguments: { query: '流星', category: 'spells', spellLevel: 5, limit: 10 },
+      },
+    });
+    assert.equal(roSearch.result.isError, undefined);
+    const searchBody = JSON.parse(roSearch.result.content[0].text);
+    assert.equal(searchBody.rulesetId, 'pf1e');
+    assert.equal(searchBody.total, 1);
+    assert.equal(searchBody.items.length, 1);
+    assert.equal(searchBody.items[0].id, 'mcp-meteor-burst');
+    assert.equal(searchBody.items[0].spellLevel, 5);
+    assert.ok(searchBody.items[0].summary.length <= 80);
+    assert.equal(searchBody.items[0].description, undefined);
+    assert.equal(searchBody.items[0].effects, undefined);
+
+    const roGet = await ro.runtime.handleRpcMessage({
+      jsonrpc: '2.0',
+      id: 302,
+      method: 'tools/call',
+      params: {
+        name: 'get_compendium_item',
+        arguments: { itemId: 'mcp-meteor-burst', packId: 'mcp-test-pack' },
+      },
+    });
+    const getBody = JSON.parse(roGet.result.content[0].text);
+    assert.equal(getBody.item.id, 'mcp-meteor-burst');
+    assert.equal(getBody.item.description, longDescription);
+    assert.equal(getBody.item.check.dc, 18);
+    assert.equal(getBody.item.rangeMeters, 24);
+
+    const roGrant = await ro.runtime.handleRpcMessage({
+      jsonrpc: '2.0',
+      id: 303,
+      method: 'tools/call',
+      params: {
+        name: 'grant_compendium_item',
+        arguments: { actorId: 'actor-hero', itemId: 'mcp-meteor-burst' },
+      },
+    });
+    assert.equal(roGrant.result.isError, true);
+    const roGrantErr = JSON.parse(roGrant.result.content[0].text);
+    assert.equal(roGrantErr.code, 'mcp_readonly');
+
+    // Read-write runtime grants spells (actor.action.upsert) and items (inventory.upsert)
+    const rw = createHarness({ readOnly: false, compendiumStore, rulesetId: 'pf1e' });
+    const grantSpell = await rw.runtime.handleRpcMessage({
+      jsonrpc: '2.0',
+      id: 304,
+      method: 'tools/call',
+      params: {
+        name: 'grant_compendium_item',
+        arguments: { actorId: 'actor-hero', itemId: 'mcp-meteor-burst', narration: '林风领悟了流星爆裂！' },
+      },
+    });
+    const grantSpellBody = JSON.parse(grantSpell.result.content[0].text);
+    assert.equal(grantSpellBody.status, 'committed');
+    assert.equal(grantSpellBody.operationType, 'actor.action.upsert');
+    assert.equal(rw.commits.at(-1).operations[0].type, 'actor.action.upsert');
+    assert.equal(rw.commits.at(-1).operations[0].payload.actorId, 'actor-hero');
+    assert.equal(rw.commits.at(-1).operations[0].payload.action.id, 'mcp-meteor-burst');
+    assert.equal(rw.commits.at(-1).operations[1].type, 'chat.append');
+
+    const grantItem = await rw.runtime.handleRpcMessage({
+      jsonrpc: '2.0',
+      id: 305,
+      method: 'tools/call',
+      params: {
+        name: 'grant_compendium_item',
+        arguments: { actorId: 'actor-hero', itemId: 'mcp-healing-elixir' },
+      },
+    });
+    const grantItemBody = JSON.parse(grantItem.result.content[0].text);
+    assert.equal(grantItemBody.status, 'committed');
+    assert.equal(grantItemBody.operationType, 'actor.runtime.perform');
+    assert.equal(rw.commits.at(-1).operations[0].payload.operation.type, 'inventory.upsert');
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
 });

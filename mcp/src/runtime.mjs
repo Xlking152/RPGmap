@@ -1,5 +1,6 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
+import { CompendiumStore, COMPENDIUM_SUMMARY_MAX_LENGTH } from '../../deployment/local-server/compendium-store.mjs';
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
@@ -21,6 +22,8 @@ export const READONLY_TOOLS = Object.freeze([
   'query_area_targets',
   'preview_move_path',
   'roll_dice',
+  'search_compendium',
+  'get_compendium_item',
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
@@ -1156,6 +1159,56 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'search_compendium',
+    description: '只读按需检索外置与内置技能/法术/物品/专长/角色合集库：仅返回精简摘要（<= 80 字），避免撑爆上下文。查到目标 itemId 后可调用 get_compendium_item 获取完整公式与效果。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        query: { type: 'string', description: '可选，按名称、ID、效果描述或伤害类型匹配的关键词。' },
+        category: {
+          type: 'string',
+          enum: ['all', 'spells', 'actions', 'items', 'features', 'statuses', 'actors', 'monsters', 'actors_monsters'],
+          description: '可选分类过滤：spells / actions / items / features / statuses / actors / monsters。',
+        },
+        spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '可选，按法术环位（0–9）精准过滤。' },
+        packId: { type: 'string', description: '可选，限定在指定合集包 ID 内检索。' },
+        rulesetId: { type: 'string', description: '可选，规则集 ID；省略时自动使用当前世界的规则集。' },
+        limit: { type: 'integer', minimum: 1, maximum: 50, description: '返回条数上限（默认 20，最大 50）。' },
+      },
+    },
+  },
+  {
+    name: 'get_compendium_item',
+    description: '只读按需读取合集库中单条技能/法术/物品/专长/角色的完整结构化定义（含 description、cost、targeting、check、effects、rangeMeters 等），便于衔接 roll_dice / cast_area_attack / add_buff。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['itemId'],
+      properties: {
+        itemId: { type: 'string', description: '合集条目 ID（可由 search_compendium 获取）。' },
+        packId: { type: 'string', description: '可选，条目所属合集包 ID；省略时按外置优先顺序在当前规则全库检索。' },
+        rulesetId: { type: 'string', description: '可选，规则集 ID；省略时默认当前世界规则集。' },
+      },
+    },
+  },
+  {
+    name: 'grant_compendium_item',
+    description: '将合集库中指定的法术、动作、物品或专长直接复制赋予目标角色，并提交权威世界变更（只读模式禁用）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['actorId', 'itemId'],
+      properties: {
+        actorId: { type: 'string', description: '目标角色 ID（可从 get_map_state 的 actors 列表获取）。' },
+        itemId: { type: 'string', description: '要赋予的合集条目 ID。' },
+        packId: { type: 'string', description: '可选，条目所属合集包 ID。' },
+        rulesetId: { type: 'string', description: '可选，规则集 ID；省略时默认当前世界规则集。' },
+        narration: { type: 'string', description: '可选，赋予完成后写入跑团聊天栏的说明。' },
+      },
+    },
+  },
 ];
 
 function toolJsonResult(data, isError = false) {
@@ -1170,16 +1223,32 @@ export function createMcpRuntime({
   getMapForScene,
   commitOperations,
   getRuleset = () => null,
+  compendiumStore = null,
   validateTokenMovePath = null,
   createDamagePreview = null,
   commitDamageEvent = null,
   readOnly = false,
-  appVersion = '3.3.0',
+  appVersion = '3.5.2',
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
     ? MCP_TOOLS.filter(tool => READONLY_TOOL_SET.has(tool.name))
     : MCP_TOOLS;
+  let fallbackCompendiumStore = null;
+  function resolveCompendiumStore() {
+    if (compendiumStore) return compendiumStore;
+    if (!fallbackCompendiumStore) fallbackCompendiumStore = new CompendiumStore();
+    return fallbackCompendiumStore;
+  }
+  function resolveCompendiumRulesetId(explicitRulesetId, state) {
+    const explicit = explicitRulesetId ? asString(explicitRulesetId, 'rulesetId', { required: false, maxLength: 64 }) : '';
+    if (explicit) return explicit;
+    const fromWorld = state?.preferences?.worldV2?.ruleset?.id;
+    if (typeof fromWorld === 'string' && fromWorld.trim()) return fromWorld.trim();
+    const fromRuleset = typeof getRuleset === 'function' ? getRuleset()?.id : '';
+    if (typeof fromRuleset === 'string' && fromRuleset.trim()) return fromRuleset.trim();
+    throw fail('无法确定当前规则集，请传入 rulesetId 或先初始化世界', 'missing_ruleset_id');
+  }
 
   function compileSingleAction(state, toolName, rawArgs, draftState = null) {
     const args = asObject(rawArgs || {}, `${toolName}.arguments`);
@@ -1894,6 +1963,118 @@ export function createMcpRuntime({
     const worldSnapshot = getWorld();
     const state = worldSnapshot?.state;
 
+    if (name === 'search_compendium') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const query = args.query !== undefined ? asString(args.query, 'query', { required: false, maxLength: 200 }) : '';
+      const category = args.category !== undefined ? asString(args.category, 'category', { required: false, maxLength: 32 }) : '';
+      const packId = args.packId !== undefined ? asString(args.packId, 'packId', { required: false, maxLength: 64 }) : '';
+      const spellLevel = args.spellLevel !== undefined && args.spellLevel !== null
+        ? Math.trunc(asFiniteNumber(Number(args.spellLevel), 'spellLevel', { min: 0, max: 9 }))
+        : null;
+      const limit = args.limit !== undefined && args.limit !== null
+        ? clamp(Math.floor(asFiniteNumber(Number(args.limit), 'limit', { min: 1, max: 50 })), 1, 50)
+        : 20;
+      const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
+      const store = resolveCompendiumStore();
+      const found = await store.search({ rulesetId, packId, category, spellLevel, q: query, limit });
+      const compactItems = (found.items || []).slice(0, limit).map(entry => {
+        const rawSummary = String(entry.summary || '');
+        const summary = rawSummary.length > COMPENDIUM_SUMMARY_MAX_LENGTH
+          ? `${rawSummary.slice(0, COMPENDIUM_SUMMARY_MAX_LENGTH - 1)}…`
+          : rawSummary;
+        return {
+          packId: entry.packId,
+          id: entry.id,
+          name: entry.name,
+          category: entry.category,
+          spellLevel: entry.spellLevel ?? null,
+          summary,
+        };
+      });
+      return toolJsonResult({
+        rulesetId: found.rulesetId,
+        total: found.total,
+        returned: compactItems.length,
+        items: compactItems,
+      });
+    }
+
+    if (name === 'get_compendium_item') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
+      const packId = args.packId !== undefined ? asString(args.packId, 'packId', { required: false, maxLength: 64 }) : '';
+      const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
+      const store = resolveCompendiumStore();
+      const found = await store.getItem({ rulesetId, packId, itemId });
+      if (!found) {
+        throw fail(`未找到合集条目：${packId ? `${packId}/` : ''}${itemId}（规则集 ${rulesetId}）`, 'compendium_item_not_found');
+      }
+      return toolJsonResult({
+        packId: found.packId,
+        packName: found.packName,
+        rulesetId: found.rulesetId,
+        source: found.source,
+        category: found.category,
+        spellLevel: found.spellLevel ?? null,
+        item: found.item,
+      });
+    }
+
+    if (name === 'grant_compendium_item') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const worldV2 = activeWorldV2(state);
+      const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
+      const actor = findActor(worldV2, actorId);
+      if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+      const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
+      const packId = args.packId !== undefined ? asString(args.packId, 'packId', { required: false, maxLength: 64 }) : '';
+      const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
+      const store = resolveCompendiumStore();
+      const found = await store.getItem({ rulesetId, packId, itemId });
+      if (!found) {
+        throw fail(`未找到合集条目：${packId ? `${packId}/` : ''}${itemId}（规则集 ${rulesetId}）`, 'compendium_item_not_found');
+      }
+      const ops = [];
+      if (found.category === 'spells' || found.category === 'actions') {
+        ops.push({
+          type: 'actor.action.upsert',
+          payload: { actorId: String(actor.id), action: structuredClone(found.item) },
+        });
+      } else if (found.category === 'items') {
+        ops.push({
+          type: 'actor.runtime.perform',
+          payload: { actorId: String(actor.id), operation: { type: 'inventory.upsert', item: structuredClone(found.item) } },
+        });
+      } else if (found.category === 'features') {
+        ops.push({
+          type: 'actor.runtime.perform',
+          payload: { actorId: String(actor.id), operation: { type: 'feature.upsert', feature: structuredClone(found.item) } },
+        });
+      } else {
+        throw fail(`合集分类「${found.category}」不支持直接赋予角色卡`, 'unsupported_grant_category');
+      }
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      const committed = await commitOperations({
+        operations: ops,
+        operationId: `mcp-${randomUUID()}`,
+        sourceLabel: 'MCP:grant_compendium_item',
+      });
+      return toolJsonResult({
+        status: 'committed',
+        revision: committed?.revision ?? null,
+        tool: 'grant_compendium_item',
+        actorId: String(actor.id),
+        actorName: actor.name || String(actor.id),
+        packId: found.packId,
+        itemId: found.id,
+        itemName: found.name,
+        category: found.category,
+        operationType: ops[0].type,
+      });
+    }
+
     if (name === 'get_map_state') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
@@ -2206,8 +2387,8 @@ export function createMcpRuntime({
             version: appVersion,
           },
           instructions: isReadOnly
-            ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）。'
-            : 'RPGmap 原生跑团地图 MCP 服务。调用前建议先调用 get_map_state 获取当前场景、棋子、战斗先攻与门 ID，可用 preview_move_path / query_area_targets 预演寻路与范围，用 roll_dice 掷骰，再执行 move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene 或原子组合 execute_operations。',
+            ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
+            : 'RPGmap 原生跑团地图 MCP 服务。调用前建议先调用 get_map_state 获取当前场景、棋子、战斗先攻与门 ID，可用 search_compendium / get_compendium_item 按需查阅技能与法术合集，用 grant_compendium_item 赋予角色技能/法术/物品/专长，用 preview_move_path / query_area_targets 预演寻路与范围，用 roll_dice 掷骰，再执行 move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene 或原子组合 execute_operations。',
         },
       };
     }

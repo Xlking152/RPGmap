@@ -1,0 +1,711 @@
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  COMPENDIUM_PACK_CATEGORIES,
+  bucketCompendiumPackItems,
+  parseCompendiumPackJson,
+} from '../../src/content/exchange-format.js';
+
+export const MAX_COMPENDIUM_PACK_BYTES = 8 * 1024 * 1024;
+export const COMPENDIUM_SUMMARY_MAX_LENGTH = 80;
+
+const VALID_SEGMENT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
+const DEFAULT_BUILTIN_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../packs');
+
+const CATEGORY_SET = new Set(COMPENDIUM_PACK_CATEGORIES);
+const CATEGORY_ALIASES = new Map([
+  ['spell', 'spells'],
+  ['spells', 'spells'],
+  ['action', 'actions'],
+  ['actions', 'actions'],
+  ['item', 'items'],
+  ['items', 'items'],
+  ['feature', 'features'],
+  ['features', 'features'],
+  ['status', 'statuses'],
+  ['statuses', 'statuses'],
+  ['actor', 'actors'],
+  ['actors', 'actors'],
+  ['monster', 'monsters'],
+  ['monsters', 'monsters'],
+  ['actors_monsters', 'actors_monsters'],
+  ['creatures', 'actors_monsters'],
+]);
+
+function isPlainObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function cleanString(value, fallback = '') {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+export function isValidCompendiumSegment(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed !== value) return false;
+  if (trimmed.includes('\0') || trimmed.includes('..') || trimmed.includes('/') || trimmed.includes('\\')) return false;
+  if (/%2e|%2f|%5c|%00/i.test(trimmed)) return false;
+  return VALID_SEGMENT_RE.test(trimmed);
+}
+
+function assertSafeSegment(value, label) {
+  if (!isValidCompendiumSegment(value)) {
+    throw Object.assign(
+      new Error(`无效的 ${label}：仅允许字母、数字及 . _ -（长度 1–64），且禁止路径穿越字符`),
+      { code: 'path_traversal_blocked', status: 400 },
+    );
+  }
+  return value;
+}
+
+function assertPathInside(rootDir, targetPath) {
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedTarget = path.resolve(targetPath);
+  if (resolvedTarget !== resolvedRoot && !resolvedTarget.startsWith(`${resolvedRoot}${path.sep}`)) {
+    throw Object.assign(new Error('检测到非法路径穿越'), { code: 'path_traversal_blocked', status: 400 });
+  }
+  return resolvedTarget;
+}
+
+export function resolveDefaultCompendiumsDir(env = process.env) {
+  if (typeof env?.RPGMAP_COMPENDIUMS_DIR === 'string' && env.RPGMAP_COMPENDIUMS_DIR.trim()) {
+    return path.resolve(env.RPGMAP_COMPENDIUMS_DIR.trim());
+  }
+  if (typeof env?.RPGMAP_DATA_DIR === 'string' && env.RPGMAP_DATA_DIR.trim()) {
+    return path.join(path.resolve(env.RPGMAP_DATA_DIR.trim()), 'compendiums');
+  }
+  if (typeof env?.LOCALAPPDATA === 'string' && env.LOCALAPPDATA.trim()) {
+    return path.join(env.LOCALAPPDATA.trim(), 'RPGmap', 'UserData', 'compendiums');
+  }
+  return path.join(os.homedir(), 'RPGmap', 'UserData', 'compendiums');
+}
+
+export function extractSpellLevel(item) {
+  if (!isPlainObject(item)) return null;
+  const raw = item.cost?.spellLevel ?? item.spellLevel ?? item.system?.spellLevel;
+  if (raw === undefined || raw === null || raw === '') return null;
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num < 0 || num > 9) return null;
+  return num;
+}
+
+export function buildItemSummary(item, maxLength = COMPENDIUM_SUMMARY_MAX_LENGTH) {
+  if (!isPlainObject(item)) return '';
+  const candidates = [
+    item.summary,
+    item.description,
+    item.notes,
+    item.system?.description?.summary,
+    item.system?.description?.appearance,
+    item.cost?.label,
+  ];
+  let text = '';
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      text = candidate.replace(/\s+/g, ' ').trim();
+      break;
+    }
+  }
+  if (!text) {
+    const parts = [];
+    if (item.cost?.label) parts.push(String(item.cost.label).trim());
+    if (Number.isFinite(Number(item.rangeMeters)) && Number(item.rangeMeters) > 0) {
+      parts.push(`射程 ${Number(item.rangeMeters)}m`);
+    }
+    if (Array.isArray(item.effects?.damage) && item.effects.damage.length) {
+      const dmg = item.effects.damage
+        .map(d => [d?.formula, d?.damageType].filter(Boolean).join(' '))
+        .filter(Boolean)
+        .join(' + ');
+      if (dmg) parts.push(dmg);
+    }
+    text = parts.join(' · ');
+  }
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
+}
+
+function classifySingleItem(packCategory, item) {
+  if (packCategory && packCategory !== 'mixed' && CATEGORY_SET.has(packCategory)) {
+    return packCategory;
+  }
+  const buckets = bucketCompendiumPackItems('mixed', [item]);
+  for (const key of ['spells', 'actions', 'items', 'features', 'statuses', 'actors', 'monsters']) {
+    if (buckets[key]?.length) return key;
+  }
+  return 'items';
+}
+
+function normalizePackEntries(pack, { source, readonly }) {
+  const entries = [];
+  const rawItems = Array.isArray(pack.items) ? pack.items : [];
+  let hasSpellLevels = false;
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const rawItem = rawItems[i];
+    if (!isPlainObject(rawItem)) continue;
+    const item = structuredClone(rawItem);
+    const id = cleanString(item.id) || cleanString(item.name) || `${pack.packId}-item-${i + 1}`;
+    if (!item.id) item.id = id;
+    const name = cleanString(item.name, id);
+    const category = classifySingleItem(pack.category, item);
+    const spellLevel = extractSpellLevel(item);
+    if (spellLevel !== null) hasSpellLevels = true;
+    const summary = buildItemSummary(item, COMPENDIUM_SUMMARY_MAX_LENGTH);
+    const searchTokens = [
+      name,
+      id,
+      cleanString(item.description),
+      cleanString(item.summary),
+      cleanString(item.cost?.label),
+      cleanString(item.featureType),
+      cleanString(item.source),
+      ...(Array.isArray(item.tags) ? item.tags.map(t => String(t || '')) : []),
+      ...(Array.isArray(item.effects?.damage) ? item.effects.damage.map(d => `${d?.formula || ''} ${d?.damageType || ''}`) : []),
+    ].join(' ').toLocaleLowerCase();
+    entries.push({
+      packId: pack.packId,
+      packName: pack.name,
+      rulesetId: pack.rulesetId,
+      source,
+      readonly,
+      id,
+      name,
+      category,
+      spellLevel,
+      summary,
+      searchTokens,
+      item,
+    });
+  }
+  return {
+    packId: pack.packId,
+    rulesetId: pack.rulesetId,
+    name: pack.name,
+    category: pack.category,
+    version: pack.version,
+    description: cleanString(pack.description),
+    exportedAt: cleanString(pack.exportedAt, null),
+    source,
+    readonly,
+    count: entries.length,
+    hasSpellLevels,
+    rawPack: pack,
+    entries,
+  };
+}
+
+async function atomicWriteText(targetPath, content) {
+  await mkdir(path.dirname(targetPath), { recursive: true });
+  const suffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+  const tmpPath = `${targetPath}.tmp.${suffix}`;
+  try {
+    await writeFile(tmpPath, content, 'utf8');
+    await rename(tmpPath, targetPath);
+  } catch (error) {
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+export class CompendiumStore {
+  constructor({
+    userDir = resolveDefaultCompendiumsDir(),
+    builtinDir = DEFAULT_BUILTIN_DIR,
+  } = {}) {
+    this.userDir = path.resolve(userDir);
+    this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
+  }
+
+  async initialize() {
+    await mkdir(this.userDir, { recursive: true });
+    return this;
+  }
+
+  async _readPacksFromDir(baseDir, rulesetId, { source, readonly }) {
+    if (!baseDir) return [];
+    const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
+    const dirPath = assertPathInside(baseDir, path.join(baseDir, safeRuleset));
+    const entries = await readdir(dirPath, { withFileTypes: true }).catch(() => []);
+    const loaded = [];
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
+      if (entry.name.toLowerCase() === 'manifest.json') continue;
+      const fullPath = assertPathInside(dirPath, path.join(dirPath, entry.name));
+      try {
+        const info = await stat(fullPath);
+        if (info.size > MAX_COMPENDIUM_PACK_BYTES) continue;
+        const text = await readFile(fullPath, 'utf8');
+        const parsed = parseCompendiumPackJson(text, safeRuleset);
+        if (!parsed.ok) continue;
+        if (!isValidCompendiumSegment(parsed.packId)) continue;
+        loaded.push(normalizePackEntries(parsed.pack, { source, readonly }));
+      } catch {
+        // Ignore broken or unreadable pack files
+      }
+    }
+    loaded.sort((a, b) => a.packId.localeCompare(b.packId));
+    return loaded;
+  }
+
+  async _loadMergedPacks(rulesetId) {
+    const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
+    const [builtinPacks, userPacks] = await Promise.all([
+      this._readPacksFromDir(this.builtinDir, safeRuleset, { source: 'builtin', readonly: true }),
+      this._readPacksFromDir(this.userDir, safeRuleset, { source: 'user', readonly: false }),
+    ]);
+
+    const byPackId = new Map();
+    for (const pack of builtinPacks) {
+      byPackId.set(pack.packId, pack);
+    }
+    for (const pack of userPacks) {
+      const overriddenBuiltin = byPackId.has(pack.packId);
+      byPackId.set(pack.packId, { ...pack, overriddenBuiltin });
+    }
+    const merged = [...byPackId.values()];
+    merged.sort((a, b) => {
+      if (a.source !== b.source) return a.source === 'user' ? -1 : 1;
+      return a.packId.localeCompare(b.packId);
+    });
+    return merged;
+  }
+
+  async listPacks(rulesetId) {
+    const packs = await this._loadMergedPacks(rulesetId);
+    return packs.map(pack => ({
+      packId: pack.packId,
+      rulesetId: pack.rulesetId,
+      name: pack.name,
+      category: pack.category,
+      version: pack.version,
+      description: pack.description,
+      count: pack.count,
+      source: pack.source,
+      readonly: pack.readonly,
+      hasSpellLevels: pack.hasSpellLevels,
+      ...(pack.overriddenBuiltin ? { overriddenBuiltin: true } : {}),
+    }));
+  }
+
+  async getPack(rulesetId, packId) {
+    const safePackId = assertSafeSegment(packId, 'packId');
+    const packs = await this._loadMergedPacks(rulesetId);
+    const match = packs.find(p => p.packId === safePackId);
+    if (!match) return null;
+    return {
+      packId: match.packId,
+      rulesetId: match.rulesetId,
+      source: match.source,
+      readonly: match.readonly,
+      pack: structuredClone(match.rawPack),
+    };
+  }
+
+  async search({
+    rulesetId,
+    packId = '',
+    category = '',
+    spellLevel = null,
+    q = '',
+    limit = 20,
+    offset = 0,
+  } = {}) {
+    const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
+    const cleanPackId = cleanString(packId);
+    if (cleanPackId) assertSafeSegment(cleanPackId, 'packId');
+
+    const normalizedCat = cleanString(category).toLowerCase();
+    const mappedCat = normalizedCat && normalizedCat !== 'all'
+      ? (CATEGORY_ALIASES.get(normalizedCat) || normalizedCat)
+      : '';
+
+    let targetSpellLevel = null;
+    if (spellLevel !== undefined && spellLevel !== null && String(spellLevel).trim() !== '' && String(spellLevel).trim() !== 'all') {
+      const parsedLevel = Number(spellLevel);
+      if (!Number.isInteger(parsedLevel) || parsedLevel < 0 || parsedLevel > 9) {
+        throw Object.assign(new Error('spellLevel 必须是 0–9 的整数'), { code: 'invalid_spell_level', status: 400 });
+      }
+      targetSpellLevel = parsedLevel;
+    }
+
+    const queryLower = cleanString(q).toLocaleLowerCase();
+    const queryTerms = queryLower ? queryLower.split(/\s+/).filter(Boolean) : [];
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 20)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+
+    const packs = await this._loadMergedPacks(safeRuleset);
+    const selectedPacks = cleanPackId ? packs.filter(p => p.packId === cleanPackId) : packs;
+
+    // Deduplicate by item.id when searching across all packs: user packs take precedence over builtin packs.
+    // Since _loadMergedPacks places user packs before builtin packs, first seen wins!
+    const seenItemIds = new Set();
+    const matched = [];
+    let hasSpellLevels = false;
+
+    for (const pack of selectedPacks) {
+      for (const entry of pack.entries) {
+        if (!cleanPackId) {
+          if (seenItemIds.has(entry.id)) continue;
+          seenItemIds.add(entry.id);
+        }
+        if (entry.spellLevel !== null) hasSpellLevels = true;
+        if (mappedCat) {
+          if (mappedCat === 'actors_monsters') {
+            if (entry.category !== 'actors' && entry.category !== 'monsters') continue;
+          } else if (entry.category !== mappedCat) {
+            continue;
+          }
+        }
+        if (targetSpellLevel !== null && entry.spellLevel !== targetSpellLevel) continue;
+        if (queryTerms.length && !queryTerms.every(term => entry.searchTokens.includes(term))) continue;
+        matched.push({
+          packId: entry.packId,
+          packName: entry.packName,
+          source: entry.source,
+          id: entry.id,
+          name: entry.name,
+          category: entry.category,
+          spellLevel: entry.spellLevel,
+          summary: entry.summary,
+        });
+      }
+    }
+
+    const total = matched.length;
+    const items = matched.slice(safeOffset, safeOffset + safeLimit);
+    return {
+      rulesetId: safeRuleset,
+      total,
+      offset: safeOffset,
+      limit: safeLimit,
+      hasSpellLevels,
+      items,
+    };
+  }
+
+  async getItem({ rulesetId, packId = '', itemId } = {}) {
+    const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
+    const cleanItemId = cleanString(itemId);
+    if (!cleanItemId) {
+      throw Object.assign(new Error('itemId 不能为空'), { code: 'missing_item_id', status: 400 });
+    }
+    const cleanPackId = cleanString(packId);
+    if (cleanPackId && cleanPackId !== '*') {
+      assertSafeSegment(cleanPackId, 'packId');
+    }
+
+    const packs = await this._loadMergedPacks(safeRuleset);
+    const candidates = cleanPackId && cleanPackId !== '*'
+      ? packs.filter(p => p.packId === cleanPackId)
+      : packs;
+
+    for (const pack of candidates) {
+      const found = pack.entries.find(entry => entry.id === cleanItemId);
+      if (found) {
+        return {
+          packId: found.packId,
+          packName: found.packName,
+          rulesetId: found.rulesetId,
+          source: found.source,
+          readonly: found.readonly,
+          id: found.id,
+          name: found.name,
+          category: found.category,
+          spellLevel: found.spellLevel,
+          summary: found.summary,
+          item: structuredClone(found.item),
+        };
+      }
+    }
+    return null;
+  }
+
+  async importPack(rawInput, { expectedRulesetId = null } = {}) {
+    let rawText;
+    let byteLength;
+    if (Buffer.isBuffer(rawInput)) {
+      byteLength = rawInput.byteLength;
+      if (byteLength > MAX_COMPENDIUM_PACK_BYTES) {
+        throw Object.assign(
+          new Error(`合集包体积超出 ${MAX_COMPENDIUM_PACK_BYTES} 字节（8 MB）上限`),
+          { code: 'pack_too_large', status: 413 },
+        );
+      }
+      rawText = rawInput.toString('utf8');
+    } else if (typeof rawInput === 'string') {
+      byteLength = Buffer.byteLength(rawInput, 'utf8');
+      if (byteLength > MAX_COMPENDIUM_PACK_BYTES) {
+        throw Object.assign(
+          new Error(`合集包体积超出 ${MAX_COMPENDIUM_PACK_BYTES} 字节（8 MB）上限`),
+          { code: 'pack_too_large', status: 413 },
+        );
+      }
+      rawText = rawInput;
+    } else if (isPlainObject(rawInput)) {
+      rawText = JSON.stringify(rawInput, null, 2);
+      byteLength = Buffer.byteLength(rawText, 'utf8');
+      if (byteLength > MAX_COMPENDIUM_PACK_BYTES) {
+        throw Object.assign(
+          new Error(`合集包体积超出 ${MAX_COMPENDIUM_PACK_BYTES} 字节（8 MB）上限`),
+          { code: 'pack_too_large', status: 413 },
+        );
+      }
+    } else {
+      throw Object.assign(new Error('合集包内容必须是 JSON 字符串或对象'), { code: 'invalid_input', status: 400 });
+    }
+
+    const parsed = parseCompendiumPackJson(rawText, expectedRulesetId);
+    if (!parsed.ok) {
+      throw Object.assign(new Error(parsed.error || '合集包校验失败'), {
+        code: parsed.code || 'invalid_compendium_pack',
+        status: 400,
+      });
+    }
+
+    const safeRulesetId = assertSafeSegment(parsed.rulesetId, 'rulesetId');
+    const safePackId = assertSafeSegment(parsed.packId, 'packId');
+
+    const rulesetDir = assertPathInside(this.userDir, path.join(this.userDir, safeRulesetId));
+    const targetPath = assertPathInside(rulesetDir, path.join(rulesetDir, `${safePackId}.json`));
+    const serialized = `${JSON.stringify(parsed.pack, null, 2)}\n`;
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_COMPENDIUM_PACK_BYTES) {
+      throw Object.assign(
+        new Error(`序列化后的合集包体积超出 ${MAX_COMPENDIUM_PACK_BYTES} 字节（8 MB）上限`),
+        { code: 'pack_too_large', status: 413 },
+      );
+    }
+
+    await atomicWriteText(targetPath, serialized);
+    const normalized = normalizePackEntries(parsed.pack, { source: 'user', readonly: false });
+    return {
+      ok: true,
+      rulesetId: safeRulesetId,
+      packId: safePackId,
+      name: normalized.name,
+      category: normalized.category,
+      version: normalized.version,
+      count: normalized.count,
+      hasSpellLevels: normalized.hasSpellLevels,
+      source: 'user',
+      readonly: false,
+    };
+  }
+
+  async deletePack(rulesetId, packId) {
+    const safeRulesetId = assertSafeSegment(rulesetId, 'rulesetId');
+    const safePackId = assertSafeSegment(packId, 'packId');
+    const rulesetDir = assertPathInside(this.userDir, path.join(this.userDir, safeRulesetId));
+    const targetPath = assertPathInside(rulesetDir, path.join(rulesetDir, `${safePackId}.json`));
+    try {
+      const info = await stat(targetPath);
+      if (!info.isFile()) {
+        return { ok: false, code: 'pack_not_found', status: 404, error: '未找到可删除的用户外置合集包' };
+      }
+    } catch {
+      return { ok: false, code: 'pack_not_found', status: 404, error: '未找到可删除的用户外置合集包（内置基线包不可删除）' };
+    }
+    await rm(targetPath, { force: true });
+    return { ok: true, deleted: true, rulesetId: safeRulesetId, packId: safePackId };
+  }
+}
+
+function decodeSegmentSafe(rawSegment, label) {
+  if (/%2e|%2f|%5c|%00/i.test(String(rawSegment || ''))) {
+    throw Object.assign(new Error(`无效的 ${label}（禁止编码路径穿越）`), {
+      code: 'path_traversal_blocked',
+      status: 400,
+    });
+  }
+  let decoded;
+  try {
+    decoded = decodeURIComponent(String(rawSegment || ''));
+  } catch {
+    throw Object.assign(new Error(`无效的 ${label} URI 编码`), { code: 'invalid_uri_encoding', status: 400 });
+  }
+  return decoded;
+}
+
+export function createCompendiumStore({
+  userDir,
+  builtinDir,
+  getActiveRulesetId = () => '',
+  authenticate,
+  readBody,
+} = {}) {
+  const store = new CompendiumStore({
+    userDir: userDir || resolveDefaultCompendiumsDir(),
+    ...(builtinDir !== undefined ? { builtinDir } : {}),
+  });
+
+  function resolveRulesetId(url) {
+    const fromQuery = cleanString(url.searchParams.get('rulesetId'));
+    if (fromQuery) return fromQuery;
+    const active = cleanString(typeof getActiveRulesetId === 'function' ? getActiveRulesetId() : '');
+    if (active) return active;
+    throw Object.assign(new Error('缺少 rulesetId 参数'), { code: 'missing_ruleset_id', status: 400 });
+  }
+
+  async function handle(req, res, sendJson) {
+    const rawUrl = String(req.url || '/');
+    const rawPathname = rawUrl.split('?')[0];
+    if (rawPathname !== '/api/compendiums' && !rawPathname.startsWith('/api/compendiums/')) {
+      return false;
+    }
+
+    const url = new URL(rawUrl, 'http://localhost');
+    const method = String(req.method || 'GET').toUpperCase();
+
+    try {
+      // GET /api/compendiums?rulesetId=...
+      if (rawPathname === '/api/compendiums' || rawPathname === '/api/compendiums/') {
+        if (method !== 'GET' && method !== 'HEAD') {
+          sendJson(res, 405, { error: 'method_not_allowed' });
+          return true;
+        }
+        const rulesetId = resolveRulesetId(url);
+        const packs = await store.listPacks(rulesetId);
+        sendJson(res, 200, { rulesetId, packs });
+        return true;
+      }
+
+      // GET /api/compendiums/search?rulesetId=&packId=&category=&spellLevel=&q=&limit=
+      if (rawPathname === '/api/compendiums/search') {
+        if (method !== 'GET' && method !== 'HEAD') {
+          sendJson(res, 405, { error: 'method_not_allowed' });
+          return true;
+        }
+        const rulesetId = resolveRulesetId(url);
+        const result = await store.search({
+          rulesetId,
+          packId: url.searchParams.get('packId') || '',
+          category: url.searchParams.get('category') || '',
+          spellLevel: url.searchParams.get('spellLevel'),
+          q: url.searchParams.get('q') || '',
+          limit: url.searchParams.get('limit') || 20,
+          offset: url.searchParams.get('offset') || 0,
+        });
+        sendJson(res, 200, result);
+        return true;
+      }
+
+      // POST /api/compendiums/import
+      if (rawPathname === '/api/compendiums/import') {
+        if (method !== 'POST') {
+          sendJson(res, 405, { error: 'method_not_allowed' });
+          return true;
+        }
+        const auth = typeof authenticate === 'function' ? authenticate(req) : null;
+        if (!auth) {
+          sendJson(res, 403, { error: 'compendium_import_forbidden', message: '仅 GM 或本机宿主可导入外置合集包' });
+          return true;
+        }
+        let rawBuf;
+        try {
+          rawBuf = typeof readBody === 'function'
+            ? await readBody(req, MAX_COMPENDIUM_PACK_BYTES + 1)
+            : Buffer.alloc(0);
+        } catch (err) {
+          if (err?.code === 'request_too_large') {
+            sendJson(res, 413, { error: 'pack_too_large', message: '合集包体积超过 8 MB 上限' });
+            return true;
+          }
+          throw err;
+        }
+        const expectedRulesetId = cleanString(url.searchParams.get('rulesetId')) || null;
+        const imported = await store.importPack(rawBuf, { expectedRulesetId });
+        sendJson(res, 201, { ok: true, pack: imported });
+        return true;
+      }
+
+      // GET /api/compendiums/item/:packId/:itemId
+      const itemMatch = /^\/api\/compendiums\/item\/([^/]+)\/([^/]+)$/.exec(rawPathname);
+      if (itemMatch) {
+        if (method !== 'GET' && method !== 'HEAD') {
+          sendJson(res, 405, { error: 'method_not_allowed' });
+          return true;
+        }
+        const rulesetId = resolveRulesetId(url);
+        const packId = decodeSegmentSafe(itemMatch[1], 'packId');
+        const itemId = decodeSegmentSafe(itemMatch[2], 'itemId');
+        const found = await store.getItem({ rulesetId, packId, itemId });
+        if (!found) {
+          sendJson(res, 404, { error: 'compendium_item_not_found', message: `未找到合集条目：${packId}/${itemId}` });
+          return true;
+        }
+        sendJson(res, 200, { ok: true, ...found });
+        return true;
+      }
+
+      // GET /api/compendiums/pack/:rulesetId/:packId (full pack export)
+      const packExportMatch = /^\/api\/compendiums\/pack\/([^/]+)\/([^/]+)$/.exec(rawPathname);
+      if (packExportMatch) {
+        if (method !== 'GET' && method !== 'HEAD') {
+          sendJson(res, 405, { error: 'method_not_allowed' });
+          return true;
+        }
+        const rulesetId = decodeSegmentSafe(packExportMatch[1], 'rulesetId');
+        const packId = decodeSegmentSafe(packExportMatch[2], 'packId');
+        const found = await store.getPack(rulesetId, packId);
+        if (!found) {
+          sendJson(res, 404, { error: 'pack_not_found', message: `未找到合集包：${rulesetId}/${packId}` });
+          return true;
+        }
+        sendJson(res, 200, found.pack);
+        return true;
+      }
+
+      // DELETE /api/compendiums/:rulesetId/:packId
+      const deleteMatch = /^\/api\/compendiums\/([^/]+)\/([^/]+)$/.exec(rawPathname);
+      if (deleteMatch) {
+        if (method !== 'DELETE') {
+          sendJson(res, 405, { error: 'method_not_allowed' });
+          return true;
+        }
+        const auth = typeof authenticate === 'function' ? authenticate(req) : null;
+        if (!auth) {
+          sendJson(res, 403, { error: 'compendium_delete_forbidden', message: '仅 GM 或本机宿主可删除外置合集包' });
+          return true;
+        }
+        const rulesetId = decodeSegmentSafe(deleteMatch[1], 'rulesetId');
+        const packId = decodeSegmentSafe(deleteMatch[2], 'packId');
+        const result = await store.deletePack(rulesetId, packId);
+        if (!result.ok) {
+          sendJson(res, result.status || 404, { error: result.code, message: result.error });
+          return true;
+        }
+        sendJson(res, 200, result);
+        return true;
+      }
+
+      // Reject any deeper path traversal attempts cleanly
+      if (/%2e|\.\./i.test(rawPathname)) {
+        sendJson(res, 400, { error: 'path_traversal_blocked', message: '检测到非法路径穿越字符' });
+        return true;
+      }
+
+      sendJson(res, 404, { error: 'compendium_route_not_found' });
+      return true;
+    } catch (error) {
+      const status = Number(error?.status) || 400;
+      sendJson(res, status, {
+        error: error?.code || 'compendium_request_failed',
+        message: error?.message || String(error),
+      });
+      return true;
+    }
+  }
+
+  return {
+    store,
+    handle,
+    listPacks: (...args) => store.listPacks(...args),
+    getPack: (...args) => store.getPack(...args),
+    search: (...args) => store.search(...args),
+    getItem: (...args) => store.getItem(...args),
+    importPack: (...args) => store.importPack(...args),
+    deletePack: (...args) => store.deletePack(...args),
+  };
+}

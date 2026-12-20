@@ -53,6 +53,7 @@ test('UI and presentation layers stay 100% ruleset-agnostic (no hardcoded pf1e/i
     path.join(repositoryRoot, 'src', 'entities', 'sheet', 'radar-chart.js'),
     path.join(repositoryRoot, 'src', 'entities', 'sheet', 'modern-tabs.js'),
     path.join(repositoryRoot, 'src', 'entities', 'ui-live.js'),
+    path.join(repositoryRoot, 'src', 'ui', 'compendium-browser.js'),
     path.join(repositoryRoot, 'src', 'status', 'ui.js'),
     path.join(repositoryRoot, 'src', 'chat', 'controller.js'),
   ];

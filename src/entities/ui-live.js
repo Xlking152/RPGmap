@@ -1380,6 +1380,10 @@ export function createEntityUiTool(options = {}) {
           } catch (error) { setStatus(`删除子文件夹失败：${error?.message || error}`); }
           return;
         }
+        if (event.target.closest('[data-compendium-open-browser]')) {
+          void import('../ui/compendium-browser.js').then(({ openCompendiumBrowser }) => openCompendiumBrowser(api));
+          return;
+        }
         if (event.target.closest('[data-compendium-pack-import]')) {
           if (!requireStructure('只有 GM 可以导入合集 JSON 包')) return;
           compendiumJsonInput.value = '';

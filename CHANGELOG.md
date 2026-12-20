@@ -1,5 +1,27 @@
 # Changelog
 
+## v3.5.2
+
+### 跨世界外置技能 / 法术合集库持久化
+
+- 新增 `deployment/local-server/compendium-store.mjs`：外置合集包默认持久化至 `%LOCALAPPDATA%\RPGmap\UserData\compendiums\<rulesetId>\<packId>.json`（支持 `RPGMAP_COMPENDIUMS_DIR` 环境变量覆盖供单测隔离），与 `resources/app/` 完全隔离。
+- 复用 `src/content/exchange-format.js` 的 `parseCompendiumPackJson`（`schemaVersion: 1`, `kind: 'compendium-pack'`）严格校验导入包，支持 `spells` / `actions` / `items` / `features` / `statuses` / `actors` / `monsters` / `mixed`，强制单包 `<= 8 MB` 上限并严格拦截路径穿越。
+- 自动合并内置基础示例包（`packs/<rulesetId>/*.json` 只读基线）与用户外置导入包（同 `packId` 或 `item.id` 时用户外置包优先），导入一次即可在新建同规则世界中跨世界复用。
+- 在 `deployment/local-server/server.mjs` 挂载完整 REST 接口：`GET /api/compendiums`、`GET /api/compendiums/search`、`GET /api/compendiums/item/:packId/:itemId`、`POST /api/compendiums/import`（仅 GM / 本机权限）与 `DELETE /api/compendiums/:rulesetId/:packId`（仅 GM，不影响内置基线）。
+
+### 独立「技能 / 法术合集浏览器窗口」
+
+- 新增 `src/ui/compendium-browser.js`（归入 `lazy-runtime-tools` 异步分包，首屏 `initialJsGzip` 零增长，100% 规则无关，样式遵循 `src/ui/design-tokens.css`），在顶部工具栏与侧边栏「通用合集」顶部提供「打开合集库」入口。
+- 支持可拖拽大窗与 `Esc` 关闭，配备合集包下拉、分类切换、环位快速胶囊（存在 `cost.spellLevel` 条目时自动显示 `0环`–`9环`）、实时关键词搜索、导入/导出/删除外置包，以及左分页列表 + 右完整详情视图。
+- 提供三大一键操作：**复制到选中角色**（遵循三态改卡权限）、**复制 JSON 模板**（便于玩家微调自创技能再导入）与 **导入至当前世界 / 直接施放**（GM 权限下支持加入世界共享库或直接拉起施放面板）。
+
+### MCP 按需查库工具（零上下文膨胀）
+
+- 在 `mcp/src/runtime.mjs` 新增 3 个按需合集工具（工具总数增至 22 个）：
+  - `search_compendium`（只读可用）：按关键词、分类、环位与合集包检索，仅返回 `<= 80` 字精简摘要，避免撑爆 AI 上下文；
+  - `get_compendium_item`（只读可用）：按需返回单条完整结构化数据（`description`、`cost`、`targeting`、`check`、`effects`、`rangeMeters` 等），便于栖羽终端精准衔接 `roll_dice` / `cast_area_attack` / `add_buff`；
+  - `grant_compendium_item`（写入工具，只读模式禁用）：将合集中的法术/动作/物品/专长直接赋予目标角色并提交权威世界变更。
+
 ## v3.5.1
 
 ### 跨应用自动发现握手协议
