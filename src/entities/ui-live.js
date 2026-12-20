@@ -15,7 +15,8 @@ import { SheetFieldDrafts } from './sheet/field-drafts.js';
 import { initializeSheetFields, readSheetControl, reconcileSheetNode, writeSheetControl } from './sheet/reconcile.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import { renderUiIcon } from '../ui/icons.js';
-import { openInputDialog, openConfirmDialog } from '../ui/input-dialog.js';
+import { openInputDialog, openConfirmDialog, openActorClassificationDialog } from '../ui/input-dialog.js';
+import { ACTOR_DISPOSITION_LABELS, defaultDispositionForActorType, normalizeDisposition, resolveActorDisposition } from '../actor/classification.js';
 import {
   actorUiCapabilities,
   classifyNewImportedActor,
@@ -175,6 +176,7 @@ export function createEntityUiTool(options = {}) {
       actorJsonInput.hidden = true;
       toolbar?.append(actorJsonInput);
       let pendingActorJsonSheetKey = null;
+      let pendingNewActorJsonMeta = null;
 
       const compendiumJsonInput = documentNode.createElement('input');
       compendiumJsonInput.type = 'file';
@@ -319,7 +321,7 @@ export function createEntityUiTool(options = {}) {
           const row = documentNode.createElement('div');
           const label = documentNode.createElement('span');
           const control = [...sheet.querySelectorAll('input,textarea,select')].find(node => node.dataset.sheetFieldKey === notice.key);
-          const fieldName = control?.matches('[data-actor-name]') ? '名称' : control?.matches('[data-actor-party]') ? '队伍' : control?.matches('[data-actor-type]') ? '分类' : control?.closest('label')?.textContent?.trim().slice(0, 40) || control?.name || '字段';
+          const fieldName = control?.matches('[data-actor-name]') ? '名称' : control?.matches('[data-actor-party]') ? '队伍' : control?.matches('[data-actor-type]') ? '分类' : control?.matches('[data-actor-disposition]') ? '阵营倾向' : control?.closest('label')?.textContent?.trim().slice(0, 40) || control?.name || '字段';
           label.textContent = `${fieldName}：${notice.error || '服务器已更新，已保留你的输入'}`;
           row.append(label);
           for (const [action, text] of [['adopt', '采用服务器值'], ['retry', '重新提交']]) {
@@ -657,7 +659,7 @@ export function createEntityUiTool(options = {}) {
         const canPlaceActor = capabilities().canPlaceActor?.(actor.id);
         const isPc = String(actor.type || 'pc') === 'pc';
         const folderSig = subfolders.map(item => `${item.id}:${item.name}`).join(',');
-        const accessKey = `${canManageStructure}:${canEditActor}:${canPlaceActor}:${actor.folder || ''}:${folderSig}`;
+        const accessKey = `${canManageStructure}:${canEditActor}:${canPlaceActor}:${actor.folder || ''}:${actor.disposition || ''}:${folderSig}`;
         const cached = actorCardCache.get(actor.id);
         if (cached?.actor === actor && cached.count === count && cached.accessKey === accessKey) return cached.html;
         const presentation = describeActor(actor, { ruleset: api.ruleset }) || {};
@@ -666,9 +668,10 @@ export function createEntityUiTool(options = {}) {
           ? { actorStatuses: [], derivedStatuses: [] }
           : resolveStatusUiSnapshot(api, { actorId: actor.id });
         const statuses = [...statusSnapshot.actorStatuses, ...statusSnapshot.derivedStatuses];
+        const dispLabel = ACTOR_DISPOSITION_LABELS[resolveActorDisposition(actor)] || '';
         const subtitle = actor.audienceRestricted
           ? '公开摘要'
-          : (presentation.variantLabel || (isPc ? '默认形态' : '独立模板'));
+          : [presentation.variantLabel || (isPc ? '默认形态' : '独立模板'), dispLabel].filter(Boolean).join(' · ');
         const folderOptions = canManageStructure && subfolders.length
           ? `<label class="directory-folder-select">分组<select data-actor-folder data-actor-id="${escapeEntityHtml(actor.id)}" aria-label="${escapeEntityHtml(actor.name)} 所属分组"><option value="">根目录</option>${subfolders.map(sf => `<option value="${escapeEntityHtml(sf.id)}"${String(actor.folder || '') === sf.id ? ' selected' : ''}>${escapeEntityHtml(sf.name)}</option>`).join('')}</select></label>`
           : '';
@@ -895,10 +898,12 @@ export function createEntityUiTool(options = {}) {
           const snapshot = resolveStatusUiSnapshot(api, { actorId: actor.id, ...(token ? { tokenId: token.id } : {}) });
           return renderModernOverviewTab({
             actor: previewActor,
+            token,
             derived,
             rulesetId: api.ruleset?.id || actor.rulesetId || '',
             editable: actorSheet.context.editable,
             runtimeInteractive: actorSheet.context.runtimeInteractive,
+            canEditDisposition: capabilities().canManageStructure,
             statuses: snapshot.statuses,
             unit,
           });
@@ -1109,8 +1114,9 @@ export function createEntityUiTool(options = {}) {
         const unit = resolveActiveDistanceUnit(api);
         const canManageOwnership = isCurrentUserGm();
         const approvalDraft = pendingApprovalDrafts.get(record.key) || null;
+        const activeDisposition = resolveActorDisposition(actor, token);
         const classificationControls = !instanceMode && actorSheet.context.editable && capabilities().canManageStructure
-          ? `<div class="entity-formbar entity-classification" data-sheet-edit-only><label>类型<select data-actor-type><option value="pc" ${actor.type === 'pc' ? 'selected' : ''}>玩家角色</option><option value="monster" ${actor.type === 'monster' ? 'selected' : ''}>怪物</option><option value="npc" ${actor.type === 'npc' ? 'selected' : ''}>非玩家角色</option><option value="summon" ${actor.type === 'summon' ? 'selected' : ''}>召唤物</option><option value="other" ${actor.type === 'other' ? 'selected' : ''}>其他</option></select></label><label>所属队伍<input data-actor-party maxlength="80" value="${escapeEntityHtml(actor.partyId || '')}"></label></div>`
+          ? `<div class="entity-formbar entity-classification" data-sheet-edit-only><label>类型<select data-actor-type><option value="pc" ${actor.type === 'pc' ? 'selected' : ''}>玩家角色</option><option value="monster" ${actor.type === 'monster' ? 'selected' : ''}>怪物</option><option value="npc" ${actor.type === 'npc' ? 'selected' : ''}>非玩家角色</option><option value="summon" ${actor.type === 'summon' ? 'selected' : ''}>召唤物</option><option value="other" ${actor.type === 'other' ? 'selected' : ''}>其他</option></select></label><label>阵营倾向<select data-actor-disposition><option value="friendly" ${activeDisposition === 'friendly' ? 'selected' : ''}>友方</option><option value="neutral" ${activeDisposition === 'neutral' ? 'selected' : ''}>中立</option><option value="hostile" ${activeDisposition === 'hostile' ? 'selected' : ''}>敌方</option></select></label><label>所属队伍<input data-actor-party maxlength="80" value="${escapeEntityHtml(actor.partyId || '')}"></label></div>`
           : '';
         const deleteTemplateDanger = !instanceMode
           && actorSheet.context.editable
@@ -1124,8 +1130,8 @@ export function createEntityUiTool(options = {}) {
           : '';
         const html = `<div class="entity-sheet-backdrop entity-sheet-window" ${windowAttrs}><div class="entity-sheet entity-sheet-v3 ${canEdit ? '' : 'entity-sheet-readonly'} ${independentTemplate ? 'entity-template-runtime-readonly' : ''}" ${windowAttrs} data-actor-id="${escapeEntityHtml(actor.id)}" data-token-id="${escapeEntityHtml(token?.id || '')}" data-sheet-kind="${escapeEntityHtml(sheetKind)}" data-sheet-mode="${instanceMode ? 'instance' : 'template'}" data-sheet-interaction-mode="${actorSheet.context.mode}" role="dialog" aria-modal="false">
           ${renderLayoutPart('header', { Actor: ['name', 'type', 'img', 'prototypeToken', 'system', 'effects', 'publicProfile', 'audienceRestricted'], Token: ['actorLink', 'actorDelta', 'effects', 'name', 'img'], StatusDefinition: ['*'] }, () => renderModernSheetHero({ actor: previewActor, token, derived: heroDerived, sheetDescription, sheetContext: { ...actorSheet.context, tokenSettingsOpen }, sheetCapabilities, ruleset: api.ruleset, unit, statusStripHtml: `<div class="status-title-band">${renderStatusStrip(titleSnapshot.statuses, { limit: 8, emptyText: '' })}</div>`, canManageOwnership, runtimeAllowed }))}
-          ${renderLayoutPart('classification', { Actor: ['type', 'partyId', 'audienceRestricted'], Token: ['*'] }, () => `${tokenDrawerHtml}${classificationControls}`)}${renderLayoutPart('tabs', { Actor: ['type', 'system', 'audienceRestricted'], Token: ['actorLink'] }, () => `<nav class="entity-sheet-tabs" aria-label="角色卡页面">${tabs.map(([tabId, label]) => `<button type="button" class="entity-sheet-tab ${id(tab) === id(tabId) ? 'active' : ''}" aria-current="${id(tab) === id(tabId) ? 'page' : 'false'}" data-sheet-tab="${escapeEntityHtml(tabId)}">${escapeEntityHtml(label)}</button>`).join('')}</nav>`)}
-          ${renderLayoutPart('body', { Actor: tab === 'public-profile' ? ['publicProfile', 'audienceRestricted'] : ['system', 'effects', 'name', 'img', 'type', 'prototypeToken', 'audienceRestricted'], Token: tab === 'public-profile' ? [] : ['actorDelta', 'effects', 'actorLink'], StatusDefinition: ['*'] }, () => `<main class="entity-sheet-body">${actorSheetBody(context, tab, actorSheet)}${deleteTemplateDanger}</main>`)}
+          ${renderLayoutPart('classification', { Actor: ['type', 'partyId', 'disposition', 'audienceRestricted'], Token: ['*'] }, () => `${tokenDrawerHtml}${classificationControls}`)}${renderLayoutPart('tabs', { Actor: ['type', 'system', 'audienceRestricted'], Token: ['actorLink'] }, () => `<nav class="entity-sheet-tabs" aria-label="角色卡页面">${tabs.map(([tabId, label]) => `<button type="button" class="entity-sheet-tab ${id(tab) === id(tabId) ? 'active' : ''}" aria-current="${id(tab) === id(tabId) ? 'page' : 'false'}" data-sheet-tab="${escapeEntityHtml(tabId)}">${escapeEntityHtml(label)}</button>`).join('')}</nav>`)}
+          ${renderLayoutPart('body', { Actor: tab === 'public-profile' ? ['publicProfile', 'audienceRestricted'] : ['system', 'effects', 'name', 'img', 'type', 'disposition', 'prototypeToken', 'audienceRestricted'], Token: tab === 'public-profile' ? [] : ['actorDelta', 'effects', 'actorLink', 'disposition'], StatusDefinition: ['*'] }, () => `<main class="entity-sheet-body">${actorSheetBody(context, tab, actorSheet)}${deleteTemplateDanger}</main>`)}
           ${renderLayoutPart('approval', { Actor: ['system'] }, () => renderPendingApprovalBar({ count: approvalDraft?.operations?.length || 0, summaryLines: approvalDraft?.summaryLines || [], submitting: Boolean(approvalDraft?.submitting) }))}
         </div></div>`;
         return applySheetParts(record, html, actorSheet, affected);
@@ -1198,7 +1204,7 @@ export function createEntityUiTool(options = {}) {
         },
         placeActor(actorId, placementOptions = {}) { tokenController.beginPlacement(actorId, placementOptions); },
         importFile(file, context = {}) {
-          return parseImport(file, context.actorId || null, context.actorType || 'pc');
+          return parseImport(file, context.actorId || null, context.actorType || 'pc', context.disposition);
         },
         removeActor(actorId) { return tokenController.removeActor(actorId); },
         canImportXlsx: rulesetCapabilities.canImportXlsx,
@@ -1208,7 +1214,7 @@ export function createEntityUiTool(options = {}) {
         listOpenSheets() { return sheetManager.list().map(record => ({ ...record })); },
       };
 
-      async function parseImport(file, actorId = null, actorType = 'pc') {
+      async function parseImport(file, actorId = null, actorType = 'pc', disposition = undefined) {
         if (!requireStructure('只有 GM 可以导入角色卡或形态')) return;
         if (!file || importBusy) return;
         importBusy = true;
@@ -1236,7 +1242,8 @@ export function createEntityUiTool(options = {}) {
             indicator(`${actor.name} · ${form?.name || formName}`);
             setStatus(`已导入 ${actor.name} 的新形态“${form?.name || formName}”`);
           } else {
-            actor = classifyNewImportedActor(createActorFromImport(imported, { ruleset: api.ruleset }), actorType);
+            const resolvedDisp = disposition !== undefined ? normalizeDisposition(disposition, actorType) : defaultDispositionForActorType(actorType);
+            actor = classifyNewImportedActor(createActorFromImport(imported, { ruleset: api.ruleset }), actorType, resolvedDisp);
             if (!await persistActorAndRender(actor, { source: 'entities:actor.create' })) return;
             openSheet(actor.id);
             setStatus(`已创建角色“${actor.name}” · 可点击“放置棋子”放到地图`);
@@ -1621,10 +1628,37 @@ export function createEntityUiTool(options = {}) {
           api.setActivePanel('markers');
         }
         else if (action === 'presets') api.library?.open?.('presets');
-        else if (action === 'import') api.entities.requestImport({ actorId: null, actorType: 'pc' });
+        else if (action === 'import') {
+          if (!requireStructure('只有 GM 可以导入角色卡')) return;
+          void openActorClassificationDialog(documentNode, {
+            mode: 'import',
+            title: '导入角色卡（选择类型与阵营）',
+            defaultType: 'pc',
+            allowXlsx: rulesetCapabilities.canImportXlsx,
+            allowJson: true,
+            onPickSource: ({ actorType, disposition, format }) => {
+              if (format === 'json') {
+                pendingActorJsonSheetKey = null;
+                pendingNewActorJsonMeta = { actorType, disposition };
+                actorJsonInput.value = '';
+                actorJsonInput.click();
+              } else {
+                api.entities.requestImport({ actorId: null, actorType, disposition });
+              }
+            },
+          });
+        }
         else if (action === 'new') {
           if (!requireStructure()) return;
-          const actor = createActorFromImport({}, { ruleset: api.ruleset });
+          const choice = await openActorClassificationDialog(documentNode, {
+            mode: 'new',
+            title: '新建角色（选择类型与阵营）',
+            defaultType: 'pc',
+          });
+          if (!choice) return;
+          const created = createActorFromImport({}, { ruleset: api.ruleset });
+          if (choice.name) created.name = choice.name;
+          const actor = classifyNewImportedActor(created, choice.actorType, choice.disposition);
           if (!await persistActorAndRender(actor, { source: 'entities:actor.create' })) return;
           openSheet(actor.id);
         } else if (action === 'open') api.entities.openActor(actorId);
@@ -2618,6 +2652,47 @@ export function createEntityUiTool(options = {}) {
               } }], { source: 'entities:actor.classification' });
             }
           });
+        } else if (event.target.matches('[data-actor-disposition]')) {
+          if (!requireStructure('只有 GM 可以调整角色阵营倾向')) { renderSheetRecord(record); return; }
+          const nextDisp = normalizeDisposition(event.target.value, actor.type);
+          const tokenObj = context.token;
+          if (tokenObj && tokenObj.actorLink === false) {
+            try {
+              const nextToken = { ...structuredClone(tokenObj), disposition: nextDisp };
+              await api.world.performOperations([{
+                type: 'token.upsert',
+                payload: { sceneId: record.sceneId || activeSceneId(api), token: nextToken },
+              }], { source: 'entities:token.disposition' });
+              setStatus(`已将棋子「${tokenObj.name || actor.name}」阵营倾向调整为「${ACTOR_DISPOSITION_LABELS[nextDisp]}」`);
+            } catch (error) {
+              setStatus(`调整阵营倾向失败：${error?.message || error}`);
+            } finally {
+              store.load({ migrateLegacy: false, dropMarkers: false });
+              renderPanel();
+              renderRelatedSheets({ actorIds: [actor.id], tokenIds: [tokenObj.id] });
+            }
+            return;
+          }
+          const baseActor = store.actor(record.actorId);
+          if (!baseActor) { renderSheetRecord(record); return; }
+          const expectedDisp = baseActor.disposition ?? '';
+          try {
+            await api.world.performOperations([{
+              type: 'actor.metadata.update',
+              payload: {
+                actorId: baseActor.id,
+                changes: { disposition: nextDisp },
+                expected: { disposition: expectedDisp },
+              },
+            }], { source: 'entities:actor.disposition' });
+            setStatus(`已将角色「${baseActor.name}」阵营倾向调整为「${ACTOR_DISPOSITION_LABELS[nextDisp]}」`);
+          } catch (error) {
+            setStatus(`调整阵营倾向失败：${error?.message || error}`);
+          } finally {
+            store.load({ migrateLegacy: false, dropMarkers: false });
+            renderPanel();
+            renderRelatedSheets({ actorIds: [baseActor.id] });
+          }
         } else if (event.target.matches('[data-actor-party]')) {
           const baseActor = store.actor(record.actorId);
           if (!baseActor || record.tokenId || !requireActorStructureEdit(record) || !requireStructure()) { renderSheetRecord(record); return; }
@@ -2678,10 +2753,50 @@ export function createEntityUiTool(options = {}) {
       });
 
       actorJsonInput.addEventListener('change', async () => {
+        const newMeta = pendingNewActorJsonMeta;
+        pendingNewActorJsonMeta = null;
+        const file = actorJsonInput.files?.[0];
+        if (newMeta) {
+          if (!file) {
+            actorJsonInput.value = '';
+            pendingActorJsonSheetKey = null;
+            return;
+          }
+          try {
+            const text = await file.text();
+            const parsed = parseActorCardJson(text, api.ruleset?.id || null);
+            if (!parsed.ok) {
+              windowNode.alert?.(parsed.error);
+              setStatus(parsed.error);
+              return;
+            }
+            const importedSystem = typeof api.ruleset?.actor?.normalizeSystem === 'function'
+              ? api.ruleset.actor.normalizeSystem(parsed.actor.system)
+              : structuredClone(parsed.actor.system);
+            const rawActor = createActorFromImport({}, { ruleset: api.ruleset });
+            rawActor.name = parsed.actor.name;
+            if (parsed.actor.img) rawActor.img = parsed.actor.img;
+            rawActor.system = importedSystem;
+            if (Array.isArray(parsed.actor.effects)) rawActor.effects = structuredClone(parsed.actor.effects);
+            if (parsed.actor.prototypeToken) rawActor.prototypeToken = structuredClone(parsed.actor.prototypeToken);
+            const targetType = newMeta.actorType || parsed.actor.type || 'pc';
+            const targetDisp = newMeta.disposition || parsed.actor.disposition || defaultDispositionForActorType(targetType);
+            const classified = classifyNewImportedActor(rawActor, targetType, targetDisp);
+            if (!await persistActorAndRender(classified, { source: 'entities:actor.json-create' })) return;
+            openSheet(classified.id);
+            setStatus(`已导入新角色「${classified.name}」（${ACTOR_DISPOSITION_LABELS[classified.disposition]}）`);
+          } catch (error) {
+            windowNode.alert?.(`角色卡 JSON 导入失败：${error?.message || error}`);
+            setStatus(`角色卡 JSON 导入失败：${error?.message || error}`);
+          } finally {
+            actorJsonInput.value = '';
+            pendingActorJsonSheetKey = null;
+          }
+          return;
+        }
         const record = sheetManager.get(pendingActorJsonSheetKey);
         const context = record ? resolveSheetRecord(record) : null;
         const actor = context?.actor || null;
-        const file = actorJsonInput.files?.[0];
         if (!record || !actor || !file) {
           actorJsonInput.value = '';
           pendingActorJsonSheetKey = null;

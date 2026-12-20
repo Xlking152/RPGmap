@@ -233,6 +233,7 @@ async function startServer(worldId, requestedPort) {
       RPGMAP_PUBLIC_DIR: paths.staticDir,
       RPGMAP_PACKAGE_ROOT: paths.serverDir,
       RPGMAP_BUNDLED_MAPS_DIR: paths.bundledMapsDir,
+      RPGMAP_BUNDLED_COMPENDIUM_DIR: paths.bundledCompendiumDir,
       RPGMAP_MANAGER_SECRET: managerSecret,
       RPGMAP_GM_SECRET: gmSecret,
       ...(worldId ? { RPGMAP_WORLD_ID: worldId } : {}),

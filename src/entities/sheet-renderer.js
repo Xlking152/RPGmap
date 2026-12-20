@@ -254,11 +254,18 @@ export function actorUiCapabilities(ruleset, sheetDescription = {}) {
   });
 }
 
-export function classifyNewImportedActor(actor, actorType = 'pc') {
+export function classifyNewImportedActor(actor, actorType = 'pc', disposition = undefined) {
+  const hasExplicitDisposition = disposition !== undefined || actor?.disposition !== undefined;
   const classification = normalizeActorClassification({
     type: actorType,
     partyId: String(actorType) === 'pc' ? actor?.partyId : null,
+    disposition: disposition !== undefined ? disposition : actor?.disposition,
   });
-  return { ...actor, type: classification.type, partyId: classification.partyId };
+  return {
+    ...actor,
+    type: classification.type,
+    partyId: classification.partyId,
+    ...(hasExplicitDisposition ? { disposition: classification.disposition } : {}),
+  };
 }
 import { contentImageAttributes } from '../content/references.js';

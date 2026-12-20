@@ -218,3 +218,130 @@ export function openConfirmDialog(documentNode, {
     try { confirmBtn?.focus?.(); } catch { /* ignore */ }
   });
 }
+
+const DEFAULT_DISPOSITION_BY_TYPE = Object.freeze({
+  pc: 'friendly',
+  summon: 'friendly',
+  npc: 'neutral',
+  monster: 'hostile',
+});
+
+/**
+ * Electron-safe dialog for choosing Actor type + disposition when creating or importing a character.
+ * For import mode, `onPickSource({ actorType, disposition, format })` runs synchronously inside the
+ * trusted button click handler so file pickers are never blocked by Edge/Chrome.
+ */
+export function openActorClassificationDialog(documentNode, {
+  mode = 'new',
+  title = mode === 'import' ? '导入角色卡' : '新建角色',
+  defaultName = '',
+  defaultType = 'pc',
+  defaultDisposition = null,
+  allowXlsx = true,
+  allowJson = true,
+  onPickSource = null,
+} = {}) {
+  const safeType = DEFAULT_DISPOSITION_BY_TYPE[defaultType] ? defaultType : 'pc';
+  const safeDisp = ['friendly', 'neutral', 'hostile'].includes(defaultDisposition)
+    ? defaultDisposition
+    : DEFAULT_DISPOSITION_BY_TYPE[safeType];
+  if (!documentNode?.body?.append) {
+    return Promise.resolve({ name: defaultName, actorType: safeType, disposition: safeDisp, format: allowXlsx ? 'xlsx' : 'json' });
+  }
+  installDialogStyles(documentNode);
+  return new Promise(resolve => {
+    const backdrop = documentNode.createElement('div');
+    backdrop.className = 'rpg-dialog-backdrop';
+    backdrop.dataset.rpgActorClassDialog = 'true';
+    const isImport = mode === 'import';
+    const nameField = isImport
+      ? ''
+      : `<label style="display:grid;gap:4px;font-size:12px;color:var(--ui-muted,#475569);"><span>角色名称（可选）</span><input class="rpg-dialog-input" type="text" name="name" maxlength="80" value="${escapeHtml(defaultName)}" placeholder="留空则使用默认名称"></label>`;
+    const actionsHtml = isImport
+      ? `<button type="button" data-dialog-cancel>取消</button>${allowXlsx ? '<button type="button" class="primary" data-dialog-pick="xlsx">选择 XLSX 表格</button>' : ''}${allowJson ? '<button type="button" class="primary" data-dialog-pick="json">选择 JSON 卡片</button>' : ''}`
+      : '<button type="button" data-dialog-cancel>取消</button><button type="submit" class="primary" data-dialog-confirm>创建角色</button>';
+    backdrop.innerHTML = `<form class="rpg-dialog-card" role="dialog" aria-modal="true">
+      <h3>${escapeHtml(title)}</h3>
+      ${nameField}
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--ui-muted,#475569);">
+        <span>角色类型</span>
+        <select class="rpg-dialog-input" name="actorType" data-dialog-actor-type>
+          <option value="pc"${safeType === 'pc' ? ' selected' : ''}>玩家 / 友方（PC）</option>
+          <option value="npc"${safeType === 'npc' ? ' selected' : ''}>中立 NPC</option>
+          <option value="monster"${safeType === 'monster' ? ' selected' : ''}>敌方怪物</option>
+          <option value="summon"${safeType === 'summon' ? ' selected' : ''}>友方召唤物</option>
+        </select>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--ui-muted,#475569);">
+        <span>阵营倾向（影响友伤判定与敌我识别）</span>
+        <select class="rpg-dialog-input" name="disposition" data-dialog-disposition>
+          <option value="friendly"${safeDisp === 'friendly' ? ' selected' : ''}>友方（friendly）</option>
+          <option value="neutral"${safeDisp === 'neutral' ? ' selected' : ''}>中立（neutral）</option>
+          <option value="hostile"${safeDisp === 'hostile' ? ' selected' : ''}>敌方（hostile）</option>
+        </select>
+      </label>
+      <div class="rpg-dialog-actions">${actionsHtml}</div>
+    </form>`;
+
+    const form = backdrop.querySelector('form');
+    const typeSelect = backdrop.querySelector('[data-dialog-actor-type]');
+    const dispSelect = backdrop.querySelector('[data-dialog-disposition]');
+    const nameInput = backdrop.querySelector('input[name="name"]');
+    const cancelBtn = backdrop.querySelector('[data-dialog-cancel]');
+
+    typeSelect?.addEventListener('change', () => {
+      const nextDisp = DEFAULT_DISPOSITION_BY_TYPE[typeSelect.value] || 'neutral';
+      if (dispSelect) dispSelect.value = nextDisp;
+    });
+
+    let settled = false;
+    function finish(val) {
+      if (settled) return;
+      settled = true;
+      documentNode.removeEventListener('keydown', onKeydown, true);
+      backdrop.remove();
+      resolve(val);
+    }
+
+    function readSelection(format = null) {
+      const actorType = DEFAULT_DISPOSITION_BY_TYPE[typeSelect?.value] ? typeSelect.value : safeType;
+      const disposition = ['friendly', 'neutral', 'hostile'].includes(dispSelect?.value)
+        ? dispSelect.value
+        : DEFAULT_DISPOSITION_BY_TYPE[actorType];
+      return {
+        name: String(nameInput?.value ?? '').trim(),
+        actorType,
+        disposition,
+        ...(format ? { format } : {}),
+      };
+    }
+
+    function onKeydown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        finish(null);
+      }
+    }
+
+    backdrop.addEventListener('click', event => {
+      if (event.target === backdrop) finish(null);
+      const pickBtn = event.target.closest?.('[data-dialog-pick]');
+      if (pickBtn) {
+        const selection = readSelection(pickBtn.dataset.dialogPick);
+        if (typeof onPickSource === 'function') onPickSource(selection);
+        finish(selection);
+      }
+    });
+    cancelBtn?.addEventListener('click', () => finish(null));
+    form?.addEventListener('submit', event => {
+      event.preventDefault();
+      if (isImport) return;
+      finish(readSelection());
+    });
+
+    documentNode.addEventListener('keydown', onKeydown, true);
+    documentNode.body.append(backdrop);
+    try { (nameInput || typeSelect)?.focus?.(); } catch { /* ignore */ }
+  });
+}

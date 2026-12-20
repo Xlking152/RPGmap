@@ -1,4 +1,16 @@
 import { attackAreaToPolygon, distanceMeters, pointInPolygon } from '../engine/geometry.js';
+import {
+  defaultDispositionForActorType,
+  normalizeDisposition,
+  parseExplicitDisposition,
+  resolveActorDisposition,
+} from '../actor/classification.js';
+
+export {
+  defaultDispositionForActorType,
+  normalizeDisposition,
+  resolveActorDisposition,
+};
 
 function finite(value, fallback = 0) {
   const num = Number(value);
@@ -57,16 +69,31 @@ export function isTargetInActionRange({
   };
 }
 
-function isAlly(casterActor, targetActor, casterToken, targetToken) {
+export function isAlly(casterActor, targetActor, casterToken = null, targetToken = null) {
   if (!casterActor || !targetActor) return false;
   if (casterToken && targetToken && String(casterToken.id) === String(targetToken.id)) return true;
-  if (casterActor.partyId && targetActor.partyId && String(casterActor.partyId) === String(targetActor.partyId)) {
-    return true;
+  const explicitCaster = parseExplicitDisposition(casterToken?.disposition)
+    || parseExplicitDisposition(casterActor?.disposition);
+  const explicitTarget = parseExplicitDisposition(targetToken?.disposition)
+    || parseExplicitDisposition(targetActor?.disposition);
+  const casterDisp = resolveActorDisposition(casterActor, casterToken);
+  const targetDisp = resolveActorDisposition(targetActor, targetToken);
+  const hasExplicit = Boolean(explicitCaster || explicitTarget);
+  if (hasExplicit) {
+    if (casterDisp === 'neutral' || targetDisp === 'neutral') {
+      return Boolean(
+        casterActor.partyId
+        && targetActor.partyId
+        && String(casterActor.partyId) === String(targetActor.partyId),
+      );
+    }
+    return casterDisp === targetDisp;
   }
-  if (!casterActor.partyId && !targetActor.partyId && casterActor.type === 'pc' && targetActor.type === 'pc') {
-    return true;
+  if (casterActor.partyId && targetActor.partyId) {
+    return String(casterActor.partyId) === String(targetActor.partyId);
   }
-  return false;
+  if (casterDisp === 'neutral' || targetDisp === 'neutral') return false;
+  return casterDisp === targetDisp;
 }
 
 function computeHeadingDeg(from, to, fallback = 0) {

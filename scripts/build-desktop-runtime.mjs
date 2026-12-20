@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -91,6 +92,22 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   } finally {
     await rm(exportTemp, { recursive: true, force: true });
   }
+  const bundledCompendiumDir = path.join(stage, 'resources', 'bundled-compendium');
+  const copyPackJsons = async (srcDir, destDir) => {
+    if (!existsSync(srcDir)) return 0;
+    await mkdir(destDir, { recursive: true });
+    let count = 0;
+    for (const entry of await readdir(srcDir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      if (!entry.name.toLowerCase().endsWith('.json') || entry.name.toLowerCase() === 'manifest.json') continue;
+      await cp(path.join(srcDir, entry.name), path.join(destDir, entry.name));
+      count += 1;
+    }
+    return count;
+  };
+  await copyPackJsons(path.join(root, 'packs', 'pf1e'), path.join(bundledCompendiumDir, 'pf1e'));
+  await copyPackJsons(path.join(root, 'artifact', 'pf1e-chm-packs'), path.join(bundledCompendiumDir, 'pf1e'));
+  await copyPackJsons(path.join(root, 'packs', 'infinite-horror'), path.join(bundledCompendiumDir, 'infinite-horror'));
   for (const filename of ['main.cjs', 'preload.cjs', 'runtime-paths.cjs']) {
     await cp(path.join(root, 'desktop', filename), path.join(stage, 'application', 'desktop', filename));
   }

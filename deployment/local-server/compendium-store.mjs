@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +13,18 @@ export const MAX_COMPENDIUM_PACK_BYTES = 8 * 1024 * 1024;
 export const COMPENDIUM_SUMMARY_MAX_LENGTH = 80;
 
 const VALID_SEGMENT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
-const DEFAULT_BUILTIN_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../packs');
+const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_BUILTIN_DIR = path.resolve(MODULE_DIR, '../../packs');
+
+export function resolveDefaultBuiltinCompendiumsDir(env = process.env) {
+  if (typeof env?.RPGMAP_BUNDLED_COMPENDIUM_DIR === 'string' && env.RPGMAP_BUNDLED_COMPENDIUM_DIR.trim()) {
+    return path.resolve(env.RPGMAP_BUNDLED_COMPENDIUM_DIR.trim());
+  }
+  const bundledSibling = path.resolve(MODULE_DIR, '../bundled-compendium');
+  if (existsSync(bundledSibling)) return bundledSibling;
+  if (existsSync(DEFAULT_BUILTIN_DIR)) return DEFAULT_BUILTIN_DIR;
+  return bundledSibling;
+}
 
 const CATEGORY_SET = new Set(COMPENDIUM_PACK_CATEGORIES);
 const CATEGORY_ALIASES = new Map([
@@ -221,7 +233,7 @@ async function atomicWriteText(targetPath, content) {
 export class CompendiumStore {
   constructor({
     userDir = resolveDefaultCompendiumsDir(),
-    builtinDir = DEFAULT_BUILTIN_DIR,
+    builtinDir = resolveDefaultBuiltinCompendiumsDir(),
   } = {}) {
     this.userDir = path.resolve(userDir);
     this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
@@ -379,6 +391,8 @@ export class CompendiumStore {
           name: entry.name,
           category: entry.category,
           spellLevel: entry.spellLevel,
+          ...(typeof entry.item?.icon === 'string' && entry.item.icon.trim() ? { icon: entry.item.icon.trim() } : {}),
+          ...(typeof entry.item?.iconTone === 'string' && entry.item.iconTone.trim() ? { iconTone: entry.item.iconTone.trim() } : {}),
           summary: entry.summary,
         });
       }

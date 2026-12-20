@@ -4,6 +4,7 @@ import { installStatusUiStyles, renderStatusStrip, resolveStatusUiSnapshot } fro
 import { describeActor } from '../actor/index.js';
 import { restoreCurrentSceneEnvironment, clearCurrentScene } from './scene-reset.js';
 import { renderUiIcon } from './icons.js';
+import { renderIconBadge } from './icon-badge.js';
 import { installWorkbenchChrome } from './workbench.js';
 import { describeObjectInspector, inspectorLocation } from './object-inspector.js';
 import { updateMoveAction } from './inspector-desk.js';
@@ -435,7 +436,10 @@ export function createAppShellUiV2() {
               const chip = documentNode.createElement('button');
               chip.type = 'button';
               chip.className = 'small-button';
-              chip.textContent = String(item.name || item.id);
+              chip.style.display = 'inline-flex';
+              chip.style.alignItems = 'center';
+              chip.style.gap = '5px';
+              chip.innerHTML = `${renderIconBadge(item, { size: 18 })}<span>${escapeHtml(String(item.name || item.id))}</span>`;
               chip.addEventListener('click', () => {
                 api.actions?.beginCast?.({ action: item, casterTokenId: token.id, casterActorId: view.actor.id });
               });

@@ -167,11 +167,17 @@ export function createEntitySystem(options = {}) {
 
       function requestImport(request = {}) {
         const normalized = typeof request === 'string' ? { actorType: request } : (request || {});
+        const actorType = ['pc', 'monster', 'npc', 'summon'].includes(String(normalized.actorType))
+          ? String(normalized.actorType)
+          : 'pc';
+        const defaultDisp = (actorType === 'pc' || actorType === 'summon') ? 'friendly' : actorType === 'monster' ? 'hostile' : 'neutral';
+        const disposition = ['friendly', 'neutral', 'hostile'].includes(String(normalized.disposition))
+          ? String(normalized.disposition)
+          : defaultDisp;
         pendingImport = {
           actorId: String(normalized.actorId || '').trim() || null,
-          actorType: ['pc', 'monster', 'npc', 'summon'].includes(String(normalized.actorType))
-            ? String(normalized.actorType)
-            : 'pc',
+          actorType,
+          disposition,
         };
         // This click must stay in the original trusted user gesture. Loading the
         // XLSX runtime before opening the picker loses activation in Edge/Chrome.
@@ -182,7 +188,7 @@ export function createEntitySystem(options = {}) {
 
       async function handleImportFile() {
         const file = xlsxInput.files?.[0] || null;
-        const context = pendingImport || { actorId: null, actorType: 'pc' };
+        const context = pendingImport || { actorId: null, actorType: 'pc', disposition: 'friendly' };
         pendingImport = null;
         xlsxInput.value = '';
         if (!file) return;

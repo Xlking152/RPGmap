@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.6.1
+
+### 桌面版实机体验热修
+- **清除右下角重叠棋子摘要窗**：在 `src/ui/combat-hud.css` 添加 `body[data-combat-hud-active="true"] .selected-token-summary { display: none !important; }`，并在 `src/render/token-layer.js` 中检测战斗 HUD 激活态及监听 `rpg:combat-hud-layout`，彻底消除旧白底卡片遮挡新战斗栏的问题。
+- **新建 / 导入角色统一阵营与类型选择器**：在 `src/actor/classification.js` 新增 `ACTOR_DISPOSITIONS`、`defaultDispositionForActorType`、`normalizeDisposition`、`resolveActorDisposition`；在 `src/ui/input-dialog.js`、`src/entities/index.js`、`src/entities/ui-live.js` 为新建角色和导入角色（XLSX / JSON 卡片）补齐 `pc`/`npc`/`monster`/`summon` 类型与 `friendly`/`neutral`/`hostile` 阵营倾向选择器（随类型自动给默认并支持手动覆盖）。角色卡概览区与编辑态分类栏支持 GM 随时调整阵营（独立实例仅更新该棋子实例，共享角色更新模板），`src/actions/targeting.js` 的 `isAlly()` 优先按阵营倾向准确区分敌我。
+- **范围法术友伤双入口开关**：动作编辑器（`src/actions/ui/editor-modal.js`）文案明确为「允许友伤 / 包含友军（`includeAllies`）」与「包含自身（`includeSelf`）」；范围瞄准确认条（`.rpg-aim-confirm-bar`）新增实时切换胶囊按钮「友伤：开 / 关」，点击即刻反转当前施法会话并重算命中高亮与人数（且多人联机时覆盖旧保存动作）。瞄准控制器统一复用 `targeting.js` 的 `isAlly()`。
+- **桌面端内置 PF1e / 无限跑团预设合集包与语义图标同步**：
+  - 将 `packs/pf1e/`（8 个标准包）、`packs/infinite-horror/`（5 个标准包）以及 `artifact/pf1e-chm-packs/`（若存在）打包至 `resources/bundled-compendium/`（严禁混入 `resources/app/`），同步更新 `desktop/runtime-paths.cjs`、`desktop/main.cjs`、`desktop/builder.config.cjs`、`desktop/installer.nsh`、`scripts/build-desktop-runtime.mjs` 与 `scripts/verify-desktop-package.mjs`。
+  - `deployment/local-server/compendium-store.mjs` 新增 `resolveDefaultBuiltinCompendiumsDir` 优先读取 `RPGMAP_BUNDLED_COMPENDIUM_DIR`，只读合并且绝不覆盖用户自建包，并在 `search()` 摘要透出 `icon` / `iconTone` 字段。
+  - 为 `src/rulesets/pf1e/actions.js`（30 条）与 `src/rulesets/infinite-horror/actions.js`（3 条）补齐 `sem:*` 语义图标，并在目录卡片、动作预设弹窗、右侧快捷技能按钮与战斗 HUD 动作槽统一通过 `renderIconBadge()` 渲染（无 `icon` 的旧动作按 `category` 与名称自动回退）。
+
+### MCP 阵营与友伤能力同步（工具总数 36 → 37）
+- `spawn_token` 新增可选 `disposition`（`friendly` / `neutral` / `hostile`），未传时按 `actorType` 自动推导默认并写入 actor 与 token。
+- `query_area_targets` 与 `cast_area_attack` 新增 `casterTokenId`（回退 `anchorTokenId`）、`includeAllies`（未传兼容 `true`，传 `false` 复用 `src/actions/targeting.js` `isAlly()` 排除友军）与 `includeSelf`（默认 `false`），并返回生效值及 `excludedAllyTokenIds`。
+- 新增工具 `set_actor_disposition`（`actorId`/`tokenId` 二选一、`disposition` 必填、可选 `actorType` 与 `narration`），支持剧情中动态切换角色/独立棋子阵营并实时刷新前端画布与友伤判定。
+- `get_map_state` 与 `get_actor_sheet` 摘要显式返回 `actorType` 与 `disposition`。
+
 ## v3.6.0
 
 ### Phase 0 — 语义图标引擎、三层技能槽与外置资产包底座

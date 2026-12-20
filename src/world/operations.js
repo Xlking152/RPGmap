@@ -9,7 +9,12 @@ import {
 } from './feature-states.js';
 import { normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
-import { actorUsesIndependentInstances, normalizeActorClassification } from '../actor/classification.js';
+import {
+  ACTOR_DISPOSITIONS,
+  actorUsesIndependentInstances,
+  normalizeActorClassification,
+  parseExplicitDisposition,
+} from '../actor/classification.js';
 import {
   createActorDelta,
   createInitialActorDelta,
@@ -956,7 +961,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const record = actorById(world, actorId);
     const changes = object(payload.changes, 'actor.metadata.update.changes');
     const fields = Object.keys(changes);
-    if (!fields.length || fields.some(key => !['name', 'type', 'partyId', 'folder'].includes(key))) fail('Actor metadata fields are not allowed', 'actor_metadata_field_forbidden');
+    if (!fields.length || fields.some(key => !['name', 'type', 'partyId', 'disposition', 'folder'].includes(key))) fail('Actor metadata fields are not allowed', 'actor_metadata_field_forbidden');
     const expected = object(payload.expected, 'actor.metadata.update.expected');
     if (Object.keys(expected).some(key => !fields.includes(key)) || fields.some(key => !Object.hasOwn(expected, key))) fail('Each metadata field requires its previous value', 'field_precondition_required');
     for (const key of fields) {
@@ -967,6 +972,15 @@ function applyCanonicalOperation(state, operation, context = {}) {
     next.name = String(next.name || '').trim().slice(0, 80) || '未命名角色';
     if (Object.hasOwn(changes, 'type') && !['pc', 'npc', 'monster', 'summon', 'other'].includes(next.type)) fail('Unknown Actor classification');
     if (Object.hasOwn(changes, 'partyId')) next.partyId = String(next.partyId || '').trim().slice(0, 80) || null;
+    if (Object.hasOwn(changes, 'disposition')) {
+      if (changes.disposition === null || changes.disposition === '') {
+        next.disposition = normalizeActorClassification({ type: next.type }).disposition;
+      } else {
+        const parsed = parseExplicitDisposition(changes.disposition);
+        if (!parsed || !ACTOR_DISPOSITIONS.includes(parsed)) fail('Unknown Actor disposition');
+        next.disposition = parsed;
+      }
+    }
     if (Object.hasOwn(changes, 'folder')) next.folder = String(changes.folder || '').trim().slice(0, 160) || null;
     if (actorUsesIndependentInstances(next) && allActorTokens(world, actorId).some(({ token }) => token.actorLink !== false)) fail('Independent templates require instance conversion', 'instance_detach_required');
     next.updatedAt = String(context.now || new Date().toISOString());
@@ -1039,10 +1053,16 @@ function applyCanonicalOperation(state, operation, context = {}) {
         ...record.actor,
         type: payload.actorType,
         partyId: payload.partyId === undefined ? record.actor.partyId : payload.partyId,
+        disposition: payload.disposition === undefined ? record.actor.disposition : payload.disposition,
       }).type;
       if (payload.partyId !== undefined) record.actor.partyId = normalizeActorClassification({
         ...record.actor, partyId: payload.partyId,
       }).partyId;
+    }
+    if (payload.disposition !== undefined) {
+      const parsed = parseExplicitDisposition(payload.disposition);
+      if (payload.disposition !== null && payload.disposition !== '' && !parsed) fail('Unknown Actor disposition');
+      record.actor.disposition = parsed || normalizeActorClassification({ type: record.actor.type }).disposition;
     }
     let converted = 0;
     for (const { token } of allActorTokens(world, record.actor.id)) {

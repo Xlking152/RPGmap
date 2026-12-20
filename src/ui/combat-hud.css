@@ -13,6 +13,10 @@
   width: max-content;
 }
 
+body[data-combat-hud-active="true"] .selected-token-summary {
+  display: none !important;
+}
+
 .rpg-combat-hud-root > * {
   pointer-events: auto;
 }
@@ -807,6 +811,38 @@
 .rpg-aim-confirm-bar .secondary-cancel:hover {
   border-color: rgba(248, 250, 252, 0.65);
   color: #ffffff;
+}
+
+.rpg-aim-ally-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(30, 41, 59, 0.94);
+  color: #e2e8f0;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.rpg-aim-ally-toggle.is-on {
+  border-color: rgba(249, 115, 22, 0.85);
+  background: rgba(154, 52, 18, 0.55);
+  color: #fed7aa;
+}
+
+.rpg-aim-ally-toggle.is-off {
+  border-color: rgba(52, 211, 153, 0.78);
+  background: rgba(6, 78, 59, 0.52);
+  color: #a7f3d0;
+}
+
+.rpg-aim-ally-toggle:hover {
+  filter: brightness(1.12);
 }
 
 @keyframes rpg-reticle-pulse {

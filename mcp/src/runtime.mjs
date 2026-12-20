@@ -2,6 +2,13 @@ import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
 import { CompendiumStore, COMPENDIUM_SUMMARY_MAX_LENGTH } from '../../deployment/local-server/compendium-store.mjs';
 import {
+  ACTOR_DISPOSITIONS,
+  defaultDispositionForActorType,
+  parseExplicitDisposition,
+  resolveActorDisposition,
+} from '../../src/actor/classification.js';
+import { isAlly } from '../../src/actions/targeting.js';
+import {
   awardActorXp,
   getActorProgressionSummary,
   previewActorLevelUp,
@@ -61,6 +68,7 @@ const WRITE_TOOLS = [
   'play_audio',
   'push_handout',
   'ping_map',
+  'set_actor_disposition',
 ];
 
 function fail(message, code = 'mcp_invalid_params') {
@@ -648,6 +656,8 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId) {
     ...(token ? { tokenId: String(token.id) } : {}),
     name: actor.name || token?.name || String(actor.id),
     type: actor.type || 'other',
+    actorType: actor.type || 'other',
+    disposition: resolveActorDisposition(actor, token),
     health: extractHealthSummary(actor, token, activeRuleset),
     ...(derived?.combat?.ac !== undefined ? { ac: derived.combat.ac } : {}),
     ...(derived?.combat?.initiative !== undefined ? { initiative: derived.combat.initiative } : {}),
@@ -812,32 +822,65 @@ function resolveAreaSpec(state, scene, map, args, existingCount = 0, draftState 
   return { area, scale };
 }
 
-function findTokensInArea(state, scene, map, area, { excludeTokenIds = [], draftState = null } = {}) {
+function findTokensInArea(state, scene, map, area, {
+  excludeTokenIds = [],
+  casterTokenId = null,
+  includeAllies = true,
+  includeSelf = false,
+  draftState = null,
+} = {}) {
   const worldV2 = activeWorldV2(state);
   const { byId } = resolveStatusCatalog(state, draftState);
   const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
   const polygon = computeAreaPolygon(area);
   const excluded = new Set((excludeTokenIds || []).map(String));
+  const tokens = sceneTokensWithDraft(scene, draftState);
+  const casterToken = casterTokenId
+    ? (tokens.find(t => String(t.id) === String(casterTokenId)) || null)
+    : null;
+  const casterActor = casterToken ? findActor(worldV2, casterToken.actorId, draftState) : null;
+  const applyDisposition = (obj, overrideMap, key) => {
+    const disp = overrideMap?.get(String(key));
+    return disp && obj ? { ...obj, disposition: disp } : obj;
+  };
+  const effectiveCasterToken = applyDisposition(casterToken, draftState?.tokenDispositions, casterToken?.id);
+  const effectiveCasterActor = applyDisposition(casterActor, draftState?.actorDispositions, casterActor?.id);
+  const effectiveIncludeAllies = includeAllies !== false;
+  const effectiveIncludeSelf = includeSelf === true;
   const hits = [];
+  const excludedAllyTokenIds = [];
 
-  for (const token of sceneTokensWithDraft(scene, draftState)) {
-    if (excluded.has(String(token.id))) continue;
+  for (const token of tokens) {
+    const tid = String(token.id);
+    if (excluded.has(tid)) continue;
     const pos = tokenPosition(token, map);
     if (!pos) continue;
     if (!isPointInPolygon(pos, polygon)) continue;
-    const actor = findActor(worldV2, token.actorId, draftState);
+    const rawActor = findActor(worldV2, token.actorId, draftState);
+    const effectiveToken = applyDisposition(token, draftState?.tokenDispositions, tid);
+    const effectiveActor = applyDisposition(rawActor, draftState?.actorDispositions, rawActor?.id);
+    const isSelf = Boolean(effectiveCasterToken && tid === String(effectiveCasterToken.id));
+    if (isSelf && !effectiveIncludeSelf) {
+      continue;
+    }
+    if (!isSelf && !effectiveIncludeAllies && effectiveCasterActor && effectiveActor
+      && isAlly(effectiveCasterActor, effectiveActor, effectiveCasterToken, effectiveToken)) {
+      excludedAllyTokenIds.push(tid);
+      continue;
+    }
     const distUnits = Math.hypot(pos.x - area.origin.x, pos.y - area.origin.y);
     const actorEffects = token.actorLink === false
       ? (token.actorDelta?.effects || [])
-      : (actor?.effects || []);
+      : (rawActor?.effects || []);
     hits.push({
-      tokenId: String(token.id),
+      tokenId: tid,
       actorId: token.actorId ? String(token.actorId) : null,
-      name: token.name || actor?.name || '未命名棋子',
-      actorType: actor?.type || null,
+      name: token.name || rawActor?.name || '未命名棋子',
+      actorType: rawActor?.type || null,
+      disposition: resolveActorDisposition(effectiveActor, effectiveToken),
       position: pos,
       distanceMeters: Number((distUnits * scale).toFixed(2)),
-      health: extractHealthSummary(actor, token),
+      health: extractHealthSummary(rawActor, token),
       statuses: [
         ...formatEffects(actorEffects, byId),
         ...formatEffects(token.effects || [], byId),
@@ -845,7 +888,13 @@ function findTokensInArea(state, scene, map, area, { excludeTokenIds = [], draft
     });
   }
   hits.sort((a, b) => a.distanceMeters - b.distanceMeters);
-  return { polygon, hits };
+  return {
+    polygon,
+    hits,
+    includeAllies: effectiveIncludeAllies,
+    includeSelf: effectiveIncludeSelf,
+    excludedAllyTokenIds,
+  };
 }
 
 function slugifyStatusId(name) {
@@ -1095,6 +1144,9 @@ export const MCP_TOOLS = [
         angleDeg: { type: 'number', description: '扇形张角（度，1–360，默认 60）。' },
         lengthMeters: { type: 'number', description: '矩形长度（米）。' },
         widthMeters: { type: 'number', description: '矩形宽度（米）。' },
+        casterTokenId: { type: 'string', description: '可选，施法者棋子 ID（未传时若传了 anchorTokenId 则自动回退使用）。' },
+        includeAllies: { type: 'boolean', description: '可选，是否开启友伤（包含施法者友军）；未传时保持兼容（true），传 false 时自动排除友军并返回 excludedAllyTokenIds。' },
+        includeSelf: { type: 'boolean', description: '可选，是否包含施法者本人（默认 false）。' },
         excludeTokenIds: { type: 'array', items: { type: 'string' }, description: '可选，排除在命中名单外的棋子 ID（如施法者自己）。' },
       },
     },
@@ -1133,6 +1185,9 @@ export const MCP_TOOLS = [
         widthMeters: { type: 'number', description: '矩形宽度（米）。' },
         color: { type: 'string', description: '可选十六进制颜色，例如 #d63d32。' },
         opacity: { type: 'number', description: '可选填充透明度（0.05–0.55）。' },
+        casterTokenId: { type: 'string', description: '可选，施法者棋子 ID（未传时若传了 anchorTokenId 则自动回退使用）。' },
+        includeAllies: { type: 'boolean', description: '可选，是否开启友伤（包含施法者友军）；未传时保持兼容（true），传 false 时自动排除友军并记录 excludedAllyTokenIds。' },
+        includeSelf: { type: 'boolean', description: '可选，是否包含施法者本人（默认 false）。' },
         excludeTokenIds: { type: 'array', items: { type: 'string' }, description: '排除不受影响的棋子 ID 列表。' },
         targetTokenIds: { type: 'array', items: { type: 'string' }, description: '可选，手动覆盖受伤害/状态的棋子 ID 列表；省略时自动取几何范围内所有命中棋子。' },
         damageAmount: { type: 'number', description: '可选，对每个命中目标造成的生命值伤害（正数）。' },
@@ -1330,6 +1385,7 @@ export const MCP_TOOLS = [
         actorId: { type: 'string', description: '可选，关联已有角色 ID；若该角色不存在则按 name/actorType/maxHp 自动创建。' },
         name: { type: 'string', description: '棋子与新角色名称（创建新角色时推荐填写，如「火元素」「伏兵」）。' },
         actorType: { type: 'string', enum: ACTOR_TYPES, description: '新角色类型：pc / npc / monster / summon / other，默认 summon。' },
+        disposition: { type: 'string', enum: ACTOR_DISPOSITIONS, description: '可选，阵营倾向：friendly（友方）/ neutral（中立）/ hostile（敌方）；未传时按 actorType 自动推导（pc/summon→friendly，npc→neutral，monster→hostile）。' },
         x: { type: 'number', description: '放置横坐标（地图单位）。' },
         y: { type: 'number', description: '放置纵坐标（地图单位）。' },
         elevationMeters: { type: 'number', description: '可选，初始高度（米），默认 0。' },
@@ -1737,6 +1793,23 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'set_actor_disposition',
+    description: '动态切换角色或棋子的阵营倾向（friendly / neutral / hostile）与可选角色类型（pc / npc / monster / summon），实时影响画布与友伤判定。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['disposition'],
+      properties: {
+        sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
+        actorId: { type: 'string', description: '目标角色 ID（与 tokenId 二选一必填）。' },
+        tokenId: { type: 'string', description: '目标棋子 ID（与 actorId 二选一必填）。独立实例（actorLink=false）仅更新该棋子实例的阵营。' },
+        disposition: { type: 'string', enum: ACTOR_DISPOSITIONS, description: '目标阵营倾向：friendly（友方）/ neutral（中立）/ hostile（敌方）。' },
+        actorType: { type: 'string', enum: ['pc', 'npc', 'monster', 'summon'], description: '可选，同时切换角色类型。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的剧情描述（如叛变、招安）。' },
+      },
+    },
+  },
 ];
 
 function toolJsonResult(data, isError = false) {
@@ -1760,7 +1833,7 @@ export function createMcpRuntime({
   onPushHandout = null,
   onPingMap = null,
   readOnly = false,
-  appVersion = '3.6.0',
+  appVersion = '3.6.1',
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
@@ -1876,7 +1949,21 @@ export function createMcpRuntime({
       const currentAreas = draftSceneAttackAreas(scene, draftState);
       const currentSceneEvents = draftSceneEvents(scene, draftState);
       const { area } = resolveAreaSpec(state, scene, map, args, currentAreas.length, draftState);
-      const { hits } = findTokensInArea(state, scene, map, area, { excludeTokenIds: args.excludeTokenIds, draftState });
+      const casterTokenId = args.casterTokenId || args.anchorTokenId || null;
+      const includeAllies = typeof args.includeAllies === 'boolean' ? args.includeAllies : true;
+      const includeSelf = args.includeSelf === true;
+      const {
+        hits,
+        includeAllies: resolvedIncludeAllies,
+        includeSelf: resolvedIncludeSelf,
+        excludedAllyTokenIds,
+      } = findTokensInArea(state, scene, map, area, {
+        excludeTokenIds: args.excludeTokenIds,
+        casterTokenId,
+        includeAllies,
+        includeSelf,
+        draftState,
+      });
       const nextAreas = [...currentAreas, area];
 
       let nextSceneEvents = null;
@@ -1964,6 +2051,9 @@ export function createMcpRuntime({
         shape: area.shape,
         origin: area.origin,
         headingDeg: area.headingDeg,
+        includeAllies: resolvedIncludeAllies,
+        includeSelf: resolvedIncludeSelf,
+        excludedAllyTokenIds,
         hitTargets: hits,
         affectedTokenIds: targetIds,
         damageAmount: args.damageAmount !== undefined ? Number(args.damageAmount) : null,
@@ -2225,6 +2315,11 @@ export function createMcpRuntime({
         const actorId = requestedActorId || `actor-${randomUUID().slice(0, 8)}`;
         const actorName = asString(args.name || '召唤单位', 'name', { maxLength: 80 });
         const actorType = ACTOR_TYPES.includes(args.actorType) ? args.actorType : 'summon';
+        const explicitDisp = args.disposition !== undefined ? parseExplicitDisposition(args.disposition) : null;
+        if (args.disposition !== undefined && !explicitDisp) {
+          throw fail(`disposition 必须是 ${ACTOR_DISPOSITIONS.join(' / ')}`);
+        }
+        const actorDisposition = explicitDisp || defaultDispositionForActorType(actorType);
         const maxHp = args.maxHp !== undefined
           ? Math.max(1, Math.floor(asFiniteNumber(Number(args.maxHp), 'maxHp', { min: 1, max: 99999 })))
           : 20;
@@ -2238,6 +2333,7 @@ export function createMcpRuntime({
           id: actorId,
           name: actorName,
           type: actorType,
+          disposition: actorDisposition,
           prototypeToken: {
             color,
             diameterMeters: 1,
@@ -2289,10 +2385,16 @@ export function createMcpRuntime({
       const tokenId = args.tokenId ? asString(args.tokenId, 'tokenId', { maxLength: 120 }) : `tok-${randomUUID().slice(0, 8)}`;
       const tokenName = args.name ? asString(args.name, 'name', { maxLength: 80 }) : (actor.name || '新棋子');
       const actorLink = typeof args.actorLink === 'boolean' ? args.actorLink : actor.type === 'pc';
+      const explicitTokenDisp = args.disposition !== undefined ? parseExplicitDisposition(args.disposition) : null;
+      if (args.disposition !== undefined && !explicitTokenDisp) {
+        throw fail(`disposition 必须是 ${ACTOR_DISPOSITIONS.join(' / ')}`);
+      }
+      const tokenDisposition = explicitTokenDisp || resolveActorDisposition(actor);
       const token = {
         id: tokenId,
         actorId: String(actor.id),
         name: tokenName,
+        disposition: tokenDisposition,
         placement: 'map',
         x,
         y,
@@ -2318,6 +2420,7 @@ export function createMcpRuntime({
         actorId: String(actor.id),
         name: tokenName,
         actorType: actor.type,
+        disposition: tokenDisposition,
         createdActor,
         health: extractHealthSummary(actor, token),
         position: { x, y, elevationMeters },
@@ -2345,6 +2448,94 @@ export function createMcpRuntime({
         sceneId: String(scene.id),
         tokenId: String(token.id),
         name: token.name || String(token.id),
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'set_actor_disposition') {
+      const worldV2 = activeWorldV2(state);
+      const nextDisp = parseExplicitDisposition(args.disposition);
+      if (!nextDisp) {
+        throw fail(`disposition 必须是 ${ACTOR_DISPOSITIONS.join(' / ')}`);
+      }
+      const nextActorType = args.actorType !== undefined ? asString(args.actorType, 'actorType', { maxLength: 32 }) : null;
+      if (nextActorType !== null && !['pc', 'npc', 'monster', 'summon'].includes(nextActorType)) {
+        throw fail('actorType 必须是 pc / npc / monster / summon');
+      }
+      let token = null;
+      let actor = null;
+      if (args.tokenId) {
+        token = findToken(scene, asString(args.tokenId, 'tokenId', { maxLength: 160 }), draftState);
+        actor = findActor(worldV2, token.actorId, draftState);
+        if (!actor) throw fail(`棋子 ${token.id} 关联的角色不存在`, 'actor_not_found');
+      } else if (args.actorId) {
+        const requestedActorId = asString(args.actorId, 'actorId', { maxLength: 160 });
+        actor = findActor(worldV2, requestedActorId, draftState);
+        if (!actor) throw fail(`找不到角色：${requestedActorId}`, 'actor_not_found');
+      } else {
+        throw fail('请提供 actorId 或 tokenId（二选一必填）');
+      }
+
+      const typeChanged = nextActorType !== null && nextActorType !== actor.type;
+      const isUnlinkedToken = Boolean(token && token.actorLink === false);
+
+      if (typeChanged) {
+        if (['monster', 'npc', 'summon'].includes(nextActorType)) {
+          ops.push({
+            type: 'actor.instances.detach',
+            payload: {
+              actorId: String(actor.id),
+              actorType: nextActorType,
+              expectedType: actor.type,
+              ...(isUnlinkedToken ? {} : { disposition: nextDisp }),
+            },
+          });
+        } else {
+          ops.push({
+            type: 'actor.metadata.update',
+            payload: {
+              actorId: String(actor.id),
+              changes: isUnlinkedToken ? { type: nextActorType } : { type: nextActorType, disposition: nextDisp },
+              expected: isUnlinkedToken
+                ? { type: actor.type }
+                : { type: actor.type, disposition: actor.disposition ?? '' },
+            },
+          });
+        }
+      } else if (!isUnlinkedToken) {
+        ops.push({
+          type: 'actor.metadata.update',
+          payload: {
+            actorId: String(actor.id),
+            changes: { disposition: nextDisp },
+            expected: { disposition: actor.disposition ?? '' },
+          },
+        });
+      }
+
+      if (token) {
+        ops.push({
+          type: 'token.upsert',
+          payload: {
+            sceneId: String(scene.id),
+            token: { ...structuredClone(token), disposition: nextDisp },
+          },
+        });
+        if (draftState?.tokenDispositions) draftState.tokenDispositions.set(String(token.id), nextDisp);
+      }
+      if (!isUnlinkedToken && draftState?.actorDispositions) {
+        draftState.actorDispositions.set(String(actor.id), nextDisp);
+      }
+
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      summary = {
+        tool: 'set_actor_disposition',
+        actorId: String(actor.id),
+        ...(token ? { tokenId: String(token.id) } : {}),
+        actorType: nextActorType || actor.type || 'other',
+        disposition: nextDisp,
       };
       return { ops, summary };
     }
@@ -3280,6 +3471,7 @@ export function createMcpRuntime({
           actorId: token.actorId ? String(token.actorId) : null,
           name: token.name || actor?.name || '未命名棋子',
           actorType: actor?.type || null,
+          disposition: resolveActorDisposition(actor, token),
           actorLink: token.actorLink !== false,
           placement: token.placement || 'map',
           visibility: token.visibility?.mode || 'public',
@@ -3310,6 +3502,8 @@ export function createMcpRuntime({
           actorId: String(actor.id),
           name: actor.name || String(actor.id),
           type: actor.type || 'other',
+          actorType: actor.type || 'other',
+          disposition: resolveActorDisposition(actor),
           health: extractHealthSummary(actor, null, activeRuleset),
         })),
         combat: formatCombatSummary(state?.preferences?.combatSystem?.combat || null, scene, worldV2),
@@ -3467,10 +3661,26 @@ export function createMcpRuntime({
       const scene = findScene(state, args.sceneId || null);
       const map = getMapForScene(scene) || { metersPerUnit: 1, features: [] };
       const { area, scale } = resolveAreaSpec(state, scene, map, args);
-      const { hits } = findTokensInArea(state, scene, map, area, { excludeTokenIds: args.excludeTokenIds });
+      const casterTokenId = args.casterTokenId || args.anchorTokenId || null;
+      const includeAllies = typeof args.includeAllies === 'boolean' ? args.includeAllies : true;
+      const includeSelf = args.includeSelf === true;
+      const {
+        hits,
+        includeAllies: resolvedIncludeAllies,
+        includeSelf: resolvedIncludeSelf,
+        excludedAllyTokenIds,
+      } = findTokensInArea(state, scene, map, area, {
+        excludeTokenIds: args.excludeTokenIds,
+        casterTokenId,
+        includeAllies,
+        includeSelf,
+      });
       return toolJsonResult({
         sceneId: String(scene.id),
         metersPerUnit: scale,
+        includeAllies: resolvedIncludeAllies,
+        includeSelf: resolvedIncludeSelf,
+        excludedAllyTokenIds,
         area: {
           shape: area.shape,
           origin: area.origin,
@@ -3508,6 +3718,8 @@ export function createMcpRuntime({
         createdStatusDefinitions: new Map(),
         addedMarkersByScene: new Map(),
         removedMarkerIdsByScene: new Map(),
+        actorDispositions: new Map(),
+        tokenDispositions: new Map(),
       };
       const allOps = [];
       const summaries = [];

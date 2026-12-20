@@ -85,6 +85,7 @@ function shell(raw = {}, {
     publicProfile: normalizeActorPublicProfile(source.publicProfile),
     type: classification.type,
     partyId: classification.partyId,
+    ...(source.disposition !== undefined ? { disposition: classification.disposition } : {}),
     system: clone(object(system)),
     effects: Array.isArray(source.effects) ? clone(source.effects) : [],
     notes: typeof source.notes === 'string' ? source.notes : '',
@@ -109,10 +110,10 @@ export function createActorDocument(raw = {}, { ruleset = getCompatibilityRulese
   });
 }
 
-export function createDefaultActor({ id, name, type = 'pc', partyId = undefined, ruleset = getCompatibilityRuleset() } = {}) {
+export function createDefaultActor({ id, name, type = 'pc', partyId = undefined, disposition = undefined, ruleset = getCompatibilityRuleset() } = {}) {
   const rules = actorRules(ruleset);
   const created = object(rules.createDefault({ id, name, ruleset }));
-  const raw = { id, name: name || created.name, type, partyId };
+  const raw = { id, name: name || created.name, type, partyId, ...(disposition !== undefined ? { disposition } : {}) };
   return shell(raw, {
     name: name || created.name,
     img: created.img,
@@ -126,6 +127,7 @@ export function createActorFromRulesetImport(imported, {
   name,
   type = 'pc',
   partyId = undefined,
+  disposition = undefined,
   variantId,
   variantName,
   ruleset = getCompatibilityRuleset(),
@@ -139,7 +141,7 @@ export function createActorFromRulesetImport(imported, {
     idFactory: uid,
     ruleset,
   }));
-  const raw = { id, name: name || created.name, type, partyId };
+  const raw = { id, name: name || created.name, type, partyId, ...(disposition !== undefined ? { disposition } : {}) };
   return shell(raw, {
     name: name || created.name,
     img: created.img,

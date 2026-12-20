@@ -3,6 +3,7 @@ import { assertFeatureStatePatch, assertTemplateLibrary, isPlainObject } from '.
 import { validateActionDefinition } from '../../src/actions/model.js';
 
 const ACTOR_TYPES = new Set(['pc', 'monster', 'npc', 'summon', 'other']);
+const ACTOR_DISPOSITIONS = new Set(['friendly', 'neutral', 'hostile']);
 const VISIBILITY_MODES = new Set(['public', 'party', 'gm', 'users']);
 
 export const WORLD_V2_SCHEMA_VERSION = 4;
@@ -229,6 +230,9 @@ function validateWorldV2(value, documentCache = null) {
       if (documentCache?.verified('worldActor', actor)) return;
       if (!ACTOR_TYPES.has(String(actor.type))) fail(`worldV2.actors[${index}].type is invalid`);
       if (actor.partyId !== null && typeof actor.partyId !== 'string') fail(`worldV2.actors[${index}].partyId must be a string or null`);
+      if (actor.disposition !== undefined && actor.disposition !== null && !ACTOR_DISPOSITIONS.has(String(actor.disposition))) {
+        fail(`worldV2.actors[${index}].disposition is invalid`);
+      }
       if (actor.system?.actions !== undefined) {
         const actorActions = array(actor.system.actions, `worldV2.actors[${index}].system.actions`);
         if (actorActions.length > 128) fail(`worldV2.actors[${index}].system.actions exceeds maximum length`, 'world_limit');
@@ -280,6 +284,9 @@ function validateWorldV2(value, documentCache = null) {
       const actor = actorById.get(actorId);
       if (documentCache?.verified('worldToken', token, actor, statusDefinitions)) continue;
       if (typeof token.actorLink !== 'boolean') fail('worldV2 token.actorLink must be boolean');
+      if (token.disposition !== undefined && token.disposition !== null && !ACTOR_DISPOSITIONS.has(String(token.disposition))) {
+        fail(`worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].disposition is invalid`);
+      }
       assertTokenAccess(token, actor, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}]`);
       if (token.actorDelta !== null && token.actorDelta !== undefined
         && (!token.actorDelta || typeof token.actorDelta !== 'object' || Array.isArray(token.actorDelta))) {

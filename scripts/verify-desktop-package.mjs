@@ -14,9 +14,11 @@ export function assertDesktopPayloadPath(relative) {
   const normalized = relative.replaceAll('\\', '/');
   const isPackagedMcpSource = /^resources\/mcp\/src\/[^/]+\.mjs$/.test(normalized);
   const isBundledMapArchive = /^resources\/bundled-maps\/[^/]+\.rpgmap$/.test(normalized);
-  if (!/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
+  const isBundledCompendiumPack = /^resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json$/.test(normalized);
+  if (!/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap|resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
   if ((!isBundledMapArchive && /\.(?:map|rpgmap|rpgrules)$/.test(normalized))
-    || /(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized)
+    || (!isBundledCompendiumPack && /(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized))
+    || (isBundledCompendiumPack && /(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized))
     || (!isPackagedMcpSource && /(?:^|\/)src(?:\/|$)/i.test(normalized))) fail(`程序包混入地图或制作数据：${relative}`);
 }
 
@@ -46,8 +48,11 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
     'resources/server/exploration-worker.mjs',
     'resources/server/VERSION.json',
   ];
-  const versionMatch = /^(\d+)\.(\d+)\./.exec(String(manifest.version || ''));
-  if (versionMatch && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 2))) {
+  const versionMatch = /^(\d+)\.(\d+)\.(\d+)/.exec(String(manifest.version || ''));
+  const verMajor = versionMatch ? Number(versionMatch[1]) : 0;
+  const verMinor = versionMatch ? Number(versionMatch[2]) : 0;
+  const verPatch = versionMatch ? Number(versionMatch[3]) : 0;
+  if (verMajor > 3 || (verMajor === 3 && verMinor >= 2)) {
     requiredFiles.push(
       'resources/mcp/package.json',
       'resources/mcp/index.mjs',
@@ -56,8 +61,21 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
       'resources/mcp/src/stdio.mjs',
     );
   }
-  if (versionMatch && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 3))) {
+  if (verMajor > 3 || (verMajor === 3 && verMinor >= 3)) {
     requiredFiles.push('resources/bundled-maps/Lanzhou-1.1.5.rpgmap');
+  }
+  if (verMajor > 3 || (verMajor === 3 && (verMinor > 6 || (verMinor === 6 && verPatch >= 1)))) {
+    requiredFiles.push(
+      'resources/bundled-compendium/pf1e/classes.json',
+      'resources/bundled-compendium/pf1e/archetypes.json',
+      'resources/bundled-compendium/pf1e/spells.json',
+      'resources/bundled-compendium/pf1e/actions.json',
+      'resources/bundled-compendium/pf1e/items.json',
+      'resources/bundled-compendium/pf1e/features.json',
+      'resources/bundled-compendium/pf1e/actors.json',
+      'resources/bundled-compendium/pf1e/monsters.json',
+      'resources/bundled-compendium/infinite-horror/actions.json',
+    );
   }
   for (const required of requiredFiles) {
     if (!manifest.files[required]) fail(`缺少 ${required}`);
@@ -81,7 +99,7 @@ export async function verifyDesktopInstallation(installationRoot, stageRoot = pa
   const manifest = JSON.parse(await readFile(path.join(stageRoot, 'INSTALL-MANIFEST.json'), 'utf8'));
   const resources = path.join(installation, 'resources');
   const entries = (await readdir(resources)).sort();
-  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar', 'bundled-maps', 'mcp', 'server'];
+  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar', 'bundled-compendium', 'bundled-maps', 'mcp', 'server'];
   if (JSON.stringify(entries) !== JSON.stringify(expected)) fail(`resources 中有意外载荷：${entries.join(', ')}`);
   const installedManifest = JSON.parse(await readFile(path.join(resources, 'INSTALL-MANIFEST.json'), 'utf8'));
   if (JSON.stringify(installedManifest) !== JSON.stringify(manifest)) fail('安装清单不匹配。');

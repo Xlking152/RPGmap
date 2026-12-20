@@ -121,6 +121,20 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
         } else if (op.type === 'token.create') {
           const scene = getScene(op.payload.sceneId);
           scene.tokens.push(structuredClone(op.payload.token));
+        } else if (op.type === 'token.upsert') {
+          const scene = getScene(op.payload.sceneId);
+          const idx = scene.tokens.findIndex(t => t.id === op.payload.token.id);
+          if (idx >= 0) scene.tokens[idx] = structuredClone(op.payload.token);
+          else scene.tokens.push(structuredClone(op.payload.token));
+        } else if (op.type === 'actor.metadata.update') {
+          const actor = worldV2.actors.find(a => a.id === op.payload.actorId);
+          if (actor) Object.assign(actor, op.payload.changes);
+        } else if (op.type === 'actor.instances.detach') {
+          const actor = worldV2.actors.find(a => a.id === op.payload.actorId);
+          if (actor) {
+            if (op.payload.actorType !== undefined) actor.type = op.payload.actorType;
+            if (op.payload.disposition !== undefined) actor.disposition = op.payload.disposition;
+          }
         } else if (op.type === 'token.delete') {
           const scene = getScene(op.payload.sceneId);
           scene.tokens = scene.tokens.filter(t => t.id !== op.payload.tokenId);
@@ -162,7 +176,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 36 native map control, story, compendium, progression, audio, handout, and ping tools', async () => {
+test('MCP initialize and tools/list expose all 37 native map control, story, compendium, progression, audio, handout, ping, and disposition tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -173,7 +187,7 @@ test('MCP initialize and tools/list expose all 36 native map control, story, com
   assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 36);
+  assert.equal(names.length, 37);
   assert.equal(READONLY_TOOLS.length, 9);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -186,6 +200,7 @@ test('MCP initialize and tools/list expose all 36 native map control, story, com
     'execute_operations',
     'award_xp', 'preview_level_up', 'apply_level_up',
     'list_audio_playlists', 'play_audio', 'push_handout', 'ping_map',
+    'set_actor_disposition',
   ]) {
     assert.ok(names.includes(required), `missing tool ${required}`);
   }
@@ -610,7 +625,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 36);
+  assert.equal(resGet.body.tools.length, 37);
   assert.equal(resGet.body.readOnly, false);
 
   // Untrusted browser Origin is rejected on loopback without secret
@@ -1196,4 +1211,187 @@ test('Phase C MCP tools: list_audio_playlists, play_audio, push_handout, ping_ma
   const pingBody = JSON.parse(pingRes.result.content[0].text);
   assert.equal(pingBody.ping.pullCamera, true);
   assert.equal(lastPing.pullCamera, true);
+});
+
+test('spawn_token derives default disposition by actorType and persists explicit overrides', async () => {
+  const { runtime, world } = createHarness();
+  const resSummon = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 701, method: 'tools/call',
+    params: { name: 'spawn_token', arguments: { name: '水元素', actorType: 'summon', x: 110, y: 100 } },
+  });
+  const summonData = JSON.parse(resSummon.result.content[0].text);
+  assert.equal(summonData.disposition, 'friendly');
+
+  const resNpc = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 702, method: 'tools/call',
+    params: { name: 'spawn_token', arguments: { name: '商贩', actorType: 'npc', x: 120, y: 100 } },
+  });
+  const npcData = JSON.parse(resNpc.result.content[0].text);
+  assert.equal(npcData.disposition, 'neutral');
+
+  const resHostileNpc = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 703, method: 'tools/call',
+    params: { name: 'spawn_token', arguments: { name: '内奸守卫', actorType: 'npc', disposition: 'hostile', x: 130, y: 100 } },
+  });
+  const hostileNpcData = JSON.parse(resHostileNpc.result.content[0].text);
+  assert.equal(hostileNpcData.disposition, 'hostile');
+
+  const stateRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 704, method: 'tools/call', params: { name: 'get_map_state', arguments: {} },
+  });
+  const mapState = JSON.parse(stateRes.result.content[0].text);
+  const summonedToken = mapState.tokens.find(t => t.tokenId === summonData.tokenId);
+  const npcToken = mapState.tokens.find(t => t.tokenId === npcData.tokenId);
+  const hostileNpcToken = mapState.tokens.find(t => t.tokenId === hostileNpcData.tokenId);
+  assert.equal(summonedToken.disposition, 'friendly');
+  assert.equal(summonedToken.actorType, 'summon');
+  assert.equal(npcToken.disposition, 'neutral');
+  assert.equal(hostileNpcToken.disposition, 'hostile');
+
+  const sheetRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 705, method: 'tools/call',
+    params: { name: 'get_actor_sheet', arguments: { tokenId: hostileNpcData.tokenId } },
+  });
+  const sheetData = JSON.parse(sheetRes.result.content[0].text);
+  assert.equal(sheetData.actorType, 'npc');
+  assert.equal(sheetData.disposition, 'hostile');
+
+  const persistedActor = world.state.preferences.worldV2.actors.find(a => a.id === hostileNpcData.actorId);
+  assert.equal(persistedActor.disposition, 'hostile');
+});
+
+test('query_area_targets and cast_area_attack enforce includeAllies and includeSelf with excludedAllyTokenIds', async () => {
+  const { runtime, commits } = createHarness();
+  // Spawn a friendly summon next to hero and enemy
+  const allyRes = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 801, method: 'tools/call',
+    params: { name: 'spawn_token', arguments: { tokenId: 'tok-ally', name: '友方召唤物', actorType: 'summon', x: 100, y: 72, maxHp: 20 } },
+  });
+  assert.equal(JSON.parse(allyRes.result.content[0].text).disposition, 'friendly');
+
+  // Friendly fire OFF: excludes tok-hero (includeSelf=false default) and tok-ally (friendly to hero)
+  const qOff = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 802, method: 'tools/call',
+    params: {
+      name: 'query_area_targets',
+      arguments: {
+        shape: 'circle',
+        origin: { x: 100, y: 80 },
+        radiusMeters: 30,
+        casterTokenId: 'tok-hero',
+        includeAllies: false,
+      },
+    },
+  });
+  const qOffData = JSON.parse(qOff.result.content[0].text);
+  assert.equal(qOffData.includeAllies, false);
+  assert.equal(qOffData.includeSelf, false);
+  assert.ok(qOffData.excludedAllyTokenIds.includes('tok-ally'));
+  assert.ok(!qOffData.hitTargets.some(t => t.tokenId === 'tok-ally'));
+  assert.ok(!qOffData.hitTargets.some(t => t.tokenId === 'tok-hero'));
+  assert.ok(qOffData.hitTargets.some(t => t.tokenId === 'tok-e1'));
+
+  // cast_area_attack with includeAllies: false skips damage on ally
+  const cOff = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 803, method: 'tools/call',
+    params: {
+      name: 'cast_area_attack',
+      arguments: {
+        name: '精准爆裂',
+        shape: 'circle',
+        origin: { x: 100, y: 80 },
+        radiusMeters: 30,
+        casterTokenId: 'tok-hero',
+        includeAllies: false,
+        damageAmount: 5,
+      },
+    },
+  });
+  const cOffData = JSON.parse(cOff.result.content[0].text);
+  assert.equal(cOffData.includeAllies, false);
+  assert.ok(cOffData.excludedAllyTokenIds.includes('tok-ally'));
+  assert.ok(!cOffData.affectedTokenIds.includes('tok-ally'));
+  assert.ok(cOffData.affectedTokenIds.includes('tok-e1'));
+  const offDmgTokens = commits.at(-1).operations.filter(op => op.type === 'actor.runtime.perform').map(op => op.payload.tokenId);
+  assert.ok(!offDmgTokens.includes('tok-ally'));
+  assert.ok(offDmgTokens.includes('tok-e1'));
+
+  // cast_area_attack with includeAllies: true damages ally too
+  const cOn = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 804, method: 'tools/call',
+    params: {
+      name: 'cast_area_attack',
+      arguments: {
+        name: '无差别火球',
+        shape: 'circle',
+        origin: { x: 100, y: 80 },
+        radiusMeters: 30,
+        casterTokenId: 'tok-hero',
+        includeAllies: true,
+        damageAmount: 5,
+      },
+    },
+  });
+  const cOnData = JSON.parse(cOn.result.content[0].text);
+  assert.equal(cOnData.includeAllies, true);
+  assert.deepEqual(cOnData.excludedAllyTokenIds, []);
+  assert.ok(cOnData.affectedTokenIds.includes('tok-ally'));
+  assert.ok(cOnData.affectedTokenIds.includes('tok-e1'));
+});
+
+test('set_actor_disposition dynamically switches disposition and updates friendly fire targeting', async () => {
+  const { runtime } = createHarness();
+  const spawnNpc = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 901, method: 'tools/call',
+    params: { name: 'spawn_token', arguments: { tokenId: 'tok-npc', name: '摇摆守卫', actorType: 'npc', x: 100, y: 74, maxHp: 20 } },
+  });
+  assert.equal(JSON.parse(spawnNpc.result.content[0].text).disposition, 'neutral');
+
+  // Neutral NPC is hit when includeAllies is false
+  const qNeutral = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 902, method: 'tools/call',
+    params: {
+      name: 'query_area_targets',
+      arguments: { shape: 'circle', origin: { x: 100, y: 80 }, radiusMeters: 30, casterTokenId: 'tok-hero', includeAllies: false },
+    },
+  });
+  assert.ok(JSON.parse(qNeutral.result.content[0].text).hitTargets.some(t => t.tokenId === 'tok-npc'));
+
+  // Flip NPC to friendly
+  const flipFriendly = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 903, method: 'tools/call',
+    params: { name: 'set_actor_disposition', arguments: { tokenId: 'tok-npc', disposition: 'friendly', narration: '守卫决定倒戈相助！' } },
+  });
+  const flipData = JSON.parse(flipFriendly.result.content[0].text);
+  assert.equal(flipData.status, 'committed');
+  assert.equal(flipData.disposition, 'friendly');
+
+  // Now NPC is protected from friendly fire
+  const cProtected = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 904, method: 'tools/call',
+    params: {
+      name: 'cast_area_attack',
+      arguments: { shape: 'circle', origin: { x: 100, y: 80 }, radiusMeters: 30, casterTokenId: 'tok-hero', includeAllies: false, damageAmount: 4 },
+    },
+  });
+  const cProtectedData = JSON.parse(cProtected.result.content[0].text);
+  assert.ok(cProtectedData.excludedAllyTokenIds.includes('tok-npc'));
+  assert.ok(!cProtectedData.affectedTokenIds.includes('tok-npc'));
+
+  // Flip NPC to hostile — now hit even with includeAllies: false
+  const flipHostile = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 905, method: 'tools/call',
+    params: { name: 'set_actor_disposition', arguments: { tokenId: 'tok-npc', disposition: 'hostile', actorType: 'monster' } },
+  });
+  assert.equal(JSON.parse(flipHostile.result.content[0].text).actorType, 'monster');
+  const qHostile = await runtime.handleRpcMessage({
+    jsonrpc: '2.0', id: 906, method: 'tools/call',
+    params: {
+      name: 'query_area_targets',
+      arguments: { shape: 'circle', origin: { x: 100, y: 80 }, radiusMeters: 30, casterTokenId: 'tok-hero', includeAllies: false },
+    },
+  });
+  const qHostileData = JSON.parse(qHostile.result.content[0].text);
+  assert.ok(!qHostileData.excludedAllyTokenIds.includes('tok-npc'));
+  assert.ok(qHostileData.hitTargets.some(t => t.tokenId === 'tok-npc' && t.disposition === 'hostile'));
 });

@@ -1,5 +1,6 @@
 import { escapeHtml } from './html.js';
 import { renderUiIcon } from './icons.js';
+import { renderIconBadge } from './icon-badge.js';
 import { summarizeActionCard } from '../actions/ui/io.js';
 
 const STYLE_ID = 'rpgmap-campaign-directory-style';
@@ -271,11 +272,12 @@ function renderSubfolderControls(folder, canManageStructure) {
 function renderWorldActionCard(action, { unit = 'm', canManageStructure = false, hasSelectedToken = false } = {}) {
   const summary = summarizeActionCard(action, unit);
   const metaParts = [summary.categoryLabel, summary.rangeText, summary.targetingLabel, summary.checkLabel, summary.effectSummary].filter(Boolean);
+  const iconBadge = renderIconBadge(action, { size: 28, variant: 'action' });
   return `<article class="directory-entry-row" data-world-action-id="${escapeHtml(action.id)}">
-    <div class="entity-card-copy">
+    <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(action.name || action.id)}</strong>
       <small class="directory-entry-meta">${escapeHtml(metaParts.join(' · '))}</small>
-    </div>
+    </div></div>
     <div class="entity-card-actions">
       ${hasSelectedToken ? `<button type="button" class="small-button primary" data-dir-action-grant="${escapeHtml(action.id)}">给选中角色</button>` : ''}
       ${canManageStructure ? `<button type="button" class="small-button" data-dir-action-edit="${escapeHtml(action.id)}">编辑</button>` : ''}
@@ -391,11 +393,12 @@ function renderCompendiumActorCard(preset, { canManageStructure = false } = {}) 
 function renderCompendiumActionCard(action, { unit = 'm', canManageStructure = false, hasSelectedToken = false } = {}) {
   const summary = summarizeActionCard(action, unit);
   const metaParts = [summary.categoryLabel, summary.rangeText, summary.targetingLabel, summary.checkLabel, summary.effectSummary].filter(Boolean);
+  const iconBadge = renderIconBadge(action, { size: 28, variant: 'action' });
   return `<article class="directory-entry-row" data-compendium-action-id="${escapeHtml(action.id)}">
-    <div class="entity-card-copy">
+    <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(action.name || action.id)}</strong>
       <small class="directory-entry-meta">${escapeHtml(metaParts.join(' · '))}</small>
-    </div>
+    </div></div>
     <div class="entity-card-actions">
       ${canManageStructure ? `<button type="button" class="small-button primary" data-compendium-import-action="${escapeHtml(action.id)}">导入到当前战役</button>` : ''}
       ${hasSelectedToken ? `<button type="button" class="small-button" data-compendium-grant-action="${escapeHtml(action.id)}">给选中角色</button>` : ''}
@@ -406,11 +409,12 @@ function renderCompendiumActionCard(action, { unit = 'm', canManageStructure = f
 function renderCompendiumItemCard(item, { hasSelectedToken = false } = {}) {
   const metaParts = [item.category, item.usable ? '可使用' : '', item.useEffect, item.description].filter(Boolean);
   const id = String(item.id || item.name || '');
+  const iconBadge = renderIconBadge({ ...item, category: item.category || 'items' }, { size: 28, variant: 'action' });
   return `<article class="directory-entry-row" data-compendium-item-id="${escapeHtml(id)}">
-    <div class="entity-card-copy">
+    <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(item.name || id)}</strong>
       <small class="directory-entry-meta">${escapeHtml(metaParts.join(' · ').slice(0, 120))}</small>
-    </div>
+    </div></div>
     <div class="entity-card-actions">
       ${hasSelectedToken ? `<button type="button" class="small-button primary" data-compendium-grant-item="${escapeHtml(id)}">给选中角色</button>` : ''}
     </div>
@@ -420,11 +424,12 @@ function renderCompendiumItemCard(item, { hasSelectedToken = false } = {}) {
 function renderCompendiumFeatureCard(feature, { hasSelectedToken = false } = {}) {
   const metaParts = [feature.featureType, feature.source, feature.description].filter(Boolean);
   const id = String(feature.id || feature.name || '');
+  const iconBadge = renderIconBadge({ ...feature, category: feature.category || 'features' }, { size: 28, variant: 'action' });
   return `<article class="directory-entry-row" data-compendium-feature-id="${escapeHtml(id)}">
-    <div class="entity-card-copy">
+    <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(feature.name || id)}</strong>
       <small class="directory-entry-meta">${escapeHtml(metaParts.join(' · ').slice(0, 120))}</small>
-    </div>
+    </div></div>
     <div class="entity-card-actions">
       ${hasSelectedToken ? `<button type="button" class="small-button primary" data-compendium-grant-feature="${escapeHtml(id)}">给选中角色</button>` : ''}
     </div>

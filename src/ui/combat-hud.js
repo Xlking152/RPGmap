@@ -189,7 +189,7 @@ export function buildCombatHudSlots({
     for (let i = 0; i < 4; i += 1) {
       const item = pinned[i] || null;
       slots.push(item
-        ? { kind: 'action', key: String(i + 1), id: String(item.id), label: item.name || item.label || item.id, icon: item.icon || 'sem:weapon.sword', item }
+        ? { kind: 'action', key: String(i + 1), id: String(item.id), label: item.name || item.label || item.id, icon: item.icon || '', item }
         : { kind: 'empty', key: String(i + 1) });
     }
     const macroList = Array.isArray(macros) ? macros : [];
@@ -218,7 +218,7 @@ export function buildCombatHudSlots({
   for (let i = 0; i < 11; i += 1) {
     const item = slice[i] || null;
     slots.push(item
-      ? { kind: 'action', key: i < 9 ? String(i + 1) : '', id: String(item.id), label: item.name || item.label || item.id, icon: item.icon || activeMenu?.icon || 'sem:weapon.sword', item }
+      ? { kind: 'action', key: i < 9 ? String(i + 1) : '', id: String(item.id), label: item.name || item.label || item.id, icon: item.icon || activeMenu?.icon || '', item }
       : { kind: 'empty', key: '' });
   }
   slots.push({ kind: 'back', key: 'Esc', id: '__hud_back__', label: '↩ 返回', icon: '' });
@@ -774,7 +774,7 @@ export function createCombatHud(api, {
       if (slot.kind === 'menu') {
         return `<button type="button" class="rpg-hud-slot is-menu" data-hud-menu="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge({ icon: slot.icon, size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
       }
-      return `<button type="button" class="rpg-hud-slot" data-hud-action-id="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge({ icon: slot.icon, size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
+      return `<button type="button" class="rpg-hud-slot" data-hud-action-id="${escapeHtml(slot.id)}" title="${escapeHtml(slot.label)}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${renderIconBadge(slot.icon ? { icon: slot.icon, name: slot.label, category: slot.item?.category, iconTone: slot.item?.iconTone } : (slot.item || { name: slot.label }), { size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
     }).join('');
 
     const isCustomLayout = savedPos.snap !== 'bottom-center' || customHeight !== null;

@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../ui/html.js';
+import { renderIconBadge } from '../../ui/icon-badge.js';
 import {
   duplicateActionWithNewId,
   parseActionsImportJson,
@@ -9,9 +10,12 @@ import {
 function presetRowHtml(action, { source, unit, canRemoveWorld = false }) {
   const summary = summarizeActionCard(action, unit);
   return `<div class="rpg-action-preset-item" data-preset-source="${escapeHtml(source)}" data-preset-id="${escapeHtml(action.id)}">
-    <div class="rpg-action-preset-copy">
-      <strong>${escapeHtml(action.name)} <span class="rpg-action-badge">${escapeHtml(summary.categoryLabel)}</span></strong>
-      <small>${escapeHtml([summary.rangeText, summary.targetingLabel, summary.checkLabel, summary.effectSummary].filter(Boolean).join(' · '))}</small>
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+      ${renderIconBadge(action, { size: 28, variant: 'action' })}
+      <div class="rpg-action-preset-copy">
+        <strong>${escapeHtml(action.name)} <span class="rpg-action-badge">${escapeHtml(summary.categoryLabel)}</span></strong>
+        <small>${escapeHtml([summary.rangeText, summary.targetingLabel, summary.checkLabel, summary.effectSummary].filter(Boolean).join(' · '))}</small>
+      </div>
     </div>
     <div class="rpg-action-preset-btns">
       <button type="button" class="small-button primary" data-preset-add="${escapeHtml(action.id)}" data-preset-source="${escapeHtml(source)}">添加到角色</button>

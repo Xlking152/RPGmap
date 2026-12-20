@@ -99,7 +99,7 @@ import { createIconPackStore, resolveDefaultIconPacksDir } from './icon-pack-sto
 import { createAuraPackStore, resolveDefaultAuraPacksDir } from './aura-pack-store.mjs';
 import { createAudioPackStore, resolveDefaultAudioPacksDir } from './audio-pack-store.mjs';
 import { createSmtcBridge } from './smtc-bridge.mjs';
-import { createCompendiumStore, resolveDefaultCompendiumsDir } from './compendium-store.mjs';
+import { createCompendiumStore, resolveDefaultBuiltinCompendiumsDir, resolveDefaultCompendiumsDir } from './compendium-store.mjs';
 import { clearRuntimeEndpoint, writeRuntimeEndpoint } from './runtime-discovery.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
@@ -1743,6 +1743,7 @@ const smtcBridge = createSmtcBridge();
 
 const compendiumStore = createCompendiumStore({
   userDir: resolveDefaultCompendiumsDir(process.env),
+  builtinDir: resolveDefaultBuiltinCompendiumsDir(process.env),
   getActiveRulesetId: () => world?.state?.preferences?.worldV2?.ruleset?.id || serverRuleset?.id || '',
   authenticate: localOrGmAuthenticated,
   readBody: (req, limit) => requestBody(req, limit),

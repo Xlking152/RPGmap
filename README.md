@@ -6,9 +6,9 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 ## 安装与游玩
 
-请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.6.0 对应以下三份下载，实际可用版本以发布页为准：
+请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.6.1 对应以下三份下载，实际可用版本以发布页为准：
 
-- RPGmap-Setup-3.6.0.exe
+- RPGmap-Setup-3.6.1.exe
 - SHA256SUMS.txt
 - README.md（使用说明）
 
@@ -56,7 +56,7 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 ## 与栖羽终端（AI 主持人 / 多智能体工作台）联机
 
-RPGmap 内置原生 **MCP（Model Context Protocol）** 服务端（Streamable HTTP，默认运行于本地端口的 `/mcp`，提供 36 个地图态势与角色卡查询、寻路预演、棋子移动/召唤/显隐、范围攻击、Buff/生命（含临时生命与非致命伤）、剧情旁白、法术位/资源/充能消耗、长休恢复、地图线索/陷阱标记、回合推进、掷骰与按需合集查库工具），并在 `v3.5.1`–`v3.5.2` 持续增强了**跨应用自动发现握手协议**与**跑团全闭环工具集**：
+RPGmap 内置原生 **MCP（Model Context Protocol）** 服务端（Streamable HTTP，默认运行于本地端口的 `/mcp`，提供 37 个地图态势与角色卡查询、寻路预演、棋子移动/召唤/显隐/阵营切换、范围攻击（支持友伤与施法者保护开关）、Buff/生命（含临时生命与非致命伤）、剧情旁白、法术位/资源/充能消耗、长休恢复、地图线索/陷阱标记、回合推进、掷骰与按需合集查库工具），并在 `v3.5.1`–`v3.6.1` 持续增强了**跨应用自动发现握手协议**与**跑团全闭环工具集**：
 
 - **零配置自动发现**：RPGmap 启动并监听本地端口后，自动原子写入 `%LOCALAPPDATA%\RPGmap\runtime-endpoint.json`（含 `url`、`mcpEndpoint`、`version`、`pid`、`worldId` 等元数据，**绝不写入任何密钥**），退出时按 PID 自动清理；桌面端同步写入 `install-manifest.json` 供外部工作台在未启动时一键拉起。
 - **与 [栖羽终端（Qiyu Terminal）](https://github.com/Xlking152/QiyuTerminal) 双向联动**：

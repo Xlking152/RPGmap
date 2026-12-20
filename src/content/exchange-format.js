@@ -18,6 +18,7 @@ export const COMPENDIUM_PACK_CATEGORIES = Object.freeze([
 const VALID_KIND_SET = new Set(EXCHANGE_KINDS);
 const VALID_CATEGORY_SET = new Set(COMPENDIUM_PACK_CATEGORIES);
 const VALID_ACTOR_TYPES = new Set(['pc', 'npc', 'monster', 'summon']);
+const VALID_DISPOSITIONS = new Set(['friendly', 'neutral', 'hostile']);
 
 function plainObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -58,9 +59,11 @@ export function exportActorCardJson(actor, rulesetId, options = {}) {
   }
   const rawType = cleanString(actor.type, 'pc');
   const type = VALID_ACTOR_TYPES.has(rawType) ? rawType : 'pc';
+  const rawDisposition = cleanString(actor.disposition).toLowerCase();
   const payload = {
     name: cleanString(actor.name, '未命名角色'),
     type,
+    ...(VALID_DISPOSITIONS.has(rawDisposition) ? { disposition: rawDisposition } : {}),
     system: plainObject(actor.system) ? clone(actor.system) : {},
   };
   if (typeof actor.img === 'string' && actor.img.trim()) {
@@ -131,9 +134,11 @@ export function parseActorCardJson(raw, expectedRulesetId = null) {
   }
 
   const rawType = cleanString(data.actor.type, 'pc');
+  const rawDisposition = cleanString(data.actor.disposition).toLowerCase();
   const actor = {
     name: cleanString(data.actor.name, '未命名角色'),
     type: VALID_ACTOR_TYPES.has(rawType) ? rawType : 'pc',
+    ...(VALID_DISPOSITIONS.has(rawDisposition) ? { disposition: rawDisposition } : {}),
     ...(typeof data.actor.img === 'string' && data.actor.img.trim() ? { img: data.actor.img } : {}),
     system: clone(data.actor.system),
     effects: Array.isArray(data.actor.effects) ? clone(data.actor.effects) : [],

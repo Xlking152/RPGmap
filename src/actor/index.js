@@ -19,9 +19,16 @@ export {
   normalizeActorPublicProfile,
 } from './public-profile.js';
 export {
+  ACTOR_DISPOSITIONS,
+  ACTOR_DISPOSITION_LABELS,
   ACTOR_TYPES,
+  ACTOR_TYPE_LABELS,
   actorUsesIndependentInstances,
+  defaultDispositionForActorType,
   normalizeActorClassification,
   normalizeActorType,
+  normalizeDisposition,
   normalizePartyId,
+  parseExplicitDisposition,
+  resolveActorDisposition,
 } from './classification.js';

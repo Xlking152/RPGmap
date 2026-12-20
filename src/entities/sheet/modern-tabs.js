@@ -5,6 +5,7 @@ import { renderUiIcon } from '../../ui/icons.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
 import { getActiveRuleset, rulesetRegistry } from '../../ruleset/index.js';
 import { getActorProgressionSummary } from '../../progression/level-up-engine.js';
+import { ACTOR_DISPOSITION_LABELS, resolveActorDisposition } from '../../actor/classification.js';
 
 const DEFAULT_BONUS_TYPE_OPTIONS = [
   ['untyped', '无类型（可叠加）'],
@@ -410,15 +411,29 @@ export function renderPendingApprovalBar({ count = 0, summaryLines = [], submitt
 
 export function renderModernOverviewTab({
   actor,
+  token = null,
   derived = {},
   rulesetId = '',
   editable = false,
   runtimeInteractive = false,
+  canEditDisposition = false,
   statuses = [],
   unit = 'ft',
 } = {}) {
   const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
   const isScoreMod = ui.isScoreMod;
+  const activeDisposition = resolveActorDisposition(actor, token);
+  const dispositionLabel = ACTOR_DISPOSITION_LABELS[activeDisposition] || activeDisposition;
+  const dispositionTone = activeDisposition === 'friendly' ? '#10b981' : activeDisposition === 'hostile' ? '#ef4444' : '#94a3b8';
+  const dispositionCardHtml = `<section class="sheet-panel-card" data-sheet-disposition-card>
+    <div class="sheet-card-head">
+      <h3>阵营倾向与敌我识别</h3>
+      <span class="sheet-meta-pill" style="border-color:${dispositionTone};color:${dispositionTone};">${escapeEntityHtml(dispositionLabel)}</span>
+    </div>
+    ${canEditDisposition
+      ? `<label style="display:flex;align-items:center;gap:8px;font-size:12px;"><span>阵营倾向</span><select data-actor-disposition aria-label="阵营倾向" style="flex:1;max-width:220px;"><option value="friendly"${activeDisposition === 'friendly' ? ' selected' : ''}>友方（friendly）</option><option value="neutral"${activeDisposition === 'neutral' ? ' selected' : ''}>中立（neutral）</option><option value="hostile"${activeDisposition === 'hostile' ? ' selected' : ''}>敌方（hostile）</option></select></label>`
+      : `<div class="entity-help">当前阵营：${escapeEntityHtml(dispositionLabel)}（仅 GM 可调整）</div>`}
+  </section>`;
   const { axes } = buildRadarAxes(actor, derived, { rulesetId });
   const radarHtml = renderAbilityRadarSvg(actor, derived, { rulesetId });
 
@@ -657,6 +672,7 @@ export function renderModernOverviewTab({
         ${abilityCardsHtml}
       </div>
       <div class="sheet-overview-col">
+        ${dispositionCardHtml}
         ${savesHtml}
         <section class="sheet-panel-card">
           <div class="sheet-card-head"><h3>核心战斗与防御</h3></div>

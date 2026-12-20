@@ -375,7 +375,17 @@ export function createTokenRendererSystem() {
         }
       }
 
+      function isCombatHudActive() {
+        return documentNode?.body?.dataset?.combatHudActive === 'true'
+          || Boolean(api.combatHud?.getState?.()?.visible);
+      }
+
       function renderSummary() {
+        if (isCombatHudActive()) {
+          summary.hidden = true;
+          summary.replaceChildren();
+          return;
+        }
         const primaryId = String(api.selection?.getPrimaryTokenId?.() || '');
         const model = models.get(primaryId) || [...models.values()].find(item => item.selected) || null;
         if (!model) {
@@ -630,10 +640,13 @@ export function createTokenRendererSystem() {
         render();
       }));
 
+      const onCombatHudLayout = () => renderSummary();
+      windowNode.addEventListener?.('rpg:combat-hud-layout', onCombatHudLayout);
       api.map.on('zoomend', render);
       api.map.on('resize', render);
       off.push(api.on('app:destroy', () => {
         destroyed = true;
+        windowNode.removeEventListener?.('rpg:combat-hud-layout', onCombatHudLayout);
         api.map.off('zoomend', render);
         api.map.off('resize', render);
         for (const id of [...animations.keys()]) cancelMotion(id);

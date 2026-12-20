@@ -10,7 +10,7 @@ import { createDamagePreview } from '../../engine/state.js';
 import { formatDistance, resolveActiveDistanceUnit } from '../../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../../path/labels.js';
 import { normalizeActionDefinition } from '../model.js';
-import { buildActionAreaSnapshot, isTargetInActionRange } from '../targeting.js';
+import { buildActionAreaSnapshot, isAlly, isTargetInActionRange } from '../targeting.js';
 import { executeActionPipeline } from '../pipeline.js';
 import {
   applyActionResolutionToState,
@@ -43,12 +43,8 @@ function tokenPoint(token) {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
-function isSameAlly(casterActor, targetActor, casterToken, targetToken) {
-  if (!casterActor || !targetActor) return false;
-  if (casterToken && targetToken && String(casterToken.id) === String(targetToken.id)) return true;
-  if (casterActor.partyId && targetActor.partyId && String(casterActor.partyId) === String(targetActor.partyId)) return true;
-  if (!casterActor.partyId && !targetActor.partyId && casterActor.type === 'pc' && targetActor.type === 'pc') return true;
-  return false;
+function isAreaMode(mode) {
+  return ['circle', 'cone', 'line', 'rect'].includes(mode);
 }
 
 function findSavedActionId(api, action, casterActor) {
@@ -126,7 +122,7 @@ export function createActionAimingSystem() {
           if (!session.action.targeting.includeAllies && session.casterActor) {
             let targetActor = null;
             try { targetActor = api.tokens?.resolveActor?.(token.id)?.actor || null; } catch {}
-            if (isSameAlly(session.casterActor, targetActor, session.casterToken, token)) return false;
+            if (isAlly(session.casterActor, targetActor, session.casterToken, token)) return false;
           }
           return true;
         }) : [];
@@ -184,6 +180,19 @@ export function createActionAimingSystem() {
           hud.addEventListener('click', event => {
             if (event.target.closest('[data-aim-cancel]')) {
               cancel();
+            } else if (event.target.closest('[data-aim-toggle-allies]')) {
+              if (!session || !isAreaMode(session.action?.targeting?.mode)) return;
+              const nextIncludeAllies = session.action.targeting.includeAllies !== true;
+              session.action = {
+                ...session.action,
+                targeting: {
+                  ...session.action.targeting,
+                  includeAllies: nextIncludeAllies,
+                },
+              };
+              session.allyOverridden = true;
+              renderOverlays();
+              status(`【${session.action.name}】友伤已${nextIncludeAllies ? '开启（包含友军）' : '关闭（保护友军）'}`);
             } else if (event.target.closest('[data-aim-confirm]')) {
               void confirmCast();
             }
@@ -228,9 +237,13 @@ export function createActionAimingSystem() {
           sizeText,
         });
 
-        hud.innerHTML = `${renderIconBadge({ icon: session.action.icon || 'sem:weapon.sword', size: 22 })}
+        const allyToggleHtml = isAreaMode(mode)
+          ? `<button type="button" class="rpg-aim-ally-toggle${session.action.targeting.includeAllies ? ' is-on' : ' is-off'}" data-aim-toggle-allies="true" aria-pressed="${session.action.targeting.includeAllies ? 'true' : 'false'}" title="点击实时切换是否包含友军">友伤：${session.action.targeting.includeAllies ? '开' : '关'}</button>`
+          : '';
+        hud.innerHTML = `${renderIconBadge(session.action, { size: 22 })}
           <strong>【${escapeAimHtml(name)}】</strong>
           <span>${escapeAimHtml(state.summary)}</span>
+          ${allyToggleHtml}
           <button type="button" class="primary-confirm" data-aim-confirm="true"${!state.canConfirm || session.submitting ? ' disabled' : ''}>${escapeAimHtml(state.confirmLabel)}</button>
           <button type="button" class="secondary-cancel" data-aim-cancel="true">取消（Esc）</button>`;
       };
@@ -357,8 +370,9 @@ export function createActionAimingSystem() {
         situationalModifiers = null,
         consumeResource = true,
         forceConsume = false,
+        preferInlineAction = false,
       }) => {
-        const savedId = findSavedActionId(api, action, casterActor);
+        const savedId = preferInlineAction ? null : findSavedActionId(api, action, casterActor);
         const multiplayer = api.multiplayer?.getStatus?.();
         if (multiplayer?.connected && typeof api.multiplayer?.castAction === 'function') {
           const ack = await api.multiplayer.castAction({
@@ -493,6 +507,7 @@ export function createActionAimingSystem() {
             situationalModifiers: active.situationalModifiers || null,
             consumeResource: active.consumeResource !== false,
             forceConsume: active.forceConsume === true,
+            preferInlineAction: active.allyOverridden === true,
           });
           const casterId = active.casterToken?.id ? String(active.casterToken.id) : null;
           cancel('');
@@ -611,6 +626,7 @@ export function createActionAimingSystem() {
           situationalModifiers,
           consumeResource,
           forceConsume,
+          allyOverridden: false,
           submitting: false,
         };
         api.emit?.('action:aim-change', { aiming: true });
