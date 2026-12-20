@@ -766,6 +766,8 @@ export const MCP_TOOLS = [
         explodeOnTen: { type: 'boolean', description: '可选，无限成功数模式下是否启用 10 重骰。' },
         extraSuccessOnTen: { type: 'boolean', description: '可选，无限成功数模式下是否启用 10 附加 1 成功。' },
         postToChat: { type: 'boolean', description: '为 true 时将掷骰结果写入跑团聊天栏（event=roll）；默认 false。只读模式下不可为 true。' },
+        blind: { type: 'boolean', description: '可选，为 true 时作为 GM 暗骰写入聊天栏（仅 GM 可见真实点数，非 GM 玩家仅见脱敏幽灵骰动画）；默认 false。' },
+        visibility: { type: 'string', enum: ['public', 'gm', 'blind'], description: '可选，掷骰可见性：public（公开，默认）或 gm / blind（GM 暗骰）。' },
       },
     },
   },
@@ -1830,15 +1832,23 @@ export function createMcpRuntime({
       });
       const grandTotal = results.reduce((sum, r) => sum + r.total, 0);
       const label = args.label ? asString(args.label, 'label', { required: false, maxLength: 120 }) : null;
+      const rawVisibility = args.visibility !== undefined
+        ? asString(args.visibility, 'visibility', { required: false, maxLength: 16 })
+        : null;
+      if (rawVisibility && !['public', 'gm', 'blind'].includes(rawVisibility)) {
+        throw fail('visibility 必须为 public、gm 或 blind', 'invalid_argument');
+      }
+      const blind = args.blind === true || rawVisibility === 'gm' || rawVisibility === 'blind';
+      const visibility = blind ? 'gm' : 'public';
 
       let revision = null;
       if (postToChat) {
-        const parts = results.map(r => formatRollSummary(r, { label: r.label || '' }));
+        const parts = results.map(r => formatRollSummary(r, { label: r.label || '', blind }));
         const chatText = `${label && results.length > 1 ? `${label}：` : ''}${parts.join('；')}${results.length > 1 ? `（总计 ${grandTotal}）` : ''}`;
         const chatData = results.length === 1
           ? {
             kind: 'dice-roll',
-            visibility: 'public',
+            visibility,
             ...(label ? { label } : {}),
             roll: results[0],
             evaluation: results[0].evaluation,
@@ -1847,7 +1857,7 @@ export function createMcpRuntime({
           }
           : {
             kind: 'dice-roll-batch',
-            visibility: 'public',
+            visibility,
             ...(label ? { label } : {}),
             results,
             grandTotal,
@@ -1875,6 +1885,8 @@ export function createMcpRuntime({
         total: results.length === 1 ? results[0].total : grandTotal,
         grandTotal,
         postedToChat: postToChat,
+        blind,
+        visibility,
         ...(revision !== null ? { revision } : {}),
       });
     }

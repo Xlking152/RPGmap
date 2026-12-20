@@ -218,3 +218,69 @@ test('Exploded rolls simulate in wave 1 with positive startDelay after wave 0', 
     sim.results[1].targetFaceIndex,
   );
 });
+
+test('L2 .glb faceNormals q_fix aligns arbitrary model target face with landed world normal (q_render = q_sim * q_fix)', async () => {
+  const {
+    computeGlbFaceFixQuaternion,
+    createGlbDiceLoader,
+    multiplyQuaternions,
+    resolveGlbTargetFaceNormal,
+  } = await import('../src/ui/dice3d/glb-loader.js');
+
+  const sampleNormals = {
+    '1': [0, 1, 0],
+    '6': [0, -1, 0],
+    '13': [0.57735, 0.57735, -0.57735],
+    '20': [-0.3568, 0.9342, 0],
+  };
+
+  for (const [dieType, targetValue, label] of [
+    ['d6', 1, '1'],
+    ['d6', 6, '6'],
+    ['d20', 13, '13'],
+    ['d20', 20, '20'],
+  ]) {
+    const spec = getDice3dSpec(dieType);
+    const poly = getPolyhedronData(dieType);
+    const target = resolveTargetFace(dieType, targetValue);
+    const sim = simulateDiceRoll([{
+      id: `glb-${dieType}-${targetValue}`,
+      dieType,
+      sides: spec.sides,
+      value: targetValue,
+      targetFaceIndex: target.faceIndex,
+      targetLabel: label,
+      wave: 0,
+    }], { seed: 7000 + targetValue * 19 });
+
+    const res = sim.results[0];
+    const landedNormal = poly.faceNormals[res.landedFaceIndex];
+    const targetNormal = resolveGlbTargetFaceNormal(sampleNormals, label, targetValue);
+    assert.ok(targetNormal);
+
+    const qFix = computeGlbFaceFixQuaternion(targetNormal, landedNormal);
+    const qRender = multiplyQuaternions(res.finalQuaternion, qFix);
+
+    const expectedWorldNormal = rotateVectorByQuaternion(landedNormal, res.finalQuaternion);
+    const actualGlbWorldNormal = rotateVectorByQuaternion(targetNormal, qRender);
+    const dot = expectedWorldNormal[0] * actualGlbWorldNormal[0]
+      + expectedWorldNormal[1] * actualGlbWorldNormal[1]
+      + expectedWorldNormal[2] * actualGlbWorldNormal[2];
+    assert.ok(dot > 0.9999, `${dieType} target=${label} should align with landed normal, got dot=${dot}`);
+  }
+
+  // 验证 404 与超时情况下平滑降级返回 null，不抛异常
+  const loader404 = createGlbDiceLoader({
+    timeoutMs: 200,
+    fetchImpl: async () => ({ ok: false, status: 404 }),
+  });
+  assert.equal(await loader404.instantiateDieModel({ url: '/api/dice-packs/demo/missing.glb' }), null);
+
+  const loaderTimeout = createGlbDiceLoader({
+    timeoutMs: 200,
+    fetchImpl: async (_url, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('aborted')));
+    }),
+  });
+  assert.equal(await loaderTimeout.instantiateDieModel({ url: '/api/dice-packs/demo/slow.glb' }), null);
+});

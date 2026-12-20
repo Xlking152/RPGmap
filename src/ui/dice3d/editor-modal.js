@@ -27,25 +27,30 @@ const PREVIEW_DICE = Object.freeze(['d20', 'd10', 'd6', 'd12', 'd8', 'd4']);
 
 function clonePreset(preset) {
   const source = preset || SYSTEM_DEFAULT_DICE_APPEARANCE;
+  const fallback = source.proceduralFallback && typeof source.proceduralFallback === 'object' ? source.proceduralFallback : null;
+  const matSrc = source.material || fallback?.material || {};
   const mat = {
-    type: source.material?.type || 'stone',
-    bodyColor: source.material?.bodyColor || '#1e293b',
-    labelColor: source.material?.labelColor || '#f8fafc',
-    edgeColor: source.material?.edgeColor || '#475569',
-    roughness: Number.isFinite(Number(source.material?.roughness)) ? Number(source.material.roughness) : 0.42,
-    metalness: Number.isFinite(Number(source.material?.metalness)) ? Number(source.material.metalness) : 0.14,
+    type: matSrc.type || 'stone',
+    bodyColor: matSrc.bodyColor || '#1e293b',
+    labelColor: matSrc.labelColor || '#f8fafc',
+    edgeColor: matSrc.edgeColor || '#475569',
+    roughness: Number.isFinite(Number(matSrc.roughness)) ? Number(matSrc.roughness) : 0.42,
+    metalness: Number.isFinite(Number(matSrc.metalness)) ? Number(matSrc.metalness) : 0.14,
   };
-  const faces = source.faces && typeof source.faces === 'object' ? structuredClone(source.faces) : {};
+  const rawFaces = source.faces || fallback?.faces;
+  const faces = rawFaces && typeof rawFaces === 'object' ? structuredClone(rawFaces) : {};
+  const isGlb = source.tier === 'glb' && source.models && typeof source.models === 'object';
   return {
     id: source.id || 'custom-local',
     name: source.name || '自定义骰子',
-    tier: 'procedural',
+    tier: isGlb ? 'glb' : 'procedural',
+    ...(isGlb ? { packId: source.packId || '', models: structuredClone(source.models) } : {}),
     material: mat,
-    font: source.font || DEFAULT_DICE_FONT,
+    font: source.font || fallback?.font || DEFAULT_DICE_FONT,
     faces,
     proceduralFallback: {
       material: { ...mat },
-      font: source.font || DEFAULT_DICE_FONT,
+      font: source.font || fallback?.font || DEFAULT_DICE_FONT,
       faces: structuredClone(faces),
     },
   };
@@ -186,7 +191,9 @@ export function openDiceAppearanceEditor({
         <div class="dice3d-form-row">
           <button type="button" class="dice3d-editor-btn" data-export-json>导出预设 JSON</button>
           <button type="button" class="dice3d-editor-btn" data-import-json>导入预设 JSON</button>
+          <button type="button" class="dice3d-editor-btn" data-import-glb-pack>导入 .glb 骰子包</button>
           <input type="file" accept="application/json,.json" hidden data-import-file />
+          <input type="file" accept=".json,.glb,.png,.jpg,.jpeg,.webp" multiple hidden data-import-glb-files />
         </div>
         <div class="dice3d-form-row">
           <button type="button" class="dice3d-editor-btn" data-reset-default>恢复系统默认</button>
@@ -392,6 +399,77 @@ export function openDiceAppearanceEditor({
       setStatus(`已导入预设「${draft.name}」，点击「应用并保存」生效`);
     } catch (error) {
       setStatus(`读取文件失败：${error?.message || error}`);
+    }
+  });
+
+  const importGlbInput = backdrop.querySelector('[data-import-glb-files]');
+
+  backdrop.querySelector('[data-import-glb-pack]')?.addEventListener('click', () => {
+    importGlbInput?.click();
+  });
+
+  importGlbInput?.addEventListener('change', async () => {
+    const fileList = Array.from(importGlbInput.files || []);
+    importGlbInput.value = '';
+    if (!fileList.length) return;
+    try {
+      const manifestFile = fileList.find(f => f.name.toLowerCase() === 'manifest.json');
+      if (!manifestFile) {
+        setStatus('请同时选中 manifest.json 与对应的 .glb 模型文件');
+        return;
+      }
+      const manifest = JSON.parse(await manifestFile.text());
+      const files = {};
+      for (const file of fileList) {
+        if (file === manifestFile) continue;
+        if (file.name.toLowerCase().endsWith('.glb') && file.size > 2 * 1024 * 1024) {
+          setStatus(`导入失败：${file.name} 体积超过 2 MB 上限`);
+          return;
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        files[file.name] = btoa(binary);
+      }
+      const res = await fetch('/api/dice-packs/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ manifest, files }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        setStatus(`导入失败：${data?.message || data?.error || `HTTP ${res.status}`}`);
+        return;
+      }
+      const pack = data.pack;
+      const firstPreset = Array.isArray(pack?.presets) ? pack.presets[0] : null;
+      if (firstPreset) {
+        const models = {};
+        for (const [dieType, spec] of Object.entries(firstPreset.models || {})) {
+          models[dieType] = {
+            ...spec,
+            url: `${pack.assetBaseUrl}${spec.file}`,
+          };
+        }
+        const fallback = firstPreset.proceduralFallback || draft;
+        draft = {
+          ...clonePreset(fallback),
+          id: firstPreset.id || `${pack.packId}-preset`,
+          name: firstPreset.name || pack.name || '自定义 .glb 骰子',
+          tier: 'glb',
+          packId: pack.packId,
+          models,
+          proceduralFallback: clonePreset(fallback),
+        };
+        selectedPresetId = '';
+        syncFormFromDraft();
+        rebuildPreviewMesh();
+      }
+      setStatus(`已导入 .glb 骰子包「${pack?.name || pack?.packId}」，点击「应用并保存」生效`);
+    } catch (error) {
+      setStatus(`导入 .glb 骰子包失败：${error?.message || error}`);
     }
   });
 

@@ -60,7 +60,7 @@ export function createMcpHttpHandler({
   managerSecret = '',
   allowLoopback = true,
   allowedOrigins = [],
-  appVersion = '3.4.0',
+  appVersion = '3.5.0',
   getWorld,
   getMapForScene,
   commitOperations,

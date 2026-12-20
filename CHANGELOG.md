@@ -1,5 +1,26 @@
 # Changelog
 
+## v3.5.0
+
+### FVTT 风格 3D 物理自定义骰子系统
+
+- 新增全屏透明 WebGL 3D 物理骰子覆层（纯 MIT 依赖 `three` 具名按需导入 + `cannon-es`，独立异步分包 `dice-3d-engine`，首屏 `initialJsGzip` 零增长），不阻挡 Leaflet 2D 地图拖拽缩放，支持 `webglcontextlost` 静默降级为 2D 即显。
+- 落地“**先算结果，再演物理**”离线同步模拟与面材质/UV 重映射校准方案，100% 精准匹配服务端权威点数且无“落地硬拧”穿帮；完整支持 `d4`–`d20`、`d100`（自动拆分十位/个位双骰）、`dropped` 弃骰落地淡化、`isExplodedRoll` 爆骰二段延迟抛掷与单次同屏 24 颗上限截断。
+- 骰盘内置「3D 骰子」「落地揭晓」「骰子音效」本机开关（持久化至 `localStorage`），开启落地揭晓时聊天栏新掷骰卡片先显示滚动占位并在落地回调后自动揭示完整点数。
+
+### 四层外观继承、L1 捏脸编辑器、WebAudio 音效与暗骰防泄密
+
+- 在规则契约 `prepareUiConfig()` 中新增声明式 `ui.dice` 插槽（分别为 `pf1e` 与 `infinite-horror` 注入规则风味配色），实现四层外观继承（系统默认 → 规则集 `ui.dice` → 角色卡 `actor.prototypeToken.dicePresetId` → 玩家本机偏好与「覆盖他人皮肤」开关），UI 与 3D 表现层保持 100% 规则无关。
+- 新增 L1 程序化捏脸编辑器弹窗（内置「经典石板」「赤曜石」「翡翠秘银」「深海星辉」4 套纯程序化皮肤，支持材质粗糙度/金属度、配色、字体、逐面文字/安全 SVG 符号与小窗实时 3D 预览），并扩展跨端统一交换格式 `src/content/exchange-format.js` 新增 `kind: "dice-preset"`（保持 `schemaVersion: 1`）支持一键 JSON 导入导出。
+- 新增原生 WebAudio 程序化碰撞音效合成器（零重音频资产），按物理模拟记录的桌面撞击与骰子互撞时间点及相对速度实时映射音量与音高。
+- 服务端与客户端全面落地**暗骰防泄密“幽灵骰”**：暗骰（`blind: true` / `visibility: 'gm'`）仅向 GM 下发权威点数与聊天记录，非 GM 玩家仅收到脱敏 `ghostDiceHint` 并播放半透明无数字的幽灵骰动画，协议层零泄露。
+
+### L2 `.glb` 自定义模型包、暴击特效与 MCP 双向暗骰联线
+
+- 支持 L2 自定义 `.glb` 骰子模型包：桌面运行期外置存放于 `%LOCALAPPDATA%\RPGmap\UserData\dice-packs\<packId>\`（绝不混入 `resources/app/`），提供局域网只读静态分发路由 `/api/dice-packs` 与 `/api/dice-packs/:packId/:assetPath`（严格拦截路径穿越、符号链接穿越与超过 2 MB 的 `.glb`，附带 `ETag` 与不可变缓存头），并在外观编辑器内提供一键导入入口。
+- 新增 `glb-loader.js`（归入异步 `dice-3d-engine` 分包），基于 manifest 的 `faceNormals` 计算局部修正四元数 `q_fix` 叠加渲染姿态，2000ms 超时或模型损坏时自动无缝降级为 `proceduralFallback` 程序化皮肤；同时为大成功（如 d20 自然 20 / 无限恐怖 10 爆骰）与大失败（自然 1）新增纯 Three.js 轻量落地光环/星尘粒子特效（受低配/降级开关控制），并预留桌面常驻拖拽甩骰交互钩子。
+- 贯通 MCP `roll_dice` 暗骰参数（`blind` / `visibility: 'public' | 'gm' | 'blind'`），使栖羽终端与本地 AI 主持人的单骰/批量暗骰同样走服务端防泄密与幽灵骰广播；继续保持 **World schema 4**、**`RULESET_API_VERSION = 1`** 与内置兰州 `1.1.5` 地图完全向后兼容。
+
 ## v3.4.0
 
 ### Pathfinder 1e 内置规则集与战斗管线

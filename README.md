@@ -6,9 +6,9 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 ## 安装与游玩
 
-请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.4.0 对应以下三份下载，实际可用版本以发布页为准：
+请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.5.0 对应以下三份下载，实际可用版本以发布页为准：
 
-- RPGmap-Setup-3.4.0.exe
+- RPGmap-Setup-3.5.0.exe
 - SHA256SUMS.txt
 - README.md（使用说明）
 

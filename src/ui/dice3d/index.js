@@ -8,6 +8,7 @@ export const DICE3D_STORAGE_KEYS = Object.freeze({
   enabled: 'rpgmap.dice3d.enabled',
   revealOnLand: 'rpgmap.dice3d.revealOnLand',
   soundEnabled: 'rpgmap.dice3d.soundEnabled',
+  lowSpecMode: 'rpgmap.dice3d.lowSpecMode',
   userPref: 'rpgmap.dice3d.userPref',
 });
 
@@ -58,6 +59,8 @@ export function createDice3dSystem() {
       let enabled = readStoredBool(storage, DICE3D_STORAGE_KEYS.enabled, true);
       let revealOnLand = readStoredBool(storage, DICE3D_STORAGE_KEYS.revealOnLand, true);
       let soundEnabled = readStoredBool(storage, DICE3D_STORAGE_KEYS.soundEnabled, true);
+      const prefersReducedMotion = Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+      let lowSpecMode = readStoredBool(storage, DICE3D_STORAGE_KEYS.lowSpecMode, prefersReducedMotion);
       let userLocalPref = readStoredJson(storage, DICE3D_STORAGE_KEYS.userPref, {
         presetId: '',
         customPreset: null,
@@ -65,6 +68,7 @@ export function createDice3dSystem() {
       });
       let degraded = false;
       let destroyed = false;
+      let interactiveTrayEnabled = false;
       let engineInstance = null;
       let enginePromise = null;
       let closeEditor = null;
@@ -82,9 +86,30 @@ export function createDice3dSystem() {
           enabled,
           revealOnLand,
           soundEnabled,
+          lowSpecMode,
+          interactiveTrayEnabled,
           userLocalPref,
           degraded,
         };
+      }
+
+      function setLowSpecMode(next) {
+        const value = Boolean(next);
+        if (lowSpecMode === value) return;
+        lowSpecMode = value;
+        writeStoredBool(storage, DICE3D_STORAGE_KEYS.lowSpecMode, lowSpecMode);
+        notify();
+      }
+
+      /**
+       * 预留桌面常驻拖拽甩骰交互扩展点钩子（默认关闭，不干扰 2D 地图交互）。
+       */
+      function setInteractiveTrayEnabled(next) {
+        const value = Boolean(next);
+        if (interactiveTrayEnabled === value) return interactiveTrayEnabled;
+        interactiveTrayEnabled = value;
+        notify();
+        return interactiveTrayEnabled;
       }
 
       function setEnabled(next) {
@@ -203,6 +228,7 @@ export function createDice3dSystem() {
             const started = engine.playRoll(queue.items, {
               appearance,
               soundEnabled,
+              lowSpecMode,
               onSettled: finish,
             });
             if (!started) finish();
@@ -283,6 +309,8 @@ export function createDice3dSystem() {
         setEnabled,
         setRevealOnLand,
         setSoundEnabled,
+        setLowSpecMode,
+        setInteractiveTrayEnabled,
         setUserLocalPref,
         shouldDelayReveal,
         playFromChatData,

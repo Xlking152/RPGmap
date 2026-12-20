@@ -220,14 +220,129 @@ test('server blind dice.roll sends only sanitized ghostDiceHint to non-GM player
       dice: [{ sides: 100, count: 1 }],
     });
 
-    // Inspect EVERY packet received by non-GM player for both blind rolls: zero roll values/totals/evaluations
+    // 3. MCP roll_dice with blind: true also broadcasts only sanitized ghostDiceHint to non-GM player
+    const mcpGhostP = receive(player, m => m.type === 'dice.ghost' && m.ghostDiceHint?.dice?.[0]?.sides === 20);
+    const mcpRes = await fetch(`http://127.0.0.1:${port2}/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-RPGmap-GM-Secret': 'priv-gm',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'roll_dice',
+          arguments: {
+            expression: '1d20+3',
+            mode: 'high-roll',
+            label: 'MCP 暗骰检定',
+            blind: true,
+            postToChat: true,
+          },
+        },
+      }),
+    });
+    assert.equal(mcpRes.status, 200);
+    const mcpBody = await mcpRes.json();
+    assert.equal(mcpBody.error, undefined);
+    const mcpGhost = await mcpGhostP;
+    assert.equal(mcpGhost.ghostDiceHint.visibility, 'gm');
+    assert.deepEqual(mcpGhost.ghostDiceHint.dice, [{ sides: 20, count: 1 }]);
+    assertNoRollSecrets(mcpGhost, 'mcpBlindGhost');
+
+    // Inspect EVERY packet received by non-GM player for all blind rolls: zero roll values/totals/evaluations
     const blindPackets = playerPackets.filter(
-      p => p.operationId === 'priv-gm-blind' || p.operationId === 'priv-player-blind',
+      p => p.operationId === 'priv-gm-blind'
+        || p.operationId === 'priv-player-blind'
+        || (p.type === 'dice.ghost' && p.ghostDiceHint?.dice?.[0]?.sides === 20),
     );
-    assert.ok(blindPackets.length >= 3);
+    assert.ok(blindPackets.length >= 4);
     for (const pkt of blindPackets) {
       assertNoRollSecrets(pkt, `playerPacket(${pkt.type})`);
     }
+
+    // 4. /api/dice-packs LAN static distribution: validate install, ETag/Cache-Control, traversal & >2MB rejection
+    const validManifest = {
+      packId: 'crystal-d20',
+      name: '水晶骰子包',
+      version: '1.0.0',
+      presets: [{
+        id: 'crystal-blue',
+        name: '冰蓝水晶',
+        models: {
+          d20: {
+            file: 'models/d20.glb',
+            scale: 1,
+            collider: 'convex',
+            faceNormals: { '1': [0, -1, 0], '20': [0, 1, 0] },
+          },
+        },
+        proceduralFallback: {
+          id: 'crystal-fallback',
+          name: '冰蓝回退',
+          bodyColor: '#1d4ed8',
+          numberColor: '#f8fafc',
+        },
+      }],
+    };
+    const fakeGlb = Buffer.from('glTF\x02\x00\x00\x00\x10\x00\x00\x00JSON', 'binary').toString('base64');
+    const installRes = await fetch(`http://127.0.0.1:${port2}/api/dice-packs/import`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: `http://127.0.0.1:${port2}`,
+        'x-rpgmap-manager': 'priv-mgr',
+      },
+      body: JSON.stringify({
+        manifest: validManifest,
+        files: { 'models/d20.glb': fakeGlb },
+      }),
+    });
+    assert.equal(installRes.status, 201);
+
+    const listRes = await fetch(`http://127.0.0.1:${port2}/api/dice-packs`);
+    assert.equal(listRes.status, 200);
+    const listData = await listRes.json();
+    assert.ok(listData.packs.some(p => p.packId === 'crystal-d20'));
+
+    const assetRes = await fetch(`http://127.0.0.1:${port2}/api/dice-packs/crystal-d20/models/d20.glb`);
+    assert.equal(assetRes.status, 200);
+    assert.match(String(assetRes.headers.get('cache-control') || ''), /immutable/);
+    const etag = assetRes.headers.get('etag');
+    assert.ok(etag);
+    const notModifiedRes = await fetch(`http://127.0.0.1:${port2}/api/dice-packs/crystal-d20/models/d20.glb`, {
+      headers: { 'If-None-Match': etag },
+    });
+    assert.equal(notModifiedRes.status, 304);
+
+    // Path traversal attempts must be blocked (400/403)
+    for (const badPath of [
+      '/api/dice-packs/crystal-d20/../manifest.json',
+      '/api/dice-packs/crystal-d20/%2e%2e/manifest.json',
+      '/api/dice-packs/crystal-d20/models/%2e%2e%2f%2e%2e%2fserver.mjs',
+      '/api/dice-packs/..%2fetc/passwd.glb',
+    ]) {
+      const badRes = await fetch(`http://127.0.0.1:${port2}${badPath}`);
+      assert.ok(badRes.status === 400 || badRes.status === 403 || badRes.status === 404, `expected blocked status for ${badPath}, got ${badRes.status}`);
+    }
+
+    // >2MB .glb must be rejected with 413
+    const oversizedGlb = Buffer.alloc(2 * 1024 * 1024 + 64, 0x41).toString('base64');
+    const oversizedRes = await fetch(`http://127.0.0.1:${port2}/api/dice-packs/import`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: `http://127.0.0.1:${port2}`,
+        'x-rpgmap-manager': 'priv-mgr',
+      },
+      body: JSON.stringify({
+        manifest: { ...validManifest, packId: 'too-big-pack' },
+        files: { 'models/d20.glb': oversizedGlb },
+      }),
+    });
+    assert.equal(oversizedRes.status, 413);
   } finally {
     for (const s of sockets) s.close();
     if (child2) await stopChild(child2, exited2);

@@ -285,20 +285,30 @@ export function extractDice3dRollQueue(payload, { maxDice = MAX_3D_DICE_PER_ROLL
 }
 
 /**
- * 从服务端权威掷骰结果构建暗骰脱敏提示（严禁包含任何点数、总值、成功数或判定结果）。
+ * 从服务端权威掷骰结果（单条 roll、批量 results 数组或 chatData）构建暗骰脱敏提示
+ * （严禁包含任何点数、总值、成功数或判定结果）。
  */
-export function buildGhostDiceHint(rollResult, senderName = '') {
-  const terms = Array.isArray(rollResult?.terms) ? rollResult.terms : [];
+export function buildGhostDiceHint(rollInput, senderName = '') {
+  const rollList = Array.isArray(rollInput)
+    ? rollInput
+    : Array.isArray(rollInput?.results)
+      ? rollInput.results
+      : rollInput?.roll
+        ? [rollInput.roll]
+        : [rollInput];
   const countsBySides = new Map();
-  for (const term of terms) {
-    if (!term || term.kind !== 'dice') continue;
-    const sides = Number(term.sides);
-    if (!isSupported3dSides(sides)) continue;
-    const baseCount = Array.isArray(term.dice) && term.dice.length
-      ? term.dice.filter(d => !d?.isExplodedRoll).length || term.dice.length
-      : Math.max(0, Math.trunc(Number(term.count) || (Array.isArray(term.rolls) ? term.rolls.length : 0)));
-    if (baseCount <= 0) continue;
-    countsBySides.set(sides, (countsBySides.get(sides) || 0) + baseCount);
+  for (const rollResult of rollList) {
+    const terms = Array.isArray(rollResult?.terms) ? rollResult.terms : [];
+    for (const term of terms) {
+      if (!term || term.kind !== 'dice') continue;
+      const sides = Number(term.sides);
+      if (!isSupported3dSides(sides)) continue;
+      const baseCount = Array.isArray(term.dice) && term.dice.length
+        ? term.dice.filter(d => !d?.isExplodedRoll).length || term.dice.length
+        : Math.max(0, Math.trunc(Number(term.count) || (Array.isArray(term.rolls) ? term.rolls.length : 0)));
+      if (baseCount <= 0) continue;
+      countsBySides.set(sides, (countsBySides.get(sides) || 0) + baseCount);
+    }
   }
   const dice = [...countsBySides.entries()].map(([sides, count]) => ({ sides, count }));
   return {
@@ -540,7 +550,8 @@ function mergeFaces(baseFaces, patchFaces) {
 
 function applyPresetLayer(current, preset, sourceLayer) {
   if (!preset || typeof preset !== 'object') return current;
-  const effective = preset.tier === 'glb' && preset.proceduralFallback
+  const isGlb = preset.tier === 'glb';
+  const effective = isGlb && preset.proceduralFallback
     ? {
       ...preset.proceduralFallback,
       id: preset.id || current.presetId,
@@ -550,20 +561,35 @@ function applyPresetLayer(current, preset, sourceLayer) {
     }
     : preset;
   const mat = effective.material && typeof effective.material === 'object' ? effective.material : {};
+  const nextTier = DICE_PRESET_TIERS.includes(effective.tier) ? effective.tier : current.tier;
+  const nextMaterial = {
+    type: DICE_MATERIAL_TYPES.includes(mat.type) ? mat.type : current.material.type,
+    bodyColor: typeof mat.bodyColor === 'string' && mat.bodyColor.trim() ? mat.bodyColor.trim() : current.material.bodyColor,
+    labelColor: typeof mat.labelColor === 'string' && mat.labelColor.trim() ? mat.labelColor.trim() : current.material.labelColor,
+    edgeColor: typeof mat.edgeColor === 'string' && mat.edgeColor.trim() ? mat.edgeColor.trim() : current.material.edgeColor,
+    roughness: Number.isFinite(Number(mat.roughness)) ? Math.min(1, Math.max(0, Number(mat.roughness))) : current.material.roughness,
+    metalness: Number.isFinite(Number(mat.metalness)) ? Math.min(1, Math.max(0, Number(mat.metalness))) : current.material.metalness,
+  };
+  const nextFont = typeof effective.font === 'string' && effective.font.trim() ? effective.font.trim() : current.font;
+  const nextFaces = mergeFaces(current.faces, effective.faces);
   return {
     presetId: effective.id || current.presetId,
     name: effective.name || current.name,
-    tier: DICE_PRESET_TIERS.includes(effective.tier) ? effective.tier : current.tier,
-    material: {
-      type: DICE_MATERIAL_TYPES.includes(mat.type) ? mat.type : current.material.type,
-      bodyColor: typeof mat.bodyColor === 'string' && mat.bodyColor.trim() ? mat.bodyColor.trim() : current.material.bodyColor,
-      labelColor: typeof mat.labelColor === 'string' && mat.labelColor.trim() ? mat.labelColor.trim() : current.material.labelColor,
-      edgeColor: typeof mat.edgeColor === 'string' && mat.edgeColor.trim() ? mat.edgeColor.trim() : current.material.edgeColor,
-      roughness: Number.isFinite(Number(mat.roughness)) ? Math.min(1, Math.max(0, Number(mat.roughness))) : current.material.roughness,
-      metalness: Number.isFinite(Number(mat.metalness)) ? Math.min(1, Math.max(0, Number(mat.metalness))) : current.material.metalness,
-    },
-    font: typeof effective.font === 'string' && effective.font.trim() ? effective.font.trim() : current.font,
-    faces: mergeFaces(current.faces, effective.faces),
+    tier: nextTier,
+    material: nextMaterial,
+    font: nextFont,
+    faces: nextFaces,
+    ...(nextTier === 'glb' && preset.models && typeof preset.models === 'object'
+      ? {
+        packId: preset.packId || '',
+        models: preset.models,
+        proceduralFallback: {
+          material: nextMaterial,
+          font: nextFont,
+          faces: nextFaces,
+        },
+      }
+      : {}),
     sourceLayer,
   };
 }

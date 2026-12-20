@@ -634,3 +634,67 @@ test('stdio bridge wraps non-200 HTTP errors as valid JSON-RPC 2.0 error respons
   assert.match(reply.error.message, /403/);
   assert.equal(reply.error.data.error, 'mcp_auth_required');
 });
+
+test('roll_dice supports blind and visibility="blind"|"gm" for single and batch rolls', async () => {
+  const { runtime, commits } = createHarness();
+
+  const singleBlind = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 201,
+    method: 'tools/call',
+    params: {
+      name: 'roll_dice',
+      arguments: {
+        expression: '1d20+5',
+        label: 'GM 暗骰察觉',
+        blind: true,
+        postToChat: true,
+      },
+    },
+  });
+  const singlePayload = JSON.parse(singleBlind.result.content[0].text);
+  assert.equal(singlePayload.status, 'committed');
+  assert.equal(singlePayload.blind, true);
+  assert.equal(singlePayload.visibility, 'gm');
+  const lastSingleOp = commits.at(-1).operations[0];
+  assert.equal(lastSingleOp.type, 'chat.append');
+  assert.equal(lastSingleOp.payload.data.kind, 'dice-roll');
+  assert.equal(lastSingleOp.payload.data.visibility, 'gm');
+
+  const batchBlind = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 202,
+    method: 'tools/call',
+    params: {
+      name: 'roll_dice',
+      arguments: {
+        expressions: [
+          { label: '命中', expression: '1d20+7' },
+          { label: '伤害', expression: '2d6+4' },
+        ],
+        visibility: 'blind',
+        postToChat: true,
+      },
+    },
+  });
+  const batchPayload = JSON.parse(batchBlind.result.content[0].text);
+  assert.equal(batchPayload.blind, true);
+  assert.equal(batchPayload.visibility, 'gm');
+  const lastBatchOp = commits.at(-1).operations[0];
+  assert.equal(lastBatchOp.payload.data.kind, 'dice-roll-batch');
+  assert.equal(lastBatchOp.payload.data.visibility, 'gm');
+
+  const invalidVis = await runtime.handleRpcMessage({
+    jsonrpc: '2.0',
+    id: 203,
+    method: 'tools/call',
+    params: {
+      name: 'roll_dice',
+      arguments: {
+        expression: '1d20',
+        visibility: 'secret-invalid',
+      },
+    },
+  });
+  assert.equal(invalidVis.result.isError, true);
+});

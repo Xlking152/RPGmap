@@ -1,20 +1,32 @@
 import {
   AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
   DirectionalLight,
+  DoubleSide,
   Mesh,
+  MeshBasicMaterial,
   PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  Points,
+  PointsMaterial,
   Quaternion,
+  RingGeometry,
   Scene,
   ShadowMaterial,
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { createDieGeometry } from './geometry.js';
+import { createDieGeometry, getPolyhedronData } from './geometry.js';
 import { DiceTextureAtlas } from './texture-atlas.js';
 import { PHYSICS_FIXED_DT, simulateDiceRoll } from './physics.js';
 import { createDiceAudioSynthesizer } from './audio.js';
+import {
+  computeGlbFaceFixQuaternion,
+  createGlbDiceLoader,
+  resolveGlbTargetFaceNormal,
+} from './glb-loader.js';
 
 const HOLD_AFTER_SETTLE_SEC = 2.2;
 const GHOST_HOLD_AFTER_SETTLE_SEC = 0.85;
@@ -22,6 +34,98 @@ const FADE_OUT_SEC = 0.6;
 const DROPPED_FINAL_OPACITY = 0.34;
 const DROPPED_FADE_SEC = 0.35;
 const GHOST_BASE_OPACITY = 0.44;
+const CRIT_EFFECT_DURATION_SEC = 0.85;
+const CRIT_PARTICLE_COUNT = 18;
+
+function spawnCritEffect(scene, position, isSuccess) {
+  const colorHex = isSuccess ? 0xfbbf24 : 0xf43f5e;
+  const ringColorHex = isSuccess ? 0xfde68a : 0xfb7185;
+
+  const ringGeo = new RingGeometry(0.45, 0.72, 28);
+  const ringMat = new MeshBasicMaterial({
+    color: ringColorHex,
+    transparent: true,
+    opacity: 0.88,
+    side: DoubleSide,
+    depthWrite: false,
+  });
+  const ringMesh = new Mesh(ringGeo, ringMat);
+  ringMesh.rotation.x = -Math.PI / 2;
+  ringMesh.position.set(position[0], 0.04, position[2]);
+  scene.add(ringMesh);
+
+  const positions = new Float32Array(CRIT_PARTICLE_COUNT * 3);
+  const velocities = new Float32Array(CRIT_PARTICLE_COUNT * 3);
+  for (let i = 0; i < CRIT_PARTICLE_COUNT; i += 1) {
+    const angle = (Math.PI * 2 * i) / CRIT_PARTICLE_COUNT + (i % 3) * 0.14;
+    const speed = isSuccess ? (1.4 + (i % 4) * 0.45) : (1.1 + (i % 3) * 0.4);
+    positions[i * 3] = position[0] + Math.cos(angle) * 0.25;
+    positions[i * 3 + 1] = Math.max(0.25, position[1] * 0.6);
+    positions[i * 3 + 2] = position[2] + Math.sin(angle) * 0.25;
+
+    velocities[i * 3] = Math.cos(angle) * speed;
+    velocities[i * 3 + 1] = isSuccess ? (2.2 + (i % 5) * 0.35) : (0.9 + (i % 4) * 0.25);
+    velocities[i * 3 + 2] = Math.sin(angle) * speed;
+  }
+
+  const pointsGeo = new BufferGeometry();
+  pointsGeo.setAttribute('position', new BufferAttribute(positions, 3));
+  const pointsMat = new PointsMaterial({
+    color: colorHex,
+    size: isSuccess ? 0.22 : 0.18,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+  });
+  const points = new Points(pointsGeo, pointsMat);
+  scene.add(points);
+
+  return {
+    ringMesh,
+    ringGeo,
+    ringMat,
+    points,
+    pointsGeo,
+    pointsMat,
+    velocities,
+    isSuccess,
+    ageSec: 0,
+    disposed: false,
+  };
+}
+
+function updateCritEffect(fx, dtSec) {
+  if (fx.disposed) return true;
+  fx.ageSec += dtSec;
+  const t = Math.min(1, fx.ageSec / CRIT_EFFECT_DURATION_SEC);
+  const scale = 1 + t * (fx.isSuccess ? 2.8 : 2.1);
+  fx.ringMesh.scale.set(scale, scale, 1);
+  fx.ringMat.opacity = Math.max(0, (1 - t) * 0.88);
+
+  const posAttr = fx.pointsGeo.getAttribute('position');
+  const arr = posAttr.array;
+  const gravity = fx.isSuccess ? -2.2 : -4.8;
+  for (let i = 0; i < CRIT_PARTICLE_COUNT; i += 1) {
+    fx.velocities[i * 3 + 1] += gravity * dtSec;
+    arr[i * 3] += fx.velocities[i * 3] * dtSec;
+    arr[i * 3 + 1] = Math.max(0.05, arr[i * 3 + 1] + fx.velocities[i * 3 + 1] * dtSec);
+    arr[i * 3 + 2] += fx.velocities[i * 3 + 2] * dtSec;
+  }
+  posAttr.needsUpdate = true;
+  fx.pointsMat.opacity = Math.max(0, (1 - t) * 0.95);
+  return t >= 1;
+}
+
+function disposeCritEffect(scene, fx) {
+  if (!fx || fx.disposed) return;
+  fx.disposed = true;
+  scene.remove(fx.ringMesh);
+  scene.remove(fx.points);
+  fx.ringGeo.dispose();
+  fx.ringMat.dispose();
+  fx.pointsGeo.dispose();
+  fx.pointsMat.dispose();
+}
 
 export function createDice3dEngine({ container, documentNode = document } = {}) {
   const host = container || documentNode.body;
@@ -87,6 +191,7 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
   const geometryCache = new Map();
   const atlas = new DiceTextureAtlas();
   const audio = createDiceAudioSynthesizer({ windowNode: win });
+  const glbLoader = createGlbDiceLoader();
 
   let degraded = false;
   let disposed = false;
@@ -130,9 +235,12 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     }
     for (const actor of current.actors) {
       scene.remove(actor.mesh);
-      const mats = Array.isArray(actor.mesh.material) ? actor.mesh.material : [actor.mesh.material];
-      for (const m of mats) m?.dispose?.();
+      for (const m of actor.materials) m?.dispose?.();
     }
+    for (const fx of current.critEffects) {
+      disposeCritEffect(scene, fx);
+    }
+    current.critEffects.length = 0;
     if (settle && !current.settledCalled) {
       current.settledCalled = true;
       try { current.onSettled?.(); } catch {}
@@ -153,6 +261,13 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
   win.addEventListener?.('resize', resize);
   resize();
 
+  function applyActorQuaternion(actor, quat) {
+    actor.mesh.quaternion.copy(quat);
+    if (actor.qFixQuat) {
+      actor.mesh.quaternion.multiply(actor.qFixQuat);
+    }
+  }
+
   function animateFrame(nowMs) {
     if (disposed || degraded || !activeRoll) {
       rafId = 0;
@@ -161,6 +276,8 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
 
     const roll = activeRoll;
     const elapsedSec = Math.max(0, (nowMs - roll.startMs) / 1000);
+    const frameDeltaSec = Math.min(0.05, Math.max(0.001, (nowMs - roll.lastFrameMs) / 1000));
+    roll.lastFrameMs = nowMs;
     const dt = roll.dt;
     let allLanded = true;
 
@@ -188,7 +305,14 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
       if (rawIndex >= lastIdx) {
         const last = frames[lastIdx];
         actor.mesh.position.set(last.pos[0], last.pos[1], last.pos[2]);
-        actor.mesh.quaternion.set(last.quat[0], last.quat[1], last.quat[2], last.quat[3]);
+        tmpQuatA.set(last.quat[0], last.quat[1], last.quat[2], last.quat[3]);
+        applyActorQuaternion(actor, tmpQuatA);
+
+        // 暴击落地轻量光环 + 星尘粒子特效（低配/幽灵/弃骰时自动跳过）
+        if (!actor.critEffectSpawned && !roll.lowSpecMode && !actor.ghost && !actor.dropped && (actor.critSuccess || actor.critFail)) {
+          actor.critEffectSpawned = true;
+          roll.critEffects.push(spawnCritEffect(scene, last.pos, Boolean(actor.critSuccess)));
+        }
 
         // dropped 骰落地后平滑淡化
         if (actor.dropped && !actor.ghost) {
@@ -209,7 +333,17 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
 
         tmpQuatA.set(f0.quat[0], f0.quat[1], f0.quat[2], f0.quat[3]);
         tmpQuatB.set(f1.quat[0], f1.quat[1], f1.quat[2], f1.quat[3]);
-        actor.mesh.quaternion.slerpQuaternions(tmpQuatA, tmpQuatB, alpha);
+        tmpQuatA.slerp(tmpQuatB, alpha);
+        applyActorQuaternion(actor, tmpQuatA);
+      }
+    }
+
+    // 更新并回收暴击光环/星尘粒子特效
+    for (let i = roll.critEffects.length - 1; i >= 0; i -= 1) {
+      const fx = roll.critEffects[i];
+      if (updateCritEffect(fx, frameDeltaSec)) {
+        disposeCritEffect(scene, fx);
+        roll.critEffects.splice(i, 1);
       }
     }
 
@@ -238,7 +372,9 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
       if (Math.abs(actor.lastOpacity - targetOpacity) > 0.005) {
         actor.lastOpacity = targetOpacity;
         for (const mat of actor.materials) {
-          mat.opacity = targetOpacity;
+          if (mat && typeof mat.opacity === 'number') {
+            mat.opacity = targetOpacity;
+          }
         }
       }
     }
@@ -247,7 +383,13 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     rafId = win.requestAnimationFrame(animateFrame);
   }
 
-  function playRoll(items, { onSettled, appearance = null, ghost = false, soundEnabled = true } = {}) {
+  function playRoll(items, {
+    onSettled,
+    appearance = null,
+    ghost = false,
+    soundEnabled = true,
+    lowSpecMode = false,
+  } = {}) {
     if (disposed || degraded || !Array.isArray(items) || !items.length) {
       onSettled?.();
       return false;
@@ -267,6 +409,10 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     }
 
     const isGhostRoll = Boolean(ghost || sim.results.every(item => item.ghost));
+    const fallbackAppearance = appearance?.tier === 'glb' && appearance?.proceduralFallback
+      ? appearance.proceduralFallback
+      : appearance;
+
     const actors = sim.results.map(item => {
       const itemGhost = Boolean(isGhostRoll || item.ghost);
       const geo = getCachedGeometry(item.dieType);
@@ -275,7 +421,7 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
         critSuccess: item.critSuccess,
         critFail: item.critFail,
         ghost: itemGhost,
-        appearance,
+        appearance: fallbackAppearance,
       });
       const mesh = new Mesh(geo, materials);
       mesh.castShadow = !itemGhost;
@@ -287,32 +433,78 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
         mesh.quaternion.set(first.quat[0], first.quat[1], first.quat[2], first.quat[3]);
       }
       scene.add(mesh);
-      const baseOpacity = itemGhost ? GHOST_BASE_OPACITY : (item.dropped ? 0.92 : (appearance?.material?.type === 'glass' ? 0.84 : 1.0));
+      const baseOpacity = itemGhost
+        ? GHOST_BASE_OPACITY
+        : (item.dropped ? 0.92 : (fallbackAppearance?.material?.type === 'glass' ? 0.84 : 1.0));
       return {
+        item,
         mesh,
         materials,
+        qFixQuat: null,
         frames: item.frames,
         startDelay: item.startDelay || 0,
         dropped: Boolean(item.dropped),
+        critSuccess: Boolean(item.critSuccess),
+        critFail: Boolean(item.critFail),
+        critEffectSpawned: false,
         ghost: itemGhost,
         baseOpacity,
         lastOpacity: baseOpacity,
       };
     });
 
-    canvas.style.display = 'block';
-    activeRoll = {
+    const nowMs = win.performance?.now?.() ?? Date.now();
+    const rollRecord = {
       actors,
+      critEffects: [],
       dt: sim.dt,
       collisions: Array.isArray(sim.collisions) ? sim.collisions : [],
       collisionCursor: 0,
       soundEnabled: Boolean(soundEnabled),
+      lowSpecMode: Boolean(lowSpecMode),
       ghost: isGhostRoll,
-      startMs: win.performance?.now?.() ?? Date.now(),
+      startMs: nowMs,
+      lastFrameMs: nowMs,
       settledCalled: false,
       settledAtSec: null,
       onSettled,
     };
+
+    // L2 .glb 模型异步热替换：2000ms 超时或损坏时无缝保持 proceduralFallback，绝不阻塞掷骰
+    if (!isGhostRoll && appearance?.tier === 'glb' && appearance?.models && typeof appearance.models === 'object') {
+      for (const actor of actors) {
+        const modelSpec = appearance.models[actor.item.dieType];
+        if (!modelSpec?.url) continue;
+        void glbLoader.instantiateDieModel(modelSpec, { ghost: actor.ghost }).then(loaded => {
+          if (!loaded || disposed || degraded || activeRoll !== rollRecord) {
+            if (loaded?.materials) {
+              for (const m of loaded.materials) m?.dispose?.();
+            }
+            return;
+          }
+          const poly = getPolyhedronData(actor.item.dieType);
+          const landedNormal = poly.faceNormals[actor.item.landedFaceIndex];
+          const targetNormal = resolveGlbTargetFaceNormal(modelSpec.faceNormals, actor.item.targetLabel, actor.item.value);
+          if (targetNormal && landedNormal) {
+            const [qx, qy, qz, qw] = computeGlbFaceFixQuaternion(targetNormal, landedNormal);
+            actor.qFixQuat = new Quaternion(qx, qy, qz, qw);
+          }
+          const prevMesh = actor.mesh;
+          const prevMats = actor.materials;
+          loaded.object.position.copy(prevMesh.position);
+          loaded.object.visible = prevMesh.visible;
+          scene.remove(prevMesh);
+          for (const m of prevMats) m?.dispose?.();
+          actor.mesh = loaded.object;
+          actor.materials = loaded.materials;
+          actor.lastOpacity = -1;
+          scene.add(loaded.object);
+        });
+      }
+    }
+
+    canvas.style.display = 'block';
+    activeRoll = rollRecord;
 
     renderer.render(scene, camera);
     rafId = win.requestAnimationFrame(animateFrame);
@@ -327,6 +519,7 @@ export function createDice3dEngine({ container, documentNode = document } = {}) 
     canvas.removeEventListener('webglcontextlost', handleContextLost, false);
     for (const geo of geometryCache.values()) geo.dispose?.();
     geometryCache.clear();
+    glbLoader.clearCache();
     floorGeo.dispose?.();
     floorMat.dispose?.();
     atlas.dispose();

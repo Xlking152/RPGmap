@@ -94,6 +94,7 @@ import { encodeResumePatch, decodeResumePatch } from './resume-patch-codec.mjs';
 import { createWorldCheckpoint } from './world-checkpoint.mjs';
 import { mapForScene, setServerMapResolver, validateAuthoritativeTokenMovePath } from './movement-authority.mjs';
 import { createContentStorage, prepareContentUpgrade, publishManagedContentReplacements } from './content-storage.mjs';
+import { createDicePackStore, resolveDefaultDicePacksDir } from './dice-pack-store.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
 import { emptyExploration, validateExploration, enqueueExploration, explorationDelta,
@@ -1696,6 +1697,20 @@ function managerAuthenticated(req, desktopOnly = false) {
   return Boolean(bearer && [...sessions.values()].some(session => session.contentToken === bearer[1]
     && session.role === 'gm' && session.identityStatus === 'active'));
 }
+
+const dicePackStore = createDicePackStore({
+  directory: resolveDefaultDicePacksDir(process.env),
+  authenticate(req) {
+    if (managerAuthenticated(req)) return { role: 'gm', userId: 'gm' };
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress);
+    if (local && (!req.headers.origin || requestHasSameOrigin(req))) {
+      return { role: 'gm', userId: 'local-host' };
+    }
+    return null;
+  },
+  readBody: (req, limit) => requestBody(req, limit),
+});
+
 async function requestBody(req, limit = 256 * 1024 * 1024) {
   if (Number(req.headers['content-length']) > limit) throw Object.assign(new Error('request_too_large'), { code: 'request_too_large' });
   const chunks = []; let size = 0;
@@ -1990,6 +2005,23 @@ const mcpHandler = createMcpHttpHandler({
         operations,
         documentBatch: false,
       });
+      // MCP 暗骰（chat.append event=roll visibility=gm）同步向非 GM 广播脱敏幽灵骰提示
+      for (const operation of operations) {
+        if (operation?.type !== 'chat.append') continue;
+        const payload = operation.payload || {};
+        if (payload.event !== 'roll' || payload.data?.visibility !== 'gm') continue;
+        const ghostDiceHint = buildGhostDiceHint(payload.data, sourceLabel || 'AI 主持人 (MCP)');
+        if (!ghostDiceHint.dice.length) continue;
+        for (const [peerSocket, peerSession] of sessions) {
+          if (peerSession.role === 'gm' || peerSession.identityStatus !== 'active') continue;
+          sendSocket(peerSocket, {
+            type: 'dice.ghost',
+            operationId,
+            revision: world.revision,
+            ghostDiceHint,
+          });
+        }
+      }
       kickExploration();
       if (actorCatalogChanged) {
         broadcastAccessSnapshots();
@@ -2009,6 +2041,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleManagementRequest(req, res, url)) return;
     if (await handleMcpRequest(req, res, url)) return;
     if (await contentStorage.handle(req, res, sendJson)) return;
+    if (await dicePackStore.handle(req, res, sendJson)) return;
     if (!['GET', 'HEAD'].includes(req.method || 'GET')) return sendJson(res, 405, { error: 'method_not_allowed' });
     if (req.url === '/api/health') return sendJson(res, 200, {
       status: 'ok', app: version.app || 'RPGmap', version: packageVersion,
