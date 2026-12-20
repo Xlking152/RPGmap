@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.5.1
+
+### 跨应用自动发现握手协议
+
+- 新增 `deployment/local-server/runtime-discovery.mjs`：服务端监听成功后原子写入 `%LOCALAPPDATA%\RPGmap\runtime-endpoint.json`（`schemaVersion: 1`，含 `version`、`pid`、`url`、`mcpEndpoint`、`userDataDir`、`worldId`、`startedAt`，严格白名单过滤，零密钥泄露），World 切换时自动刷新，进程退出时按 PID 归属安全清理（避免旧实例误删新实例）。
+- 桌面主进程 `desktop/main.cjs` 启动就绪后自动原子写入 `install-manifest.json`，供外部跑团工作台在 RPGmap 未启动时定位并一键拉起。
+
+### NSIS 原地覆盖升级体验优化
+
+- 为 Windows NSIS 安装器配置固定 `guid` 并启用 `runAfterFinish: true`（升级完成默认勾选启动），保持 `perMachine: false`、`allowElevation: false` 与 `deleteAppDataOnUninstall: false` 安全红线。
+- 增强 `desktop/installer.nsh` 的 `customInit`：检测到已安装旧版 RPGmap 时自动读取注册表 `InstallLocation` 回填安装目录，实现下载新版双击即可平滑原地覆盖升级，完整保留 `%LOCALAPPDATA%\RPGmap\UserData` 内全部世界、地图、骰子包与存档。
+
+### 文档与生态联机补强
+
+- 全面更新 `README.md`，新增面向玩家与主持人的「快速上手与常用按键/操作指南」「覆盖升级说明」「与栖羽终端（AI 主持人 / 多智能体工作台）联机」及「友情链接」章节。
+
 ## v3.5.0
 
 ### FVTT 风格 3D 物理自定义骰子系统

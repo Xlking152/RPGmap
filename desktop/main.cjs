@@ -7,6 +7,7 @@ const { randomBytes } = require('node:crypto');
 const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { resolveDesktopPaths, isLocalApplicationUrl, redactLogLine, stopUtilityProcess, verifyInstalledPayload } = require('./runtime-paths.cjs');
 
 app.setName('RPGmap');
@@ -394,6 +395,17 @@ if (!app.requestSingleInstanceLock()) {
     app.setPath('userData', paths.configurationDir);
     logStream = createWriteStream(path.join(paths.logsDir, `desktop-${new Date().toISOString().slice(0, 10)}.log`), { flags: 'a' });
     log(`RPGmap ${app.getVersion()} | data=${paths.dataRoot} | resources=${paths.runtimeRoot}`);
+    try {
+      const discoveryModule = await import(pathToFileURL(path.join(paths.runtimeRoot, 'runtime-discovery.mjs')).href);
+      await discoveryModule.writeInstallManifest({
+        version: app.getVersion(),
+        exePath: process.execPath,
+        installDir: path.dirname(process.execPath),
+        userDataDir: paths.dataRoot,
+      });
+    } catch (error) {
+      log(`Install manifest write skipped: ${error?.message || error}`);
+    }
     const receipt = await verifyInstalledPayload({
       manifestPath: path.join(app.isPackaged ? paths.runtimeRoot : path.dirname(paths.runtimeRoot), 'INSTALL-MANIFEST.json'),
       runtimeRoot: paths.runtimeRoot,

@@ -27,8 +27,17 @@
   Var /GLOBAL rpgmapRecoveryDir
 !endif
 !macro customInit
-  ; Stable per-user application identity; the normal NSIS upgrade lifecycle
-  ; invokes the previous uninstaller before replacing program-owned resources.
+  ; Stable per-user application identity; detect existing RPGmap installation
+  ; from HKCU registry and pre-fill $INSTDIR for seamless in-place upgrade
+  ; while preserving %LOCALAPPDATA%\RPGmap\UserData.
+  ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "InstallLocation"
+  StrCmp $R0 "" 0 rpgmap_found_prev_instdir
+  ReadRegStr $R0 HKCU "Software\${APP_GUID}" "InstallLocation"
+  StrCmp $R0 "" rpgmap_init_done
+  rpgmap_found_prev_instdir:
+    IfFileExists "$R0\${APP_EXECUTABLE_FILENAME}" 0 rpgmap_init_done
+    StrCpy $INSTDIR $R0
+  rpgmap_init_done:
 !macroend
 
 !macro customUnInstall

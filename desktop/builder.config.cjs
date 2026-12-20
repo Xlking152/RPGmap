@@ -43,6 +43,7 @@ module.exports = {
   ],
   win: { target: [{ target: 'nsis', arch: ['x64'] }], artifactName: 'RPGmap-Setup-${version}.${ext}', signExecutable: false },
   nsis: {
+    guid: '9e8c3f1a-5b42-4d7e-9c1f-7a82e0b4d510',
     oneClick: false,
     perMachine: false,
     allowElevation: false,
@@ -51,7 +52,7 @@ module.exports = {
     createStartMenuShortcut: true,
     deleteAppDataOnUninstall: false,
     packElevateHelper: false,
-    runAfterFinish: false,
+    runAfterFinish: true,
     include: 'desktop/installer.nsh',
   },
 };

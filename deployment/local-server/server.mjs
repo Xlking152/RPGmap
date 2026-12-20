@@ -95,6 +95,7 @@ import { createWorldCheckpoint } from './world-checkpoint.mjs';
 import { mapForScene, setServerMapResolver, validateAuthoritativeTokenMovePath } from './movement-authority.mjs';
 import { createContentStorage, prepareContentUpgrade, publishManagedContentReplacements } from './content-storage.mjs';
 import { createDicePackStore, resolveDefaultDicePacksDir } from './dice-pack-store.mjs';
+import { clearRuntimeEndpoint, writeRuntimeEndpoint } from './runtime-discovery.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
 import { emptyExploration, validateExploration, enqueueExploration, explorationDelta,
@@ -1852,8 +1853,10 @@ async function handleManagementRequest(req, res, url) {
       if (world.state) await persistWorld(world);
       await managedWorlds.activate(input.worldId);
       if (input.worldId === WORLD_ID) {
+        void refreshRuntimeEndpoint(WORLD_ID);
         return { worldId: WORLD_ID, connection: managementConnection(), restartRequired: false };
       }
+      void refreshRuntimeEndpoint(input.worldId);
       worldTransitionPending = true;
       return { worldId: input.worldId, connection: managementConnection(), restartRequired: true };
     }
@@ -3927,9 +3930,32 @@ server.on('upgrade', (req, socket) => {
   }, cleanup, { maxPayload: MAX_WS_PAYLOAD });
 });
 
+let actualListenPort = null;
+const serverStartedAt = new Date().toISOString();
+async function refreshRuntimeEndpoint(worldIdOverride = null) {
+  if (!actualListenPort || shuttingDown) return;
+  const resolvedWorldId = worldIdOverride !== null && worldIdOverride !== undefined
+    ? String(worldIdOverride)
+    : String(worldBootstrapInfo().worldId || WORLD_ID || '');
+  try {
+    await writeRuntimeEndpoint({
+      version: packageVersion,
+      pid: process.pid,
+      url: `http://127.0.0.1:${actualListenPort}`,
+      mcpEndpoint: `http://127.0.0.1:${actualListenPort}/mcp`,
+      userDataDir: MANAGEMENT_ROOT || STORAGE.root || ROOT,
+      worldId: resolvedWorldId,
+      startedAt: serverStartedAt,
+    });
+  } catch {
+    // 跨应用发现文件写入失败时静默兜底，绝不阻塞主服务
+  }
+}
+
 server.listen(PORT, HOST, () => {
   const address = server.address();
   const actualPort = typeof address === 'object' && address ? address.port : PORT;
+  actualListenPort = actualPort;
   console.log('');
   console.log('============================================================');
   console.log(` RPGmap Multiplayer Server  |  ${packageVersion}`);
@@ -3953,13 +3979,16 @@ server.listen(PORT, HOST, () => {
   console.log('============================================================');
   console.log(' Press Ctrl+C to stop the server.');
   console.log('');
-  process.parentPort?.postMessage({ type: 'rpgmap:ready', port: actualPort });
+  void refreshRuntimeEndpoint().finally(() => {
+    process.parentPort?.postMessage({ type: 'rpgmap:ready', port: actualPort });
+  });
 });
 
 let shuttingDown = false;
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  await clearRuntimeEndpoint({ pid: process.pid }).catch(() => {});
   worldCheckpoint.close();
   explorationClosed = true;
   explorationFogSender.clear();
