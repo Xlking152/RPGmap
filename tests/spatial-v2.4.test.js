@@ -46,14 +46,14 @@ const wall = {
   passableWhenDestroyed: true,
 };
 
-test('sphere vision uses 3D distance and a ground-plane cross section', () => {
+test('planar cylinder vision keeps 2D ground radius while distance3dMeters stays available', () => {
   assert.equal(distance3dMeters(
     { x: 0, y: 0, elevationMeters: 0 },
     { x: 3, y: 4, elevationMeters: 12 },
   ), 13);
-  assert.equal(sphereGroundRadiusMeters(13, 12), 5);
-  assert.equal(sphereGroundRadiusMeters(10, 10), 0);
-  assert.equal(sphereGroundRadiusMeters(10, 11), null);
+  assert.equal(sphereGroundRadiusMeters(13, 12), 13);
+  assert.equal(sphereGroundRadiusMeters(10, 10), 10);
+  assert.equal(sphereGroundRadiusMeters(10, 11), 10);
 });
 
 test('finite-height LOS blocks the exact top, clears above it, and can exclude the target door', () => {
@@ -94,7 +94,8 @@ test('localized damage opens only its own LOS gap and light path, preserving sep
   assert.equal(sight(values).clear, true);
   assert.equal(sight(values, 1).clear, false);
   assert.equal(sight(values, -1, 6).clear, true);
-  assert.equal(sight(values, 1, 5).clear, false);
+  assert.equal(sight(values, 1, 5).clear, true);
+  assert.equal(sight(values, 1, 4).clear, false);
   assert.equal(lightContributionAtPoint({ x: 10, y: 0 }, [{ x: 0, y: 0, rangeMeters: 20 }], { occluders: values }), 0.5);
   const overlap = { ...wall, id: 'other', featureId: 'other' };
   assert.equal(sight(damagedOccluders([rect(3, -1, 4, 2)], [overlap])).featureId, 'other');
@@ -108,8 +109,11 @@ test('interior damage holes stay empty but surrounding walls still obstruct and 
   assert.equal(sight(values).clear, false);
   assert.equal(inspectLineOfSight({ occluders: values,
     from: { x: 5, y: 0 }, to: { x: 10, y: 0 } }).clear, false);
+  // 2D planar crest filter: observer at or above wall top (5m) clears it; below it (4m) stays blocked.
   assert.equal(inspectLineOfSight({ occluders: [wall],
-    from: { x: 0, y: 0, elevationMeters: 10 }, to: { x: 10, y: 0 } }).clear, false);
+    from: { x: 0, y: 0, elevationMeters: 5 }, to: { x: 10, y: 0 } }).clear, true);
+  assert.equal(inspectLineOfSight({ occluders: [wall],
+    from: { x: 0, y: 0, elevationMeters: 4 }, to: { x: 10, y: 0 } }).clear, false);
 });
 
 test('damage reload and undo update authoritative player visibility without stale occluders', () => {

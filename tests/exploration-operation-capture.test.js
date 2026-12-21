@@ -93,11 +93,11 @@ test('captured climb and descent use each sample height to bound ground explorat
   const explored = (row, column) => (fog.exploredByParty.party.rows[String(row)] || [])
     .some(([start, end]) => start <= column && end >= column);
   assert.equal(explored(3, 8), true, 'nearby cells remain explored along the climb');
-  assert.equal(explored(5, 8), false, 'the climb does not explore a cell beyond its ground radius');
+  assert.equal(explored(5, 8), true, '2D cylinder vision keeps full ground radius during climb');
   let legacy = {};
   for (const input of inputs) legacy = computeFogExploration({ ...input, sourceRangeMeters: undefined }, legacy);
   assert.equal((legacy.exploredByParty.party.rows['5'] || [])
-    .some(([start, end]) => start <= 8 && end >= 8), true, 'the former fixed 20m radius over-explored this cell');
+    .some(([start, end]) => start <= 8 && end >= 8), true, 'legacy radius matches 2D cylinder ground radius');
 });
 
 test('the shared reducer captures successful operation contexts and failed batches have no queue side effects', () => {

@@ -31,6 +31,9 @@ function referenceRay({ from, to, occluders, metersPerUnit = 1 }) {
   const end = { ...to, elevationMeters: to.elevationMeters ?? 0 };
   const bounds = [Math.min(start.x, end.x), Math.min(start.y, end.y), Math.max(start.x, end.x), Math.max(start.y, end.y)];
   for (const obstacle of occluders) {
+    // 2D planar crest filter: ignore occluders whose top is at or below observer elevation.
+    const top = obstacle.topElevationMeters ?? obstacle.blockingHeightMeters;
+    if (Number.isFinite(start.elevationMeters) && top <= start.elevationMeters) continue;
     const polygon = obstacle.polygon;
     if (polygon.every(point => point[0] < bounds[0]) || polygon.every(point => point[0] > bounds[2])
       || polygon.every(point => point[1] < bounds[1]) || polygon.every(point => point[1] > bounds[3])) continue;

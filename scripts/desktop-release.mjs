@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectMapArchive } from '../src/packages/map-archive.js';
 import { verifyDesktopStage } from './verify-desktop-package.mjs';
-import { releaseMapFor } from './release-map.mjs';
+import { releaseMapFor, releaseMapsFor } from './release-map.mjs';
 import { resolveLanzhouExportPreset } from './map-export-presets.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,12 +61,11 @@ export function assertChecksumManifest(text, expected) {
   for (const name of names) if (found.get(name) !== expected[name].sha256) fail(`SHA 清单不匹配：${name}`);
 }
 
-async function inspectReleaseMap(bytes, commit, version) {
-  const expected = releaseMapFor(version);
+async function inspectReleaseMap(bytes, commit, expected) {
   const inspected = inspectMapArchive(bytes);
-  if (inspected.manifest.id !== 'northern-song-lanzhou-1104' || inspected.manifest.version !== expected.version
+  if (inspected.manifest.id !== expected.id || inspected.manifest.version !== expected.version
     || inspected.manifest.sourceCommit !== commit || inspected.fingerprint !== expected.fingerprint) {
-    fail(`地图身份、源提交或兰州 ${expected.version} 内容指纹不匹配。`);
+    fail(`地图身份、源提交或 ${expected.id}@${expected.version} 内容指纹不匹配。`);
   }
   return { id: inspected.manifest.id, version: inspected.manifest.version, fingerprint: inspected.fingerprint };
 }
@@ -79,11 +78,15 @@ async function verifyStage(stage, build, identity) {
     || result.source.commit !== identity.commit || result.source.sourceDirty !== false) fail('实际程序载荷与冻结构建收据不匹配。');
 }
 
-async function inspectBundledStageMap(stage, commit, version) {
-  const expected = releaseMapFor(version);
-  const bundledPath = path.join(stage, 'resources', 'bundled-maps', expected.filename);
-  const bytes = await regularFile(bundledPath);
-  return inspectReleaseMap(bytes, commit, version);
+async function inspectBundledStageMaps(stage, commit, version) {
+  const expectedMaps = releaseMapsFor(version);
+  const bundledMaps = [];
+  for (const expected of expectedMaps) {
+    const bundledPath = path.join(stage, 'resources', 'bundled-maps', expected.filename);
+    const bytes = await regularFile(bundledPath);
+    bundledMaps.push(await inspectReleaseMap(bytes, commit, expected));
+  }
+  return { bundledMap: bundledMaps[0], bundledMaps };
 }
 
 export async function verifyDesktopRelease({ directory, receipt: receiptPath, stage, version, commit }) {
@@ -92,6 +95,7 @@ export async function verifyDesktopRelease({ directory, receipt: receiptPath, st
   const build = assertReleaseIdentity(receipt, { version, commit });
   if (!receipt.build || !receipt.release?.files) fail('需要冻结交付收据，不能只提供构建收据。');
   const expectedMap = releaseMapFor(version);
+  const expectedMaps = releaseMapsFor(version);
   const names = (await readdir(directory)).sort(), wanted = releaseFiles(version);
   if (JSON.stringify(names) !== JSON.stringify(wanted)
     || JSON.stringify(Object.keys(receipt.release.files).sort()) !== JSON.stringify(wanted)) fail('正式交付必须恰好为三个白名单文件。');
@@ -105,18 +109,33 @@ export async function verifyDesktopRelease({ directory, receipt: receiptPath, st
     files[name] = entry;
   }
   const pinnedMap = receipt.release.bundledMap;
-  if (!pinnedMap || pinnedMap.id !== 'northern-song-lanzhou-1104'
+  if (!pinnedMap || pinnedMap.id !== expectedMap.id
     || pinnedMap.version !== expectedMap.version || pinnedMap.fingerprint !== expectedMap.fingerprint) {
     fail('冻结内置地图内容记录不匹配。');
   }
   let bundledMap = pinnedMap;
+  let bundledMaps = Array.isArray(receipt.release.bundledMaps) ? receipt.release.bundledMaps : [pinnedMap];
+  if (expectedMaps.length > 1) {
+    if (bundledMaps.length !== expectedMaps.length) fail('冻结多张内置地图数量与发布清单不匹配。');
+    for (let i = 0; i < expectedMaps.length; i += 1) {
+      const exp = expectedMaps[i], got = bundledMaps[i];
+      if (!got || got.id !== exp.id || got.version !== exp.version || got.fingerprint !== exp.fingerprint) {
+        fail(`冻结内置地图内容记录不匹配：${exp.id}@${exp.version}`);
+      }
+    }
+  }
   assertChecksumManifest((await readFile(path.join(directory, 'SHA256SUMS.txt'))).toString('utf8'), files);
   if (stage) {
     await verifyStage(stage, build, { version, commit });
-    bundledMap = await inspectBundledStageMap(stage, commit, version);
+    const inspectedStage = await inspectBundledStageMaps(stage, commit, version);
+    bundledMap = inspectedStage.bundledMap;
     if (JSON.stringify(bundledMap) !== JSON.stringify(pinnedMap)) fail('程序载荷内置地图与冻结记录不匹配。');
+    if (expectedMaps.length > 1 && JSON.stringify(inspectedStage.bundledMaps) !== JSON.stringify(bundledMaps)) {
+      fail('程序载荷多张内置地图与冻结记录不匹配。');
+    }
+    bundledMaps = inspectedStage.bundledMaps;
   }
-  return { version, sourceCommit: commit, sourceDirty: false, files, bundledMap };
+  return { version, sourceCommit: commit, sourceDirty: false, files, bundledMap, bundledMaps };
 }
 
 export async function assembleDesktopRelease({ installer, instructions, receipt: receiptPath, stage,
@@ -125,7 +144,7 @@ export async function assembleDesktopRelease({ installer, instructions, receipt:
   assertReleaseIdentity(build, { version, commit });
   if (!stage) fail('汇总正式交付时必须验证实际程序载荷。');
   await verifyStage(stage, build, { version, commit });
-  const bundledMap = await inspectBundledStageMap(stage, commit, version);
+  const { bundledMap, bundledMaps } = await inspectBundledStageMaps(stage, commit, version);
   const input = [[installer, `RPGmap-Setup-${version}.exe`], [instructions, 'README.md']];
   const files = {};
   for (const [source, name] of input) {
@@ -143,7 +162,7 @@ export async function assembleDesktopRelease({ installer, instructions, receipt:
   await writeFile(path.join(output, 'SHA256SUMS.txt'), checksums, { flag: 'wx' });
   files['SHA256SUMS.txt'] = { bytes: Buffer.byteLength(checksums), sha256: digest(Buffer.from(checksums)) };
   const frozen = { schemaVersion: 1, version, sourceCommit: commit, sourceDirty: false, build,
-    release: { files, bundledMap } };
+    release: { files, bundledMap, bundledMaps } };
   await mkdir(path.dirname(path.resolve(frozenReceipt)), { recursive: true });
   await writeFile(frozenReceipt, `${JSON.stringify(frozen, null, 2)}\n`, { flag: 'wx' });
   return verifyDesktopRelease({ directory: output, receipt: frozenReceipt, stage, version, commit });

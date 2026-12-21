@@ -8,11 +8,11 @@ import {
   withActiveMoverContext,
 } from '../src/elevation/index.js';
 
-test('elevation Navigation context stores canonical tokenId and non-negative elevation only', () => {
+test('elevation Navigation context stores canonical tokenId and continuous signed elevation', () => {
   setActiveMoverContext({ tokenId: 'token-high', elevationMeters: 80 });
   assert.deepEqual(getActiveMoverContext(), { tokenId: 'token-high', elevationMeters: 80 });
   setActiveMoverContext({ tokenId: 'token-low', elevationMeters: -20 });
-  assert.deepEqual(getActiveMoverContext(), { tokenId: 'token-low', elevationMeters: 0 });
+  assert.deepEqual(getActiveMoverContext(), { tokenId: 'token-low', elevationMeters: -20 });
   resetElevationNavigationRuntime();
 });
 

@@ -1,5 +1,38 @@
 # Changelog
 
+## v3.7.0
+
+### Phase 0 — 分层资产规范与 46 张 WebP 高清素材入库
+- 升级 `scripts/index-map-assets.mjs` 与 `素材库/资源索引.json`（`formatVersion: 2`），在保留原有 40 条索引基础上新增扫描顶层 `素材库/{L0,L1,L2,L3,L4}/` 并映射 `素材库/manifest.json` 元数据（`seamlessTile`、`isWater`、`blocksVision`、`defaultElevationFt`、`ruinTerrainTag` 等），总计 **86** 条资产零报错入库。
+
+### Phase A — 引擎瘦身、5 层递进破坏、连续正负高程与静态灌水
+- **移除不可交互动态居民（旧包无害兼容）**：删除 `src/render/street-life.js`、`maps/lanzhou/city-life.js`、`maps/lanzhou/street-art.js` 并清理相关挂载与 UI 开关；保留 `src/vision/atmosphere.js` 本机天气光照与 `src/ui/audio-engine.js` 环境音效；`src/packages/map-archive.js` 对旧版 `.rpgmap` 的 `ambience` 与残留精灵图静默跳过，确保历史 `Lanzhou-1.1.5.rpgmap` 无缝兼容。
+- **5 层实时可破坏架构与严格递进打穿**：收敛为 L0（完全破坏区）→ L1（轻型破坏区）→ L2（标准地表与免疫陆地炸坑的水体）→ L3（实体专属废墟，`terrainTag: "rubble"`，无遮挡可通行）→ L4（完好实体，保留未损部分高度/遮挡/碰撞）。支持 `L4 → L3 → L1 → L0`、`L2 → L1 → L0`、`bridgeOverWater: true` 打穿直露 L2 水面，以及完全可逆幂等的 `undo` / `restore` / `reset`。
+- **连续正负高程与 L0 深坑持续加深**：移除 `elevationMeters >= 0` 非负钳制，支持 `terrainElevationZones[]` 原生凹陷与可爬高地；L0 重复受击每次加深 `-5 ft`（`-1.524 m`）并逐级渲染暗化遮罩与等高阴影。
+- **2D 圆柱视野与山顶俯视过滤**：默认视野与光照切换为 2D 平面圆测距（`distance2dMeters <= rangeMeters`）；光线投射忽略 `topElevationMeters <= observerElevation` 的低顶高障碍，避免山顶被脚下山体挡住视野。
+- **事件驱动静态灌水（确定性 BFS）**：仅在破坏/撤销/恢复/加载时执行一次，从原生水体出发按 AABB 与邻接关系及挡水墙体阻隔判断连通低洼面片（`elevationMeters < waterLevelMeters`），渲染静态水面与湿岸描边并标记 `terrainTag: "flooded"`。
+- **北宋兰州城 1.2.0 升级**：移除动态居民配置，补齐黄河水位、浮桥 `bridgeOverWater: true`、4 个命名出生点（`spawn_south_gate`、`spawn_pontoon_bridge`、`spawn_west_market`、`spawn_east_dock`），接入专属 L3 WebP 废墟贴图（`l3_01_song_brick_tile_rubble.webp` 与 `l3_03_fallen_timber_charred_woods.webp`）并清理 2 张未引用旧纹理（`texture-03.webp` / `texture-06.webp`）。
+
+### Phase B — 跨图迁团、状态/光环归属修复与命名出生点排布
+- **World / Scene 状态与 L1/L2 光环归属修复**：`Actor`、`prototypeToken` 与 `Token` 统一持久化 `auras` 可选字段（严守 `World schema 4`）；修复 `src/aura/engine.js` 与 `src/entities/index.js` 在光环源迁离后无法清理旧图残留 `aura:*` 状态的缺陷；验证链接 PC 的 HP/临时 HP/法术位/`customResources`/`effects`/`auras` 与非链接随行单位状态完整随迁。
+- **命名出生点契约与队形排布**：扩展 `normalizeSpawnPoints`（`label`、`radiusMeters`、`facingDeg`、`defaultFormation`），在 `src/spatial/kernel.js` 新增纯函数 `allocateSpawnSlots` 支持紧凑/散开队形自动避障、避水、避墙、去重叠；`get_map_state` 显式透出 `spawnPoints` 列表。
+- **原子化 MCP 跨图迁团工具 `transition_scene_tokens`（工具总数 37 → 38）**：支持 `scope: 'party' | 'selected'`、`includeCompanions`、`formation`、`activateTargetScene`、`endSourceCombat` 与 `tempBuffPolicy`（`keep` / `clear_encounter` / `advance_minutes`），保障「图 A → 图 B → 返回图 A」往返幂等（复用原 `actorId` 棋子零重复分身，源图破坏/深坑/灌水/门状态/迷雾 100% 保留）。
+
+### Phase C — 自动化质量门禁、声明式制图装配器与制图 Skill
+- 新增 `scripts/validate-map-source.mjs`（并集成进 `scripts/export-map-packages.mjs`）：打包前强制校验 L3 废墟配对与尺寸、包内资源引用（禁外链与 `<script>`）、多边形非退化/无自交/不越界、门宿主对齐、`spawnPoints` 至少 6 人无障碍落位与包体上限（25 MB 告警 / 80 MB 阻断）。
+- 新增 `scripts/build-standard-map.mjs` 声明式标准地图装配器：从 `map-source.json` 生成静态分层 SVG（无缝 `<pattern><image>` 平铺与 `transparent_cutout` `<image>` 贴图，零脚本零动态居民）、打包引用 WebP 与 `artAssets.ruins` / `artAssets.doors`。
+- 新增 `.agents/skills/rpgmap-map-authoring/SKILL.md` 并同步更新 `文档/开发与制图说明.md`。
+
+### Phase D — 4 张内置通用战术地图、多图外置分发与端到端验收
+- 基于 `build-standard-map.mjs` 新增并接入 46 张 WebP 分层素材的 4 张 PF/D&D 通用战术地图：
+  - **边境酒馆旅店**（`frontier-tavern-inn@1.0.0`，24×18 格）
+  - **林间官道与伏击木桥**（`forest-ambush-bridge@1.0.0`，25×35 格）
+  - **荒野古遗址营地**（`ancient-ruins-camp@1.0.0`，25×25 格）
+  - **洞穴入口与小型地城**（`cave-entrance-dungeon@1.0.0`，30×30 格）
+- `scripts/release-map.mjs` 新增 `releaseMapsFor()`（`3.1.0–3.6.1` 保持单图 `1.1.5` 冻结不变，`3.7.0` 返回全部 5 张内置 `.rpgmap`），全部走 `resources/bundled-maps/` 外置分发（严禁混入 `resources/app/`）。
+- 管理首页 `src/app/desktop-setup.js` 新增「重装全部缺失内置地图」快捷按钮（复用 `POST /api/manage/maps/restore-bundled`，不覆盖已有版本）。
+- 新增 `tests/e2e-v370-campaign-flow.test.js` 真实加载全部 5 张导出 `.rpgmap` 跑通跨图迁团、室内破坏、炸桥灌水、分队侦查、往返幂等与多图重装验收。
+
 ## v3.6.1
 
 ### 桌面版实机体验热修

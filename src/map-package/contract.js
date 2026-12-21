@@ -41,6 +41,15 @@ function asPositiveNumber(value, label) {
   return number;
 }
 
+function asOptionalFiniteNumber(value, label) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    throw new TypeError(`Invalid MapPackage: ${label} must be a finite number`);
+  }
+  return number;
+}
+
 function asOptionalNonNegativeNumber(value, label) {
   if (value === undefined || value === null || value === '') return null;
   const number = Number(value);
@@ -180,7 +189,7 @@ function normalizeLightDescriptor(value, index) {
   }
   const x = Number(value.x);
   const y = Number(value.y);
-  const elevationMeters = asOptionalNonNegativeNumber(value.elevationMeters, `lights[${index}].elevationMeters`) ?? 0;
+  const elevationMeters = asOptionalFiniteNumber(value.elevationMeters, `lights[${index}].elevationMeters`) ?? 0;
   const rangeMeters = asOptionalNonNegativeNumber(value.rangeMeters, `lights[${index}].rangeMeters`) ?? 0;
   const intensity = Number(value.intensity ?? 1);
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(intensity) || intensity < 0 || intensity > 4) {
@@ -338,6 +347,66 @@ function normalizeViewpoints(entries, width, height) {
   }));
 }
 
+function normalizeTerrainElevationZones(rawZones) {
+  if (rawZones === undefined || rawZones === null) return undefined;
+  if (!Array.isArray(rawZones)) {
+    throw new TypeError('Invalid MapPackage: terrainElevationZones must be an array');
+  }
+  return Object.freeze(rawZones.map((zone, index) => {
+    if (!zone || typeof zone !== 'object') {
+      throw new TypeError(`Invalid MapPackage: terrainElevationZones[${index}] must be an object`);
+    }
+    const id = asNonEmptyString(zone.id ?? `elev-zone-${index + 1}`, `terrainElevationZones[${index}].id`);
+    const elevationMeters = asOptionalFiniteNumber(zone.elevationMeters, `terrainElevationZones[${index}].elevationMeters`) ?? 0;
+    const polygon = normalizeNavigationPolygon(zone.polygon, `terrainElevationZones[${index}].polygon`);
+    if (!polygon) throw new TypeError(`Invalid MapPackage: terrainElevationZones[${index}].polygon requires at least 3 points`);
+    const kind = typeof zone.kind === 'string' && zone.kind.trim() ? zone.kind.trim() : (elevationMeters < 0 ? 'depression' : elevationMeters > 0 ? 'hill' : 'flat');
+    return Object.freeze({ id, kind, elevationMeters, polygon, ...(typeof zone.name === 'string' && zone.name.trim() ? { name: zone.name.trim() } : {}) });
+  }));
+}
+
+function normalizeLiquidBodies(rawBodies) {
+  if (!Array.isArray(rawBodies)) return undefined;
+  return Object.freeze(rawBodies.map((body, index) => {
+    if (!body || typeof body !== 'object') return body;
+    const waterLevelMeters = asOptionalFiniteNumber(body.waterLevelMeters, `liquidBodies[${index}].waterLevelMeters`);
+    return Object.freeze({
+      ...body,
+      isWater: body.isWater !== false,
+      ...(waterLevelMeters !== null ? { waterLevelMeters } : {}),
+    });
+  }));
+}
+
+function normalizeSpawnPoints(rawSpawns) {
+  if (rawSpawns === undefined || rawSpawns === null) return undefined;
+  if (!Array.isArray(rawSpawns)) throw new TypeError('Invalid MapPackage: spawnPoints must be an array');
+  return Object.freeze(rawSpawns.map((pt, index) => {
+    if (!pt || typeof pt !== 'object') throw new TypeError(`Invalid MapPackage: spawnPoints[${index}] must be an object`);
+    const id = asNonEmptyString(pt.id, `spawnPoints[${index}].id`);
+    const x = Number(pt.x), y = Number(pt.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError(`Invalid MapPackage: spawnPoints[${index}] coordinates must be finite`);
+    const rawName = typeof pt.name === 'string' && pt.name.trim() ? pt.name.trim() : undefined;
+    const rawLabel = typeof pt.label === 'string' && pt.label.trim() ? pt.label.trim() : rawName;
+    const radiusRaw = asOptionalFiniteNumber(pt.radiusMeters, `spawnPoints[${index}].radiusMeters`);
+    const radiusMeters = radiusRaw !== null && radiusRaw > 0 ? radiusRaw : 4.5;
+    const facingRaw = asOptionalFiniteNumber(pt.facingDeg, `spawnPoints[${index}].facingDeg`);
+    const defaultFormation = pt.defaultFormation === 'spread' ? 'spread' : 'compact';
+    return Object.freeze({
+      ...pt,
+      id,
+      x,
+      y,
+      ...(rawName ? { name: rawName } : {}),
+      ...(rawLabel ? { label: rawLabel } : {}),
+      radiusMeters,
+      ...(facingRaw !== null ? { facingDeg: ((facingRaw % 360) + 360) % 360 } : {}),
+      defaultFormation,
+      ...(pt.elevationMeters !== undefined ? { elevationMeters: asOptionalFiniteNumber(pt.elevationMeters, `spawnPoints[${index}].elevationMeters`) ?? 0 } : {}),
+    });
+  }));
+}
+
 const preparedMapPackages = new WeakSet();
 
 // Receipt for the plain, frozen object produced here, never a caller's Proxy.
@@ -373,6 +442,9 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
   const occlusionShapes = normalizeOcclusionShapes(rawPackage.occlusionShapes);
   resolveEffectiveOcclusionShapes({ features, occlusionShapes });
   const ruins = normalizeRuinsAssets(rawPackage.artAssets?.ruins);
+  const terrainElevationZones = normalizeTerrainElevationZones(rawPackage.terrainElevationZones);
+  const liquidBodies = rawPackage.liquidBodies === undefined ? undefined : normalizeLiquidBodies(rawPackage.liquidBodies);
+  const spawnPoints = normalizeSpawnPoints(rawPackage.spawnPoints);
 
   const prepared = Object.freeze({
     ...rawPackage,
@@ -389,6 +461,9 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
     features,
     ...(rawPackage.viewpoints === undefined ? {} : { viewpoints: normalizeViewpoints(rawPackage.viewpoints, width, height) }),
     ...(ruins === undefined ? {} : { artAssets: Object.freeze({ ...rawPackage.artAssets, ruins }) }),
+    ...(terrainElevationZones === undefined ? {} : { terrainElevationZones }),
+    ...(liquidBodies === undefined ? {} : { liquidBodies }),
+    ...(spawnPoints === undefined ? {} : { spawnPoints }),
     occlusionShapes,
     lights: Object.freeze((Array.isArray(rawPackage.lights) ? rawPackage.lights : []).map(normalizeLightDescriptor)),
     featureCount: features.length,

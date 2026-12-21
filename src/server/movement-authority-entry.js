@@ -20,7 +20,9 @@ export function mapForScene(scene) {
   if (String(mapPackage.id) !== String(reference.id ?? reference.mapId ?? '')) return null;
   const requestedVersion = String(reference.version ?? reference.mapVersion ?? '');
   const actualVersion = String(mapPackage.version ?? mapPackage.mapVersion ?? '');
-  return requestedVersion && requestedVersion !== actualVersion ? null : mapPackage;
+  const compatible = Array.isArray(mapPackage.compatibleMapVersions)
+    && mapPackage.compatibleMapVersions.includes(requestedVersion);
+  return requestedVersion && requestedVersion !== actualVersion && !compatible ? null : mapPackage;
 }
 
 // Only the fixed bundled ruleset may reuse status derivation. Custom hooks,

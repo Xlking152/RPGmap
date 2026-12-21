@@ -194,35 +194,8 @@ function validateData(data, svg, files, manifest) {
     if (!ids.has(decodeEntities(match[2]))) fail(`SVG references unknown Feature ${match[2]}`, 'map_archive_reference_invalid');
   }
   visitAssets(data.artAssets, files);
-  if (data.ambience !== undefined) {
-    const { sprites, routes } = data.ambience || {};
-    const reject = () => fail('Invalid street decoration', 'map_ambience_invalid');
-    if (!Array.isArray(sprites) || sprites.length !== 8 || !Array.isArray(routes)
-      || !routes.length || routes.length > 32) reject();
-    for (const name of sprites) {
-      if (typeof name !== 'string' || !name.endsWith('.webp')) reject();
-      assetPath(name, files, 'ambience.sprites');
-    }
-    let count = 0;
-    for (const route of routes) {
-      const { points, people, carts, barrierId, lane, stops } = route || {};
-      if (!Array.isArray(points) || points.length < 2 || points.length > 128
-        || (barrierId !== undefined && !ids.has(barrierId))
-        || (lane !== undefined && (!Number.isFinite(lane) || lane < 0 || lane > 3))
-        || (stops !== undefined && (!Array.isArray(stops) || stops.length > 8
-          || new Set(stops).size !== stops.length
-          || stops.some(index => !Number.isInteger(index) || index < 0 || index >= points.length)))
-        || ![people, carts].every(n => Number.isSafeInteger(n) && n >= 0)) reject();
-      count += people + carts;
-      if (count > 128) reject();
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)
-          || p[0] < 0 || p[1] < 0 || p[0] > data.width || p[1] > data.height
-          || (i && p[0] === points[i-1][0] && p[1] === points[i-1][1])) reject();
-      }
-    }
-  }
+  // Legacy archives may carry `data.ambience` and inert street sprite files.
+  // Silently ignore them so pre-v3.7.0 `.rpgmap` packages keep loading cleanly.
   return data;
 }
 

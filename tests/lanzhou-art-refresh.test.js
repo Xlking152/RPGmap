@@ -11,11 +11,14 @@ const read = relative => readFile(path.join(root, relative));
 
 test('art refresh preserves the complete shipped gameplay data receipt', async () => {
   const data = JSON.parse(await read('maps/lanzhou/runtime.json'));
-  // v3.0.0 / MapPackage 1.1.0 receipt, including capabilities and all spatial metadata.
+  // v3.7.0 Phase A / MapPackage 1.2.0 receipt, including 5-layer ruin mapping, elevation zones and spawn points.
   assert.equal(createHash('sha256').update(JSON.stringify(data)).digest('hex'),
-    '1b9b1325afa4c5ce42967f4fd68c0ab65819894a2d15c12fc9bddc39eb05f49c');
-  assert.equal(data.version, '1.1.0');
+    '5a6227f163ffbcb403fe82711530a9a6101f3ca3a8d1a5f3c79bdf77222ee0b5');
+  assert.equal(data.version, '1.2.0');
   assert.equal(data.features.length, 103);
+  assert.ok(data.compatibleMapVersions.includes('1.1.0') && data.compatibleMapVersions.includes('1.1.5'));
+  assert.equal(data.terrainElevationZones.length, 5);
+  assert.equal(data.spawnPoints.length, 4);
 });
 
 test('tree art remains optional and belongs to the original destructible tree groups', () => {

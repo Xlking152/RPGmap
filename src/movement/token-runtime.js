@@ -23,7 +23,7 @@ function finitePoint(value) {
   const y = Number(value?.y);
   const elevationMeters = Number(value?.elevationMeters);
   return Number.isFinite(x) && Number.isFinite(y) ? {
-    x, y, ...(Number.isFinite(elevationMeters) && elevationMeters >= 0 ? { elevationMeters } : {}),
+    x, y, ...(Number.isFinite(elevationMeters) ? { elevationMeters } : {}),
   } : null;
 }
 

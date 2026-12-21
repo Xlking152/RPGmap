@@ -5,6 +5,52 @@
  * statuses with the same name are never overwritten or deleted.
  */
 
+/**
+ * Merges aura definitions for a token with actor-level canonical truth.
+ * Linked tokens inherit `actor.prototypeToken.auras` and `actor.auras`,
+ * overridden per-id by `token.auras`. Unlinked tokens merge `actorDelta.auras`
+ * and `token.auras` without inheriting linked actor auras.
+ */
+export function collectTokenAuras(token, actorById = null) {
+  if (!token || typeof token !== 'object') return [];
+  const merged = new Map();
+  const pushAll = list => {
+    if (!Array.isArray(list)) return;
+    for (const aura of list) {
+      if (!aura || typeof aura !== 'object' || aura.id == null) continue;
+      merged.set(String(aura.id), { ...aura, sourceTokenId: token.id });
+    }
+  };
+  const actor = token.actorId != null && actorById
+    ? (typeof actorById.get === 'function' ? actorById.get(String(token.actorId)) : actorById[String(token.actorId)])
+    : null;
+  if (token.actorLink === false) {
+    pushAll(token.actorDelta?.auras);
+    pushAll(token.auras);
+  } else {
+    pushAll(actor?.prototypeToken?.auras);
+    pushAll(actor?.auras);
+    pushAll(token.auras);
+  }
+  return [...merged.values()];
+}
+
+export function collectSceneAuras(tokens = [], actors = []) {
+  const actorById = actors instanceof Map
+    ? actors
+    : new Map((Array.isArray(actors) ? actors : []).filter(a => a && a.id != null).map(a => [String(a.id), a]));
+  return (Array.isArray(tokens) ? tokens : []).flatMap(token => collectTokenAuras(token, actorById));
+}
+
+export function hasAuraStatusResidue(tokens = []) {
+  for (const token of Array.isArray(tokens) ? tokens : []) {
+    if (Array.isArray(token?.statuses) && token.statuses.some(st => String(st?.source || '').startsWith('aura:'))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function buildAuraSourceKey(sourceTokenId, auraId) {
   return `aura:${String(sourceTokenId)}:${String(auraId)}`;
 }

@@ -34,6 +34,10 @@ export function benchmarkPackagePaths(packageRoot) {
 export async function installBrowserBenchmarkMap(root, mapDir, { archivePath = process.env.RPGMAP_BENCHMARK_MAP_PACKAGE } = {}) {
   const version = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version;
   const candidates = archivePath ? [path.resolve(archivePath)] : [
+    path.join(root, 'artifact', 'content-packages', '北宋兰州城-1.2.0.rpgmap'),
+    path.join(root, 'release', `RPGmap-v${version}`, 'Lanzhou-1.2.0.rpgmap'),
+    path.join(root, 'artifact', `RPGmap-v${version}-验收`, '北宋兰州城-1.2.0.rpgmap'),
+    path.join(root, 'release', `RPGmap-v${version}-验收`, '北宋兰州城-1.2.0.rpgmap'),
     path.join(root, 'artifact', 'content-packages', '北宋兰州城-1.1.5.rpgmap'),
     path.join(root, 'release', `RPGmap-v${version}`, 'Lanzhou-1.1.5.rpgmap'),
     path.join(root, 'artifact', `RPGmap-v${version}-验收`, '北宋兰州城-1.1.5.rpgmap'),
@@ -44,7 +48,9 @@ export async function installBrowserBenchmarkMap(root, mapDir, { archivePath = p
   const bytes = await readFile(source);
   const store = await new MapPackageStore({ root: path.join(mapDir, 'packages', 'maps') }).initialize();
   const installed = await store.install(bytes);
-  if (installed.id !== 'northern-song-lanzhou-1104' || installed.version !== '1.1.5') throw new Error('浏览器性能基准要求兰州地图 northern-song-lanzhou-1104@1.1.5。');
+  if (installed.id !== 'northern-song-lanzhou-1104' || !['1.1.5', '1.2.0'].includes(installed.version)) {
+    throw new Error('浏览器性能基准要求兰州地图 northern-song-lanzhou-1104@1.2.0 (或兼容 1.1.5)。');
+  }
   return { path: source, id: installed.id, version: installed.version, fingerprint: installed.fingerprint,
     sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
 }

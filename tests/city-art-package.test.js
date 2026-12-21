@@ -10,23 +10,24 @@ import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { buildMapArchive, inspectMapArchive, mapFileHash, rewriteMapArchiveResources, writeMapArchiveFiles } from '../src/packages/map-archive.js';
 
 test('the official 2D city carries all SVG and WebP assets without bundled models or executable files', async t => {
-  assert.throws(() => resolveLanzhouExportPreset('1.2.0'), { code: 'map_export_version_unknown' });
+  assert.throws(() => resolveLanzhouExportPreset('1.2.1'), { code: 'map_export_version_unknown' });
   const out = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-full-city-'));
   t.after(() => rm(out, { recursive: true, force: true }));
-  const release = releaseMapFor('3.1.0');
-  assert.equal(release.version, '1.1.5');
+  const release = releaseMapFor('3.7.0');
+  assert.equal(release.version, '1.2.0');
   execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--map-version', release.version, '--out', out],
     { cwd: path.join(import.meta.dirname, '..'), windowsHide: true });
   const archive = inspectMapArchive(await readFile(path.join(out, release.localized)));
-  assert.equal(archive.fingerprint, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
-  assert.equal(archive.manifest.sourceMapVersion, '1.1.0');
+  assert.equal(archive.fingerprint, '82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43');
+  assert.equal(archive.manifest.sourceMapVersion, '1.2.0');
+  assert.equal(archive.data.ambience, undefined);
   const map = rewriteMapArchiveResources(archive, archive.manifest);
   assert.equal(map.features.length, 103);
   assert.match(map.svg, /data-building-art-for/);
   assert.match(map.svg, /data-tree-art-for/);
   const urls = JSON.stringify(map);
   const assets = [...archive.files.keys()].filter(name => name.startsWith('assets/'));
-  assert.equal(assets.length, 178);
+  assert.equal(assets.length, 142);
   for (const name of assets) {
     assert.match(name, /^assets\/(?:(?:city|street|quarters)\/)?[\w-]+\.webp$/);
     assert.ok(urls.includes(`/api/packages/maps/${map.id}/${release.version}/files/${name}`), name);

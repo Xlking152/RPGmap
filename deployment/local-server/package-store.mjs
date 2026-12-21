@@ -138,9 +138,15 @@ export class MapPackageStore {
   }
 
   get(rawReference) {
-    const ref = reference(rawReference), record = this.entries.get(key(ref));
-    if (!record) throw error(`Map ${ref.id}@${ref.version} is not installed`, 'map_package_not_found', ref);
-    return record.package;
+    const ref = reference(rawReference);
+    const exact = this.entries.get(key(ref));
+    if (exact) return exact.package;
+    const compatible = [...this.entries.values()].filter(entry =>
+      entry.metadata.id === ref.id
+      && Array.isArray(entry.package?.compatibleMapVersions)
+      && entry.package.compatibleMapVersions.includes(ref.version));
+    if (compatible.length === 1) return compatible[0].package;
+    throw error(`Map ${ref.id}@${ref.version} is not installed`, 'map_package_not_found', ref);
   }
 
   mapForScene(scene) {

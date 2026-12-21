@@ -132,7 +132,6 @@ export function readVisionPanelState(api) {
     visionModel,
     pf1eVision,
     canEditSourceSenses,
-    motion: api.streetLife?.enabled,
     region,
     canEditOcclusion: gm && api.occlusionEditor?.canEdit?.() === true };
 }
@@ -243,7 +242,6 @@ export function renderVisionPanel(state, { partyId = '', radiusMeters = 20, busy
   return `<div class="vision-panel" aria-busy="${busy}" data-ruleset-vision="${escapeHtml(state.visionModel || 'infinite-horror')}">
     <header class="vision-panel-heading"><div><h2>视野与光照</h2><span>${escapeHtml(state.sceneName)}</span></div>${renderUiIcon('eye', { size: 22 })}</header>
     <label class="vision-occlusion-row">本机天气<select data-vision-weather>${[...weatherOptions].map(([value, name]) => `<option value="${value}" ${value === state.weather ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
-    ${state.motion == null ? '' : `<label class="vision-occlusion-row">街景动画<input class="vision-light-toggle" type="checkbox" data-street-motion ${state.motion ? 'checked' : ''}></label>`}
     ${state.gm ? `<div class="vision-segmented" role="group" aria-label="视角模式"><button type="button" data-vision-mode="full" aria-pressed="${!state.sourceId}" ${disabled}>全图</button><button type="button" data-vision-mode="token" aria-pressed="${Boolean(state.sourceId)}" ${busy || !state.sources.length ? 'disabled' : ''}>玩家预览</button></div>` : ''}
     <section class="vision-panel-section vision-source-section"><label for="vision-source-select">视野来源</label><div class="vision-source-control"><span class="vision-source-avatar">${portrait}</span><select id="vision-source-select" data-vision-source ${busy || !state.sources.length ? 'disabled' : ''}><option value="" ${state.sourceId ? '' : 'selected'} disabled>${state.gm ? '全图视角' : '选择可控棋子'}</option>${state.sources.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === state.sourceId ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}</select>${iconButton('map-pin', '定位视野来源', 'data-vision-locate-source', !source || busy)}</div>${rangeSummaryHtml}</section>
     ${pf1eSensesHtml}
@@ -310,7 +308,6 @@ export function installVisionPanel(api, { container }) {
   function handleChange(event) {
     const target = event.target;
     if (target.hasAttribute('data-vision-weather')) return atmosphere?.setWeather(target.value);
-    if (target.hasAttribute('data-street-motion')) return api.streetLife?.toggle(target.checked);
     if (target.hasAttribute('data-vision-source')) return run(() => actions.setSource(target.value));
     if (target.hasAttribute('data-vision-party')) { partyId = target.value; pending = null; }
     if (target.hasAttribute('data-vision-hide-radius')) radiusMeters = Math.min(120, Math.max(5, Number(target.value) || 20));

@@ -146,7 +146,6 @@ export function createVisionFogSystem() {
       };
 
       function cancelVisibility() {
-        api.streetLife?.invalidate();
         visibilityGeneration += 1;
         visibilityRowsCache = null;
         displayedVisibilityFrame = null;
@@ -360,7 +359,6 @@ export function createVisionFogSystem() {
         const audience = liveVisionState();
         if (!audience) {
           canvases.forEach(canvas => { canvas.hidden = true; });
-          api.streetLife?.setMask(null);
           finish.reset();
           return;
         }
@@ -528,8 +526,6 @@ export function createVisionFogSystem() {
         finish.paint(perception, perceptionCanvas, size.x, size.y,
           source && api.renderer?.isTokenMoving?.(source.tokenId));
         perception.restore();
-        api.streetLife?.setMask(context => drawCurrent(context, preciseRange, 'precise'),
-          perceptionCanvas.width, perceptionCanvas.height, dpr);
         if (visibilityRowsCache && !visibilityRowsCache.feedbackRecorded) {
           visibilityRowsCache.feedbackRecorded = true;
           api.diagnostics?.record('vision.feedback', performance.now() - visibilityRowsCache.requestedAt);

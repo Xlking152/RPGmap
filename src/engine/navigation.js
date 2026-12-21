@@ -102,7 +102,7 @@ function resolvedMoverContext(explicit) {
   )].sort();
   return Object.freeze({
     tokenId: source?.tokenId == null ? null : String(source.tokenId),
-    elevationMeters: Number.isFinite(elevationMeters) && elevationMeters >= 0 ? elevationMeters : 0,
+    elevationMeters: Number.isFinite(elevationMeters) ? elevationMeters : 0,
     diameterMeters: [1, 5, 10, 20].includes(requestedDiameter) ? requestedDiameter : 1,
     collisionBypassGroups: Object.freeze(collisionBypassGroups),
     statusVersion: String(source?.statusVersion || ''),

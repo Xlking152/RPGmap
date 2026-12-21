@@ -21,6 +21,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
   let previousAssets = null;
   let previousPreviewIds = new Set();
   let craterRecord = null;
+  let l1Record = null;
   let runtimeDefs = null;
   let ruinsLayer = null;
   let floodLayer = null;
@@ -88,11 +89,18 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     }
     runtimeDefs = svgNode('defs', { id: 'scene-runtime-defs' });
     ruinsLayer.append(runtimeDefs);
-    for (const [id, color] of [['scene-ruin-texture', '#81705a'], ['scene-severe-ruin-texture', '#514637']]) {
+    for (const [id, color] of [['scene-l1-scorch-texture', '#6e5c48'], ['scene-ruin-texture', '#81705a'], ['scene-severe-ruin-texture', '#514637']]) {
       const pattern = svgNode('pattern', { id, patternUnits: 'userSpaceOnUse', width: 48, height: 48 });
       pattern.append(svgNode('rect', { x: 0, y: 0, width: 48, height: 48, fill: color }));
-      pattern.append(svgNode('path', { d: 'M 0 11 L 17 7 L 27 16 L 21 29 L 7 31 Z M 31 29 L 46 24 L 49 41 L 35 47 Z',
-        fill: id === 'scene-severe-ruin-texture' ? '#30281f' : '#b09a7a', opacity: '.7' }));
+      pattern.append(svgNode('path', {
+        d: id === 'scene-l1-scorch-texture'
+          ? 'M 2 24 L 18 19 L 26 27 L 44 21 M 12 6 L 20 18 L 16 40'
+          : 'M 0 11 L 17 7 L 27 16 L 21 29 L 7 31 Z M 31 29 L 46 24 L 49 41 L 35 47 Z',
+        fill: id === 'scene-l1-scorch-texture' ? 'none' : (id === 'scene-severe-ruin-texture' ? '#30281f' : '#b09a7a'),
+        stroke: id === 'scene-l1-scorch-texture' ? '#3c3126' : 'none',
+        'stroke-width': id === 'scene-l1-scorch-texture' ? '1.2' : '0',
+        opacity: '.7',
+      }));
       runtimeDefs.append(pattern);
     }
     const floodDepth = svgNode('radialGradient', { id: 'scene-flood-depth', cx: '50%', cy: '50%', r: '72%' });
@@ -183,13 +191,17 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     appendPolygonPaths(clipping, geometry.polygons, '#fff');
     definitions.push(clipping);
     const group = svgNode('g', { class: 'scene-ruin', 'data-ruin-for': feature.id,
+      'data-terrain-tag': feature.bridgeOverWater ? 'water' : 'rubble',
       'clip-path': `url(#${prefix}-outline)` });
-    const normal = damage.severeWhole ? null : texture(feature, geometry.bounds);
+    const skipRubble = feature.bridgeOverWater === true;
+    const normal = (damage.severeWhole || skipRubble) ? null : texture(feature, geometry.bounds);
     if (!damage.whole) {
-      const displayMask = mask(prefix + '-damage', geometry.bounds, '#000');
-      for (const hit of damage.hits) appendPolygonPaths(displayMask, ruinsPolygons(hit.polygon), '#fff');
-      definitions.push(displayMask);
-      normal.setAttribute('mask', `url(#${prefix}-damage)`);
+      if (normal) {
+        const displayMask = mask(prefix + '-damage', geometry.bounds, '#000');
+        for (const hit of damage.hits) appendPolygonPaths(displayMask, ruinsPolygons(hit.polygon), '#fff');
+        definitions.push(displayMask);
+        normal.setAttribute('mask', `url(#${prefix}-damage)`);
+      }
       const originalMask = mask(prefix + '-original', {
         minX: -mapPackage.width * 4, minY: -mapPackage.height * 4,
         maxX: mapPackage.width * 5, maxY: mapPackage.height * 5,
@@ -202,8 +214,8 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       for (const label of baseSvg.querySelectorAll('[data-label-for="' + CSS.escape(feature.id) + '"]')) label.classList.add('scene-label-destroyed');
     }
     if (normal) group.append(normal);
-    const severeHits = damage.hits.filter((hit) => hit.severe);
-    if (damage.severeWhole || severeHits.length) {
+    const severeHits = skipRubble ? [] : damage.hits.filter((hit) => hit.severe);
+    if (!skipRubble && (damage.severeWhole || severeHits.length)) {
       const severe = texture(feature, geometry.bounds, true);
       if (!damage.severeWhole) {
         const severeMask = mask(prefix + '-severe', geometry.bounds, '#000');
@@ -220,8 +232,21 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     maskBuildCount++;
   }
 
-  function updateCraters(craters) {
-    const signature = JSON.stringify(craters.map((crater) => ({ id: crater.eventId, polygon: crater.polygon })));
+  function updateCraters(craters, depthBands = [], l1Regions = []) {
+    const l1Sig = JSON.stringify(l1Regions.map((r) => ({ id: r.eventId, polygon: r.polygon })));
+    if (l1Record?.signature !== l1Sig) {
+      l1Record?.group.remove(); l1Record = null;
+      if (l1Regions.length) {
+        const g = svgNode('g', { class: 'scene-scorch-l1', 'data-layer-tier': 'L1', 'data-scorch-regions': l1Regions.length });
+        for (const r of l1Regions) appendPolygonPaths(g, ruinsPolygons(r.polygon), 'url(#scene-l1-scorch-texture)');
+        ruinsLayer.insertBefore(g, runtimeDefs.nextSibling);
+        l1Record = { signature: l1Sig, group: g };
+      }
+    }
+    const signature = JSON.stringify({
+      c: craters.map((crater) => ({ id: crater.eventId, polygon: crater.polygon })),
+      d: depthBands.filter((b) => b.hitCount >= 2).map((b) => ({ n: b.hitCount, p: b.polygon })),
+    });
     if (craterRecord?.signature === signature) return;
     craterRecord?.group.remove(); craterRecord?.mask.remove(); craterRecord = null;
     if (!craters.length) return;
@@ -229,9 +254,23 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     const bounds = { minX: 0, minY: 0, maxX: mapPackage.width, maxY: mapPackage.height };
     const displayMask = mask('scene-craters-mask', bounds, '#000');
     for (const crater of craters) appendPolygonPaths(displayMask, ruinsPolygons(crater.polygon), '#fff');
-    const group = svgNode('g', { class: 'scene-crater', 'data-crater-regions': craters.length,
+    const group = svgNode('g', { class: 'scene-crater', 'data-layer-tier': 'L0', 'data-crater-regions': craters.length,
       mask: 'url(#scene-craters-mask)' });
     group.append(texture({ id: 'scene-ground', category: 'terrain', ruinStyle: 'terrain' }, bounds, true));
+    // L0 深坑连续加深：hitCount >= 2 叠加递增暗化遮罩与内缘等高阴影（零额外贴图）
+    for (const band of depthBands) {
+      if (!band || band.hitCount < 2) continue;
+      const shadeOpacity = Math.min(0.68, 0.22 * (band.hitCount - 1));
+      const depthGroup = svgNode('g', { class: 'scene-crater-depth', 'data-depth-hits': band.hitCount, 'data-depth-ft': band.depthFeet });
+      for (const rings of ruinsPolygons(band.polygon)) {
+        depthGroup.append(svgNode('path', {
+          d: ruinsPath(rings), fill: '#120e0a', 'fill-opacity': shadeOpacity.toFixed(2),
+          stroke: '#0b0806', 'stroke-opacity': Math.min(0.8, shadeOpacity + 0.18).toFixed(2),
+          'stroke-width': Math.min(6, 1.5 * band.hitCount), 'fill-rule': 'evenodd', 'clip-rule': 'evenodd',
+        }));
+      }
+      group.append(depthGroup);
+    }
     runtimeDefs.append(displayMask);
     ruinsLayer.insertBefore(group, runtimeDefs.nextSibling);
     craterRecord = { signature, group, mask: displayMask };
@@ -244,7 +283,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     // derivation (including scale validation) without its unused feature scan.
     const floodFeatures = Array.isArray(liquids) && liquids.length === 0 ? [] : mapPackage.features || [];
     const regions = deriveFloodRegions(scene, liquids, floodFeatures,
-      mapPackage.floodRules || {}, mapPackage.metersPerUnit ?? 1);
+      mapPackage.floodRules || {}, mapPackage.metersPerUnit ?? 1, mapPackage.terrainElevationZones || []);
     const active = new Set(regions.map((region) => region.id));
     for (const [id, record] of floodRecords) if (!active.has(id)) { record.group.remove(); floodRecords.delete(id); }
     for (const region of regions) {
@@ -253,11 +292,16 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       if (old?.signature === signature) continue;
       old?.group.remove();
       const group = svgNode('g', { class: `scene-flood scene-flood-${region.kind}${previousEvents && !old ? ' scene-flood-new' : ''}`,
-        'data-flood-for': region.id });
+        'data-flood-for': region.id, 'data-terrain-tag': 'flooded' });
       for (const rings of ruinsPolygons(region.polygon)) {
         if (rings.length === 1) group.append(svgNode('polygon', { points: rings[0].map((point) => point.join(',')).join(' '),
-          fill: 'url(#scene-flood-depth)' }));
-        else appendPolygonPaths(group, [rings], 'url(#scene-flood-depth)');
+          fill: 'url(#scene-flood-depth)', stroke: '#2c5f72', 'stroke-opacity': '.65', 'stroke-width': '1.6' }));
+        else {
+          for (const rp of [rings]) group.append(svgNode('path', {
+            d: ruinsPath(rp), fill: 'url(#scene-flood-depth)', stroke: '#2c5f72', 'stroke-opacity': '.65', 'stroke-width': '1.6',
+            'fill-rule': 'evenodd', 'clip-rule': 'evenodd',
+          }));
+        }
       }
       if (region.kind === 'inlet' && Array.isArray(region.flowLine)) group.append(svgNode('path', {
         d: `M ${region.flowLine[0][0]} ${region.flowLine[0][1]} L ${region.flowLine[1][0]} ${region.flowLine[1][1]}`,
@@ -320,7 +364,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
         lastDamagedFeatureVisits++;
         updateRuin(featureById.get(id), record, featureIndexById.get(id));
       }
-      updateCraters(scene.craterRegions);
+      updateCraters(scene.craterRegions, scene.l0DepthBands || [], scene.l1Regions || []);
       updateFloods(scene);
       previousEvents = [...events];
       previousAssets = mapPackage.artAssets;
@@ -344,7 +388,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     }
     baseSvg.querySelector('#layer-damage')?.replaceChildren();
     ruinsLayer?.replaceChildren(); floodLayer?.replaceChildren();
-    craterRecord = null; runtimeDefs = null; ruinsLayer = null; floodLayer = null;
+    craterRecord = null; l1Record = null; runtimeDefs = null; ruinsLayer = null; floodLayer = null;
     featureNodes.clear(); floodRecords.clear(); previousEvents = null; previousAssets = null; previousPreviewIds.clear();
     featureGeometry = new WeakMap(); cachedFeatureGeometry = 0;
   }

@@ -287,11 +287,18 @@ export async function startDesktopSetup({ container = document.getElementById('a
     const conflictingBundled = bundledMaps.filter(item => item.conflict);
     const body = page('maps', '地图库', maps.length, [button('导入地图', () => importFile('map'), { primary: !missingBundled.length, symbol: () => Upload })]);
     if (missingBundled.length) {
-      const restoreButtons = missingBundled.map(item => {
-        const label = `${bundledShortName(item)} ${item.version}`;
-        return button(`重装内置地图（${label}）`, () => request('maps/restore-bundled', { method: 'POST', body: { id: item.id, version: item.version } }),
-          { primary: true, symbol: () => Download, message: `已重装内置地图：${label}。` });
-      });
+      const restoreAllButtons = missingBundled.length >= 2
+        ? [button('重装全部缺失内置地图', () => request('maps/restore-bundled', { method: 'POST', body: {} }),
+          { primary: true, symbol: () => Download, message: `已重装全部缺失内置地图（${missingBundled.length} 张）。` })]
+        : [];
+      const restoreButtons = [
+        ...restoreAllButtons,
+        ...missingBundled.map(item => {
+          const label = `${bundledShortName(item)} ${item.version}`;
+          return button(`重装内置地图（${label}）`, () => request('maps/restore-bundled', { method: 'POST', body: { id: item.id, version: item.version } }),
+            { primary: missingBundled.length < 2, symbol: () => Download, message: `已重装内置地图：${label}。` });
+        }),
+      ];
       body.append(element('div', { className: 'setup-bundled-banner' }, [
         element('div', { className: 'setup-row-copy' }, [
           element('h3', { text: '检测到尚未安装的内置地图' }),

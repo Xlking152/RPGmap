@@ -6,11 +6,13 @@ import { buildMapArchive, inspectMapArchive, mapFileHash } from '../src/packages
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { createLanzhouSvg } from '../maps/lanzhou/package.js';
 import { createCityArt } from '../maps/lanzhou/city-art.js';
-import { createCityAmbience } from '../maps/lanzhou/city-life.js';
 import { withQuarterArt } from '../maps/lanzhou/quarter-art.js';
-import { createStreetArt, streetResources } from '../maps/lanzhou/street-art.js';
 import { cityViewpoints } from '../maps/lanzhou/viewpoints.js';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
+import { STANDARD_BUNDLED_MAPS } from './release-map.mjs';
+import { buildStandardMapFromSource } from './build-standard-map.mjs';
+import { validateMapSource } from './validate-map-source.mjs';
+import { existsSync } from 'node:fs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const option = process.argv.indexOf('--out');
@@ -41,6 +43,33 @@ for (const match of spriteSource.matchAll(/(\w+):\s*\[([^\]]+)\]/g)) {
   });
 }
 artAssets.rubbleAtlas = { url: imported.get('rubbleAtlasUrl'), width: 1536, height: 1024, columns: 3, rows: 2 };
+const sharedL3RuinFiles = [
+  ['assets/l3_01_song_brick_tile_rubble.webp', 'l3_01_song_brick_tile_rubble.webp'],
+  ['assets/l3_03_fallen_timber_charred_woods.webp', 'l3_03_fallen_timber_charred_woods.webp'],
+];
+const sharedL3RuinSet = new Set(sharedL3RuinFiles.map(([target]) => target));
+const songBrickRuin = { normal: 'assets/l3_01_song_brick_tile_rubble.webp', severe: 'assets/l3_01_song_brick_tile_rubble.webp' };
+const fallenTimberRuin = { normal: 'assets/l3_03_fallen_timber_charred_woods.webp', severe: 'assets/l3_03_fallen_timber_charred_woods.webp' };
+artAssets.ruins = {
+  default: songBrickRuin,
+  building: songBrickRuin,
+  wall: songBrickRuin,
+  'raised-timber-earth': songBrickRuin,
+  'tile-timber-earth': songBrickRuin,
+  'tile-timber-earth-rubble': songBrickRuin,
+  'timber-earth': songBrickRuin,
+  'timber-earth-debris': songBrickRuin,
+  'timber-thatch': songBrickRuin,
+  'timber-thatch-earth': songBrickRuin,
+  'rammed-earth': songBrickRuin,
+  'rammed-earth-timber': songBrickRuin,
+  'stone-earth': songBrickRuin,
+  'stone-earth-timber': songBrickRuin,
+  vegetation: fallenTimberRuin,
+  'felled-tree': fallenTimberRuin,
+  'tree-stump': fallenTimberRuin,
+  'timber-stump': fallenTimberRuin,
+};
 const data = JSON.parse(await readFile(path.join(source, 'runtime.json'), 'utf8'));
 // Source map provenance is part of the content fingerprint, even after promotion.
 const sourceMapVersion = preset.sourceMapVersion ?? (preset.published ? null : data.version);
@@ -49,10 +78,8 @@ data.artAssets = artAssets;
 data.initialView = [3080, 1545, 3660, 1875];
 data.features.find(feature => feature.id === 'gate-north').name = '北门（推定）';
 const cityArt = withQuarterArt(createCityArt());
-data.ambience = createCityAmbience();
 data.viewpoints = cityViewpoints;
-const streetArt = createStreetArt(cityArt.contact);
-const template = createLanzhouSvg({ ...artAssets, cityArt, streetArt });
+const template = createLanzhouSvg({ ...artAssets, cityArt });
 const svg = template.replace(/__RPGMAP_ASSET_([A-Za-z0-9.]+)__/g, (_token, key) => {
   const resource = key.split('.').reduce((value, part) => value?.[part], artAssets);
   if (typeof resource !== 'string') throw new Error(`Missing runtime SVG asset ${key}`);
@@ -64,15 +91,41 @@ function collect(value) {
   else if (value && typeof value === 'object') Object.values(value).forEach(collect);
 }
 collect(artAssets);
-const assets = new Map(await Promise.all([...resources].map(async resource => [resource, await readFile(path.join(source, ...resource.split('/')))])));
-for (const resource of [...streetResources, ...cityArt.resources]) {
+const localResources = [...resources].filter(resource => !sharedL3RuinSet.has(resource));
+const assets = new Map(await Promise.all(localResources.map(async resource => [resource, await readFile(path.join(source, ...resource.split('/')))])));
+for (const [target, filename] of sharedL3RuinFiles) {
+  assets.set(target, await readFile(path.join(root, '素材库', 'L3', filename)));
+}
+// Include only static surface textures referenced by city-art.js (zero dynamic resident sprites).
+const staticStreetTextures = [1, 2, 4, 5].map(i => `assets/street/texture-0${i}.webp`);
+for (const resource of [...staticStreetTextures, ...cityArt.resources]) {
   assets.set(resource, await readFile(path.join(source, 'art', ...resource.split('/').slice(1))));
 }
 assets.set('preview.webp', await readFile(path.join(source, 'art', 'cover-115.webp')));
 assets.set('README.md', Buffer.from(`北宋兰州城：${data.version} 地图内容。请在 RPGmap 启动器的地图管理页导入此文件；导入不会更改既有场景。\n`));
 
+const indexPath = path.join(root, '素材库', '资源索引.json');
+const assetIndex = existsSync(indexPath) ? JSON.parse(await readFile(indexPath, 'utf8')) : null;
+const includeAllBundled = process.argv.includes('--all-bundled');
+const extraBundledPackages = [];
+if (includeAllBundled) {
+  for (const spec of STANDARD_BUNDLED_MAPS) {
+    const built = await buildStandardMapFromSource(path.join(root, ...spec.sourceDir.split('/')), { repoRoot: root, assetIndex });
+    extraBundledPackages.push({
+      filename: spec.localized,
+      data: built.data,
+      svg: built.svg,
+      assets: built.assets,
+      expectedFingerprint: spec.fingerprint,
+      expectedId: spec.id,
+      expectedVersion: spec.version,
+    });
+  }
+}
+
 const packages = [
   { filename: `北宋兰州城-${data.version}.rpgmap`, data, svg, assets },
+  ...extraBundledPackages,
   ...(process.argv.includes('--fixtures') ? [
     { filename: 'fixtures/最小测试地图-1.2.0.rpgmap', data: createMinimalReferencePackage(), assets: new Map() },
   ] : []),
@@ -80,10 +133,29 @@ const packages = [
 const receipts = [];
 const prepared = packages.map(candidate => {
   const isLanzhou = candidate.data.id === data.id;
+  const candidateSvg = candidate.svg || candidate.data.createSvg?.() || candidate.data.svg || '';
+  const validation = validateMapSource({
+    data: candidate.data,
+    svg: candidateSvg,
+    assets: candidate.assets,
+    assetIndex,
+    options: { allowSvgRuinFallback: !isLanzhou && !candidate.expectedFingerprint },
+  });
+  if (!validation.ok) {
+    throw new Error(`Map validation failed for ${candidate.data.id}@${candidate.data.version}: ${JSON.stringify(validation.errors)}`);
+  }
   const metadata = { author: 'RPGmap', sourceCommit, ...(isLanzhou && sourceMapVersion ? { sourceMapVersion } : {}) };
   const bytes = buildMapArchive({ ...candidate, metadata });
   const inspected = inspectMapArchive(bytes);
   if (isLanzhou) verifyLanzhouExportReceipt(inspected, preset);
+  if (candidate.expectedFingerprint) {
+    if (inspected.manifest.id !== candidate.expectedId || inspected.manifest.version !== candidate.expectedVersion) {
+      throw Object.assign(new Error(`Bundled map identity mismatch for ${candidate.expectedId}@${candidate.expectedVersion}`), { code: 'map_export_identity_mismatch' });
+    }
+    if (inspected.fingerprint !== candidate.expectedFingerprint) {
+      throw Object.assign(new Error(`Bundled map ${candidate.expectedId}@${candidate.expectedVersion} fingerprint mismatch: got ${inspected.fingerprint}, expected ${candidate.expectedFingerprint}`), { code: 'map_release_fingerprint_mismatch' });
+    }
+  }
   return { candidate, bytes, inspected };
 });
 await mkdir(output, { recursive: true });

@@ -1,0 +1,290 @@
+{
+  "id": "frontier-tavern-inn",
+  "name": "边境酒馆旅店",
+  "version": "1.0.0",
+  "theme": "classic-fantasy",
+  "gridCols": 24,
+  "gridRows": 18,
+  "gridSizeMeters": 1.5,
+  "pixelsPerGrid": 128,
+  "initialView": [0, 0, 36, 27],
+  "L0": { "assetId": "L0-01" },
+  "L1": { "assetId": "L1-02" },
+  "L2": {
+    "assetId": "L2-01",
+    "fill": "#9baa7e",
+    "patches": [
+      {
+        "id": "tavern-courtyard-dirt",
+        "assetId": "L2-02",
+        "polygon": [
+          [4.2, 2.2], [14.0, 1.4], [22.2, 1.6], [31.8, 2.8],
+          [32.6, 11.5], [32.2, 21.8], [24.5, 25.8], [12.0, 25.6],
+          [4.0, 22.0], [3.5, 12.2]
+        ]
+      },
+      {
+        "id": "tavern-floor",
+        "assetId": "L2-03",
+        "feather": false,
+        "x": 6,
+        "y": 6,
+        "width": 24,
+        "height": 13.5
+      }
+    ],
+    "waterBodies": [],
+    "decorations": [
+      { "id": "decor-yard-bush-nw", "assetId": "L4-04D", "layer": "L4", "shadowHeightMeters": 1.4, "x": 1.2, "y": 1.5, "width": 2.6, "height": 2.4, "rotation": 15 },
+      { "id": "decor-yard-tree-nw", "assetId": "L4-04A", "layer": "L4", "shadowHeightMeters": 5.5, "x": 0.4, "y": 5.2, "width": 4.2, "height": 4.2, "rotation": -12 },
+      { "id": "decor-yard-tree-sw", "assetId": "L4-04B", "layer": "L4", "shadowHeightMeters": 5.2, "x": 0.6, "y": 19.8, "width": 4.0, "height": 4.0, "rotation": 30 },
+      { "id": "decor-yard-bush-sw", "assetId": "L4-04E", "layer": "L4", "shadowHeightMeters": 1.3, "x": 4.5, "y": 23.2, "width": 2.4, "height": 2.2, "rotation": -25 },
+      { "id": "decor-yard-tree-ne", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 5.8, "x": 31.2, "y": 1.2, "width": 4.2, "height": 4.2, "rotation": 18 },
+      { "id": "decor-yard-bush-ne", "assetId": "L4-04F", "layer": "L4", "shadowHeightMeters": 1.2, "x": 32.0, "y": 9.8, "width": 2.6, "height": 2.4, "rotation": 40 },
+      { "id": "decor-yard-tree-se", "assetId": "L4-04A", "layer": "L4", "shadowHeightMeters": 5.5, "x": 31.0, "y": 20.6, "width": 4.4, "height": 4.4, "rotation": -35 },
+      { "id": "decor-yard-rock-se", "assetId": "L4-01C", "layer": "L4", "shadowHeightMeters": 1.6, "x": 27.6, "y": 23.5, "width": 2.8, "height": 1.8, "rotation": 12 },
+      { "id": "decor-yard-fern-w", "assetId": "L4-04F", "layer": "L4", "shadowHeightMeters": 1.0, "x": 1.8, "y": 13.5, "width": 2.2, "height": 2.0, "rotation": -18 },
+      { "id": "decor-hearth-fire", "assetId": "L4-05G", "layer": "L2", "x": 18.8, "y": 7.2, "width": 1.6, "height": 1.6 },
+      { "id": "decor-alley-barrels-e", "assetId": "L4-05F", "layer": "L4", "shadowHeightMeters": 1.2, "x": 26.2, "y": 3.4, "width": 1.8, "height": 1.8, "rotation": 22 },
+      { "id": "decor-front-barrels-w", "assetId": "L4-05F", "layer": "L4", "shadowHeightMeters": 1.2, "x": 9.2, "y": 19.9, "width": 1.7, "height": 1.7, "rotation": -15 }
+    ]
+  },
+  "L3": { "assetId": "L3-02" },
+  "L4": [
+    {
+      "id": "tavern-wall-north-west",
+      "name": "北侧石木墙（西）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 6,
+      "y": 6,
+      "width": 10.5,
+      "height": 0.9
+    },
+    {
+      "id": "tavern-wall-north-east",
+      "name": "北侧石木墙（东）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 19.5,
+      "y": 6,
+      "width": 10.5,
+      "height": 0.9,
+      "doors": [
+        {
+          "id": "tavern-back-door",
+          "name": "后巷木门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "x": 16.5,
+          "y": 6.1,
+          "width": 3,
+          "height": 0.7,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        }
+      ]
+    },
+    {
+      "id": "tavern-wall-south-west",
+      "name": "南侧石木墙（西）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 6,
+      "y": 18.6,
+      "width": 10.5,
+      "height": 0.9
+    },
+    {
+      "id": "tavern-wall-south-east",
+      "name": "南侧石木墙（东）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 19.5,
+      "y": 18.6,
+      "width": 10.5,
+      "height": 0.9,
+      "doors": [
+        {
+          "id": "tavern-main-door",
+          "name": "酒馆前门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "x": 16.5,
+          "y": 18.7,
+          "width": 3,
+          "height": 0.7,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        }
+      ]
+    },
+    {
+      "id": "tavern-wall-west",
+      "name": "西侧石木墙",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 6,
+      "y": 6.9,
+      "width": 0.9,
+      "height": 11.7
+    },
+    {
+      "id": "tavern-wall-east",
+      "name": "东侧石木墙",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 29.1,
+      "y": 6.9,
+      "width": 0.9,
+      "height": 11.7
+    },
+    {
+      "id": "tavern-partition-west",
+      "name": "西厢木隔墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "blockingHeightMeters": 2.8,
+      "x": 12.6,
+      "y": 6.9,
+      "width": 0.6,
+      "height": 4.8
+    },
+    {
+      "id": "tavern-counter",
+      "name": "酒馆木吧台",
+      "category": "obstacle",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "blockingHeightMeters": 1.2,
+      "x": 24,
+      "y": 8.4,
+      "width": 1.2,
+      "height": 5.4
+    },
+    {
+      "id": "tavern-table-1",
+      "name": "大厅木桌（西南）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 9,
+      "y": 14.5,
+      "width": 2.4,
+      "height": 1.6
+    },
+    {
+      "id": "tavern-table-2",
+      "name": "大厅木桌（中南）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 13.5,
+      "y": 14.5,
+      "width": 2.4,
+      "height": 1.6
+    },
+    {
+      "id": "tavern-table-3",
+      "name": "大厅木桌（西北）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 8.4,
+      "y": 8.4,
+      "width": 2.4,
+      "height": 1.6
+    },
+    {
+      "id": "tavern-table-4",
+      "name": "大厅木桌（东南）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 24.5,
+      "y": 15.6,
+      "width": 2.4,
+      "height": 1.6
+    },
+    {
+      "id": "tavern-barrels-east",
+      "name": "麦酒桶架",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "L4-05F",
+      "blockingHeightMeters": 1.4,
+      "x": 26.8,
+      "y": 8.4,
+      "width": 1.8,
+      "height": 2.0
+    },
+    {
+      "id": "tavern-barrels-alley",
+      "name": "后院杂物桶",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "L4-05F",
+      "blockingHeightMeters": 1.2,
+      "x": 8,
+      "y": 2.2,
+      "width": 1.8,
+      "height": 1.8
+    }
+  ],
+  "viewpoints": [
+    { "id": "vp-overview", "name": "酒馆全景", "bounds": [0, 0, 36, 27] },
+    { "id": "vp-hall", "name": "大厅与吧台", "bounds": [6, 6, 30, 20] }
+  ],
+  "spawnPoints": [
+    {
+      "id": "spawn_main_door",
+      "name": "酒馆前门外",
+      "label": "前门入口",
+      "x": 18,
+      "y": 22.8,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 0,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_back_alley",
+      "name": "后巷空地",
+      "label": "后巷入口",
+      "x": 18,
+      "y": 3.0,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 180,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_hearth",
+      "name": "大厅壁炉前",
+      "label": "壁炉厅",
+      "x": 19.5,
+      "y": 11.4,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 270,
+      "defaultFormation": "compact"
+    }
+  ]
+}

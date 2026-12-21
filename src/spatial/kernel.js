@@ -1,4 +1,6 @@
+import { effectiveObserverElevationMeters, terrainElevationAt } from '../elevation/model.js';
 import { polygonDifference, polygonArea, normalizePolygonGeometry, GeometryClipError } from '../engine/geometry.js';
+import { createNavigationGrid, NAVIGATION_CELL_FLAGS } from '../engine/navigation.js';
 import { deriveSceneState } from '../engine/state.js';
 import { isIndexableOccluderCollection, queryOccluders } from './index.js';
 import { resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
@@ -168,7 +170,7 @@ function spatialPoint(value, fallbackElevationMeters = 0) {
     ? number(fallbackElevationMeters)
     : Number(value.elevationMeters);
   if (!Number.isFinite(x) || !Number.isFinite(y)
-    || !Number.isFinite(elevationMeters) || elevationMeters < 0) return null;
+    || !Number.isFinite(elevationMeters)) return null;
   return { x, y, elevationMeters };
 }
 
@@ -177,11 +179,21 @@ export function normalizeSpatialPoint(value, fallbackElevationMeters = 0) {
   return point ? Object.freeze(point) : null;
 }
 
+export function distance2dMeters(from, to, metersPerUnit = 1) {
+  const x1 = Number(from?.x), y1 = Number(from?.y);
+  const x2 = Number(to?.x), y2 = Number(to?.y);
+  if (!Number.isFinite(x1) || !Number.isFinite(y1)
+    || !Number.isFinite(x2) || !Number.isFinite(y2)) return Number.POSITIVE_INFINITY;
+  const scale = Number(metersPerUnit);
+  const units = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  return Math.hypot((x2 - x1) * units, (y2 - y1) * units);
+}
+
 export function distance3dMeters(from, to, metersPerUnit = 1) {
   const x1 = Number(from?.x), y1 = Number(from?.y), z1 = from?.elevationMeters == null ? 0 : Number(from.elevationMeters);
   const x2 = Number(to?.x), y2 = Number(to?.y), z2 = to?.elevationMeters == null ? 0 : Number(to.elevationMeters);
-  if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(z1) || z1 < 0
-    || !Number.isFinite(x2) || !Number.isFinite(y2) || !Number.isFinite(z2) || z2 < 0) return Number.POSITIVE_INFINITY;
+  if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(z1)
+    || !Number.isFinite(x2) || !Number.isFinite(y2) || !Number.isFinite(z2)) return Number.POSITIVE_INFINITY;
   const scale = Number(metersPerUnit);
   const units = Number.isFinite(scale) && scale > 0 ? scale : 1;
   return Math.hypot(
@@ -191,11 +203,9 @@ export function distance3dMeters(from, to, metersPerUnit = 1) {
   );
 }
 
-export function sphereGroundRadiusMeters(rangeMeters, elevationMeters = 0) {
-  const range = Math.max(0, number(rangeMeters));
-  const elevation = Math.max(0, number(elevationMeters));
-  if (elevation >= range) return elevation === range ? 0 : null;
-  return Math.sqrt(Math.max(0, range * range - elevation * elevation));
+export function sphereGroundRadiusMeters(rangeMeters, _elevationMeters = 0) {
+  // v3.7.0 2D 平面圆柱视野契约：默认视野与光照半径不按 3D 球形斜距缩减地面半径。
+  return Math.max(0, number(rangeMeters));
 }
 
 function cross(ax, ay, bx, by) {
@@ -525,17 +535,37 @@ export function resolveSourceHostOccluderId(source, occluders = [], metersPerUni
   return candidates[0]?.id || null;
 }
 
-export function visionOccludersForSource(source, occluders = [], metersPerUnit = 1) {
+function occluderTopElevation(raw) {
+  if (!raw || typeof raw !== 'object') return Number.POSITIVE_INFINITY;
+  const candidate = raw.topElevationMeters ?? raw.blockingHeightMeters ?? raw.heightMeters;
+  if (candidate === null || candidate === undefined || candidate === '') return Number.POSITIVE_INFINITY;
+  const num = Number(candidate);
+  return Number.isFinite(num) ? num : Number.POSITIVE_INFINITY;
+}
+
+export function visionOccludersForSource(source, occluders = [], metersPerUnit = 1, {
+  mapPackage = null,
+  sceneState = null,
+} = {}) {
   const hostId = resolveSourceHostOccluderId(source, occluders, metersPerUnit);
-  if (!hostId) return occluders;
-  if (!isIndexableOccluderCollection(occluders)) return Object.freeze(occluders.filter(occluder => String(occluder?.id) !== hostId));
-  let entries = VISION_HOST_FILTERS.get(occluders);
-  if (!entries) { entries = new Map(); VISION_HOST_FILTERS.set(occluders, entries); }
-  if (!entries.has(hostId)) {
-    if (entries.size >= 512) entries.delete(entries.keys().next().value);
-    entries.set(hostId, Object.freeze(occluders.filter(occluder => String(occluder.id) !== hostId)));
+  const observerElev = effectiveObserverElevationMeters(source, mapPackage, sceneState);
+  const hasCrestFilter = Number.isFinite(observerElev)
+    && occluders.some(occluder => occluderTopElevation(occluder) <= observerElev);
+  if (!hostId && !hasCrestFilter) return occluders;
+  if (!hasCrestFilter && isIndexableOccluderCollection(occluders)) {
+    let entries = VISION_HOST_FILTERS.get(occluders);
+    if (!entries) { entries = new Map(); VISION_HOST_FILTERS.set(occluders, entries); }
+    if (!entries.has(hostId)) {
+      if (entries.size >= 512) entries.delete(entries.keys().next().value);
+      entries.set(hostId, Object.freeze(occluders.filter(occluder => String(occluder.id) !== hostId)));
+    }
+    return entries.get(hostId);
   }
-  return entries.get(hostId);
+  return Object.freeze(occluders.filter(occluder => {
+    if (hostId && String(occluder?.id) === hostId) return false;
+    if (hasCrestFilter && occluderTopElevation(occluder) <= observerElev) return false;
+    return true;
+  }));
 }
 
 // X-ray changes perception only: it bypasses solid Feature occlusion without
@@ -566,9 +596,11 @@ function inspectSpatialRay(start, end, { from, occluders, metersPerUnit, exclude
     Math.max(start.x, end.x), Math.max(start.y, end.y),
   ];
   const visualOccluders = applySourceHostExemption ? visionOccludersForSource(from, occluders, metersPerUnit) : occluders;
+  const observerElev = effectiveObserverElevationMeters(start);
   for (const raw of queryOccluders(visualOccluders, rayBounds)) {
     const occluder = normalizeVisionOccluder(raw);
     if (!occluder || excluded?.has(String(occluder.featureId || occluder.id))) continue;
+    if (Number.isFinite(observerElev) && occluderTopElevation(raw) <= observerElev) continue;
     let bounds = OCCLUDER_RAY_BOUNDS.get(occluder);
     if (!bounds) {
       bounds = [Infinity, Infinity, -Infinity, -Infinity];
@@ -653,7 +685,7 @@ export function lightContributionAtPoint(point, lights = [], {
     if (light?.enabled === false) continue;
     const range = Math.max(0, number(light?.rangeMeters));
     if (!range) continue;
-    const distance = distance3dMeters(light, point, metersPerUnit);
+    const distance = distance2dMeters(light, point, metersPerUnit);
     if (distance > range) continue;
     if (light?.occlusion !== 'none'
       && !inspectLineOfSight({ from: light, to: point, occluders, metersPerUnit }).clear) continue;
@@ -725,7 +757,7 @@ export function perceptionLevelAtPoint({
   const source = spatialPoint(vision, vision?.elevationMeters);
   const destination = spatialPoint(target, target?.elevationMeters);
   if (!source || !destination) return 'none';
-  const distance = distance3dMeters(source, destination, metersPerUnit);
+  const distance = distance2dMeters(source, destination, metersPerUnit);
   let level = distance <= Math.max(0, number(vision?.preciseRangeMeters ?? vision?.rangeMeters)) ? 'precise'
     : distance <= Math.max(0, number(vision?.vagueRangeMeters)) ? 'vague' : 'none';
   if (level === 'none') return level;
@@ -766,4 +798,129 @@ export function isPathPreciselyVisible(points, vision, options = {}) {
     metersPerUnit: options.metersPerUnit,
     lineOfSightEnabled: options.lineOfSightEnabled === true,
   }) === 'precise');
+}
+
+function buildSpawnOffsets(maxRing) {
+  const offsets = [];
+  for (let gx = -maxRing; gx <= maxRing; gx += 1) {
+    for (let gy = -maxRing; gy <= maxRing; gy += 1) {
+      offsets.push({ gx, gy, d2: gx * gx + gy * gy, angle: Math.atan2(gy, gx) });
+    }
+  }
+  offsets.sort((a, b) => a.d2 - b.d2 || a.angle - b.angle);
+  return offsets;
+}
+
+/**
+ * Pure deterministic spawn slot allocator.
+ * Places `count` tokens around `spawnPoint` in compact (1.5m) or spread (3.0m)
+ * rings while avoiding L4 obstacles, unbridged water, closed doors/walls, map
+ * bounds, and already occupied positions.
+ */
+export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options = {}) {
+  const total = Math.max(0, Math.floor(Number(count) || 0));
+  if (total === 0) return [];
+  const metersPerUnit = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
+  const mapWidth = Number(map?.width);
+  const mapHeight = Number(map?.height);
+  const hasBounds = Number.isFinite(mapWidth) && mapWidth > 0 && Number.isFinite(mapHeight) && mapHeight > 0;
+  const cx = Number.isFinite(Number(spawnPoint?.x)) ? Number(spawnPoint.x) : (hasBounds ? mapWidth / 2 : 0);
+  const cy = Number.isFinite(Number(spawnPoint?.y)) ? Number(spawnPoint.y) : (hasBounds ? mapHeight / 2 : 0);
+  const formation = (options.formation ?? spawnPoint?.defaultFormation) === 'spread' ? 'spread' : 'compact';
+  const spacingMeters = formation === 'spread' ? 3.0 : 1.5;
+  const radiusMeters = Number.isFinite(Number(options.maxRadiusMeters ?? spawnPoint?.radiusMeters))
+    && Number(options.maxRadiusMeters ?? spawnPoint?.radiusMeters) > 0
+    ? Number(options.maxRadiusMeters ?? spawnPoint?.radiusMeters)
+    : 4.5;
+  const minClearanceMeters = Number.isFinite(Number(options.minClearanceMeters)) && Number(options.minClearanceMeters) > 0
+    ? Number(options.minClearanceMeters)
+    : Math.min(spacingMeters * 0.8, 1.2);
+  const rotation = Number.isFinite(Number(spawnPoint?.facingDeg)) ? ((Number(spawnPoint.facingDeg) % 360) + 360) % 360 : 0;
+  const explicitElevation = spawnPoint?.elevationMeters !== undefined && spawnPoint?.elevationMeters !== null
+    && Number.isFinite(Number(spawnPoint.elevationMeters))
+    ? Number(spawnPoint.elevationMeters)
+    : null;
+
+  const isDerivedScene = Array.isArray(sceneState?.destroyedObjectIds);
+  const derivedScene = isDerivedScene
+    ? sceneState
+    : deriveSceneState(Array.isArray(sceneState?.sceneEvents) ? sceneState.sceneEvents : []);
+  const featureStates = sceneState?.featureStates && typeof sceneState.featureStates === 'object'
+    ? sceneState.featureStates
+    : {};
+  const diameterMeters = Math.max(0.25, Number(options.diameterMeters) || 1);
+  const grid = hasBounds
+    ? createNavigationGrid(
+      { ...map, width: mapWidth, height: mapHeight, metersPerUnit },
+      derivedScene,
+      null,
+      {
+        appState: { preferences: { featureStates } },
+        moverContext: { elevationMeters: explicitElevation ?? 0, diameterMeters, movementMode: 'walk' },
+      },
+    )
+    : null;
+
+  const rawOccupied = Array.isArray(options.occupiedPositions)
+    ? options.occupiedPositions
+    : (Array.isArray(sceneState?.tokens)
+      ? sceneState.tokens.filter(t => t && (t.placement ?? 'map') === 'map' && Number.isFinite(Number(t.x)) && Number.isFinite(Number(t.y)))
+      : []);
+  const occupied = rawOccupied
+    .filter(p => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)))
+    .map(p => ({ x: Number(p.x), y: Number(p.y) }));
+
+  const blockedMask = NAVIGATION_CELL_FLAGS.blocked | NAVIGATION_CELL_FLAGS.boundary;
+  const allocated = [];
+
+  const isWalkable = (x, y) => {
+    if (hasBounds && (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight)) return false;
+    if (!grid) return true;
+    const cell = { x: Math.floor(x / grid.cellSize), y: Math.floor(y / grid.cellSize) };
+    const flags = grid.cellFlags(cell);
+    return (flags & blockedMask) === 0;
+  };
+
+  const isClear = (x, y, clearanceUnits) => {
+    const minDistSq = (clearanceUnits - 1e-6) * (clearanceUnits - 1e-6);
+    for (const pt of occupied) {
+      const dx = x - pt.x, dy = y - pt.y;
+      if (dx * dx + dy * dy < minDistSq) return false;
+    }
+    for (const pt of allocated) {
+      const dx = x - pt.x, dy = y - pt.y;
+      if (dx * dx + dy * dy < minDistSq) return false;
+    }
+    return true;
+  };
+
+  const tryPass = (stepMeters, clearanceMeters, maxRing) => {
+    const stepUnits = stepMeters / metersPerUnit;
+    const clearanceUnits = clearanceMeters / metersPerUnit;
+    const offsets = buildSpawnOffsets(maxRing);
+    for (const { gx, gy } of offsets) {
+      if (allocated.length >= total) break;
+      const x = cx + gx * stepUnits;
+      const y = cy + gy * stepUnits;
+      if (!isWalkable(x, y)) continue;
+      if (!isClear(x, y, clearanceUnits)) continue;
+      allocated.push({ x, y });
+    }
+  };
+
+  const primaryRing = Math.max(2, Math.ceil(radiusMeters / spacingMeters));
+  tryPass(spacingMeters, minClearanceMeters, primaryRing);
+  if (allocated.length < total) {
+    tryPass(spacingMeters, minClearanceMeters, primaryRing + Math.max(4, Math.ceil(Math.sqrt(total + occupied.length)) + 2));
+  }
+  if (allocated.length < total) {
+    tryPass(Math.min(0.75, spacingMeters * 0.5), Math.min(0.6, minClearanceMeters * 0.5), primaryRing + 8);
+  }
+
+  return allocated.map(pt => ({
+    x: Number(pt.x.toFixed(3)),
+    y: Number(pt.y.toFixed(3)),
+    elevationMeters: explicitElevation !== null ? explicitElevation : terrainElevationAt(pt, map, derivedScene),
+    rotation,
+  }));
 }

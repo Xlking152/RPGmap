@@ -1,0 +1,651 @@
+{
+  "project": "RPGmap",
+  "phase": "Phase 0",
+  "grid_spec": "128px = 1 grid (5ft); seamless tiles = 512x512 (4x4 grids)",
+  "lighting": "Top-left 45 deg soft natural daylight, strictly 90 deg top-down orthographic",
+  "assets": [
+    {
+      "id": "L0-01",
+      "layer": "L0",
+      "name": "深炸坑与裸露深色基岩碎石底纹",
+      "type": "seamless_tile",
+      "path": "素材库/L0/l0_01_deep_crater_bedrock.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "elevation": -2,
+        "floodable": true
+      }
+    },
+    {
+      "id": "L1-01",
+      "layer": "L1",
+      "name": "均匀焦土与龟裂泥地（无圆坑修复版）",
+      "type": "seamless_tile",
+      "path": "素材库/L1/l1_01_scorched_cracked_mud.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "elevation": -1,
+        "walkable": true
+      }
+    },
+    {
+      "id": "L1-02",
+      "layer": "L1",
+      "name": "碎裂石板地",
+      "type": "seamless_tile",
+      "path": "素材库/L1/l1_02_cracked_flagstone.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "elevation": -1,
+        "walkable": true
+      }
+    },
+    {
+      "id": "L2-01",
+      "layer": "L2",
+      "name": "通用草地与林地地表",
+      "type": "seamless_tile",
+      "path": "素材库/L2/l2_01_grass_woodland.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "elevation": 0,
+        "isWater": false
+      }
+    },
+    {
+      "id": "L2-02",
+      "layer": "L2",
+      "name": "乡间土路与夯土地",
+      "type": "seamless_tile",
+      "path": "素材库/L2/l2_02_dirt_rammed_earth.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "elevation": 0,
+        "isWater": false
+      }
+    },
+    {
+      "id": "L2-03",
+      "layer": "L2",
+      "name": "洞穴石地与奇幻石砖",
+      "type": "seamless_tile",
+      "path": "素材库/L2/l2_03_cave_fantasy_stone.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "elevation": 0,
+        "isWater": false
+      }
+    },
+    {
+      "id": "L2-04",
+      "layer": "L2",
+      "name": "清澈溪流与深水河面底纹",
+      "type": "seamless_tile",
+      "path": "素材库/L2/l2_04_river_water.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "elevation": 0,
+        "isWater": true,
+        "immuneToLandCrater": true
+      }
+    },
+    {
+      "id": "L3-01",
+      "layer": "L3",
+      "name": "宋风青砖灰瓦木梁废墟",
+      "type": "seamless_tile",
+      "path": "素材库/L3/l3_01_song_brick_tile_rubble.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "walkable": true,
+        "terrainTag": "rubble"
+      }
+    },
+    {
+      "id": "L3-02",
+      "layer": "L3",
+      "name": "奇幻石木建筑废墟",
+      "type": "seamless_tile",
+      "path": "素材库/L3/l3_02_fantasy_stone_wood_rubble.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "walkable": true,
+        "terrainTag": "rubble"
+      }
+    },
+    {
+      "id": "L3-03",
+      "layer": "L3",
+      "name": "倒木残桩与焦黑林地废墟",
+      "type": "seamless_tile",
+      "path": "素材库/L3/l3_03_fallen_timber_charred_woods.webp",
+      "width": 512,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "walkable": true,
+        "terrainTag": "rubble"
+      }
+    },
+    {
+      "id": "L0-02",
+      "layer": "L0",
+      "name": "坑缘内壁暗影过渡圈（圆形）",
+      "type": "transparent_cutout",
+      "path": "素材库/L0/l0_02_crater_rim_ring.webp",
+      "width": 511,
+      "height": 512,
+      "tags": {
+        "blocksVision": false,
+        "shape": "circle_ring"
+      }
+    },
+    {
+      "id": "L0-02A1",
+      "layer": "L0",
+      "name": "直边断崖暗影条（朝下）",
+      "type": "transparent_cutout",
+      "path": "素材库/L0/l0_02a1_trench_rim_strip.webp",
+      "width": 512,
+      "height": 145,
+      "tags": {
+        "blocksVision": false,
+        "tileableX": true,
+        "shape": "straight_edge"
+      }
+    },
+    {
+      "id": "L0-02A2",
+      "layer": "L0",
+      "name": "直边断崖暗影条（朝上）",
+      "type": "transparent_cutout",
+      "path": "素材库/L0/l0_02a2_trench_rim_strip.webp",
+      "width": 512,
+      "height": 143,
+      "tags": {
+        "blocksVision": false,
+        "tileableX": true,
+        "shape": "straight_edge"
+      }
+    },
+    {
+      "id": "L0-02B1",
+      "layer": "L0",
+      "name": "90° 断崖内转角（左上）",
+      "type": "transparent_cutout",
+      "path": "素材库/L0/l0_02b1_rim_corner_tl.webp",
+      "width": 427,
+      "height": 427,
+      "tags": {
+        "blocksVision": false,
+        "shape": "edge_connector"
+      }
+    },
+    {
+      "id": "L0-02B2",
+      "layer": "L0",
+      "name": "90° 断崖内转角（右上）",
+      "type": "transparent_cutout",
+      "path": "素材库/L0/l0_02b2_rim_corner_tr.webp",
+      "width": 426,
+      "height": 426,
+      "tags": {
+        "blocksVision": false,
+        "shape": "edge_connector"
+      }
+    },
+    {
+      "id": "L0-02B3",
+      "layer": "L0",
+      "name": "60° 扇形尖端断崖角",
+      "type": "transparent_cutout",
+      "path": "素材库/L0/l0_02b3_rim_cone_apex.webp",
+      "width": 380,
+      "height": 431,
+      "tags": {
+        "blocksVision": false,
+        "shape": "edge_connector"
+      }
+    },
+    {
+      "id": "L0-02B4",
+      "layer": "L0",
+      "name": "弧形断崖过渡段",
+      "type": "transparent_cutout",
+      "path": "素材库/L0/l0_02b4_rim_arc_segment.webp",
+      "width": 427,
+      "height": 428,
+      "tags": {
+        "blocksVision": false,
+        "shape": "edge_connector"
+      }
+    },
+    {
+      "id": "L1-03A",
+      "layer": "L1",
+      "name": "扇形冲击焦痕贴花",
+      "type": "transparent_cutout",
+      "path": "素材库/L1/l1_03a_cone_blast_scorch.webp",
+      "width": 512,
+      "height": 373,
+      "tags": {
+        "blocksVision": false,
+        "shape": "cone"
+      }
+    },
+    {
+      "id": "L1-03B",
+      "layer": "L1",
+      "name": "长方形线形裂沟贴花",
+      "type": "transparent_cutout",
+      "path": "素材库/L1/l1_03b_linear_fissure_trench.webp",
+      "width": 512,
+      "height": 124,
+      "tags": {
+        "blocksVision": false,
+        "shape": "line_rect"
+      }
+    },
+    {
+      "id": "L2-05A",
+      "layer": "L2",
+      "name": "湿润泥石河岸（直岸·左右无缝）",
+      "type": "transparent_cutout",
+      "path": "素材库/L2/l2_05a_riverbank_straight.webp",
+      "width": 512,
+      "height": 181,
+      "tags": {
+        "isWater": true,
+        "tileableX": true
+      }
+    },
+    {
+      "id": "L2-05B",
+      "layer": "L2",
+      "name": "湿润泥石河岸（外弯）",
+      "type": "transparent_cutout",
+      "path": "素材库/L2/l2_05b_riverbank_outer_curve.webp",
+      "width": 512,
+      "height": 157,
+      "tags": {
+        "isWater": true
+      }
+    },
+    {
+      "id": "L2-05C",
+      "layer": "L2",
+      "name": "湿润泥石河岸（内湾）",
+      "type": "transparent_cutout",
+      "path": "素材库/L2/l2_05c_riverbank_inner_cove.webp",
+      "width": 512,
+      "height": 158,
+      "tags": {
+        "isWater": true
+      }
+    },
+    {
+      "id": "L3-04",
+      "layer": "L3",
+      "name": "崩塌碎岩堆",
+      "type": "transparent_cutout",
+      "path": "素材库/L3/l3_04_collapsed_rock_rubble.webp",
+      "width": 512,
+      "height": 490,
+      "tags": {
+        "blocksVision": false,
+        "walkable": true,
+        "terrainTag": "rubble"
+      }
+    },
+    {
+      "id": "L4-01A",
+      "layer": "L4",
+      "name": "可爬缓坡高地（含等高线）",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_01a_climbable_hill_plateau.webp",
+      "width": 512,
+      "height": 309,
+      "tags": {
+        "material": "cliff",
+        "blocksVision": false,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-01B",
+      "layer": "L4",
+      "name": "峭壁岩脊模块",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_01b_cliff_rock_ridge.webp",
+      "width": 512,
+      "height": 284,
+      "tags": {
+        "material": "cliff",
+        "blocksVision": true,
+        "elevation": 2
+      }
+    },
+    {
+      "id": "L4-01C",
+      "layer": "L4",
+      "name": "孤立岩块堆",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_01c_boulder_outcrop.webp",
+      "width": 512,
+      "height": 242,
+      "tags": {
+        "material": "cliff",
+        "blocksVision": true,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-02A",
+      "layer": "L4",
+      "name": "古废墟残墙（直段）",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_02a_ruin_wall_straight.webp",
+      "width": 446,
+      "height": 171,
+      "tags": {
+        "material": "stone",
+        "blocksVision": true,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-02B",
+      "layer": "L4",
+      "name": "古废墟残墙（L形转角）",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_02b_ruin_wall_corner.webp",
+      "width": 347,
+      "height": 340,
+      "tags": {
+        "material": "stone",
+        "blocksVision": true,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-02C",
+      "layer": "L4",
+      "name": "古废墟断柱底座",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_02c_broken_pillar_base.webp",
+      "width": 284,
+      "height": 283,
+      "tags": {
+        "material": "stone",
+        "blocksVision": true,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-02D",
+      "layer": "L4",
+      "name": "倒塌石柱",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_02d_toppled_column.webp",
+      "width": 436,
+      "height": 274,
+      "tags": {
+        "material": "stone",
+        "blocksVision": true,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-02E",
+      "layer": "L4",
+      "name": "苔藓碎石掩体",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_02e_rubble_cover_mound.webp",
+      "width": 512,
+      "height": 255,
+      "tags": {
+        "material": "stone",
+        "blocksVision": true,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-03A",
+      "layer": "L4",
+      "name": "木板桥",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_03a_wooden_bridge.webp",
+      "width": 512,
+      "height": 198,
+      "tags": {
+        "material": "wood",
+        "blocksVision": false,
+        "elevation": 1,
+        "destructReveal": "L2-04"
+      }
+    },
+    {
+      "id": "L4-03B",
+      "layer": "L4",
+      "name": "石拱桥",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_03b_stone_arch_bridge.webp",
+      "width": 512,
+      "height": 221,
+      "tags": {
+        "material": "stone",
+        "blocksVision": false,
+        "elevation": 1,
+        "destructReveal": "L2-04"
+      }
+    },
+    {
+      "id": "L4-04A",
+      "layer": "L4",
+      "name": "阔叶乔木林冠 A",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_04a_tree_deciduous_1.webp",
+      "width": 330,
+      "height": 341,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "elevation": 2,
+        "destructReveal": "L3-03"
+      }
+    },
+    {
+      "id": "L4-04B",
+      "layer": "L4",
+      "name": "阔叶乔木林冠 B",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_04b_tree_deciduous_2.webp",
+      "width": 313,
+      "height": 320,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "elevation": 2,
+        "destructReveal": "L3-03"
+      }
+    },
+    {
+      "id": "L4-04C",
+      "layer": "L4",
+      "name": "针叶松柏林冠",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_04c_tree_pine.webp",
+      "width": 298,
+      "height": 302,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "elevation": 2,
+        "destructReveal": "L3-03"
+      }
+    },
+    {
+      "id": "L4-04D",
+      "layer": "L4",
+      "name": "灌木丛 A",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_04d_bush_cluster_1.webp",
+      "width": 269,
+      "height": 260,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "elevation": 2,
+        "destructReveal": "L3-03"
+      }
+    },
+    {
+      "id": "L4-04E",
+      "layer": "L4",
+      "name": "灌木丛 B",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_04e_bush_cluster_2.webp",
+      "width": 292,
+      "height": 277,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "elevation": 2,
+        "destructReveal": "L3-03"
+      }
+    },
+    {
+      "id": "L4-04F",
+      "layer": "L4",
+      "name": "蕨类灌木丛 C",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_04f_bush_fern_3.webp",
+      "width": 269,
+      "height": 247,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "elevation": 2,
+        "destructReveal": "L3-03"
+      }
+    },
+    {
+      "id": "L4-05A",
+      "layer": "L4",
+      "name": "地城石墙段",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_05a_stone_wall_segment.webp",
+      "width": 364,
+      "height": 121,
+      "tags": {
+        "material": "stone",
+        "blocksVision": true,
+        "elevation": 2
+      }
+    },
+    {
+      "id": "L4-05B",
+      "layer": "L4",
+      "name": "酒馆木墙段",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_05b_wood_wall_segment.webp",
+      "width": 366,
+      "height": 122,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "elevation": 2
+      }
+    },
+    {
+      "id": "L4-05C",
+      "layer": "L4",
+      "name": "可开关木门（闭合）",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_05c_door_closed.webp",
+      "width": 363,
+      "height": 125,
+      "tags": {
+        "material": "wood",
+        "blocksVision": true,
+        "interactive": "door",
+        "state": "closed"
+      }
+    },
+    {
+      "id": "L4-05D",
+      "layer": "L4",
+      "name": "可开关木门（开启）",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_05d_door_open.webp",
+      "width": 363,
+      "height": 237,
+      "tags": {
+        "material": "wood",
+        "blocksVision": false,
+        "interactive": "door",
+        "state": "open"
+      }
+    },
+    {
+      "id": "L4-05E",
+      "layer": "L4",
+      "name": "酒馆木桌与长凳圆凳",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_05e_tavern_table_set.webp",
+      "width": 403,
+      "height": 261,
+      "tags": {
+        "material": "wood",
+        "blocksVision": false,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-05F",
+      "layer": "L4",
+      "name": "木桶组",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_05f_wooden_barrels.webp",
+      "width": 208,
+      "height": 220,
+      "tags": {
+        "material": "wood",
+        "blocksVision": false,
+        "elevation": 1
+      }
+    },
+    {
+      "id": "L4-05G",
+      "layer": "L4",
+      "name": "石圈营火",
+      "type": "transparent_cutout",
+      "path": "素材库/L4/l4_05g_stone_campfire.webp",
+      "width": 237,
+      "height": 219,
+      "tags": {
+        "material": "stone",
+        "blocksVision": false,
+        "lightSource": true
+      }
+    }
+  ]
+}

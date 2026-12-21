@@ -3,8 +3,7 @@ import { normalizeVisionOccluder, perceptionLevelAtPoint, visionOccludersForSour
 import { computeContinuousVisibility } from './continuous.js';
 import { finishWorkSync, finishWorkAsync } from './work.js';
 
-// Both ranges share one geometric solution. Precise perception additionally
-// intersects the true 3D sphere (the historical coarse Fog circle includes its edge cell).
+// Both ranges share one geometric solution using the 2D planar cylinder radius.
 export function* computeVisibilityRowsSteps({ source, map, occluders = [], lights = [], ignoresOcclusion = false, continuous = false }) {
   const preciseRange = Number(source.preciseGroundRangeMeters ?? source.preciseRangeMeters ?? source.rangeMeters) || 0;
   const vagueRange = Number(source.vagueGroundRangeMeters ?? source.vagueRangeMeters ?? source.rangeMeters) || 0;
@@ -26,7 +25,6 @@ export function* computeVisibilityRowsSteps({ source, map, occluders = [], light
   const scale = Math.max(0.000001, Number(map.metersPerUnit) || 1);
   const cell = FOG_CELL_SIZE_METERS / scale;
   const range = Math.max(0, Number(source.preciseRangeMeters ?? source.rangeMeters) || 0);
-  const elevation = Number(source.elevationMeters) || 0;
   const uniform = (source.lighting || 'normal') === 'normal'
     || (source.senses?.lowLightVision === true && source.senses?.darkvision === true);
   const predicate = (column, row) => perceptionLevelAtPoint({ vision: source,
@@ -34,7 +32,7 @@ export function* computeVisibilityRowsSteps({ source, map, occluders = [], light
     ambient: source.lighting || 'normal', lights, occluders: prepared, metersPerUnit: scale, lineOfSightEnabled: false }) === 'precise';
   for (const [rowKey, spans] of Object.entries(candidates)) {
     const row = Number(rowKey);
-    const remaining = range ** 2 - elevation ** 2 - (((row + 0.5) * cell - source.y) * scale) ** 2;
+    const remaining = range ** 2 - (((row + 0.5) * cell - source.y) * scale) ** 2;
     if (remaining < 0) { yield; continue; }
     const dx = Math.sqrt(remaining) / scale;
     const min = Math.floor((Number(source.x) - dx) / cell - 0.5);

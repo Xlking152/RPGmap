@@ -5,7 +5,7 @@ function normalizedContext(context = null) {
   const elevation = Number(context?.elevationMeters);
   return Object.freeze({
     tokenId: context?.tokenId == null ? null : String(context.tokenId),
-    elevationMeters: Number.isFinite(elevation) && elevation >= 0 ? elevation : 0,
+    elevationMeters: Number.isFinite(elevation) ? elevation : 0,
   });
 }
 

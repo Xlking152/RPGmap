@@ -37,6 +37,7 @@ function normalizePrototypeToken(raw, actorImg = null) {
     color: text(source.color, '#3d9b63'),
     diameterMeters: Math.max(0.1, finite(source.diameterMeters ?? source.size, 1)),
     showName: source.showName !== false,
+    ...(Array.isArray(source.auras) ? { auras: clone(source.auras) } : {}),
   };
 }
 
@@ -86,6 +87,7 @@ function shell(raw = {}, {
     type: classification.type,
     partyId: classification.partyId,
     ...(source.disposition !== undefined ? { disposition: classification.disposition } : {}),
+    ...(Array.isArray(source.auras) ? { auras: clone(source.auras) } : {}),
     system: clone(object(system)),
     effects: Array.isArray(source.effects) ? clone(source.effects) : [],
     notes: typeof source.notes === 'string' ? source.notes : '',

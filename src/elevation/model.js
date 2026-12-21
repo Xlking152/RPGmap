@@ -1,8 +1,13 @@
-function finiteNonNegative(value, fallback = 0) {
+import { pointInPolygon } from '../engine/geometry.js';
+
+export const CRATER_DEPTH_STEP_FEET = 5;
+export const CRATER_DEPTH_STEP_METERS = 1.524;
+
+function finiteOr(value, fallback = 0) {
   const number = Number(value);
-  if (Number.isFinite(number) && number >= 0) return number;
+  if (Number.isFinite(number)) return number;
   const fallbackNumber = Number(fallback);
-  return Number.isFinite(fallbackNumber) && fallbackNumber >= 0 ? fallbackNumber : 0;
+  return Number.isFinite(fallbackNumber) ? fallbackNumber : 0;
 }
 
 export const TOKEN_DIAMETERS_METERS = Object.freeze([1, 5, 10, 20]);
@@ -14,20 +19,20 @@ export function normalizeTokenDiameterMeters(value, fallback = 1) {
   return TOKEN_DIAMETERS_METERS.includes(fallbackCandidate) ? fallbackCandidate : 1;
 }
 
-function optionalFiniteNonNegative(value) {
+function optionalFiniteNumber(value) {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
-  return Number.isFinite(number) && number >= 0 ? number : null;
+  return Number.isFinite(number) ? number : null;
 }
 
 export function normalizeElevationMeters(value, fallback = 0) {
-  return finiteNonNegative(value, fallback);
+  return finiteOr(value, fallback);
 }
 
 export function normalizeBlockingHeightMeters(value, fallback = null) {
-  const normalized = optionalFiniteNonNegative(value);
+  const normalized = optionalFiniteNumber(value);
   if (normalized !== null) return normalized;
-  return optionalFiniteNonNegative(fallback);
+  return optionalFiniteNumber(fallback);
 }
 
 export function tokenElevationMeters(token) {
@@ -51,6 +56,53 @@ export function featureBlockingHeightMeters(feature, featureState = null) {
     feature?.capabilities?.navigation?.blockingHeightMeters
       ?? feature?.navigation?.blockingHeightMeters,
   );
+}
+
+/**
+ * 连续地表高程采样：叠加地图原生 `terrainElevationZones[]`（支持负高程洼地与正高程山丘）
+ * 与派生 L0 深坑（`l0DepthBands`，每次击打累加 `-5 ft` / `-1.524 m`）。
+ */
+export function terrainElevationAt(point, mapPackage = null, sceneState = null) {
+  const px = Number(point?.x);
+  const py = Number(point?.y);
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return 0;
+  let base = 0;
+  let matchedZone = false;
+  const zones = Array.isArray(mapPackage?.terrainElevationZones) ? mapPackage.terrainElevationZones : [];
+  for (const zone of zones) {
+    if (!zone || !Array.isArray(zone.polygon) || zone.polygon.length < 3) continue;
+    try {
+      if (pointInPolygon({ x: px, y: py }, zone.polygon, true)) {
+        const z = normalizeElevationMeters(zone.elevationMeters, 0);
+        if (!matchedZone) { base = z; matchedZone = true; }
+        else if (z < 0 && base <= 0) base = Math.min(base, z);
+        else if (z > 0 && base >= 0) base = Math.max(base, z);
+        else base = z;
+      }
+    } catch { /* ignore invalid optional zone */ }
+  }
+  const bands = Array.isArray(sceneState?.l0DepthBands) ? sceneState.l0DepthBands : [];
+  let maxDepth = 0;
+  for (const band of bands) {
+    if (!band?.polygon) continue;
+    try {
+      if (pointInPolygon({ x: px, y: py }, band.polygon, true)) {
+        const d = Math.abs(finiteOr(band.depthMeters, CRATER_DEPTH_STEP_METERS * (Number(band.hitCount) || 1)));
+        if (d > maxDepth) maxDepth = d;
+      }
+    } catch { /* ignore invalid band */ }
+  }
+  return Math.round((base - maxDepth) * 1000) / 1000;
+}
+
+/**
+ * 观察者有效高程 = max(棋子当前高程, 所在位置地表高程)。
+ */
+export function effectiveObserverElevationMeters(source, mapPackage = null, sceneState = null) {
+  const tokenElev = normalizeElevationMeters(source?.elevationMeters, 0);
+  if (!mapPackage && !sceneState) return tokenElev;
+  const terrainElev = terrainElevationAt(source, mapPackage, sceneState);
+  return Math.max(tokenElev, terrainElev);
 }
 
 /**

@@ -49,12 +49,12 @@ function simpleMap(feature = simpleFeature()) {
   };
 }
 
-test('Token elevationMeters defaults to zero and normalizes as a non-negative value', () => {
+test('Token elevationMeters defaults to zero and normalizes as a continuous signed value', () => {
   const token = createTokenForActor('actor-a', 'token-a');
   assert.equal(token.elevationMeters, 0);
   assert.equal(tokenElevationMeters(token), 0);
   assert.equal(normalizeElevationMeters(35), 35);
-  assert.equal(normalizeElevationMeters(-10), 0);
+  assert.equal(normalizeElevationMeters(-10), -10);
 
   const normalized = normalizeEntityState({
     actors: [{ id: 'actor-a', forms: [], runtime: {} }],

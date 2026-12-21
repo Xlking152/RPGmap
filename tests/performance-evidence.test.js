@@ -1,6 +1,6 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -17,17 +17,38 @@ const execFileAsync = promisify(execFile);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const commit = 'a'.repeat(40), baselineCommit = 'ed7e13baab0f116222333c20431e19ab63b60e37';
 const baselineSource = await visionSourceAtCommit(root, baselineCommit);
+// Historical v2.5.4/v2.5.5/v3.0.0 evidence verification requires the map input to match the
+// frozen v2.5.4/v2.5.5 runtime.json. Keep the production verifier strict by running these tests
+// against a temporary read-only-alternate source tree carrying that historical runtime.json.
+const historicalSourceRoot = await mkdtemp(path.join(tmpdir(), 'rpgmap-perf-source-'));
+const originalAlternates = process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
+const repoObjectsDir = path.join(root, '.git', 'objects');
+process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES = originalAlternates
+  ? `${originalAlternates}${path.delimiter}${repoObjectsDir}`
+  : repoObjectsDir;
+await cp(path.join(root, 'src'), path.join(historicalSourceRoot, 'src'), { recursive: true });
+await cp(path.join(root, 'deployment', 'local-server'), path.join(historicalSourceRoot, 'deployment', 'local-server'), { recursive: true });
+await mkdir(path.join(historicalSourceRoot, 'maps', 'lanzhou'), { recursive: true });
+const historicalRuntimeJson = (await execFileAsync('git', ['show', `${baselineCommit}:reference/maps/lanzhou/runtime.json`], { cwd: root })).stdout;
+await writeFile(path.join(historicalSourceRoot, 'maps', 'lanzhou', 'runtime.json'), historicalRuntimeJson, 'utf8');
+await execFileAsync('git', ['init', '-q'], { cwd: historicalSourceRoot });
+await execFileAsync('git', ['add', '--', 'src', 'deployment/local-server', 'maps/lanzhou/runtime.json'], { cwd: historicalSourceRoot });
+after(async () => {
+  if (originalAlternates === undefined) delete process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
+  else process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES = originalAlternates;
+  await rm(historicalSourceRoot, { recursive: true, force: true });
+});
 test('immutable vision baseline has complete repository paths from a nested working directory', async () => {
   assert.deepEqual(await visionSourceAtCommit(path.join(root, 'src'), baselineCommit), baselineSource);
   assert.ok(baselineSource.sourceFileHashes['src/spatial/kernel.js']);
 });
 const removed = new Set((await execFileAsync('git', ['ls-files', '--deleted', '-z', '--', 'src', 'deployment/local-server',
-  'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(Boolean));
+  'maps/lanzhou/runtime.json'], { cwd: historicalSourceRoot })).stdout.split('\0').filter(Boolean));
 const files = (await execFileAsync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src', 'deployment/local-server',
-  'maps/lanzhou/runtime.json'], { cwd: root })).stdout.split('\0').filter(file => !removed.has(file) && (/\.(js|mjs)$/.test(file)
+  'maps/lanzhou/runtime.json'], { cwd: historicalSourceRoot })).stdout.split('\0').filter(file => !removed.has(file) && (/\.(js|mjs)$/.test(file)
     || file === 'maps/lanzhou/runtime.json')).sort();
 const sourceFileHashes = Object.fromEntries(await Promise.all(files.map(async file => [file,
-  hash((await readFile(path.join(root, file), 'utf8')).replaceAll('\r\n', '\n'))])));
+  hash((await readFile(path.join(historicalSourceRoot, file), 'utf8')).replaceAll('\r\n', '\n'))])));
 
 function latencies(values) {
   const sorted = [...values].sort((a, b) => a - b), at = q => sorted[Math.ceil(sorted.length * q) - 1];
@@ -179,8 +200,19 @@ function ruinsLanFixture(common) {
       durableSceneEvents: structuredClone(histories[index]), canonicalSceneEvents: structuredClone(histories[index]),
       walRecord, walConfirmed: true, canonicalConfirmed: true };
   });
+  const legacySceneDamage = events => {
+    const state = deriveSceneState(events);
+    return {
+      destroyedObjectIds: state.destroyedObjectIds,
+      clipHits: state.clipHits,
+      damagedFeatureIds: state.damagedFeatureIds,
+      craterRegions: state.craterRegions,
+      activeSceneEventIds: state.activeSceneEventIds,
+      undoneEventIds: state.undoneEventIds,
+    };
+  };
   const restart = index => ({ featureId, revision: samples[index].revision + 1,
-    sceneEvents: structuredClone(histories[index]), effectiveDamage: deriveSceneState(histories[index]),
+    sceneEvents: structuredClone(histories[index]), effectiveDamage: legacySceneDamage(histories[index]),
     sceneEventsHash: sceneEventsHash(histories[index]), expectedSceneEventsHash: sceneEventsHash(histories[index]),
     sceneEventsRetained: true, wholeDestructionRetained: index === 1, restorationRetained: index === 2,
     privateQueueAbsent: true, queueDrained: true });
@@ -288,7 +320,7 @@ async function fixture(t, version = '2.5.4') {
   }
   await save();
   return { directory, packageRoot, entries, reports, validation, save,
-    verify: () => verifyPerformanceEvidence({ directory, version, commit, packageRoot }) };
+    verify: () => verifyPerformanceEvidence({ directory, version, commit, packageRoot, sourceRoot: historicalSourceRoot }) };
 }
 
 function localPlayFixture() {

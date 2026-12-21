@@ -106,6 +106,7 @@ function normalizeWorldToken(raw, actorIds, { rawActorsById = new Map(), actorsB
     locked: token.locked === true,
     showName: token.showName !== false,
     effects: clone(array(token.effects)),
+    ...(Array.isArray(token.auras) ? { auras: clone(token.auras) } : {}),
   };
 }
 
@@ -282,6 +283,7 @@ function runtimeTokenFromWorld(token) {
     locked: token.locked,
     showName: token.showName,
     effects: clone(array(token.effects)),
+    ...(Array.isArray(token.auras) ? { auras: clone(token.auras) } : {}),
   };
 }
 

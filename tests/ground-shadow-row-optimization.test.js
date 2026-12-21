@@ -66,7 +66,7 @@ test('normalized ring winding is prepared once across source positions and stays
   };
   try {
     for (let x = 10; x < 30; x++) {
-      const input = { source: { x, y: 160, elevationMeters: 4 }, radiusUnits: 130,
+      const input = { source: { x, y: 160, elevationMeters: 0 }, radiusUnits: 130,
         occluders: prepared, metersPerUnit: 1, includeFacades: false };
       results.push({ input, actual: projectVisionOcclusion(input) });
     }

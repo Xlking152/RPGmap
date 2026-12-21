@@ -66,7 +66,6 @@ export async function startMapRuntimeBase({
   const ruleset = resolveRulesetReference(rulesetReference);
   setActiveRuleset({ id: ruleset.id, version: ruleset.version });
   const mapPackage = await mapPackageRegistry.load(mapReference);
-  const street = mapPackage.ambience ? await import('../render/street-life.js') : null;
   const initialLoad = await runtimeAdapters.prepare({ worldId, worldName, mapPackage, ruleset, storageAdapter,
     indexedDB: appContainer.ownerDocument.defaultView.indexedDB, raw: serverRuntime ? null : raw });
 
@@ -101,7 +100,6 @@ export async function startMapRuntimeBase({
       createVisionFogSystem(),
       createTokenRendererSystem(),
       createFeatureInteractionSystem(),
-      ...(street ? [street.createStreetSystem()] : []),
       createTokenElevationSystem(),
       createSceneAreaSystem(),
       createSceneAreaHandleSystem(),

@@ -13,7 +13,7 @@ test('Lanzhou authoring adapter retains v2.5.5 generated data and SVG for indepe
   ]);
   const runtimeData = JSON.parse(runtimeDataText);
   assert.equal(runtimeData.id, 'northern-song-lanzhou-1104');
-  assert.equal(runtimeData.version, '1.1.0');
+  assert.equal(runtimeData.version, '1.2.0');
   assert.equal(runtimeData.features.length, runtimeData.featureCount);
   assert.equal(runtimeData.features.length, 103);
   assert.equal(Object.hasOwn(runtimeData, 'svg'), false);

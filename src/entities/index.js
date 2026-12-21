@@ -78,6 +78,8 @@ export function createEntitySystem(options = {}) {
           createHandoutsPanel,
           evaluateAuraEffects,
           applyAuraDiffsToTokens,
+          collectSceneAuras,
+          hasAuraStatusResidue,
         }) => {
           if (destroyed) return null;
           actorTabbar?.removeEventListener('click', handleActorTabClick, true);
@@ -138,10 +140,16 @@ export function createEntitySystem(options = {}) {
               auraTimer = setTimeout(() => {
                 auraTimer = null;
                 const tokens = api.tokens?.list?.() || [];
-                const auras = tokens.flatMap(t => Array.isArray(t?.auras)
-                  ? t.auras.map(a => ({ ...a, sourceTokenId: t.id }))
-                  : []);
-                if (!auras.length) return;
+                const actors = api.actors?.list?.() || api.world?.get?.()?.actors || [];
+                const auras = typeof collectSceneAuras === 'function'
+                  ? collectSceneAuras(tokens, actors)
+                  : tokens.flatMap(t => Array.isArray(t?.auras)
+                    ? t.auras.map(a => ({ ...a, sourceTokenId: t.id }))
+                    : []);
+                const hasResidue = typeof hasAuraStatusResidue === 'function'
+                  ? hasAuraStatusResidue(tokens)
+                  : tokens.some(t => Array.isArray(t?.statuses) && t.statuses.some(st => String(st?.source || '').startsWith('aura:')));
+                if (!auras.length && !hasResidue) return;
                 const diffs = evaluateAuraEffects({
                   tokens,
                   auras,

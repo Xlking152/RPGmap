@@ -39,12 +39,15 @@ function stableVariant(value, count) {
 }
 
 export function resolveRuinsResource(feature, artAssets = {}, severe = false) {
-  const style = artAssets.ruins?.[feature.ruinStyle] ?? artAssets.ruins?.[feature.category];
+  const ruins = artAssets?.ruins || {};
+  const style = (feature?.ruinAssetId ? ruins[feature.ruinAssetId] : undefined)
+    ?? ruins[feature?.ruinStyle]
+    ?? ruins[feature?.category];
   const configured = severe ? style?.severe ?? style?.normal : style?.normal;
   const resource = typeof configured === 'string' ? { url: configured } : configured;
   if (resource?.url) return resource;
-  const atlas = artAssets.rubbleAtlas;
-  if (atlas?.url && feature.category === 'building') return atlas;
+  const atlas = artAssets?.rubbleAtlas;
+  if (atlas?.url && feature?.category === 'building') return atlas;
   return null;
 }
 

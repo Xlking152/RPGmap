@@ -57,21 +57,15 @@ test('map archive rejects invalid, duplicate and out-of-map viewpoints', () => {
   }
 });
 
-test('street lane and stops are optional and stop indices reference distinct route points', () => {
+test('legacy ambience metadata is silently ignored without throwing on map archive load', () => {
   const path = 'assets/walk.webp';
   const points = Array.from({length:10}, (_, x) => [x, x]);
   const check = extra => buildMapArchive({
     data: { ...minimal, ambience: { sprites: Array(8).fill(path), routes: [{ points, people:1, carts:0, ...extra }] } },
     assets: new Map([[path, Buffer.from('local')]]),
   });
-  for (const extra of [{}, {lane:0}, {lane:1.25,stops:[]}, {lane:3,stops:[0,1,2,3,4,5,6,9]}]) {
+  for (const extra of [{}, {lane:0}, {lane:1.25,stops:[]}, {lane:3,stops:[0,1,2,3,4,5,6,9]}, {lane:-1}, {stops:['bad']}]) {
     assert.doesNotThrow(() => check(extra));
-  }
-  for (const lane of [-.1, 3.01, '1', null, Infinity]) {
-    assert.throws(() => check({lane}), {code:'map_ambience_invalid'});
-  }
-  for (const stops of [null, {}, 2, [-1], [1.1], [10], ['0'], [0,0], [1,2,3,4,5,6,7,8,9]]) {
-    assert.throws(() => check({stops}), {code:'map_ambience_invalid'});
   }
 });
 

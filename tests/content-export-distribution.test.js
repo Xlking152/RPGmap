@@ -21,9 +21,9 @@ for (const fixtures of [false, true]) {
       await run(process.execPath, ['scripts/export-map-packages.mjs', ...args], { cwd: root, windowsHide: true });
       await run(process.execPath, ['scripts/export-ruleset-packages.mjs', ...args], { cwd: root, windowsHide: true });
       const names = (await readdir(directory)).sort();
-      assert.deepEqual(names, ['北宋兰州城-1.1.5.rpgmap', '地图打包记录.json', '无限规则-1.1.0.rpgrules', '规则打包记录.json', ...(fixtures ? ['fixtures'] : [])].sort());
-      const map = inspectMapArchive(await readFile(path.join(directory, '北宋兰州城-1.1.5.rpgmap')));
-      assert.equal(map.fingerprint, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
+      assert.deepEqual(names, ['北宋兰州城-1.2.0.rpgmap', '地图打包记录.json', '无限规则-1.1.0.rpgrules', '规则打包记录.json', ...(fixtures ? ['fixtures'] : [])].sort());
+      const map = inspectMapArchive(await readFile(path.join(directory, '北宋兰州城-1.2.0.rpgmap')));
+      assert.equal(map.fingerprint, '82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43');
       assert.equal(map.data.features.length, 103);
       const rules = inspectRulesetArchive(await readFile(path.join(directory, '无限规则-1.1.0.rpgrules')));
       assert.equal(rules.manifest.id, 'infinite-horror');
@@ -48,8 +48,8 @@ test('browser benchmarks find the production export without a private map-path o
     await run(process.execPath, ['scripts/export-map-packages.mjs', '--out', output], { cwd: root, windowsHide: true });
     await writeFile(path.join(directory, 'package.json'), JSON.stringify({ version: '3.2.0' }));
     const result = await installBrowserBenchmarkMap(directory, path.join(directory, 'UserData'), { archivePath: null });
-    assert.equal(result.path, path.join(output, '北宋兰州城-1.1.5.rpgmap'));
-    assert.equal(result.fingerprint, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
+    assert.equal(result.path, path.join(output, '北宋兰州城-1.2.0.rpgmap'));
+    assert.equal(result.fingerprint, '82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

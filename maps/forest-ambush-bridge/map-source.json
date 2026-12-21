@@ -1,0 +1,254 @@
+{
+  "id": "forest-ambush-bridge",
+  "name": "林间官道与伏击木桥",
+  "version": "1.0.0",
+  "theme": "neutral-nature",
+  "gridCols": 25,
+  "gridRows": 35,
+  "gridSizeMeters": 1.5,
+  "pixelsPerGrid": 128,
+  "initialView": [0, 0, 37.5, 52.5],
+  "L0": { "assetId": "L0-01" },
+  "L1": { "assetId": "L1-01" },
+  "L2": {
+    "assetId": "L2-01",
+    "fill": "#9baa7e",
+    "patches": [
+      {
+        "id": "road-north-south",
+        "assetId": "L2-02",
+        "polygon": [
+          [15.8, 0], [20.6, 0], [21.3, 10.5], [21.0, 21.8],
+          [21.4, 30.8], [21.8, 41.5], [20.8, 52.5],
+          [16.0, 52.5], [16.8, 41.5], [16.4, 30.8],
+          [16.2, 21.8], [16.5, 10.5]
+        ]
+      }
+    ],
+    "waterBodies": [
+      {
+        "id": "ambush-river",
+        "name": "林间溪河",
+        "assetId": "L2-04",
+        "isWater": true,
+        "waterLevelMeters": 0,
+        "polygon": [
+          [0, 22.6], [6.5, 22.0], [13.5, 22.8], [18.8, 23.0],
+          [25.0, 22.6], [31.5, 21.8], [37.5, 22.4],
+          [37.5, 28.6], [31.0, 28.0], [24.8, 28.8],
+          [18.8, 29.0], [13.2, 28.8], [6.2, 28.2], [0, 28.8]
+        ]
+      }
+    ],
+    "bankDecals": [
+      { "id": "bank-north-west", "assetId": "L2-05A", "x": 0, "y": 21.6, "width": 15.8, "height": 1.8 },
+      { "id": "bank-north-east", "assetId": "L2-05B", "x": 21.7, "y": 21.4, "width": 15.8, "height": 1.8 },
+      { "id": "bank-south-west", "assetId": "L2-05C", "x": 0, "y": 28.1, "width": 15.8, "height": 1.8, "rotation": 180 },
+      { "id": "bank-south-east", "assetId": "L2-05A", "x": 21.7, "y": 27.9, "width": 15.8, "height": 1.8, "rotation": 180 }
+    ],
+    "decorations": [
+      { "id": "decor-tree-nw-edge", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 6, "x": 0.4, "y": 0.6, "width": 4.0, "height": 4.0, "rotation": 14 },
+      { "id": "decor-tree-nw-mid", "assetId": "L4-04A", "layer": "L4", "shadowHeightMeters": 5.5, "x": 7.4, "y": 1.2, "width": 3.8, "height": 3.8, "rotation": -25 },
+      { "id": "decor-bush-nw-road", "assetId": "L4-04D", "layer": "L4", "shadowHeightMeters": 1.5, "x": 12.6, "y": 7.5, "width": 2.4, "height": 2.3, "rotation": 35 },
+      { "id": "decor-fern-nw-1", "assetId": "L4-04F", "layer": "L4", "shadowHeightMeters": 1.0, "x": 0.8, "y": 11.2, "width": 2.4, "height": 2.2, "rotation": -18 },
+      { "id": "decor-tree-ne-edge", "assetId": "L4-04B", "layer": "L4", "shadowHeightMeters": 6, "x": 32.8, "y": 1.0, "width": 4.2, "height": 4.2, "rotation": 42 },
+      { "id": "decor-bush-ne-1", "assetId": "L4-04E", "layer": "L4", "shadowHeightMeters": 1.4, "x": 23.0, "y": 3.2, "width": 2.5, "height": 2.3, "rotation": -15 },
+      { "id": "decor-rock-ne-bank", "assetId": "L4-01C", "layer": "L4", "shadowHeightMeters": 1.8, "x": 22.6, "y": 18.8, "width": 2.6, "height": 1.6, "rotation": 8 },
+      { "id": "decor-tree-sw-edge", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 6, "x": 0.5, "y": 37.8, "width": 4.2, "height": 4.2, "rotation": -30 },
+      { "id": "decor-tree-sw-bot", "assetId": "L4-04A", "layer": "L4", "shadowHeightMeters": 5.8, "x": 3.2, "y": 46.8, "width": 4.2, "height": 4.2, "rotation": 22 },
+      { "id": "decor-bush-sw-road", "assetId": "L4-04D", "layer": "L4", "shadowHeightMeters": 1.4, "x": 12.2, "y": 47.0, "width": 2.6, "height": 2.4, "rotation": -40 },
+      { "id": "decor-tree-se-1", "assetId": "L4-04B", "layer": "L4", "shadowHeightMeters": 5.6, "x": 32.2, "y": 43.2, "width": 4.4, "height": 4.4, "rotation": 18 },
+      { "id": "decor-tree-se-2", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 5.8, "x": 25.0, "y": 46.5, "width": 4.0, "height": 4.0, "rotation": -20 },
+      { "id": "decor-fern-se", "assetId": "L4-04F", "layer": "L4", "shadowHeightMeters": 1.0, "x": 23.2, "y": 31.8, "width": 2.3, "height": 2.1, "rotation": 25 },
+      { "id": "decor-rock-sw-bank", "assetId": "L4-02E", "layer": "L4", "shadowHeightMeters": 1.4, "x": 6.4, "y": 29.8, "width": 2.8, "height": 1.7, "rotation": -10 }
+    ]
+  },
+  "L3": { "assetId": "L3-03" },
+  "terrainElevationZones": [
+    {
+      "id": "north-bank-basin",
+      "name": "北岸低洼凹陷",
+      "kind": "depression",
+      "elevationMeters": -1.5,
+      "polygon": [
+        [26.2, 16.0], [31.0, 15.6], [34.8, 16.8], [35.4, 20.0],
+        [34.2, 22.2], [29.6, 22.4], [25.8, 21.4], [25.2, 18.4]
+      ]
+    },
+    {
+      "id": "south-bank-knoll",
+      "name": "南岸林坡",
+      "kind": "hill",
+      "assetId": "L4-01A",
+      "elevationMeters": 2.0,
+      "polygon": [
+        [26.4, 32.2], [31.5, 31.8], [35.2, 33.6], [35.6, 38.2],
+        [34.0, 41.8], [29.2, 42.2], [25.6, 40.4], [25.2, 35.6]
+      ]
+    }
+  ],
+  "L4": [
+    {
+      "id": "ambush-wood-bridge",
+      "name": "官道木桥",
+      "category": "bridge",
+      "material": "wood",
+      "assetId": "L4-03A",
+      "bridgeOverWater": true,
+      "blocksMovement": false,
+      "blocksVision": false,
+      "x": 15.75,
+      "y": 22.4,
+      "width": 6,
+      "height": 7.2,
+      "showLabel": true
+    },
+    {
+      "id": "tree-nw-1",
+      "name": "古松（西北甲）",
+      "category": "tree",
+      "material": "wood",
+      "assetId": "L4-04C",
+      "blockingHeightMeters": 6,
+      "x": 3,
+      "y": 4,
+      "width": 3.4,
+      "height": 3.4
+    },
+    {
+      "id": "tree-nw-2",
+      "name": "阔叶乔木（西北乙）",
+      "category": "tree",
+      "material": "wood",
+      "assetId": "L4-04A",
+      "blockingHeightMeters": 6,
+      "x": 10.5,
+      "y": 17,
+      "width": 3.4,
+      "height": 3.4
+    },
+    {
+      "id": "tree-ne-1",
+      "name": "阔叶乔木（东北甲）",
+      "category": "tree",
+      "material": "wood",
+      "assetId": "L4-04B",
+      "blockingHeightMeters": 5.5,
+      "x": 27,
+      "y": 6,
+      "width": 3.4,
+      "height": 3.4
+    },
+    {
+      "id": "tree-ne-2",
+      "name": "古松（东北乙）",
+      "category": "tree",
+      "material": "wood",
+      "assetId": "L4-04C",
+      "blockingHeightMeters": 5.5,
+      "x": 31,
+      "y": 11,
+      "width": 3.4,
+      "height": 3.4
+    },
+    {
+      "id": "tree-sw-1",
+      "name": "老榆树（西南甲）",
+      "category": "tree",
+      "material": "wood",
+      "assetId": "L4-04A",
+      "blockingHeightMeters": 6,
+      "x": 4,
+      "y": 33,
+      "width": 3.6,
+      "height": 3.6
+    },
+    {
+      "id": "tree-sw-2",
+      "name": "老榆树（西南乙）",
+      "category": "tree",
+      "material": "wood",
+      "assetId": "L4-04B",
+      "blockingHeightMeters": 6,
+      "x": 9,
+      "y": 43,
+      "width": 3.6,
+      "height": 3.6
+    },
+    {
+      "id": "tree-se-1",
+      "name": "灌木丛（东南）",
+      "category": "vegetation",
+      "material": "wood",
+      "assetId": "L4-04D",
+      "blockingHeightMeters": 2.2,
+      "x": 29,
+      "y": 35,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": "bush-sw-1",
+      "name": "灌木丛（西南）",
+      "category": "vegetation",
+      "material": "wood",
+      "assetId": "L4-04E",
+      "blockingHeightMeters": 1.8,
+      "x": 3,
+      "y": 17,
+      "width": 2.4,
+      "height": 2.2
+    },
+    {
+      "id": "ambush-barricade-south",
+      "name": "蕨类灌木掩体",
+      "category": "obstacle",
+      "material": "wood",
+      "assetId": "L4-04F",
+      "blockingHeightMeters": 1.4,
+      "x": 12.2,
+      "y": 31.5,
+      "width": 2.4,
+      "height": 2.0
+    }
+  ],
+  "viewpoints": [
+    { "id": "vp-bridge", "name": "伏击木桥", "bounds": [8, 16, 30, 36] },
+    { "id": "vp-overview", "name": "林道全图", "bounds": [0, 0, 37.5, 52.5] }
+  ],
+  "spawnPoints": [
+    {
+      "id": "spawn_south_road",
+      "name": "南岸官道",
+      "label": "南岸入口",
+      "x": 18.75,
+      "y": 42,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 0,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_north_road",
+      "name": "北岸官道",
+      "label": "北岸入口",
+      "x": 18.75,
+      "y": 9,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 180,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_west_woods",
+      "name": "西侧林间空地",
+      "label": "西林伏击点",
+      "x": 7.5,
+      "y": 12,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 90,
+      "defaultFormation": "spread"
+    }
+  ]
+}

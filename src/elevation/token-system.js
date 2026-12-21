@@ -153,7 +153,7 @@ export function createTokenElevationSystem() {
         row.className = 'token-elevation-hud-row';
         const down = documentNode.createElement('button'); down.type = 'button'; down.textContent = '−5';
         const input = documentNode.createElement('input');
-        input.type = 'number'; input.min = '0'; input.step = '5'; input.value = String(tokenElevationMeters(token));
+        input.type = 'number'; input.step = '5'; input.value = String(tokenElevationMeters(token));
         input.setAttribute('aria-label', 'Token elevation in meters');
         const up = documentNode.createElement('button'); up.type = 'button'; up.textContent = '+5';
         [down, input, up].forEach(control => { control.disabled = !allowed; });
@@ -168,7 +168,7 @@ export function createTokenElevationSystem() {
         const commit = async next => {
           if (await setTokenElevation(token.id, next)) input.value = String(tokenElevationMeters(api.tokens.get(token.id)));
         };
-        down.addEventListener('click', event => { event.stopPropagation(); void commit(Math.max(0, tokenElevationMeters(api.tokens.get(token.id)) - 5)); });
+        down.addEventListener('click', event => { event.stopPropagation(); void commit(tokenElevationMeters(api.tokens.get(token.id)) - 5); });
         up.addEventListener('click', event => { event.stopPropagation(); void commit(tokenElevationMeters(api.tokens.get(token.id)) + 5); });
         input.addEventListener('change', () => void commit(input.value));
         input.addEventListener('keydown', event => {

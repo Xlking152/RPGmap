@@ -13,6 +13,8 @@ import {
   isInfiniteAmmoEnabled,
 } from '../../src/actor/weapon-ammo.js';
 import { isAlly } from '../../src/actions/targeting.js';
+import { allocateSpawnSlots } from '../../src/spatial/kernel.js';
+import { collectTokenAuras } from '../../src/aura/engine.js';
 import {
   awardActorXp,
   getActorProgressionSummary,
@@ -74,6 +76,7 @@ const WRITE_TOOLS = [
   'push_handout',
   'ping_map',
   'set_actor_disposition',
+  'transition_scene_tokens',
 ];
 
 function fail(message, code = 'mcp_invalid_params') {
@@ -342,6 +345,211 @@ function formatCombatSummary(combat, scene, worldV2) {
     currentCombatant: combatants[turnIndex] || null,
     combatants,
   };
+}
+
+function formatSpawnPoints(map) {
+  const list = Array.isArray(map?.spawnPoints) ? map.spawnPoints : [];
+  return list
+    .filter(pt => pt && typeof pt === 'object' && pt.id != null)
+    .map(pt => {
+      const name = typeof pt.name === 'string' && pt.name.trim() ? pt.name.trim() : String(pt.id);
+      const label = typeof pt.label === 'string' && pt.label.trim() ? pt.label.trim() : name;
+      const radiusMeters = Number.isFinite(Number(pt.radiusMeters)) && Number(pt.radiusMeters) > 0
+        ? Number(pt.radiusMeters)
+        : 4.5;
+      const defaultFormation = pt.defaultFormation === 'spread' ? 'spread' : 'compact';
+      const facingDeg = Number.isFinite(Number(pt.facingDeg))
+        ? ((Number(pt.facingDeg) % 360) + 360) % 360
+        : undefined;
+      return {
+        id: String(pt.id),
+        name,
+        label,
+        x: Number(pt.x) || 0,
+        y: Number(pt.y) || 0,
+        ...(pt.elevationMeters !== undefined && pt.elevationMeters !== null && Number.isFinite(Number(pt.elevationMeters))
+          ? { elevationMeters: Number(pt.elevationMeters) }
+          : {}),
+        radiusMeters,
+        defaultFormation,
+        ...(facingDeg !== undefined ? { facingDeg } : {}),
+      };
+    });
+}
+
+function resolveTransitionSpawnPoint(targetMap, args) {
+  const spawns = formatSpawnPoints(targetMap);
+  if (args.spawnPointId !== undefined && args.spawnPointId !== null && String(args.spawnPointId).trim() !== '') {
+    const requestedId = asString(args.spawnPointId, 'spawnPointId', { maxLength: 160 });
+    const matched = spawns.find(pt => pt.id === requestedId);
+    if (!matched) throw fail(`目标地图找不到出生点：${requestedId}`, 'spawn_point_not_found');
+    return matched;
+  }
+  if (args.x !== undefined && args.y !== undefined) {
+    const x = asFiniteNumber(Number(args.x), 'x');
+    const y = asFiniteNumber(Number(args.y), 'y');
+    const elevationMeters = args.elevationMeters !== undefined
+      ? asFiniteNumber(Number(args.elevationMeters), 'elevationMeters')
+      : undefined;
+    return {
+      id: null,
+      name: '自定义落点',
+      label: '自定义落点',
+      x,
+      y,
+      ...(elevationMeters !== undefined ? { elevationMeters } : {}),
+      radiusMeters: 4.5,
+      defaultFormation: 'compact',
+    };
+  }
+  if (spawns.length > 0) return spawns[0];
+  const viewpoints = Array.isArray(targetMap?.viewpoints) ? targetMap.viewpoints : [];
+  const vp = viewpoints[0];
+  if (vp && Array.isArray(vp.bounds) && vp.bounds.length >= 4) {
+    const [minX, minY, maxX, maxY] = vp.bounds.map(Number);
+    if ([minX, minY, maxX, maxY].every(Number.isFinite)) {
+      return {
+        id: vp.id ? String(vp.id) : null,
+        name: vp.name || vp.label || '默认视角中心',
+        label: vp.label || vp.name || '默认视角中心',
+        x: (minX + maxX) / 2,
+        y: (minY + maxY) / 2,
+        radiusMeters: 4.5,
+        defaultFormation: 'compact',
+      };
+    }
+  }
+  const w = Number(targetMap?.width) || 1000;
+  const h = Number(targetMap?.height) || 1000;
+  return {
+    id: null,
+    name: '地图中心',
+    label: '地图中心',
+    x: w / 2,
+    y: h / 2,
+    radiusMeters: 4.5,
+    defaultFormation: 'compact',
+  };
+}
+
+function effectSourceString(effect) {
+  if (!effect || typeof effect !== 'object') return '';
+  if (typeof effect.source === 'string') return effect.source;
+  if (effect.source && typeof effect.source === 'object') {
+    return String(effect.source.sourceKey ?? effect.source.key ?? effect.source.id ?? '');
+  }
+  return '';
+}
+
+function isAuraEffectFromMovedSource(effect, movedTokenIds) {
+  const src = effectSourceString(effect);
+  if (!src.startsWith('aura:')) return false;
+  const parts = src.split(':');
+  return parts.length >= 2 && movedTokenIds.has(parts[1]);
+}
+
+function applyTempBuffPolicyToList(list, { policy, deltaRounds, targetType, targetId, clearedBuffs, movedTokenIds = null }) {
+  if (!Array.isArray(list) || !list.length) return { changed: false, next: list };
+  let changed = false;
+  const next = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') {
+      next.push(raw);
+      continue;
+    }
+    const effect = structuredClone(raw);
+    const src = effectSourceString(effect);
+    const isAura = src.startsWith('aura:') || effect.isAura === true;
+    const isOrphanAura = Boolean(movedTokenIds && movedTokenIds.size > 0 && isAuraEffectFromMovedSource(effect, movedTokenIds));
+
+    if (isOrphanAura) {
+      changed = true;
+      clearedBuffs.push({
+        targetType,
+        targetId,
+        effectId: effect.id != null ? String(effect.id) : null,
+        definitionId: effect.definitionId ?? effect.statusId ?? null,
+        name: effect.name || effect.definitionId || effect.statusId || effect.id || 'aura',
+        reason: 'aura_source_left_scene',
+      });
+      continue;
+    }
+
+    if (policy === 'clear_encounter') {
+      const unit = String(effect.duration?.unit || '');
+      const hasShortDuration = effect.encounterOnly === true
+        || (Number.isFinite(Number(effect.durationRounds)) && Number(effect.durationRounds) > 0)
+        || (Number.isFinite(Number(effect.remainingRounds)) && Number(effect.remainingRounds) > 0)
+        || unit === 'rounds'
+        || unit === 'turns';
+      if (isAura || hasShortDuration) {
+        changed = true;
+        clearedBuffs.push({
+          targetType,
+          targetId,
+          effectId: effect.id != null ? String(effect.id) : null,
+          definitionId: effect.definitionId ?? effect.statusId ?? null,
+          name: effect.name || effect.definitionId || effect.statusId || effect.id || 'effect',
+          reason: isAura ? 'aura_cleared' : 'encounter_ended',
+        });
+        continue;
+      }
+    } else if (policy === 'advance_minutes' && deltaRounds > 0) {
+      const unit = String(effect.duration?.unit || '');
+      if (effect.duration && (unit === 'rounds' || unit === 'turns')) {
+        const currentRemaining = Number(effect.duration.remaining);
+        if (Number.isFinite(currentRemaining) && currentRemaining > 0) {
+          const nextRemaining = currentRemaining - deltaRounds;
+          changed = true;
+          if (nextRemaining <= 0) {
+            clearedBuffs.push({
+              targetType,
+              targetId,
+              effectId: effect.id != null ? String(effect.id) : null,
+              definitionId: effect.definitionId ?? effect.statusId ?? null,
+              name: effect.name || effect.definitionId || effect.statusId || effect.id || 'effect',
+              reason: 'duration_expired',
+            });
+            continue;
+          }
+          effect.duration = { ...effect.duration, remaining: nextRemaining };
+        }
+      } else if (effect.remainingRounds !== undefined && Number.isFinite(Number(effect.remainingRounds))) {
+        const nextRemaining = Number(effect.remainingRounds) - deltaRounds;
+        changed = true;
+        if (nextRemaining <= 0) {
+          clearedBuffs.push({
+            targetType,
+            targetId,
+            effectId: effect.id != null ? String(effect.id) : null,
+            definitionId: effect.definitionId ?? effect.statusId ?? null,
+            name: effect.name || effect.definitionId || effect.statusId || effect.id || 'effect',
+            reason: 'duration_expired',
+          });
+          continue;
+        }
+        effect.remainingRounds = nextRemaining;
+      } else if (effect.durationRounds !== undefined && Number.isFinite(Number(effect.durationRounds))) {
+        const nextRemaining = Number(effect.durationRounds) - deltaRounds;
+        changed = true;
+        if (nextRemaining <= 0) {
+          clearedBuffs.push({
+            targetType,
+            targetId,
+            effectId: effect.id != null ? String(effect.id) : null,
+            definitionId: effect.definitionId ?? effect.statusId ?? null,
+            name: effect.name || effect.definitionId || effect.statusId || effect.id || 'effect',
+            reason: 'duration_expired',
+          });
+          continue;
+        }
+        effect.remainingRounds = nextRemaining;
+      }
+    }
+
+    next.push(effect);
+  }
+  return { changed, next };
 }
 
 function listSceneDoors(scene, map) {
@@ -1848,6 +2056,32 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'transition_scene_tokens',
+    description: '原子化跨场景迁团：将整队 PC（及可选随行召唤物/动物伙伴）或指定角色迁移至目标场景的命名出生点并自动排布无重叠队形，完整继承 PC 核心状态、自定义资源与光环；重返旧图时自动复用同 actorId 棋子且完整保留旧图破坏、灌水、门状态与探索迷雾。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['targetSceneId'],
+      properties: {
+        targetSceneId: { type: 'string', description: '目标场景 ID（必填，可从 get_map_state.scenes 获取）。' },
+        spawnPointId: { type: 'string', description: '可选，目标地图的命名出生点 ID（可从 get_map_state.spawnPoints 获取）。' },
+        x: { type: 'number', description: '可选，兜底目标 X 坐标（仅在未传 spawnPointId 时使用）。' },
+        y: { type: 'number', description: '可选，兜底目标 Y 坐标（仅在未传 spawnPointId 时使用）。' },
+        elevationMeters: { type: 'number', description: '可选，兜底初始高程（米，支持负值）。' },
+        scope: { type: 'string', enum: ['party', 'selected'], description: '迁移范围：party（整队，默认）或 selected（指定分队）。' },
+        actorIds: { type: 'array', items: { type: 'string' }, description: 'scope="selected" 时指定迁移的角色 ID 列表。' },
+        tokenIds: { type: 'array', items: { type: 'string' }, description: 'scope="selected" 时指定迁移的棋子 ID 列表。' },
+        includeCompanions: { type: 'boolean', description: 'scope="party" 时是否自动携带随行召唤物/友方非链接随从，默认 true。' },
+        formation: { type: 'string', enum: ['compact', 'spread'], description: '队形间距：compact（紧凑 ~1.5m）或 spread（散开 ~3.0m）；默认取出生点 defaultFormation。' },
+        activateTargetScene: { type: 'boolean', description: '是否同步切换当前活动场景到目标场景，默认 true。' },
+        endSourceCombat: { type: 'boolean', description: 'scope="party" 且源场景有进行中战斗时是否自动结束战斗，默认 true。' },
+        tempBuffPolicy: { type: 'string', enum: ['keep', 'clear_encounter', 'advance_minutes'], description: '临时 Buff 处理策略：keep（默认保留）/ clear_encounter（清理单场/短时与残余光环）/ advance_minutes（按时间推进轮数）。' },
+        travelMinutes: { type: 'number', description: 'tempBuffPolicy="advance_minutes" 时推进的分钟数（1 分钟 = 10 轮）。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的转场剧情描述。' },
+      },
+    },
+  },
 ];
 
 function toolJsonResult(data, isError = false) {
@@ -1871,7 +2105,7 @@ export function createMcpRuntime({
   onPushHandout = null,
   onPingMap = null,
   readOnly = false,
-  appVersion = '3.6.1',
+  appVersion = '3.7.0',
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
@@ -2625,6 +2859,394 @@ export function createMcpRuntime({
         tool: 'switch_scene',
         sceneId: String(targetScene.id),
         name: targetScene.name || String(targetScene.id),
+      };
+      return { ops, summary };
+    }
+
+    if (toolName === 'transition_scene_tokens') {
+      const worldV2 = activeWorldV2(state);
+      const sourceScene = scene;
+      const targetSceneId = asString(args.targetSceneId, 'targetSceneId', { maxLength: 160 });
+      const targetScene = findScene(state, targetSceneId, draftState);
+      const targetMap = getMapForScene(targetScene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
+      const scope = args.scope === 'selected' ? 'selected' : 'party';
+      if (args.scope !== undefined && !['party', 'selected'].includes(String(args.scope))) {
+        throw fail('scope 必须是 party 或 selected', 'invalid_argument');
+      }
+      const includeCompanions = args.includeCompanions !== false;
+      const activateTargetScene = args.activateTargetScene !== false;
+      const endSourceCombat = args.endSourceCombat !== false;
+      const tempBuffPolicy = args.tempBuffPolicy === undefined ? 'keep' : String(args.tempBuffPolicy);
+      if (!['keep', 'clear_encounter', 'advance_minutes'].includes(tempBuffPolicy)) {
+        throw fail('tempBuffPolicy 必须是 keep / clear_encounter / advance_minutes', 'invalid_argument');
+      }
+      const travelMinutes = tempBuffPolicy === 'advance_minutes'
+        ? Math.max(0, asFiniteNumber(Number(args.travelMinutes ?? 0), 'travelMinutes', { min: 0 }))
+        : undefined;
+      const deltaRounds = tempBuffPolicy === 'advance_minutes'
+        ? Math.max(0, Math.round((travelMinutes || 0) * 10))
+        : 0;
+      const spawnPoint = resolveTransitionSpawnPoint(targetMap, args);
+      const formation = args.formation !== undefined
+        ? (args.formation === 'spread' ? 'spread' : args.formation === 'compact' ? 'compact' : (() => { throw fail('formation 必须是 compact 或 spread', 'invalid_argument'); })())
+        : (spawnPoint.defaultFormation === 'spread' ? 'spread' : 'compact');
+
+      const sourceTokens = sceneTokensWithDraft(sourceScene, draftState);
+      const targetTokens = String(targetScene.id) === String(sourceScene.id)
+        ? sourceTokens
+        : sceneTokensWithDraft(targetScene, draftState);
+      const movingEntries = [];
+      const selectedSourceTokenIds = new Set();
+      const selectedActorIds = new Set();
+
+      if (scope === 'party') {
+        for (const tok of sourceTokens) {
+          const actor = findActor(worldV2, tok.actorId, draftState);
+          if (!actor) continue;
+          const isLinkedPc = tok.actorLink !== false && actor.type === 'pc';
+          if (isLinkedPc) {
+            selectedSourceTokenIds.add(String(tok.id));
+            selectedActorIds.add(String(actor.id));
+            movingEntries.push({ sourceToken: tok, actor, fromSourceScene: true });
+          }
+        }
+        // If current scene holds no PC tokens yet, fall back to World PC actors.
+        if (movingEntries.length === 0) {
+          for (const actor of worldV2.actors || []) {
+            if (actor?.type !== 'pc') continue;
+            selectedActorIds.add(String(actor.id));
+            movingEntries.push({ sourceToken: null, actor, fromSourceScene: false });
+          }
+        }
+        if (includeCompanions) {
+          const partyControllerUsers = new Set();
+          for (const entry of movingEntries) {
+            for (const uid of entry.sourceToken?.controllerUserIds || []) partyControllerUsers.add(String(uid));
+          }
+          for (const tok of sourceTokens) {
+            if (selectedSourceTokenIds.has(String(tok.id)) || tok.actorLink !== false) continue;
+            const actor = findActor(worldV2, tok.actorId, draftState);
+            if (!actor) continue;
+            const disp = resolveActorDisposition(actor, tok);
+            if (disp !== 'friendly') continue;
+            const isSummon = actor.type === 'summon';
+            const sharedController = Array.isArray(tok.controllerUserIds)
+              && tok.controllerUserIds.some(uid => partyControllerUsers.has(String(uid)));
+            const ownedByPc = (tok.ownerActorId && selectedActorIds.has(String(tok.ownerActorId)))
+              || (actor.ownerActorId && selectedActorIds.has(String(actor.ownerActorId)));
+            if (isSummon || sharedController || ownedByPc) {
+              selectedSourceTokenIds.add(String(tok.id));
+              movingEntries.push({ sourceToken: tok, actor, fromSourceScene: true });
+            }
+          }
+        }
+      } else {
+        const reqActorIds = Array.isArray(args.actorIds) ? args.actorIds.map(v => asString(v, 'actorIds[]', { maxLength: 160 })) : [];
+        const reqTokenIds = Array.isArray(args.tokenIds) ? args.tokenIds.map(v => asString(v, 'tokenIds[]', { maxLength: 160 })) : [];
+        if (!reqActorIds.length && !reqTokenIds.length) {
+          throw fail('scope="selected" 时请至少提供 actorIds 或 tokenIds', 'invalid_argument');
+        }
+        const actorIdSet = new Set(reqActorIds);
+        const tokenIdSet = new Set(reqTokenIds);
+        for (const tok of sourceTokens) {
+          const matchToken = tokenIdSet.has(String(tok.id));
+          const matchActor = tok.actorId != null && actorIdSet.has(String(tok.actorId));
+          if (!matchToken && !matchActor) continue;
+          const actor = findActor(worldV2, tok.actorId, draftState);
+          if (!actor) continue;
+          selectedSourceTokenIds.add(String(tok.id));
+          if (tok.actorLink !== false) selectedActorIds.add(String(actor.id));
+          movingEntries.push({ sourceToken: tok, actor, fromSourceScene: true });
+        }
+        for (const aid of actorIdSet) {
+          if (selectedActorIds.has(aid)) continue;
+          const actor = findActor(worldV2, aid, draftState);
+          if (!actor) continue;
+          if (actor.type === 'pc' || !['monster', 'npc', 'summon'].includes(actor.type)) {
+            selectedActorIds.add(String(actor.id));
+            movingEntries.push({ sourceToken: null, actor, fromSourceScene: false });
+          }
+        }
+      }
+
+      if (movingEntries.length === 0) {
+        throw fail('未找到符合条件的待迁移角色或棋子', 'no_tokens_to_transition');
+      }
+
+      const sameScene = String(targetScene.id) === String(sourceScene.id);
+      const reusedTokenIds = new Set();
+      const targetExistingByActor = new Map();
+      for (const tok of targetTokens) {
+        if (tok.actorLink !== false && tok.actorId != null && !targetExistingByActor.has(String(tok.actorId))) {
+          targetExistingByActor.set(String(tok.actorId), tok);
+        }
+      }
+      for (const entry of movingEntries) {
+        if (entry.sourceToken?.actorLink === false) continue;
+        const existing = targetExistingByActor.get(String(entry.actor.id));
+        if (existing) reusedTokenIds.add(String(existing.id));
+      }
+
+      const occupiedPositions = targetTokens
+        .filter(tok => !reusedTokenIds.has(String(tok.id)) && (!sameScene || !selectedSourceTokenIds.has(String(tok.id))))
+        .filter(tok => (tok.placement ?? 'map') === 'map' && Number.isFinite(Number(tok.x)) && Number.isFinite(Number(tok.y)))
+        .map(tok => ({ x: Number(tok.x), y: Number(tok.y) }));
+
+      const slots = allocateSpawnSlots(targetMap, targetScene, spawnPoint, movingEntries.length, {
+        formation,
+        occupiedPositions,
+      });
+
+      const currentCombat = draftState ? draftState.combat : (state?.preferences?.combatSystem?.combat || null);
+      let endedSourceCombat = false;
+      if (scope === 'party' && endSourceCombat && currentCombat?.state === 'active') {
+        ops.push({
+          type: 'combat.replace',
+          payload: { combatSystem: { schemaVersion: 2, combat: null } },
+        });
+        if (draftState) draftState.combat = null;
+        endedSourceCombat = true;
+      }
+
+      const clearedBuffs = [];
+      const movedSourceTokenIds = new Set(
+        sameScene ? [] : movingEntries.filter(e => e.fromSourceScene && e.sourceToken).map(e => String(e.sourceToken.id)),
+      );
+      const updatedActorIds = new Set();
+      const actorByIdMap = new Map((worldV2.actors || []).map(a => [String(a.id), a]));
+
+      for (const entry of movingEntries) {
+        const isLinked = entry.sourceToken ? entry.sourceToken.actorLink !== false : true;
+        if (!isLinked || updatedActorIds.has(String(entry.actor.id))) continue;
+        const res = applyTempBuffPolicyToList(entry.actor.effects, {
+          policy: tempBuffPolicy,
+          deltaRounds,
+          targetType: 'actor',
+          targetId: String(entry.actor.id),
+          clearedBuffs,
+          movedTokenIds: null,
+        });
+        if (res.changed) {
+          const updatedActor = { ...structuredClone(entry.actor), effects: res.next };
+          ops.push({ type: 'actor.upsert', payload: { actor: updatedActor } });
+          updatedActorIds.add(String(entry.actor.id));
+        }
+      }
+
+      const leftBehindTokenIds = [];
+      if (!sameScene) {
+        for (const tok of sourceTokens) {
+          if (selectedSourceTokenIds.has(String(tok.id))) continue;
+          leftBehindTokenIds.push(String(tok.id));
+          if (movedSourceTokenIds.size === 0) continue;
+          const effRes = applyTempBuffPolicyToList(tok.effects, {
+            policy: 'keep',
+            deltaRounds: 0,
+            targetType: 'token',
+            targetId: String(tok.id),
+            clearedBuffs,
+            movedTokenIds: movedSourceTokenIds,
+          });
+          const statusRes = applyTempBuffPolicyToList(tok.statuses, {
+            policy: 'keep',
+            deltaRounds: 0,
+            targetType: 'token',
+            targetId: String(tok.id),
+            clearedBuffs,
+            movedTokenIds: movedSourceTokenIds,
+          });
+          const deltaRes = tok.actorDelta?.effects
+            ? applyTempBuffPolicyToList(tok.actorDelta.effects, {
+              policy: 'keep',
+              deltaRounds: 0,
+              targetType: 'syntheticActor',
+              targetId: String(tok.id),
+              clearedBuffs,
+              movedTokenIds: movedSourceTokenIds,
+            })
+            : { changed: false, next: null };
+          if (effRes.changed || statusRes.changed || deltaRes.changed) {
+            const cleaned = structuredClone(tok);
+            if (effRes.changed) cleaned.effects = effRes.next;
+            if (statusRes.changed) cleaned.statuses = statusRes.next;
+            if (deltaRes.changed) cleaned.actorDelta = { ...cleaned.actorDelta, effects: deltaRes.next };
+            ops.push({ type: 'token.upsert', payload: { sceneId: String(sourceScene.id), token: cleaned } });
+          }
+        }
+      }
+
+      const existingTargetIds = new Set(targetTokens.map(t => String(t.id)));
+      const migratedTokens = [];
+      for (let i = 0; i < movingEntries.length; i += 1) {
+        const entry = movingEntries[i];
+        const srcTok = entry.sourceToken;
+        const actor = entry.actor;
+        const isLinked = srcTok ? srcTok.actorLink !== false : true;
+        const slot = slots[i] || {
+          x: Number(spawnPoint.x) || 0,
+          y: Number(spawnPoint.y) || 0,
+          elevationMeters: Number(spawnPoint.elevationMeters) || 0,
+          rotation: Number(spawnPoint.facingDeg) || 0,
+        };
+
+        const existingTarget = isLinked ? targetExistingByActor.get(String(actor.id)) : null;
+        const reused = Boolean(existingTarget);
+        let nextTokenId;
+        if (reused) {
+          nextTokenId = String(existingTarget.id);
+        } else if (srcTok && (!existingTargetIds.has(String(srcTok.id)) || sameScene)) {
+          nextTokenId = String(srcTok.id);
+        } else {
+          nextTokenId = `tok-${randomUUID().slice(0, 8)}`;
+        }
+        existingTargetIds.add(nextTokenId);
+
+        const baseToken = reused
+          ? structuredClone(existingTarget)
+          : (srcTok ? structuredClone(srcTok) : {
+            id: nextTokenId,
+            actorId: String(actor.id),
+            actorLink: true,
+            actorDelta: null,
+            name: actor.name || String(actor.id),
+            placement: 'map',
+            diameterMeters: Number(actor.prototypeToken?.diameterMeters) || 1,
+            color: actor.prototypeToken?.color || '#3d9b63',
+            texture: structuredClone(actor.prototypeToken?.texture || { src: actor.img || null }),
+            showName: actor.prototypeToken?.showName !== false,
+            locked: false,
+            movement: { mode: 'walk', budgetMetersPerTurn: null, spentMeters: 0, adjudicationRequired: false },
+            light: { enabled: false, rangeMeters: 0, intensity: 1, color: '#fff3c4', elevationOffsetMeters: 0, occlusion: 'scene' },
+            controllerUserIds: [],
+            visibility: { mode: 'public', userIds: [] },
+            vision: { enabled: true, preciseRangeOverrideMeters: null, vagueRangeOverrideMeters: null, overrideUserIds: [] },
+            effects: [],
+            disposition: resolveActorDisposition(actor),
+          });
+
+        const nextToken = {
+          ...baseToken,
+          id: nextTokenId,
+          actorId: String(actor.id),
+          actorLink: isLinked,
+          placement: 'map',
+          featureId: null,
+          x: slot.x,
+          y: slot.y,
+          elevationMeters: slot.elevationMeters,
+          rotation: slot.rotation,
+        };
+
+        // Preserve companion / token state faithfully across scenes.
+        if (srcTok) {
+          if (!isLinked) {
+            nextToken.actorDelta = structuredClone(srcTok.actorDelta || {});
+          } else {
+            nextToken.actorDelta = null;
+          }
+          for (const field of ['vision', 'light', 'visibility', 'controllerUserIds', 'disposition', 'diameterMeters', 'showName', 'color', 'texture', 'movement', 'name']) {
+            if (srcTok[field] !== undefined) nextToken[field] = structuredClone(srcTok[field]);
+          }
+          if (srcTok.effects !== undefined) nextToken.effects = structuredClone(srcTok.effects);
+          if (srcTok.statuses !== undefined) nextToken.statuses = structuredClone(srcTok.statuses);
+          const mergedAuras = isLinked
+            ? collectTokenAuras(srcTok, actorByIdMap)
+            : (Array.isArray(srcTok.auras) ? structuredClone(srcTok.auras) : undefined);
+          if (Array.isArray(srcTok.auras)) nextToken.auras = structuredClone(srcTok.auras);
+          else if (reused && Array.isArray(existingTarget?.auras)) nextToken.auras = structuredClone(existingTarget.auras);
+          else if (isLinked && mergedAuras.length > 0 && !Array.isArray(actor.auras)) {
+            nextToken.auras = mergedAuras.map(({ sourceTokenId: _ignore, ...rest }) => structuredClone(rest));
+          }
+        } else if (Array.isArray(actor.auras) && actor.auras.length && !Array.isArray(nextToken.auras)) {
+          // Canonical actor.auras remains the single source of truth on actor; no need to duplicate unless present.
+        }
+
+        const effRes = applyTempBuffPolicyToList(nextToken.effects, {
+          policy: tempBuffPolicy,
+          deltaRounds,
+          targetType: 'token',
+          targetId: nextTokenId,
+          clearedBuffs,
+          movedTokenIds: null,
+        });
+        if (effRes.changed) nextToken.effects = effRes.next;
+
+        if (Array.isArray(nextToken.statuses)) {
+          const stRes = applyTempBuffPolicyToList(nextToken.statuses, {
+            policy: tempBuffPolicy,
+            deltaRounds,
+            targetType: 'token',
+            targetId: nextTokenId,
+            clearedBuffs,
+            movedTokenIds: null,
+          });
+          if (stRes.changed) nextToken.statuses = stRes.next;
+        }
+
+        if (!isLinked && nextToken.actorDelta?.effects) {
+          const deltaEffRes = applyTempBuffPolicyToList(nextToken.actorDelta.effects, {
+            policy: tempBuffPolicy,
+            deltaRounds,
+            targetType: 'syntheticActor',
+            targetId: nextTokenId,
+            clearedBuffs,
+            movedTokenIds: null,
+          });
+          if (deltaEffRes.changed) {
+            nextToken.actorDelta = { ...nextToken.actorDelta, effects: deltaEffRes.next };
+          }
+        }
+
+        if (!sameScene && entry.fromSourceScene && srcTok) {
+          ops.push({ type: 'token.delete', payload: { sceneId: String(sourceScene.id), tokenId: String(srcTok.id) } });
+          if (draftState?.removedTokenIdsByScene) {
+            const sid = String(sourceScene.id);
+            if (!draftState.removedTokenIdsByScene.has(sid)) draftState.removedTokenIdsByScene.set(sid, new Set());
+            draftState.removedTokenIdsByScene.get(sid).add(String(srcTok.id));
+          }
+        }
+
+        ops.push({ type: 'token.upsert', payload: { sceneId: String(targetScene.id), token: nextToken } });
+        if (draftState?.spawnedTokens && !reused) {
+          draftState.spawnedTokens.push({ sceneId: String(targetScene.id), token: structuredClone(nextToken) });
+        }
+
+        migratedTokens.push({
+          actorId: String(actor.id),
+          tokenId: nextTokenId,
+          ...(srcTok && String(srcTok.id) !== nextTokenId ? { previousTokenId: String(srcTok.id) } : {}),
+          name: nextToken.name || actor.name || nextTokenId,
+          actorLink: isLinked,
+          reused,
+          x: slot.x,
+          y: slot.y,
+          elevationMeters: slot.elevationMeters,
+          rotation: slot.rotation,
+        });
+      }
+
+      if (activateTargetScene && String(worldV2.activeSceneId) !== String(targetScene.id)) {
+        ops.push({ type: 'scene.activate', payload: { sceneId: String(targetScene.id) } });
+        if (draftState) draftState.activeSceneId = String(targetScene.id);
+      }
+
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+
+      summary = {
+        tool: 'transition_scene_tokens',
+        sourceSceneId: String(sourceScene.id),
+        targetSceneId: String(targetScene.id),
+        spawnPointId: spawnPoint.id ?? null,
+        formation,
+        activated: activateTargetScene,
+        endedSourceCombat,
+        tempBuffPolicy,
+        ...(travelMinutes !== undefined ? { travelMinutes } : {}),
+        migratedTokens,
+        leftBehindTokenIds,
+        clearedBuffs,
       };
       return { ops, summary };
     }
@@ -3562,7 +4184,9 @@ export function createMcpRuntime({
           width: Number(map.width) || null,
           height: Number(map.height) || null,
           metersPerUnit: Number(map.metersPerUnit) || 1,
+          spawnPoints: formatSpawnPoints(map),
         },
+        spawnPoints: formatSpawnPoints(map),
         scenes: worldV2.scenes.map(item => ({ id: String(item.id), name: item.name || item.id, active: String(item.id) === String(worldV2.activeSceneId) })),
         actors: (worldV2.actors || []).map(actor => ({
           actorId: String(actor.id),
@@ -3865,7 +4489,7 @@ export function createMcpRuntime({
           },
           instructions: isReadOnly
             ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、get_actor_sheet、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
-            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；施法或消耗道具后用 spend_resource 扣减法术位/资源/充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
+            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；跨图迁团/分队优先使用 transition_scene_tokens（读取 get_map_state.spawnPoints）；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；施法或消耗道具后用 spend_resource 扣减法术位/资源/充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
         },
       };
     }

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as viteBuild } from 'vite';
 import { verifyCityClient } from './verify-city-client.mjs';
-import { releaseMapFor } from './release-map.mjs';
+import { releaseMapFor, releaseMapsFor } from './release-map.mjs';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
 import { inspectMapArchive } from '../src/packages/map-archive.js';
 
@@ -77,18 +77,31 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
       lib: { entry: path.join(root, 'mcp', 'src', 'runtime.mjs'), formats: ['es'], fileName: () => 'runtime.mjs' },
     },
   });
-  const bundledMap = releaseMapFor(pkg.version);
+  const bundledMaps = releaseMapsFor(pkg.version);
+  const primaryBundledMap = releaseMapFor(pkg.version);
   const bundledMapsDir = path.join(stage, 'resources', 'bundled-maps');
   await mkdir(bundledMapsDir, { recursive: true });
   const exportTemp = await mkdtemp(path.join(tmpdir(), 'rpgmap-bundled-map-'));
   try {
-    await execFileAsync(process.execPath, [path.join(root, 'scripts', 'export-map-packages.mjs'), '--out', exportTemp, '--map-version', bundledMap.version], { cwd: root, windowsHide: true });
-    const exportedBytes = await readFile(path.join(exportTemp, bundledMap.localized));
-    const inspected = inspectMapArchive(exportedBytes);
-    const preset = resolveLanzhouExportPreset(bundledMap.version);
-    verifyLanzhouExportReceipt(inspected, preset);
-    if (inspected.manifest.sourceCommit !== head.toLowerCase()) throw new Error('内置地图源提交与实际检出的 HEAD 不一致。');
-    await writeFile(path.join(bundledMapsDir, bundledMap.filename), exportedBytes);
+    const exportArgs = [
+      path.join(root, 'scripts', 'export-map-packages.mjs'),
+      '--out', exportTemp,
+      '--map-version', primaryBundledMap.version,
+      ...(bundledMaps.length > 1 ? ['--all-bundled'] : []),
+    ];
+    await execFileAsync(process.execPath, exportArgs, { cwd: root, windowsHide: true });
+    for (const entry of bundledMaps) {
+      const exportedBytes = await readFile(path.join(exportTemp, entry.localized));
+      const inspected = inspectMapArchive(exportedBytes);
+      if (entry.id === primaryBundledMap.id) {
+        const preset = resolveLanzhouExportPreset(entry.version);
+        verifyLanzhouExportReceipt(inspected, preset);
+      } else if (inspected.manifest.id !== entry.id || inspected.manifest.version !== entry.version || inspected.fingerprint !== entry.fingerprint) {
+        throw new Error(`内置地图 ${entry.id}@${entry.version} 身份或内容指纹不匹配。`);
+      }
+      if (inspected.manifest.sourceCommit !== head.toLowerCase()) throw new Error(`内置地图 ${entry.id} 源提交与实际检出的 HEAD 不一致。`);
+      await writeFile(path.join(bundledMapsDir, entry.filename), exportedBytes);
+    }
   } finally {
     await rm(exportTemp, { recursive: true, force: true });
   }

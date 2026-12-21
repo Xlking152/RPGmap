@@ -1,0 +1,237 @@
+{
+  "id": "ancient-ruins-camp",
+  "name": "荒野古遗址营地",
+  "version": "1.0.0",
+  "theme": "classic-fantasy",
+  "gridCols": 25,
+  "gridRows": 25,
+  "gridSizeMeters": 1.5,
+  "pixelsPerGrid": 128,
+  "initialView": [0, 0, 37.5, 37.5],
+  "L0": { "assetId": "L0-01" },
+  "L1": { "assetId": "L1-01" },
+  "L2": {
+    "assetId": "L2-01",
+    "fill": "#b5ad92",
+    "patches": [
+      {
+        "id": "camp-dirt-clearing",
+        "assetId": "L2-02",
+        "polygon": [
+          [11.2, 13.8], [18.5, 12.6], [26.2, 14.0], [27.8, 19.6],
+          [26.0, 26.2], [19.0, 27.6], [11.6, 26.4], [9.8, 20.2]
+        ]
+      }
+    ],
+    "waterBodies": [],
+    "decorations": [
+      { "id": "decor-ruins-tree-nw", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 5.5, "x": 0.4, "y": 13.8, "width": 3.4, "height": 3.4, "rotation": 20 },
+      { "id": "decor-ruins-tree-sw", "assetId": "L4-04A", "layer": "L4", "shadowHeightMeters": 5.8, "x": 1.2, "y": 29.8, "width": 4.4, "height": 4.4, "rotation": -18 },
+      { "id": "decor-ruins-bush-sw", "assetId": "L4-04D", "layer": "L4", "shadowHeightMeters": 1.4, "x": 6.4, "y": 32.5, "width": 2.6, "height": 2.4, "rotation": 32 },
+      { "id": "decor-ruins-tree-ne", "assetId": "L4-04B", "layer": "L4", "shadowHeightMeters": 5.6, "x": 32.4, "y": 1.4, "width": 4.2, "height": 4.2, "rotation": 15 },
+      { "id": "decor-ruins-bush-ne", "assetId": "L4-04E", "layer": "L4", "shadowHeightMeters": 1.4, "x": 17.2, "y": 1.6, "width": 2.6, "height": 2.4, "rotation": -24 },
+      { "id": "decor-ruins-fern-e", "assetId": "L4-04F", "layer": "L4", "shadowHeightMeters": 1.0, "x": 33.4, "y": 18.8, "width": 2.6, "height": 2.4, "rotation": 40 },
+      { "id": "decor-ruins-rubble-n", "assetId": "L4-02E", "layer": "L4", "shadowHeightMeters": 1.2, "x": 24.0, "y": 2.4, "width": 3.0, "height": 1.8, "rotation": 12 },
+      { "id": "decor-ruins-rubble-w", "assetId": "L4-02E", "layer": "L4", "shadowHeightMeters": 1.2, "x": 2.6, "y": 25.0, "width": 2.8, "height": 1.7, "rotation": -20 },
+      { "id": "decor-ruins-boulder-se", "assetId": "L4-01C", "layer": "L4", "shadowHeightMeters": 1.8, "x": 22.8, "y": 33.2, "width": 2.8, "height": 1.7, "rotation": 18 },
+      { "id": "decor-ruins-barrels-camp", "assetId": "L4-05F", "layer": "L4", "shadowHeightMeters": 1.1, "x": 10.6, "y": 19.6, "width": 1.6, "height": 1.6, "rotation": -14 }
+    ]
+  },
+  "L3": {
+    "assetId": "L3-02",
+    "secondaryAssetId": "L3-04"
+  },
+  "terrainElevationZones": [
+    {
+      "id": "ruins-high-platform",
+      "name": "可爬高地石台",
+      "kind": "hill",
+      "assetId": "L4-01A",
+      "elevationMeters": 3.0,
+      "polygon": [
+        [3.6, 3.2], [9.2, 2.6], [13.2, 4.0], [13.8, 9.2],
+        [12.4, 13.2], [7.2, 13.8], [3.2, 12.2], [2.8, 7.2]
+      ]
+    },
+    {
+      "id": "ruins-low-basin",
+      "name": "遗址低洼坑地",
+      "kind": "depression",
+      "elevationMeters": -1.5,
+      "polygon": [
+        [26.4, 25.6], [31.2, 25.2], [34.4, 27.0], [34.8, 31.4],
+        [33.0, 34.4], [28.4, 34.8], [25.6, 32.8], [25.4, 28.6]
+      ]
+    }
+  ],
+  "L4": [
+    {
+      "id": "ruin-wall-west",
+      "name": "残垣矮墙（西）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-02A",
+      "ruinAssetId": "L3-04",
+      "blockingHeightMeters": 2.4,
+      "x": 14.5,
+      "y": 5,
+      "width": 1.1,
+      "height": 7.5
+    },
+    {
+      "id": "ruin-wall-north",
+      "name": "残垣断墙（北）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-02A",
+      "ruinAssetId": "L3-02",
+      "blockingHeightMeters": 3.2,
+      "x": 22,
+      "y": 6,
+      "width": 9,
+      "height": 1.1
+    },
+    {
+      "id": "ruin-wall-east",
+      "name": "残垣转角（东）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-02B",
+      "ruinAssetId": "L3-02",
+      "blockingHeightMeters": 2.8,
+      "x": 29.5,
+      "y": 11,
+      "width": 2.6,
+      "height": 6
+    },
+    {
+      "id": "ruin-pillar-nw",
+      "name": "古石柱（西北）",
+      "category": "obstacle",
+      "material": "stone",
+      "assetId": "L4-02C",
+      "ruinAssetId": "L3-04",
+      "blockingHeightMeters": 4.2,
+      "x": 15,
+      "y": 15,
+      "width": 1.6,
+      "height": 1.6
+    },
+    {
+      "id": "ruin-pillar-ne",
+      "name": "倒塌石柱（东北）",
+      "category": "obstacle",
+      "material": "stone",
+      "assetId": "L4-02D",
+      "ruinAssetId": "L3-04",
+      "blockingHeightMeters": 3.0,
+      "x": 24,
+      "y": 15,
+      "width": 2.4,
+      "height": 1.6
+    },
+    {
+      "id": "camp-boulder-nw",
+      "name": "孤立岩块堆",
+      "category": "obstacle",
+      "material": "cliff",
+      "assetId": "L4-01C",
+      "ruinAssetId": "L3-04",
+      "blockingHeightMeters": 2.2,
+      "x": 3.5,
+      "y": 16.5,
+      "width": 3.2,
+      "height": 2.0
+    },
+    {
+      "id": "camp-rubble-cover",
+      "name": "苔藓碎石掩体",
+      "category": "obstacle",
+      "material": "stone",
+      "assetId": "L4-02E",
+      "ruinAssetId": "L3-04",
+      "blockingHeightMeters": 1.5,
+      "x": 26.5,
+      "y": 18.5,
+      "width": 3.2,
+      "height": 1.8
+    },
+    {
+      "id": "camp-tent-west",
+      "name": "行军木棚桌椅（西）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 2.1,
+      "x": 7.5,
+      "y": 22.5,
+      "width": 3.6,
+      "height": 2.6
+    },
+    {
+      "id": "camp-crates",
+      "name": "木制补给箱",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "L4-05F",
+      "blockingHeightMeters": 1.1,
+      "x": 12.5,
+      "y": 24.5,
+      "width": 1.8,
+      "height": 1.8
+    },
+    {
+      "id": "camp-firepit",
+      "name": "石圈营火",
+      "category": "prop",
+      "material": "stone",
+      "assetId": "L4-05G",
+      "blocksMovement": false,
+      "blocksVision": false,
+      "blockingHeightMeters": 0,
+      "x": 18.0,
+      "y": 18.0,
+      "width": 1.6,
+      "height": 1.6
+    }
+  ],
+  "viewpoints": [
+    { "id": "vp-overview", "name": "遗址全景", "bounds": [0, 0, 37.5, 37.5] },
+    { "id": "vp-camp", "name": "营地核心", "bounds": [10, 12, 30, 30] }
+  ],
+  "spawnPoints": [
+    {
+      "id": "spawn_south_trail",
+      "name": "南侧荒道",
+      "label": "南道入口",
+      "x": 18.75,
+      "y": 32.5,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 0,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_ruin_arch",
+      "name": "残垣拱门下",
+      "label": "拱门入口",
+      "x": 21.5,
+      "y": 10.5,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 180,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_camp_center",
+      "name": "营火中心",
+      "label": "营地空地",
+      "x": 19.5,
+      "y": 23.0,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 0,
+      "defaultFormation": "spread"
+    }
+  ]
+}

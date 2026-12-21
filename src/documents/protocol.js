@@ -94,7 +94,7 @@ function finitePoint(value, label) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) fail(`${label} must contain finite x/y`);
   if (value?.elevationMeters === undefined) return { x, y };
   const elevationMeters = Number(value.elevationMeters);
-  if (!Number.isFinite(elevationMeters) || elevationMeters < 0) fail(`${label}.elevationMeters must be finite and non-negative`);
+  if (!Number.isFinite(elevationMeters)) fail(`${label}.elevationMeters must be finite`);
   return { x, y, elevationMeters };
 }
 

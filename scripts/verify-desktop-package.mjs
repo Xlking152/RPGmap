@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import { listPayloadFiles } from './build-desktop-runtime.mjs';
+import { releaseMapsFor } from './release-map.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -62,7 +63,9 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
     );
   }
   if (verMajor > 3 || (verMajor === 3 && verMinor >= 3)) {
-    requiredFiles.push('resources/bundled-maps/Lanzhou-1.1.5.rpgmap');
+    for (const bundledMap of releaseMapsFor(manifest.version)) {
+      requiredFiles.push(`resources/bundled-maps/${bundledMap.filename}`);
+    }
   }
   if (verMajor > 3 || (verMajor === 3 && (verMinor > 6 || (verMinor === 6 && verPatch >= 1)))) {
     requiredFiles.push(

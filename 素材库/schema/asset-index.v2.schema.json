@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rpgmap.local/schemas/asset-index.v2.schema.json",
+  "title": "RPGmap Asset Library Index v2",
+  "description": "Layered destructible map asset index (L0-L4) and sidecar metadata schema for RPGmap v3.7.0+.",
+  "type": "object",
+  "required": ["formatVersion", "pixelsPerGrid", "themes", "layers", "resources"],
+  "additionalProperties": false,
+  "properties": {
+    "formatVersion": {
+      "const": 2
+    },
+    "pixelsPerGrid": {
+      "type": "integer",
+      "const": 128,
+      "description": "Canonical pixel scale per tactical grid cell (1 grid = 5 ft / 1.5 m)."
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["neutral-nature", "song-east", "classic-fantasy"]
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["L0", "L1", "L2", "L3", "L4"]
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/assetEntry"
+      }
+    }
+  },
+  "$defs": {
+    "theme": {
+      "type": "string",
+      "enum": ["neutral-nature", "song-east", "classic-fantasy", "legacy"]
+    },
+    "layer": {
+      "type": "string",
+      "enum": ["L0", "L1", "L2", "L3", "L4"]
+    },
+    "material": {
+      "type": "string",
+      "enum": ["fragile", "wood", "stone", "cliff", "ground", "water"]
+    },
+    "pairingMode": {
+      "type": "string",
+      "enum": ["paired", "material-tile", "none"]
+    },
+    "polygonPoint": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "sidecarMeta": {
+      "type": "object",
+      "description": "Optional <asset-id>.meta.json sidecar placed next to a .webp asset.",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "purpose": { "type": "string" },
+        "source": { "type": "string" },
+        "theme": { "$ref": "#/$defs/theme" },
+        "layer": { "$ref": "#/$defs/layer" },
+        "pixelsPerGrid": { "type": "integer", "minimum": 32, "default": 128 },
+        "gridSize": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "type": "number", "exclusiveMinimum": 0 }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "anchor": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "number", "minimum": 0, "maximum": 1 }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "default": [0.5, 0.5]
+        },
+        "blocksMovement": { "type": "boolean" },
+        "blocksVision": { "type": "boolean" },
+        "defaultElevationFt": { "type": "number", "default": 0 },
+        "blockingHeightFt": { "type": "number", "minimum": 0, "default": 0 },
+        "material": { "$ref": "#/$defs/material" },
+        "isWater": { "type": "boolean", "default": false },
+        "defaultWaterLevelFt": { "type": ["number", "null"], "default": null },
+        "bridgeOverWater": { "type": "boolean", "default": false },
+        "pairingMode": { "$ref": "#/$defs/pairingMode" },
+        "ruinAssetId": { "type": ["string", "null"], "default": null },
+        "ruinTerrainTag": { "type": ["string", "null"], "default": "rubble" },
+        "seamlessTile": { "type": "boolean", "default": false },
+        "outline": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/polygonPoint" },
+          "minItems": 3,
+          "description": "Normalized [0..1] local polygon outline for collision & 2D vision."
+        }
+      }
+    },
+    "assetEntry": {
+      "type": "object",
+      "required": ["id", "file", "width", "height", "bytes", "sha256"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "file": { "type": "string", "minLength": 1 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "purpose": { "type": "string" },
+        "source": { "type": "string" },
+        "theme": { "$ref": "#/$defs/theme" },
+        "layer": { "$ref": "#/$defs/layer" },
+        "pixelsPerGrid": { "type": "integer", "minimum": 32 },
+        "gridSize": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "type": "number", "exclusiveMinimum": 0 }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "anchor": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "number", "minimum": 0, "maximum": 1 }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "blocksMovement": { "type": "boolean" },
+        "blocksVision": { "type": "boolean" },
+        "defaultElevationFt": { "type": "number" },
+        "blockingHeightFt": { "type": "number", "minimum": 0 },
+        "material": { "$ref": "#/$defs/material" },
+        "isWater": { "type": "boolean" },
+        "defaultWaterLevelFt": { "type": ["number", "null"] },
+        "bridgeOverWater": { "type": "boolean" },
+        "pairingMode": { "$ref": "#/$defs/pairingMode" },
+        "ruinAssetId": { "type": ["string", "null"] },
+        "ruinTerrainTag": { "type": ["string", "null"] },
+        "seamlessTile": { "type": "boolean" },
+        "outline": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/polygonPoint" },
+          "minItems": 3
+        },
+        "ruinBinding": {
+          "type": ["object", "null"]
+        }
+      }
+    }
+  }
+}

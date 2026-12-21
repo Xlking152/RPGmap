@@ -8,4 +8,4 @@ export { createCombatHud } from './combat-hud.js';
 export { createAudioEngine, BUILTIN_AMBIENCE_TRACKS } from './audio-engine.js';
 export { createAudioPanel } from './audio-panel.js';
 export { createHandoutsPanel, filterHandoutsForViewer } from './handouts-panel.js';
-export { evaluateAuraEffects, applyAuraDiffsToTokens } from '../aura/engine.js';
+export { evaluateAuraEffects, applyAuraDiffsToTokens, collectSceneAuras, hasAuraStatusResidue } from '../aura/engine.js';

@@ -477,6 +477,46 @@ export function polygonDifference(subject, clipping, options = {}) {
   return clipGeometry('difference', subject, clipping, options);
 }
 
+export function polygonUnion(left, right, options = {}) {
+  return clipGeometry('union', left, right, options);
+}
+
+export function polygonBounds(polygon) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const visit = node => {
+    if (!node || typeof node !== 'object') return;
+    if (!Array.isArray(node)) {
+      if (Number.isFinite(Number(node.x)) && Number.isFinite(Number(node.y))) {
+        const x = Number(node.x), y = Number(node.y);
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      } else if (Array.isArray(node.points)) {
+        visit(node.points);
+      } else if (node.geometry) {
+        visit(node.geometry);
+      } else if (Array.isArray(node.coordinates)) {
+        visit(node.coordinates);
+      }
+      return;
+    }
+    if (node.length >= 2 && typeof node[0] === 'number' && typeof node[1] === 'number') {
+      const x = node[0], y = node[1];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      return;
+    }
+    for (const child of node) visit(child);
+  };
+  visit(polygon);
+  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+}
+
+export function boundsOverlap(a, b, gap = 0) {
+  return Boolean(a && b
+    && a.minX <= b.maxX + gap && a.maxX + gap >= b.minX
+    && a.minY <= b.maxY + gap && a.maxY + gap >= b.minY);
+}
+
 export function coverageRatio(target, coveringPolygon) {
   const targetArea = polygonArea(target);
   if (targetArea <= EPSILON) return 0;

@@ -254,7 +254,7 @@ test('continuous shadows preserve exact finite heights, boundary fallback and on
   assert.equal(elevated.shadows.some(rings=>pointInPolygon([12,0],rings)),false);
 });
 
-test('durable sphere-range input recomputes every elevated sample while legacy radius remains a ground radius', async () => {
+test('2D planar cylinder vision keeps full ground radius across elevation changes', async () => {
   const map=mapWith(), from={x:30,y:30,elevationMeters:0},to={x:40,y:30,elevationMeters:18};
   for(const lineOfSightEnabled of [true,false]) {
     const input={partyId:'party',payload:{from,to,radiusMeters:20,visionSourceTokenId:'source'},map,occluders:[],
@@ -262,16 +262,14 @@ test('durable sphere-range input recomputes every elevated sample while legacy r
     let expected={};
     for(let i=0;i<=4;i++) {
       const ratio=i/4, elevationMeters=18*ratio;
-      const circle={x:30+10*ratio,y:30,elevationMeters,radiusMeters:Math.sqrt(400-elevationMeters**2)};
+      const circle={x:30+10*ratio,y:30,elevationMeters,radiusMeters:20};
       expected=(lineOfSightEnabled ? exploreFogVisibleCircle : exploreFogCircle)(expected,'party',circle,map,
         {sourceElevationMeters:elevationMeters,occluders:[]});
     }
     assert.deepEqual(computeFogExploration(input),expected);
     assert.deepEqual(await computeFogExplorationAsync(input),expected);
-    const legacy={...input}; delete legacy.sourceRangeMeters;
-    assert.notDeepEqual(computeFogExploration(legacy),expected);
     const circleInput={...input,payload:{x:40,y:30,elevationMeters:18,radiusMeters:20}};
     assert.deepEqual(computeFogExploration(circleInput),(lineOfSightEnabled ? exploreFogVisibleCircle : exploreFogCircle)({},'party',
-      {...circleInput.payload,radiusMeters:Math.sqrt(400-18**2)},map,{sourceElevationMeters:18,occluders:[]}));
+      {...circleInput.payload,radiusMeters:20},map,{sourceElevationMeters:18,occluders:[]}));
   }
 });

@@ -176,7 +176,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 37 native map control, story, compendium, progression, audio, handout, ping, and disposition tools', async () => {
+test('MCP initialize and tools/list expose all 38 native map control, story, compendium, progression, audio, handout, ping, disposition, and scene transition tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -187,7 +187,7 @@ test('MCP initialize and tools/list expose all 37 native map control, story, com
   assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 37);
+  assert.equal(names.length, 38);
   assert.equal(READONLY_TOOLS.length, 9);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -200,7 +200,7 @@ test('MCP initialize and tools/list expose all 37 native map control, story, com
     'execute_operations',
     'award_xp', 'preview_level_up', 'apply_level_up',
     'list_audio_playlists', 'play_audio', 'push_handout', 'ping_map',
-    'set_actor_disposition',
+    'set_actor_disposition', 'transition_scene_tokens',
   ]) {
     assert.ok(names.includes(required), `missing tool ${required}`);
   }
@@ -625,7 +625,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 37);
+  assert.equal(resGet.body.tools.length, 38);
   assert.equal(resGet.body.readOnly, false);
 
   // Untrusted browser Origin is rejected on loopback without secret

@@ -157,7 +157,17 @@ function assertTokenAccess(token, actor, label) {
   }
   if (Object.hasOwn(token, 'hidden')) fail(`${label}.hidden is legacy-only`, 'legacy_token_hidden_forbidden');
   if (Object.hasOwn(token, 'elevationFt')) fail(`${label}.elevationFt is legacy-only`, 'legacy_height_forbidden');
-  if (!Number.isFinite(Number(token.elevationMeters)) || Number(token.elevationMeters) < 0) fail(`${label}.elevationMeters is invalid`);
+  if (!Number.isFinite(Number(token.elevationMeters))) fail(`${label}.elevationMeters is invalid`);
+}
+
+function assertOptionalAuras(value, label) {
+  if (value === undefined || value === null) return;
+  const list = array(value, label);
+  if (list.length > 64) fail(`${label} exceeds maximum length`, 'world_limit');
+  for (let index = 0; index < list.length; index += 1) {
+    const aura = object(list[index], `${label}[${index}]`);
+    cleanId(aura.id, `${label}[${index}].id`);
+  }
 }
 
 function assertMarker(marker, label) {
@@ -233,6 +243,10 @@ function validateWorldV2(value, documentCache = null) {
       if (actor.disposition !== undefined && actor.disposition !== null && !ACTOR_DISPOSITIONS.has(String(actor.disposition))) {
         fail(`worldV2.actors[${index}].disposition is invalid`);
       }
+      assertOptionalAuras(actor.auras, `worldV2.actors[${index}].auras`);
+      if (actor.prototypeToken && typeof actor.prototypeToken === 'object') {
+        assertOptionalAuras(actor.prototypeToken.auras, `worldV2.actors[${index}].prototypeToken.auras`);
+      }
       if (actor.system?.actions !== undefined) {
         const actorActions = array(actor.system.actions, `worldV2.actors[${index}].system.actions`);
         if (actorActions.length > 128) fail(`worldV2.actors[${index}].system.actions exceeds maximum length`, 'world_limit');
@@ -288,6 +302,7 @@ function validateWorldV2(value, documentCache = null) {
         fail(`worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].disposition is invalid`);
       }
       assertTokenAccess(token, actor, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}]`);
+      assertOptionalAuras(token.auras, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].auras`);
       if (token.actorDelta !== null && token.actorDelta !== undefined
         && (!token.actorDelta || typeof token.actorDelta !== 'object' || Array.isArray(token.actorDelta))) {
         fail('worldV2 token.actorDelta must be an object or null');
