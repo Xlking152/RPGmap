@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSceneRenderer } from '../src/render/scene-renderer.js';
+import { computeRoofPeekPolygons, isPointInPolygon } from '../src/engine/floors.js';
+import { createLightSpillLayer } from '../src/vision/light-spill-layer.js';
+import { sceneVisionContext } from '../src/vision/context.js';
+import { readFile } from 'node:fs/promises';
 import { resolveRuinsResource, ruinsImageLayout, ruinsPath, ruinsPolygons } from '../src/render/ruins-geometry.js';
 
 function fakeDocument() {
@@ -87,6 +91,53 @@ function fixture(t, features = [feature()], artAssets = {}) {
     ruin(id) { return svg.querySelector('[data-ruin-for="' + id + '"]'); },
   };
 }
+
+test('the market data-floor-id roof has a daylight aperture even without any lit lamps', async t => {
+  const mapPackage = JSON.parse(await readFile(new URL('../maps/lanzhou-region/district-hub/map.json', import.meta.url)));
+  const { svg } = fixture(t, []);
+  const doc = svg.ownerDocument;
+  const create = doc.createElementNS;
+  doc.createElementNS = (...args) => Object.assign(create(...args), { style: {} });
+  const roof = doc.createElementNS('', 'g');
+  roof.setAttribute('data-floor-id', 'L4-roof');
+  const east = doc.createElementNS('', 'g');
+  east.setAttribute('data-roof-zone', 'roof-east-house');
+  roof.append(east);
+  svg.append(roof);
+  const view = { activeFloorId: 'L4-1', hiddenZoneIds: new Set() };
+  const renderer = createSceneRenderer({ baseSvg: svg, mapPackage, getFloorViewState: () => view });
+  const layer = createLightSpillLayer({ mapPackage, map: { createPane: () => doc.createElementNS('', 'div') }, floors: {
+    getRoofMode: () => 'auto',
+    updatePeekPolygons(polygons) {
+      view.peekPolygons = computeRoofPeekPolygons({ mapPackage, visibilityPolygons: polygons });
+      renderer.render();
+    },
+  } }, doc);
+  for (const shuttered of [false, true, false]) {
+    const scene = { id:'s', sceneEvents:[], tokens:[], lighting:{ambientMode:'bright'},
+      featureStates:{ 'market-east-win-south':{ shuttered } } };
+    const { occluders, geometryVersion } = sceneVisionContext(mapPackage, scene, null, { floorId: 'L4-1' });
+    layer.update({ scene, observer:{ x:23.7, y:15.7 }, maxVisionMeters:10, lights:[], occluders,
+      metersPerUnit: mapPackage.metersPerUnit, activeFloorId:'L4-1', geometryVersion });
+    const exposed = (x, y) => view.peekPolygons.some(cut => isPointInPolygon(x, y, cut.rings[0]));
+    assert.equal(exposed(23.7, 12.5), !shuttered);
+    assert.equal(exposed(31, 12.5), false);
+    if (!shuttered) {
+      assert.equal(roof.getAttribute('mask'), 'url(#scene-roof-mask-L4-roof)');
+      assert.ok(svg.querySelector('#scene-roof-mask-L4-roof').querySelector('path').getAttribute('d').startsWith('M '));
+    }
+  }
+  layer.clear();
+  assert.equal(roof.getAttribute('mask'), null);
+  view.hiddenZoneIds.add('roof-east-house');
+  renderer.render();
+  assert.equal(east.style.display, 'none');
+  assert.ok(svg.querySelector('#scene-roof-mask-L4-roof').querySelector('path').getAttribute('d').startsWith('M '));
+  view.hiddenZoneIds.clear();
+  renderer.render();
+  assert.equal(east.style.display, '');
+  layer.dispose();
+});
 
 test('display paths preserve exact damage coordinates, holes and disconnected pieces', () => {
   const damaged = ring(1.123456789, 2.987654321, 5, 9);
@@ -346,6 +397,64 @@ test('legacy severe texture stays visibly distinct and renderer diagnostics expo
   assert.equal(stats.ruinObjectsLimit, 1);
   assert.equal(stats.craterObjectsLimit, 1);
   assert.ok(stats.lastRenderMs >= 0 && stats.maxRenderMs >= stats.lastRenderMs);
+});
+
+test('preview and commit use the same clipped, ring-free bed for all blast shapes', async t => {
+  const { attackAreaToPolygon } = await import('../src/engine/geometry.js');
+  const f = fixture(t, [], { decals: { craterBase: 'old-round-hole.webp', fire: 'ember.webp' } });
+  for (const id of ['standard-l0-crater', 'standard-l1-scorch']) {
+    const pattern = f.svg.ownerDocument.createElementNS('', 'pattern');
+    pattern.setAttribute('id', id);
+    f.svg.append(pattern);
+  }
+  f.renderer.render();
+  for (const shape of ['circle', 'rectangle', 'sector']) {
+    const poly = attackAreaToPolygon({ shape, origin: { x: 40, y: 35 },
+      radius: 4, length: 6, width: 2, headingDeg: 103, range: 7, angleDeg: 90 });
+    const event = damage('pending', { craterPolygon: poly, damageType: 'fire' });
+    f.setPreview({ event }); f.renderer.render();
+    const path = ruinsPath(ruinsPolygons(poly)[0]);
+    const pending = f.svg.querySelector('.scene-crater');
+    assert.equal(f.svg.querySelector('#scene-craters-mask').querySelector('path').getAttribute('d'), path);
+    assert.equal(pending.querySelector('rect').getAttribute('fill'), 'url(#standard-l0-crater)');
+    assert.equal(pending.querySelector('image'), null);
+    assert.ok(pending.querySelectorAll('path').every(p => p.getAttribute('d') === path && !p.getAttribute('stroke')));
+    f.setEvents([structuredClone(event)]); f.renderer.render();
+    f.setPreview(null); f.renderer.render();
+    assert.equal(f.svg.querySelector('.scene-crater'), pending);
+    f.setEvents([]); f.renderer.render();
+    assert.equal(f.svg.querySelector('.scene-crater'), null);
+  }
+  f.setPreview({ event: damage('scorch', { craterPolygon: ring(), destructionTier: 'L1' }) }); f.renderer.render();
+  assert.equal(f.svg.querySelector('.scene-scorch-l1').querySelector('path').getAttribute('fill'), 'url(#standard-l1-scorch)');
+  f.setPreview(null); f.renderer.render();
+  assert.equal(f.svg.querySelector('.scene-scorch-l1'), null);
+});
+
+test('previewing a dam breach starts the river texture at the inlet, then removal restores the dry map', t => {
+  const dam = feature('dam', 'wall', { type: 'polygon', points: ring(10, 0, 3, 30) });
+  const f = fixture(t, [dam]);
+  const pattern = f.svg.ownerDocument.createElementNS('', 'pattern');
+  pattern.setAttribute('id', 'standard-l2-water-1');
+  f.svg.append(pattern);
+  f.mapPackage.liquidBodies = [{ id: 'river', polygon: ring(0, 0, 10, 30) }];
+  f.mapPackage.floodRules = { mode: 'static-bfs' };
+  f.mapPackage.terrainElevationZones = [{ id: 'basin', elevationMeters: -1, polygon: ring(13, 4, 6, 20) }];
+  f.renderer.render();
+  const event = damage('pending', { objectIds: ['dam'] });
+  f.setPreview({ event }); f.renderer.render();
+  const inlet = f.svg.querySelector('.scene-flood-inlet');
+  const basin = f.svg.querySelector('.scene-flood-depression');
+  assert.match(inlet.getAttribute('style'), /--delay:0ms/);
+  assert.match(basin.getAttribute('style'), /--delay:280ms/);
+  for (const group of [inlet, basin]) {
+    const poly = group.querySelector('polygon');
+    assert.equal(poly.getAttribute('fill'), 'url(#standard-l2-water-1)');
+    assert.equal(poly.getAttribute('stroke'), null);
+  }
+  f.setPreview(null); f.renderer.render();
+  assert.equal(f.svg.querySelector('.scene-flood'), null);
+  assert.equal(f.original('dam').classList.contains('scene-destroyed'), false);
 });
 
 test('floods retain inlet geometry, animation polygon nodes and remain independent of the ruins cache', (t) => {

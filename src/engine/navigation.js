@@ -257,11 +257,12 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
       });
     }
   }
-  for (const region of floodRegions || deriveFloodRegions(scene || {}, base.mapPackage.liquidBodies || [], base.mapPackage.features || [], base.mapPackage.floodRules || {}, base.metersPerUnit)) {
-    paintPolygon(chunk, region.polygon, index => {
+  for (const region of floodRegions || []) {
+    const [outer, ...holes] = Array.isArray(region.polygon[0][0]) ? region.polygon : [region.polygon];
+    paintPolygon(chunk, outer, index => {
       flags[index] |= CELL_WATER;
       if (!['swim', 'waterWalk', 'fly'].includes(moverContext?.movementMode)) flags[index] |= CELL_BLOCKED;
-    });
+    }, holes.length ? point => !holes.some(ring => pointInPolygon(point[0], point[1], ring)) : null);
   }
   return flags.some(Boolean) ? flags : EMPTY_CHUNK;
 }
@@ -401,7 +402,10 @@ export function createNavigationGrid(mapPackage, scene = {}, staticBase = null, 
       // Flood geometry is a scene-level derivation.  Compute it once for this
       // immutable navigation snapshot, never once per visited cell/chunk.
       const floodRegions = deriveFloodRegions(
-        scene || {}, base.mapPackage.liquidBodies || [], base.mapPackage.features || [], base.mapPackage.floodRules || {}, base.metersPerUnit
+        scene || {}, base.mapPackage.liquidBodies || [], base.mapPackage.features || [], base.mapPackage.floodRules || {},
+        // Historical region maps use low terrain as walkable spawn points.
+        // Only static-bfs maps opt in to blocking paths across flooded basins.
+        base.metersPerUnit, base.mapPackage.floodRules?.mode === 'static-bfs' ? base.mapPackage.terrainElevationZones : null
       );
       snapshot = {
         occupancyByDiameter: new Map(),
