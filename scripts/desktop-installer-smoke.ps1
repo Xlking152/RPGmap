@@ -43,8 +43,12 @@ function Invoke-TestUninstaller {
   $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
   if ($process.ExitCode -ne 0) { throw "Uninstaller failed: $($process.ExitCode)" }
   $deadline = [DateTime]::UtcNow.AddSeconds(60)
-  while ((Test-Path -LiteralPath $program) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
-  if ((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $uninstallKey)) { throw 'Uninstaller did not remove the registered test program.' }
+  do {
+    $remaining = @($program, $installKey, $uninstallKey | Where-Object { Test-Path -LiteralPath $_ })
+    if (-not $remaining.Count) { return }
+    Start-Sleep -Milliseconds 250
+  } while ([DateTime]::UtcNow -lt $deadline)
+  throw ('Uninstaller left test program entries: ' + ($remaining -join ', '))
 }
 function Assert-Test([bool]$Condition, [string]$Name) {
   if (-not $Condition) { throw $Name }

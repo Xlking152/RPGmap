@@ -137,7 +137,20 @@
         Abort "Cannot preserve the previous RPGmap program: $R2"
       ${EndIf}
     ${Else}
-      Delete "$R2"
+      ; A freshly extracted executable can be briefly locked on Windows.
+      ; Never discard the manifest or registration while it is still present.
+      StrCpy $R6 0
+      rpgmap_delete_retry:
+        ClearErrors
+        Delete "$R2"
+        IfFileExists "$R2" 0 rpgmap_manifest_loop
+        IntOp $R6 $R6 + 1
+        IntCmp $R6 40 rpgmap_delete_failed 0 rpgmap_delete_failed
+        Sleep 250
+        Goto rpgmap_delete_retry
+      rpgmap_delete_failed:
+        FileClose $R0
+        Abort "RPGmap could not remove a program file. Close applications using $R2 and retry."
     ${EndIf}
     Goto rpgmap_manifest_loop
   rpgmap_manifest_done:

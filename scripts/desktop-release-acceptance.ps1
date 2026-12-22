@@ -96,9 +96,10 @@ function Remove-OwnedInstallation {
     $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw 'The test uninstaller did not finish normally.' }
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
-    while (((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $uninstallKey)) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    while (((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $installKey) -or (Test-Path -LiteralPath $uninstallKey)) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
   }
-  if ((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $uninstallKey)) { throw 'Temporary test installation registration was not cleared.' }
+  $remaining = @($program, $installKey, $uninstallKey | Where-Object { Test-Path -LiteralPath $_ })
+  if ($remaining.Count) { throw ('Temporary test installation was not cleared: ' + ($remaining -join ', ')) }
   $script:testInstallationStarted = $false
 }
 function Invoke-BrowserAcceptance([string]$Executable, [string]$Commit, [string[]]$ExtraArguments) {

@@ -208,10 +208,16 @@ export class RulesetPackageStore {
         }
         await writeFile(path.join(staging, 'package.rpgrules'), archive, { flag: 'wx' });
         await mkdir(path.dirname(destination), { recursive: true });
-        within(this.root, realpathSync(path.dirname(destination)));
-        try { await lstat(destination); throw failure('Ruleset directory already exists', 'ruleset_package_version_conflict'); }
-        catch (error) { if (error.code !== 'ENOENT') throw error; }
-        await rename(staging, destination); installed = true;
+        for (let attempt = 0; ; attempt++) {
+          within(this.root, realpathSync(path.dirname(destination)));
+          try { await lstat(destination); throw failure('Ruleset directory already exists', 'ruleset_package_version_conflict'); }
+          catch (error) { if (error.code !== 'ENOENT') throw error; }
+          try { await rename(staging, destination); installed = true; break; }
+          catch (error) {
+            if (process.platform !== 'win32' || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code) || attempt >= 5) throw error;
+            await new Promise(resolve => setTimeout(resolve, 40 * 2 ** attempt));
+          }
+        }
         const record = this._record(inspected, realpathSync(path.join(destination, `content-${inspected.fingerprint}`)), realpathSync(destination));
         // Do not publish an invalid module; only execute after all file integrity checks and installation.
         await this._load(record);
@@ -220,8 +226,8 @@ export class RulesetPackageStore {
         await this._persistVersions(versions);
         this.entries.set(key(ref), record); return { ...record.metadata, reused: false };
       } catch (error) {
-        await rm(staging, { recursive: true, force: true });
-        if (installed) await rm(destination, { recursive: true, force: true });
+        await rm(staging, { recursive: true, force: true, maxRetries: 6 });
+        if (installed) await rm(destination, { recursive: true, force: true, maxRetries: 6 });
         throw error;
       }
     });
