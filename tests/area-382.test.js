@@ -77,6 +77,15 @@ test('fixed damage, destroyed slab and falling companions revert as a unit', () 
   assert.equal(restored.preferences.entitySystem.tokens[3].elevationMeters, 3);
 });
 
+test('a newly affected scene light invalidates the preview before committing', () => {
+  const { state, op, apply, rolls } = fixture(true);
+  state.preferences.worldV2.scenes[0].lights = [{ id: 'lamp', floorId: 'two', x: 14, y: 11,
+    origin: { x: 14, y: 11 }, state: 'lit', kind: 'point', brightRadiusMeters: 4, dimRadiusMeters: 8 }];
+  assert.throws(() => apply(state, op), /已变化/);
+  assert.equal(rolls(), 0);
+  assert.equal(state.sceneEvents.length, 0);
+});
+
 test('players, out of bounds, invalid dice and expired previews fail before mutation', () => {
   const { state, scene, op, apply, rolls } = fixture();
   assert.throws(() => apply(state, op, 'player'), /GM/);

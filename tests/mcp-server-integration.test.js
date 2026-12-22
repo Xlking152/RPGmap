@@ -11,8 +11,8 @@ import { createMovementAuthority } from '../src/movement/authority.js';
 import { infiniteHorrorRuleset } from '../src/rulesets/infinite-horror/index.js';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 
-function createRealServerHarness({ readOnly = false } = {}) {
-  const mapPackage = createMinimalReferencePackage();
+function createRealServerHarness({ readOnly = false, floors, commitDelay = 0 } = {}) {
+  const mapPackage = { ...createMinimalReferencePackage(), ...(floors ? { floors } : {}) };
   const baseState = createInitialState(mapPackage);
   const worldV2 = createWorldV2FromRuntimeState(baseState, {
     mapPackage,
@@ -158,6 +158,7 @@ function createRealServerHarness({ readOnly = false } = {}) {
     createDamagePreview,
     commitDamageEvent,
     async commitOperations({ operations, sourceLabel = 'MCP' }) {
+      if (commitDelay) await new Promise(resolve => setTimeout(resolve, commitDelay));
       const now = new Date().toISOString();
       const applied = await applyWorldOperationsAsync(world.state, operations, {
         now,
@@ -295,6 +296,81 @@ test('MCP area damage rolls once, rejects unlisted targets and rolls back HP and
   assert.ok((await call(runtime, 'clear_area_attacks', undo)).isError);
   assert.equal(world.revision, 3);
 });
+
+const areaArgs = { shape: 'circle', origin: { x: 510, y: 520 }, radiusMeters: 30 };
+
+test('MCP area damage with a status resolves linked actors once and undoes both effects', async () => {
+  const { runtime, world } = createRealServerHarness();
+  const tokens = world.state.preferences.worldV2.scenes[0].tokens;
+  tokens.push({ ...structuredClone(tokens[0]), id: 'alias', x: 501 });
+  const snapshot = async () => (await call(runtime, 'get_map_state')).data.tokens
+    .map(t => ({ id: t.tokenId, hp: t.health.current, statuses: t.statuses.map(s => s.name) }));
+  const before = await snapshot();
+  const hit = await call(runtime, 'cast_area_attack', {
+    ...areaArgs, damageFormula: '2', applyStatus: { name: '炽热灼伤', category: 'debuff', stacks: 1 },
+  });
+  assert.equal(hit.isError, false, hit.data.message);
+  assert.deepEqual(hit.data.affectedTokenIds, ['tok-pc', 'tok-mob-1']);
+  assert.ok(hit.data.resolutionId);
+  const after = await snapshot();
+  assert.deepEqual(after.map(t => t.hp), [8, 28, 8]);
+  for (const token of after.filter(t => t.id !== 'alias')) assert.ok(token.statuses.includes('炽热灼伤'));
+  const undo = await call(runtime, 'clear_area_attacks', { undoResolutionId: hit.data.resolutionId });
+  assert.equal(undo.isError, false, undo.data.message);
+  assert.deepEqual(await snapshot(), before);
+});
+
+test('MCP two terrain hits in one transaction survive a delay between preview and commit', async () => {
+  const { runtime, world } = createRealServerHarness({ commitDelay: 10 });
+  const attack = { ...areaArgs, damageAmount: 2, destructionEnabled: true, destructionMode: 'obliterate' };
+  const batch = await call(runtime, 'execute_operations', {
+    calls: [1, 2].map(() => ({ tool: 'cast_area_attack', arguments: { ...attack } })),
+  });
+  assert.equal(batch.isError, false, batch.data.message);
+  assert.equal(world.revision, 2);
+  assert.equal(world.state.preferences.worldV2.scenes[0].sceneEvents.length, 2);
+  assert.ok(batch.data.steps.every(s => s.destructionApplied && s.resolutionId));
+  const health = async () => (await call(runtime, 'get_map_state')).data.tokens.map(t => t.health.current);
+  assert.deepEqual(await health(), [6, 26]);
+  for (const step of batch.data.steps.toReversed()) {
+    const undo = await call(runtime, 'clear_area_attacks', { undoResolutionId: step.resolutionId });
+    assert.equal(undo.isError, false, undo.data.message);
+  }
+  assert.equal(world.state.preferences.worldV2.scenes[0].sceneEvents.length, 0);
+  assert.deepEqual(await health(), [10, 30]);
+});
+
+test('MCP full 360 degree sector previews and applies the same circular range', async () => {
+  const { runtime } = createRealServerHarness();
+  const geometry = { shape: 'sector', angleDeg: 360, origin: areaArgs.origin, rangeMeters: 30 };
+  const query = await call(runtime, 'query_area_targets', geometry);
+  assert.equal(query.isError, false, query.data.message);
+  const ids = query.data.hitTargets.map(t => t.tokenId);
+  assert.deepEqual(ids, ['tok-pc', 'tok-mob-1']);
+  const hit = await call(runtime, 'cast_area_attack', { ...geometry, damageAmount: 2 });
+  assert.equal(hit.isError, false, hit.data.message);
+  assert.deepEqual(hit.data.affectedTokenIds, ids);
+});
+
+for (const floorId of [undefined, 'one']) {
+  test(`MCP explicit zRange controls preview and resolution with floorId=${floorId}`, async () => {
+    const { runtime, world } = createRealServerHarness({ floors: [
+      { id: 'one', kind: 'floor', floorIndex: 0, baseElevationMeters: 0, zRange: [0, 3] },
+      { id: 'two', kind: 'floor', floorIndex: 1, baseElevationMeters: 3, zRange: [3, 6] },
+    ] });
+    const tokens = world.state.preferences.worldV2.scenes[0].tokens;
+    tokens[0].floorId = 'one';
+    Object.assign(tokens[1], { floorId: 'two', elevationMeters: 3 });
+    const geometry = { ...areaArgs, ...(floorId ? { floorId } : {}), zRange: [2.5, 5.5] };
+    const query = await call(runtime, 'query_area_targets', geometry);
+    assert.equal(query.isError, false, query.data.message);
+    assert.deepEqual(query.data.hitTargets.map(t => t.tokenId), ['tok-mob-1']);
+    const hit = await call(runtime, 'cast_area_attack', { ...geometry, damageAmount: 2 });
+    assert.equal(hit.isError, false, hit.data.message);
+    assert.deepEqual(hit.data.affectedTokenIds, ['tok-mob-1']);
+    assert.deepEqual((await call(runtime, 'get_map_state')).data.tokens.map(t => t.health.current), [10, 28]);
+  });
+}
 
 test('real Infinite Horror integration: multi-target cast_area_attack with Chinese buff & non-add changes buff', async () => {
   const { runtime } = createRealServerHarness();

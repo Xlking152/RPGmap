@@ -65,7 +65,11 @@ export function previewSceneArea(scene, map, area, floorId) {
   const polygon = attackAreaToPolygon(resolved);
   const targets = (scene.tokens || []).filter(t => t.actorId && areaContainsToken(t, map, resolved, polygon));
   const { fallenTokens } = resolveFallenTokensForSlabHits({ tokens: scene.tokens, floorSlabHits: event?.floorSlabHits, mapPackage: map });
-  const guard = stableHash([scene.id, preview.signature, before.sceneEvents.map(e => [e.id, e.createdAt]),
+  // Draft and committed events are created at different times. Compare their effects instead.
+  const impacts = e => e && [e.id, e.type, e.areaSnapshot?.id, e.targetEventId, e.objectIds,
+    e.clipHits?.map(h => h.featureId), e.destroyedLightIds, e.destructionTier, e.layerOps,
+    e.floorSlabHits?.map(h => h.floorId), e.roofBreaches?.map(h => h.floorId)];
+  const guard = stableHash([scene.id, preview.signature, before.sceneEvents.map(impacts), impacts(event),
     targets.map(t => [t.id, t.actorId, t.actorLink !== false, position(t, map), t.floorId, t.elevationMeters]), fallenTokens.map(f => f.tokenId)]);
   return { ...preview, areaId: area.id, event, guard, fallenTokens, targetIds: targets.map(t => t.id),
     craterPolygon: event?.craterPolygon || null, objectIds: event?.objectIds || [], clipHits: event?.clipHits || [] };
@@ -102,10 +106,12 @@ export function applySceneArea(state, scene, map, payload, context) {
     caster: { name: 'GM' }, targeting: { targetIds: targets.map(t => t.id) },
     targets: targets.map(t => ({ targetId: t.id, actorId: t.actorId, targetName: t.name || state.preferences.worldV2.actors.find(a => a.id === t.actorId)?.name,
       actorLink: t.actorLink, totalDamage: amount, primaryWoundType: payload.woundType,
+      applyStatuses: payload.status ? [payload.status] : [],
       damageSegments: [{ formula, rawTotal: roll.total, amount, roll, woundType: payload.woundType }] })),
   }, { resolutionId, mode: 'auto' });
   const result = applyActionResolutionToState(state, data, context);
   if (result.summary.skippedTargets) throw new Error('目标角色已失效，请重新预览');
+  if (payload.status && result.summary.statusesApplied !== targets.length) throw new Error('无法给所选目标施加状态');
   const { resolution } = result;
   const next = result.state.preferences.worldV2.scenes.find(s => s.id === scene.id);
   const undo = resolution.undoSnapshot;

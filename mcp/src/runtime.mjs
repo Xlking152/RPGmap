@@ -26,7 +26,6 @@ import {
 import {
   normalizeZRange,
   primaryFloorId,
-  resolveFallenTokensForSlabHits,
   resolveTokenFloorId,
 } from '../../src/engine/floors.js';
 import {
@@ -202,6 +201,7 @@ function sceneTokensWithDraft(scene, draftState = null) {
       placement: 'map',
       x: pos.x,
       y: pos.y,
+      ...(pos.floorId ? { floorId: pos.floorId } : {}),
       elevationMeters: pos.elevationMeters,
       featureId: null,
     };
@@ -1030,11 +1030,16 @@ function resolveAreaSpec(state, scene, map, args, existingCount = 0, draftState 
   if (area.shape === 'sector' && angleDeg === 360) {
     area.shape = 'circle';
     area.radius = area.range;
+    area.angleDeg = 60;
   }
-  if (args.zRange) area.zRange = normalizeZRange(args.zRange);
+  if (args.zRange) {
+    area.zRange = normalizeZRange(args.zRange);
+    area.damageFloorMode = 'custom';
+  }
   const sourceId = args.casterTokenId || args.anchorTokenId;
   const source = sourceId ? findToken(scene, sourceId, draftState) : null;
-  if (args.floorId || source?.floorId || map?.floors?.length > 1) {
+  // An explicit vertical interval can span multiple floors and takes precedence.
+  if (!area.zRange && (args.floorId || source?.floorId || map?.floors?.length > 1)) {
     area.sourceFloorId = args.floorId ? asString(args.floorId, 'floorId', { maxLength: 160 })
       : source?.floorId || primaryFloorId(map);
   }
@@ -1341,6 +1346,7 @@ export const MCP_TOOLS = [
       required: ['shape'],
       properties: {
         floorId: { type: 'string', description: '目标楼层，默认使用施法者或锚点所在楼层。' },
+        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '垂直高度区间 [minZ, maxZ]（米）。可跨楼层，指定后优先于 floorId。' },
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
         shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle（圆形）、sector（扇形）、rect（矩形）。' },
         origin: {
@@ -1433,7 +1439,7 @@ export const MCP_TOOLS = [
         maxMaterialTier: { description: '可选，材质破坏门槛（fragile / wood / stone / cliff 或数字 0-3），超出门槛的实体不受破坏。' },
         severeDamage: { type: 'boolean', description: '配合 destructionEnabled 使用，是否重度破坏。' },
         craterEnabled: { type: 'boolean', description: '配合 destructionEnabled 使用，是否生成弹坑。' },
-        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '可选，垂直高度区间 [minZ, maxZ]（米），用于 3D 高度区间破坏与楼板/屋顶击穿判定。' },
+        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '垂直高度区间 [minZ, maxZ]（米）。可跨楼层，指定后优先于 floorId，适用于棋子、地形及楼板和屋顶判定。' },
         narration: { type: 'string', description: '可选，写入聊天栏的战斗描述。' },
       },
     },
@@ -2153,7 +2159,10 @@ function toolJsonResult(data, isError = false) {
 
 function withDamageResult(summary, committed) {
   const result = summary.resolutionId && committed.results?.find(r => r.resolutionId === summary.resolutionId);
-  return result ? { ...summary, damageAmount: result.amount, affectedTokenIds: result.targetIds } : summary;
+  return result ? { ...summary, damageAmount: result.amount,
+    ...(result.targetIds.length ? { affectedTokenIds: result.targetIds } : {}),
+    appliedStatuses: summary.appliedStatuses.filter(s => result.targetIds.includes(s.tokenId)),
+  } : summary;
 }
 
 export function createMcpRuntime({
@@ -2164,9 +2173,6 @@ export function createMcpRuntime({
   getRuleset = () => null,
   compendiumStore = null,
   validateTokenMovePath = null,
-  createDamagePreview = null,
-  commitDamageEvent = null,
-  commitProgressiveDamageEvent = null,
   audioPackStore = null,
   onAudioSync = null,
   onPushHandout = null,
@@ -2305,15 +2311,6 @@ export function createMcpRuntime({
       });
       const nextAreas = [...currentAreas, area];
 
-      let nextSceneEvents = null;
-      let destructionApplied = false;
-      let floorSlabHits = [];
-      let fallenTokens = [];
-      let fallenUpdatedTokens = [];
-      const requestedFloorId = typeof args.floorId === 'string' && args.floorId.trim() ? args.floorId.trim() : undefined;
-      const requestedZRange = normalizeZRange(args.zRange);
-      if (requestedFloorId) area.sourceFloorId = requestedFloorId;
-      if (requestedZRange) area.zRange = requestedZRange;
       if (args.damageAmount !== undefined && args.damageFormula !== undefined) throw fail('固定伤害和伤害骰式只能选一种');
       if (args.damageAmount !== undefined && (!Number.isSafeInteger(args.damageAmount) || args.damageAmount < 0)) throw fail('伤害须为非负整数');
       const damageFormula = args.damageFormula === undefined ? null : asString(args.damageFormula, 'damageFormula', { maxLength: 256 });
@@ -2335,140 +2332,43 @@ export function createMcpRuntime({
         area.maxMaterialTier = args.maxMaterialTier;
       }
       const effectiveDestructionMode = requestedDestructionMode || (area.destructionEnabled ? 'progressive' : 'none');
-      // Standalone damage shares the GM panel's authoritative roll, preflight and undo.
-      if (!args.applyStatus && targetIds.length && (damageFormula || args.damageAmount > 0)) {
-        const snapshot = { ...scene, tokens: sceneTokensWithDraft(scene, draftState), sceneEvents: currentSceneEvents };
-        const preview = previewSceneArea(snapshot, map, area, area.sourceFloorId);
-        const resolutionId = 'area-' + randomUUID();
-        ops.push({ type: 'scene.content.replace', payload: { sceneId: scene.id, expectedActiveSceneId: scene.id,
-          expectedAttackAreas: currentAreas, attackAreas: nextAreas } });
-        ops.push({ type: 'scene.area.resolve', payload: { sceneId: scene.id, areaId: area.id, guard: preview.guard,
-          resolutionId, targetIds, woundType: damageSpec.canonical, formula: damageFormula || String(args.damageAmount) } });
-        if (args.narration) ops.push({ type: 'chat.append', payload: { event: 'damage', text: asString(args.narration, 'narration') } });
-        if (draftState) {
-          draftState.attackAreasByScene.set(String(scene.id), nextAreas);
-          if (preview.event) draftState.sceneEventsByScene.set(String(scene.id), [...currentSceneEvents, preview.event]);
-        }
-        return { ops, summary: { tool: toolName, areaId: area.id, resolutionId, name: area.name, shape: area.shape,
-          origin: area.origin, headingDeg: area.headingDeg, includeAllies: resolvedIncludeAllies, includeSelf: resolvedIncludeSelf,
-          excludedAllyTokenIds, hitTargets: hits, affectedTokenIds: targetIds, damageFormula, damageAmount: args.damageAmount ?? null,
-          damageType: damageSpec.canonical, appliedStatuses: [], destructionApplied: Boolean(preview.event),
-          destructionMode: effectiveDestructionMode, craterCreated: Boolean(preview.craterPolygon),
-          fallenTokens: preview.fallenTokens, floorSlabHits: preview.event?.floorSlabHits || [] } };
-      }
-      let affectedFloors = [];
-      let rubbleFeatureIds = [];
-      let craterCreated = false;
-      if (effectiveDestructionMode !== 'none' && area.destructionEnabled && typeof createDamagePreview === 'function' && (typeof commitProgressiveDamageEvent === 'function' || typeof commitDamageEvent === 'function')) {
-        try {
-          const before = { sceneEvents: currentSceneEvents };
-          let after = before;
-          if ((requestedDestructionMode || map.destructionRules) && typeof commitProgressiveDamageEvent === 'function') {
-            const prog = commitProgressiveDamageEvent(before, area, map.features || [], area.destructionTargets, {
-              ...map,
-              lights: resolveEffectiveSceneLights({ lights: scene.lights ?? map.lights }, currentSceneEvents),
-              destructionMode: effectiveDestructionMode,
-              ...(requestedEnvDamageType ? { damageType: requestedEnvDamageType } : {}),
-              ...(args.maxMaterialTier !== undefined ? { maxMaterialTier: args.maxMaterialTier } : {}),
-            });
-            after = prog.state;
-          } else if (typeof commitDamageEvent === 'function') {
-            const preview = createDamagePreview(area, map.features || [], area.destructionTargets, map);
-            after = commitDamageEvent(before, area, preview);
-          }
-          if (after !== before && Array.isArray(after.sceneEvents)) {
-            nextSceneEvents = after.sceneEvents;
-            destructionApplied = true;
-            const committedEvent = nextSceneEvents.at(-1);
-            floorSlabHits = Array.isArray(committedEvent?.floorSlabHits) ? committedEvent.floorSlabHits : [];
-            craterCreated = Boolean(committedEvent?.craterPolygon);
-            if (Array.isArray(committedEvent?.layerOps)) {
-              rubbleFeatureIds = committedEvent.layerOps.filter((op) => op && !op.skipped && op.toTier === 'L3' && op.featureId).map((op) => String(op.featureId));
-            }
-            const floorSet = new Set();
-            if (committedEvent?.sourceFloorId) floorSet.add(String(committedEvent.sourceFloorId));
-            for (const h of floorSlabHits) { if (h?.floorId) floorSet.add(String(h.floorId)); if (h?.createsDropTo) floorSet.add(String(h.createsDropTo)); }
-            for (const rb of (committedEvent?.roofBreaches || [])) { if (rb?.floorId) floorSet.add(String(rb.floorId)); if (rb?.belowFloorId) floorSet.add(String(rb.belowFloorId)); }
-            affectedFloors = [...floorSet];
-            if (floorSlabHits.length) {
-              const fallen = resolveFallenTokensForSlabHits({
-                tokens: scene.tokens || [],
-                floorSlabHits,
-                mapPackage: map,
-              });
-              fallenTokens = fallen.fallenTokens;
-              fallenUpdatedTokens = fallen.updatedTokens || [];
-            }
-          }
-        } catch (error) {
-          throw fail('地形破坏未提交，' + error.message);
-        }
-      }
+      const sid = String(scene.id);
+      const snapshot = { ...scene, tokens: sceneTokensWithDraft(scene, draftState), sceneEvents: currentSceneEvents };
+      const preview = previewSceneArea(snapshot, map, area, area.sourceFloorId);
+      const event = preview.event;
+      const floorSlabHits = event?.floorSlabHits || [];
+      const fallenTokens = preview.fallenTokens;
+      const affectedFloors = [...new Set([event?.sourceFloorId,
+        ...floorSlabHits.flatMap(h => [h.floorId, h.createsDropTo]),
+        ...(event?.roofBreaches || []).flatMap(h => [h.floorId, h.belowFloorId])].filter(Boolean))];
+      const rubbleFeatureIds = (event?.layerOps || []).filter(op => !op.skipped && op.toTier === 'L3' && op.featureId).map(op => op.featureId);
+      ops.push({ type: 'scene.content.replace', payload: { sceneId: sid, expectedActiveSceneId: sid,
+        expectedAttackAreas: currentAreas, attackAreas: nextAreas } });
 
-      ops.push({
-        type: 'scene.content.replace',
-        payload: {
-          sceneId: String(scene.id),
-          expectedActiveSceneId: String(scene.id),
-          expectedAttackAreas: structuredClone(currentAreas),
-          attackAreas: nextAreas,
-          ...(nextSceneEvents ? { expectedSceneEvents: structuredClone(currentSceneEvents), sceneEvents: nextSceneEvents } : {}),
-        },
-      });
-      for (const fallen of fallenTokens) {
-        const updated = fallenUpdatedTokens.find((t) => String(t?.id) === String(fallen.tokenId));
-        if (!updated) continue;
-        ops.push({
-          type: 'token.upsert',
-          payload: {
-            sceneId: String(scene.id),
-            token: structuredClone(updated),
-          },
-        });
+      // Build a custom definition once. The same resolution owns every HP, status and terrain delta.
+      let status = null;
+      if (args.applyStatus && targetIds.length) {
+        const built = buildBuffOperations(state, scene, { ...args.applyStatus, tokenId: targetIds[0] }, draftState);
+        const { statusId, stacks, note } = built.ops.pop().payload;
+        ops.push(...built.ops);
+        const rounds = Number(args.applyStatus.remainingRounds);
+        status = { statusId, stacks, ...(note ? { note } : {}),
+          ...(rounds > 0 ? { duration: { unit: 'rounds', value: rounds } } : {}) };
       }
+      const affected = damageFormula || args.damageAmount > 0 || status ? targetIds : [];
+      const resolutionId = (affected.length || event) ? 'area-' + randomUUID() : null;
+      if (resolutionId) ops.push({ type: 'scene.area.resolve', payload: { sceneId: sid, areaId: area.id,
+        guard: preview.guard, resolutionId, targetIds: affected, woundType: damageSpec.canonical,
+        formula: damageFormula || String(args.damageAmount || 0), status } });
       if (draftState) {
-        draftState.attackAreasByScene.set(String(scene.id), nextAreas);
-        if (nextSceneEvents) draftState.sceneEventsByScene.set(String(scene.id), nextSceneEvents);
-      }
-
-      const amount = damageFormula && targetIds.length ? Math.max(0, Math.floor(rollDice(damageFormula, { rng: randomInt }).total)) : args.damageAmount;
-      if (amount > 0) {
-        for (const tid of targetIds) {
-          ops.push({
-            type: 'actor.runtime.perform',
-            payload: {
-              sceneId: String(scene.id),
-              tokenId: tid,
-              operation: {
-                type: 'health.damage',
-                amount,
-                damageType: damageSpec.canonical,
-              },
-            },
-          });
+        draftState.attackAreasByScene.set(sid, nextAreas);
+        if (event) draftState.sceneEventsByScene.set(sid, [...currentSceneEvents, event]);
+        for (const fall of fallenTokens) {
+          if (!draftState.movedTokensByScene.has(sid)) draftState.movedTokensByScene.set(sid, new Map());
+          const { x, y } = snapshot.tokens.find(t => t.id === fall.tokenId);
+          draftState.movedTokensByScene.get(sid).set(fall.tokenId, { x, y, floorId: fall.toFloorId, elevationMeters: fall.targetElevationMeters });
         }
       }
-
-      const appliedStatuses = [];
-      if (args.applyStatus && typeof args.applyStatus === 'object') {
-        const localDraft = draftState || {
-          createdStatusDefinitions: new Map(),
-        };
-        let resolvedStatusId = args.applyStatus.statusId
-          ? asString(args.applyStatus.statusId, 'applyStatus.statusId', { maxLength: 160 })
-          : '';
-        for (const tid of targetIds) {
-          const built = buildBuffOperations(state, scene, {
-            ...args.applyStatus,
-            ...(resolvedStatusId ? { statusId: resolvedStatusId } : {}),
-            tokenId: tid,
-          }, localDraft);
-          resolvedStatusId = built.statusId;
-          ops.push(...built.ops);
-          appliedStatuses.push({ tokenId: tid, statusId: built.statusId });
-        }
-      }
-
       if (args.narration) {
         ops.push({ type: 'chat.append', payload: { event: 'damage', text: asString(args.narration, 'narration') } });
       }
@@ -2485,17 +2385,17 @@ export function createMcpRuntime({
         excludedAllyTokenIds,
         hitTargets: hits,
         affectedTokenIds: targetIds,
-        damageAmount: amount ?? null,
-        ...(amount > 0
+        resolutionId, damageFormula, damageAmount: args.damageAmount ?? null,
+        ...(damageFormula || args.damageAmount > 0
           ? { damageType: damageSpec.canonical, ...(damageSpec.requested ? { requestedDamageType: damageSpec.requested } : {}) }
           : {}),
-        appliedStatuses,
-        destructionApplied,
+        appliedStatuses: status ? targetIds.map(tokenId => ({ tokenId, statusId: status.statusId })) : [],
+        destructionApplied: Boolean(event),
         destructionMode: effectiveDestructionMode,
         ...(requestedEnvDamageType ? { environmentDamageType: requestedEnvDamageType } : {}),
         ...(affectedFloors.length ? { affectedFloors } : {}),
         ...(rubbleFeatureIds.length ? { rubbleFeatureIds } : {}),
-        craterCreated,
+        craterCreated: Boolean(event?.craterPolygon),
         ...(floorSlabHits.length ? { floorSlabHits } : {}),
         ...(fallenTokens.length ? { fallenTokens } : {}),
       };
