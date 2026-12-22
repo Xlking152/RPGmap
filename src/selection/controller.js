@@ -163,7 +163,8 @@ export function createSelectionController(state, notify) {
         if (destroyed || api.world?.isSceneTransitionPending?.()) return;
         if (event.button !== 0 || editableTarget(event.target)) return;
         if (!mapElement.contains(event.target)) return;
-        if (event.target.closest?.('.leaflet-control, .ui-menu, .ui-context-menu')) return;
+        // Portal, window and pit controls must keep the pointer through click.
+        if (event.target.closest?.('.leaflet-control, .ui-menu, .ui-context-menu, .rpgmap-portal-icon-host')) return;
 
         const tokenElement = event.target.closest?.('.rpg-token-v2');
         if (tokenElement) {

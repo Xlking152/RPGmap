@@ -192,7 +192,7 @@ export function createRulerController() {
       const pointerDown = event => {
         if (api.world?.isSceneTransitionPending?.()) return;
         if (!enabled || event.button !== 0) return;
-        if (event.target.closest?.('.leaflet-control,.ui-primary-tool,.fvtt-move-confirm')) return;
+          if (event.target.closest?.('.leaflet-control,.ui-primary-tool,.fvtt-move-confirm,.rpgmap-portal-icon-host')) return;
         const point = pointFromEvent(event);
         if (!inside(point, api.mapPackage)) return;
         event.preventDefault();
