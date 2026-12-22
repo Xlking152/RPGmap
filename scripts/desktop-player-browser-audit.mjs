@@ -126,7 +126,7 @@ export async function preparePlayerBrowserProbe(api, actorId, tokenId) {
   throw new Error('No physically valid short Player movement route could be prepared');
 }
 
-function chromeExecutable(override) {
+export function chromeExecutable(override) {
   if (override) { assert.ok(existsSync(override),'Configured Chrome executable does not exist'); return path.resolve(override); }
   for(const base of [process.env['ProgramFiles(x86)'],process.env.ProgramFiles,process.env.LOCALAPPDATA].filter(Boolean)) {
     const file=path.join(base,'Google','Chrome','Application','chrome.exe'); if(existsSync(file))return file;
@@ -145,7 +145,7 @@ function waitSocket(socket,type) {
   });
 }
 
-async function approvedIdentity({origin,catalog,health,actorId}) {
+export async function approvedIdentity({origin,catalog,health,actorId,name='Desktop real Chrome Player'}) {
   const socket=new OriginWebSocket(origin.replace('http:','ws:')+'/ws',origin);
   try {
     await socket.open(); const ready=waitSocket(socket,'welcome');
@@ -154,7 +154,7 @@ async function approvedIdentity({origin,catalog,health,actorId}) {
       gmSecret:new URLSearchParams(new URL(catalog.connection.localUrl).hash.slice(1)).get('gmSecret')}));
     assert.equal((await ready).session.role,'gm');
     const claim=waitSocket(socket,'access.claim');
-    socket.send(JSON.stringify({type:'access.user.create',name:'Desktop real Chrome Player',defaultActorId:actorId,ownership:{[actorId]:'owner'}}));
+    socket.send(JSON.stringify({type:'access.user.create',name,defaultActorId:actorId,ownership:{[actorId]:'owner'}}));
     const result=await claim; assert.ok(result.user?.id);assert.ok(result.claimCode);
     return {userId:result.user.id,playerKey:result.claimCode};
   } finally {socket.close();}
@@ -168,7 +168,7 @@ export async function sampleOwnedProcessMemory(pids) {
   const parsed=JSON.parse(String(stdout)||'[]');return {available:true,scope:'owned root processes and their descendants only',roots:pids,processes:Array.isArray(parsed)?parsed:[parsed]};
 }
 
-class ChromePlayer {
+export class ChromePlayer {
   constructor({eventually,freePort,executable}) {this.eventually=eventually;this.executable=executable;this.freePort=freePort;this.pending=new Map();this.next=0;this.exceptions=[];}
   async launch(url) {
     this.profile=await mkdtemp(path.join(os.tmpdir(),'rpgmap-desktop-player-audit-'));

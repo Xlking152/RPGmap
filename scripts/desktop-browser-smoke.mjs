@@ -15,6 +15,7 @@ import { createWorldWal, worldWalChecksum } from '../deployment/local-server/wor
 import { applyWorldOperationPatch } from '../src/world/operations.js';
 import { runDesktopSceneLifecycleAudit, validateSceneLifecycleOptions } from './desktop-scene-lifecycle-audit.mjs';
 import { createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
+import { selectInstalledMap, verifyBundledCatalogue } from './desktop-map-selection.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argumentsByName = new Map(process.argv.slice(2).map(argument => {
@@ -88,9 +89,13 @@ const driverSha256 = await sha256(fileURLToPath(import.meta.url));
 const observerTransportSha256 = sceneAudit ? await sha256(fileURLToPath(new URL('./desktop-origin-websocket.mjs', import.meta.url))) : null;
 const lifecycleDriverSha256 = sceneLifecycleAudit ? await sha256(fileURLToPath(new URL('./desktop-scene-lifecycle-audit.mjs', import.meta.url))) : null;
 const playerBrowserDriverSha256 = playerBrowserAudit ? await sha256(fileURLToPath(new URL('./desktop-player-browser-audit.mjs', import.meta.url))) : null;
-if (!reuseData) await rm(dataRoot, { recursive: true, force: true });
+const affiliationAudit = argumentsByName.has('--affiliation-audit');
+if (affiliationAudit && (reuseData || mapFile || installer || legacyDirectory || prepareUpgradeFixture || !hasBundledMaps)) {
+  throw new Error('--affiliation-audit requires an independent clean, bundled desktop run');
+}
+if (!reuseData) await rm(dataRoot, { recursive: true, force: true, maxRetries: 6 });
 await mkdir(evidenceRoot, { recursive: true });
-const mode = playerBrowserAudit ? sceneLifecycleAudit ? 'desktop-scene-lifecycle-player-browser-audit' : 'desktop-scene-player-browser-audit' : sceneLifecycleAudit ? 'desktop-scene-lifecycle-audit' : sceneAudit ? 'desktop-scene-audit' : prepareUpgradeFixture ? 'desktop-upgrade-fixture' : exerciseExistingInput ? 'desktop-upgraded-smoke' : legacyDirectory ? 'desktop-legacy-smoke' : reuseData ? 'desktop-reuse-smoke' : 'desktop-smoke';
+const mode = affiliationAudit ? 'desktop-affiliation-audit' : playerBrowserAudit ? sceneLifecycleAudit ? 'desktop-scene-lifecycle-player-browser-audit' : 'desktop-scene-player-browser-audit' : sceneLifecycleAudit ? 'desktop-scene-lifecycle-audit' : sceneAudit ? 'desktop-scene-audit' : prepareUpgradeFixture ? 'desktop-upgrade-fixture' : exerciseExistingInput ? 'desktop-upgraded-smoke' : legacyDirectory ? 'desktop-legacy-smoke' : reuseData ? 'desktop-reuse-smoke' : 'desktop-smoke';
 const recordFile = path.join(evidenceRoot, `${mode}.json`);
 await rm(recordFile, { force: true });
 const findings = [];
@@ -163,7 +168,7 @@ async function launch() {
   child = spawn(executable, [`--remote-debugging-port=${port}`], {
     cwd: path.dirname(executable), windowsHide: true,
     // Real pointer acceptance uses a visible window and active animation frames.
-    env: { ...process.env, RPGMAP_DATA_DIR: dataRoot, RPGMAP_PORT: '0', NODE_ENV: 'test', RPGMAP_TEST_HIDE_WINDOW: '0' },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, RPGMAP_DATA_DIR: dataRoot, RPGMAP_PORT: '0', NODE_ENV: 'test', RPGMAP_TEST_HIDE_WINDOW: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', chunk => { logs += String(chunk).slice(-20000); });
@@ -224,7 +229,7 @@ async function establishMapToken(actorId, tokenId, name) {
   return debuggerClient.evaluate(`(async () => {
     const api = document.querySelector('#app').rpgMapApp;
     const actor = ${JSON.stringify(actor)};
-    const preferred = {x:Math.floor(Math.min(700, api.mapPackage.width / 4) / 10) * 10 + .5, y:Math.floor(Math.min(450, api.mapPackage.height / 4) / 10) * 10 + .5};
+    const preferred = ${affiliationAudit} ? {x:18,y:12} : {x:Math.floor(Math.min(700, api.mapPackage.width / 4) / 10) * 10 + .5, y:Math.floor(Math.min(450, api.mapPackage.height / 4) / 10) * 10 + .5};
     const candidates = [preferred];
     for(let ring=1;ring<=12;ring++) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
       candidates.push({x:preferred.x+dx*ring*25,y:preferred.y+dy*ring*25});
@@ -233,7 +238,7 @@ async function establishMapToken(actorId, tokenId, name) {
       && api.inspectTokenPlacement(null,candidate,{diameterMeters:1,elevationMeters:0}).valid);
     if(!point)throw new Error('No physically valid desktop Token fixture position was found');
     const token = {id:${JSON.stringify(tokenId)}, actorId:actor.id, actorLink:true, actorDelta:null, placement:'map', ...point,
-      featureId:null, diameterMeters:1, rotation:0, elevationMeters:0, effects:[], controllerUserIds:[], visibility:{mode:'public',userIds:[]}, vision:{enabled:false}, locked:false, showName:true};
+      featureId:null, diameterMeters:1, rotation:0, elevationMeters:0, effects:[], controllerUserIds:[], visibility:{mode:'public',userIds:[]}, vision:{enabled:${affiliationAudit}}, locked:false, showName:true};
     await api.world.performOperations([{type:'actor.upsert',payload:{actor}}, {type:'token.upsert',payload:{sceneId:api.world.getActiveScene().id,token}}], {source:'desktop-smoke'});
     api.map.setView({lat:api.mapPackage.height-point.y,lng:point.x}, 1, {animate:false});
     return point;
@@ -607,7 +612,7 @@ async function verifyRestartedScenes(worldId, expected) {
   await closeDesktop();
   await launch();
   const recovered = await catalogue();
-  assert.equal(recovered.maps.length, 2);
+  assert.equal(recovered.maps.length, expected.mapCount);
   assert.equal(recovered.activeWorldId, worldId);
   await debuggerClient.evaluate(`window.rpgmapDesktop.launchWorld(${JSON.stringify(worldId)})`).catch(error => { if (!/context|disconnected|navigated|closed/i.test(error.message)) throw error; });
   await eventually(() => debuggerClient.evaluate(`(() => {
@@ -666,11 +671,11 @@ async function clickSetupButton(labelSubstring) {
   await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: target.x, y: target.y, button: 'left', buttons: 0, clickCount: 1 });
 }
 
-async function runBundledMapLifecycle(initial, upgradeInstaller) {
+async function runBundledMapLifecycle(initial, upgradeInstaller, primary) {
   assert.ok(Array.isArray(initial.bundledMaps) && initial.bundledMaps.length > 0, 'Bundled desktop build must report bundledMaps in catalog');
   assert.equal(initial.maps.length, initial.bundledMaps.length, 'Fresh launch must auto-seed all bundled maps');
   assert.equal(initial.worlds.length, 0, 'Fresh launch must start with zero Worlds');
-  const bundled = initial.bundledMaps[0];
+  const bundled = selectInstalledMap(initial.bundledMaps, primary);
   assert.equal(bundled.installed, true, 'Bundled map must be reported installed after first launch');
   const removed = await debuggerClient.evaluate(`fetch('/api/manage/maps?id='+encodeURIComponent(${JSON.stringify(bundled.id)})+'&version='+encodeURIComponent(${JSON.stringify(bundled.version)}),{method:'DELETE'}).then(async response=>{if(!response.ok)throw new Error(await response.text());return response.json();})`);
   assert.equal(removed.removed, true, 'Unreferenced bundled map must be uninstallable');
@@ -712,10 +717,17 @@ try {
     assert.ok(initial.worlds.length);
   }
   findings.push({ test: reuseData ? 'desktop reads the existing package and World catalogue' : hasBundledMaps ? 'real desktop opens /setup with bundled map auto-seeded' : 'real desktop opens /setup without any map installed', passed: true });
-  if (verifyBundledLifecycle) await runBundledMapLifecycle(initial, installer);
+  const bundled = hasBundledMaps ? verifyBundledCatalogue(initial, buildSource.version, !reuseData) : [];
+  if (verifyBundledLifecycle) await runBundledMapLifecycle(initial, installer, bundled[0]);
+  let expectedMapCount = initial.maps.length;
   let worldId = reuseData ? initial.activeWorldId : null;
   let minimalReference = null, sceneAuditResult = null;
   if ((mapFile || hasBundledMaps) && !reuseData) {
+    let mapReference = bundled[0];
+    if (argumentsByName.has('--bundled-map-id')) {
+      mapReference = bundled.find(map => map.id === argumentsByName.get('--bundled-map-id'));
+      assert.ok(mapReference, 'Requested bundled map is absent from the release manifest');
+    }
     if (mapFile) {
       const importStartedAt = performance.now();
       let installed;
@@ -725,21 +737,24 @@ try {
         installed = await debuggerClient.evaluate(`fetch('/api/manage/maps', {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:Uint8Array.from(atob(${JSON.stringify(archive)}), c => c.charCodeAt(0))}).then(async response => { if(!response.ok) throw new Error(await response.text()); return response.json(); })`);
       }
       assert.ok(installed.id || installed.map?.id);
+      mapReference = installed.map || installed;
       findings.push({ test: 'measured formal map import request through completed installation', passed: true, milliseconds: Math.round(performance.now() - importStartedAt) });
     }
     const updated = await catalogue();
-    const map = updated.maps[0]; const rule = updated.rulesets[0];
+    const map = selectInstalledMap(updated.maps, mapReference); const rule = updated.rulesets[0];
+    expectedMapCount = updated.maps.length;
     assert.ok(map, 'A map must be installed before creating a World');
     const created = await debuggerClient.evaluate(`fetch('/api/manage/worlds', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(${JSON.stringify({ name: '桌面验收 World', ruleset: { id: rule.id, version: rule.version }, mapPackage: { id: map.id, version: map.version } })})}).then(async response => {if(!response.ok) throw new Error(await response.text()); return response.json();})`);
     worldId = created.id || created.world?.id || created.worldId;
     assert.ok(worldId);
     findings.push({ test: mapFile ? 'official map import and World creation' : 'bundled map out-of-the-box World creation', passed: true, worldId, map: `${map.id}@${map.version}` });
     if (sceneAudit) {
-      await importAuditMap(minimalMapFile, minimalMapSha256);
+      const imported = await importAuditMap(minimalMapFile, minimalMapSha256);
       const installedMaps = (await catalogue()).maps;
-      assert.equal(installedMaps.length, 2, 'Two separate map identities must be installed for the multi-map audit');
-      const other = installedMaps.find(item => item.id !== map.id);
-      assert.ok(other, 'The minimal map must be a different map identity');
+      expectedMapCount += 1;
+      assert.equal(installedMaps.length, expectedMapCount);
+      const other = selectInstalledMap(installedMaps, imported.map || imported);
+      assert.notEqual(other.id, map.id, 'The minimal map must be a different map identity');
       minimalReference = { id: other.id, version: other.version };
       findings.push({ test: 'formal independent Lanzhou and minimal-map import removes only disposable transport copies before Runtime loads', passed: true,
         mapSha256, minimalMapSha256, mapPackages: [{ id: map.id, version: map.version }, minimalReference] });
@@ -756,7 +771,12 @@ try {
       await writeFile(path.join(evidenceRoot, sceneAudit ? `${mode}-game.png` : reuseData ? 'desktop-game-restored.png' : 'desktop-game.png'), Buffer.from(gameScreenshot.data, 'base64'));
     }
     findings.push({ test: 'supervised World launch into map UI', passed: true, worldId });
-    if (!reuseData || exerciseExistingInput) {
+    if (affiliationAudit) {
+      const { runAffiliationAudit } = await import('./desktop-affiliation-audit.mjs');
+      await establishMapToken('desktop-smoke-actor', 'desktop-smoke-token', '城南坊市玩家');
+      await runAffiliationAudit({ gm: debuggerClient, eventually, freePort, catalogue, evidenceRoot, findings,
+        captureScreenshots, durableWorld: () => sceneAuditDurableWorld(worldId) });
+    } else if (!reuseData || exerciseExistingInput) {
       if (prepareUpgradeFixture) {
         const point = await establishMapToken('upgrade-smoke-actor', 'upgrade-smoke-token', '升级保留验收');
         findings.push({ test: 'historical release prepares a normal Document Actor and Token fixture without claiming drag acceptance', passed: true, point });
@@ -807,6 +827,7 @@ try {
         await playerBrowser.afterSceneActivated({reason:'initial real Player browser joins approved World'});
       }
       sceneAuditResult = await checkScenes(worldId, minimalReference);
+      sceneAuditResult.mapCount = expectedMapCount;
       await verifyRestartedScenes(worldId, sceneAuditResult);
       if (sceneLifecycleAudit) lifecycleResult = await runDesktopSceneLifecycleAudit({
         evaluate: expression => debuggerClient.evaluate(expression),
@@ -834,8 +855,15 @@ try {
   findings.push({ test: 'normal exit closes main process and server HTTP listener', passed: true });
   await launch();
   const recovered = await catalogue();
-  assert.equal(recovered.maps.length, sceneLifecycleAudit ? lifecycleResult.expectedMapCount : reuseData ? initial.maps.length : sceneAudit ? 2 : (mapFile || hasBundledMaps) ? initial.maps.length || 1 : 0);
+  assert.equal(recovered.maps.length, sceneLifecycleAudit ? lifecycleResult.expectedMapCount : expectedMapCount);
+  if (hasBundledMaps) verifyBundledCatalogue(recovered, buildSource.version, false);
   if (worldId) assert.equal(recovered.activeWorldId, worldId);
+  if (affiliationAudit) {
+    const saved = (await sceneAuditDurableWorld(worldId)).state.preferences.worldV2;
+    assert.ok(saved.scenes.every(s => s.tokens.every(t => !t.affiliationType)));
+    assert.ok(saved.actors.every(actor => !actor.affiliationTokenId));
+    findings.push({ test: 'dismissed affiliations and synthetic actors stay absent on restart', passed: true });
+  }
   findings.push({ test: 'process restart preserves imported package and active World', passed: true });
   await closeDesktop();
   if (playerBrowser) {

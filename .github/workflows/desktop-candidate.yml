@@ -51,6 +51,16 @@ jobs:
           RPGMAP_SOURCE_COMMIT: ${{ github.sha }}
       - name: Verify actual installed payload
         run: npm run check:desktop -- --installed=artifact/desktop/win-unpacked
+      - name: Exercise GM and two independent Chrome clients in the market
+        run: node scripts/desktop-browser-smoke.mjs --affiliation-audit --expected-source=${{ github.sha }}
+      - name: Retain the separate affiliation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-affiliations-${{ github.sha }}
+          path: artifact/desktop-smoke/evidence/desktop-affiliation-audit.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Install, update and launch the actual installer
         shell: pwsh
         env:

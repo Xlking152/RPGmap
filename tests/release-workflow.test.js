@@ -26,6 +26,8 @@ test('main and pull requests build the Windows desktop candidate with the locked
   assert.match(candidate, /artifact\/frozen\//);
   assert.match(candidate, /artifact\/desktop-stage\//);
   assert.match(candidate, /desktop-installer-smoke\.ps1 -Installer/);
+  assert.match(candidate, /desktop-browser-smoke\.mjs --affiliation-audit --expected-source=/);
+  assert.match(candidate, /desktop-smoke\/evidence\/desktop-affiliation-audit\.json/);
   assert.match(candidate, /RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT: \$\{\{ github\.sha \}\}/);
   assert.match(candidate, /node scripts\/vision-mask-raster-check\.mjs/);
   assert.match(candidate, /RPGMAP_BENCHMARK_TMPDIR: \/dev\/shm/);
