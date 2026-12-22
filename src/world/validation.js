@@ -1,6 +1,7 @@
 import { WORLD_SCHEMA_VERSION } from './constants.js';
 import { assertFeatureStatePatch, isPlainObject } from './feature-states.js';
 import { normalizeOcclusionShapes } from '../vision/occlusion-model.js';
+import { AMBIENT_MODES, assertValidSceneLight, MAX_SCENE_LIGHTS } from '../vision/lighting-model.js';
 
 const ACTOR_TYPES = new Set(['pc', 'monster', 'npc', 'summon', 'other']);
 const VISIBILITY_MODES = new Set(['public', 'party', 'gm', 'users']);
@@ -172,6 +173,39 @@ export function assertPersistedWorldV2(rawWorld, { acceptedSchemaVersions = [2, 
       }
     }
     if (scene.occlusionShapes !== undefined) normalizeOcclusionShapes(scene.occlusionShapes);
+    if (scene.lights !== undefined) {
+      if (!Array.isArray(scene.lights) || scene.lights.length > MAX_SCENE_LIGHTS) {
+        fail(`worldV2.scenes[${sceneIndex}].lights must be an array of at most ${MAX_SCENE_LIGHTS} items`);
+      }
+      const lightIds = new Set();
+      scene.lights.forEach((rawLight, lightIndex) => {
+        const normalizedLight = assertValidSceneLight(rawLight, `worldV2.scenes[${sceneIndex}].lights[${lightIndex}]`);
+        if (lightIds.has(normalizedLight.id)) {
+          fail(`worldV2.scenes[${sceneIndex}].lights contains duplicate id: ${normalizedLight.id}`);
+        }
+        lightIds.add(normalizedLight.id);
+      });
+    }
+    if (scene.lighting !== undefined) {
+      if (typeof scene.lighting === 'string') {
+        if (!['bright', 'normal', 'dim', 'dark'].includes(scene.lighting)) {
+          fail(`worldV2.scenes[${sceneIndex}].lighting is invalid`);
+        }
+      } else {
+        const lightingObj = object(scene.lighting, `worldV2.scenes[${sceneIndex}].lighting`);
+        if (lightingObj.ambientMode !== undefined && !AMBIENT_MODES.includes(String(lightingObj.ambientMode))) {
+          fail(`worldV2.scenes[${sceneIndex}].lighting.ambientMode is invalid`);
+        }
+        if (lightingObj.defaultMaxVisionMeters !== undefined
+          && (!Number.isFinite(Number(lightingObj.defaultMaxVisionMeters)) || Number(lightingObj.defaultMaxVisionMeters) <= 0)) {
+          fail(`worldV2.scenes[${sceneIndex}].lighting.defaultMaxVisionMeters must be positive`);
+        }
+      }
+    }
+    if (scene.defaultMaxVisionMeters !== undefined && scene.defaultMaxVisionMeters !== null
+      && (!Number.isFinite(Number(scene.defaultMaxVisionMeters)) || Number(scene.defaultMaxVisionMeters) <= 0)) {
+      fail(`worldV2.scenes[${sceneIndex}].defaultMaxVisionMeters must be positive`);
+    }
     uniqueIds(scene.tokens, `worldV2.scenes[${sceneIndex}].tokens`);
     for (const [tokenIndex, rawToken] of scene.tokens.entries()) {
       const token = object(rawToken, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}]`);

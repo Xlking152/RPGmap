@@ -11,6 +11,15 @@ import { applyWorldOperations, WORLD_OPERATION_SCHEMA_VERSION } from '../../src/
 import { STATUS_SCHEMA_VERSION } from '../../src/status/model.js';
 import { ACCESS_SCHEMA_VERSION } from '../../src/permissions/model.js';
 import { infiniteHorrorRuleset as ruleset } from '../../src/rulesets/infinite-horror/index.js';
+import {
+  deriveDynamicSlabBreachPortals,
+  evaluateRoofAutoHideZones,
+  hasMultiFloorStack,
+  listMapFloors,
+  primaryFloorId,
+  resolveTokenFloorId,
+} from '../../src/engine/floors.js';
+import { deriveSceneState } from '../../src/engine/state.js';
 
 const settle = async () => { for (let index = 0; index < 30; index++) await Promise.resolve(); };
 class Element {
@@ -43,6 +52,8 @@ const runtimeBody = runtimeSource.slice(runtimeSource.indexOf('const MAX_SAVE_FI
   .replace('export function createRpgMapRuntime', 'function createRpgMapRuntime');
 const dependencies = { readConnectionState, exportRuntimeState, prepareRuntimeState, validateRuntimeState,
   applyDocumentChanges, documentChangeSet, registerRuntimeStateReader,
+  deriveDynamicSlabBreachPortals, evaluateRoofAutoHideZones, hasMultiFloorStack, listMapFloors,
+  primaryFloorId, resolveTokenFloorId, deriveSceneState,
   worldToLatLng: point => [point.y, point.x],
   createMapPresentation: () => ({ destroy() {} }), createMapGridRenderer: () => () => {},
   createMapViewportScheduler: () => ({ schedule() {}, dispose() {} }),

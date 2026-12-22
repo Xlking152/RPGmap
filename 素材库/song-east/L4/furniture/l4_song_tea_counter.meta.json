@@ -1,0 +1,18 @@
+{
+  "id": "se-l4-song-tea-counter",
+  "label": "北宋茶肆木柜台与茶灶水缸组合",
+  "layer": "L4",
+  "theme": "song-east",
+  "gridSize": [2.5, 1],
+  "gridSpan": [2.5, 1],
+  "seatOffsets": [],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "wood",
+  "materialTier": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-wood",
+  "ruinAssetId": "L3-rubble-irregular-wood",
+  "source": "nano-banana"
+}

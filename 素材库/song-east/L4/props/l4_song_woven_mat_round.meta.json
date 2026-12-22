@@ -1,0 +1,18 @@
+{
+  "id": "se-l4-song-woven-mat-round",
+  "label": "宋代素雅圆形编织草席地毯",
+  "layer": "L4",
+  "theme": "song-east",
+  "gridSize": [2, 2],
+  "gridSpan": [2, 2],
+  "seatOffsets": [],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "fragile",
+  "materialTier": "fragile",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-wood",
+  "ruinAssetId": "L3-rubble-irregular-wood",
+  "source": "nano-banana"
+}

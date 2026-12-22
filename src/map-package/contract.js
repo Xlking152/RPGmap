@@ -326,7 +326,31 @@ function normalizeFeature(feature, index, destructibleCategories) {
     vision,
     statusRules,
   });
-  return Object.freeze({ ...feature, id, category, capabilities });
+  const rawFloorId = feature.floorId;
+  const floorId = typeof rawFloorId === 'string' && rawFloorId.trim()
+    ? rawFloorId.trim()
+    : undefined;
+  let zRange;
+  if (feature.zRange !== undefined && feature.zRange !== null) {
+    if (!Array.isArray(feature.zRange) || feature.zRange.length !== 2) {
+      throw new TypeError(`Invalid MapPackage: features[${index}].zRange must be [zMin, zMax]`);
+    }
+    const zMin = Number(feature.zRange[0]);
+    const zMax = Number(feature.zRange[1]);
+    if (!Number.isFinite(zMin) || !Number.isFinite(zMax) || zMax <= zMin) {
+      throw new TypeError(`Invalid MapPackage: features[${index}].zRange must satisfy zMin < zMax`);
+    }
+    zRange = Object.freeze([zMin, zMax]);
+  }
+
+  return Object.freeze({
+    ...feature,
+    id,
+    category,
+    ...(floorId ? { floorId } : {}),
+    ...(zRange ? { zRange } : {}),
+    capabilities,
+  });
 }
 
 function normalizeViewpoints(entries, width, height) {
@@ -407,6 +431,263 @@ function normalizeSpawnPoints(rawSpawns) {
   }));
 }
 
+function normalizeZRange(rawRange, label) {
+  if (rawRange === undefined || rawRange === null) return undefined;
+  if (!Array.isArray(rawRange) || rawRange.length !== 2) {
+    throw new TypeError(`Invalid MapPackage: ${label} must be [zMin, zMax]`);
+  }
+  const zMin = Number(rawRange[0]);
+  const zMax = Number(rawRange[1]);
+  if (!Number.isFinite(zMin) || !Number.isFinite(zMax) || zMax <= zMin) {
+    throw new TypeError(`Invalid MapPackage: ${label} must satisfy zMin < zMax`);
+  }
+  return Object.freeze([zMin, zMax]);
+}
+
+function normalizeFloorBaseImage(rawBaseImage, label) {
+  if (rawBaseImage === undefined || rawBaseImage === null) return undefined;
+  if (typeof rawBaseImage === 'string') {
+    const trimmed = rawBaseImage.trim();
+    return trimmed || undefined;
+  }
+  if (typeof rawBaseImage === 'object' && !Array.isArray(rawBaseImage)) {
+    const assetRef = asNonEmptyString(rawBaseImage.assetRef ?? rawBaseImage.href ?? rawBaseImage.url, `${label}.assetRef`);
+    const cutoutPolygon = rawBaseImage.cutoutPolygon === undefined || rawBaseImage.cutoutPolygon === null
+      ? undefined
+      : normalizeNavigationPolygon(rawBaseImage.cutoutPolygon, `${label}.cutoutPolygon`);
+    const bounds = Array.isArray(rawBaseImage.bounds) && rawBaseImage.bounds.length === 2
+      ? Object.freeze(rawBaseImage.bounds.map(pt => Object.freeze([Number(pt[0]), Number(pt[1])])))
+      : undefined;
+    return Object.freeze({
+      assetRef,
+      ...(bounds ? { bounds } : {}),
+      ...(cutoutPolygon ? { cutoutPolygon } : {}),
+    });
+  }
+  throw new TypeError(`Invalid MapPackage: ${label} must be a string or object`);
+}
+
+function normalizeFloorSlab(rawSlab, label) {
+  if (rawSlab === undefined || rawSlab === null) return undefined;
+  if (!rawSlab || typeof rawSlab !== 'object' || Array.isArray(rawSlab)) {
+    throw new TypeError(`Invalid MapPackage: ${label} must be an object`);
+  }
+  const polygon = normalizeNavigationPolygon(rawSlab.polygon, `${label}.polygon`);
+  if (!polygon) throw new TypeError(`Invalid MapPackage: ${label}.polygon requires at least 3 points`);
+  const hardness = asOptionalFiniteNumber(rawSlab.hardness, `${label}.hardness`) ?? 5;
+  const hp = asOptionalFiniteNumber(rawSlab.hp, `${label}.hp`) ?? 30;
+  const ruinAssetRef = typeof rawSlab.ruinAssetRef === 'string' && rawSlab.ruinAssetRef.trim()
+    ? rawSlab.ruinAssetRef.trim()
+    : undefined;
+  return Object.freeze({
+    polygon,
+    hardness: Math.max(0, hardness),
+    hp: Math.max(1, hp),
+    ...(ruinAssetRef ? { ruinAssetRef } : {}),
+  });
+}
+
+function normalizeFloors(rawFloors) {
+  if (rawFloors === undefined || rawFloors === null) return undefined;
+  if (!Array.isArray(rawFloors)) {
+    throw new TypeError('Invalid MapPackage: floors must be an array');
+  }
+  const seenIds = new Set();
+  return Object.freeze(rawFloors.map((floor, index) => {
+    if (!floor || typeof floor !== 'object' || Array.isArray(floor)) {
+      throw new TypeError(`Invalid MapPackage: floors[${index}] must be an object`);
+    }
+    const id = asNonEmptyString(floor.id, `floors[${index}].id`);
+    if (seenIds.has(id)) {
+      throw new TypeError(`Invalid MapPackage: duplicate floor id "${id}"`);
+    }
+    seenIds.add(id);
+    const label = typeof floor.label === 'string' && floor.label.trim()
+      ? floor.label.trim()
+      : (typeof floor.name === 'string' && floor.name.trim() ? floor.name.trim() : id);
+    const name = typeof floor.name === 'string' && floor.name.trim() ? floor.name.trim() : label;
+    const rawKind = typeof floor.kind === 'string' && floor.kind.trim() ? floor.kind.trim().toLowerCase() : '';
+    const isRoof = floor.isRoof === true || rawKind === 'roof' || (!rawKind && (/roof/i.test(id) || name.includes('屋顶')));
+    const kind = isRoof ? 'roof' : (rawKind === 'basement' ? 'basement' : 'floor');
+    const floorIndex = Number.isInteger(floor.floorIndex) ? floor.floorIndex : index;
+    const baseElevationMeters = asOptionalFiniteNumber(
+      floor.baseElevationMeters,
+      `floors[${index}].baseElevationMeters`,
+    ) ?? 0;
+    const zRange = normalizeZRange(floor.zRange, `floors[${index}].zRange`);
+    const baseImage = normalizeFloorBaseImage(floor.baseImage, `floors[${index}].baseImage`);
+    const cutoutPolygon = floor.cutoutPolygon === undefined || floor.cutoutPolygon === null
+      ? undefined
+      : normalizeNavigationPolygon(floor.cutoutPolygon, `floors[${index}].cutoutPolygon`);
+    const floorSlab = normalizeFloorSlab(floor.floorSlab, `floors[${index}].floorSlab`);
+    let roofAutoHideZones;
+    if (floor.roofAutoHideZones !== undefined && floor.roofAutoHideZones !== null) {
+      if (!Array.isArray(floor.roofAutoHideZones)) {
+        throw new TypeError(`Invalid MapPackage: floors[${index}].roofAutoHideZones must be an array`);
+      }
+      roofAutoHideZones = Object.freeze(floor.roofAutoHideZones.map((zone, zoneIndex) => {
+        if (Array.isArray(zone)) {
+          const poly = normalizeNavigationPolygon(zone, `floors[${index}].roofAutoHideZones[${zoneIndex}]`);
+          if (!poly) {
+            throw new TypeError(`Invalid MapPackage: floors[${index}].roofAutoHideZones[${zoneIndex}] requires at least 3 points`);
+          }
+          return poly;
+        }
+        const poly = normalizeNavigationPolygon(zone?.polygon, `floors[${index}].roofAutoHideZones[${zoneIndex}].polygon`);
+        if (!poly) {
+          throw new TypeError(`Invalid MapPackage: floors[${index}].roofAutoHideZones[${zoneIndex}] requires at least 3 points`);
+        }
+        const zoneId = typeof zone?.id === 'string' && zone.id.trim()
+          ? zone.id.trim()
+          : `${id}-zone-${zoneIndex + 1}`;
+        const revealsFloorId = typeof zone?.revealsFloorId === 'string' && zone.revealsFloorId.trim()
+          ? zone.revealsFloorId.trim()
+          : undefined;
+        return Object.freeze({
+          id: zoneId,
+          polygon: poly,
+          ...(revealsFloorId ? { revealsFloorId } : {}),
+        });
+      }));
+    }
+    return Object.freeze({
+      id,
+      name,
+      label,
+      kind,
+      isRoof,
+      floorIndex,
+      baseElevationMeters,
+      defaultVisible: floor.defaultVisible !== false,
+      ...(floor.isExteriorShared === true ? { isExteriorShared: true } : {}),
+      ...(zRange ? { zRange } : {}),
+      ...(baseImage ? { baseImage } : {}),
+      ...(cutoutPolygon ? { cutoutPolygon } : {}),
+      ...(floorSlab ? { floorSlab } : {}),
+      ...(roofAutoHideZones ? { roofAutoHideZones } : {}),
+    });
+  }));
+}
+
+function normalizePortals(rawPortals, floors) {
+  if (rawPortals === undefined || rawPortals === null) return undefined;
+  if (!Array.isArray(rawPortals)) {
+    throw new TypeError('Invalid MapPackage: portals must be an array');
+  }
+  const floorIdSet = Array.isArray(floors) ? new Set(floors.map((f) => f.id)) : null;
+  const seenIds = new Set();
+  return Object.freeze(rawPortals.map((portal, index) => {
+    if (!portal || typeof portal !== 'object' || Array.isArray(portal)) {
+      throw new TypeError(`Invalid MapPackage: portals[${index}] must be an object`);
+    }
+    const id = asNonEmptyString(portal.id, `portals[${index}].id`);
+    if (seenIds.has(id)) {
+      throw new TypeError(`Invalid MapPackage: duplicate portal id "${id}"`);
+    }
+    seenIds.add(id);
+    const kind = asNonEmptyString(portal.kind, `portals[${index}].kind`);
+    if (kind !== 'floor' && kind !== 'scene') {
+      throw new TypeError(`Invalid MapPackage: portals[${index}].kind must be "floor" or "scene"`);
+    }
+    const x = Number(portal.x);
+    const y = Number(portal.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new TypeError(`Invalid MapPackage: portals[${index}] coordinates must be finite`);
+    }
+    const radiusRaw = asOptionalFiniteNumber(portal.radiusMeters, `portals[${index}].radiusMeters`);
+    const radiusMeters = radiusRaw !== null && radiusRaw > 0 ? radiusRaw : 2.2;
+    const name = typeof portal.name === 'string' && portal.name.trim() ? portal.name.trim() : id;
+    const label = typeof portal.label === 'string' && portal.label.trim() ? portal.label.trim() : name;
+    const floorId = typeof portal.floorId === 'string' && portal.floorId.trim()
+      ? portal.floorId.trim()
+      : (floorIdSet ? 'L4-1' : undefined);
+    const doorId = typeof portal.doorId === 'string' && portal.doorId.trim() ? portal.doorId.trim() : undefined;
+    const returnLabel = typeof portal.returnLabel === 'string' && portal.returnLabel.trim() ? portal.returnLabel.trim() : undefined;
+    const buildingId = typeof portal.buildingId === 'string' && portal.buildingId.trim() ? portal.buildingId.trim() : undefined;
+    const instanceKey = typeof portal.instanceKey === 'string' && portal.instanceKey.trim() ? portal.instanceKey.trim() : undefined;
+    const common = {
+      id,
+      kind,
+      name,
+      label,
+      x,
+      y,
+      radiusMeters,
+      bidirectional: portal.bidirectional === true,
+      ...(floorId ? { floorId } : {}),
+      ...(portal.locked === true ? { locked: true } : {}),
+      ...(doorId ? { doorId } : {}),
+      ...(returnLabel ? { returnLabel } : {}),
+      ...(buildingId ? { buildingId } : {}),
+      ...(instanceKey ? { instanceKey } : {}),
+    };
+    if (kind === 'floor') {
+      const targetFloorId = asNonEmptyString(portal.targetFloorId, `portals[${index}].targetFloorId`);
+      if (floorIdSet && !floorIdSet.has(targetFloorId)) {
+        throw new TypeError(`Invalid MapPackage: portals[${index}].targetFloorId "${targetFloorId}" is not declared in floors`);
+      }
+      const targetX = Number(portal.targetX);
+      const targetY = Number(portal.targetY);
+      if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) {
+        throw new TypeError(`Invalid MapPackage: portals[${index}] targetX/targetY must be finite`);
+      }
+      const targetElevationMeters = asOptionalFiniteNumber(
+        portal.targetElevationMeters,
+        `portals[${index}].targetElevationMeters`,
+      );
+      const targetFloor = Array.isArray(floors) ? floors.find((f) => f.id === targetFloorId) : null;
+      return Object.freeze({
+        ...common,
+        targetFloorId,
+        targetX,
+        targetY,
+        targetElevationMeters: targetElevationMeters ?? targetFloor?.baseElevationMeters ?? 0,
+      });
+    }
+    const optStr = (v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+    const targetMapId = optStr(portal.targetMapId);
+    const targetSceneId = optStr(portal.targetSceneId);
+    const targetSceneKey = optStr(portal.targetSceneKey);
+    const templateMapId = optStr(portal.templateMapId);
+    const templateSceneKey = optStr(portal.templateSceneKey);
+    const templateId = optStr(portal.templateId);
+    const spawnMode = optStr(portal.spawnMode);
+    if (!targetMapId && !targetSceneId && !targetSceneKey && !templateMapId && !templateSceneKey) {
+      throw new TypeError(`Invalid MapPackage: portals[${index}].targetMapId is required`);
+    }
+    const targetSpawnId = optStr(portal.targetSpawnId ?? portal.targetSpawnPointId);
+    const targetSpawnPointId = optStr(portal.targetSpawnPointId ?? portal.targetSpawnId);
+    const targetFloorId = optStr(portal.targetFloorId);
+    const targetX = asOptionalFiniteNumber(portal.targetX, `portals[${index}].targetX`);
+    const targetY = asOptionalFiniteNumber(portal.targetY, `portals[${index}].targetY`);
+    const targetElevationMeters = asOptionalFiniteNumber(
+      portal.targetElevationMeters,
+      `portals[${index}].targetElevationMeters`,
+    );
+    return Object.freeze({
+      ...common,
+      ...(targetMapId ? { targetMapId } : {}),
+      ...(targetSceneId ? { targetSceneId } : {}),
+      ...(targetSceneKey ? { targetSceneKey } : {}),
+      ...(templateMapId ? { templateMapId } : {}),
+      ...(templateSceneKey ? { templateSceneKey } : {}),
+      ...(templateId ? { templateId } : {}),
+      ...(spawnMode ? { spawnMode } : {}),
+      ...(targetSpawnId ? { targetSpawnId } : {}),
+      ...(targetSpawnPointId ? { targetSpawnPointId } : {}),
+      ...(targetFloorId ? { targetFloorId } : {}),
+      ...(targetX !== null ? { targetX } : {}),
+      ...(targetY !== null ? { targetY } : {}),
+      ...(targetElevationMeters !== null ? { targetElevationMeters } : {}),
+    });
+  }));
+}
+
+export function resolveFeatureFloorId(feature, fallback = 'L4-1') {
+  const value = typeof feature?.floorId === 'string' ? feature.floorId.trim() : '';
+  return value || fallback;
+}
+
 const preparedMapPackages = new WeakSet();
 
 // Receipt for the plain, frozen object produced here, never a caller's Proxy.
@@ -445,6 +726,8 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
   const terrainElevationZones = normalizeTerrainElevationZones(rawPackage.terrainElevationZones);
   const liquidBodies = rawPackage.liquidBodies === undefined ? undefined : normalizeLiquidBodies(rawPackage.liquidBodies);
   const spawnPoints = normalizeSpawnPoints(rawPackage.spawnPoints);
+  const floors = normalizeFloors(rawPackage.floors);
+  const portals = normalizePortals(rawPackage.portals, floors);
 
   const prepared = Object.freeze({
     ...rawPackage,
@@ -464,6 +747,8 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
     ...(terrainElevationZones === undefined ? {} : { terrainElevationZones }),
     ...(liquidBodies === undefined ? {} : { liquidBodies }),
     ...(spawnPoints === undefined ? {} : { spawnPoints }),
+    ...(floors === undefined ? {} : { floors }),
+    ...(portals === undefined ? {} : { portals }),
     occlusionShapes,
     lights: Object.freeze((Array.isArray(rawPackage.lights) ? rawPackage.lights : []).map(normalizeLightDescriptor)),
     featureCount: features.length,

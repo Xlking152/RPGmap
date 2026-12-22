@@ -96,10 +96,58 @@ function installSceneSelector(api, sceneApi) {
   }
 
   function render() {
-    const scenes = sceneApi.list();
+    const allScenes = sceneApi.list();
     const active = sceneApi.active();
+    const activeId = String(active?.id || '');
+    const visibleScenes = allScenes.filter(scene => {
+      if (scene?.role === 'template') return false;
+      if (scene?.role === 'template-instance') {
+        const isActive = String(scene.id) === activeId;
+        const isPinned = scene.pinnedByGm === true;
+        const isDirty = scene.dirty === true || scene.npcModified === true
+          || (Array.isArray(scene.sceneEvents) && scene.sceneEvents.length > 0)
+          || (scene.featureStates && Object.keys(scene.featureStates).length > 0);
+        return isActive || isPinned || isDirty;
+      }
+      return true;
+    });
+    const formatSceneLabel = (scene) => {
+      const base = String(scene.name || scene.id);
+      if (scene?.role === 'template-instance') {
+        const tags = [];
+        if (scene.pinnedByGm === true) tags.push('已钉选');
+        else if (scene.dirty === true || scene.npcModified === true || (Array.isArray(scene.sceneEvents) && scene.sceneEvents.length > 0)) tags.push('已修改');
+        if (scene.parentSceneKey) tags.push(`源自:${scene.parentSceneKey}`);
+        return tags.length ? `${base} · ${tags.join('/')}` : base;
+      }
+      return base;
+    };
+    const grouped = new Map();
+    const ungrouped = [];
+    for (const scene of visibleScenes) {
+      const gid = scene?.bundleGroupId ? String(scene.bundleGroupId) : '';
+      if (gid) {
+        if (!grouped.has(gid)) grouped.set(gid, { label: String(scene.bundleName || gid), items: [] });
+        grouped.get(gid).items.push(scene);
+      } else {
+        ungrouped.push(scene);
+      }
+    }
+    const children = [];
+    for (const scene of ungrouped) {
+      children.push(option(String(scene.id), formatSceneLabel(scene), String(scene.id) === activeId));
+    }
+    for (const [gid, group] of grouped) {
+      const optgroup = documentNode.createElement('optgroup');
+      optgroup.label = group.label;
+      optgroup.dataset.bundleGroupId = gid;
+      for (const scene of group.items) {
+        optgroup.append(option(String(scene.id), formatSceneLabel(scene), String(scene.id) === activeId));
+      }
+      children.push(optgroup);
+    }
     select.title = active?.name || '当前场景';
-    select.replaceChildren(...scenes.map(scene => option(String(scene.id), String(scene.name || scene.id), String(scene.id) === String(active?.id))));
+    select.replaceChildren(...children);
     const previousMap = maps[Number(mapSelect.value)];
     maps = sceneApi.availableMapPackages();
     mapSelect.replaceChildren(...maps.map((map, index) => option(String(index), `${map.title || map.id} · ${map.version || '1'}`,
@@ -113,8 +161,8 @@ function installSceneSelector(api, sceneApi) {
     renderLocations();
     mapSelect.disabled = pending || !maps.length;
     createButton.disabled = pending || !maps.length;
-    deleteButton.disabled = pending || scenes.length <= 1 || !active;
-    deleteButton.title = scenes.length <= 1 ? '世界至少需要保留一个场景' : `删除当前场景「${active?.name || active?.id || ''}」`;
+    deleteButton.disabled = pending || allScenes.length <= 1 || !active;
+    deleteButton.title = allScenes.length <= 1 ? '世界至少需要保留一个场景' : `删除当前场景「${active?.name || active?.id || ''}」`;
   }
   render();
   const off = ['world:ready', 'state:commit', 'multiplayer:capabilities', 'packages:changed'].map(event => api.on?.(event, render));

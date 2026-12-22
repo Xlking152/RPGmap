@@ -268,16 +268,118 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     return null;
   };
 
+  const resolveLocalImageFile = async (relOrName, label) => {
+    if (typeof relOrName !== 'string' || !relOrName.trim()) return null;
+    const raw = relOrName.trim();
+    if (/^(?:https?:|javascript:|vbscript:|file:|data:)/i.test(raw)) {
+      throw new Error(`External URL is not allowed for ${label}: ${raw}`);
+    }
+    const candidateA = path.resolve(absDir, raw);
+    const candidateB = path.resolve(absDir, 'assets', path.basename(raw));
+    const abs = existsSync(candidateA) ? candidateA : existsSync(candidateB) ? candidateB : null;
+    if (!abs) return null;
+    const rel = `assets/${path.basename(abs)}`;
+    if (!assets.has(rel)) assets.set(rel, await readFile(abs));
+    return rel;
+  };
+
+  // Optional painted-base image mode (Painted Base + Procedural Destruction)
+  const paintedBaseRel = await resolveLocalImageFile(source.baseImage, 'baseImage');
+
+  // Optional multi-floor definitions (L4-1 / L4-2 / L4-roof)
+  const floors = [];
+  const floorBaseImageMap = new Map();
+  const rawFloors = Array.isArray(source.floors) ? source.floors : [];
+  for (let fi = 0; fi < rawFloors.length; fi += 1) {
+    const rawFloor = rawFloors[fi];
+    const fid = String(rawFloor?.id || `L4-${fi + 1}`).trim();
+    const fname = String(rawFloor?.name || rawFloor?.label || fid).trim();
+    const flabel = String(rawFloor?.label || rawFloor?.name || fid).trim();
+    const rawKind = String(rawFloor?.kind || '').trim().toLowerCase();
+    const isRoof = rawFloor?.isRoof === true || rawKind === 'roof' || (!rawKind && (/roof/i.test(fid) || fname.includes('屋顶')));
+    const kind = isRoof ? 'roof' : (rawKind === 'basement' ? 'basement' : 'floor');
+    const floorIndex = Number.isInteger(rawFloor?.floorIndex) ? rawFloor.floorIndex : fi;
+    const rawBaseImg = typeof rawFloor?.baseImage === 'string'
+      ? rawFloor.baseImage
+      : rawFloor?.baseImage?.assetRef;
+    const floorImgRel = await resolveLocalImageFile(rawBaseImg, `floors[${fi}].baseImage`);
+    if (floorImgRel) floorBaseImageMap.set(fid, floorImgRel);
+    const cutoutPolygon = rawFloor?.cutoutPolygon || rawFloor?.baseImage?.cutoutPolygon
+      ? resolveEntityPolygon({ polygon: rawFloor.cutoutPolygon || rawFloor.baseImage.cutoutPolygon })
+      : undefined;
+    const roofAutoHideZones = Array.isArray(rawFloor?.roofAutoHideZones)
+      ? rawFloor.roofAutoHideZones.map((z, zi) => {
+          if (Array.isArray(z)) return resolveEntityPolygon({ polygon: z });
+          return {
+            id: String(z?.id || `${fid}-zone-${zi + 1}`),
+            polygon: resolveEntityPolygon(z),
+            ...(z?.revealsFloorId ? { revealsFloorId: String(z.revealsFloorId) } : {}),
+          };
+        })
+      : undefined;
+    const zRange = Array.isArray(rawFloor?.zRange) && rawFloor.zRange.length === 2
+      ? [Number(rawFloor.zRange[0]), Number(rawFloor.zRange[1])]
+      : undefined;
+    const floorSurfaceAsset = rawFloor?.surfaceAssetId ? await ensureAssetById(rawFloor.surfaceAssetId) : null;
+    floors.push({
+      id: fid,
+      name: fname,
+      label: flabel,
+      kind,
+      isRoof,
+      floorIndex,
+      baseElevationMeters: Number(rawFloor?.baseElevationMeters ?? 0),
+      defaultVisible: rawFloor?.defaultVisible !== false,
+      ...(rawFloor?.isExteriorShared === true ? { isExteriorShared: true } : {}),
+      ...(zRange ? { zRange } : {}),
+      ...(floorImgRel ? { baseImage: floorImgRel } : {}),
+      ...(floorSurfaceAsset ? { surfaceHref: floorSurfaceAsset.rel } : {}),
+      ...(cutoutPolygon ? { cutoutPolygon } : {}),
+      ...(rawFloor?.floorSlab ? { floorSlab: rawFloor.floorSlab } : {}),
+      ...(roofAutoHideZones?.length ? { roofAutoHideZones } : {}),
+    });
+  }
+  const hasFloors = floors.length > 0;
+  const primaryFloorId = floors.find(f => !f.isRoof && f.kind !== 'roof')?.id || floors[0]?.id || 'L4-1';
+  const effectiveBaseImage = paintedBaseRel || floorBaseImageMap.get(primaryFloorId) || null;
+  const isPaintedBaseMode = Boolean(effectiveBaseImage);
+
   const l0Tex = await resolveLayerTexture(source.L0, true, 'assets/crater-l0.svg', DEFAULT_CRATER_SVG);
   const l1Tex = await resolveLayerTexture(source.L1, true, 'assets/scorch-l1.svg', DEFAULT_SCORCH_SVG);
   const l2Tex = await resolveLayerTexture(source.L2, false, null, null);
   const l3Tex = await resolveLayerTexture(source.L3, true, 'assets/ruins-default.svg', DEFAULT_RUIN_SVG);
   const l3Entry = source.L3?.assetId ? indexById.get(String(source.L3.assetId)) : null;
 
+  const rawDecals = source.artAssets?.decals || source.decals;
+  const resolvedDecals = {};
+  if (rawDecals && typeof rawDecals === 'object') {
+    for (const [k, v] of Object.entries(rawDecals)) {
+      if (typeof v !== 'string' || !v.trim()) continue;
+      const val = v.trim();
+      if (indexById.has(val)) {
+        const loaded = await ensureAssetById(val);
+        if (loaded) resolvedDecals[k] = loaded.rel;
+      } else if (existsSync(path.resolve(ROOT, val)) || existsSync(path.resolve(sourceDir, val))) {
+        resolvedDecals[k] = await resolveLocalImageFile(val, `artAssets.decals.${k}`);
+      } else {
+        resolvedDecals[k] = val;
+      }
+    }
+  }
+
   const artAssets = {
     craterL0: l0Tex,
     scorchL1: l1Tex,
     ...(l2Tex ? { groundTexture: l2Tex } : {}),
+    ...(effectiveBaseImage ? { baseImage: effectiveBaseImage } : {}),
+    ...(floorBaseImageMap.size
+      ? {
+          floors: Object.fromEntries(
+            [...floorBaseImageMap.entries()].map(([fid, rel]) => [fid, { baseImage: rel }]),
+          ),
+        }
+      : {}),
+    ...(Object.keys(resolvedDecals).length ? { decals: resolvedDecals } : {}),
     ruins: {
       default: {
         normal: l3Tex,
@@ -522,7 +624,14 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       ? entity.material
       : (category === 'bridge' || category === 'tree' || category === 'vegetation' ? 'wood' : 'stone');
     const matDef = MATERIAL_DEFAULTS[material];
-    const polygon = resolveEntityPolygon(entity);
+    const metadata = indexById.get(String(entity.assetId || ''));
+    const span = entity.gridSpan ?? metadata?.gridSpan;
+    const useSpan = Array.isArray(span) && span.length === 2 && span.every(v => Number.isFinite(v) && v > 0);
+    const polygon = resolveEntityPolygon(useSpan ? {
+      ...entity,
+      width: entity.width ?? entity.w ?? span[0] * gridSizeMeters,
+      height: entity.height ?? entity.h ?? span[1] * gridSizeMeters,
+    } : entity);
     const center = polygonCenter(polygon);
     const box = polygonBox(polygon);
     const bridgeOverWater = entity.bridgeOverWater === true;
@@ -561,16 +670,35 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       };
     }
 
+    const rawEntityFloorId = typeof entity.floorId === 'string' && entity.floorId.trim()
+      ? entity.floorId.trim()
+      : (hasFloors ? primaryFloorId : undefined);
+    const floorAttr = rawEntityFloorId ? ` data-floor-id="${escapeXml(rawEntityFloorId)}"` : '';
+    const floorBaseHref = rawEntityFloorId
+      ? (floorBaseImageMap.get(rawEntityFloorId) || effectiveBaseImage)
+      : effectiveBaseImage;
+    const shouldSliceFromBase = Boolean(
+      isPaintedBaseMode
+      && floorBaseHref
+      && !assetLoaded
+      && entity.sliceFromBaseImage !== false
+      && source.sliceFromBaseImage !== false,
+    );
+
     const feature = {
       id,
       name,
       category,
       layer: 'L4',
+      ...(rawEntityFloorId ? { floorId: rawEntityFloorId } : {}),
       mode: category === 'wall' ? 'clip' : 'object',
       geometry: { type: 'polygon', points: polygon },
       center,
       ...(bridgeOverWater ? { bridgeOverWater: true } : {}),
       ...(entity.assetId ? { assetId: String(entity.assetId) } : {}),
+      ...(entity.gridSpan && useSpan ? { gridSpan: span } : {}),
+      ...(Array.isArray(entity.seatOffsets ?? metadata?.seatOffsets) && (entity.seatOffsets ?? metadata.seatOffsets).length
+        ? { seatOffsets: entity.seatOffsets ?? metadata.seatOffsets } : {}),
       ...(ruinAssetId ? { ruinAssetId } : {}),
       ...(ruinStyle && ruinStyle !== 'none' ? { ruinStyle } : {}),
       destructible: isDestructible
@@ -592,20 +720,20 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     if (!bridgeOverWater && isDestructible) {
       if (resolvedRuinLoaded && !isSeamlessEntry(resolvedRuinLoaded.entry)) {
         ruinSvgParts.push(
-          `<g data-ruin-for="${escapeXml(id)}"><image href="${escapeXml(resolvedRuinLoaded.rel)}" x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="xMidYMid meet"/></g>`,
+          `<g data-ruin-for="${escapeXml(id)}"${floorAttr}><image href="${escapeXml(resolvedRuinLoaded.rel)}" x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="xMidYMid meet"/></g>`,
         );
       } else if (resolvedRuinLoaded) {
         const patId = registerTilePattern(`standard-l3-${ruinAssetId}`, resolvedRuinLoaded.rel, tileSizeMeters);
         ruinSvgParts.push(
-          `<g data-ruin-for="${escapeXml(id)}"><polygon points="${pointsToAttr(polygon)}" fill="url(#${patId})" opacity="0.96"/></g>`,
+          `<g data-ruin-for="${escapeXml(id)}"${floorAttr}><polygon points="${pointsToAttr(polygon)}" fill="url(#${patId})" opacity="0.96"/></g>`,
         );
       } else if (defaultRuinPatternId) {
         ruinSvgParts.push(
-          `<g data-ruin-for="${escapeXml(id)}"><polygon points="${pointsToAttr(polygon)}" fill="url(#${defaultRuinPatternId})" opacity="0.94"/></g>`,
+          `<g data-ruin-for="${escapeXml(id)}"${floorAttr}><polygon points="${pointsToAttr(polygon)}" fill="url(#${defaultRuinPatternId})" opacity="0.94"/></g>`,
         );
       } else {
         ruinSvgParts.push(
-          `<g data-ruin-for="${escapeXml(id)}"><image href="${escapeXml(l3Tex)}" x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="xMidYMid meet"/></g>`,
+          `<g data-ruin-for="${escapeXml(id)}"${floorAttr}><image href="${escapeXml(l3Tex)}" x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="xMidYMid meet"/></g>`,
         );
       }
     }
@@ -613,7 +741,17 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     const shadowFilter = shadowFilterForHeight(blockingHeightMeters, bridgeOverWater);
     const filterAttr = shadowFilter ? ` filter="${shadowFilter}"` : '';
 
-    if (assetLoaded) {
+    if (shouldSliceFromBase) {
+      const sliceClipId = nextClipId(`base-slice-${id}`);
+      extraDefs.push(
+        `    <clipPath id="${escapeXml(sliceClipId)}" clipPathUnits="userSpaceOnUse"><polygon points="${pointsToAttr(polygon)}"/></clipPath>`,
+      );
+      featureSvgParts.push(
+        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${floorAttr} data-base-slice="true">` +
+        `<image href="${escapeXml(floorBaseHref)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${escapeXml(sliceClipId)})"/>` +
+        `</g>`,
+      );
+    } else if (assetLoaded) {
       const isLinear = category === 'wall' || category === 'bridge'
         || (category === 'obstacle' && (box.width > box.height * 1.8 || box.height > box.width * 1.8));
       const fillMode = entity.preserveAspectRatio && entity.preserveAspectRatio !== 'none'
@@ -631,11 +769,11 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
         extraDefs,
       });
       featureSvgParts.push(
-        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${filterAttr}>${innerImg}</g>`,
+        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${floorAttr}${filterAttr}>${innerImg}</g>`,
       );
     } else {
       featureSvgParts.push(
-        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${filterAttr}><polygon points="${pointsToAttr(polygon)}" fill="${escapeXml(entity.fill || matDef.fill)}" stroke="${escapeXml(entity.stroke || matDef.stroke)}" stroke-width="0.18"/></g>`,
+        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${floorAttr}${filterAttr}><polygon points="${pointsToAttr(polygon)}" fill="${escapeXml(entity.fill || matDef.fill)}" stroke="${escapeXml(entity.stroke || matDef.stroke)}" stroke-width="0.18"/></g>`,
       );
     }
     if (entity.showLabel === true) {
@@ -651,6 +789,10 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       const doorPoly = resolveEntityPolygon(door);
       const doorCenter = polygonCenter(doorPoly);
       const doorBox = polygonBox(doorPoly);
+      const doorFloorId = typeof door.floorId === 'string' && door.floorId.trim()
+        ? door.floorId.trim()
+        : rawEntityFloorId;
+      const doorFloorAttr = doorFloorId ? ` data-floor-id="${escapeXml(doorFloorId)}"` : '';
       const closedLoaded = door.assetId ? await ensureAssetById(door.assetId) : null;
       const openLoaded = door.openAssetId ? await ensureAssetById(door.openAssetId) : null;
       if (closedLoaded || openLoaded) {
@@ -666,6 +808,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
         name: String(door.name || doorId),
         category: 'door',
         layer: 'L4',
+        ...(doorFloorId ? { floorId: doorFloorId } : {}),
         mode: 'object',
         geometry: { type: 'polygon', points: doorPoly },
         center: doorCenter,
@@ -709,17 +852,386 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
           extraDefs,
         });
         featureSvgParts.push(
-          `<g id="feature-${escapeXml(doorId)}" data-feature-id="${escapeXml(doorId)}" data-layer="L4"${doorFilterAttr}>${doorImg}</g>`,
+          `<g id="feature-${escapeXml(doorId)}" data-feature-id="${escapeXml(doorId)}" data-layer="L4"${doorFloorAttr}${doorFilterAttr}>${doorImg}</g>`,
         );
       } else {
         featureSvgParts.push(
-          `<g id="feature-${escapeXml(doorId)}" data-feature-id="${escapeXml(doorId)}" data-layer="L4"${doorFilterAttr}><polygon points="${pointsToAttr(doorPoly)}" fill="#6e4728" stroke="#362111" stroke-width="0.14"/></g>`,
+          `<g id="feature-${escapeXml(doorId)}" data-feature-id="${escapeXml(doorId)}" data-layer="L4"${doorFloorAttr}${doorFilterAttr}><polygon points="${pointsToAttr(doorPoly)}" fill="#6e4728" stroke="#362111" stroke-width="0.14"/></g>`,
         );
       }
     }
+
+    // Inline windows attached to this L4 host entity (cut aperture in host wall; transparent to light & vision unless shuttered)
+    for (let w = 0; w < (Array.isArray(entity.windows) ? entity.windows.length : 0); w += 1) {
+      const win = entity.windows[w];
+      const winId = String(win.id || `${id}-window-${w + 1}`);
+      const winPoly = resolveEntityPolygon(win);
+      const winCenter = polygonCenter(winPoly);
+      const winBox = polygonBox(winPoly);
+      const winFloorId = typeof win.floorId === 'string' && win.floorId.trim()
+        ? win.floorId.trim()
+        : rawEntityFloorId;
+      const winFloorAttr = winFloorId ? ` data-floor-id="${escapeXml(winFloorId)}"` : '';
+      const winHeight = Number(win.blockingHeightMeters ?? 2.4);
+      const shuttered = win.shuttered === true;
+      const transparent = win.transparent !== false;
+      const climbable = win.climbable !== false;
+      const blocksOptical = shuttered || !transparent;
+      features.push({
+        id: winId,
+        name: String(win.name || winId),
+        kind: 'window',
+        category: 'window',
+        layer: 'L4',
+        ...(winFloorId ? { floorId: winFloorId } : {}),
+        mode: 'object',
+        geometry: { type: 'polygon', points: winPoly },
+        center: winCenter,
+        blocksMovement: true,
+        blocksLight: blocksOptical,
+        blocksVision: blocksOptical,
+        shuttered,
+        transparent,
+        climbable,
+        ...(win.portal ? { portal: win.portal } : {}),
+        ruinStyle: 'timber-earth',
+        destructible: { enabled: true, maxHp: Number(win.maxHp ?? 20), material: 'fragile' },
+        capabilities: {
+          destructible: true,
+          inspectable: true,
+          interactive: true,
+          navigation: {
+            blocks: true,
+            blockingHeightMeters: winHeight,
+            passableWhenDestroyed: true,
+            passageTile: 'open',
+          },
+          vision: {
+            occluder: blocksOptical,
+            blocksLight: blocksOptical,
+            blocksVision: blocksOptical,
+            blockingHeightMeters: winHeight,
+          },
+        },
+        interaction: {
+          kind: 'window',
+          hostFeatureId: id,
+          initialState: { shuttered, transparent, climbable },
+          ...(win.portal ? { portal: win.portal } : {}),
+        },
+      });
+      const horiz = winBox.width >= winBox.height;
+      const sill = `<rect x="${fmt(winBox.x)}" y="${fmt(winBox.y)}" width="${fmt(winBox.width)}" height="${fmt(winBox.height)}" fill="#5a3b22" stroke="#2c1b0e" stroke-width="0.08"/>`;
+      const glassInset = 0.14;
+      const gx = fmt(winBox.x + (horiz ? 0.1 : glassInset));
+      const gy = fmt(winBox.y + (horiz ? glassInset : 0.1));
+      const gw = fmt(Math.max(0.1, winBox.width - (horiz ? 0.2 : glassInset * 2)));
+      const gh = fmt(Math.max(0.1, winBox.height - (horiz ? glassInset * 2 : 0.2)));
+      const paneFill = shuttered ? '#4e3522' : 'rgba(186,230,253,0.72)';
+      const glass = `<rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="${paneFill}" stroke="#fef3c7" stroke-width="0.05"/>`;
+      const mullion = horiz
+        ? `<line x1="${fmt(winBox.x + winBox.width / 2)}" y1="${gy}" x2="${fmt(winBox.x + winBox.width / 2)}" y2="${fmt(Number(gy) + Number(gh))}" stroke="#5a3b22" stroke-width="0.08"/>`
+        : `<line x1="${gx}" y1="${fmt(winBox.y + winBox.height / 2)}" x2="${fmt(Number(gx) + Number(gw))}" y2="${fmt(winBox.y + winBox.height / 2)}" stroke="#5a3b22" stroke-width="0.08"/>`;
+      featureSvgParts.push(
+        `<g id="feature-${escapeXml(winId)}" data-feature-id="${escapeXml(winId)}" data-kind="window" data-layer="L4"${winFloorAttr}>${sill}${glass}${mullion}</g>`,
+      );
+    }
   }
 
+  // Helper: render lightweight procedural interior/roof visual accents (rugs, beds, stools, stairs, hearth glow, chimney)
+  function renderInteriorDecorItem(item, idx, resolvedHref = null) {
+    const kind = String(item?.kind || '').trim();
+    const x = Number(item?.x ?? 0);
+    const y = Number(item?.y ?? 0);
+    const w = Number(item?.width ?? 1);
+    const h = Number(item?.height ?? 1);
+    const rot = Number(item?.rotation ?? 0);
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const tf = rot ? ` transform="rotate(${rot} ${cx.toFixed(2)} ${cy.toFixed(2)})"` : '';
+    const color = escapeXml(item?.color || '#7c3028');
+    const accent = escapeXml(item?.accentColor || '#c9a059');
+
+    if (kind === 'wood-floor') {
+      const patId = resolvedHref ? registerTilePattern(`std-real-wood-${idx}`, resolvedHref, Number(item?.tileSize ?? 4.8)) : 'std-wood-planks';
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf}>` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${patId})" stroke="#3b2616" stroke-width="0.16"/>` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#180e07" stroke-width="0.95" opacity="0.22" filter="url(#std-feather-l2)"/>` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#2b180b" opacity="0.06"/>` +
+        `</g>`;
+    }
+    if (kind === 'hearth-stone') {
+      const glowId = `std-hearth-glow-${idx}`;
+      extraDefs.push(
+        `    <radialGradient id="${glowId}" cx="50%" cy="50%" r="50%">` +
+        `<stop offset="0%" stop-color="#ffaa38" stop-opacity="0.52"/>` +
+        `<stop offset="55%" stop-color="#e87a24" stop-opacity="0.22"/>` +
+        `<stop offset="100%" stop-color="#e87a24" stop-opacity="0"/>` +
+        `</radialGradient>`,
+      );
+      const glowR = Number(item?.glowRadius ?? Math.max(w, h) * 1.45);
+      const body = resolvedHref
+        ? `<image href="${escapeXml(resolvedHref)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" filter="url(#std-shadow-low)"/>`
+        : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.18" fill="#5e5953" stroke="#36322e" stroke-width="0.14"/>` +
+          `<rect x="${(x + 0.25).toFixed(2)}" y="${(y + 0.2).toFixed(2)}" width="${Math.max(0.2, w - 0.5).toFixed(2)}" height="${Math.max(0.2, h - 0.45).toFixed(2)}" rx="0.1" fill="#3a3531" stroke="#24201d" stroke-width="0.08"/>`;
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf}>` +
+        `<circle cx="${cx.toFixed(2)}" cy="${(cy + h * 0.3).toFixed(2)}" r="${glowR.toFixed(2)}" fill="url(#${glowId})" pointer-events="none"/>` +
+        body +
+        `</g>`;
+    }
+    if (kind === 'rug') {
+      if (resolvedHref) {
+        return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf}>` +
+          `<image href="${escapeXml(resolvedHref)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" opacity="0.96"/>` +
+          `</g>`;
+      }
+      const inset = Math.min(w, h) * 0.12;
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf}>` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.12" fill="${color}" stroke="#3e1b16" stroke-width="0.08" opacity="0.92"/>` +
+        `<rect x="${(x + inset).toFixed(2)}" y="${(y + inset).toFixed(2)}" width="${Math.max(0.1, w - inset * 2).toFixed(2)}" height="${Math.max(0.1, h - inset * 2).toFixed(2)}" rx="0.06" fill="none" stroke="${accent}" stroke-width="0.09" stroke-dasharray="0.24 0.12" opacity="0.88"/>` +
+        `</g>`;
+    }
+    if (kind === 'stairs') {
+      if (resolvedHref) {
+        return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf} filter="url(#std-shadow-low)">` +
+          `<image href="${escapeXml(resolvedHref)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>` +
+          `</g>`;
+      }
+      const steps = Math.max(4, Math.min(12, Math.round(w / 0.38)));
+      const stepW = w / steps;
+      const lines = [];
+      for (let s = 1; s < steps; s += 1) {
+        const sx = (x + s * stepW).toFixed(2);
+        lines.push(`<line x1="${sx}" y1="${(y + 0.12).toFixed(2)}" x2="${sx}" y2="${(y + h - 0.12).toFixed(2)}" stroke="#3b2615" stroke-width="0.08"/>`);
+      }
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf}>` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.08" fill="#7c5634" stroke="#362212" stroke-width="0.14"/>` +
+        `<rect x="${x}" y="${y}" width="${(w * 0.35).toFixed(2)}" height="${h}" fill="#24150a" opacity="0.22"/>` +
+        lines.join('') +
+        `<line x1="${x}" y1="${(y + 0.1).toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${(y + 0.1).toFixed(2)}" stroke="#4e331c" stroke-width="0.16"/>` +
+        `<line x1="${x}" y1="${(y + h - 0.1).toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${(y + h - 0.1).toFixed(2)}" stroke="#4e331c" stroke-width="0.16"/>` +
+        `</g>`;
+    }
+    if (kind === 'bed') {
+      if (resolvedHref) {
+        return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf} filter="url(#std-shadow-low)">` +
+          `<image href="${escapeXml(resolvedHref)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>` +
+          `</g>`;
+      }
+      const isDouble = item?.double === true || w >= 1.85;
+      const headH = Math.min(0.28, h * 0.16);
+      const pillowW = isDouble ? (w - 0.44) / 2 : (w - 0.36);
+      const pillows = isDouble
+        ? `<rect x="${(x + 0.16).toFixed(2)}" y="${(y + headH + 0.08).toFixed(2)}" width="${pillowW.toFixed(2)}" height="0.42" rx="0.1" fill="#ede4d2" stroke="#b9ab92" stroke-width="0.06"/>` +
+          `<rect x="${(x + 0.28 + pillowW).toFixed(2)}" y="${(y + headH + 0.08).toFixed(2)}" width="${pillowW.toFixed(2)}" height="0.42" rx="0.1" fill="#ede4d2" stroke="#b9ab92" stroke-width="0.06"/>`
+        : `<rect x="${(x + 0.18).toFixed(2)}" y="${(y + headH + 0.08).toFixed(2)}" width="${pillowW.toFixed(2)}" height="0.42" rx="0.1" fill="#ede4d2" stroke="#b9ab92" stroke-width="0.06"/>`;
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf} filter="url(#std-shadow-low)">` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.12" fill="#5b3b22" stroke="#301e10" stroke-width="0.1"/>` +
+        `<rect x="${(x + 0.08).toFixed(2)}" y="${(y + 0.06).toFixed(2)}" width="${(w - 0.16).toFixed(2)}" height="${headH.toFixed(2)}" rx="0.06" fill="#462b16"/>` +
+        `<rect x="${(x + 0.1).toFixed(2)}" y="${(y + headH + 0.04).toFixed(2)}" width="${(w - 0.2).toFixed(2)}" height="${(h - headH - 0.14).toFixed(2)}" rx="0.06" fill="#d9ceb8"/>` +
+        pillows +
+        `<rect x="${(x + 0.1).toFixed(2)}" y="${(y + headH + 0.56).toFixed(2)}" width="${(w - 0.2).toFixed(2)}" height="${Math.max(0.3, h - headH - 0.66).toFixed(2)}" rx="0.08" fill="${color}" stroke="#3e1b16" stroke-width="0.06"/>` +
+        `<line x1="${(x + 0.12).toFixed(2)}" y1="${(y + headH + 0.72).toFixed(2)}" x2="${(x + w - 0.12).toFixed(2)}" y2="${(y + headH + 0.72).toFixed(2)}" stroke="${accent}" stroke-width="0.07" opacity="0.8"/>` +
+        `</g>`;
+    }
+    if (kind === 'stool') {
+      const r = Number(item?.radius ?? 0.34);
+      if (resolvedHref) {
+        const d = r * 2.15;
+        return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}" filter="url(#std-shadow-low)">` +
+          `<image href="${escapeXml(resolvedHref)}" x="${(x - d / 2).toFixed(2)}" y="${(y - d / 2).toFixed(2)}" width="${d.toFixed(2)}" height="${d.toFixed(2)}" preserveAspectRatio="xMidYMid meet"/>` +
+          `</g>`;
+      }
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}" filter="url(#std-shadow-low)">` +
+        `<circle cx="${x}" cy="${y}" r="${r.toFixed(2)}" fill="#7c5330" stroke="#3c2614" stroke-width="0.08"/>` +
+        `<circle cx="${x}" cy="${y}" r="${(r * 0.65).toFixed(2)}" fill="#92643c" opacity="0.7"/>` +
+        `</g>`;
+    }
+    if (kind === 'bench') {
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf} filter="url(#std-shadow-low)">` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.08" fill="#774f2c" stroke="#3a2311" stroke-width="0.08"/>` +
+        `<line x1="${(x + 0.12).toFixed(2)}" y1="${cy.toFixed(2)}" x2="${(x + w - 0.12).toFixed(2)}" y2="${cy.toFixed(2)}" stroke="#54361c" stroke-width="0.05"/>` +
+        `</g>`;
+    }
+    if (kind === 'nightstand') {
+      if (resolvedHref) {
+        return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf} filter="url(#std-shadow-low)">` +
+          `<image href="${escapeXml(resolvedHref)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>` +
+          `</g>`;
+      }
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf} filter="url(#std-shadow-low)">` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.08" fill="#6d4728" stroke="#362010" stroke-width="0.08"/>` +
+        `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(Math.min(w, h) * 0.22).toFixed(2)}" fill="#ffcb66" opacity="0.88"/>` +
+        `</g>`;
+    }
+    if (kind === 'candle-glow') {
+      const r = Number(item?.radius ?? 1.4);
+      const glowId = `std-candle-glow-${idx}`;
+      extraDefs.push(
+        `    <radialGradient id="${glowId}" cx="50%" cy="50%" r="50%">` +
+        `<stop offset="0%" stop-color="#ffd57a" stop-opacity="0.45"/>` +
+        `<stop offset="60%" stop-color="#f2a23a" stop-opacity="0.14"/>` +
+        `<stop offset="100%" stop-color="#f2a23a" stop-opacity="0"/>` +
+        `</radialGradient>`,
+      );
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}" pointer-events="none">` +
+        `<circle cx="${x}" cy="${y}" r="${r.toFixed(2)}" fill="url(#${glowId})"/>` +
+        `<circle cx="${x}" cy="${y}" r="0.11" fill="#fff0b8" stroke="#d48422" stroke-width="0.04"/>` +
+        `</g>`;
+    }
+    if (kind === 'chimney') {
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf} filter="url(#std-shadow-mid)">` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.12" fill="#6b635b" stroke="#322d28" stroke-width="0.14"/>` +
+        `<rect x="${(x + 0.24).toFixed(2)}" y="${(y + 0.24).toFixed(2)}" width="${Math.max(0.2, w - 0.48).toFixed(2)}" height="${Math.max(0.2, h - 0.48).toFixed(2)}" rx="0.06" fill="#231f1c" stroke="#47403a" stroke-width="0.08"/>` +
+        `</g>`;
+    }
+    if (resolvedHref) {
+      const shadowAttr = item?.shadow === false ? '' : ' filter="url(#std-shadow-low)"';
+      return `<g data-interior-decor="${escapeXml(item.id || `int-${idx}`)}"${tf}${shadowAttr}>` +
+        `<image href="${escapeXml(resolvedHref)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>` +
+        `</g>`;
+    }
+    return '';
+  }
+
+  // Register procedural wood plank & roof shingle patterns when floors or interiorDecors are used
+  const rawInteriorDecors = Array.isArray(source.interiorDecors) ? source.interiorDecors : [];
+  if (hasFloors || rawInteriorDecors.length > 0) {
+    extraDefs.push(
+      `    <pattern id="std-wood-planks" width="2.4" height="0.9" patternUnits="userSpaceOnUse">` +
+      `<rect width="2.4" height="0.9" fill="#8f6b46"/>` +
+      `<rect x="0" y="0" width="2.4" height="0.45" fill="#98734d" opacity="0.55"/>` +
+      `<rect x="0.8" y="0.45" width="1.6" height="0.45" fill="#85613e" opacity="0.5"/>` +
+      `<line x1="0" y1="0" x2="2.4" y2="0" stroke="#5a3f26" stroke-width="0.045"/>` +
+      `<line x1="0" y1="0.45" x2="2.4" y2="0.45" stroke="#5a3f26" stroke-width="0.045"/>` +
+      `<line x1="1.15" y1="0" x2="1.15" y2="0.45" stroke="#5a3f26" stroke-width="0.04"/>` +
+      `<line x1="0.35" y1="0.45" x2="0.35" y2="0.9" stroke="#5a3f26" stroke-width="0.04"/>` +
+      `<line x1="1.95" y1="0.45" x2="1.95" y2="0.9" stroke="#5a3f26" stroke-width="0.04"/>` +
+      `</pattern>`,
+      `    <pattern id="std-roof-shingles-north" width="1.2" height="0.9" patternUnits="userSpaceOnUse">` +
+      `<rect width="1.2" height="0.9" fill="#7c4e3b"/>` +
+      `<rect x="0" y="0" width="0.6" height="0.45" fill="#885742" stroke="#472a1e" stroke-width="0.045"/>` +
+      `<rect x="0.6" y="0" width="0.6" height="0.45" fill="#774a37" stroke="#472a1e" stroke-width="0.045"/>` +
+      `<rect x="-0.3" y="0.45" width="0.6" height="0.45" fill="#734735" stroke="#472a1e" stroke-width="0.045"/>` +
+      `<rect x="0.3" y="0.45" width="0.6" height="0.45" fill="#83523e" stroke="#472a1e" stroke-width="0.045"/>` +
+      `<rect x="0.9" y="0.45" width="0.6" height="0.45" fill="#784b38" stroke="#472a1e" stroke-width="0.045"/>` +
+      `<line x1="0" y1="0.43" x2="1.2" y2="0.43" stroke="#9e6b53" stroke-width="0.025" opacity="0.45"/>` +
+      `<line x1="0" y1="0.88" x2="1.2" y2="0.88" stroke="#9e6b53" stroke-width="0.025" opacity="0.45"/>` +
+      `</pattern>`,
+      `    <pattern id="std-roof-shingles-south" width="1.2" height="0.9" patternUnits="userSpaceOnUse">` +
+      `<rect width="1.2" height="0.9" fill="#633d2e"/>` +
+      `<rect x="0" y="0" width="0.6" height="0.45" fill="#6b4232" stroke="#3a2117" stroke-width="0.045"/>` +
+      `<rect x="0.6" y="0" width="0.6" height="0.45" fill="#5e392a" stroke="#3a2117" stroke-width="0.045"/>` +
+      `<rect x="-0.3" y="0.45" width="0.6" height="0.45" fill="#5a3628" stroke="#3a2117" stroke-width="0.045"/>` +
+      `<rect x="0.3" y="0.45" width="0.6" height="0.45" fill="#674030" stroke="#3a2117" stroke-width="0.045"/>` +
+      `<rect x="0.9" y="0.45" width="0.6" height="0.45" fill="#5f3a2b" stroke="#3a2117" stroke-width="0.045"/>` +
+      `<line x1="0" y1="0.43" x2="1.2" y2="0.43" stroke="#80533f" stroke-width="0.025" opacity="0.35"/>` +
+      `<line x1="0" y1="0.88" x2="1.2" y2="0.88" stroke="#80533f" stroke-width="0.025" opacity="0.35"/>` +
+      `</pattern>`,
+    );
+  }
+
+  const interiorDecorsByFloor = new Map();
+  for (let i = 0; i < rawInteriorDecors.length; i += 1) {
+    const item = rawInteriorDecors[i];
+    const fId = typeof item?.floorId === 'string' && item.floorId.trim() ? item.floorId.trim() : primaryFloorId;
+    let resolvedHref = null;
+    if (item?.assetId) {
+      const loaded = await ensureAssetById(item.assetId);
+      if (loaded) resolvedHref = loaded.rel;
+    } else if (typeof item?.file === 'string' && item.file.trim()) {
+      resolvedHref = await resolveLocalImageFile(item.file, `interiorDecors[${i}].file`);
+    }
+    const svgPart = renderInteriorDecorItem(item, i, resolvedHref);
+    if (!svgPart) continue;
+    if (!interiorDecorsByFloor.has(fId)) interiorDecorsByFloor.set(fId, []);
+    interiorDecorsByFloor.get(fId).push(svgPart);
+  }
+  const primaryFloorInteriorDecors = interiorDecorsByFloor.get(primaryFloorId) || [];
+
+  // Optional overlay floor layers:
+  // - Non-roof upper floors (e.g. L4-2) render BEFORE #layer-l4 so 2F walls/doors/furniture sit ON TOP of the 2F floor!
+  // - Roof layers (e.g. L4-roof) render AFTER #layer-l4 so the roof covers walls & interior!
+  const nonRoofFloorOverlaySvgParts = [];
+  const roofFloorOverlaySvgParts = [];
+  for (const floor of floors) {
+    if (floor.id === primaryFloorId) continue;
+    const isRoof = floor.isRoof || floor.kind === 'roof';
+    const fHref = floorBaseImageMap.get(floor.id);
+    const visAttr = floor.defaultVisible === false ? ' opacity="0" style="display:none"' : '';
+    const cutoutPts = Array.isArray(floor.cutoutPolygon) && floor.cutoutPolygon.length >= 3
+      ? floor.cutoutPolygon.map(([px, py]) => `${px},${py}`).join(' ')
+      : '';
+    const floorDecorsSvg = (interiorDecorsByFloor.get(floor.id) || []).join('');
+    let groupSvg = '';
+    if (fHref) {
+      groupSvg =
+        `  <g id="layer-floor-${escapeXml(floor.id)}" data-floor-id="${escapeXml(floor.id)}" data-floor-kind="${escapeXml(floor.kind)}"${visAttr}>` +
+        `<image href="${escapeXml(fHref)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice"/>` +
+        `${floorDecorsSvg}` +
+        `</g>`;
+    } else if (cutoutPts) {
+      const xs = floor.cutoutPolygon.map(p => p[0]);
+      const ys = floor.cutoutPolygon.map(p => p[1]);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const midY = ((minY + maxY) / 2).toFixed(2);
+      if (isRoof) {
+        if (floor.surfaceHref) {
+          groupSvg =
+            `  <g id="layer-floor-${escapeXml(floor.id)}" data-floor-id="${escapeXml(floor.id)}" data-floor-kind="roof"${visAttr} pointer-events="none">` +
+            `<polygon points="${cutoutPts}" fill="#1b1008" opacity="0.42" transform="translate(0.42 0.48)" filter="url(#std-feather-l2)"/>` +
+            `<image href="${escapeXml(floor.surfaceHref)}" x="${minX}" y="${minY}" width="${(maxX - minX).toFixed(2)}" height="${(maxY - minY).toFixed(2)}" preserveAspectRatio="none"/>` +
+            `<polygon points="${cutoutPts}" fill="none" stroke="#2c1910" stroke-width="0.22"/>` +
+            `${floorDecorsSvg}` +
+            `</g>`;
+        } else {
+          // Textured pitched shingle roof cutout with ridge tiles, eaves shadow & optional chimney
+          const ridgeTileTicks = [];
+          for (let rx = minX + 0.6; rx < maxX - 0.3; rx += 0.9) {
+            ridgeTileTicks.push(`<line x1="${rx.toFixed(2)}" y1="${(Number(midY) - 0.24).toFixed(2)}" x2="${rx.toFixed(2)}" y2="${(Number(midY) + 0.24).toFixed(2)}" stroke="#351e14" stroke-width="0.06"/>`);
+          }
+          groupSvg =
+            `  <g id="layer-floor-${escapeXml(floor.id)}" data-floor-id="${escapeXml(floor.id)}" data-floor-kind="roof"${visAttr} pointer-events="none">` +
+            `<polygon points="${cutoutPts}" fill="#2b1910" opacity="0.34" transform="translate(0.32 0.36)" filter="url(#std-feather-l2)"/>` +
+            `<polygon points="${minX},${minY} ${maxX},${minY} ${maxX},${midY} ${minX},${midY}" fill="url(#std-roof-shingles-north)"/>` +
+            `<polygon points="${minX},${midY} ${maxX},${midY} ${maxX},${maxY} ${minX},${maxY}" fill="url(#std-roof-shingles-south)"/>` +
+            `<polygon points="${cutoutPts}" fill="none" stroke="#361f15" stroke-width="0.28"/>` +
+            `<rect x="${minX}" y="${(Number(midY) - 0.24).toFixed(2)}" width="${(maxX - minX).toFixed(2)}" height="0.48" fill="#8f5d47" stroke="#351e14" stroke-width="0.1"/>` +
+            ridgeTileTicks.join('') +
+            `${floorDecorsSvg}` +
+            `</g>`;
+        }
+      } else {
+        const floorPat = floor.surfaceHref ? registerTilePattern(`std-floor-surface-${floor.id}`, floor.surfaceHref, 4.8) : 'std-wood-planks';
+        // Warm wooden plank upper floor cutout strictly inside building footprint + 2F rugs/beds/stairs
+        groupSvg =
+          `  <g id="layer-floor-${escapeXml(floor.id)}" data-floor-id="${escapeXml(floor.id)}" data-floor-kind="${escapeXml(floor.kind)}"${visAttr}>` +
+          `<polygon points="${cutoutPts}" fill="url(#${floorPat})" stroke="#3e2a18" stroke-width="0.24"/>` +
+          `${floorDecorsSvg}` +
+          `</g>`;
+      }
+    }
+    if (!groupSvg) continue;
+    if (isRoof) roofFloorOverlaySvgParts.push(groupSvg);
+    else nonRoofFloorOverlaySvgParts.push(groupSvg);
+  }
+
+  const portals = Array.isArray(source.portals)
+    ? source.portals.map((p, idx) => ({
+        ...p,
+        id: String(p.id || `portal-${idx + 1}`),
+        kind: p.kind === 'scene' ? 'scene' : 'floor',
+        x: Number(p.x),
+        y: Number(p.y),
+        ...(hasFloors && !p.floorId ? { floorId: primaryFloorId } : {}),
+      }))
+    : undefined;
+
   const groundFill = l2Tex ? 'url(#standard-l2-ground)' : escapeXml(source.L2?.fill || '#c9c5b0');
+  const l2BaseSvg = isPaintedBaseMode
+    ? `<image id="base-painted-l2" href="${escapeXml(effectiveBaseImage)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice"/>`
+    : `<rect width="${width}" height="${height}" fill="${groundFill}"/>${l2PatchSvgParts.join('')}${elevSvgParts.join('')}${waterSvgParts.join('')}${primaryFloorInteriorDecors.join('')}${l2DecorParts.join('')}`;
+
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `  <title>${escapeXml(source.name || source.id)}</title>`,
@@ -730,9 +1242,11 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     '  </defs>',
     `  <g id="layer-l0" data-layer="L0"><rect width="${width}" height="${height}" fill="url(#standard-l0-crater)" opacity="0.01"/></g>`,
     `  <g id="layer-l1" data-layer="L1"><rect width="${width}" height="${height}" fill="url(#standard-l1-scorch)" opacity="0.01"/></g>`,
-    `  <g id="layer-l2" data-layer="L2"><rect width="${width}" height="${height}" fill="${groundFill}"/>${l2PatchSvgParts.join('')}${elevSvgParts.join('')}${waterSvgParts.join('')}${l2DecorParts.join('')}</g>`,
+    `  <g id="layer-l2" data-layer="L2">${l2BaseSvg}</g>`,
     `  <g id="layer-l3" data-layer="L3" opacity="0">${ruinSvgParts.join('')}</g>`,
-    `  <g id="layer-l4" data-layer="L4">${l4DecorParts.join('')}${featureSvgParts.join('')}</g>`,
+    ...nonRoofFloorOverlaySvgParts,
+    `  <g id="layer-l4" data-layer="L4">${isPaintedBaseMode ? '' : l4DecorParts.join('')}${featureSvgParts.join('')}</g>`,
+    ...roofFloorOverlaySvgParts,
     `  <g id="layer-labels" data-layer="labels">${labelSvgParts.join('')}</g>`,
     '</svg>',
   ].join('\n');
@@ -750,6 +1264,81 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     initialView: Array.isArray(source.initialView) ? source.initialView.map(Number) : [0, 0, width, height],
     ...(Array.isArray(source.viewpoints) ? { viewpoints: source.viewpoints } : {}),
     ...(Array.isArray(source.spawnPoints) ? { spawnPoints: source.spawnPoints } : {}),
+    ...(source.lighting && typeof source.lighting === 'object' ? { lighting: source.lighting } : {}),
+    ...(() => {
+      const explicitLights = Array.isArray(source.lights) ? source.lights : [];
+      const boundLights = explicitLights.map((light, idx) => {
+        const dimR = Number(light.dimRadiusMeters ?? light.radiusMeters ?? light.rangeMeters ?? 12.0);
+        const rawBright = Number(light.brightRadiusMeters);
+        const brightR = Number.isFinite(rawBright) && rawBright >= 0
+          ? Math.min(dimR, rawBright)
+          : Number((dimR * 0.5).toFixed(4));
+        return {
+          ...light,
+          id: String(light.id || `light-${idx + 1}`),
+          floorId: typeof light.floorId === 'string' && light.floorId.trim() ? light.floorId.trim() : primaryFloorId,
+          x: Number(light.x),
+          y: Number(light.y),
+          elevationMeters: Number(light.elevationMeters ?? 0),
+          brightRadiusMeters: brightR,
+          dimRadiusMeters: dimR,
+          radiusMeters: dimR,
+          rangeMeters: dimR,
+          intensity: Number(light.intensity ?? 1),
+          color: typeof light.color === 'string' && light.color.trim() ? light.color.trim() : '#ffcf7a',
+          state: light.state || 'lit',
+        };
+      });
+      const alreadyBoundFeatureIds = new Set(
+        boundLights.map(l => l.attachedFeatureId).filter(id => typeof id === 'string' && id.trim()),
+      );
+      for (const feat of features) {
+        if (!feat?.assetId || alreadyBoundFeatureIds.has(feat.id)) continue;
+        const entry = indexById.get(String(feat.assetId));
+        const defLight = entry?.defaultLight;
+        if (!defLight || typeof defLight !== 'object') continue;
+        // Skip if an explicit light already sits right at this fixture's center (bind it instead!)
+        const match = boundLights.find(l => (
+          !l.attachedFeatureId
+          && (!l.floorId || !feat.floorId || l.floorId === feat.floorId)
+          && Math.hypot(l.x - feat.center[0], l.y - feat.center[1]) <= 1.25
+        ));
+        if (match) {
+          match.attachedFeatureId = feat.id;
+          match.fixtureAssetId = String(feat.assetId);
+          alreadyBoundFeatureIds.add(feat.id);
+          continue;
+        }
+        const rawSrc = rawEntities.find(e => String(e?.id || '') === feat.id);
+        if (rawSrc?.emitLight === false) continue;
+        const brightCells = Number.isFinite(Number(defLight.brightCells)) ? Number(defLight.brightCells) : 2;
+        const dimCells = Number.isFinite(Number(defLight.dimCells)) ? Number(defLight.dimCells) : Math.max(brightCells, 4);
+        const brightR = Number((brightCells * 1.5).toFixed(4));
+        const dimR = Number((dimCells * 1.5).toFixed(4));
+        boundLights.push({
+          id: `auto-light-${feat.id}`,
+          name: `${feat.name}光源`,
+          floorId: feat.floorId || primaryFloorId,
+          x: feat.center[0],
+          y: feat.center[1],
+          elevationMeters: 0.8,
+          preset: defLight.preset || 'weak',
+          brightRadiusMeters: brightR,
+          dimRadiusMeters: dimR,
+          radiusMeters: dimR,
+          rangeMeters: dimR,
+          intensity: 1,
+          color: defLight.color || '#ffcf7a',
+          state: 'lit',
+          attachedFeatureId: feat.id,
+          fixtureAssetId: String(feat.assetId),
+        });
+        alreadyBoundFeatureIds.add(feat.id);
+      }
+      return boundLights.length ? { lights: boundLights } : {};
+    })(),
+    ...(hasFloors ? { floors } : {}),
+    ...(portals?.length ? { portals } : {}),
     layerPlan: [
       { id: 'L0', role: 'base', sourceLayers: ['L0'] },
       { id: 'L1', role: 'terrain', sourceLayers: ['L1'] },

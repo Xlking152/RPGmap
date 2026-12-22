@@ -1,0 +1,11 @@
+{
+  "id": "L3-rubble-irregular-wood",
+  "label": "不规则碎木断梁瓦片贴花",
+  "gridSize": [6, 6],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "ground",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

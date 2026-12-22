@@ -163,6 +163,9 @@ export function normalizeStatusDefinition(value, { fallbackScopes = ['actor'], t
     changes,
     capabilities: normalizeCapabilities(value.capabilities),
     defaultDuration: normalizeDurationDefinition(value.defaultDuration),
+    ...(value.lightSource && typeof value.lightSource === 'object' ? { lightSource: clone(value.lightSource) } : {}),
+    ...(value.visionEffect && typeof value.visionEffect === 'object' ? { visionEffect: clone(value.visionEffect) } : {}),
+    ...(value.visionShare && typeof value.visionShare === 'object' ? { visionShare: clone(value.visionShare) } : {}),
     builtIn: value.builtIn === true,
   };
 }
@@ -227,7 +230,7 @@ const HASH_MEMO_MAX_CHARACTERS = 65_536;
 const HASH_MEMO_MAX_ENTRIES = 32;
 const HASH_MEMO_CHARACTER_BUDGET = 524_288;
 
-function stableHash(value) {
+export function stableHash(value) {
   const source = typeof value === 'string' ? value : stableStringify(value);
   // Rebuild the exact input on every call, including mutable values and getter
   // results. Only the final string's hash is reusable; no status result or
@@ -273,7 +276,10 @@ function legacyDefinition(effect, scope, forcedId = '') {
     scopes: [scope], maxStacks, changes, capabilities,
   };
   const supplied = cleanText(forcedId);
-  const id = supplied || `status-legacy-${idSlug(name)}-${stableHash(semantic)}`;
+  // Two legacy item lights can have identical labels but different sources.
+  const vision = ['lightSource', 'visionEffect', 'visionShare'].filter(key => plainObject(effect?.[key]));
+  const identity = vision.length ? { ...semantic, ...Object.fromEntries(vision.map(key => [key, effect[key]])) } : semantic;
+  const id = supplied || `status-legacy-${idSlug(name)}-${stableHash(identity)}`;
   return { id, ...semantic, defaultDuration: null, builtIn: false };
 }
 

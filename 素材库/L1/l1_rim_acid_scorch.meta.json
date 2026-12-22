@@ -1,0 +1,11 @@
+{
+  "id": "L1-rim-acid-scorch",
+  "label": "酸液腐蚀泥环边缘贴花",
+  "gridSize": [6, 6],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "ground",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

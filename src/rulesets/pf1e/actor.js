@@ -478,6 +478,7 @@ function normalizePf1eInventory(raw) {
     const icon = typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : '';
     const iconTone = typeof item.iconTone === 'string' && item.iconTone.trim() ? item.iconTone.trim() : '';
     const weapon = normalizeWeaponSpec(item.weapon);
+    const light = item.lighting ?? item.lightSource;
     return {
       id,
       name: cleanText(item.name, id),
@@ -495,6 +496,8 @@ function normalizePf1eInventory(raw) {
       ...(iconTone ? { iconTone } : {}),
       ...(typeof item.isPrimary === 'boolean' ? { isPrimary: item.isPrimary } : {}),
       ...(weapon ? { weapon } : {}),
+      ...(light && typeof light === 'object' && !Array.isArray(light)
+        ? { lighting: { ...clone(light), lit: (light.lit ?? item.lightActive) === true } } : {}),
       modifiers: normalizePf1eModifiers(item.modifiers),
     };
   });

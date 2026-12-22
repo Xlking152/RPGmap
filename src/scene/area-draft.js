@@ -1,5 +1,6 @@
 import { attackAreaToPolygon } from '../engine/geometry.js';
-import { commitDamageEvent, createDamagePreview } from '../engine/state.js';
+import { resolveEffectiveSceneLights } from '../vision/lighting-model.js';
+import { commitDamageEvent, commitProgressiveDamageEvent, createDamagePreview, damagePreviewSignature } from '../engine/state.js';
 
 export function buildAttackDraft(area, map, { distanceMeters, headingDeg, angleDeg, severeDamage, craterEnabled }) {
   const scale = Number(map.metersPerUnit ?? 1);
@@ -13,9 +14,16 @@ export function buildAttackDraft(area, map, { distanceMeters, headingDeg, angleD
   return { area: resolved, preview, polygon: attackAreaToPolygon(resolved) };
 }
 
-export function buildAttackOperation(scene, draft) {
+export function buildAttackOperation(scene, draft, map = null) {
   const before = { sceneEvents: scene.sceneEvents || [] };
-  const after = commitDamageEvent(before, draft.area, draft.preview);
+  const after = map?.destructionRules
+    ? (() => {
+      if (damagePreviewSignature(draft.area) !== draft.preview.signature) throw new Error('范围参数已变化，请重新预览');
+      return commitProgressiveDamageEvent(before, draft.area, map.features, draft.area.destructionTargets, {
+        ...map, lights: resolveEffectiveSceneLights({ lights: scene.lights ?? map.lights }, before.sceneEvents),
+      }).state;
+    })()
+    : commitDamageEvent(before, draft.area, draft.preview);
   if (after === before) throw new Error('此范围没有可应用的地物破坏');
   return { type: 'scene.content.replace', payload: {
     sceneId: scene.id, expectedActiveSceneId: scene.id, expectedSceneEvents: before.sceneEvents,

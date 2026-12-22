@@ -15,6 +15,704 @@
   ],
   "resources": [
     {
+      "id": "cf-l4-banquet-table-long",
+      "file": "素材库/classic-fantasy/L4/furniture/l4_cf_banquet_table_long.webp",
+      "width": 768,
+      "height": 256,
+      "bytes": 34484,
+      "sha256": "c08a33ed707ac209f9b45d4146d08698fbd6ba5c83e8f664d9840bd1f9855e35",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        3,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        3,
+        1
+      ],
+      "seatOffsets": [],
+      "purpose": "中世纪橡木长宴桌",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-bed-double-noble",
+      "file": "素材库/classic-fantasy/L4/furniture/l4_cf_bed_double_noble.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 50232,
+      "sha256": "6c245b1d4a558fdda06b73cea80d6d5eff229b08a5c207db9ec6b74999c7b6d8",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "seatOffsets": [
+        [
+          0.5,
+          1
+        ],
+        [
+          1.5,
+          1
+        ]
+      ],
+      "purpose": "写实贵族四柱雕花双人床",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-bed-single-inn",
+      "file": "素材库/classic-fantasy/L4/furniture/l4_cf_bed_single_inn.webp",
+      "width": 256,
+      "height": 512,
+      "bytes": 30352,
+      "sha256": "ab92903a85866df1c971ed7808ac45f3bc8bf60308464be77f60e441f4b7957e",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        2
+      ],
+      "seatOffsets": [
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          1.5
+        ]
+      ],
+      "purpose": "写实中世纪单人旅店木板床",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-bookshelf-oak",
+      "file": "素材库/classic-fantasy/L4/furniture/l4_cf_bookshelf_oak.webp",
+      "width": 512,
+      "height": 256,
+      "bytes": 28048,
+      "sha256": "6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": true,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 10,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        1
+      ],
+      "seatOffsets": [],
+      "purpose": "厚重橡木古籍书架",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-candelabra-torch",
+      "file": "素材库/classic-fantasy/L4/props/l4_cf_candelabra_torch.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 24046,
+      "sha256": "96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        0.8,
+        0.8
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-stone",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        0.8,
+        0.8
+      ],
+      "seatOffsets": [],
+      "defaultLight": {
+        "preset": "normal",
+        "brightCells": 4,
+        "dimCells": 8,
+        "color": "#ffb357"
+      },
+      "purpose": "中世纪锻铁立式多头烛台火把盆",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-chest-ironbound",
+      "file": "素材库/classic-fantasy/L4/props/l4_cf_chest_ironbound.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 14056,
+      "sha256": "a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        1
+      ],
+      "seatOffsets": [],
+      "purpose": "经典地城铁箍橡木宝箱",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-desk-alchemist",
+      "file": "素材库/classic-fantasy/L4/furniture/l4_cf_desk_alchemist.webp",
+      "width": 512,
+      "height": 256,
+      "bytes": 34426,
+      "sha256": "613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        1
+      ],
+      "seatOffsets": [],
+      "purpose": "学者/炼金术士书桌",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-fur-rug-bear",
+      "file": "素材库/classic-fantasy/L4/props/l4_cf_fur_rug_bear.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 42500,
+      "sha256": "da17e7227f765e5544f7186c9aeee58a1ed26ec259a68bffb8c2ef399a916842",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "seatOffsets": [],
+      "purpose": "棕色厚毛不规则兽皮地毯",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-nightstand-candle",
+      "file": "素材库/classic-fantasy/L4/furniture/l4_cf_nightstand_candle.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 19566,
+      "sha256": "f88287fb9f56cabc8d1effba97c29acc7d904a81cf69addb523ff4837f541967",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        1
+      ],
+      "seatOffsets": [],
+      "defaultLight": {
+        "preset": "weak",
+        "brightCells": 2,
+        "dimCells": 4,
+        "color": "#ffd88c"
+      },
+      "purpose": "写实橡木床头柜（黄铜烛台与皮书）",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-tavern-bar-counter",
+      "file": "素材库/classic-fantasy/L4/l4_tavern_bar_counter.webp",
+      "width": 512,
+      "height": 192,
+      "bytes": 15664,
+      "sha256": "aa5a5ab15c78482ce0282fb480828e2669e9022c39c8f4ecae019bef5ea96389",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        1.5
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-02",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "酒馆橡木吧台",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-tavern-hearth-stone",
+      "file": "素材库/classic-fantasy/L4/l4_tavern_hearth_stone.webp",
+      "width": 512,
+      "height": 320,
+      "bytes": 49542,
+      "sha256": "2099ade4dcb5fe582df55cc507c5c33cb93b984ca4966fd5ee6547b3dda27f30",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        2.5
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-02",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "defaultLight": {
+        "preset": "normal",
+        "brightCells": 4,
+        "dimCells": 8,
+        "color": "#ff923b"
+      },
+      "purpose": "酒馆石砌壁炉",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-tavern-roof-cutout",
+      "file": "素材库/classic-fantasy/L4/l4_tavern_roof_cutout.webp",
+      "width": 1024,
+      "height": 640,
+      "bytes": 173244,
+      "sha256": "b04dc06637f3b801a264c6f279e05b4f8ef426bb9f9969f5bbbabd99abe9d3e2",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        8,
+        5
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": true,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 10,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-02",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "酒馆木瓦坡屋顶",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-tavern-rug-crimson",
+      "file": "素材库/classic-fantasy/L4/l4_tavern_rug_crimson.webp",
+      "width": 512,
+      "height": 288,
+      "bytes": 49610,
+      "sha256": "99951a044b9ef36a6224277185b14ff6a44ce1ae2df2fd9ce9d2d2b9ddc4b271",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        2.25
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "酒馆绯红织纹地毯",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-tavern-stairs-down",
+      "file": "素材库/classic-fantasy/L4/l4_tavern_stairs_down.webp",
+      "width": 512,
+      "height": 288,
+      "bytes": 21594,
+      "sha256": "61e79f967ade37eb643d8b06bd8ea011aa2e248c934ab3434ebbb499ac9272e1",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        2.25
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "酒馆下楼石框楼梯",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-tavern-stairs-up",
+      "file": "素材库/classic-fantasy/L4/l4_tavern_stairs_up.webp",
+      "width": 512,
+      "height": 288,
+      "bytes": 27348,
+      "sha256": "19e3f90a8019e93c3fa7ed890a92217c85fb710f2858f54b1b24a0ec2e5c1da1",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        2.25
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "酒馆上楼橡木楼梯",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-tavern-stool-wood",
+      "file": "素材库/classic-fantasy/L4/l4_tavern_stool_wood.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 25570,
+      "sha256": "ee354bbf6f8c0c16e4455542b37900cac2ff02d07f8a0c4ef9f3ced6bfa9b7f5",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "酒馆橡木圆凳",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-weapon-rack",
+      "file": "素材库/classic-fantasy/L4/props/l4_cf_weapon_rack.webp",
+      "width": 512,
+      "height": 256,
+      "bytes": 39866,
+      "sha256": "c02c1109cff5f41ac2b91b7f81c0aa35c70dc180f16779ac9659025ca2a110dd",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        1
+      ],
+      "seatOffsets": [],
+      "purpose": "中世纪木质兵器架",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "cf-l4-wood-plank-floor",
+      "file": "素材库/classic-fantasy/L4/wood-plank-floor.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 45232,
+      "sha256": "d687e7670d7010a21592ca39e107481cc90531c4b853f1e700a41dfb76cb9e77",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        4
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": true,
+      "purpose": "酒馆橡木拼接地板",
+      "source": "RPGmap Phase 5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
       "id": "L0-01",
       "file": "素材库/L0/l0_01_deep_crater_bedrock.webp",
       "width": 512,
@@ -330,6 +1028,40 @@
       "ruinBinding": null
     },
     {
+      "id": "L0-crater-base-deep",
+      "file": "素材库/L0/l0_crater_base_deep.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 238928,
+      "sha256": "3badaf5bf8df5de13972074bfafda012f0bd5cb80acdb823199e7ec440158cfe",
+      "theme": "neutral-nature",
+      "layer": "L0",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": -10,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "purpose": "完全破坏区（深炸坑/裸露基岩）",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
       "id": "L1-01",
       "file": "素材库/L1/l1_01_scorched_cracked_mud.webp",
       "width": 512,
@@ -485,6 +1217,176 @@
       },
       "purpose": "长方形线形裂沟贴花",
       "source": "RPGmap v3.7 公共分层素材库（manifest.json）",
+      "ruinBinding": null
+    },
+    {
+      "id": "L1-rim-acid-scorch",
+      "file": "素材库/L1/l1_rim_acid_scorch.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 228750,
+      "sha256": "85d802498ec65adf9916e5feebf49028fd76d76b4e14c140a868b98ad56a163c",
+      "theme": "neutral-nature",
+      "layer": "L1",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "purpose": "轻型破坏区（焦土/龟裂地表/浅坑）",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "L1-rim-bludgeoning-cracks",
+      "file": "素材库/L1/l1_rim_bludgeoning_cracks.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 328706,
+      "sha256": "5622000884b1257cc4edf7be9677f67a5a0843982fe89e6242f5b99f3e7641d8",
+      "theme": "neutral-nature",
+      "layer": "L1",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "purpose": "轻型破坏区（焦土/龟裂地表/浅坑）",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "L1-rim-cold-frost",
+      "file": "素材库/L1/l1_rim_cold_frost.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 224714,
+      "sha256": "4b6f0cb81d8c8f11956e5d3be19060f54fc181b3307d3a70f434a9e5c926102f",
+      "theme": "neutral-nature",
+      "layer": "L1",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "purpose": "轻型破坏区（焦土/龟裂地表/浅坑）",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "L1-rim-fire-embers",
+      "file": "素材库/L1/l1_rim_fire_embers.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 250728,
+      "sha256": "c0b5590c0aad91f6d3c9705733d5f365c6f94edc22fa3f6a8dacd38b0fe0b594",
+      "theme": "neutral-nature",
+      "layer": "L1",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "purpose": "轻型破坏区（焦土/龟裂地表/浅坑）",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "L1-rim-force-rift",
+      "file": "素材库/L1/l1_rim_force_rift.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 212232,
+      "sha256": "5abc0c30ae1b510e602b8f1160db4d4dfd82ddc80715ff8916b0d862f4a6a34c",
+      "theme": "neutral-nature",
+      "layer": "L1",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "purpose": "轻型破坏区（焦土/龟裂地表/浅坑）",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
       "ruinBinding": null
     },
     {
@@ -921,6 +1823,74 @@
       },
       "purpose": "崩塌碎岩堆",
       "source": "RPGmap v3.7 公共分层素材库（manifest.json）",
+      "ruinBinding": null
+    },
+    {
+      "id": "L3-rubble-irregular-stone",
+      "file": "素材库/L3/l3_rubble_irregular_stone.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 311122,
+      "sha256": "8fed70b79d10e40bf1982b66a20bd793caae6ea11eb6f295e23d6c3dd586de2a",
+      "theme": "neutral-nature",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "实体专属废墟层",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "L3-rubble-irregular-wood",
+      "file": "素材库/L3/l3_rubble_irregular_wood.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 192602,
+      "sha256": "86aff09c80323b44a22f7b74ac51eb7b955756a35fe7b290235756881866426f",
+      "theme": "neutral-nature",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "实体专属废墟层",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
       "ruinBinding": null
     },
     {
@@ -2483,6 +3453,383 @@
         "category": "wall",
         "severity": "severe"
       }
+    },
+    {
+      "id": "se-l2-song-interior-brick-floor",
+      "file": "素材库/song-east/L2/song-interior-brick-floor.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 27892,
+      "sha256": "70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "theme": "song-east",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        4
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": true,
+      "purpose": "北宋民宅青砖方地",
+      "source": "RPGmap Phase 5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-baxian-table",
+      "file": "素材库/song-east/L4/song-baxian-table.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 9450,
+      "sha256": "ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-01",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "北宋红木八仙桌与四凳",
+      "source": "RPGmap Phase 5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-bed-carved",
+      "file": "素材库/song-east/L4/l4_song_bed_carved.webp",
+      "width": 512,
+      "height": 384,
+      "bytes": 46502,
+      "sha256": "13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-01",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "北宋雕花红木拔步床",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-brazier-bronze",
+      "file": "素材库/song-east/L4/props/l4_song_brazier_bronze.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 22490,
+      "sha256": "8e3c516a811c3a60a56de08c7c09cc087e4446a4bb5b94c1d5ea1eee0f69822b",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-stone",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        1
+      ],
+      "seatOffsets": [],
+      "defaultLight": {
+        "preset": "weak",
+        "brightCells": 2,
+        "dimCells": 4,
+        "color": "#ff9b42"
+      },
+      "purpose": "宋式三足青铜炭火盆",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-lantern-stand",
+      "file": "素材库/song-east/L4/props/l4_song_lantern_stand.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 14776,
+      "sha256": "c003e0fe737f127fe6c4bd591bd966b176f6f26aaae906b0aa5d2d1ec76ee0e5",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        0.8,
+        0.8
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        0.8,
+        0.8
+      ],
+      "seatOffsets": [],
+      "defaultLight": {
+        "preset": "weak",
+        "brightCells": 2,
+        "dimCells": 4,
+        "color": "#ffcf7a"
+      },
+      "purpose": "宋式落地木质宫灯架",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-roof-grey-tile-cutout",
+      "file": "素材库/song-east/L4/l4_song_roof_grey_tile_cutout.webp",
+      "width": 1024,
+      "height": 640,
+      "bytes": 180162,
+      "sha256": "0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        8,
+        5
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": true,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 10,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-01",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "北宋灰青瓦屋顶",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-screen-altar",
+      "file": "素材库/song-east/L4/l4_song_screen_altar.webp",
+      "width": 640,
+      "height": 256,
+      "bytes": 36280,
+      "sha256": "3566200b9c9572a6ee9513583193d2dc7b552acf78d7d08e22cec1a237ca3c81",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        5,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-01",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "purpose": "北宋漆画屏风与供桌",
+      "source": "RPGmap Phase 5.5 AI 生图入库",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-tea-counter",
+      "file": "素材库/song-east/L4/furniture/l4_song_tea_counter.webp",
+      "width": 640,
+      "height": 256,
+      "bytes": 29526,
+      "sha256": "ee9b40b70ed72dbd640cf9f0cf305551fc0856ab1c5e9cb313d0a8122b3b66bd",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2.5,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2.5,
+        1
+      ],
+      "seatOffsets": [],
+      "purpose": "北宋茶肆木柜台与茶灶水缸组合",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-wardrobe-bookshelf",
+      "file": "素材库/song-east/L4/furniture/l4_song_wardrobe_bookshelf.webp",
+      "width": 512,
+      "height": 256,
+      "bytes": 13078,
+      "sha256": "4dcbd98cda46bf3449e09989f9d007c31f327ebd8971f27f68404761df788bbb",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": true,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 10,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        1
+      ],
+      "seatOffsets": [],
+      "purpose": "宋式暗红木衣柜与博古书架组合",
+      "source": "nano-banana",
+      "ruinBinding": null
+    },
+    {
+      "id": "se-l4-song-woven-mat-round",
+      "file": "素材库/song-east/L4/props/l4_song_woven_mat_round.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 100324,
+      "sha256": "082989838ec385833eb1e5042be3677536aa721754acb668d258dea1ed0f201f",
+      "theme": "song-east",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": "L3-rubble-irregular-wood",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "seatOffsets": [],
+      "purpose": "宋代素雅圆形编织草席地毯",
+      "source": "nano-banana",
+      "ruinBinding": null
     }
   ]
 }

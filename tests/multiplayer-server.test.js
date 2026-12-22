@@ -2934,3 +2934,140 @@ test('GM Secret is mandatory; duplicate World IDs and client-forged system chat 
     await stopServer(runtime);
   }
 });
+
+test('LAN validates Lanzhou house entry, return, recycling and re-entry against installed maps', async () => {
+  const { MapPackageStore } = await import('../deployment/local-server/package-store.mjs');
+  const { buildLazyTemplateInstanceScene, planTemplateInstanceExit } = await import('../src/engine/portals.js');
+  const dir = await mkdtemp(path.join(tmpdir(), 'rpgmap-house-'));
+  let runtime, gm;
+  try {
+    const maps = await new MapPackageStore({ root: path.join(dir, 'packages', 'maps') }).initialize();
+    const bundle = await maps.install(await readFile(new URL('../resources/bundled-maps/北宋兰州城-1.3.0.rpgmap', import.meta.url)));
+    const market = maps.getRegionBundleScene(bundle, 'district-hub');
+    const templateMapPackage = maps.getRegionBundleScene(bundle, 'house-template');
+    const portal = market.portals.find(p => p.templateSceneKey === 'house-template');
+    const state = initialWorldV2();
+    const seed = state.preferences.worldV2.scenes[0];
+    seed.mapPackage = { id: market.id, version: bundle.version };
+    Object.assign(seed.tokens[0], { x: portal.x, y: portal.y, floorId: portal.floorId });
+    seed.tokens.length = 1;
+    state.preferences.entitySystem.tokens = structuredClone(seed.tokens);
+    state.preferences.worldV2 = maps.completeRegionWorld(state.preferences.worldV2);
+    runtime = await startServer({}, dir);
+    gm = await openAndHello(runtime.url, { name: 'Portal GM', requestedRole: 'gm' });
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' || m.type === 'world.denied');
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    const initial = await ready;
+    assert.equal(initial.type, 'world.snapshot', initial.code);
+    let world = initial.state.preferences.worldV2;
+    let revision = initial.revision;
+    const active = () => world.scenes.find(s => s.id === world.activeSceneId);
+    async function transfer(target, point, before, after = []) {
+      const source = active(), token = source.tokens[0];
+      const operationId = 'lan-house-' + revision;
+      const reply = waitForMessage(gm.ws, m => m.operationId === operationId
+        && ['world.operation.ack', 'world.operation.denied'].includes(m.type));
+      gm.ws.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: revision, operations: [
+        ...before,
+        { type: 'token.delete', payload: { sceneId: source.id, tokenId: token.id } },
+        { type: 'token.upsert', payload: { sceneId: target.id, token: { ...token, x: point.x, y: point.y, floorId: point.floorId } } },
+        { type: 'scene.activate', payload: { sceneId: target.id } },
+        ...after,
+      ] }));
+      const result = await reply;
+      assert.equal(result.type, 'world.operation.ack', result.code + ' ' + result.message);
+      const snapshot = await requestWorldSnapshot(gm.ws);
+      assert.equal(snapshot.revision, ++revision);
+      world = snapshot.state.preferences.worldV2;
+      assert.equal(world.activeSceneId, target.id);
+      assert.equal(active().tokens[0].id, token.id);
+      assert.equal(world.scenes.flatMap(s => s.tokens).filter(t => t.id === token.id).length, 1);
+    }
+    for (let i = 0; i < 2; i++) {
+      const parent = active();
+      const templateScene = structuredClone(world.regionBundleTemplates[bundle.id]['house-template']);
+      if (i) templateScene.fog = { party: {}, version: 1 };
+      const house = buildLazyTemplateInstanceScene({ world, sourceScene: parent, portal, templateScene, templateMapPackage });
+      const back = house.dynamicPortals[0];
+      assert.equal(back.targetSceneId, parent.id);
+      await transfer(house, back, [{ type: 'scene.upsert', payload: { scene: house } }]);
+      assert.equal(active().fog.schemaVersion, 1);
+      assert.equal(active().fog.cellSizeMeters, 5);
+      assert.ok(active().fog.exploredByParty);
+      const plan = planTemplateInstanceExit({ world, leavingScene: active(), remainingTokens: [] });
+      assert.ok(plan.recycled);
+      await transfer(parent, portal, plan.preOps, plan.postOps);
+      assert.ok(!world.scenes.some(s => s.id === house.id));
+      assert.deepEqual(active().exploredPortalIds, [portal.id]);
+    }
+    assert.equal((await durableWorld(dir)).revision, revision);
+  } finally {
+    gm?.ws.close();
+    if (runtime) await stopServer(runtime);
+    else await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('LAN creates canonical owned summons and orbs without generic template grants', async () => {
+  const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
+  const runtime = await startServer();
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    const state = initialWorldV2();
+    const hero = createDefaultActor({ id: 'actor-a', name: 'Hero', type: 'pc', ruleset: infiniteHorrorRuleset });
+    hero.system.inventory = [{ id: 'torch', name: 'Torch', quantity: 1, lighting: { brightCells: 2, dimCells: 4, lit: false } }];
+    state.preferences.worldV2.actors[0] = hero;
+    state.preferences.entitySystem.actors[0] = structuredClone(hero);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await ready;
+    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Player', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+    player = await openAndHello(runtime.url, { name: 'Player', requestedRole: 'player', claimCode: (await claim).claimCode });
+    let revision = 1, seq = 0;
+    async function submit(client, type, payload, denied = null) {
+      const operationId = 'aff-' + (++seq);
+      const reply = waitForMessage(client.ws, m => m.operationId === operationId && ['document.batch.ack','document.batch.denied'].includes(m.type));
+      client.ws.send(JSON.stringify({ type: 'document.batch', operationSchema: WORLD_OPERATION_SCHEMA_VERSION, operationId, baseRevision: revision,
+        writes: worldOperationsToDocumentWrites([{ type, payload: { sceneId: 'scene-test', ...payload } }], { worldId: 'world-test', sceneId: 'scene-test', operationId }) }));
+      const result = await reply;
+      assert.equal(result.type, denied ? 'document.batch.denied' : 'document.batch.ack', type + ': ' + result.code + ' ' + result.message);
+      if (denied) assert.equal(result.code, denied);
+      else revision++;
+      const snapshot = await requestWorldSnapshot(gm.ws);
+      assert.equal(snapshot.revision, revision);
+      return snapshot.state.preferences.worldV2;
+    }
+    const spawn = { tokenId: 'owl', ownerTokenId: 'token-a', name: 'Owl', affiliationType: 'summon', mode: 'add', baseVision: { darkvisionCells: 12 } };
+    await submit(player, 'token.affiliation.spawn', { ...spawn, ownerTokenId: 'token-b' }, 'token_not_controlled');
+    await submit(gm, 'token.affiliation.spawn', { ...spawn, tokenId: 'gm-owl' });
+    await submit(player, 'token.affiliation.dismiss', { tokenId: 'gm-owl' }, 'token_not_controlled');
+    const lookup = (w, id) => w.scenes[0].tokens.find(t => t.id === id);
+    const owl = await submit(player, 'token.affiliation.spawn', spawn);
+    assert.equal(lookup(owl, 'owl').effects[0].visionShare.mode, 'add');
+    for (const mode of ['replace','off','add']) {
+      const changed = await submit(player, 'token.affiliation.share', { tokenId: 'owl', mode });
+      assert.equal(lookup(changed, 'owl').effects[0]?.visionShare.mode ?? 'off', mode);
+    }
+    const world = await submit(player, 'token.affiliation.spawn', { ...spawn, tokenId: 'orb', affiliationType: 'light_construct', lightSource: { brightCells: 2, dimCells: 4 } });
+    assert.equal(lookup(world, 'orb').effects[0].lightSource.dimCells, 4);
+    assert.equal(lookup(world, 'orb').effects[0].visionShare, undefined);
+    for (const token of world.scenes[0].tokens) for (const effect of token.effects || []) {
+      assert.ok(world.statusDefinitions.some(def => def.id === effect.definitionId));
+      assert.equal(effect.name, undefined);
+    }
+    for (const active of [true, false]) {
+      const lit = await submit(player, 'actor.itemLight', { actorId: 'actor-a', itemId: 'torch', active });
+      const actor = lit.actors.find(a => a.id === 'actor-a');
+      assert.equal(actor.effects.some(e => e.lightSource?.sourceItemId === 'torch'), active);
+      assert.equal(actor.system.inventory[0].lighting.lit, active);
+    }
+    for (const tokenId of ['owl','orb']) {
+      const after = await submit(player, 'token.affiliation.dismiss', { tokenId });
+      assert.ok(!lookup(after, tokenId));
+      assert.ok(!after.actors.some(a => a.affiliationTokenId === tokenId));
+    }
+    assert.equal((await durableWorld(runtime.mapDir)).revision, revision);
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+});

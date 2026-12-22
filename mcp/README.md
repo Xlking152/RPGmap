@@ -10,14 +10,14 @@ mcp/
 ├── index.mjs                 # 统一导出入口
 ├── README.md                 # 使用与维护说明
 ├── src/
-│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 19 个地图操控/查询工具
+│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 43 个地图操控/查询工具
 │   ├── http-handler.mjs      # Streamable HTTP (/mcp) 路由、Origin 校验与鉴权中间件
 │   └── stdio.mjs             # Stdio CLI 桥接器（适配 Claude / Cursor / Codex 等）
 └── tests/
     └── mcp-server.test.mjs   # 独立单元测试与真实规则集/服务端集成测试
 ```
 
-## 可用工具列表（共 19 个）
+## 常用工具（完整的 43 项契约以 tools/list 为准）
 
 | 工具名 | 只读 | 说明 |
 | --- | --- | --- |
@@ -37,6 +37,12 @@ mcp/
 | `end_combat` | 否 | 结束当前战斗并清空先攻条 |
 | `spawn_token` | 否 | 在指定坐标召唤/放置新棋子（可复用已有角色或自动创建符合无限规则结构的新角色模板） |
 | `remove_token` | 否 | 从当前场景移除指定棋子 |
+| `manage_lights` | 否 | 操作场景光源，使用 get_map_state 返回的光源 ID |
+| `set_window_shutter` | 否 | 按 featureId 设置窗板 shuttered 布尔值 |
+| `traverse_window` | 否 | 使用 tokenId、featureId 翻窗 |
+| `list_scene_portals` | 是 | 查询楼梯及跨区入口 |
+| `use_portal` | 否 | 使用传送入口 |
+| `transition_scene_tokens` | 否 | party 或 selected 迁图，includeCompanions 为真时按主人和 followOnTransition 筛选附属物 |
 | `use_door` | 否 | 打开或关闭指定门/闸门（`open` / `close`） |
 | `switch_scene` | 否 | 切换当前世界的活动场景 |
 | `execute_operations` | 否 | 原子批量组合执行多个写入工具，支持跨步骤草稿态同步，任一步失败则整批不提交 |

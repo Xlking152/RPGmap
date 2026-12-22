@@ -14,6 +14,12 @@ import {
   sphereGroundRadiusMeters,
   visionIgnoresOcclusion,
 } from '../spatial/kernel.js';
+import { createLightSpillLayer } from './light-spill-layer.js';
+import {
+  ambientModeToSceneLighting,
+  resolveSceneAmbientMode,
+  resolveTokenMaxVisionMeters,
+} from './lighting-model.js';
 
 const FOG_PANE = 'fogVisionPane';
 export const FOG_PALETTE = Object.freeze({
@@ -32,10 +38,14 @@ function independentScenePerception(ruleset) {
     && ruleset.statuses?.derive === builtInStatusDerive;
 }
 
-function exploredRows(fog, partyIds) {
+function exploredRows(fog, partyIds, floorId = null) {
   const byRow = new Map();
+  const floorBucket = floorId && fog?.exploredByFloor && typeof fog.exploredByFloor === 'object'
+    ? fog.exploredByFloor[String(floorId)]
+    : null;
+  const sourceMap = floorBucket && typeof floorBucket === 'object' ? floorBucket : fog?.exploredByParty;
   for (const partyId of partyIds) {
-    const rows = fog.exploredByParty?.[String(partyId)]?.rows || {};
+    const rows = sourceMap?.[String(partyId)]?.rows || {};
     for (const [row, spans] of Object.entries(rows)) {
       byRow.set(row, [...(byRow.get(row) || []), ...(Array.isArray(spans) ? spans : [])]);
     }
@@ -99,6 +109,7 @@ export function createVisionFogSystem() {
       }
       const documentNode = api.map.getContainer().ownerDocument || document;
       const continuousMasks = createContinuousMaskRenderer(documentNode);
+      const lightSpillLayer = createLightSpillLayer(api, documentNode);
       const pane = api.map.getPane?.(FOG_PANE) || api.map.createPane(FOG_PANE);
       pane.style.zIndex = '510';
       pane.style.pointerEvents = 'none';
@@ -185,6 +196,13 @@ export function createVisionFogSystem() {
           // source/geometry generations still reject invalidated results.
           visibilityRowsCache = { signature: next.signature, source: next.input.source,
             requestedAt: next.requestedAt, stateRevision: next.stateRevision, feedbackRecorded: false, ...result };
+          const visPolys = [];
+          const cont = result?.continuous;
+          if (Array.isArray(cont?.polygon) && cont.polygon.length >= 3) visPolys.push(cont.polygon);
+          else if (Array.isArray(cont?.visible)) {
+            for (const poly of cont.visible) if (Array.isArray(poly) && poly.length >= 3) visPolys.push(poly);
+          }
+          api.floors?.updateVisibilityPolygons?.(visPolys);
           // Replace the complete mask at the next frame, coalescing Worker,
           // animation, Fog and viewport updates into one atomic paint.
           scheduleRender(null);
@@ -211,7 +229,9 @@ export function createVisionFogSystem() {
         const actor = token && world?.actors?.find(item => String(item.id) === String(token.actorId));
         if (!token || !actor || token.placement !== 'map') return null;
         const resolved = api.tokens?.resolveActor?.(token.id)?.actor || actor;
-        const sceneLighting = scene?.settings?.lighting || 'normal';
+        const ambientMode = resolveSceneAmbientMode(scene);
+        const sceneLighting = ambientModeToSceneLighting(ambientMode);
+        const maxVisionMeters = resolveTokenMaxVisionMeters(token, scene);
         const descriptionLighting = (api.ruleset?.vision?.visionModel === 'pf1e' || api.ruleset?.id === 'pf1e')
           ? sceneLighting
           : 'normal';
@@ -227,6 +247,14 @@ export function createVisionFogSystem() {
         let vagueRangeMeters = vagueOverride === null || vagueOverride === undefined
           ? Math.max(preciseRangeMeters, Number(description.vagueRangeMeters ?? preciseRangeMeters) || 0)
           : Math.max(preciseRangeMeters, Number(vagueOverride) || 0);
+        const hasExplicitMaxVision = scene?.lighting?.ambientMode !== undefined || scene?.settings?.ambientMode !== undefined
+          || token.maxVisionMeters !== undefined
+          || scene?.defaultMaxVisionMeters !== undefined
+          || scene?.lighting?.defaultMaxVisionMeters !== undefined;
+        if (hasExplicitMaxVision) {
+          preciseRangeMeters = Math.min(preciseRangeMeters || maxVisionMeters, maxVisionMeters);
+          vagueRangeMeters = Math.min(vagueRangeMeters || maxVisionMeters, maxVisionMeters);
+        }
         const capabilities = api.status?.resolveCapabilities?.({ tokenId: token.id }) || {};
         if (capabilities.visionPrecision === 'vague') {
           vagueRangeMeters = Math.max(vagueRangeMeters, preciseRangeMeters);
@@ -239,9 +267,10 @@ export function createVisionFogSystem() {
           elevationMeters: Number(token.elevationMeters) || 0,
           rangeMeters: preciseRangeMeters,
           preciseRangeMeters, vagueRangeMeters,
+          maxVisionMeters,
           preciseGroundRangeMeters: sphereGroundRadiusMeters(preciseRangeMeters, token.elevationMeters) ?? 0,
           vagueGroundRangeMeters: sphereGroundRadiusMeters(vagueRangeMeters, token.elevationMeters) ?? 0,
-          senses: structuredClone(description.senses || {}), lighting: scene?.settings?.lighting || 'normal',
+          senses: structuredClone(description.senses || {}), lighting: sceneLighting, ambientMode,
           lineOfSightEnabled: true,
           partyId: actor.partyId ? String(actor.partyId) : null,
         };
@@ -386,9 +415,27 @@ export function createVisionFogSystem() {
         }
         const metersPerUnit = Math.max(0.000001, Number(api.mapPackage?.metersPerUnit) || 1);
         const cellUnits = FOG_CELL_SIZE_METERS / metersPerUnit;
-        const partyKey = JSON.stringify(audience.partyIds || []);
+        const activeFloorId = api.floors?.getActiveFloorId?.() || null;
+        if (lightSpillLayer) {
+          spatial ||= sceneVisionContext(api.mapPackage, scene, null, { floorId: activeFloorId, world: visionState().preferences?.worldV2 });
+          lightSpillLayer.update({
+            scene,
+            observer: audience.source || null,
+            maxVisionMeters: resolveTokenMaxVisionMeters(
+              audience.source?.tokenId ? scene.tokens?.find(t => String(t.id) === String(audience.source.tokenId)) : null,
+              scene,
+            ),
+            lights: spatial.lights,
+            occluders: spatial.occluders,
+            metersPerUnit,
+            activeFloorId,
+            geometryVersion: spatial.geometryVersion,
+            lightVersion: spatial.lightVersion,
+          });
+        }
+        const partyKey = JSON.stringify([audience.partyIds || [], activeFloorId]);
         if (exploredDirty || scene.fog !== exploredFogReference || partyKey !== exploredParties) {
-          exploredCache = [...exploredRows(normalizeFogState(scene.fog), audience.partyIds || [])];
+          exploredCache = [...exploredRows(normalizeFogState(scene.fog), audience.partyIds || [], activeFloorId)];
           exploredParties = partyKey; exploredFogReference = scene.fog; exploredDirty = false; explorationDirty = true;
         }
         const rows = exploredCache;
@@ -448,7 +495,7 @@ export function createVisionFogSystem() {
         const drawCurrent = (context, rawRange, kind) => {
           const rangeMeters = Number(rawRange) || 0;
           if (!source || rangeMeters <= 0) return;
-          spatial ||= sceneVisionContext(api.mapPackage, scene);
+          spatial ||= sceneVisionContext(api.mapPackage, scene, null, { floorId: activeFloorId, world: visionState().preferences?.worldV2 });
           const { lights, occluders, geometryVersion, lightVersion } = spatial;
           const ignoresOcclusion = visionIgnoresOcclusion(source);
           if ((!source.lineOfSightEnabled || ignoresOcclusion) && (kind !== 'precise'
@@ -711,6 +758,7 @@ export function createVisionFogSystem() {
         spatial = null; scheduleRender(null);
       }));
       retain(api.on?.('occlusion:preview', () => { spatial = null; cancelVisibility(); scheduleRender(null); }));
+      retain(api.on?.('floor:change', () => { spatial = null; cancelVisibility(); exploredDirty = true; scheduleRender(null); }));
       retain(api.on?.('scene:content-change', event => {
         const detail = eventDetail(event);
         if (detail.canonical) return;
@@ -768,6 +816,7 @@ export function createVisionFogSystem() {
         visibilityAbort?.abort();
         visibilityBackground?.dispose();
         continuousMasks.dispose();
+        lightSpillLayer?.dispose();
         explorationGeneration += 1;
         off.forEach(dispose => dispose());
         api.map.off?.('move zoom resize viewreset', scheduleViewportRender);

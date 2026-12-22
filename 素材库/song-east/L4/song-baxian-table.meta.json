@@ -1,0 +1,15 @@
+{
+  "id": "se-l4-song-baxian-table",
+  "label": "北宋红木八仙桌与四凳",
+  "gridSize": [
+    2,
+    2
+  ],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "fragile",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinAssetId": "L3-01",
+  "source": "RPGmap Phase 5 AI 生图入库"
+}

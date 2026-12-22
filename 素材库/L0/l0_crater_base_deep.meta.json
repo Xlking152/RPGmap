@@ -1,0 +1,12 @@
+{
+  "id": "L0-crater-base-deep",
+  "label": "深层爆炸坑洞底纹贴花",
+  "gridSize": [6, 6],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "defaultElevationFt": -10,
+  "material": "ground",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

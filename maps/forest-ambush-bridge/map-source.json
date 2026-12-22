@@ -1,13 +1,55 @@
 {
   "id": "forest-ambush-bridge",
-  "name": "林间官道与伏击木桥",
-  "version": "1.0.0",
+  "name": "林间溪桥伏击战",
+  "version": "1.0.1",
   "theme": "neutral-nature",
   "gridCols": 25,
   "gridRows": 35,
   "gridSizeMeters": 1.5,
   "pixelsPerGrid": 128,
   "initialView": [0, 0, 37.5, 52.5],
+  "lighting": {
+    "ambientMode": "bright",
+    "defaultMaxVisionMeters": 24
+  },
+  "lights": [
+    {
+      "id": "bridge-lantern-north",
+      "name": "木桥北端引路灯",
+      "x": 16.2,
+      "y": 22.8,
+      "elevationMeters": 1.6,
+      "preset": "normal",
+      "radiusMeters": 3.0,
+      "rangeMeters": 3.8,
+      "intensity": 1.0,
+      "color": "#ffd27f",
+      "state": "lit"
+    },
+    {
+      "id": "bridge-lantern-south",
+      "name": "木桥南端引路灯",
+      "x": 21.3,
+      "y": 29.0,
+      "elevationMeters": 1.6,
+      "preset": "normal",
+      "radiusMeters": 3.0,
+      "rangeMeters": 3.8,
+      "intensity": 1.0,
+      "color": "#ffd27f",
+      "state": "lit"
+    }
+  ],
+  "decals": {
+    "craterBase": "L0-crater-base-deep",
+    "fire": "L1-rim-fire-embers",
+    "bludgeoning": "L1-rim-bludgeoning-cracks",
+    "force": "L1-rim-force-rift",
+    "acid": "L1-rim-acid-scorch",
+    "cold": "L1-rim-cold-frost",
+    "rubbleStone": "L3-rubble-irregular-stone",
+    "rubbleWood": "L3-rubble-irregular-wood"
+  },
   "L0": { "assetId": "L0-01" },
   "L1": { "assetId": "L1-01" },
   "L2": {
@@ -72,7 +114,7 @@
       "elevationMeters": -1.5,
       "polygon": [
         [26.2, 16.0], [31.0, 15.6], [34.8, 16.8], [35.4, 20.0],
-        [34.2, 22.2], [29.6, 22.4], [25.8, 21.4], [25.2, 18.4]
+        [34.2, 19.7], [29.6, 19.8], [25.8, 19.6], [25.2, 18.4]
       ]
     },
     {
@@ -88,6 +130,12 @@
     }
   ],
   "L4": [
+    {
+      "id": "north-bank-dam", "name": "北岸防洪堤", "category": "wall",
+      "material": "stone", "blockingHeightMeters": 1.5,
+      "x": 22, "y": 20.1, "width": 15.5, "height": 1.5,
+      "ruinAssetId": "L3-rubble-irregular-stone"
+    },
     {
       "id": "ambush-wood-bridge",
       "name": "官道木桥",

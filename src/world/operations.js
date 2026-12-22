@@ -7,7 +7,9 @@ import {
   migrateLegacySceneFeatureStates,
   stripLegacyFeatureStateProjection,
 } from './feature-states.js';
-import { normalizeActorDocument, performActorOperation } from '../actor/model.js';
+import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight } from '../vision/token-vision.js';
+import { normalizeStatusDefinition, stableHash } from '../status/model.js';
+import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import {
   ACTOR_DISPOSITIONS,
@@ -44,12 +46,28 @@ import { advanceStatusDurations, STATUS_SCHEMA_VERSION } from '../status/model.j
 import { DOCUMENT_OPERATION_SCHEMA_VERSION } from '../documents/protocol.js';
 import { movementCapabilityFailure, normalizeMovementBudget } from '../movement/model.js';
 import { validateDoorInteraction } from '../interaction/door-authority.js';
+import { resolveWindowTraversal, listSceneWindows, distanceTokenToWindowMeters, WINDOW_TRAVERSE_MAX_RANGE_METERS } from '../interaction/window-authority.js';
 import { normalizeJournalEntry } from '../journal/model.js';
 import { isCurrentRuntimeOperationInput } from '../engine/state-access.js';
 import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
 import { registeredInfiniteHorrorRuleset } from '../ruleset/index.js';
 import { createDefaultSceneSettings } from './scene-defaults.js';
 import { validateActionDefinition } from '../actions/model.js';
+import {
+  DEFAULT_LIGHT_COLOR,
+  MAX_SCENE_LIGHTS,
+  ambientModeToSceneLighting,
+  assertValidSceneLight,
+  canUserControlLight,
+  inferLightPreset,
+  normalizeAmbientMode,
+  normalizeLightColor,
+  normalizeLightPreset,
+  normalizeLightState,
+  normalizeMaxVisionMeters,
+  resolveLightRadiiMeters,
+  resolveLightRadiusMeters,
+} from '../vision/lighting-model.js';
 
 export {
   DOCUMENT_BATCH_LIMIT,
@@ -98,6 +116,10 @@ const OPERATION_TYPES = new Set([
   'actor.action.upsert',
   'actor.action.remove',
   'actor.instances.detach',
+  'token.affiliation.spawn',
+  'token.affiliation.share',
+  'token.affiliation.dismiss',
+  'actor.itemLight',
   'token.create',
   'token.upsert',
   'token.move',
@@ -118,7 +140,13 @@ const OPERATION_TYPES = new Set([
   'scene.clear',
   'scene.settings.patch',
   'scene.door.use',
+  'scene.window.shutter',
+  'window.traverse',
   'scene.featureState.patch',
+  'light.place',
+  'light.move',
+  'light.update',
+  'light.remove',
   'scene.occlusionShape.upsert',
   'scene.occlusionShape.delete',
   'scene.occlusion.configure',
@@ -151,7 +179,8 @@ const COPY_ON_WRITE_TYPES = new Set([
   'actor.action.upsert',
   'actor.action.remove',
   'token.move', 'token.reposition', 'token.movePath', 'scene.settings.patch',
-  'scene.door.use', 'scene.featureState.patch', 'scene.activate',
+  'scene.door.use', 'scene.window.shutter', 'window.traverse', 'scene.featureState.patch', 'scene.activate',
+  'light.place', 'light.move', 'light.update', 'light.remove',
   'scene.occlusionShape.upsert', 'scene.occlusionShape.delete', 'scene.occlusion.configure',
   'scene.fog.explore', 'scene.fog.hide', 'scene.fog.reset',
   ...CHAT_TYPES,
@@ -165,7 +194,8 @@ const GRANULAR_OPERATION_TYPES = new Set([
   'world.folder.remove',
   'actor.action.upsert',
   'actor.action.remove',
-  'token.move', 'token.reposition', 'token.movePath', 'scene.settings.patch', 'scene.door.use', 'scene.featureState.patch', 'scene.activate',
+  'token.move', 'token.reposition', 'token.movePath', 'scene.settings.patch', 'scene.door.use', 'scene.window.shutter', 'window.traverse', 'scene.featureState.patch', 'scene.activate',
+  'light.place', 'light.move', 'light.update', 'light.remove',
   'scene.occlusionShape.upsert', 'scene.occlusionShape.delete', 'scene.occlusion.configure',
   'scene.fog.explore', 'scene.fog.hide', 'scene.fog.reset',
   'status.apply', 'status.remove', 'status.setStacks', 'status.batch',
@@ -367,10 +397,11 @@ function cloneOperationInput(rawState, operations, context, privateEvents = fals
       continue;
     }
     const sceneId = String(operation.payload?.sceneId || currentSceneId);
-    const entry = sceneChanges.get(sceneId) || { tokens: false, featureStates: false, settings: false, occlusionShapes: false };
-    if (['token.move', 'token.reposition', 'token.movePath'].includes(operation.type)) entry.tokens = true;
-    if (operation.type === 'scene.featureState.patch' || operation.type === 'scene.door.use') entry.featureStates = true;
+    const entry = sceneChanges.get(sceneId) || { tokens: false, featureStates: false, settings: false, occlusionShapes: false, lights: false };
+    if (['token.move', 'token.reposition', 'token.movePath', 'window.traverse'].includes(operation.type)) entry.tokens = true;
+    if (operation.type === 'scene.featureState.patch' || operation.type === 'scene.door.use' || operation.type === 'scene.window.shutter') entry.featureStates = true;
     if (operation.type === 'scene.settings.patch') entry.settings = true;
+    if (operation.type.startsWith('light.')) entry.lights = true;
     if (operation.type.startsWith('scene.occlusion')) entry.occlusionShapes = true;
     if (operation.type === 'scene.occlusion.configure') entry.featureStates = true;
     sceneChanges.set(sceneId, entry);
@@ -382,6 +413,7 @@ function cloneOperationInput(rawState, operations, context, privateEvents = fals
     if (changes.tokens) scene.tokens = [...(scene.tokens || [])];
     if (changes.featureStates) scene.featureStates = { ...(scene.featureStates || {}) };
     if (changes.settings) scene.settings = { ...(scene.settings || {}) };
+    if (changes.lights) scene.lights = [...(scene.lights || [])];
     if (changes.occlusionShapes) scene.occlusionShapes = [...(scene.occlusionShapes || [])];
     world.scenes[index] = scene;
   }
@@ -672,10 +704,88 @@ export function assertWorldOperationMessage(message) {
   return Object.freeze({ operationId, baseRevision: source.baseRevision, operations });
 }
 
+function ensureVisionDefinition(world, id, scope, name) {
+  const definitions = world.statusDefinitions ??= [];
+  const existing = definitions.find(def => def.id === id);
+  if (!existing) definitions.push(normalizeStatusDefinition({ id, scopes: [scope], name, category: 'buff',
+    icon: id === 'rpgmap.vision-share' ? 'eye' : 'flame', color: '#ffb357' }));
+  else if (!existing.scopes?.includes(scope) || existing.changes?.length) fail('Incompatible effect definition', 'invalid_status_reference');
+}
+
 function applyCanonicalOperation(state, operation, context = {}) {
   const world = worldFromState(state);
   const payload = operation.payload;
   const type = operation.type;
+
+  if (type === 'actor.itemLight') {
+    const { actor } = actorById(world, payload.actorId);
+    const inventory = actor.system?.inventory;
+    const item = Array.isArray(inventory) && inventory.find(i => i.id === payload.itemId);
+    const light = item && (item.lighting || item.lightSource);
+    if (!light || typeof payload.active !== 'boolean') fail('Unknown light item', 'item_not_found');
+    const itemId = String(item.id);
+    const updated = syncInventoryItemLight(actor, { ...item, lightSource: light }, payload.active);
+    actor.effects = updated.effects.filter(e => e.id !== 'item-light-' + itemId);
+    if (payload.active) {
+      const effect = actor.effects.find(e => e.lightSource?.sourceItemId === itemId);
+      if (!effect) fail('Invalid light settings', 'invalid_light');
+      effect.definitionId = 'rpgmap.item-light.' + stableHash(itemId);
+      ensureVisionDefinition(world, effect.definitionId, 'actor', '装备照明');
+    }
+    item.lighting = { ...light, lit: payload.active };
+    item.lightActive = payload.active;
+    return { action: type, actorId: actor.id, itemId };
+  }
+
+  if (type.startsWith('token.affiliation.')) {
+    const scene = sceneById(world, payload.sceneId);
+    const tokenId = identifier(payload.tokenId, 'tokenId');
+    if (scene.id !== world.activeSceneId) fail('Inactive scene', 'scene_not_active');
+    if (type === 'token.affiliation.spawn') {
+      const owner = tokenById(scene, payload.ownerTokenId).token;
+      const kind = payload.affiliationType;
+      if (owner.affiliationType || owner.placement !== 'map' || !AFFILIATION_TYPES.includes(kind)) fail('Invalid owner or type', 'invalid_affiliation');
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,99}$/.test(tokenId) || scene.tokens.some(t => t.id === tokenId)) fail('Invalid or duplicate Token', 'token_exists');
+      const actorId = 'aff-' + tokenId;
+      if (world.actors.some(a => a.id === actorId)) fail('Actor already exists', 'actor_exists');
+      const map = operationMapForScene(context, scene);
+      const orb = kind === 'light_construct';
+      const name = String(payload.name || (orb ? '光球' : '召唤物')).trim().slice(0, 80);
+      const controller = context.source?.role === 'player' ? context.source.userId : null;
+      const draft = createAffiliationTokenDraft({
+        id: tokenId, name, affiliationType: kind, ownerActorId: owner.actorId, controllerPlayerId: controller,
+        x: Math.min((map.width || Infinity) - 0.5, owner.x + 1.5 / (map.metersPerUnit || 1)), y: owner.y, floorId: owner.floorId,
+        baseVision: orb ? null : payload.baseVision, lightSource: orb ? payload.lightSource : null,
+        visionShare: !orb && ['add', 'replace'].includes(payload.mode) ? { targetActorId: owner.actorId, mode: payload.mode } : null,
+      });
+      for (const effect of draft.effects) ensureVisionDefinition(world, effect.definitionId, 'token', orb ? '魔法光球' : '共享视野');
+      const actor = createDefaultActor({ id: actorId, name, type: 'summon', disposition: 'friendly', ruleset: context.ruleset });
+      actor.affiliationTokenId = tokenId;
+      world.actors.push(actor);
+      scene.tokens.push(normalizedToken({ ...draft, actorId, actorLink: false, placement: 'map',
+        controllerUserIds: controller ? [controller] : [], visibility: { mode: 'public', userIds: [] },
+        diameterMeters: 1, elevationMeters: owner.elevationMeters,
+        followOnTransition: !orb && Boolean(payload.followOnTransition),
+      }, actor, context));
+      return { action: type, sceneId: scene.id, tokenId, actorId, created: true };
+    }
+    const { token } = tokenById(scene, tokenId);
+    if (!AFFILIATION_TYPES.includes(token.affiliationType)) fail('Not an affiliation', 'invalid_affiliation');
+    if (type === 'token.affiliation.dismiss') {
+      const result = applyCanonicalOperation(state, { type: 'token.delete', payload: { sceneId: scene.id, tokenId } }, context);
+      const actor = world.actors.find(a => a.id === token.actorId);
+      if (actor?.affiliationTokenId === tokenId && !allActorTokens(world, actor.id).length) world.actors.splice(world.actors.indexOf(actor), 1);
+      return { ...result, action: type };
+    }
+    if (token.affiliationType === 'light_construct' || !token.ownerActorId || !['add','replace','off'].includes(payload.mode)) fail('Invalid vision share', 'invalid_affiliation');
+    token.effects = token.effects.filter(e => !e.visionShare);
+    if (payload.mode !== 'off') {
+      ensureVisionDefinition(world, 'rpgmap.vision-share', 'token', '共享视野');
+      token.effects.push({ id: 'aff-share-' + token.id, definitionId: 'rpgmap.vision-share', enabled: true, stacks: 1,
+        visionShare: { targetActorId: token.ownerActorId, mode: payload.mode } });
+    }
+    return { action: type, sceneId: scene.id, tokenId };
+  }
 
   if (type === 'world.rename') {
     const name = String(payload.name || '').trim();
@@ -1393,7 +1503,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const patch = object(payload.patch, 'scene.settings.patch.patch');
     const allowed = new Set([
       'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn',
-      'defaultDoorInteractionRangeMeters', 'distanceUnit',
+      'defaultDoorInteractionRangeMeters', 'distanceUnit', 'ambientMode', 'defaultMaxVisionMeters',
     ]);
     for (const key of Object.keys(patch)) {
       if (!allowed.has(key)) fail(`Unsupported Scene setting: ${key}`, 'scene_setting_forbidden');
@@ -1414,6 +1524,35 @@ function applyCanonicalOperation(state, operation, context = {}) {
       const unit = String(patch.distanceUnit || '').trim();
       if (!['m', 'ft'].includes(unit)) fail('distanceUnit must be m or ft', 'scene_setting_invalid');
       next.distanceUnit = unit;
+    }
+    if (Object.hasOwn(patch, 'ambientMode')) {
+      const role = String(context.source?.role || '').toLowerCase();
+      if (role && !['gm', 'offline'].includes(role)) {
+        fail('Only GM can change scene ambientMode', 'permission_denied');
+      }
+      const mode = normalizeAmbientMode(patch.ambientMode, 'bright');
+      scene.lighting = {
+        ...(plainObject(scene.lighting) ? scene.lighting : {}),
+        ambientMode: mode,
+      };
+      next.lighting = ambientModeToSceneLighting(mode);
+      next.ambientMode = mode;
+    }
+    if (Object.hasOwn(patch, 'defaultMaxVisionMeters')) {
+      const role = String(context.source?.role || '').toLowerCase();
+      if (role && !['gm', 'offline'].includes(role)) {
+        fail('Only GM can change scene defaultMaxVisionMeters', 'permission_denied');
+      }
+      const meters = Number(patch.defaultMaxVisionMeters);
+      if (!Number.isFinite(meters) || meters <= 0) {
+        fail('defaultMaxVisionMeters must be positive', 'scene_setting_invalid');
+      }
+      const normalizedMeters = normalizeMaxVisionMeters(meters);
+      scene.defaultMaxVisionMeters = normalizedMeters;
+      scene.lighting = {
+        ...(plainObject(scene.lighting) ? scene.lighting : {}),
+        defaultMaxVisionMeters: normalizedMeters,
+      };
     }
     scene.settings = next;
     return { action: type, sceneId: String(scene.id), settings: clone(next) };
@@ -1442,6 +1581,238 @@ function applyCanonicalOperation(state, operation, context = {}) {
       action: type, sceneId: String(scene.id), featureId, tokenId,
       open: action === 'open', distanceMeters: validation.distanceMeters,
     };
+  }
+
+  if (type === 'window.traverse') {
+    const scene = sceneById(world, payload.sceneId);
+    const featureId = identifier(payload.featureId, 'featureId');
+    const tokenId = identifier(payload.tokenId, 'tokenId');
+    const tokenEntry = tokenById(scene, tokenId);
+    const token = tokenEntry.token;
+    const mapPackage = operationMapForScene(context, scene);
+    const feature = mapPackage?.features?.find(item => String(item?.id ?? '') === featureId) || null;
+    const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: context.source || {} });
+    if (!resolved.valid) fail(resolved.reason, resolved.code);
+    if (resolved.kind === 'same-map') {
+      scene.tokens = scene.tokens.map((item, idx) => (
+        idx === tokenEntry.index
+          ? { ...item, placement: 'map', x: resolved.to.x, y: resolved.to.y, floorId: resolved.to.floorId }
+          : item
+      ));
+    }
+    return {
+      action: type,
+      sceneId: String(scene.id),
+      featureId,
+      tokenId,
+      kind: resolved.kind,
+      direction: resolved.direction,
+      ...(resolved.from ? { from: resolved.from, to: resolved.to } : {}),
+      ...(resolved.portal ? { portal: resolved.portal } : {}),
+      distanceMeters: resolved.distanceMeters,
+    };
+  }
+
+  if (type === 'scene.window.shutter') {
+    const scene = sceneById(world, payload.sceneId);
+    const featureId = identifier(payload.featureId, 'featureId');
+    const map = operationMapForScene(context, scene);
+    const win = listSceneWindows(scene, map).find(item => item.id === featureId);
+    if (!win || win.destroyed || typeof payload.shuttered !== 'boolean') fail('Invalid window or shutter state', 'invalid_window');
+    if (context.source?.role === 'player') {
+      const { token } = tokenById(scene, identifier(payload.tokenId, 'tokenId'));
+      const feature = map.features.find(item => String(item.id) === featureId);
+      if (token.placement !== 'map' || (token.floorId || 'L4-1') !== win.floorId ||
+          distanceTokenToWindowMeters(token, feature, map.metersPerUnit) > WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6) {
+        fail('Window out of reach', 'window_out_of_range');
+      }
+    }
+    const shuttered = payload.shuttered;
+    scene.featureStates = plainObject(scene.featureStates) ? scene.featureStates : {};
+    scene.featureStates[featureId] = {
+      ...(plainObject(scene.featureStates[featureId]) ? scene.featureStates[featureId] : {}),
+      shuttered,
+    };
+    return { action: type, sceneId: String(scene.id), featureId, shuttered };
+  }
+
+  if (type === 'light.place') {
+    const scene = sceneById(world, payload.sceneId);
+    const rawLight = object(payload.light || payload, 'light.place.light');
+    const sourceRole = String(context.source?.role || '').toLowerCase();
+    const isGm = !sourceRole || sourceRole === 'gm' || sourceRole === 'offline';
+    const userId = String(context.source?.userId || (isGm ? 'gm' : ''));
+    const hasExplicitDim = rawLight.dimRadiusMeters !== undefined || rawLight.dimCells !== undefined || rawLight.radiusMeters !== undefined;
+    const preset = rawLight.preset !== undefined
+      ? normalizeLightPreset(rawLight.preset, 'normal')
+      : inferLightPreset(rawLight.dimRadiusMeters ?? rawLight.radiusMeters, rawLight.brightRadiusMeters);
+    const radii = resolveLightRadiiMeters(
+      preset === 'custom' || (rawLight.preset === undefined && hasExplicitDim) ? 'custom' : preset,
+      rawLight,
+    );
+    const lightId = String(rawLight.id || context.randomId?.() || `light-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`).trim();
+    const candidate = assertValidSceneLight({
+      id: lightId,
+      x: rawLight.x,
+      y: rawLight.y,
+      floorId: rawLight.floorId || 'L4-1',
+      elevationMeters: rawLight.elevationMeters ?? 0,
+      preset,
+      brightRadiusMeters: radii.brightRadiusMeters,
+      dimRadiusMeters: radii.dimRadiusMeters,
+      radiusMeters: radii.dimRadiusMeters,
+      state: normalizeLightState(rawLight.state, 'lit'),
+      ownerId: isGm ? String(rawLight.ownerId || 'gm') : userId,
+      createdByRole: isGm ? (rawLight.createdByRole === 'player' ? 'player' : 'gm') : 'player',
+      color: normalizeLightColor(rawLight.color, DEFAULT_LIGHT_COLOR),
+      ...(rawLight.name ? { name: rawLight.name } : {}),
+      ...(typeof rawLight.attachedFeatureId === 'string' && rawLight.attachedFeatureId.trim() ? { attachedFeatureId: rawLight.attachedFeatureId.trim() } : {}),
+      ...(typeof rawLight.fixtureAssetId === 'string' && rawLight.fixtureAssetId.trim() ? { fixtureAssetId: rawLight.fixtureAssetId.trim() } : {}),
+    }, 'light');
+    const lights = Array.isArray(scene.lights) ? [...scene.lights] : [];
+    if (lights.length >= MAX_SCENE_LIGHTS) fail('Scene light limit exceeded', 'light_limit');
+    if (lights.some(item => String(item?.id) === candidate.id)) {
+      fail(`Light already exists: ${candidate.id}`, 'light_duplicate');
+    }
+    lights.push(candidate);
+    scene.lights = lights;
+    return { action: type, sceneId: String(scene.id), lightId: candidate.id, light: clone(candidate) };
+  }
+
+  if (type === 'light.move') {
+    const scene = sceneById(world, payload.sceneId);
+    const lightId = identifier(payload.lightId, 'lightId');
+    const x = finite(payload.x, 'light.move.x');
+    const y = finite(payload.y, 'light.move.y');
+    const lights = Array.isArray(scene.lights) ? [...scene.lights] : [];
+    const idx = lights.findIndex(item => String(item?.id) === lightId);
+    if (idx < 0) fail(`Unknown light: ${lightId}`, 'light_not_found');
+    const current = lights[idx];
+    if (!canUserControlLight(current, context.source || {})) {
+      fail('Only the owner or GM can move this light', 'permission_denied');
+    }
+    const next = {
+      ...current,
+      x,
+      y,
+      ...(payload.floorId !== undefined ? { floorId: String(payload.floorId || 'L4-1').trim() || 'L4-1' } : {}),
+      ...(payload.elevationMeters !== undefined ? { elevationMeters: Math.max(0, finite(payload.elevationMeters, 'elevationMeters')) } : {}),
+    };
+    lights[idx] = next;
+    scene.lights = lights;
+    return { action: type, sceneId: String(scene.id), lightId, light: clone(next) };
+  }
+
+  if (type === 'light.update') {
+    const scene = sceneById(world, payload.sceneId);
+    const rawIds = Array.isArray(payload.lightIds) && payload.lightIds.length
+      ? payload.lightIds
+      : (payload.lightId !== undefined ? [payload.lightId] : []);
+    if (!rawIds.length) fail('light.update requires lightId or lightIds', 'invalid_world_operation');
+    const targetIds = new Set(rawIds.map(id => identifier(id, 'lightId')));
+    const patch = plainObject(payload.patch) ? payload.patch : payload;
+    const sourceRole = String(context.source?.role || '').toLowerCase();
+    const isGm = !sourceRole || sourceRole === 'gm' || sourceRole === 'offline';
+    const lights = Array.isArray(scene.lights) ? [...scene.lights] : [];
+    const updatedIds = [];
+    for (let i = 0; i < lights.length; i += 1) {
+      const current = lights[i];
+      if (!targetIds.has(String(current?.id))) continue;
+      if (!canUserControlLight(current, context.source || {})) {
+        fail(`Permission denied for light: ${current.id}`, 'permission_denied');
+      }
+      const next = { ...current };
+      const hasRadiiPatch = patch.radiusMeters !== undefined || patch.dimRadiusMeters !== undefined
+        || patch.brightRadiusMeters !== undefined || patch.dimCells !== undefined || patch.brightCells !== undefined;
+      if (patch.preset !== undefined) {
+        const nextPreset = normalizeLightPreset(patch.preset, current.preset || 'normal');
+        next.preset = nextPreset;
+        if (nextPreset !== 'custom') {
+          const radii = resolveLightRadiiMeters(nextPreset);
+          next.brightRadiusMeters = radii.brightRadiusMeters;
+          next.dimRadiusMeters = radii.dimRadiusMeters;
+          next.radiusMeters = radii.dimRadiusMeters;
+        } else if (hasRadiiPatch) {
+          const radii = resolveLightRadiiMeters('custom', patch);
+          if (radii.dimRadiusMeters <= 0) fail('radiusMeters must be positive', 'invalid_light');
+          next.brightRadiusMeters = radii.brightRadiusMeters;
+          next.dimRadiusMeters = radii.dimRadiusMeters;
+          next.radiusMeters = radii.dimRadiusMeters;
+        }
+      } else if (hasRadiiPatch) {
+        const radii = resolveLightRadiiMeters('custom', {
+          brightRadiusMeters: patch.brightRadiusMeters ?? current.brightRadiusMeters,
+          dimRadiusMeters: patch.dimRadiusMeters ?? patch.radiusMeters ?? current.dimRadiusMeters ?? current.radiusMeters,
+          brightCells: patch.brightCells,
+          dimCells: patch.dimCells,
+        });
+        if (radii.dimRadiusMeters <= 0) fail('radiusMeters must be positive', 'invalid_light');
+        next.brightRadiusMeters = radii.brightRadiusMeters;
+        next.dimRadiusMeters = radii.dimRadiusMeters;
+        next.radiusMeters = radii.dimRadiusMeters;
+        next.preset = inferLightPreset(next.dimRadiusMeters, next.brightRadiusMeters);
+      }
+      if (patch.color !== undefined) {
+        next.color = normalizeLightColor(patch.color, current.color || DEFAULT_LIGHT_COLOR);
+      }
+      if (patch.attachedFeatureId !== undefined) {
+        if (typeof patch.attachedFeatureId === 'string' && patch.attachedFeatureId.trim()) {
+          next.attachedFeatureId = patch.attachedFeatureId.trim().slice(0, 160);
+        } else {
+          delete next.attachedFeatureId;
+        }
+      }
+      if (patch.fixtureAssetId !== undefined) {
+        if (typeof patch.fixtureAssetId === 'string' && patch.fixtureAssetId.trim()) {
+          next.fixtureAssetId = patch.fixtureAssetId.trim().slice(0, 160);
+        } else {
+          delete next.fixtureAssetId;
+        }
+      }
+      if (patch.state !== undefined) {
+        const desiredState = normalizeLightState(patch.state, current.state);
+        // Destroyed lights cannot be re-lit by normal toggle; only GM repair or Undo restores them.
+        if (current.state === 'destroyed' && desiredState !== 'destroyed') {
+          if (!isGm || patch.repair !== true) {
+            fail('Destroyed lights cannot be turned on without GM repair or Undo', 'light_destroyed');
+          }
+        }
+        next.state = desiredState;
+      } else if (patch.repair === true && current.state === 'destroyed') {
+        if (!isGm) fail('Only GM can repair destroyed lights', 'permission_denied');
+        next.state = 'extinguished';
+      }
+      lights[i] = next;
+      updatedIds.push(String(next.id));
+    }
+    if (!updatedIds.length) fail('No matching lights found', 'light_not_found');
+    scene.lights = lights;
+    return { action: type, sceneId: String(scene.id), lightIds: updatedIds };
+  }
+
+  if (type === 'light.remove') {
+    const scene = sceneById(world, payload.sceneId);
+    const rawIds = Array.isArray(payload.lightIds) && payload.lightIds.length
+      ? payload.lightIds
+      : (payload.lightId !== undefined ? [payload.lightId] : []);
+    if (!rawIds.length) fail('light.remove requires lightId or lightIds', 'invalid_world_operation');
+    const targetIds = new Set(rawIds.map(id => identifier(id, 'lightId')));
+    const lights = Array.isArray(scene.lights) ? scene.lights : [];
+    const removedIds = [];
+    const kept = [];
+    for (const current of lights) {
+      if (!targetIds.has(String(current?.id))) {
+        kept.push(current);
+        continue;
+      }
+      if (!canUserControlLight(current, context.source || {})) {
+        fail(`Permission denied to remove light: ${current.id}`, 'permission_denied');
+      }
+      removedIds.push(String(current.id));
+    }
+    if (!removedIds.length) fail('No matching lights found', 'light_not_found');
+    scene.lights = kept;
+    return { action: type, sceneId: String(scene.id), lightIds: removedIds };
   }
 
   if (type === 'scene.featureState.patch') {

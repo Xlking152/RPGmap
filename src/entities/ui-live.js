@@ -2254,6 +2254,22 @@ export function createEntityUiTool(options = {}) {
           });
           return;
         }
+        const itemIgniteBtn = event.target.closest('[data-sheet-item-ignite]');
+        if (itemIgniteBtn) {
+          const itemId = itemIgniteBtn.dataset.sheetItemIgnite;
+          const inventory = Array.isArray(previewActor.system?.inventory) ? previewActor.system.inventory : [];
+          const match = inventory.find(i => String(i.id) === String(itemId));
+          if (!match) return;
+          const curLight = match.lighting || match.lightSource;
+          if (!curLight) return;
+          const nextLit = !curLight.lit;
+          const actor = context.actor;
+          await api.world.performOperations([{
+            type: 'actor.itemLight', payload: { actorId: actor.id, itemId: match.id, active: nextLit },
+          }], { source: 'entities:item.ignite' });
+          setStatus(`${actor.name} ${nextLit ? '点燃' : '熄灭'}了「${match.name}」`);
+          return;
+        }
         const itemConsumeBtn = event.target.closest('[data-sheet-item-consume]');
         if (itemConsumeBtn) {
           const itemId = itemConsumeBtn.dataset.sheetItemConsume;
@@ -2430,6 +2446,15 @@ export function createEntityUiTool(options = {}) {
               ...(infiniteAmmo ? { infiniteAmmo: true } : {}),
             };
           }
+          const lightEnabled = fd.get('lightEnabled') === 'on';
+          const lighting = lightEnabled
+            ? {
+                brightCells: Math.max(0, Number(fd.get('lightBrightCells')) || 4),
+                dimCells: Math.max(0.5, Number(fd.get('lightDimCells')) || 8),
+                color: String(fd.get('lightColor') || '#ffcf7a'),
+                lit: Boolean(editingItemMap.get(record.key)?.lighting?.lit),
+              }
+            : null;
           const hasValuePoints = fd.has('valuePoints');
           const item = {
             id: itemId,
@@ -2445,6 +2470,7 @@ export function createEntityUiTool(options = {}) {
             equipped: fd.get('equipped') === 'on',
             ...(category === 'weapon' && fd.get('isPrimary') === 'on' ? { isPrimary: true } : {}),
             ...(weapon ? { weapon } : {}),
+            ...(lighting ? { lighting } : {}),
             usable,
             charges,
             useEffect,
@@ -2590,6 +2616,12 @@ export function createEntityUiTool(options = {}) {
           const form = event.target.closest('[data-sheet-item-form]');
           const checked = event.target.checked;
           form?.querySelectorAll('[data-sheet-item-usable-extra]').forEach(el => { el.hidden = !checked; });
+          return;
+        }
+        if (event.target.matches('[data-sheet-item-light-toggle]')) {
+          const form = event.target.closest('[data-sheet-item-form]');
+          const checked = event.target.checked;
+          form?.querySelectorAll('[data-sheet-item-light-extra]').forEach(el => { el.hidden = !checked; });
           return;
         }
         if (event.target.matches('[data-sheet-sense-toggle]')) {

@@ -1,0 +1,24 @@
+{
+  "id": "se-l4-song-brazier-bronze",
+  "label": "宋式三足青铜炭火盆",
+  "layer": "L4",
+  "theme": "song-east",
+  "gridSize": [1, 1],
+  "gridSpan": [1, 1],
+  "seatOffsets": [],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "stone",
+  "materialTier": "stone",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-stone",
+  "ruinAssetId": "L3-rubble-irregular-stone",
+  "defaultLight": {
+    "preset": "weak",
+    "brightCells": 2,
+    "dimCells": 4,
+    "color": "#ff9b42"
+  },
+  "source": "nano-banana"
+}

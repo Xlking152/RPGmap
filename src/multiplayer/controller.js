@@ -1055,6 +1055,17 @@ export function createMultiplayerController() {
           return;
         }
 
+        if (['audio:sync', 'map:ping', 'handout:push'].includes(message.type)) {
+          const payload = message.payload;
+          if (!payload?.sceneId || payload.sceneId !== readRuntimeState(api)?.preferences?.worldV2?.activeSceneId) return;
+          if (message.type === 'map:ping') {
+            if (payload.pullCamera) api.map?.panTo?.([api.mapPackage.height - payload.y, payload.x]);
+            api.showToast?.(`地图标记 (${payload.x}, ${payload.y})`);
+          }
+          api.emit?.(message.type, payload);
+          return;
+        }
+
         if (message.type === 'presence') {
           clients = Array.isArray(message.clients) ? message.clients : [];
           renderButton();

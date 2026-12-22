@@ -1,0 +1,21 @@
+{
+  "id": "cf-l4-bed-single-inn",
+  "label": "写实中世纪单人旅店木板床",
+  "layer": "L4",
+  "theme": "classic-fantasy",
+  "gridSize": [1, 2],
+  "gridSpan": [1, 2],
+  "seatOffsets": [
+    [0.5, 0.5],
+    [0.5, 1.5]
+  ],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "wood",
+  "materialTier": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-wood",
+  "ruinAssetId": "L3-rubble-irregular-wood",
+  "source": "nano-banana"
+}

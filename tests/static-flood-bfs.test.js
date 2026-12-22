@@ -64,3 +64,19 @@ test('partial wall breach opens a flood corridor deterministically', () => {
   const regions = deriveFloodRegions(breached, liquidBodies, [wall], { maxInflowGapMeters: 12, inletWidthMeters: 4 }, 1, zones);
   assert.ok(regions.some(r => r.id.includes('low-pocket') && r.terrainTag === 'flooded'));
 });
+
+test('溪桥北岸堤坝完好阻水，炸开缺口淹没低洼区，撤销恢复', async () => {
+  const { buildStandardMapFromSource } = await import('../scripts/build-standard-map.mjs');
+  const { commitProgressiveDamageEvent, undoLastSceneEvent } = await import('../src/engine/state.js');
+  const { data: map } = await buildStandardMapFromSource('maps/forest-ambush-bridge');
+  const flooded = state => deriveFloodRegions(deriveSceneState(state.sceneEvents), map.liquidBodies,
+    map.features, map.floodRules, 1, map.terrainElevationZones).some(r => r.id.includes('north-bank-basin'));
+  const initial = { sceneEvents: [] };
+  assert.equal(flooded(initial), false);
+  const { state, event } = commitProgressiveDamageEvent(initial, { id: 'breach', shape: 'circle',
+    origin: { x: 29, y: 20.85 }, radius: 4, destructionEnabled: true, destructionMode: 'to_rubble' },
+    map.features, ['wall'], map);
+  assert.ok(event.clipHits.some(hit => hit.featureId === 'north-bank-dam'));
+  assert.equal(flooded(state), true);
+  assert.equal(flooded(undoLastSceneEvent(state)), false);
+});

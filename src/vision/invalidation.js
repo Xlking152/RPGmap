@@ -1,7 +1,7 @@
 const CHANGE_KEYS = new Set(['actors', 'tokens', 'scenes', 'featureStates', 'fog',
-  'sceneContent', 'collections', 'statusDefinitionsChanged', 'combatChanged', 'chat']);
+  'sceneContent', 'collections', 'statusDefinitionsChanged', 'combatChanged', 'chat', 'lights', 'lighting']);
 const COLLECTION_TYPES = new Set(['Actor', 'Token', 'Scene', 'StatusDefinition', 'Journal',
-  'Marker', 'AttackArea', 'SceneEvent', 'OcclusionShape', 'ChatMessage']);
+  'Marker', 'AttackArea', 'SceneEvent', 'OcclusionShape', 'ChatMessage', 'Light']);
 const TOKEN_FIELDS = new Set(['id', 'name', 'actorId', 'actorLink', 'actorDelta', 'placement',
   'x', 'y', 'featureId', 'texture', 'color', 'diameterMeters', 'rotation', 'elevationMeters',
   'movement', 'light', 'controllerUserIds', 'visibility', 'vision', 'locked', 'showName', 'effects']);
@@ -33,6 +33,9 @@ function actorFor(state, token) {
 }
 
 export function tokenVisionLight(token) {
+  if (token?.placement === 'map' && token.effects?.some(effect => effect?.lightSource)) {
+    return { effects: token.effects, x: token.x, y: token.y, floorId: token.floorId, elevationMeters: token.elevationMeters, light: token.light };
+  }
   if (token?.placement !== 'map' || token?.light?.enabled !== true
     || !(Number(token.light.rangeMeters) > 0)) return null;
   return { ...token.light, x: token.x, y: token.y,
@@ -121,8 +124,15 @@ export function classifyVisionChange({ beforeState, afterState, changeSet, sourc
   // small viewer descriptor, never another user's private visibility cache.
   if (connected && !visionValuesEqual(beforeState?.preferences?.audienceVision?.source,
     afterState?.preferences?.audienceVision?.source)) result.sourceChanged = true;
-  result.spatialChanged = ['featureStates', 'sceneEvents', 'occlusionShapes', 'mapPackage', 'settings']
+  result.spatialChanged = ['featureStates', 'sceneEvents', 'occlusionShapes', 'mapPackage', 'settings', 'lights', 'lighting', 'defaultMaxVisionMeters']
     .some(field => !visionValuesEqual(before[field], after[field]));
+  const oldWorld = beforeState?.preferences?.worldV2;
+  const newWorld = afterState?.preferences?.worldV2;
+  if (oldWorld?.actors !== newWorld?.actors || changeSet.statusDefinitionsChanged) {
+    const emits = world => world?.actors?.some(actor => actor?.effects?.some(effect => effect?.lightSource))
+      || world?.statusDefinitions?.some(def => def?.lightSource);
+    if (emits(oldWorld) || emits(newWorld)) result.spatialChanged = true;
+  }
   for (const entry of changeSet.tokens || []) {
     if (!entry || typeof entry !== 'object') return fullInvalidation();
     if (!active(entry)) continue;
@@ -142,7 +152,7 @@ export function classifyVisionChange({ beforeState, afterState, changeSet, sourc
   }
   for (const entry of changeSet.collections || []) {
     if (!entry || !COLLECTION_TYPES.has(entry.type)) return fullInvalidation();
-    if (active(entry) && ['SceneEvent', 'OcclusionShape'].includes(entry.type)) result.spatialChanged = true;
+    if (active(entry) && ['SceneEvent', 'OcclusionShape', 'Light'].includes(entry.type)) result.spatialChanged = true;
     if (active(entry) && entry.type === 'Token' && !visionValuesEqual(
       (before.tokens || []).map(tokenVisionLight).filter(Boolean),
       (after.tokens || []).map(tokenVisionLight).filter(Boolean))) result.spatialChanged = true;

@@ -13,6 +13,9 @@ const fail = message => { throw new Error(`桌面包校验失败：${message}`);
 
 export function assertDesktopPayloadPath(relative) {
   const normalized = relative.replaceAll('\\', '/');
+  if (/(?:^|[\/._-])(?:tests?|test-results|screenshots?|capture-phase\d*|capture-release|benchmark|performance-log|test-room|fixtures?|temp|output)(?:[-._/]|$)/i.test(normalized)) {
+    fail(`程序包混入开发检验文件：${relative}`);
+  }
   const isPackagedMcpSource = /^resources\/mcp\/src\/[^/]+\.mjs$/.test(normalized);
   const isBundledMapArchive = /^resources\/bundled-maps\/[^/]+\.rpgmap$/.test(normalized);
   const isBundledCompendiumPack = /^resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json$/.test(normalized);
@@ -63,7 +66,11 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
     );
   }
   if (verMajor > 3 || (verMajor === 3 && verMinor >= 3)) {
-    for (const bundledMap of releaseMapsFor(manifest.version)) {
+    const bundledMaps = releaseMapsFor(manifest.version);
+    if (present.filter(file => file.startsWith('resources/bundled-maps/')).length > bundledMaps.length) {
+      fail('内置地图数量与发布清单不一致。');
+    }
+    for (const bundledMap of bundledMaps) {
       requiredFiles.push(`resources/bundled-maps/${bundledMap.filename}`);
     }
   }

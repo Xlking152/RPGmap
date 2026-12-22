@@ -1,6 +1,11 @@
 import L from 'leaflet';
 import { attackAreaToPolygon, worldToLatLng } from '../engine/geometry.js';
-import { createDamagePreview, commitDamageEvent, undoLastSceneEvent } from '../engine/state.js';
+import { resolveEffectiveSceneLights } from '../vision/lighting-model.js';
+import { createDamagePreview, commitDamageEvent, commitProgressiveDamageEvent, undoLastSceneEvent } from '../engine/state.js';
+import {
+  resolveFallenTokensForSlabHits,
+  resolveFloorZRange,
+} from '../engine/floors.js';
 import {
   convertDisplayToMeters,
   convertMetersForDisplay,
@@ -46,6 +51,7 @@ function defaultArea(shape, origin, index = 0) {
     opacity: 0.18,
     visible: true,
     destructionEnabled: false,
+    destructionMode: 'progressive',
     severeDamage: false,
     craterEnabled: false,
     destructionTargets: ['building', 'wall', 'vegetation', 'bridge', 'terrain'],
@@ -269,6 +275,34 @@ export function createSceneAreaSystem() {
         anchorField.append(select);
         section.append(anchorField);
 
+        if (Array.isArray(api.mapPackage?.floors) && api.mapPackage.floors.length > 1) {
+          const zField = createElement(documentNode, 'label', 'field');
+          zField.append(createElement(documentNode, 'span', '', '作用高度'));
+          const zSelect = documentNode.createElement('select');
+          zSelect.name = 'damageFloorMode';
+          const modes = [
+            ['auto', '跟随当前楼层'],
+            ['all', '跨层全高贯通'],
+            ...api.mapPackage.floors.map((floor) => [floor.id, floor.label || floor.name || floor.id]),
+            ['custom', '自定义 zRange'],
+          ];
+          for (const [val, label] of modes) {
+            const option = documentNode.createElement('option');
+            option.value = val;
+            option.textContent = label;
+            zSelect.append(option);
+          }
+          zSelect.value = area.damageFloorMode || 'auto';
+          zField.append(zSelect);
+          section.append(zField);
+          if ((area.damageFloorMode || 'auto') === 'custom') {
+            const zGrid = createElement(documentNode, 'div', 'form-grid');
+            zGrid.append(inputRow('最低 Z (m)', 'zMin', area.zRange?.[0] ?? 0, { step: 0.5 }));
+            zGrid.append(inputRow('最高 Z (m)', 'zMax', area.zRange?.[1] ?? 9, { step: 0.5 }));
+            section.append(zGrid);
+          }
+        }
+
         const checks = createElement(documentNode, 'div', 'category-grid');
         for (const [key, label] of [
           ['visible', '显示范围'],
@@ -284,6 +318,31 @@ export function createSceneAreaSystem() {
         }
         section.append(checks);
 
+        const modeRow = createElement(documentNode, 'div', 'button-row');
+        const activeMode = area.destructionEnabled ? (area.destructionMode || 'progressive') : 'none';
+        for (const [mode, label] of [
+          ['none', '无破坏'], ['progressive', '破一层'], ['to_rubble', '炸废墟'], ['obliterate', '完全摧毁'],
+        ]) {
+          const btn = createElement(documentNode, 'button', `small-button${activeMode === mode ? ' primary' : ''}`, label);
+          btn.type = 'button'; btn.dataset.areaAction = 'destructionMode'; btn.dataset.areaId = area.id; btn.dataset.mode = mode;
+          btn.setAttribute?.('aria-pressed', activeMode === mode ? 'true' : 'false');
+          modeRow.append(btn);
+        }
+        section.append(modeRow);
+        const dtField = createElement(documentNode, 'label', 'field');
+        dtField.append(createElement(documentNode, 'span', '', '破坏残渣类型'));
+        const dtSel = documentNode.createElement('select');
+        dtSel.name = 'damageType';
+        for (const [val, lbl] of [
+          ['', '默认焦土/碎石'], ['fire', '火焰'], ['bludgeoning', '钝击'],
+          ['force', '力场'], ['acid', '酸蚀'], ['cold', '寒冰'], ['lightning', '闪电'],
+        ]) {
+          const opt = documentNode.createElement('option'); opt.value = val; opt.textContent = lbl; dtSel.append(opt);
+        }
+        dtSel.value = area.damageType || '';
+        dtField.append(dtSel);
+        section.append(dtField);
+
         const actions = createElement(documentNode, 'div', 'button-row');
         for (const [action, label, className] of [
           ['preview', '预览影响', 'primary'], ['apply', '应用破坏', 'danger'], ['duplicate', '复制', ''], ['delete', '删除', 'danger'],
@@ -291,7 +350,7 @@ export function createSceneAreaSystem() {
           const button = createElement(documentNode, 'button', `small-button ${className}`.trim(), label);
           button.type = 'button'; button.dataset.areaAction = action; button.dataset.areaId = area.id;
           if (action === 'apply') button.disabled = preview?.areaId !== area.id
-            || !(preview.objectIds?.length || preview.clipHits?.length || preview.craterPolygon);
+            || !(preview.objectIds?.length || preview.clipHits?.length || preview.craterPolygon || preview.floorSlabHits?.length || preview.roofBreaches?.length);
           actions.append(button);
         }
         section.append(actions);
@@ -362,13 +421,38 @@ export function createSceneAreaSystem() {
         return true;
       }
 
+      function resolveVerticalTargeting(area) {
+        const floors = Array.isArray(api.mapPackage?.floors) ? api.mapPackage.floors : [];
+        if (floors.length <= 1) return {};
+        const mode = area.damageFloorMode || 'auto';
+        if (mode === 'all') {
+          const ranges = floors.map((f) => resolveFloorZRange(api.mapPackage, f.id)).filter(Boolean);
+          const minZ = ranges.length ? Math.min(...ranges.map((r) => r[0])) : 0;
+          const maxZ = ranges.length ? Math.max(...ranges.map((r) => r[1])) : 9;
+          return { zRange: [minZ, maxZ] };
+        }
+        if (mode === 'custom' && Array.isArray(area.zRange) && area.zRange.length === 2) {
+          return { zRange: [Number(area.zRange[0]), Number(area.zRange[1])] };
+        }
+        if (mode !== 'auto' && floors.some((f) => f.id === mode)) {
+          return { sourceFloorId: mode, zRange: resolveFloorZRange(api.mapPackage, mode) };
+        }
+        const activeFloorId = api.floors?.getActiveFloorId?.();
+        return activeFloorId ? { sourceFloorId: activeFloorId } : {};
+      }
+
       async function previewArea(areaId = selectedAreaId) {
         if (destroyed || api.world?.isSceneTransitionPending?.()) return null;
         refreshAreas();
         const area = areas().find(item => String(item.id) === String(areaId));
         if (!area) return null;
         const categories = area.destructionEnabled ? (area.destructionTargets || []) : [];
-        const resolved = { ...resolvedArea(area), destructionTargets: categories, severeDamage: area.destructionEnabled && area.severeDamage };
+        const resolved = {
+          ...resolvedArea(area),
+          ...resolveVerticalTargeting(area),
+          destructionTargets: categories,
+          severeDamage: area.destructionEnabled && area.severeDamage,
+        };
         preview = createDamagePreview(resolved, api.mapPackage.features || [], categories, api.mapPackage);
         preview.areaId = area.id;
         renderPanel();
@@ -382,7 +466,12 @@ export function createSceneAreaSystem() {
           const area = areas().find(item => String(item.id) === String(areaId));
           if (!area || !preview || String(preview.areaId) !== String(area.id)) return false;
           const categories = area.destructionEnabled ? (area.destructionTargets || []) : [];
-          const resolved = { ...resolvedArea(area), destructionTargets: categories, severeDamage: area.destructionEnabled && area.severeDamage };
+          const resolved = {
+            ...resolvedArea(area),
+            ...resolveVerticalTargeting(area),
+            destructionTargets: categories,
+            severeDamage: area.destructionEnabled && area.severeDamage,
+          };
           const current = createDamagePreview(resolved, api.mapPackage.features || [], categories, api.mapPackage);
           if (current.signature !== preview.signature) {
             preview = null;
@@ -393,22 +482,45 @@ export function createSceneAreaSystem() {
           const state = api.getState();
           const scene = activeScene(state);
           const before = scene ? { ...state, sceneEvents: scene.sceneEvents || [] } : state;
-          const next = commitDamageEvent(before, resolved, current);
+          if (!resolved.destructionEnabled || resolved.destructionMode === 'none') return false;
+          const next = resolved.destructionMode || api.mapPackage.destructionRules
+            ? commitProgressiveDamageEvent(before, resolved, api.mapPackage.features || [], categories, {
+              ...api.mapPackage,
+              lights: resolveEffectiveSceneLights({ lights: scene?.lights ?? api.mapPackage.lights }, before.sceneEvents),
+            }).state
+            : commitDamageEvent(before, resolved, current);
           if (next === before) return false;
           const event = next.sceneEvents.at(-1);
+          const { fallenTokens, updatedTokens } = event.floorSlabHits?.length
+            ? resolveFallenTokensForSlabHits({
+              tokens: scene?.tokens || api.tokens?.list?.() || [],
+              floorSlabHits: event.floorSlabHits,
+              mapPackage: api.mapPackage,
+            })
+            : { fallenTokens: [], updatedTokens: scene?.tokens || [] };
           if (scene && typeof api.world?.performOperations === 'function') {
-            await api.world.performOperations([{ type: 'scene.content.replace', payload: {
+            const ops = [{ type: 'scene.content.replace', payload: {
               sceneId: scene.id, expectedActiveSceneId: scene.id, expectedSceneEvents: before.sceneEvents,
               expectedAttackAreas: scene.attackAreas || [], sceneEvents: next.sceneEvents,
-            } }], { source: 'scene-area:damage', render: true });
+            } }];
+            for (const fallen of fallenTokens) {
+              const updated = updatedTokens.find((t) => String(t?.id) === String(fallen.tokenId));
+              if (updated) {
+                ops.push({ type: 'token.upsert', payload: {
+                  sceneId: scene.id, token: clone(updated),
+                } });
+              }
+            }
+            await api.world.performOperations(ops, { source: 'scene-area:damage', render: true });
           } else {
             await Promise.resolve(api.commitState(next, { source: 'scene-area:damage', render: true }));
           }
           preview = null;
           refreshAreas();
           render();
-          api.emit?.('scene:damage', clone(event));
-          status('场景破坏已应用');
+          api.emit?.('scene:damage', clone({ ...event, fallenTokens }));
+          if (fallenTokens.length) api.emit?.('scene:tokens-fallen', clone(fallenTokens));
+          status(fallenTokens.length ? `场景破坏已应用，${fallenTokens.length} 个棋子坠落下层` : '场景破坏已应用');
           return true;
         } catch (error) {
           showOperationError(error, '场景破坏未应用');
@@ -436,6 +548,15 @@ export function createSceneAreaSystem() {
         const areaId = action.dataset.areaId;
         if (action.dataset.areaAction === 'preview') void previewArea(areaId).catch(error => showOperationError(error, '破坏预览失败'));
         else if (action.dataset.areaAction === 'apply') void applyArea(areaId).catch(() => {});
+        else if (action.dataset.areaAction === 'destructionMode') {
+          const mode = action.dataset.mode || 'progressive';
+          void patchArea(areaId, {
+            destructionEnabled: mode !== 'none',
+            destructionMode: mode === 'none' ? 'progressive' : mode,
+            ...(mode === 'to_rubble' ? { craterEnabled: false } : {}),
+            ...(mode === 'obliterate' ? { craterEnabled: true, severeDamage: true } : {}),
+          }).catch(() => {});
+        }
         else if (action.dataset.areaAction === 'delete') void removeArea(areaId).catch(() => {});
         else if (action.dataset.areaAction === 'duplicate') {
           const source = areas().find(area => String(area.id) === String(areaId));
@@ -466,6 +587,10 @@ export function createSceneAreaSystem() {
           void patchArea(area.id, { [target.name]: target.checked }).catch(() => {});
           return;
         }
+        if (target.name === 'damageType') {
+          void patchArea(area.id, { damageType: target.value || undefined }).catch(() => {});
+          return;
+        }
         const distanceFields = ['radius', 'range', 'length', 'width'];
         if (distanceFields.includes(target.name)) {
           const value = Number(target.value);
@@ -481,6 +606,23 @@ export function createSceneAreaSystem() {
         if (numeric.includes(target.name)) {
           const value = Number(target.value);
           if (Number.isFinite(value)) void patchArea(area.id, { [target.name]: value }).catch(() => {});
+          return;
+        }
+        if (target.name === 'damageFloorMode') {
+          const mode = String(target.value || 'auto');
+          const patch = { damageFloorMode: mode };
+          if (mode === 'custom' && !Array.isArray(area.zRange)) patch.zRange = [0, 9];
+          void patchArea(area.id, patch).catch(() => {});
+          return;
+        }
+        if (target.name === 'zMin' || target.name === 'zMax') {
+          const value = Number(target.value);
+          if (Number.isFinite(value)) {
+            const cur = Array.isArray(area.zRange) && area.zRange.length === 2 ? [...area.zRange] : [0, 9];
+            if (target.name === 'zMin') cur[0] = value;
+            else cur[1] = value;
+            void patchArea(area.id, { zRange: cur[0] <= cur[1] ? cur : [cur[1], cur[0]] }).catch(() => {});
+          }
           return;
         }
         if (target.name === 'name') void patchArea(area.id, { name: String(target.value || '').trim().slice(0, 80) || area.name }).catch(() => {});
@@ -567,7 +709,7 @@ export function createSceneAreaSystem() {
         async commitDraft(sceneId, draft) {
           const scene = activeScene(api.getState());
           if (!scene || scene.id !== sceneId || api.world.isSceneTransitionPending?.()) throw new Error('场景已切换');
-          const operation = buildAttackOperation(scene, draft);
+          const operation = buildAttackOperation(scene, draft, api.mapPackage);
           await api.world.performOperations([operation], { source: 'scene-area:damage', render: true });
           selectedAreaId = draft.area.id;
           placingShape = null;

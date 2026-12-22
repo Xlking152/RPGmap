@@ -145,6 +145,7 @@ export function stripUnusedLeafletRasterCss({ sourceDirectory = modulePath('./sr
 
 export default defineConfig(({ command }) => ({
   base: './',
+  publicDir: false,
   server: { watch: { ignored: developmentWatchIgnored() } },
   resolve: {
     alias: [
@@ -207,7 +208,7 @@ export default defineConfig(({ command }) => ({
             },
             {
               name: 'lazy-runtime-tools',
-              test: /[\\/]src[\\/](?:ui[\\/](?:lazy-runtime-tools|compendium-browser|icon-picker|level-up-wizard|combat-hud|keyboard-guard|audio-engine|audio-panel|handouts-panel)|aura[\\/]engine|library[\\/]ui|journal[\\/](?:ui|markdown)|content[\\/]archive|entities[\\/](?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)|entities[\\/]sheet[\\/].+|token[\\/](?:placement|naming)|status[\\/](?:definition-editor|quick-hud))\.js$/,
+              test: /[\\/]src[\\/](?:ui[\\/](?:lazy-runtime-tools|portal-controls|floor-controls|compendium-browser|icon-picker|level-up-wizard|combat-hud|keyboard-guard|audio-engine|audio-panel|handouts-panel)|aura[\\/]engine|library[\\/]ui|journal[\\/](?:ui|markdown)|content[\\/]archive|entities[\\/](?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)|entities[\\/]sheet[\\/].+|token[\\/](?:placement|naming)|status[\\/](?:definition-editor|quick-hud))\.js$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -223,7 +224,7 @@ export default defineConfig(({ command }) => ({
                 if (/\/node_modules\/(?:leaflet|polygon-clipping)\//.test(moduleId)) return true;
                 if (!moduleId.includes('/src/')) return false;
                 if (/\/src\/adapters\/installed-packages\.js$/.test(moduleId) || /\/src\/app\/desktop-setup\.(?:js|css)$/.test(moduleId)) return false;
-                if (/\/src\/(?:ui\/(?:lazy-runtime-tools|compendium-browser|icon-picker|level-up-wizard|combat-hud|keyboard-guard|audio-engine|audio-panel|handouts-panel)|aura\/engine|library\/ui|journal\/(?:ui|markdown)|map-package\/default-map|multiplayer\/server-bootstrap|world\/(?:bootstrap|constants|package-upgrades))\.js$/.test(moduleId)) return false;
+                if (/\/src\/(?:ui\/(?:lazy-runtime-tools|portal-controls|floor-controls|compendium-browser|icon-picker|level-up-wizard|combat-hud|keyboard-guard|audio-engine|audio-panel|handouts-panel)|aura\/engine|library\/ui|journal\/(?:ui|markdown)|map-package\/default-map|multiplayer\/server-bootstrap|world\/(?:bootstrap|constants|package-upgrades))\.js$/.test(moduleId)) return false;
                 if (/\/src\/entities\/(?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)\.js$/.test(moduleId)
                   || /\/src\/entities\/sheet\//.test(moduleId)
                   || /\/src\/token\/(?:placement|naming)\.js$/.test(moduleId)

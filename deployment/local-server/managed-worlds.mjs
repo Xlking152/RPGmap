@@ -144,7 +144,7 @@ export class ManagedWorldStore {
     const id = `world-${randomUUID()}`, now = new Date().toISOString();
     let state = createInitialState(map);
     const world = createWorldV2FromRuntimeState(state, { mapPackage: map, ruleset: rule, worldId: id, worldName: String(name || '新 World').slice(0, 160) });
-    state = projectWorldV2ToRuntimeState(state, world, { mapPackage: map, ruleset: rule });
+    state = projectWorldV2ToRuntimeState(state, this.maps.completeRegionWorld?.(world) ?? world, { mapPackage: map, ruleset: rule });
     await this.validateDependencies(state);
     const envelope = { schemaVersion: 1, worldId: id, revision: 0, updatedAt: now, state, recentStatusOperations: [] };
     await writeManagedJson(path.join(this.worldDirectory(id), 'world.json'), envelope);
@@ -159,6 +159,7 @@ export class ManagedWorldStore {
     let id = this.catalog.worlds.some(entry => entry.id === original.id) ? `world-${randomUUID()}` : safeId(original.id);
     try { await lstat(this.worldDirectory(id)); id = `world-${randomUUID()}`; } catch (error) { if (error.code !== 'ENOENT') throw error; }
     const copy = structuredClone(state); copy.preferences.worldV2.id = id;
+    if (this.maps.completeRegionWorld) copy.preferences.worldV2 = this.maps.completeRegionWorld(copy.preferences.worldV2);
     const exploration = raw?.state && raw.exploration ? structuredClone(validateExploration(raw.exploration)) : null;
     if (exploration) {
       // Imports start a new authority baseline. Keep accepted work and cursors,
@@ -185,12 +186,20 @@ export class ManagedWorldStore {
         updatedAt: now, state: copy, ...(exploration ? { exploration } : {}), recentStatusOperations: [] });
       await beforePublish({ directory: staging, id });
       await ensureManagedDirectory(this.root, 'worlds');
-      await rename(staging, destination); published = true;
+      // Windows can temporarily hold the newly written World directory open.
+      for (let attempt = 0; ; attempt++) {
+        try { await rename(staging, destination); published = true; break; }
+        catch (failure) {
+          if (process.platform !== 'win32' || !['EPERM', 'EBUSY', 'EACCES'].includes(failure.code) || attempt >= 5) throw failure;
+          await new Promise(resolve => setTimeout(resolve, 40 * 2 ** attempt));
+          await ensureManagedDirectory(this.root, 'worlds');
+        }
+      }
       await this.persistCatalog({ ...this.catalog, worlds: [...this.catalog.worlds, descriptor] });
       return descriptor;
     } catch (error) {
       // Only paths created by this import are removed. No existing World is overwritten.
-      await rm(published ? destination : staging, { recursive: true, force: true });
+      await rm(published ? destination : staging, { recursive: true, force: true, maxRetries: 5 });
       throw error;
     }
   }

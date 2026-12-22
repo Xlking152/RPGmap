@@ -1,0 +1,631 @@
+{
+  "id": "lanzhou-demo-house-tpl",
+  "version": "1.3.0",
+  "mapPackageApiVersion": 1,
+  "name": "北宋民宅通用母版",
+  "title": "北宋民宅通用母版",
+  "width": 20,
+  "height": 16,
+  "gridSizeMeters": 1.5,
+  "metersPerUnit": 1,
+  "initialView": [
+    0,
+    0,
+    20,
+    16
+  ],
+  "lighting": {
+    "ambientMode": "bright",
+    "defaultMaxVisionMeters": 18
+  },
+  "lights": [
+    {
+      "id": "house-brazier-light",
+      "name": "堂屋铜炭火盆",
+      "floorId": "L4-1",
+      "x": 15.6,
+      "y": 11.4,
+      "elevationMeters": 0.4,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 1,
+      "color": "#ff9e4a",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "house-lantern-porch-light",
+      "name": "门廊落地宫灯架",
+      "floorId": "L4-1",
+      "x": 7.5,
+      "y": 11.8,
+      "elevationMeters": 1.4,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 1.1,
+      "color": "#ffd17a",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    }
+  ],
+  "layers": [
+    {
+      "id": "ground",
+      "role": "base"
+    },
+    {
+      "id": "structures",
+      "role": "structure"
+    },
+    {
+      "id": "labels",
+      "role": "labels"
+    }
+  ],
+  "artAssets": {
+    "ground": "assets/courtyard-ground-v3.webp",
+    "decals": {
+      "craterBase": "assets/l0_crater_base_deep.webp",
+      "fire": "assets/l1_rim_fire_embers.webp",
+      "bludgeoning": "assets/l1_rim_bludgeoning_cracks.webp",
+      "force": "assets/l1_rim_force_rift.webp",
+      "acid": "assets/l1_rim_acid_scorch.webp",
+      "cold": "assets/l1_rim_cold_frost.webp",
+      "rubbleStone": "assets/l3_rubble_irregular_stone.webp",
+      "rubbleWood": "assets/l3_rubble_irregular_wood.webp"
+    },
+    "ruins": {
+      "default": {
+        "normal": "assets/song-rubble.webp",
+        "severe": "assets/song-rubble.webp"
+      }
+    }
+  },
+  "floors": [
+    {
+      "id": "L4-1",
+      "name": "民宅堂屋",
+      "label": "1F 堂屋",
+      "kind": "floor",
+      "floorIndex": 0,
+      "baseElevationMeters": 0,
+      "zRange": [
+        0,
+        3
+      ],
+      "defaultVisible": true
+    }
+  ],
+  "spawnPoints": [
+    {
+      "id": "sp-house-door",
+      "name": "民宅门槛",
+      "x": 10,
+      "y": 12.2,
+      "floorId": "L4-1",
+      "radiusMeters": 3,
+      "defaultFormation": "compact"
+    }
+  ],
+  "portals": [],
+  "features": [
+    {
+      "id": "house-north-wall",
+      "name": "北厢土墙",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            2,
+            2
+          ],
+          [
+            18,
+            2
+          ],
+          [
+            18,
+            3
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-west-wall",
+      "name": "西厢砖墙",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            3,
+            13
+          ],
+          [
+            2,
+            13
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-east-wall-n",
+      "name": "东厢砖墙（北段）",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            17,
+            3
+          ],
+          [
+            18,
+            3
+          ],
+          [
+            18,
+            7.6
+          ],
+          [
+            17,
+            7.6
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-east-wall-s",
+      "name": "东厢砖墙（南段）",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            17,
+            10.2
+          ],
+          [
+            18,
+            10.2
+          ],
+          [
+            18,
+            13
+          ],
+          [
+            17,
+            13
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-south-wall-w1",
+      "name": "南墙（西外段）",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            2,
+            13
+          ],
+          [
+            4.6,
+            13
+          ],
+          [
+            4.6,
+            14
+          ],
+          [
+            2,
+            14
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-south-wall-w2",
+      "name": "南墙（西门段）",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            7.2,
+            13
+          ],
+          [
+            8.5,
+            13
+          ],
+          [
+            8.5,
+            14
+          ],
+          [
+            7.2,
+            14
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-south-wall-e1",
+      "name": "南墙（东门段）",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            11.5,
+            13
+          ],
+          [
+            12.8,
+            13
+          ],
+          [
+            12.8,
+            14
+          ],
+          [
+            11.5,
+            14
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-south-wall-e2",
+      "name": "南墙（东外段）",
+      "category": "wall",
+      "floorId": "L4-1",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            15.4,
+            13
+          ],
+          [
+            18,
+            13
+          ],
+          [
+            18,
+            14
+          ],
+          [
+            15.4,
+            14
+          ]
+        ]
+      },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": {
+          "blocksMovement": true,
+          "blocks": true
+        },
+        "vision": {
+          "occluder": true,
+          "blocksSight": true
+        },
+        "destructible": true
+      },
+      "isExteriorBoundary": true,
+      "material": "stone"
+    },
+    {
+      "id": "house-win-south-west",
+      "name": "堂屋南西支摘窗",
+      "kind": "window",
+      "category": "window",
+      "floorId": "L4-1",
+      "isExteriorBoundary": true,
+      "material": "fragile",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            4.6,
+            13
+          ],
+          [
+            7.2,
+            13
+          ],
+          [
+            7.2,
+            14
+          ],
+          [
+            4.6,
+            14
+          ]
+        ]
+      },
+      "center": {
+        "x": 5.9,
+        "y": 13.5
+      },
+      "blocksMovement": true,
+      "blocksLight": false,
+      "blocksVision": false,
+      "shuttered": false,
+      "transparent": true,
+      "climbable": true,
+      "ruinStyle": "default",
+      "interaction": {
+        "kind": "window",
+        "hostFeatureId": "house-south-wall-w1",
+        "initialState": {
+          "shuttered": false,
+          "transparent": true,
+          "climbable": true
+        }
+      },
+      "capabilities": {
+        "destructible": true,
+        "interactive": true,
+        "navigation": {
+          "blocksMovement": true
+        },
+        "vision": {
+          "occluder": false,
+          "blocksLight": false,
+          "blocksSight": false
+        }
+      }
+    },
+    {
+      "id": "house-win-south-east",
+      "name": "堂屋南东支摘窗",
+      "kind": "window",
+      "category": "window",
+      "floorId": "L4-1",
+      "isExteriorBoundary": true,
+      "material": "fragile",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            12.8,
+            13
+          ],
+          [
+            15.4,
+            13
+          ],
+          [
+            15.4,
+            14
+          ],
+          [
+            12.8,
+            14
+          ]
+        ]
+      },
+      "center": {
+        "x": 14.1,
+        "y": 13.5
+      },
+      "blocksMovement": true,
+      "blocksLight": false,
+      "blocksVision": false,
+      "shuttered": false,
+      "transparent": true,
+      "climbable": true,
+      "ruinStyle": "default",
+      "interaction": {
+        "kind": "window",
+        "hostFeatureId": "house-south-wall-e1",
+        "initialState": {
+          "shuttered": false,
+          "transparent": true,
+          "climbable": true
+        }
+      },
+      "capabilities": {
+        "destructible": true,
+        "interactive": true,
+        "navigation": {
+          "blocksMovement": true
+        },
+        "vision": {
+          "occluder": false,
+          "blocksLight": false,
+          "blocksSight": false
+        }
+      }
+    },
+    {
+      "id": "house-win-east",
+      "name": "堂屋东侧花格窗",
+      "kind": "window",
+      "category": "window",
+      "floorId": "L4-1",
+      "isExteriorBoundary": true,
+      "material": "fragile",
+      "geometry": {
+        "type": "polygon",
+        "points": [
+          [
+            17,
+            7.6
+          ],
+          [
+            18,
+            7.6
+          ],
+          [
+            18,
+            10.2
+          ],
+          [
+            17,
+            10.2
+          ]
+        ]
+      },
+      "center": {
+        "x": 17.5,
+        "y": 8.9
+      },
+      "blocksMovement": true,
+      "blocksLight": false,
+      "blocksVision": false,
+      "shuttered": false,
+      "transparent": true,
+      "climbable": true,
+      "ruinStyle": "default",
+      "interaction": {
+        "kind": "window",
+        "hostFeatureId": "house-east-wall-n",
+        "initialState": {
+          "shuttered": false,
+          "transparent": true,
+          "climbable": true
+        }
+      },
+      "capabilities": {
+        "destructible": true,
+        "interactive": true,
+        "navigation": {
+          "blocksMovement": true
+        },
+        "vision": {
+          "occluder": false,
+          "blocksLight": false,
+          "blocksSight": false
+        }
+      }
+    }
+  ]
+}

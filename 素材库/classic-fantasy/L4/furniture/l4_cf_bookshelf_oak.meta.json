@@ -1,0 +1,18 @@
+{
+  "id": "cf-l4-bookshelf-oak",
+  "label": "厚重橡木古籍书架",
+  "layer": "L4",
+  "theme": "classic-fantasy",
+  "gridSize": [2, 1],
+  "gridSpan": [2, 1],
+  "seatOffsets": [],
+  "blocksMovement": true,
+  "blocksVision": true,
+  "material": "wood",
+  "materialTier": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-wood",
+  "ruinAssetId": "L3-rubble-irregular-wood",
+  "source": "nano-banana"
+}

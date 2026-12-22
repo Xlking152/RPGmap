@@ -1,0 +1,11 @@
+{
+  "id": "L3-rubble-irregular-stone",
+  "label": "不规则碎石瓦砾贴花",
+  "gridSize": [6, 6],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "ground",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

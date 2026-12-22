@@ -1,0 +1,18 @@
+{
+  "id": "cf-l4-fur-rug-bear",
+  "label": "棕色厚毛不规则兽皮地毯",
+  "layer": "L4",
+  "theme": "classic-fantasy",
+  "gridSize": [2, 2],
+  "gridSpan": [2, 2],
+  "seatOffsets": [],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "fragile",
+  "materialTier": "fragile",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-wood",
+  "ruinAssetId": "L3-rubble-irregular-wood",
+  "source": "nano-banana"
+}

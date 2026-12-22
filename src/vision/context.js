@@ -2,6 +2,13 @@ import { deriveSceneState } from '../engine/state.js';
 import { deriveVisionOccluders, deriveSceneLightSources, releaseOcclusionGeometryCache } from '../spatial/kernel.js';
 import { isImmutableVisionData as immutable } from './immutable-data.js';
 
+import { resolveObserverLights } from './token-vision.js';
+
+export function carriesLight(token) {
+  return token?.light?.enabled === true || token?.effects?.some?.(effect => effect?.lightSource) === true
+    || token?.actorDelta?.effects?.some?.(effect => effect?.lightSource) === true;
+}
+
 const contexts = new WeakMap();
 const mapGeometrySignatures = new WeakMap();
 const explorationContexts = new WeakMap();
@@ -28,25 +35,23 @@ function mapGeometrySignature(map, refs) {
   return key;
 }
 // Two scene geometries per map; no Actor permissions or audience results live here.
-export function sceneVisionContext(map, scene = {}, isCanonicalData = null) {
+export function sceneVisionContext(map, scene = {}, isCanonicalData = null, options = {}) {
   const immutableInput = reference => immutable(reference, isCanonicalData);
+  const floorId = Array.isArray(map?.floors) && map.floors.length > 1
+    && typeof options?.floorId === 'string' && options.floorId.trim()
+    ? options.floorId.trim()
+    : null;
   let entries = contexts.get(map);
   if (!entries) { entries = new Map(); contexts.set(map, entries); }
   const mapRefs = [map.features, map.visionOccluders, map.occlusionShapes, map.metersPerUnit];
   const mapKey = mapGeometrySignature(map, mapRefs);
-  const geometryRefs = [scene.id, scene.featureStates, scene.sceneEvents, scene.occlusionShapes];
-  const immutableGeometry = geometryRefs.every(immutableInput);
+  const geometryRefs = [scene.id, scene.featureStates, scene.sceneEvents, scene.occlusionShapes, floorId];
+  const immutableGeometry = geometryRefs.slice(0, 4).every(immutableInput);
   let value = immutableGeometry ? [...entries.values()].find(entry => entry.geometryRefs
     && entry.mapKey === mapKey && geometryRefs.every((reference, index) => reference === entry.geometryRefs[index])) : null;
-  // Keep the large static signature out of the Scene serialization. Mutable
-  // public inputs still get content checks, including deeply mutable map data.
-  // Accepted immutable histories can grow while their effective blockers are
-  // unchanged (restore, undo, or crater-only edits). Cache those exact geometry
-  // inputs, preserving clip order and full coordinate precision. Mutable/public
-  // histories retain their complete content signature and validation behavior.
   let derivedScene = null, key = null, effectiveKey = null;
   if (!value) {
-    key = JSON.stringify([scene.id, scene.featureStates || {}, scene.sceneEvents || [], scene.occlusionShapes || []]);
+    key = JSON.stringify([scene.id, scene.featureStates || {}, scene.sceneEvents || [], scene.occlusionShapes || [], floorId]);
     if (immutableGeometry && mapRefs.every(reference => immutable(reference))
       && ['id', 'featureStates', 'sceneEvents', 'occlusionShapes']
         .every((field, index) => fixedLightInput(scene, field, geometryRefs[index]))
@@ -54,7 +59,8 @@ export function sceneVisionContext(map, scene = {}, isCanonicalData = null) {
         .every((field, index) => fixedLightInput(map, field, mapRefs[index]))) {
       derivedScene = deriveSceneState(scene.sceneEvents || []);
       effectiveKey = JSON.stringify([scene.id, scene.featureStates || {}, scene.occlusionShapes || [],
-        derivedScene.destroyedObjectIds, derivedScene.clipHits.map(hit => [hit.featureId, hit.polygon])]);
+        derivedScene.destroyedObjectIds, derivedScene.destroyedLightIds || [],
+        derivedScene.clipHits.map(hit => [hit.featureId, hit.polygon]), floorId]);
     }
   }
   value ||= entries.get(key);
@@ -64,41 +70,56 @@ export function sceneVisionContext(map, scene = {}, isCanonicalData = null) {
   const hit = Boolean(value);
   if (!value) {
     value = { mapKey, key, effectiveKey, geometryVersion: ++version,
-      occluders: Object.freeze(deriveVisionOccluders(map, scene, derivedScene || deriveSceneState(scene.sceneEvents || []))) };
+      occluders: Object.freeze(deriveVisionOccluders(map, scene, derivedScene || deriveSceneState(scene.sceneEvents || []), floorId ? { floorId } : {})) };
     entries.set(key, value);
-    if (entries.size > 2) entries.delete(entries.keys().next().value);
+    if (entries.size > (floorId ? 4 : 2)) entries.delete(entries.keys().next().value);
   } else if (key !== null && key !== value.key) {
-    // Retain only the latest full signature for this geometry. A mutable
-    // interlude with that exact history still uses its original content path.
     entries.delete(value.key); entries.set(key, value); value.key = key;
   }
   value.geometryRefs = immutableGeometry ? geometryRefs : null;
-  const lightRefs = [scene.tokens, map.lights];
-  const immutableLighting = lightRefs.every(immutableInput);
+  const lightRefs = [scene.tokens, map.lights, scene.lights];
+  const world = options.world;
+  const definitions = world?.statusDefinitions || [];
+  const lightDefinitions = definitions.filter(d => d?.lightSource);
+  const emittingActors = world?.actors?.filter(actor => actor?.effects?.some(effect => effect?.lightSource)
+    || actor?.statuses?.some(effect => effect?.lightSource) || lightDefinitions.length) || [];
+  const hasWorldLights = emittingActors.length || lightDefinitions.length;
+  const immutableLighting = !hasWorldLights && immutableInput(lightRefs[0]) && immutableInput(lightRefs[1])
+    && (lightRefs[2] === undefined || immutableInput(lightRefs[2]));
   if (!immutableLighting || !value.lightRefs || !lightRefs.every((reference, index) => reference === value.lightRefs[index])) {
     // Most moves replace a non-luminous Token. Keep only the exact immutable
     // light-bearing documents, in their original order; no per-Token temporary
     // arrays or light normalization are needed when those inputs are unchanged.
     const lightTokens = immutableLighting ? (Array.isArray(scene.tokens) ? scene.tokens : [])
-      .filter(token => token?.placement === 'map' && token?.light?.enabled === true) : null;
+      .filter(token => token?.placement === 'map' && carriesLight(token)) : null;
     const sameLightInputs = lightTokens && value.lightRefs && value.lightRefs[1] === map.lights
+      && value.lightRefs[2] === scene.lights
       && value.lightTokens?.length === lightTokens.length
       && lightTokens.every((token, index) => token === value.lightTokens[index]);
     const proofEligible = immutableLighting && fixedLightInput(scene, 'tokens', lightRefs[0])
-      && fixedLightInput(map, 'lights', lightRefs[1]);
+      && fixedLightInput(map, 'lights', lightRefs[1])
+      && (lightRefs[2] === undefined ? fixedLightInput(scene, 'lights', undefined) : fixedLightInput(scene, 'lights', lightRefs[2]));
     const proof = proofEligible && value.lastImmutableLightProof;
-    const sameVerifiedLights = proof && proof.mapLights === lightRefs[1] && proof.key === value.lightKey
+    const sameVerifiedLights = proof && proof.mapLights === lightRefs[1] && proof.sceneLights === lightRefs[2]
+      && proof.key === value.lightKey
       && proof.lightTokens.length === lightTokens.length
       && lightTokens.every((token, index) => token === proof.lightTokens[index]);
     if (!sameLightInputs && !sameVerifiedLights) {
-      const lights = deriveSceneLightSources(map, scene);
-      const lightKey = JSON.stringify(lights);
+      const lights = deriveSceneLightSources(map, scene, floorId ? { floorId } : {});
+      const actors = new Map(emittingActors.map(actor => [String(actor.id), actor]));
+      for (const token of lightTokens || scene.tokens || []) {
+        if (token?.placement !== 'map' || (floorId && (token.floorId || 'L4-1') !== floorId)) continue;
+        const actor = token.actorLink === false ? token.actorDelta : actors.get(String(token.actorId));
+        if (!actor && !token.effects?.length) continue;
+        lights.push(...resolveObserverLights({ token, actor, statusDefinitions: lightDefinitions }));
+      }
+      const lightKey = floorId ? JSON.stringify([floorId, lights]) : JSON.stringify(lights);
       if (lightKey !== value.lightKey) Object.assign(value, { lightKey, lights: Object.freeze(lights), lightVersion: ++version });
     }
     // A mutable transaction still derives every time, but cannot erase the
     // last accepted light inputs. Keep only luminous documents, never its
     // Token collection or World; a changed current key prevents stale reuse.
-    if (proofEligible) value.lastImmutableLightProof = { mapLights: lightRefs[1], lightTokens, key: value.lightKey };
+    if (proofEligible) value.lastImmutableLightProof = { mapLights: lightRefs[1], sceneLights: lightRefs[2], lightTokens, key: value.lightKey };
     value.lightTokens = lightTokens;
     value.lightRefs = immutableLighting ? lightRefs : null;
   }

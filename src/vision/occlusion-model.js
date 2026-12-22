@@ -1,4 +1,4 @@
-const SHAPE_KINDS = new Set(['building', 'wall', 'door']);
+const SHAPE_KINDS = new Set(['building', 'wall', 'door', 'window']);
 const normalizedShapes = new WeakSet();
 const normalizedCollections = new WeakSet();
 export const MAX_OCCLUSION_SHAPES = 512;
@@ -55,14 +55,16 @@ export function normalizeOcclusionShape(raw, options = {}) {
   if (height !== null && (typeof height !== 'number' || !Number.isFinite(height) || height < 0))
     fail(`Shape ${id} has an invalid blocking height`);
   if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') fail(`Shape ${id} enabled must be boolean`);
+  if (raw.shuttered !== undefined && typeof raw.shuttered !== 'boolean') fail(`Shape ${id} shuttered must be boolean`);
   const featureId = identifier(raw.featureId, 'shape.featureId', true);
   const hostShapeId = identifier(raw.hostShapeId, 'shape.hostShapeId', true);
   if (raw.kind === 'door' && !hostShapeId) fail(`Door ${id} requires a building or wall host`, 'invalid_reference');
-  if (hostShapeId && (raw.kind !== 'door' || hostShapeId === id)) fail(`Shape ${id} has an invalid door host`);
+  if (hostShapeId && ((raw.kind !== 'door' && raw.kind !== 'window') || hostShapeId === id)) fail(`Shape ${id} has an invalid aperture host`);
   if (options.map && points.some(([x, y]) => x < 0 || y < 0 || x > options.map.width || y > options.map.height))
     fail(`Shape ${id} is outside map bounds`, 'occlusion_shape_out_of_bounds');
   const result = Object.freeze({ id, kind: raw.kind, points: Object.freeze(points.map(Object.freeze)),
-    featureId, hostShapeId, blockingHeightMeters: height, enabled: raw.enabled !== false });
+    featureId, hostShapeId, blockingHeightMeters: height, enabled: raw.enabled !== false,
+    ...(raw.kind === 'window' ? { shuttered: raw.shuttered === true } : {}) });
   normalizedShapes.add(result);
   return result;
 }
@@ -99,7 +101,7 @@ export function resolveEffectiveOcclusionShapes(map = null, scene = {}) {
     if (map && shape.hostShapeId && !records.has(shape.hostShapeId) && !features.has(shape.hostShapeId))
       fail(`Door ${shape.id} references an unknown host`, 'invalid_reference');
     const host = records.get(shape.hostShapeId);
-    if (host?.kind === 'door') fail(`Door ${shape.id} cannot use another door as its host`);
+    if (host?.kind === 'door' || host?.kind === 'window') fail(`Aperture ${shape.id} cannot use another door or window as its host`);
   }
   return Object.freeze([...records.values()]);
 }

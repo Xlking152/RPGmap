@@ -877,6 +877,10 @@ export function renderModernInventoryTab({
       <label data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>最大充能/次数<input type="number" name="chargesMax" min="0" max="9999" value="${editingChargesMax}" placeholder="留空按数量消耗"></label>
       <label data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>当前剩余充能<input type="number" name="chargesCurrent" min="0" max="9999" value="${editingChargesCur}" placeholder="默认等于上限"></label>
       <label class="span-2" data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>使用效果说明<input type="text" name="useEffect" value="${escapeEntityHtml(editingItem.useEffect || '')}" placeholder="如 回复 1d8+1 HP"></label>
+      <label class="sheet-check-inline"><input type="checkbox" name="lightEnabled" data-sheet-item-light-toggle ${editingItem?.lighting || editingItem?.lightSource ? 'checked' : ''}>照明装备（显示“点燃/熄灭”按钮）</label>
+      <label data-sheet-item-light-extra ${editingItem?.lighting || editingItem?.lightSource ? '' : 'hidden'}>明亮格数<input type="number" name="lightBrightCells" min="0" step="0.5" value="${Number((editingItem?.lighting || editingItem?.lightSource)?.brightCells ?? 4)}"></label>
+      <label data-sheet-item-light-extra ${editingItem?.lighting || editingItem?.lightSource ? '' : 'hidden'}>昏暗总格数<input type="number" name="lightDimCells" min="0.5" step="0.5" value="${Number((editingItem?.lighting || editingItem?.lightSource)?.dimCells ?? 8)}"></label>
+      <label data-sheet-item-light-extra ${editingItem?.lighting || editingItem?.lightSource ? '' : 'hidden'}>光色<input type="color" name="lightColor" value="${escapeEntityHtml(String((editingItem?.lighting || editingItem?.lightSource)?.color || '#ffcf7a'))}"></label>
       <label class="span-2">描述<textarea name="description" rows="2">${escapeEntityHtml(editingItem.description || '')}</textarea></label>
       <div class="span-2" style="display:flex;align-items:center;gap:8px;">
         <input type="hidden" name="icon" value="${escapeEntityHtml(editingItem.icon || '')}" data-sheet-icon-input>
@@ -928,6 +932,7 @@ export function renderModernInventoryTab({
           <button type="button" class="small-button" data-sheet-item-qty="${escapeEntityHtml(item.id)}" data-delta="1" ${!canToggle ? 'disabled' : ''}>+</button>
         </span>
         ${item.category !== 'consumable' ? `<button type="button" class="small-button${item.equipped ? ' active' : ''}" data-sheet-item-equip="${escapeEntityHtml(item.id)}" ${!canToggle ? 'disabled' : ''}>${item.equipped ? '卸下' : '装备'}</button>` : ''}
+        ${(item.lighting || item.lightSource) ? `<button type="button" class="small-button${(item.lighting || item.lightSource)?.lit ? ' active' : ''}" data-sheet-item-ignite="${escapeEntityHtml(item.id)}" ${!canToggle ? 'disabled' : ''}>${(item.lighting || item.lightSource)?.lit ? '熄灭' : '点燃'}</button>` : ''}
         ${isUsable ? `<button type="button" class="small-button primary" data-sheet-item-consume="${escapeEntityHtml(item.id)}" ${!canToggle || depleted ? 'disabled' : ''}>${depleted ? '已耗尽' : '使用'}</button>` : ''}
         ${editable ? `<button type="button" class="small-button" data-sheet-item-edit="${escapeEntityHtml(item.id)}">编辑</button>
         <button type="button" class="small-button danger" data-sheet-item-delete="${escapeEntityHtml(item.id)}">删除</button>` : ''}

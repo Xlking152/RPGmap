@@ -429,3 +429,17 @@ test('tempBuffPolicy clear_encounter and advance_minutes handle durations and ro
   assert.deepEqual(sceneA.fog, snapshotFog);
   assert.deepEqual(sceneA.markers, snapshotMarkers);
 });
+test('selected owner takes only opted-in followers and returns without duplicates', async () => {
+  const { world, callTool } = makeBaseWorld();
+  const scene = world.state.preferences.worldV2.scenes[0];
+  const wolf = scene.tokens.find(t => t.id === 'tok-wolf');
+  Object.assign(wolf, { ownerActorId: 'actor-p1', affiliationType: 'companion', followOnTransition: true });
+  scene.tokens.push({ ...structuredClone(wolf), id: 'orb', actorId: 'actor-p1', affiliationType: 'light_construct', followOnTransition: false });
+  for (const [targetSceneId, spawnPointId] of [['scene-b','entry-b-hall'], ['scene-a','entry-a-dock']]) {
+    const result = await callTool('transition_scene_tokens', { targetSceneId, spawnPointId, scope: 'selected', actorIds: ['actor-p1'] });
+    assert.deepEqual(result.migratedTokens.map(t => t.actorId).sort(), ['actor-p1','actor-wolf']);
+    const scenes = world.state.preferences.worldV2.scenes;
+    assert.equal(scenes.flatMap(s => s.tokens).filter(t => t.id === 'tok-wolf').length, 1);
+    assert.ok(scenes[0].tokens.some(t => t.id === 'orb'));
+  }
+});

@@ -1,0 +1,14 @@
+{
+  "id": "cf-l4-wood-plank-floor",
+  "label": "酒馆橡木拼接地板",
+  "gridSize": [
+    4,
+    4
+  ],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "wood",
+  "pairingMode": "none",
+  "seamlessTile": true,
+  "source": "RPGmap Phase 5 AI 生图入库"
+}

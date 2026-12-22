@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 24" width="1440" height="960">
+  <defs>
+    <pattern id="ov-loess-pat" width="12" height="12" patternUnits="userSpaceOnUse">
+      <image href="assets/loess-terrain-v2.webp" width="12" height="12" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="ov-street-pat" width="4" height="4" patternUnits="userSpaceOnUse">
+      <image href="assets/street-stone-v3.webp" width="4" height="4" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="ov-river-pat" width="8" height="8" patternUnits="userSpaceOnUse">
+      <image href="assets/yellow-river.webp" width="8" height="8" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="ov-wall-pat" width="4" height="1.5" patternUnits="userSpaceOnUse">
+      <image href="assets/stone-wall.webp" width="4" height="1.5" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <filter id="ov-shadow" x="-15%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="0.28" dy="0.34" stdDeviation="0.22" flood-color="#1c140c" flood-opacity="0.48"/>
+    </filter>
+    <filter id="ov-tree-shadow" x="-20%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="0.22" dy="0.28" stdDeviation="0.18" flood-color="#1a1810" flood-opacity="0.42"/>
+    </filter>
+    <linearGradient id="ov-bank-n" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3c3020" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#3c3020" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ov-bank-s" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#2c2216" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#2c2216" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Loess Northwest terrain base -->
+  <rect x="0" y="0" width="36" height="24" fill="url(#ov-loess-pat)"/>
+
+  <!-- Yellow River / Northern moat band -->
+  <rect x="0" y="0" width="36" height="3.1" fill="url(#ov-river-pat)"/>
+  <rect x="0" y="2.6" width="36" height="0.65" fill="#70614c" opacity="0.55"/>
+  <rect x="0" y="2.9" width="36" height="0.9" fill="url(#ov-bank-n)"/>
+  <image href="assets/yellow-river-pontoon.webp" x="17.2" y="0" width="1.6" height="3.3" preserveAspectRatio="xMidYMid slice" filter="url(#ov-shadow)"/>
+
+  <!-- Main stone avenue & cross street -->
+  <rect x="14.8" y="3.0" width="6.4" height="21.0" fill="url(#ov-street-pat)"/>
+  <rect x="14.8" y="3.0" width="6.4" height="21.0" fill="#2c241b" opacity="0.10"/>
+  <rect x="1.5" y="10.2" width="33.0" height="3.6" fill="url(#ov-street-pat)"/>
+  <rect x="1.5" y="10.2" width="33.0" height="3.6" fill="#2c241b" opacity="0.08"/>
+
+  <!-- Subtle courtyard ground plots -->
+  <rect x="2.2" y="6.8" width="11.4" height="3.0" rx="0.2" fill="url(#ov-street-pat)" opacity="0.32"/>
+  <rect x="22.4" y="6.8" width="11.4" height="3.0" rx="0.2" fill="url(#ov-street-pat)" opacity="0.32"/>
+  <rect x="2.2" y="14.2" width="11.4" height="7.8" rx="0.2" fill="url(#ov-street-pat)" opacity="0.25"/>
+  <rect x="22.4" y="14.2" width="11.4" height="7.8" rx="0.2" fill="url(#ov-street-pat)" opacity="0.25"/>
+
+  <!-- Song Dynasty Northern city walls (destructible features preserved; extended to tuck cleanly under towers & gatehouse) -->
+  <g filter="url(#ov-shadow)">
+    <polygon data-feature-id="ov-city-wall-west" points="1.4,4 15.2,4 15.2,6 1.4,6" fill="url(#ov-wall-pat)" stroke="#2e261f" stroke-width="0.18"/>
+    <polygon data-feature-id="ov-city-wall-east" points="20.8,4 34.6,4 34.6,6 20.8,6" fill="url(#ov-wall-pat)" stroke="#2e261f" stroke-width="0.18"/>
+    <!-- Corner watchtowers & grand gatehouse rendered over wall ends -->
+    <image href="assets/city-wall-tower.webp" x="0.6" y="2.8" width="3.8" height="3.8" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/city-wall-tower.webp" x="31.6" y="2.8" width="3.8" height="3.8" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/jincheng-gatehouse.webp" x="13.5" y="2.3" width="9.0" height="5.4" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+
+  <!-- Western & Eastern administrative & market blocks -->
+  <g filter="url(#ov-shadow)">
+    <image href="assets/market-office-hall.webp" x="2.8" y="6.8" width="6.2" height="3.3" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/market-shop-01.webp" x="9.4" y="7.1" width="4.4" height="2.7" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/market-shop-02.webp" x="22.4" y="7.0" width="5.2" height="2.8" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/market-shop-03.webp" x="28.0" y="7.0" width="5.2" height="2.8" preserveAspectRatio="xMidYMid meet"/>
+
+    <!-- South city residential & market ward clusters -->
+    <image href="assets/residence-courtyard-01.webp" x="2.4" y="14.6" width="6.2" height="3.4" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/residence-house-01.webp" x="8.8" y="14.8" width="5.2" height="3.0" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/residence-house-02.webp" x="2.6" y="18.6" width="5.4" height="3.0" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/market-shop-01.webp" x="8.8" y="18.6" width="5.0" height="2.8" preserveAspectRatio="xMidYMid meet"/>
+
+    <image href="assets/residence-courtyard-02.webp" x="22.6" y="14.6" width="6.2" height="3.4" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/residence-house-03.webp" x="29.0" y="14.8" width="5.0" height="3.0" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/market-shop-02.webp" x="22.6" y="18.6" width="5.2" height="2.8" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/residence-house-01.webp" x="28.2" y="18.6" width="5.4" height="3.0" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+
+  <!-- Street stalls & elm trees -->
+  <g filter="url(#ov-tree-shadow)">
+    <image href="assets/tree-elm-canopy-v2.webp" x="0.2" y="8.2" width="2.5" height="2.5" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/tree-elm-canopy-v2.webp" x="33.3" y="8.6" width="2.4" height="2.4" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/tree-elm-canopy-v2.webp" x="0.3" y="13.8" width="2.6" height="2.6" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/tree-elm-canopy-v2.webp" x="33.0" y="13.2" width="2.6" height="2.6" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/tree-elm-canopy-v2.webp" x="1.2" y="21.2" width="2.8" height="2.8" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/tree-elm-canopy-v2.webp" x="32.2" y="21.1" width="2.9" height="2.9" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/stall-01.webp" x="12.4" y="14.2" width="2.1" height="1.5" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/stall-02.webp" x="21.5" y="14.2" width="2.1" height="1.5" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+</svg>

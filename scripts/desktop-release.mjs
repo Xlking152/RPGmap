@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectMapArchive } from '../src/packages/map-archive.js';
+import { inspectMapArchive, inspectRegionBundleArchive } from '../src/packages/map-archive.js';
 import { verifyDesktopStage } from './verify-desktop-package.mjs';
 import { releaseMapFor, releaseMapsFor } from './release-map.mjs';
 import { resolveLanzhouExportPreset } from './map-export-presets.mjs';
@@ -62,7 +62,7 @@ export function assertChecksumManifest(text, expected) {
 }
 
 async function inspectReleaseMap(bytes, commit, expected) {
-  const inspected = inspectMapArchive(bytes);
+  const inspected = expected.kind === 'region-bundle' ? inspectRegionBundleArchive(bytes) : inspectMapArchive(bytes);
   if (inspected.manifest.id !== expected.id || inspected.manifest.version !== expected.version
     || inspected.manifest.sourceCommit !== commit || inspected.fingerprint !== expected.fingerprint) {
     fail(`地图身份、源提交或 ${expected.id}@${expected.version} 内容指纹不匹配。`);

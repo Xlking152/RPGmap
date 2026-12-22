@@ -4,6 +4,8 @@ import { prepareMapPackage, MAP_PACKAGE_API_VERSION } from '../map-package/contr
 
 export const MAP_ARCHIVE_FORMAT = 'rpgmap';
 export const MAP_ARCHIVE_VERSION = 1;
+export const REGION_BUNDLE_KIND = 'region-bundle';
+export const REGION_BUNDLE_ROLES = Object.freeze(['overview', 'district-hub', 'interior', 'template']);
 const LIMITS = Object.freeze({ archive: 256 * 1024 * 1024, file: 64 * 1024 * 1024, total: 512 * 1024 * 1024, files: 4096 });
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const crcTable = Array.from({ length: 256 }, (_, value) => {
@@ -368,4 +370,370 @@ export function rewriteMapArchiveResources({ data, svg, files }, reference, asse
     const value = decodeEntities(raw); return files.has(value) ? `${prefix}${quote}${url(value)}${quote}` : full;
   }).replace(/url\s*\(\s*(["']?)(.*?)\1\s*\)/gi, (full, _quote, raw) => files.has(raw.trim()) ? `url(${url(raw.trim())})` : full);
   return { ...rewrite(data), svg: rewrittenSvg, createSvg: () => rewrittenSvg };
+}
+
+export function isRegionBundleManifest(manifest) {
+  return Boolean(manifest && typeof manifest === 'object' && manifest.kind === REGION_BUNDLE_KIND);
+}
+
+function allowedRegionBundleFile(path) {
+  if (['manifest.json', 'README.md', 'preview.webp'].includes(path)) return;
+  if (/^scenes\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\/map\.(json|svg)$/.test(path)) return;
+  if (!path.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg)$/i.test(path)) {
+    fail(`Unsupported region bundle file: ${path}`, 'map_archive_file_unsupported');
+  }
+}
+
+function assertNoParentCycle(sceneRecords) {
+  const byKey = new Map(sceneRecords.map(entry => [entry.sceneKey, entry]));
+  for (const entry of sceneRecords) {
+    if (!entry.parentSceneKey) continue;
+    if (!byKey.has(entry.parentSceneKey)) {
+      fail(`Region bundle scene ${entry.sceneKey} references unknown parentSceneKey ${entry.parentSceneKey}`, 'map_archive_reference_invalid');
+    }
+    const visiting = new Set([entry.sceneKey]);
+    let cursor = entry.parentSceneKey;
+    while (cursor) {
+      if (visiting.has(cursor)) {
+        fail(`Region bundle has circular parentSceneKey reference at ${cursor}`, 'map_archive_reference_invalid');
+      }
+      visiting.add(cursor);
+      cursor = byKey.get(cursor)?.parentSceneKey || null;
+    }
+  }
+}
+
+export function inspectRegionBundleArchive(input) {
+  const files = readMapArchiveFiles(input, { validateFile: allowedRegionBundleFile });
+  if (!files.has('manifest.json')) fail('Missing manifest.json', 'map_archive_resource_missing');
+  const manifest = json(files.get('manifest.json'), 'manifest.json');
+  graph(manifest, 'manifest.json');
+  if (manifest.format !== MAP_ARCHIVE_FORMAT || manifest.formatVersion !== MAP_ARCHIVE_VERSION
+    || manifest.mapPackageApiVersion !== MAP_PACKAGE_API_VERSION) {
+    fail('Incompatible map package format', 'map_archive_incompatible');
+  }
+  if (!isRegionBundleManifest(manifest)) {
+    fail('Expected manifest.kind === "region-bundle"', 'map_archive_incompatible');
+  }
+  identifier(manifest.id, 'id');
+  identifier(manifest.version, 'version');
+  if (!Array.isArray(manifest.files) || manifest.files.length !== files.size - 1) {
+    fail('Manifest file inventory mismatch');
+  }
+  const declared = new Set();
+  for (const record of manifest.files) {
+    const name = validateMapArchivePath(record?.path);
+    const bytes = files.get(name);
+    if (name === 'manifest.json' || declared.has(name) || !bytes || record.size !== bytes.length || record.sha256 !== mapFileHash(bytes)) {
+      fail(`Manifest integrity mismatch for ${name}`, 'map_archive_corrupt');
+    }
+    declared.add(name);
+  }
+  if (!Array.isArray(manifest.scenes) || !manifest.scenes.length) {
+    fail('Region bundle requires a non-empty manifest.scenes array', 'map_archive_identity_invalid');
+  }
+
+  const seenKeys = new Set();
+  const seenIds = new Set();
+  const normalizedScenes = [];
+  for (const entry of manifest.scenes) {
+    if (!entry || typeof entry !== 'object') fail('Invalid region bundle scene entry');
+    const sceneKey = identifier(entry.sceneKey, 'sceneKey');
+    const sceneId = identifier(entry.id, 'scene id');
+    const role = String(entry.role || '').trim();
+    if (!REGION_BUNDLE_ROLES.includes(role)) {
+      fail(`Invalid region bundle scene role: ${role}`, 'map_archive_identity_invalid');
+    }
+    if (seenKeys.has(sceneKey)) fail(`Duplicate region bundle sceneKey: ${sceneKey}`, 'map_archive_duplicate_path');
+    if (seenIds.has(sceneId)) fail(`Duplicate region bundle scene id: ${sceneId}`, 'map_archive_identity_invalid');
+    seenKeys.add(sceneKey);
+    seenIds.add(sceneId);
+    const expectedMapPath = `scenes/${sceneKey}/map.json`;
+    const expectedSvgPath = `scenes/${sceneKey}/map.svg`;
+    const mapPath = validateMapArchivePath(entry.mapPath || expectedMapPath);
+    const svgPath = validateMapArchivePath(entry.svgPath || expectedSvgPath);
+    if (mapPath !== expectedMapPath || svgPath !== expectedSvgPath) {
+      fail(`Region bundle scene ${sceneKey} paths must match scenes/${sceneKey}/map.(json|svg)`, 'map_archive_path_invalid');
+    }
+    if (!files.has(mapPath) || !files.has(svgPath)) {
+      fail(`Region bundle scene ${sceneKey} is missing map.json or map.svg`, 'map_archive_resource_missing');
+    }
+    const parentSceneKey = entry.parentSceneKey ? identifier(entry.parentSceneKey, 'parentSceneKey') : null;
+    normalizedScenes.push({
+      sceneKey,
+      id: sceneId,
+      name: String(entry.name || entry.title || sceneId),
+      role,
+      ...(parentSceneKey ? { parentSceneKey } : {}),
+      mapPath,
+      svgPath,
+    });
+  }
+
+  assertNoParentCycle(normalizedScenes);
+
+  for (const [name, bytes] of files) {
+    if (/\.svg$/i.test(name)) validateStaticMapSvg(decode(bytes, name), files, name);
+  }
+
+  const scenes = new Map();
+  for (const entry of normalizedScenes) {
+    const svg = decode(files.get(entry.svgPath), entry.svgPath);
+    const rawData = json(files.get(entry.mapPath), entry.mapPath);
+    const sceneManifest = { id: entry.id, version: rawData.version || manifest.version };
+    const data = validateData(rawData, svg, files, sceneManifest);
+    for (const portal of Array.isArray(data.portals) ? data.portals : []) {
+      if (portal?.kind !== 'scene') continue;
+      if (portal.targetSceneKey && !seenKeys.has(String(portal.targetSceneKey))) {
+        fail(`Scene ${entry.sceneKey} portal ${portal.id} references unknown targetSceneKey ${portal.targetSceneKey}`, 'map_archive_reference_invalid');
+      }
+      if (portal.templateSceneKey && !seenKeys.has(String(portal.templateSceneKey))) {
+        fail(`Scene ${entry.sceneKey} portal ${portal.id} references unknown templateSceneKey ${portal.templateSceneKey}`, 'map_archive_reference_invalid');
+      }
+    }
+    scenes.set(entry.sceneKey, { ...entry, data, svg });
+  }
+
+  const fingerprint = packageContentFingerprint(manifest, files);
+  return {
+    manifest: { ...manifest, kind: REGION_BUNDLE_KIND, scenes: normalizedScenes },
+    scenes,
+    files,
+    fingerprint,
+  };
+}
+
+export function extractRegionBundleScene(input, sceneKey) {
+  const inspected = (input && typeof input === 'object' && input.scenes instanceof Map && input.manifest)
+    ? input
+    : inspectRegionBundleArchive(input);
+  const key = String(sceneKey || '').trim();
+  const record = inspected.scenes.get(key);
+  if (!record) fail(`Region bundle scene not found: ${key}`, 'map_archive_resource_missing');
+  return {
+    ...record,
+    files: inspected.files,
+    bundle: {
+      id: inspected.manifest.id,
+      version: inspected.manifest.version,
+      title: inspected.manifest.title || inspected.manifest.id,
+      fingerprint: inspected.fingerprint,
+    },
+  };
+}
+
+function replaceAssetRefsInString(text, remap) {
+  if (!remap.size || typeof text !== 'string') return text;
+  let out = text;
+  for (const [from, to] of remap) {
+    if (from !== to) out = out.replaceAll(from, to);
+  }
+  return out;
+}
+
+function replaceAssetRefsInJson(value, remap) {
+  if (typeof value === 'string') return remap.get(value) ?? value;
+  if (Array.isArray(value)) return value.map(item => replaceAssetRefsInJson(item, remap));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, replaceAssetRefsInJson(v, remap)]));
+  }
+  return value;
+}
+
+export function buildRegionBundleArchive({
+  id,
+  version,
+  title = id,
+  scenes = [],
+  assets = new Map(),
+  metadata = {},
+} = {}) {
+  const bundleId = identifier(id, 'id');
+  const bundleVersion = identifier(version, 'version');
+  if (!Array.isArray(scenes) || !scenes.length) {
+    fail('Region bundle requires at least one scene', 'map_archive_identity_invalid');
+  }
+
+  const files = new Map();
+  const hashToPath = new Map();
+  let rawAssetCount = 0;
+  let rawAssetBytes = 0;
+
+  const registerAsset = (rawPath, rawBytes) => {
+    const safePath = validateMapArchivePath(rawPath);
+    if (!safePath.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg)$/i.test(safePath)) {
+      fail(`Unsupported region bundle asset path: ${safePath}`, 'map_archive_file_unsupported');
+    }
+    const bytes = Buffer.from(rawBytes);
+    rawAssetCount += 1;
+    rawAssetBytes += bytes.length;
+    const sha = mapFileHash(bytes);
+    if (hashToPath.has(sha)) {
+      return hashToPath.get(sha);
+    }
+    let targetPath = safePath;
+    if (files.has(targetPath)) {
+      const extIndex = targetPath.lastIndexOf('.');
+      const stem = extIndex > 0 ? targetPath.slice(0, extIndex) : targetPath;
+      const ext = extIndex > 0 ? targetPath.slice(extIndex) : '';
+      targetPath = `${stem}-${sha.slice(0, 8)}${ext}`;
+    }
+    files.set(targetPath, bytes);
+    hashToPath.set(sha, targetPath);
+    return targetPath;
+  };
+
+  const globalAssets = assets instanceof Map ? assets : new Map(Object.entries(assets || {}));
+  const globalRemap = new Map();
+  for (const [rawPath, rawBytes] of [...globalAssets.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const canonicalPath = registerAsset(rawPath, rawBytes);
+    globalRemap.set(rawPath, canonicalPath);
+  }
+
+  const manifestScenes = [];
+  for (const scene of scenes) {
+    if (!scene || typeof scene !== 'object') fail('Invalid region bundle scene input');
+    const sceneKey = identifier(scene.sceneKey, 'sceneKey');
+    const role = String(scene.role || '').trim();
+    if (!REGION_BUNDLE_ROLES.includes(role)) {
+      fail(`Invalid region bundle scene role: ${role}`, 'map_archive_identity_invalid');
+    }
+    const { createSvg: _createSvg, svg: _svg, manifest: _manifest, fingerprint: _fingerprint, source: _source, ...sourceData } = scene.data || {};
+    const sceneRemap = new Map(globalRemap);
+    const localAssets = scene.assets instanceof Map ? scene.assets : new Map(Object.entries(scene.assets || {}));
+    for (const [rawPath, rawBytes] of [...localAssets.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      const canonicalPath = registerAsset(rawPath, rawBytes);
+      sceneRemap.set(rawPath, canonicalPath);
+    }
+
+    const jsonData = replaceAssetRefsInJson(JSON.parse(JSON.stringify(sourceData)), sceneRemap);
+    const sceneId = identifier(scene.id || jsonData.id, 'scene id');
+    jsonData.id = sceneId;
+    jsonData.version = jsonData.version || bundleVersion;
+    const svgText = replaceAssetRefsInString(String(scene.svg ?? scene.data?.svg ?? scene.data?.createSvg?.() ?? ''), sceneRemap);
+    const mapPath = `scenes/${sceneKey}/map.json`;
+    const svgPath = `scenes/${sceneKey}/map.svg`;
+    files.set(mapPath, Buffer.from(JSON.stringify(jsonData)));
+    files.set(svgPath, Buffer.from(svgText));
+
+    const parentSceneKey = scene.parentSceneKey ? identifier(scene.parentSceneKey, 'parentSceneKey') : null;
+    manifestScenes.push({
+      sceneKey,
+      id: sceneId,
+      name: String(scene.name || jsonData.title || jsonData.name || sceneId),
+      role,
+      ...(parentSceneKey ? { parentSceneKey } : {}),
+      mapPath,
+      svgPath,
+    });
+  }
+
+  const dedupedAssetBytes = [...files.entries()]
+    .filter(([p]) => p.startsWith('assets/'))
+    .reduce((sum, [, b]) => sum + b.length, 0);
+  const dedupedAssetCount = [...files.keys()].filter(p => p.startsWith('assets/')).length;
+
+  const manifest = {
+    ...metadata,
+    format: MAP_ARCHIVE_FORMAT,
+    formatVersion: MAP_ARCHIVE_VERSION,
+    mapPackageApiVersion: MAP_PACKAGE_API_VERSION,
+    kind: REGION_BUNDLE_KIND,
+    id: bundleId,
+    version: bundleVersion,
+    title: String(title || bundleId),
+    scenes: manifestScenes,
+    assetStats: {
+      rawCount: rawAssetCount,
+      dedupedCount: dedupedAssetCount,
+      rawBytes: rawAssetBytes,
+      dedupedBytes: dedupedAssetBytes,
+      savedBytes: Math.max(0, rawAssetBytes - dedupedAssetBytes),
+    },
+    files: [...files]
+      .map(([path, bytes]) => ({ path, size: bytes.length, sha256: mapFileHash(bytes) }))
+      .sort((a, b) => a.path.localeCompare(b.path)),
+  };
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  const archive = writeMapArchiveFiles(files);
+  inspectRegionBundleArchive(archive);
+  return archive;
+}
+
+export function registerRegionBundleScenes(world, inspected, { activateSceneKey = null } = {}) {
+  const manifest = inspected?.manifest;
+  if (!isRegionBundleManifest(manifest)) fail('Expected a region bundle manifest');
+  const bundleGroupId = String(manifest.id);
+  const bundleName = String(manifest.title || manifest.id);
+  const bundleVersion = String(manifest.version);
+  const nextWorld = structuredClone(world);
+  if (!Array.isArray(nextWorld.scenes)) nextWorld.scenes = [];
+  if (!nextWorld.regionBundleTemplates || typeof nextWorld.regionBundleTemplates !== 'object') {
+    nextWorld.regionBundleTemplates = {};
+  }
+  if (!nextWorld.regionBundleTemplates[bundleGroupId] || typeof nextWorld.regionBundleTemplates[bundleGroupId] !== 'object') {
+    nextWorld.regionBundleTemplates[bundleGroupId] = {};
+  }
+
+  const registeredScenes = [];
+  const registeredTemplates = [];
+  for (const meta of manifest.scenes) {
+    if (meta.role === 'template') {
+      const tplRecord = {
+        id: meta.id,
+        name: meta.name,
+        role: 'template',
+        sceneKey: meta.sceneKey,
+        bundleGroupId,
+        bundleName,
+        ...(meta.parentSceneKey ? { parentSceneKey: meta.parentSceneKey } : {}),
+        mapPackage: { id: meta.id, version: bundleVersion },
+      };
+      nextWorld.regionBundleTemplates[bundleGroupId][meta.sceneKey] = tplRecord;
+      registeredTemplates.push(tplRecord);
+      continue;
+    }
+
+    const sceneId = `scene-${bundleGroupId}-${meta.sceneKey}`;
+    const existingIndex = nextWorld.scenes.findIndex(s =>
+      String(s?.id) === sceneId
+      || (String(s?.bundleGroupId || '') === bundleGroupId && String(s?.sceneKey || '') === meta.sceneKey),
+    );
+    const sceneRecord = {
+      id: existingIndex >= 0 ? nextWorld.scenes[existingIndex].id : sceneId,
+      name: meta.name,
+      role: meta.role,
+      sceneKey: meta.sceneKey,
+      bundleGroupId,
+      bundleName,
+      ...(meta.parentSceneKey ? { parentSceneKey: meta.parentSceneKey } : {}),
+      mapPackage: { id: meta.id, version: bundleVersion },
+      tokens: existingIndex >= 0 ? (nextWorld.scenes[existingIndex].tokens || []) : [],
+      markers: existingIndex >= 0 ? (nextWorld.scenes[existingIndex].markers || []) : [],
+      attackAreas: existingIndex >= 0 ? (nextWorld.scenes[existingIndex].attackAreas || []) : [],
+      sceneEvents: existingIndex >= 0 ? (nextWorld.scenes[existingIndex].sceneEvents || []) : [],
+      featureStates: existingIndex >= 0 ? (nextWorld.scenes[existingIndex].featureStates || {}) : {},
+      occlusionShapes: existingIndex >= 0 ? (nextWorld.scenes[existingIndex].occlusionShapes || []) : [],
+      fog: existingIndex >= 0 && nextWorld.scenes[existingIndex].fog
+        ? nextWorld.scenes[existingIndex].fog
+        : { schemaVersion: 1, cellSizeMeters: 5, exploredByParty: {} },
+      settings: existingIndex >= 0 && nextWorld.scenes[existingIndex].settings
+        ? nextWorld.scenes[existingIndex].settings
+        : {
+          gridVisible: true,
+          lineOfSightEnabled: false,
+          movementBudgetMetersPerTurn: null,
+          defaultDoorInteractionRangeMeters: 2,
+        },
+    };
+    if (existingIndex >= 0) nextWorld.scenes[existingIndex] = sceneRecord;
+    else nextWorld.scenes.push(sceneRecord);
+    registeredScenes.push(sceneRecord);
+  }
+
+  if (activateSceneKey) {
+    const target = registeredScenes.find(s => s.sceneKey === String(activateSceneKey));
+    if (target) nextWorld.activeSceneId = target.id;
+  }
+  return { world: nextWorld, registeredScenes, registeredTemplates };
 }

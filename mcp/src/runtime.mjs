@@ -21,6 +21,38 @@ import {
   previewActorLevelUp,
   applyActorLevelUp,
 } from '../../src/progression/level-up-engine.js';
+import {
+  normalizeZRange,
+  primaryFloorId,
+  resolveFallenTokensForSlabHits,
+  resolveTokenFloorId,
+} from '../../src/engine/floors.js';
+import {
+  buildLazyTemplateInstanceScene,
+  findExistingTemplateInstance,
+  findScenePortal,
+  isLazyTemplatePortal,
+  isTemplateInstanceScene,
+  listScenePortals,
+  planFloorPortalTransfer,
+  planTemplateInstanceExit,
+  resolvePortalTargetScene,
+  resolveRegionBundleTemplateScene,
+  validatePortalUse,
+} from '../../src/engine/portals.js';
+import {
+  DEFAULT_LIGHT_COLOR,
+  inferLightPreset,
+  normalizeLightColor,
+  normalizeLightPreset,
+  LIGHT_CELL_METERS,
+  resolveLightRadiiMeters,
+  resolveLightRadiusMeters,
+  resolveSceneAmbientMode,
+  resolveSceneDefaultMaxVisionMeters,
+  resolveEffectiveSceneLights,
+} from '../../src/vision/lighting-model.js';
+import { listSceneWindows, resolveWindowTraversal } from '../../src/interaction/window-authority.js';
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
@@ -49,6 +81,7 @@ export const READONLY_TOOLS = Object.freeze([
   'get_compendium_item',
   'preview_level_up',
   'list_audio_playlists',
+  'list_scene_portals',
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
@@ -77,6 +110,10 @@ const WRITE_TOOLS = [
   'ping_map',
   'set_actor_disposition',
   'transition_scene_tokens',
+  'use_portal',
+  'manage_lights',
+  'traverse_window',
+  'set_window_shutter',
 ];
 
 function fail(message, code = 'mcp_invalid_params') {
@@ -1065,6 +1102,12 @@ function resolveAreaSpec(state, scene, map, args, existingCount = 0, draftState 
       : [...DESTRUCTION_TARGETS],
   };
 
+  const sourceId = args.casterTokenId || args.anchorTokenId;
+  const source = sourceId ? findToken(scene, sourceId, draftState) : null;
+  if (args.floorId || source?.floorId || map?.floors?.length > 1) {
+    area.sourceFloorId = args.floorId ? asString(args.floorId, 'floorId', { maxLength: 160 })
+      : source?.floorId || primaryFloorId(map);
+  }
   return { area, scale };
 }
 
@@ -1099,6 +1142,7 @@ function findTokensInArea(state, scene, map, area, {
   for (const token of tokens) {
     const tid = String(token.id);
     if (excluded.has(tid)) continue;
+    if (area.sourceFloorId && (token.floorId || primaryFloorId(map)) !== area.sourceFloorId) continue;
     const pos = tokenPosition(token, map);
     if (!pos) continue;
     if (!isPointInPolygon(pos, polygon)) continue;
@@ -1368,6 +1412,7 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       required: ['shape'],
       properties: {
+        floorId: { type: 'string', description: '目标楼层，默认使用施法者或锚点所在楼层。' },
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
         shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle（圆形）、sector（扇形）、rect（矩形）。' },
         origin: {
@@ -1405,6 +1450,7 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       required: ['shape'],
       properties: {
+        floorId: { type: 'string', description: '目标楼层，默认使用施法者或锚点所在楼层。' },
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
         name: { type: 'string', description: '技能或范围攻击名称，例如「火球术」「烈焰吐息」。' },
         shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle / sector / rect。' },
@@ -1454,8 +1500,11 @@ export const MCP_TOOLS = [
           },
         },
         destructionEnabled: { type: 'boolean', description: '为 true 时尝试对范围内地物施加破坏事件。' },
+        destructionMode: { type: 'string', enum: ['none', 'progressive', 'to_rubble', 'obliterate'], description: '可选，4 档环境破坏模式：none（不破坏环境）/ progressive（递进破一层，默认）/ to_rubble（轰成废墟不炸深坑）/ obliterate（完全破坏直达 L0 深坑并贯通楼板）。' },
+        maxMaterialTier: { description: '可选，材质破坏门槛（fragile / wood / stone / cliff 或数字 0-3），超出门槛的实体不受破坏。' },
         severeDamage: { type: 'boolean', description: '配合 destructionEnabled 使用，是否重度破坏。' },
         craterEnabled: { type: 'boolean', description: '配合 destructionEnabled 使用，是否生成弹坑。' },
+        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '可选，垂直高度区间 [minZ, maxZ]（米），用于 3D 高度区间破坏与楼板/屋顶击穿判定。' },
         narration: { type: 'string', description: '可选，写入聊天栏的战斗描述。' },
       },
     },
@@ -2082,6 +2131,87 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'list_scene_portals',
+    description: '只读列出当前（或指定）场景中指定楼层（或全部楼层）的所有传送门：包括静态声明传送门、双向楼梯自动派生的反向传送门、模板实例动态回程传送门、以及楼板击穿产生的动态垂直跳洞传送门。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sceneId: { type: 'string', description: '可选，指定查询的场景 ID，默认为当前活动场景。' },
+        floorId: { type: 'string', description: '可选，仅列出该入口楼层的传送门；省略则列出全部楼层。' },
+      },
+    },
+  },
+  {
+    name: 'use_portal',
+    description: '使用统一传送门进行权威传送（支持同图跨楼层楼梯、破洞跳洞、跨场景迁团及民宅模板懒克隆/干净回收）。返回新坐标、新楼层、目标场景 ID、fallHeightMeters 与模板实例生命周期状态。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['portalId'],
+      properties: {
+        portalId: { type: 'string', description: '传送门 ID（可从 list_scene_portals 获取）。' },
+        sceneId: { type: 'string', description: '可选，源场景 ID，默认为当前活动场景。' },
+        tokenIds: { type: 'array', items: { type: 'string' }, description: '可选，指定传送的棋子 ID 列表；省略则默认当前楼层 PC 整队或最近 PC。' },
+        includeCompanions: { type: 'boolean', description: '是否携带同楼层随行召唤物/友方非链接随从，默认 true。' },
+        targetSceneId: { type: 'string', description: '可选，显式覆盖跨场景传送门的目标场景 ID。' },
+        formation: { type: 'string', enum: ['compact', 'spread'], description: '跨场景迁团队形间距。' },
+        tempBuffPolicy: { type: 'string', enum: ['keep', 'clear_encounter', 'advance_minutes'], description: '跨场景临时 Buff 策略，默认 keep。' },
+        travelMinutes: { type: 'number', description: 'tempBuffPolicy="advance_minutes" 时推进的分钟数。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的过门/换层描述。' },
+      },
+    },
+  },
+  {
+    name: 'manage_lights',
+    description: '管理场景独立透明光源（放置/批量开关/更新/毁灭/修复/移除）。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['place', 'toggle', 'update', 'destroy', 'repair', 'remove'] },
+        sceneId: { type: 'string', description: '可选，目标场景 ID，默认当前活动场景。' },
+        lightId: { type: 'string', description: '单个光源 ID。' },
+        lightIds: { type: 'array', items: { type: 'string' }, description: '批量光源 ID 列表。' },
+        x: { type: 'number', description: 'place 时光源 X 坐标。' },
+        y: { type: 'number', description: 'place 时光源 Y 坐标。' },
+        floorId: { type: 'string', description: '可选，楼层 ID，默认 L4-1。' },
+        elevationMeters: { type: 'number', description: '可选，高度（米）。' },
+        preset: { type: 'string', enum: ['weak', 'normal', 'strong', 'custom'] },
+        radiusMeters: { type: 'number', description: '兼容旧版：自定义昏暗总半径（米）。' },
+        brightRadiusMeters: { type: 'number', description: '自定义明亮半径（米）。' },
+        dimRadiusMeters: { type: 'number', description: '自定义昏暗总半径（米，需 ≥ brightRadiusMeters）。' },
+        brightCells: { type: 'number', description: '自定义明亮格数（1格=1.5m/5ft）。' },
+        dimCells: { type: 'number', description: '自定义昏暗总格数（1格=1.5m/5ft，需 ≥ brightCells）。' },
+        state: { type: 'string', enum: ['lit', 'extinguished', 'destroyed'] },
+        color: { type: 'string', description: '可选十六进制色温，如 #ffcf7a。' },
+      },
+    },
+  },
+  {
+    name: 'set_window_shutter',
+    description: '打开或关闭指定场景中的完好窗板。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['featureId', 'shuttered'],
+      properties: { sceneId: { type: 'string' }, featureId: { type: 'string' }, shuttered: { type: 'boolean' } },
+    },
+  },
+  {
+    name: 'traverse_window',
+    description: '控制角色主动翻越可翻越窗户（climbable: true 或已破坏）进出室内或跨场景。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['featureId', 'tokenId'],
+      properties: {
+        sceneId: { type: 'string', description: '可选，目标场景 ID，默认当前活动场景。' },
+        featureId: { type: 'string', description: '窗户地物 ID（来自 get_map_state.windows）。' },
+        tokenId: { type: 'string', description: '翻窗角色棋子 ID。' },
+      },
+    },
+  },
 ];
 
 function toolJsonResult(data, isError = false) {
@@ -2094,18 +2224,20 @@ function toolJsonResult(data, isError = false) {
 export function createMcpRuntime({
   getWorld,
   getMapForScene,
+  getMapById = null,
   commitOperations,
   getRuleset = () => null,
   compendiumStore = null,
   validateTokenMovePath = null,
   createDamagePreview = null,
   commitDamageEvent = null,
+  commitProgressiveDamageEvent = null,
   audioPackStore = null,
   onAudioSync = null,
   onPushHandout = null,
   onPingMap = null,
   readOnly = false,
-  appVersion = '3.7.0',
+  appVersion = '3.8.0',
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
@@ -2240,14 +2372,72 @@ export function createMcpRuntime({
 
       let nextSceneEvents = null;
       let destructionApplied = false;
-      if (area.destructionEnabled && typeof createDamagePreview === 'function' && typeof commitDamageEvent === 'function') {
+      let floorSlabHits = [];
+      let fallenTokens = [];
+      let fallenUpdatedTokens = [];
+      const requestedFloorId = typeof args.floorId === 'string' && args.floorId.trim() ? args.floorId.trim() : undefined;
+      const requestedZRange = normalizeZRange(args.zRange);
+      if (requestedFloorId) area.sourceFloorId = requestedFloorId;
+      if (requestedZRange) area.zRange = requestedZRange;
+      if (args.damageAmount !== undefined && Number.isFinite(Number(args.damageAmount))) {
+        area.damageAmount = Math.max(0, Number(args.damageAmount));
+      }
+      const requestedDestructionMode = typeof args.destructionMode === 'string' && ['none', 'progressive', 'to_rubble', 'obliterate'].includes(args.destructionMode.trim().toLowerCase())
+        ? args.destructionMode.trim().toLowerCase()
+        : undefined;
+      const envDamageTypes = new Set(['fire', 'bludgeoning', 'force', 'acid', 'cold', 'lightning']);
+      const requestedEnvDamageType = typeof args.damageType === 'string' && envDamageTypes.has(args.damageType.trim().toLowerCase())
+        ? args.damageType.trim().toLowerCase()
+        : undefined;
+      if (requestedDestructionMode) area.destructionMode = requestedDestructionMode;
+      if (requestedEnvDamageType) area.damageType = requestedEnvDamageType;
+      if (args.maxMaterialTier !== undefined && args.maxMaterialTier !== null && args.maxMaterialTier !== '') {
+        area.maxMaterialTier = args.maxMaterialTier;
+      }
+      const effectiveDestructionMode = requestedDestructionMode || (area.destructionEnabled ? 'progressive' : 'none');
+      let affectedFloors = [];
+      let rubbleFeatureIds = [];
+      let craterCreated = false;
+      if (effectiveDestructionMode !== 'none' && area.destructionEnabled && typeof createDamagePreview === 'function' && (typeof commitProgressiveDamageEvent === 'function' || typeof commitDamageEvent === 'function')) {
         try {
-          const preview = createDamagePreview(area, map.features || [], area.destructionTargets, map);
           const before = { sceneEvents: currentSceneEvents };
-          const after = commitDamageEvent(before, area, preview);
+          let after = before;
+          if ((requestedDestructionMode || map.destructionRules) && typeof commitProgressiveDamageEvent === 'function') {
+            const prog = commitProgressiveDamageEvent(before, area, map.features || [], area.destructionTargets, {
+              ...map,
+              lights: resolveEffectiveSceneLights({ lights: scene.lights ?? map.lights }, currentSceneEvents),
+              destructionMode: effectiveDestructionMode,
+              ...(requestedEnvDamageType ? { damageType: requestedEnvDamageType } : {}),
+              ...(args.maxMaterialTier !== undefined ? { maxMaterialTier: args.maxMaterialTier } : {}),
+            });
+            after = prog.state;
+          } else if (typeof commitDamageEvent === 'function') {
+            const preview = createDamagePreview(area, map.features || [], area.destructionTargets, map);
+            after = commitDamageEvent(before, area, preview);
+          }
           if (after !== before && Array.isArray(after.sceneEvents)) {
             nextSceneEvents = after.sceneEvents;
             destructionApplied = true;
+            const committedEvent = nextSceneEvents.at(-1);
+            floorSlabHits = Array.isArray(committedEvent?.floorSlabHits) ? committedEvent.floorSlabHits : [];
+            craterCreated = Boolean(committedEvent?.craterPolygon);
+            if (Array.isArray(committedEvent?.layerOps)) {
+              rubbleFeatureIds = committedEvent.layerOps.filter((op) => op && !op.skipped && op.toTier === 'L3' && op.featureId).map((op) => String(op.featureId));
+            }
+            const floorSet = new Set();
+            if (committedEvent?.sourceFloorId) floorSet.add(String(committedEvent.sourceFloorId));
+            for (const h of floorSlabHits) { if (h?.floorId) floorSet.add(String(h.floorId)); if (h?.createsDropTo) floorSet.add(String(h.createsDropTo)); }
+            for (const rb of (committedEvent?.roofBreaches || [])) { if (rb?.floorId) floorSet.add(String(rb.floorId)); if (rb?.belowFloorId) floorSet.add(String(rb.belowFloorId)); }
+            affectedFloors = [...floorSet];
+            if (floorSlabHits.length) {
+              const fallen = resolveFallenTokensForSlabHits({
+                tokens: scene.tokens || [],
+                floorSlabHits,
+                mapPackage: map,
+              });
+              fallenTokens = fallen.fallenTokens;
+              fallenUpdatedTokens = fallen.updatedTokens || [];
+            }
           }
         } catch {
           destructionApplied = false;
@@ -2264,6 +2454,17 @@ export function createMcpRuntime({
           ...(nextSceneEvents ? { expectedSceneEvents: structuredClone(currentSceneEvents), sceneEvents: nextSceneEvents } : {}),
         },
       });
+      for (const fallen of fallenTokens) {
+        const updated = fallenUpdatedTokens.find((t) => String(t?.id) === String(fallen.tokenId));
+        if (!updated) continue;
+        ops.push({
+          type: 'token.upsert',
+          payload: {
+            sceneId: String(scene.id),
+            token: structuredClone(updated),
+          },
+        });
+      }
       if (draftState) {
         draftState.attackAreasByScene.set(String(scene.id), nextAreas);
         if (nextSceneEvents) draftState.sceneEventsByScene.set(String(scene.id), nextSceneEvents);
@@ -2334,6 +2535,13 @@ export function createMcpRuntime({
           : {}),
         appliedStatuses,
         destructionApplied,
+        destructionMode: effectiveDestructionMode,
+        ...(requestedEnvDamageType ? { environmentDamageType: requestedEnvDamageType } : {}),
+        ...(affectedFloors.length ? { affectedFloors } : {}),
+        ...(rubbleFeatureIds.length ? { rubbleFeatureIds } : {}),
+        craterCreated,
+        ...(floorSlabHits.length ? { floorSlabHits } : {}),
+        ...(fallenTokens.length ? { fallenTokens } : {}),
       };
       return { ops, summary };
     }
@@ -2903,7 +3111,7 @@ export function createMcpRuntime({
         for (const tok of sourceTokens) {
           const actor = findActor(worldV2, tok.actorId, draftState);
           if (!actor) continue;
-          const isLinkedPc = tok.actorLink !== false && actor.type === 'pc';
+          const isLinkedPc = !tok.affiliationType && tok.actorLink !== false && actor.type === 'pc';
           if (isLinkedPc) {
             selectedSourceTokenIds.add(String(tok.id));
             selectedActorIds.add(String(actor.id));
@@ -2924,7 +3132,7 @@ export function createMcpRuntime({
             for (const uid of entry.sourceToken?.controllerUserIds || []) partyControllerUsers.add(String(uid));
           }
           for (const tok of sourceTokens) {
-            if (selectedSourceTokenIds.has(String(tok.id)) || tok.actorLink !== false) continue;
+            if (selectedSourceTokenIds.has(String(tok.id)) || tok.actorLink !== false || tok.affiliationType || tok.followOnTransition === false) continue;
             const actor = findActor(worldV2, tok.actorId, draftState);
             if (!actor) continue;
             const disp = resolveActorDisposition(actor, tok);
@@ -2950,7 +3158,7 @@ export function createMcpRuntime({
         const tokenIdSet = new Set(reqTokenIds);
         for (const tok of sourceTokens) {
           const matchToken = tokenIdSet.has(String(tok.id));
-          const matchActor = tok.actorId != null && actorIdSet.has(String(tok.actorId));
+          const matchActor = !tok.affiliationType && tok.actorId != null && actorIdSet.has(String(tok.actorId));
           if (!matchToken && !matchActor) continue;
           const actor = findActor(worldV2, tok.actorId, draftState);
           if (!actor) continue;
@@ -2966,6 +3174,17 @@ export function createMcpRuntime({
             selectedActorIds.add(String(actor.id));
             movingEntries.push({ sourceToken: null, actor, fromSourceScene: false });
           }
+        }
+      }
+
+      if (includeCompanions) {
+        for (const tok of sourceTokens) {
+          if (!tok.affiliationType || tok.followOnTransition !== true || !tok.ownerActorId
+            || !selectedActorIds.has(String(tok.ownerActorId)) || selectedSourceTokenIds.has(String(tok.id))) continue;
+          const actor = findActor(worldV2, tok.actorId, draftState);
+          if (!actor) continue;
+          selectedSourceTokenIds.add(String(tok.id));
+          movingEntries.push({ sourceToken: tok, actor, fromSourceScene: true });
         }
       }
 
@@ -3133,6 +3352,7 @@ export function createMcpRuntime({
           featureId: null,
           x: slot.x,
           y: slot.y,
+          ...(targetMap.floors?.length || baseToken.floorId ? { floorId: spawnPoint.floorId || targetMap.floors?.find(f => !f.isRoof)?.id || 'L4-1' } : {}),
           elevationMeters: slot.elevationMeters,
           rotation: slot.rotation,
         };
@@ -3220,6 +3440,7 @@ export function createMcpRuntime({
           reused,
           x: slot.x,
           y: slot.y,
+          ...(targetMap.floors?.length || baseToken.floorId ? { floorId: spawnPoint.floorId || targetMap.floors?.find(f => !f.isRoof)?.id || 'L4-1' } : {}),
           elevationMeters: slot.elevationMeters,
           rotation: slot.rotation,
         });
@@ -3249,6 +3470,392 @@ export function createMcpRuntime({
         clearedBuffs,
       };
       return { ops, summary };
+    }
+
+    if (toolName === 'use_portal') {
+      const worldV2 = activeWorldV2(state);
+      const sourceScene = scene;
+      const sourceMap = getMapForScene(sourceScene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
+      const portalId = asString(args.portalId, 'portalId', { maxLength: 160 });
+      const portal = findScenePortal(portalId, { mapPackage: sourceMap, scene: sourceScene });
+      if (!portal) throw fail(`找不到传送门：${portalId}`, 'portal_not_found');
+
+      const actorsById = new Map((worldV2.actors || []).map(a => [String(a.id), a]));
+      const sourceTokens = sceneTokensWithDraft(sourceScene, draftState);
+      const portalFloorId = String(portal.floorId || primaryFloorId(sourceMap));
+      const reqTokenIds = Array.isArray(args.tokenIds)
+        ? args.tokenIds.map(v => asString(v, 'tokenIds[]', { maxLength: 160 }))
+        : [];
+      const includeCompanions = args.includeCompanions !== false;
+      let movers = [];
+      const moverIds = new Set();
+
+      if (reqTokenIds.length > 0) {
+        const idSet = new Set(reqTokenIds);
+        for (const tok of sourceTokens) {
+          if (idSet.has(String(tok.id))) {
+            movers.push(tok);
+            moverIds.add(String(tok.id));
+          }
+        }
+      } else {
+        // Default: linked PC tokens on the portal's floor, ordered by proximity to portal
+        const candidates = sourceTokens.filter(tok => {
+          const actor = actorsById.get(String(tok.actorId));
+          return tok.actorLink !== false && actor?.type === 'pc'
+            && resolveTokenFloorId(tok, sourceMap, primaryFloorId(sourceMap)) === portalFloorId;
+        });
+        candidates.sort((a, b) => (
+          Math.hypot(Number(a.x) - Number(portal.x), Number(a.y) - Number(portal.y))
+          - Math.hypot(Number(b.x) - Number(portal.x), Number(b.y) - Number(portal.y))
+        ));
+        for (const tok of candidates) {
+          movers.push(tok);
+          moverIds.add(String(tok.id));
+        }
+      }
+
+      if (includeCompanions && movers.length > 0) {
+        const moverActorIds = new Set(movers.map(t => String(t.actorId)));
+        const controllers = new Set(movers.flatMap(t => (t.controllerUserIds || []).map(String)));
+        for (const tok of sourceTokens) {
+          if (moverIds.has(String(tok.id)) || tok.actorLink !== false) continue;
+          const actor = actorsById.get(String(tok.actorId));
+          if (!actor || resolveActorDisposition(actor, tok) !== 'friendly') continue;
+          if (resolveTokenFloorId(tok, sourceMap, primaryFloorId(sourceMap)) !== portalFloorId) continue;
+          const follows = actor.type === 'summon'
+            || (tok.ownerActorId && moverActorIds.has(String(tok.ownerActorId)))
+            || (actor.ownerActorId && moverActorIds.has(String(actor.ownerActorId)))
+            || (Array.isArray(tok.controllerUserIds) && tok.controllerUserIds.some(uid => controllers.has(String(uid))));
+          if (follows) {
+            movers.push(tok);
+            moverIds.add(String(tok.id));
+          }
+        }
+      }
+
+      const validation = validatePortalUse({
+        portal,
+        tokens: movers,
+        scene: sourceScene,
+        mapPackage: sourceMap,
+        isGm: true,
+        actorsById,
+      });
+      if (!validation.valid) {
+        throw fail(validation.reason, validation.code || 'portal_use_rejected');
+      }
+
+      if (portal.kind === 'floor') {
+        const plan = planFloorPortalTransfer({
+          portal,
+          tokens: movers,
+          mapPackage: sourceMap,
+          scene: sourceScene,
+        });
+        ops.push(...plan.ops);
+        if (draftState) {
+          const sid = String(sourceScene.id);
+          if (!draftState.movedTokensByScene.has(sid)) draftState.movedTokensByScene.set(sid, new Map());
+          for (const moved of plan.movedTokens) {
+            draftState.movedTokensByScene.get(sid).set(moved.tokenId, {
+              x: moved.x,
+              y: moved.y,
+              elevationMeters: moved.elevationMeters,
+            });
+          }
+        }
+        if (args.narration) {
+          ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+        }
+        return {
+          ops,
+          summary: {
+            tool: 'use_portal',
+            kind: 'floor',
+            portalId: portal.id,
+            reason: portal.reason || 'floor-transfer',
+            sceneId: String(sourceScene.id),
+            targetSceneId: String(sourceScene.id),
+            sourceFloorId: portal.floorId,
+            targetFloorId: plan.targetFloorId,
+            targetElevationMeters: plan.targetElevationMeters,
+            ...(plan.fallHeightMeters !== undefined ? { fallHeightMeters: plan.fallHeightMeters } : {}),
+            movedTokens: plan.movedTokens,
+            templateInstance: { created: false, recycled: false, retained: false, sceneId: null, reason: 'not-template-instance' },
+          },
+        };
+      }
+
+      // Cross-scene portal (with lazy template cloning & clean instance recycling)
+      let targetScene = resolvePortalTargetScene({
+        world: worldV2,
+        portal,
+        sourceScene,
+        explicitTargetSceneId: args.targetSceneId ? asString(args.targetSceneId, 'targetSceneId', { maxLength: 160 }) : null,
+      });
+      let targetMap = null;
+      let templateCreated = false;
+
+      if (!targetScene && isLazyTemplatePortal(portal)) {
+        targetScene = findExistingTemplateInstance(worldV2, sourceScene, portal);
+        if (targetScene) {
+          targetMap = getMapForScene(targetScene) || null;
+        } else {
+          const templateScene = portal.templateSceneKey
+            ? resolveRegionBundleTemplateScene(worldV2, sourceScene, portal)
+            : null;
+          if (templateScene) targetMap = getMapForScene(templateScene) || null;
+          if (!targetMap && typeof getMapById === 'function' && (portal.templateMapId || templateScene?.mapPackage?.id)) {
+            targetMap = getMapById(portal.templateMapId || templateScene.mapPackage.id, templateScene?.mapPackage?.version || sourceScene.mapPackage?.version) || null;
+          }
+          if (!targetMap && portal.templateMapId) {
+            const sibling = (worldV2.scenes || []).find(s => String(s?.mapPackage?.id || '') === String(portal.templateMapId));
+            if (sibling) targetMap = getMapForScene(sibling) || null;
+          }
+          if (!targetMap) {
+            throw fail(`找不到模板地图包：${portal.templateMapId || portal.templateSceneKey}`, 'template_map_not_found');
+          }
+          targetScene = buildLazyTemplateInstanceScene({
+            world: worldV2,
+            sourceScene,
+            portal,
+            templateMapPackage: targetMap,
+            templateScene,
+          });
+          ops.push({ type: 'scene.upsert', payload: { scene: targetScene } });
+          templateCreated = true;
+        }
+      }
+      if (!targetScene) {
+        throw fail(`找不到传送门目标场景：${portal.targetSceneId || portal.targetSceneKey || portal.targetMapId}`, 'scene_not_found');
+      }
+      if (!targetMap) {
+        targetMap = getMapForScene(targetScene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
+      }
+
+      const spawnPoint = (() => {
+        const sid = portal.targetSpawnPointId || portal.targetSpawnId;
+        if (sid && Array.isArray(targetMap.spawnPoints)) {
+          const found = targetMap.spawnPoints.find(sp => String(sp.id) === String(sid));
+          if (found) return found;
+        }
+        if (Number.isFinite(Number(portal.targetX)) && Number.isFinite(Number(portal.targetY))) {
+          return {
+            id: null,
+            name: portal.label || portal.name || '传送落点',
+            x: Number(portal.targetX),
+            y: Number(portal.targetY),
+            elevationMeters: Number.isFinite(Number(portal.targetElevationMeters)) ? Number(portal.targetElevationMeters) : 0,
+            radiusMeters: 4.5,
+            defaultFormation: 'compact',
+          };
+        }
+        return resolveTransitionSpawnPoint(targetMap, {});
+      })();
+
+      const formation = args.formation !== undefined
+        ? (args.formation === 'spread' ? 'spread' : 'compact')
+        : (spawnPoint.defaultFormation === 'spread' ? 'spread' : 'compact');
+      const targetFloorId = portal.targetFloorId || primaryFloorId(targetMap);
+      const targetTokens = sceneTokensWithDraft(targetScene, draftState);
+      const targetExistingByActor = new Map();
+      for (const tok of targetTokens) {
+        if (tok.actorLink !== false && tok.actorId != null && !targetExistingByActor.has(String(tok.actorId))) {
+          targetExistingByActor.set(String(tok.actorId), tok);
+        }
+      }
+      const occupiedPositions = targetTokens
+        .filter(tok => !movers.some(m => m.actorLink !== false && String(m.actorId) === String(tok.actorId)))
+        .filter(tok => (tok.placement ?? 'map') === 'map' && Number.isFinite(Number(tok.x)) && Number.isFinite(Number(tok.y)))
+        .map(tok => ({ x: Number(tok.x), y: Number(tok.y) }));
+      const slots = allocateSpawnSlots(targetMap, targetScene, spawnPoint, movers.length, {
+        formation,
+        occupiedPositions,
+      });
+
+      const remainingTokens = sourceTokens.filter(tok => !moverIds.has(String(tok.id)));
+      const exitPlan = planTemplateInstanceExit({
+        world: worldV2,
+        leavingScene: sourceScene,
+        remainingTokens,
+        actorsById,
+        targetScene,
+      });
+
+      const migratedTokens = [];
+      const transferOps = [];
+      for (let i = 0; i < movers.length; i += 1) {
+        const srcTok = movers[i];
+        const isLinked = srcTok.actorLink !== false;
+        const existingTarget = isLinked ? targetExistingByActor.get(String(srcTok.actorId)) : null;
+        const nextTokenId = existingTarget ? String(existingTarget.id) : String(srcTok.id);
+        const slot = slots[i] || { x: spawnPoint.x, y: spawnPoint.y, elevationMeters: spawnPoint.elevationMeters || 0, rotation: 0 };
+        const nextElev = Number.isFinite(Number(portal.targetElevationMeters))
+          ? Number(portal.targetElevationMeters)
+          : (slot.elevationMeters ?? 0);
+        const nextToken = {
+          ...structuredClone(existingTarget || srcTok),
+          id: nextTokenId,
+          actorId: String(srcTok.actorId),
+          actorLink: isLinked,
+          actorDelta: isLinked ? null : structuredClone(srcTok.actorDelta || {}),
+          placement: 'map',
+          featureId: null,
+          floorId: targetFloorId,
+          x: slot.x,
+          y: slot.y,
+          elevationMeters: nextElev,
+          rotation: slot.rotation ?? srcTok.rotation ?? 0,
+        };
+        if (srcTok.effects !== undefined) nextToken.effects = structuredClone(srcTok.effects);
+        if (srcTok.statuses !== undefined) nextToken.statuses = structuredClone(srcTok.statuses);
+        if (Array.isArray(srcTok.auras)) nextToken.auras = structuredClone(srcTok.auras);
+        for (const field of ['vision', 'light', 'visibility', 'controllerUserIds', 'disposition', 'diameterMeters', 'showName', 'color', 'texture', 'movement', 'name']) {
+          if (srcTok[field] !== undefined) nextToken[field] = structuredClone(srcTok[field]);
+        }
+
+        transferOps.push({ type: 'token.delete', payload: { sceneId: String(sourceScene.id), tokenId: String(srcTok.id) } });
+        transferOps.push({ type: 'token.upsert', payload: { sceneId: String(targetScene.id), token: nextToken } });
+        migratedTokens.push({
+          actorId: String(srcTok.actorId),
+          tokenId: nextTokenId,
+          floorId: targetFloorId,
+          x: slot.x,
+          y: slot.y,
+          elevationMeters: nextElev,
+          reused: Boolean(existingTarget),
+        });
+      }
+
+      ops.push(...(exitPlan.preOps || []));
+      ops.push(...transferOps);
+      ops.push({ type: 'scene.activate', payload: { sceneId: String(targetScene.id) } });
+      if (draftState) draftState.activeSceneId = String(targetScene.id);
+      ops.push(...(exitPlan.postOps || []));
+
+      if (args.narration) {
+        ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
+      }
+      return {
+        ops,
+        summary: {
+          tool: 'use_portal',
+          kind: 'scene',
+          portalId: portal.id,
+          sourceSceneId: String(sourceScene.id),
+          targetSceneId: String(targetScene.id),
+          targetFloorId,
+          movedTokens: migratedTokens,
+          migratedTokens,
+          templateInstance: {
+            created: templateCreated,
+            recycled: exitPlan.recycled,
+            retained: exitPlan.retained,
+            reason: templateCreated ? 'lazy-cloned' : exitPlan.reason,
+            sceneId: templateCreated ? String(targetScene.id) : (isTemplateInstanceScene(sourceScene) ? String(sourceScene.id) : null),
+            ...(exitPlan.exploredPortalIds ? { exploredPortalIds: exitPlan.exploredPortalIds } : {}),
+          },
+        },
+      };
+    }
+
+    if (toolName === 'set_window_shutter') {
+      const scene = findScene(state, args.sceneId || null, draftState);
+      const featureId = asString(args.featureId, 'featureId', { maxLength: 160 });
+      const win = listSceneWindows(scene, getMapForScene(scene)).find(item => item.id === featureId);
+      if (!win || win.destroyed || typeof args.shuttered !== 'boolean') throw fail('窗户不存在、已损坏或窗板状态无效', 'invalid_argument');
+      const payload = { sceneId: String(scene.id), featureId, shuttered: args.shuttered };
+      return { ops: [{ type: 'scene.window.shutter', payload }], summary: { tool: toolName, ...payload } };
+    }
+
+    if (toolName === 'traverse_window') {
+      const scene = findScene(state, args.sceneId || null, draftState);
+      const sceneId = String(scene.id);
+      const featureId = asString(args.featureId, 'featureId', { maxLength: 160 });
+      const tokenId = asString(args.tokenId, 'tokenId', { maxLength: 160 });
+      const mapPackage = getMapForScene(scene) || {};
+      const token = findToken(scene, tokenId, draftState);
+      const feature = (mapPackage.features || []).find(f => String(f?.id ?? '') === featureId) || null;
+      const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: { role: 'gm' } });
+      if (!resolved.valid) throw fail(resolved.reason, resolved.code);
+      ops.push({ type: 'window.traverse', payload: { sceneId, featureId, tokenId } });
+      return { ops, summary: { tool: 'traverse_window', sceneId, featureId, tokenId, kind: resolved.kind, direction: resolved.direction, ...(resolved.to ? { to: resolved.to } : {}), ...(resolved.portal ? { portal: resolved.portal } : {}) } };
+    }
+
+    if (toolName === 'manage_lights') {
+      const scene = findScene(state, args.sceneId || null, draftState);
+      const sceneId = String(scene.id);
+      const action = asString(args.action, 'action').toLowerCase();
+      if (action === 'place') {
+        const x = asFiniteNumber(Number(args.x), 'x');
+        const y = asFiniteNumber(Number(args.y), 'y');
+        const hasExplicitDim = args.dimRadiusMeters !== undefined || args.dimCells !== undefined || args.radiusMeters !== undefined;
+        const preset = args.preset !== undefined
+          ? normalizeLightPreset(args.preset, 'normal')
+          : inferLightPreset(args.dimRadiusMeters ?? args.radiusMeters, args.brightRadiusMeters);
+        const radii = resolveLightRadiiMeters(
+          preset === 'custom' || (args.preset === undefined && hasExplicitDim) ? 'custom' : preset,
+          args,
+        );
+        const lightId = args.lightId
+          ? asString(args.lightId, 'lightId', { maxLength: 160 })
+          : `light-${randomUUID().slice(0, 8)}`;
+        const light = {
+          id: lightId,
+          x,
+          y,
+          floorId: args.floorId ? asString(args.floorId, 'floorId', { maxLength: 160 }) : 'L4-1',
+          elevationMeters: args.elevationMeters !== undefined ? asFiniteNumber(Number(args.elevationMeters), 'elevationMeters', { min: 0 }) : 0,
+          preset,
+          brightRadiusMeters: radii.brightRadiusMeters,
+          dimRadiusMeters: radii.dimRadiusMeters,
+          radiusMeters: radii.dimRadiusMeters,
+          state: args.state === 'extinguished' ? 'extinguished' : args.state === 'destroyed' ? 'destroyed' : 'lit',
+          color: normalizeLightColor(args.color, DEFAULT_LIGHT_COLOR),
+          ownerId: 'gm',
+          createdByRole: 'gm',
+          ...(args.attachedFeatureId ? { attachedFeatureId: asString(args.attachedFeatureId, 'attachedFeatureId', { maxLength: 160 }) } : {}),
+          ...(args.fixtureAssetId ? { fixtureAssetId: asString(args.fixtureAssetId, 'fixtureAssetId', { maxLength: 160 }) } : {}),
+        };
+        ops.push({ type: 'light.place', payload: { sceneId, light } });
+        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightId, light } };
+      }
+      const rawIds = Array.isArray(args.lightIds) && args.lightIds.length
+        ? args.lightIds.map(id => asString(id, 'lightIds[]', { maxLength: 160 }))
+        : (args.lightId ? [asString(args.lightId, 'lightId', { maxLength: 160 })] : []);
+      if (!rawIds.length) throw fail('manage_lights 需要提供 lightId 或 lightIds', 'invalid_argument');
+      if (action === 'remove') {
+        ops.push({ type: 'light.remove', payload: { sceneId, lightIds: rawIds } });
+        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds } };
+      }
+      if (action === 'destroy') {
+        ops.push({ type: 'light.update', payload: { sceneId, lightIds: rawIds, patch: { state: 'destroyed' } } });
+        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds, state: 'destroyed' } };
+      }
+      if (action === 'repair') {
+        ops.push({ type: 'light.update', payload: { sceneId, lightIds: rawIds, patch: { state: 'lit', repair: true } } });
+        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds, state: 'lit' } };
+      }
+      if (action === 'toggle') {
+        const nextState = args.state === 'extinguished' || args.state === 'lit' ? args.state : 'lit';
+        ops.push({ type: 'light.update', payload: { sceneId, lightIds: rawIds, patch: { state: nextState } } });
+        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds, state: nextState } };
+      }
+      if (action === 'update') {
+        const patch = {};
+        if (args.preset !== undefined) patch.preset = normalizeLightPreset(args.preset, 'custom');
+        if (args.radiusMeters !== undefined) patch.radiusMeters = asFiniteNumber(Number(args.radiusMeters), 'radiusMeters', { min: 0.01 });
+        if (args.dimRadiusMeters !== undefined) patch.dimRadiusMeters = asFiniteNumber(Number(args.dimRadiusMeters), 'dimRadiusMeters', { min: 0.01 });
+        if (args.brightRadiusMeters !== undefined) patch.brightRadiusMeters = asFiniteNumber(Number(args.brightRadiusMeters), 'brightRadiusMeters', { min: 0 });
+        if (args.dimCells !== undefined) patch.dimCells = asFiniteNumber(Number(args.dimCells), 'dimCells', { min: 0.01 });
+        if (args.brightCells !== undefined) patch.brightCells = asFiniteNumber(Number(args.brightCells), 'brightCells', { min: 0 });
+        if (args.color !== undefined) patch.color = normalizeLightColor(args.color, DEFAULT_LIGHT_COLOR);
+        if (args.state !== undefined) patch.state = args.state;
+        ops.push({ type: 'light.update', payload: { sceneId, lightIds: rawIds, patch } });
+        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds, patch } };
+      }
+      throw fail(`不支持的 manage_lights action：${action}`, 'invalid_argument');
     }
 
     if (toolName === 'post_narration') {
@@ -4078,6 +4685,7 @@ export function createMcpRuntime({
     if (name === 'play_audio') {
       const args = asObject(rawArgs || {}, 'arguments');
       const syncPayload = {
+        sceneId: String(findScene(state, null).id),
         trackId: args.trackId ? String(args.trackId).trim() : null,
         trackUrl: args.trackUrl ? String(args.trackUrl).trim() : null,
         ambienceId: args.ambienceId ? String(args.ambienceId).trim() : null,
@@ -4097,6 +4705,7 @@ export function createMcpRuntime({
       const visibility = ['all', 'selected', 'gm'].includes(String(args.visibility || ''))
         ? String(args.visibility) : 'all';
       const handout = {
+        sceneId: String(findScene(state, null).id),
         id: args.id ? String(args.id).trim() : `handout-${randomUUID().slice(0, 8)}`,
         title,
         content,
@@ -4160,6 +4769,9 @@ export function createMcpRuntime({
           name: token.name || actor?.name || '未命名棋子',
           actorType: actor?.type || null,
           disposition: resolveActorDisposition(actor, token),
+          floorId: token.floorId || 'L4-1',
+          ...(token.affiliationType ? { affiliationType: token.affiliationType, ownerActorId: token.ownerActorId ?? null,
+            followOnTransition: token.followOnTransition === true } : {}),
           actorLink: token.actorLink !== false,
           placement: token.placement || 'map',
           visibility: token.visibility?.mode || 'public',
@@ -4187,7 +4799,16 @@ export function createMcpRuntime({
           spawnPoints: formatSpawnPoints(map),
         },
         spawnPoints: formatSpawnPoints(map),
-        scenes: worldV2.scenes.map(item => ({ id: String(item.id), name: item.name || item.id, active: String(item.id) === String(worldV2.activeSceneId) })),
+        scenes: worldV2.scenes.map(item => ({
+          id: String(item.id),
+          name: item.name || item.id,
+          active: String(item.id) === String(worldV2.activeSceneId),
+          ...(item.role ? { role: item.role } : {}),
+          ...(item.bundleGroupId ? { bundleGroupId: item.bundleGroupId } : {}),
+          ...(item.bundleName ? { bundleName: item.bundleName } : {}),
+          ...(item.sceneKey ? { sceneKey: item.sceneKey } : {}),
+          ...(item.parentSceneKey ? { parentSceneKey: item.parentSceneKey } : {}),
+        })),
         actors: (worldV2.actors || []).map(actor => ({
           actorId: String(actor.id),
           name: actor.name || String(actor.id),
@@ -4197,7 +4818,35 @@ export function createMcpRuntime({
           health: extractHealthSummary(actor, null, activeRuleset),
         })),
         combat: formatCombatSummary(state?.preferences?.combatSystem?.combat || null, scene, worldV2),
+        ambientMode: resolveSceneAmbientMode(scene),
+        defaultMaxVisionMeters: resolveSceneDefaultMaxVisionMeters(scene),
+        lights: resolveEffectiveSceneLights(scene, scene.sceneEvents).map(light => {
+          const dimRadiusMeters = Number(light.dimRadiusMeters ?? light.radiusMeters) || 12;
+          const brightRadiusMeters = Number.isFinite(Number(light.brightRadiusMeters))
+            ? Number(light.brightRadiusMeters)
+            : Number((dimRadiusMeters * 0.5).toFixed(4));
+          return {
+            id: String(light.id),
+            x: Number(light.x),
+            y: Number(light.y),
+            floorId: light.floorId || 'L4-1',
+            elevationMeters: Number(light.elevationMeters) || 0,
+            preset: light.preset || 'normal',
+            brightRadiusMeters,
+            dimRadiusMeters,
+            brightCells: Number((brightRadiusMeters / LIGHT_CELL_METERS).toFixed(2)),
+            dimCells: Number((dimRadiusMeters / LIGHT_CELL_METERS).toFixed(2)),
+            radiusMeters: dimRadiusMeters,
+            state: light.state || 'lit',
+            color: light.color || DEFAULT_LIGHT_COLOR,
+            ownerId: light.ownerId || 'gm',
+            createdByRole: light.createdByRole || 'gm',
+            ...(light.attachedFeatureId ? { attachedFeatureId: String(light.attachedFeatureId) } : {}),
+            ...(light.fixtureAssetId ? { fixtureAssetId: String(light.fixtureAssetId) } : {}),
+          };
+        }),
         doors: listSceneDoors(scene, map),
+        windows: listSceneWindows(scene, map),
         markers: (scene.markers || []).map(marker => ({
           markerId: String(marker.id),
           label: marker.name || String(marker.id),
@@ -4383,6 +5032,32 @@ export function createMcpRuntime({
         },
         hitCount: hits.length,
         hitTargets: hits,
+      });
+    }
+
+    if (name === 'list_scene_portals') {
+      const args = asObject(rawArgs || {}, 'arguments');
+      const scene = findScene(state, args.sceneId ? asString(args.sceneId, 'sceneId', { maxLength: 160 }) : null);
+      const map = getMapForScene(scene) || {};
+      const floorFilter = args.floorId !== undefined && args.floorId !== null && String(args.floorId).trim() !== ''
+        ? asString(args.floorId, 'floorId', { maxLength: 160 })
+        : null;
+      const portals = listScenePortals({ mapPackage: map, scene, floorId: floorFilter });
+      return toolJsonResult({
+        sceneId: String(scene.id),
+        role: scene.role || 'standard',
+        ...(scene.bundleGroupId ? { bundleGroupId: scene.bundleGroupId } : {}),
+        ...(scene.bundleName ? { bundleName: scene.bundleName } : {}),
+        ...(scene.sceneKey ? { sceneKey: scene.sceneKey } : {}),
+        ...(scene.parentSceneKey ? { parentSceneKey: scene.parentSceneKey } : {}),
+        ...(isTemplateInstanceScene(scene) ? {
+          parentSceneId: scene.parentSceneId || null,
+          sourcePortalId: scene.sourcePortalId || null,
+          pinnedByGm: scene.pinnedByGm === true,
+        } : {}),
+        ...(floorFilter ? { floorId: floorFilter } : {}),
+        count: portals.length,
+        portals,
       });
     }
 

@@ -5,10 +5,21 @@ import {
   hitTestFeatures,
   intersectionArea,
   polygonBounds,
+  normalizePolygonGeometry,
   polygonDifference,
   polygonIntersection,
   polygonArea,
 } from './geometry.js';
+import {
+  normalizeZRange,
+  primaryFloorId,
+  resolveBelowFloor,
+  resolveFeatureZRange,
+  resolveFloorZRange,
+  zRangeCoversElevation,
+  zRangesOverlap,
+} from './floors.js';
+import { findLightsAttachedToFeatures, hitTestLightsInPolygon } from '../vision/lighting-model.js';
 
 export const SAVE_VERSION = 2;
 export const DESTRUCTION_LAYERS = Object.freeze({
@@ -21,29 +32,62 @@ export const DESTRUCTION_LAYERS = Object.freeze({
 export const DESTRUCTION_DEPTH_STEP_FEET = 5;
 export const DESTRUCTION_DEPTH_STEP_METERS = 1.524;
 const DESTRUCTION_TIER_SET = new Set(['L0', 'L1', 'L2', 'L3', 'L4', 'water']);
+export const DESTRUCTION_MODES = Object.freeze(['none', 'progressive', 'to_rubble', 'obliterate']);
+const DESTRUCTION_MODE_SET = new Set(DESTRUCTION_MODES);
+export const CRATER_DAMAGE_TYPES = Object.freeze(['fire', 'bludgeoning', 'force', 'acid', 'cold', 'lightning']);
+const CRATER_DAMAGE_TYPE_SET = new Set(CRATER_DAMAGE_TYPES);
+const MATERIAL_TIERS = { fragile: 0, glass: 0, wood: 1, earth: 1, stone: 2, brick: 2, cliff: 3, rock: 3, metal: 3 };
+const normalizeDestructionMode = (v) => { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return DESTRUCTION_MODE_SET.has(s) ? s : 'progressive'; };
+const normalizeCraterDamageType = (v) => { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return CRATER_DAMAGE_TYPE_SET.has(s) ? s : ''; };
+const parseMaterialTier = (v) => {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  const s = String(v).trim().toLowerCase();
+  return Object.hasOwn(MATERIAL_TIERS, s) ? MATERIAL_TIERS[s] : (Number.isFinite(Number(s)) ? Number(s) : null);
+};
+const canDamageMaterial = (material, maxTier) => {
+  const limit = parseMaterialTier(maxTier);
+  if (limit === null) return true;
+  const tier = parseMaterialTier(material) ?? 1;
+  return tier <= limit;
+};
 
 /**
  * 5 层递进打穿状态机纯函数：
  * - 水体区域（isWater: true）：L2 拦截跳过陆地破坏
  * - 桥梁（bridgeOverWater: true）：第 1 击打穿 L4 直露 L2 水面（无 L3 废墟与陆地坑）
- * - 普通 L4 实体：L4 -> L3 -> L1 -> L0 -> L0 加深 (-5 ft/击)
- * - 空地 L2：L2 -> L1 -> L0 -> L0 加深 (-5 ft/击)
+ * - destructionMode: 'none' | 'progressive'（默认） | 'to_rubble' | 'obliterate'
  */
 export function computeDestructionTransition({
   currentTier = null,
   hasEntity = false,
   isWater = false,
   bridgeOverWater = false,
+  destructionMode = 'progressive',
+  material = null,
+  maxMaterialTier = null,
 } = {}) {
+  const mode = normalizeDestructionMode(destructionMode);
+  if (mode === 'none') return { nextTier: currentTier || (hasEntity ? 'L4' : 'L2'), skipped: true, reason: 'mode_none', exposesWater: false, createsRubble: false, deepensCrater: false };
   if (isWater && !bridgeOverWater) {
     return { nextTier: 'L2', skipped: true, reason: 'water_immune', exposesWater: true, createsRubble: false, deepensCrater: false };
   }
   const tier = currentTier || (hasEntity ? 'L4' : 'L2');
+  if (hasEntity && !canDamageMaterial(material, maxMaterialTier)) {
+    return { nextTier: tier, skipped: true, reason: 'material_resisted', exposesWater: false, createsRubble: false, deepensCrater: false };
+  }
   if (bridgeOverWater && tier === 'L4') {
     return { nextTier: 'L2', skipped: false, reason: 'bridge_collapsed', exposesWater: true, createsRubble: false, deepensCrater: false };
   }
   if (bridgeOverWater && tier === 'L2') {
     return { nextTier: 'L2', skipped: true, reason: 'water_immune', exposesWater: true, createsRubble: false, deepensCrater: false };
+  }
+  if (mode === 'to_rubble') {
+    if (tier === 'L4') return { nextTier: 'L3', skipped: false, exposesWater: false, createsRubble: true, deepensCrater: false, terrainTag: 'rubble' };
+    return { nextTier: tier, skipped: true, reason: 'stops_at_rubble', exposesWater: false, createsRubble: false, deepensCrater: false };
+  }
+  if (mode === 'obliterate') {
+    return { nextTier: 'L0', skipped: false, exposesWater: false, createsRubble: false, deepensCrater: true, depthDeltaMeters: -DESTRUCTION_DEPTH_STEP_METERS, depthDeltaFeet: -DESTRUCTION_DEPTH_STEP_FEET };
   }
   if (tier === 'L4') return { nextTier: 'L3', skipped: false, exposesWater: false, createsRubble: true, deepensCrater: false, terrainTag: 'rubble' };
   if (tier === 'L3') return { nextTier: 'L1', skipped: false, exposesWater: false, createsRubble: false, deepensCrater: false };
@@ -68,7 +112,31 @@ function flattenMultiPolygons(multi) {
  * 将按顺序叠加的 L0 炸坑多边形精确切分为不重叠的深度带（每次重叠加深 -5 ft / -1.524 m）。
  */
 export function deriveL0DepthBands(l0Entries = []) {
-  let bands = [];
+  return extendDepthBands([], l0Entries).map(({ polygon, hitCount, depthFeet, depthMeters }) => ({
+    polygon, hitCount, depthFeet, depthMeters,
+  }));
+}
+
+// Keep only three recent numeric geometry snapshots for append and linear undo.
+// No World, event or caller-owned polygon is retained or returned by reference.
+const recentDepthBands = [];
+function replayDepthBands(craters) {
+  if (!craters.length) return [];
+  const keys = craters.map(c => JSON.stringify(c.polygon));
+  const previous = recentDepthBands.find(item => item.keys.length <= keys.length
+    && item.keys.every((key, i) => key === keys[i]));
+  const start = previous?.keys.length || 0;
+  const bands = extendDepthBands(previous?.bands || [], craters.slice(start));
+  if (start !== keys.length) {
+    recentDepthBands.unshift({ keys, bands });
+    if (recentDepthBands.length > 3) recentDepthBands.pop();
+  }
+  return bands.map(({ polygon, hitCount, depthFeet, depthMeters }) => ({
+    polygon: structuredClone(polygon), hitCount, depthFeet, depthMeters,
+  }));
+}
+
+function extendDepthBands(bands, l0Entries) {
   for (const entry of l0Entries) {
     const poly = entry?.polygon ?? entry;
     if (!poly) continue;
@@ -132,9 +200,7 @@ export function deriveL0DepthBands(l0Entries = []) {
     }
     bands = nextBands;
   }
-  return bands.map(({ polygon, hitCount, depthFeet, depthMeters }) => ({
-    polygon, hitCount, depthFeet, depthMeters,
-  }));
+  return bands;
 }
 
 // `reset` and `undo` are retained as legacy import/replay types. New saves use
@@ -497,6 +563,22 @@ export function normalizeAttackArea(raw, index = 0) {
             `attackAreas[${index}].destructionTargets`,
         ),
     };
+    const sourceFloorId = optionalString(area.sourceFloorId ?? area.floorId, '');
+    if (sourceFloorId) normalized.sourceFloorId = sourceFloorId;
+    const zRange = normalizeZRange(area.zRange);
+    if (zRange) normalized.zRange = zRange;
+    if (area.damageAmount !== undefined && area.damageAmount !== null && Number.isFinite(Number(area.damageAmount))) {
+        normalized.damageAmount = Math.max(0, Number(area.damageAmount));
+    }
+    if (area.slabDamage !== undefined && area.slabDamage !== null && Number.isFinite(Number(area.slabDamage))) {
+        normalized.slabDamage = Math.max(0, Number(area.slabDamage));
+    }
+    if (area.breachSlab === true) normalized.breachSlab = true;
+    const dMode = area.destructionMode !== undefined ? normalizeDestructionMode(area.destructionMode) : null;
+    if (dMode && dMode !== 'progressive') normalized.destructionMode = dMode;
+    const dType = normalizeCraterDamageType(area.damageType);
+    if (dType) normalized.damageType = dType;
+    if (parseMaterialTier(area.maxMaterialTier) !== null) normalized.maxMaterialTier = area.maxMaterialTier;
     if (normalized.angleDeg > 359) {
         throw validationError(`attackAreas[${index}].angleDeg must not exceed 359`);
     }
@@ -515,8 +597,19 @@ export function damagePreviewSignature(area, categories = null) {
         origin: [normalized.origin.x, normalized.origin.y],
         severeDamage: normalized.severeDamage,
         craterEnabled: normalized.craterEnabled,
+        destructionMode: normalized.destructionMode,
+        damageType: normalized.damageType,
+        maxMaterialTier: normalized.maxMaterialTier,
         categories: selectedCategories,
     };
+    if (normalized.sourceFloorId) geometry.sourceFloorId = normalized.sourceFloorId;
+    if (normalized.zRange) geometry.zRange = normalized.zRange;
+    if (normalized.damageAmount !== undefined) geometry.damageAmount = normalized.damageAmount;
+    if (normalized.slabDamage !== undefined) geometry.slabDamage = normalized.slabDamage;
+    if (normalized.breachSlab === true) geometry.breachSlab = true;
+    if (normalized.destructionMode) geometry.destructionMode = normalized.destructionMode;
+    if (normalized.damageType) geometry.damageType = normalized.damageType;
+    if (normalized.maxMaterialTier !== undefined) geometry.maxMaterialTier = normalized.maxMaterialTier;
     if (normalized.shape === 'circle') geometry.radius = normalized.radius;
     if (normalized.shape === 'sector') {
         geometry.range = normalized.range;
@@ -601,16 +694,162 @@ function categorySet(categories) {
     return new Set(list.map((entry, index) => asId(entry, `categories[${index}]`)));
 }
 
+function resolveEventZRange(areaOrEvent, mapPackage) {
+    const explicit = normalizeZRange(areaOrEvent?.zRange);
+    if (explicit) return explicit;
+    const floors = Array.isArray(mapPackage?.floors) ? mapPackage.floors : [];
+    if (floors.length > 1 && areaOrEvent?.sourceFloorId) {
+        return resolveFloorZRange(mapPackage, areaOrEvent.sourceFloorId);
+    }
+    return null;
+}
+
+function toPointPairs(poly) {
+    if (!Array.isArray(poly)) return [];
+    return poly.map((pt) => (Array.isArray(pt) ? [Number(pt[0]), Number(pt[1])] : [Number(pt.x), Number(pt.y)]));
+}
+
+function computeVerticalBreaches(areaSnapshot, attackPoly, eventZRange, options = {}) {
+    const floors = Array.isArray(options?.floors) ? options.floors : [];
+    const floorSlabHits = [];
+    const roofBreaches = [];
+    if (floors.length <= 1 || !eventZRange) return { floorSlabHits, roofBreaches };
+    const attackRing = toPointPairs(attackPoly);
+    if (attackRing.length < 3) return { floorSlabHits, roofBreaches };
+
+    for (const floor of floors) {
+        if (!floor?.id) continue;
+        const baseElev = Number.isFinite(Number(floor.baseElevationMeters)) ? Number(floor.baseElevationMeters) : 0;
+        const isRoof = floor.isRoof === true || floor.kind === 'roof';
+
+        if (!isRoof && floor.floorSlab && Array.isArray(floor.floorSlab.polygon) && floor.floorSlab.polygon.length >= 3) {
+            if (!zRangeCoversElevation(eventZRange, baseElev, 0.25)) continue;
+            const slabRing = toPointPairs(floor.floorSlab.polygon);
+            let clipped = [];
+            try { clipped = flattenMultiPolygons(polygonIntersection(attackRing, slabRing)); } catch { clipped = []; }
+            if (!clipped.length) continue;
+            const hardness = Math.max(0, Number(floor.floorSlab.hardness ?? 5));
+            const hp = Math.max(1, Number(floor.floorSlab.hp ?? 30));
+            const rawDamage = areaSnapshot.slabDamage ?? areaSnapshot.damageAmount ?? options.damageAmount;
+            const hasExplicitDamage = rawDamage !== undefined && rawDamage !== null && Number.isFinite(Number(rawDamage));
+            const breaches = areaSnapshot.breachSlab === true
+                || areaSnapshot.destructionMode === 'obliterate'
+                || (hasExplicitDamage ? (Number(rawDamage) - hardness >= hp) : (areaSnapshot.severeDamage === true || hardness + hp <= 35));
+            if (!breaches) continue;
+            const belowFloor = resolveBelowFloor(options, floor.id);
+            if (!belowFloor) continue;
+            const belowElev = Number.isFinite(Number(belowFloor.baseElevationMeters)) ? Number(belowFloor.baseElevationMeters) : 0;
+            const fallHeightMeters = Math.max(0, Number((baseElev - belowElev).toFixed(3)));
+            clipped.forEach((poly, idx) => {
+                const outer = Array.isArray(poly[0]?.[0]) ? poly[0] : poly;
+                floorSlabHits.push({
+                    id: `${areaSnapshot.id}-${floor.id}-slab-${idx}`,
+                    floorId: String(floor.id),
+                    polygon: outer.map((pt) => [Number(pt[0]), Number(pt[1])]),
+                    createsDropTo: String(belowFloor.id),
+                    fallHeightMeters,
+                });
+            });
+        } else if (isRoof) {
+            if (!zRangeCoversElevation(eventZRange, baseElev, 0.25)) continue;
+            const roofZones = [];
+            if (Array.isArray(floor.cutoutPolygon) && floor.cutoutPolygon.length >= 3) {
+                roofZones.push(toPointPairs(floor.cutoutPolygon));
+            } else if (Array.isArray(floor.roofAutoHideZones)) {
+                for (const zone of floor.roofAutoHideZones) {
+                    const zPoly = Array.isArray(zone) ? zone : zone?.polygon;
+                    if (Array.isArray(zPoly) && zPoly.length >= 3) roofZones.push(toPointPairs(zPoly));
+                }
+            }
+            const belowFloor = resolveBelowFloor(options, floor.id);
+            const belowFloorId = String(belowFloor?.id || primaryFloorId(options));
+            roofZones.forEach((zRing, zIdx) => {
+                let clipped = [];
+                try { clipped = flattenMultiPolygons(polygonIntersection(attackRing, zRing)); } catch { clipped = []; }
+                clipped.forEach((poly, idx) => {
+                    const outer = Array.isArray(poly[0]?.[0]) ? poly[0] : poly;
+                    roofBreaches.push({
+                        id: `${areaSnapshot.id}-${floor.id}-roof-${zIdx}-${idx}`,
+                        floorId: String(floor.id),
+                        polygon: outer.map((pt) => [Number(pt[0]), Number(pt[1])]),
+                        belowFloorId,
+                    });
+                });
+            });
+        }
+    }
+    return { floorSlabHits, roofBreaches };
+}
+
+function normalizeFloorSlabHits(raw, label) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map((hit, index) => {
+        const obj = asObject(hit, `${label}[${index}]`);
+        return {
+            id: asId(obj.id ?? `${obj.floorId}-${index}`, `${label}[${index}].id`),
+            floorId: asId(obj.floorId, `${label}[${index}].floorId`),
+            polygon: normalizePolygon(obj.polygon, `${label}[${index}].polygon`).map((p) => [p.x, p.y]),
+            createsDropTo: asId(obj.createsDropTo, `${label}[${index}].createsDropTo`),
+            fallHeightMeters: Math.max(0, asFiniteNumber(obj.fallHeightMeters ?? 0, `${label}[${index}].fallHeightMeters`)),
+        };
+    });
+}
+
+function normalizeRoofBreaches(raw, label) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map((hit, index) => {
+        const obj = asObject(hit, `${label}[${index}]`);
+        return {
+            id: asId(obj.id ?? `${obj.floorId}-roof-${index}`, `${label}[${index}].id`),
+            floorId: asId(obj.floorId, `${label}[${index}].floorId`),
+            polygon: normalizePolygon(obj.polygon, `${label}[${index}].polygon`).map((p) => [p.x, p.y]),
+            belowFloorId: asId(obj.belowFloorId, `${label}[${index}].belowFloorId`),
+        };
+    });
+}
+
+function canCreateGroundCrater(areaSnapshot, eventZRange, options = {}) {
+    if (!areaSnapshot.craterEnabled) return false;
+    const floors = Array.isArray(options?.floors) ? options.floors : [];
+    if (floors.length > 1 && eventZRange) {
+        const pId = primaryFloorId(options);
+        const pFloor = floors.find((f) => f.id === pId);
+        const pElev = Number.isFinite(Number(pFloor?.baseElevationMeters)) ? Number(pFloor.baseElevationMeters) : 0;
+        return eventZRange[0] <= pElev + 0.25;
+    }
+    return true;
+}
+
 export function createDamagePreview(area, features, categories, options = {}) {
     const areaSnapshot = normalizeAttackArea(area);
     if (!Array.isArray(features)) throw validationError('features must be an array');
+    const mode = normalizeDestructionMode(options.destructionMode ?? areaSnapshot.destructionMode);
+    const maxMat = options.maxMaterialTier ?? areaSnapshot.maxMaterialTier ?? null;
+    const damageType = normalizeCraterDamageType(options.damageType ?? areaSnapshot.damageType);
     const allowedCategories = categorySet(categories);
-    const eligibleFeatures = features.filter((feature) =>
-        (typeof feature?.capabilities?.destructible === 'boolean'
+    if (mode === 'none') {
+        return {
+            areaId: areaSnapshot.id, areaSnapshot, categories: allowedCategories ? [...allowedCategories].sort() : null,
+            signature: damagePreviewSignature(areaSnapshot, allowedCategories),
+            objectIds: [], clipHits: [], featureIds: [], counts: {}, hits: [], craterPolygon: null,
+            destructionMode: 'none', ...(damageType ? { damageType } : {}),
+        };
+    }
+    const hasMultiFloor = Array.isArray(options?.floors) && options.floors.length > 1;
+    const eventZRange = resolveEventZRange(areaSnapshot, options);
+    const eligibleFeatures = features.filter((feature) => {
+        const destructible = (typeof feature?.capabilities?.destructible === 'boolean'
             ? feature.capabilities.destructible
             : (feature?.destructible?.enabled ?? feature?.destructible)) !== false
-        && feature?.hitTest !== false,
-    );
+            && feature?.hitTest !== false;
+        if (!destructible) return false;
+        if (!canDamageMaterial(feature?.material, maxMat)) return false;
+        if (hasMultiFloor && eventZRange) {
+            const featureZRange = resolveFeatureZRange(feature, options);
+            if (featureZRange && !zRangesOverlap(eventZRange, featureZRange)) return false;
+        }
+        return true;
+    });
     // Severe-only ground features are always eligible when severe damage is
     // enabled, regardless of the selected category chips.
     const severeOnlyFeatures = areaSnapshot.severeDamage === true
@@ -664,6 +903,13 @@ export function createDamagePreview(area, features, categories, options = {}) {
         });
     }
 
+    const { floorSlabHits, roofBreaches } = mode === 'to_rubble'
+        ? { floorSlabHits: [], roofBreaches: [] }
+        : computeVerticalBreaches(areaSnapshot, polygon, eventZRange, options);
+    const craterPolygon = mode !== 'to_rubble' && (mode === 'obliterate' || canCreateGroundCrater(areaSnapshot, eventZRange, options))
+        ? polygon.map((point) => coordinatePoint(point, 'crater polygon point'))
+        : null;
+
     objectIds.sort();
     clipHits.sort((left, right) => left.featureId.localeCompare(right.featureId));
     const featureIds = [...objectIds, ...clipHits.map((hit) => hit.featureId)].sort();
@@ -677,9 +923,14 @@ export function createDamagePreview(area, features, categories, options = {}) {
         featureIds,
         counts,
         hits,
-        craterPolygon: areaSnapshot.craterEnabled
-            ? polygon.map((point) => coordinatePoint(point, 'crater polygon point'))
-            : null,
+        craterPolygon,
+        ...(mode !== 'progressive' ? { destructionMode: mode } : {}),
+        ...(damageType ? { damageType } : {}),
+        ...(maxMat !== null ? { maxMaterialTier: maxMat } : {}),
+        ...(areaSnapshot.sourceFloorId ? { sourceFloorId: areaSnapshot.sourceFloorId } : {}),
+        ...(eventZRange ? { zRange: eventZRange } : {}),
+        ...(floorSlabHits.length ? { floorSlabHits } : {}),
+        ...(roofBreaches.length ? { roofBreaches } : {}),
     };
 }
 
@@ -772,10 +1023,16 @@ export function commitDamageEvent(state, areaOrPreview, previewOrArea) {
     const craterPolygon = value.craterPolygon
         ? normalizePolygon(value.craterPolygon, 'preview.craterPolygon')
         : null;
-    if (objectIds.length === 0 && clipHits.length === 0 && !craterPolygon) return state;
+    const floorSlabHits = normalizeFloorSlabHits(value.floorSlabHits, 'preview.floorSlabHits');
+    const roofBreaches = normalizeRoofBreaches(value.roofBreaches, 'preview.roofBreaches');
+    if (objectIds.length === 0 && clipHits.length === 0 && !craterPolygon && floorSlabHits.length === 0 && roofBreaches.length === 0) return state;
     const rawTier = typeof area.destructionTier === 'string' && DESTRUCTION_TIER_SET.has(area.destructionTier)
         ? area.destructionTier
         : null;
+    const damageType = normalizeCraterDamageType(value.damageType ?? area.damageType);
+    const dMode = normalizeDestructionMode(value.destructionMode ?? area.destructionMode);
+    const sourceFloorId = optionalString(value.sourceFloorId ?? area.sourceFloorId ?? area.floorId, '');
+    const zRange = normalizeZRange(value.zRange ?? area.zRange);
     const event = {
         id: nextEventId(events),
         type: 'damage',
@@ -785,6 +1042,12 @@ export function commitDamageEvent(state, areaOrPreview, previewOrArea) {
         clipHits,
         ...(craterPolygon ? { craterPolygon } : {}),
         ...(rawTier ? { destructionTier: rawTier } : {}),
+        ...(dMode !== 'progressive' ? { destructionMode: dMode } : {}),
+        ...(damageType ? { damageType } : {}),
+        ...(sourceFloorId ? { sourceFloorId } : {}),
+        ...(zRange ? { zRange } : {}),
+        ...(floorSlabHits.length ? { floorSlabHits } : {}),
+        ...(roofBreaches.length ? { roofBreaches } : {}),
     };
     return appendEvent(state, event);
 }
@@ -817,8 +1080,14 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
     const events = stateEvents(state);
     const liquidBodies = Array.isArray(options.liquidBodies) ? options.liquidBodies : [];
     const areaSnapshot = normalizeAttackArea(area);
+    const mode = normalizeDestructionMode(options.destructionMode ?? areaSnapshot.destructionMode);
+    const maxMat = options.maxMaterialTier ?? areaSnapshot.maxMaterialTier ?? null;
+    const damageType = normalizeCraterDamageType(options.damageType ?? areaSnapshot.damageType);
+    if (mode === 'none') {
+        return { state, transition: { nextTier: 'L2', skipped: true, reason: 'mode_none', destructionMode: 'none' } };
+    }
     const attackPoly = attackAreaToPolygon(areaSnapshot).map((pt) => coordinatePoint(pt, 'attack polygon point'));
-    const preview = createDamagePreview(areaSnapshot, features, categories, options);
+    const preview = createDamagePreview(areaSnapshot, features, categories, { ...options, destructionMode: mode, maxMaterialTier: maxMat, damageType });
     const currentScene = deriveSceneState(events);
     const featureById = new Map((features || []).map((f) => [String(f.id), f]));
     const center = areaSnapshot.origin;
@@ -846,11 +1115,15 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
                 hasEntity: true,
                 isWater: false,
                 bridgeOverWater: feature.bridgeOverWater === true,
+                destructionMode: mode,
+                material: feature.material,
+                maxMaterialTier: maxMat,
             });
             layerOps.push({
                 featureId: fid,
                 fromTier: curState,
                 toTier: transition.nextTier,
+                ...(transition.skipped ? { skipped: true, reason: transition.reason } : {}),
                 ...(transition.exposesWater ? { exposesWater: true } : {}),
                 ...(transition.createsRubble ? { createsRubble: true, terrainTag: 'rubble' } : {}),
                 ...(transition.deepensCrater ? { deepensCrater: true } : {}),
@@ -863,25 +1136,59 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
                 chosenTier = chosenTier === 'L0' ? 'L0' : 'L1';
                 if (!craterPolygon) craterPolygon = attackPoly;
             } else if (transition.nextTier === 'L0') {
+                if (mode === 'obliterate') {
+                    if (preview.objectIds.includes(fid)) objectIds.push(fid);
+                    else clipHits.push({ featureId: fid, polygon: attackPoly });
+                }
                 chosenTier = 'L0';
                 craterPolygon = attackPoly;
             }
         }
-    } else {
+    } else if (mode !== 'to_rubble') {
         const hitWater = pointInsideAnyPolygon(center, liquidBodies.map((b) => b.polygon));
         if (hitWater) return { state, transition: { nextTier: 'L2', skipped: true, reason: 'water_immune' } };
-        // 空地递进：查当前重叠区最高已破坏层级（L0 优先 > L1 > L2）
-        const inL0 = pointInsideAnyPolygon(center, currentScene.l0DepthBands || []);
-        const inL1 = pointInsideAnyPolygon(center, currentScene.l1Regions || []);
-        const curTier = inL0 ? 'L0' : inL1 ? 'L1' : 'L2';
-        const transition = computeDestructionTransition({ currentTier: curTier, hasEntity: false, isWater: false });
-        chosenTier = transition.nextTier;
-        craterPolygon = attackPoly;
-        layerOps.push({ featureId: null, fromTier: curTier, toTier: transition.nextTier, ...(transition.deepensCrater ? { deepensCrater: true } : {}) });
+        const canCraterGround = mode === 'obliterate' || canCreateGroundCrater({ ...areaSnapshot, craterEnabled: true }, preview.zRange || null, options);
+        if (canCraterGround) {
+            // 空地递进：查当前重叠区最高已破坏层级（L0 优先 > L1 > L2）
+            const inL0 = pointInsideAnyPolygon(center, currentScene.l0DepthBands || []);
+            const inL1 = pointInsideAnyPolygon(center, currentScene.l1Regions || []);
+            const curTier = inL0 ? 'L0' : inL1 ? 'L1' : 'L2';
+            const transition = computeDestructionTransition({ currentTier: curTier, hasEntity: false, isWater: false, destructionMode: mode });
+            chosenTier = transition.nextTier;
+            craterPolygon = attackPoly;
+            layerOps.push({ featureId: null, fromTier: curTier, toTier: transition.nextTier, ...(transition.deepensCrater ? { deepensCrater: true } : {}) });
+        }
     }
 
-    if (!objectIds.length && !clipHits.length && !craterPolygon && !layerOps.some((op) => !op.skipped)) {
-        return { state, transition: { nextTier: 'L2', skipped: true, reason: 'no_effect' } };
+    const floorSlabHits = mode === 'to_rubble' ? [] : (preview.floorSlabHits || []);
+    const roofBreaches = mode === 'to_rubble' ? [] : (preview.roofBreaches || []);
+    const candidateLights = Array.isArray(options.lights)
+      ? options.lights
+      : (Array.isArray(options.sceneLights) ? options.sceneLights : (Array.isArray(state?.lights) ? state.lights : []));
+    const polyHitLights = candidateLights.length > 0
+      ? hitTestLightsInPolygon(candidateLights, attackPoly, {
+          sourceFloorId: areaSnapshot.sourceFloorId || null,
+          zRange: preview.zRange || null,
+          mapPackage: options.floors ? { floors: options.floors } : options.mapPackage || null,
+        })
+      : [];
+    const damagedFixtureIds = new Set([
+      ...objectIds.map((id) => String(id)),
+      ...clipHits.map((hit) => String(hit?.featureId || '')).filter(Boolean),
+    ]);
+    const attachedHitLights = candidateLights.length > 0 && damagedFixtureIds.size > 0
+      ? findLightsAttachedToFeatures(candidateLights, damagedFixtureIds)
+      : [];
+    const hitLightsById = new Map();
+    for (const light of [...polyHitLights, ...attachedHitLights]) {
+      if (light?.id != null) hitLightsById.set(String(light.id), light);
+    }
+    const hitLights = [...hitLightsById.values()];
+    const destroyedLightIds = hitLights.map((l) => String(l.id)).sort();
+    const lightStateSnapshots = hitLights.map((l) => ({ id: String(l.id), previousState: l.state || 'lit' }));
+    if (!objectIds.length && !clipHits.length && !craterPolygon && !floorSlabHits.length && !roofBreaches.length
+      && !destroyedLightIds.length && !layerOps.some((op) => !op.skipped)) {
+        return { state, transition: { nextTier: 'L2', skipped: true, reason: mode === 'to_rubble' ? 'stops_at_rubble' : 'no_effect' } };
     }
     const event = {
         id: nextEventId(events),
@@ -892,13 +1199,30 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
         clipHits,
         ...(craterPolygon ? { craterPolygon } : {}),
         ...(chosenTier ? { destructionTier: chosenTier } : {}),
+        ...(mode !== 'progressive' ? { destructionMode: mode } : {}),
+        ...(damageType ? { damageType } : {}),
+        ...(maxMat !== null ? { maxMaterialTier: maxMat } : {}),
+        ...(areaSnapshot.sourceFloorId ? { sourceFloorId: areaSnapshot.sourceFloorId } : {}),
+        ...(preview.zRange ? { zRange: preview.zRange } : {}),
+        ...(floorSlabHits.length ? { floorSlabHits } : {}),
+        ...(roofBreaches.length ? { roofBreaches } : {}),
+        ...(destroyedLightIds.length ? { destroyedLightIds, lightStateSnapshots } : {}),
         progressive: true,
         layerOps,
     };
-    const nextState = appendEvent(state, event);
+    let nextState = appendEvent(state, event);
+    if (destroyedLightIds.length && Array.isArray(state?.lights)) {
+        const hitSet = new Set(destroyedLightIds);
+        nextState = {
+            ...nextState,
+            lights: state.lights.map((light) => (hitSet.has(String(light?.id)) ? { ...light, state: 'destroyed' } : light)),
+        };
+    }
     return {
         state: nextState,
         event,
+        destroyedLightIds,
+        lightStateSnapshots,
         transition: layerOps[0] || { nextTier: chosenTier || 'L3', skipped: false },
     };
 }
@@ -906,22 +1230,36 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
 export function commitRestoreEvent(state, featureIds) {
     const events = stateEvents(state);
     const requested = uniqueIds(featureIds, 'featureIds');
-    const currentlyDamaged = new Set(deriveSceneState(events).damagedFeatureIds);
+    const derived = deriveSceneState(events);
+    const currentlyDamaged = new Set(derived.damagedFeatureIds);
     const effective = requested.filter((featureId) => currentlyDamaged.has(featureId)).sort();
     if (effective.length === 0) return state;
-    return appendEvent(state, {
+    const lightIds = (state.lights || []).filter(light => effective.includes(light.attachedFeatureId)
+        && derived.destroyedLightIds.includes(light.id)).map(light => light.id);
+    return appendEvent(restoreLightSnapshots(state, events, lightIds), {
         id: nextEventId(events),
         type: 'restore',
+        ...(lightIds.length ? { lightIds } : {}),
         createdAt: createdAtNow(),
         featureIds: effective,
     });
+}
+
+function restoreLightSnapshots(state, events, ids) {
+    if (!ids?.length || !Array.isArray(state.lights)) return state;
+    const previous = new Map();
+    for (const event of events) {
+        for (const snapshot of event.lightStateSnapshots || []) previous.set(snapshot.id, snapshot.previousState);
+    }
+    return { ...state, lights: state.lights.map(light => light.state === 'destroyed' &&
+        ids.includes(light.id) && previous.has(light.id) ? { ...light, state: previous.get(light.id) } : light) };
 }
 
 export function commitResetSceneEvent(state) {
     const events = stateEvents(state);
     if (events.length === 0) return state;
     return {
-        ...state,
+        ...restoreLightSnapshots(state, events, deriveSceneState(events).destroyedLightIds),
         // Reset is a destructive format of scene history, not an undoable
         // action. No reset record is retained in the save.
         sceneEvents: [],
@@ -965,6 +1303,9 @@ export function deriveSceneState(events) {
     const clipSources = new Map();
     const craterSources = new Map();
     const l1Sources = new Map();
+    const slabHitSources = new Map();
+    const roofBreachSources = new Map();
+    const destroyedLightSources = new Map();
     const featureLayers = {};
     const activeSceneEventIds = [];
 
@@ -977,6 +1318,9 @@ export function deriveSceneState(events) {
             clipSources.clear();
             craterSources.clear();
             l1Sources.clear();
+            slabHitSources.clear();
+            roofBreachSources.clear();
+            destroyedLightSources.clear();
             for (const key of Object.keys(featureLayers)) delete featureLayers[key];
             continue;
         }
@@ -985,6 +1329,9 @@ export function deriveSceneState(events) {
                 objectSources.delete(featureId);
                 clipSources.delete(featureId);
                 delete featureLayers[featureId];
+            }
+            if (Array.isArray(value.lightIds)) {
+                for (const lightId of value.lightIds) destroyedLightSources.delete(String(lightId));
             }
             continue;
         }
@@ -1002,6 +1349,24 @@ export function deriveSceneState(events) {
                 polygon: hit.polygon,
             });
         }
+        const eventDmgType = normalizeCraterDamageType(value.damageType ?? value.areaSnapshot?.damageType);
+        if (Array.isArray(value.floorSlabHits)) {
+            for (const hit of normalizeFloorSlabHits(value.floorSlabHits, `sceneEvents[${index}].floorSlabHits`)) {
+                slabHitSources.set(hit.id, { ...hit, eventId: id, ...(eventDmgType ? { damageType: eventDmgType } : {}) });
+            }
+        }
+        if (Array.isArray(value.roofBreaches)) {
+            for (const hit of normalizeRoofBreaches(value.roofBreaches, `sceneEvents[${index}].roofBreaches`)) {
+                roofBreachSources.set(hit.id, { ...hit, eventId: id, ...(eventDmgType ? { damageType: eventDmgType } : {}) });
+            }
+        }
+        if (Array.isArray(value.destroyedLightIds)) {
+            for (const lightId of value.destroyedLightIds) {
+                const key = String(lightId);
+                if (!destroyedLightSources.has(key)) destroyedLightSources.set(key, new Set());
+                destroyedLightSources.get(key).add(id);
+            }
+        }
         if (Array.isArray(value.layerOps)) {
             for (const op of value.layerOps) {
                 if (op?.featureId && !op.skipped && DESTRUCTION_TIER_SET.has(op.toTier)) {
@@ -1014,10 +1379,11 @@ export function deriveSceneState(events) {
             : null;
         if (value.craterPolygon) {
             const poly = normalizePolygon(value.craterPolygon, `sceneEvents[${index}].craterPolygon`);
+            const dmgMeta = eventDmgType ? { damageType: eventDmgType } : {};
             if (eventTier === 'L1') {
-                l1Sources.set(id, { eventId: id, polygon: poly, tier: 'L1' });
+                l1Sources.set(id, { eventId: id, polygon: poly, tier: 'L1', ...dmgMeta });
             } else {
-                craterSources.set(id, { eventId: id, polygon: poly, ...(eventTier ? { tier: eventTier } : {}) });
+                craterSources.set(id, { eventId: id, polygon: poly, ...(eventTier ? { tier: eventTier } : {}), ...dmgMeta });
             }
         }
     }
@@ -1033,15 +1399,24 @@ export function deriveSceneState(events) {
     ])].sort();
     const craterRegions = [...craterSources.values()].sort((left, right) => left.eventId.localeCompare(right.eventId));
     const l1Regions = [...l1Sources.values()].sort((left, right) => left.eventId.localeCompare(right.eventId));
-    const l0DepthBands = deriveL0DepthBands(craterRegions);
+    const l0DepthBands = replayDepthBands(craterRegions);
+    const floorSlabHits = [...slabHitSources.values()].sort((left, right) => left.floorId.localeCompare(right.floorId)
+        || left.eventId.localeCompare(right.eventId)
+        || left.id.localeCompare(right.id));
+    const roofBreaches = [...roofBreachSources.values()].sort((left, right) => left.floorId.localeCompare(right.floorId)
+        || left.eventId.localeCompare(right.eventId)
+        || left.id.localeCompare(right.id));
 
     return {
         destroyedObjectIds,
+        destroyedLightIds: [...destroyedLightSources.keys()].sort(),
         clipHits,
         damagedFeatureIds,
         craterRegions,
         l1Regions,
         l0DepthBands,
+        floorSlabHits,
+        roofBreaches,
         featureLayers,
         activeSceneEventIds,
         undoneEventIds: [...undoneEventIds].sort(),
@@ -1072,7 +1447,20 @@ function closestPointOnSegment(point, start, end) {
     return [ax + dx * t, ay + dy * t];
 }
 
+// Repeated flood events usually keep the same river and crater boundaries.
+// Cache geometry only, and retest blockers on every event (including Undo).
+const recentConnections = new Map();
 function polygonConnectionCandidates(left, right, maximumDistance) {
+    const key = JSON.stringify([left.map(tuple), right.map(tuple), maximumDistance]);
+    const previous = recentConnections.get(key);
+    if (previous) return previous;
+    const result = computeConnections(left, right, maximumDistance);
+    if (recentConnections.size >= 128) recentConnections.delete(recentConnections.keys().next().value);
+    if (key.length < 16384) recentConnections.set(key, result);
+    return result;
+}
+
+function computeConnections(left, right, maximumDistance) {
     const a = left.map(tuple);
     const b = right.map(tuple);
     const candidates = [];
@@ -1221,15 +1609,20 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
             // A destroyed feature without usable geometry cannot flood.
         }
     });
-    const depthLookup = Array.isArray(scene.l0DepthBands) ? scene.l0DepthBands : [];
+    const depthLookup = (scene.l0DepthBands || [])
+        .filter(band => band?.polygon && Number(band.depthMeters) < -DESTRUCTION_DEPTH_STEP_METERS)
+        .map(band => ({ ...band, bounds: polygonBounds(band.polygon) }))
+        .sort((a, b) => a.depthMeters - b.depthMeters);
     const craters = (scene.craterRegions || []).map((crater) => {
         let minElev = -DESTRUCTION_DEPTH_STEP_METERS;
         const cBounds = polygonBounds(crater.polygon);
         for (const band of depthLookup) {
-            if (!band?.polygon || !boundsOverlap(cBounds, polygonBounds(band.polygon))) continue;
+            if (Number.isFinite(Number(crater.elevationMeters))) break;
+            if (!boundsOverlap(cBounds, band.bounds)) continue;
             try {
                 if (intersectionArea(crater.polygon, band.polygon) > 1e-6 && Number(band.depthMeters) < minElev) {
                     minElev = Number(band.depthMeters);
+                    break;
                 }
             } catch { /* ignore */ }
         }
@@ -1279,7 +1672,7 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
             if (!boundsOverlap(bodyBounds, patch.bounds, maxGap)) continue;
             let connection = null;
             try {
-                if (intersectionArea(patch.polygon, body.polygon) > 1e-6) {
+                if (boundsOverlap(bodyBounds, patch.bounds) && intersectionArea(patch.polygon, body.polygon) > 1e-6) {
                     connection = { distance: 0, from: patch.polygon[0], to: patch.polygon[0] };
                 } else {
                     connection = polygonConnectionCandidates(body.polygon, patch.polygon, maxGap)
@@ -1308,7 +1701,7 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
                         waterLevelMeters: bodyWaterLevel,
                         terrainTag: 'flooded',
                         polygon: inlet,
-                        flowLine: [connection.from, connection.to],
+                        flowLine: [[...connection.from], [...connection.to]],
                     });
                 }
             }
@@ -1316,8 +1709,8 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     }
 
     // Deterministic BFS propagation across adjacent low-elevation patches (no walls blocking)
-    while (bfsQueue.length > 0) {
-        const source = bfsQueue.shift();
+    for (let head = 0; head < bfsQueue.length; head++) {
+        const source = bfsQueue[head];
         const srcState = flooded.get(source.id);
         if (!srcState) continue;
         for (const target of patchNodes) {
@@ -1346,8 +1739,10 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     for (const candidate of candidates) {
         const floodInfo = flooded.get(candidate.id);
         if (!floodInfo) continue;
-        let remainder = candidate.polygon;
+        let remainder = normalizePolygonGeometry(candidate.polygon);
+        const bounds = candidate.bounds || polygonBounds(candidate.polygon);
         for (const body of liquidBodies || []) {
+            if (!boundsOverlap(bounds, polygonBounds(body.polygon))) continue;
             try { remainder = polygonDifference(remainder, body.polygon); } catch { /* retain remainder */ }
         }
         flattenMultiPolygonRings(remainder).forEach((ring, index) => {
@@ -1386,7 +1781,9 @@ export function undoLastSceneEvent(state) {
     const events = stateEvents(state);
     if (events.length === 0) return state;
     return {
-        ...state,
+        ...restoreLightSnapshots(state, [events.at(-1)], events.at(-1).destroyedLightIds),
+        ...(events.at(-1).type === 'restore' && events.at(-1).lightIds?.length && Array.isArray(state.lights)
+            ? { lights: state.lights.map(light => events.at(-1).lightIds.includes(light.id) ? { ...light, state: 'destroyed' } : light) } : {}),
         // Linear history makes undo a real rollback: the last record is
         // removed instead of being shadowed by another event.
         sceneEvents: events.slice(0, -1),
@@ -1458,7 +1855,21 @@ function normalizeSceneEvents(rawEvents, knownFeatureIds) {
                 ...(typeof value.destructionTier === 'string' && DESTRUCTION_TIER_SET.has(value.destructionTier)
                     ? { destructionTier: value.destructionTier }
                     : {}),
+                ...(DESTRUCTION_MODE_SET.has(value.destructionMode) && value.destructionMode !== 'progressive'
+                    ? { destructionMode: value.destructionMode }
+                    : {}),
+                ...(normalizeCraterDamageType(value.damageType)
+                    ? { damageType: normalizeCraterDamageType(value.damageType) }
+                    : {}),
                 ...(value.progressive === true ? { progressive: true } : {}),
+                ...(value.sourceFloorId ? { sourceFloorId: asId(value.sourceFloorId, 'sourceFloorId') } : {}),
+                ...(value.zRange ? { zRange: normalizeZRange(value.zRange) } : {}),
+                ...(value.floorSlabHits ? { floorSlabHits: normalizeFloorSlabHits(value.floorSlabHits, 'floorSlabHits') } : {}),
+                ...(value.roofBreaches ? { roofBreaches: normalizeRoofBreaches(value.roofBreaches, 'roofBreaches') } : {}),
+                ...(value.destroyedLightIds ? { destroyedLightIds: uniqueIds(value.destroyedLightIds, 'destroyedLightIds') } : {}),
+                ...(Array.isArray(value.lightStateSnapshots) ? { lightStateSnapshots: value.lightStateSnapshots.map(snapshot => ({
+                    id: asId(snapshot.id, 'lightId'), previousState: asId(snapshot.previousState, 'previousState'),
+                })) } : {}),
                 ...(Array.isArray(value.layerOps) ? { layerOps: value.layerOps.map((op) => sanitizeJsonValue(op, `sceneEvents[${index}].layerOps`)) } : {}),
             };
         } else if (type === 'restore') {
@@ -1470,7 +1881,8 @@ function normalizeSceneEvents(rawEvents, knownFeatureIds) {
                     }
                 }
             }
-            event = { id, type, ...(createdAt ? { createdAt } : {}), featureIds };
+            event = { id, type, ...(createdAt ? { createdAt } : {}), featureIds,
+                ...(value.lightIds ? { lightIds: uniqueIds(value.lightIds, 'lightIds') } : {}) };
         } else if (type === 'reset') {
             event = { id, type, ...(createdAt ? { createdAt } : {}) };
         } else if (type === 'undo') {

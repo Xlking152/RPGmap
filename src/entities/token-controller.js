@@ -465,10 +465,15 @@ export function createEntityTokenController({
         <label>移动方式 <select data-token-movement-mode data-token-id="${escapeHtml(token.id)}"><option value="walk" ${movementMode === 'walk' ? 'selected' : ''}>步行</option><option value="swim" ${movementMode === 'swim' ? 'selected' : ''}>游泳</option><option value="waterWalk" ${movementMode === 'waterWalk' ? 'selected' : ''}>水上行走</option><option value="fly" ${movementMode === 'fly' ? 'selected' : ''}>飞行</option></select></label>
         <label>回合移动预算 <input value="${movementBudget == null ? '不限' : `${movementBudget} m`}" disabled></label>
       </div>`;
+      const baseVis = token.baseVision && typeof token.baseVision === 'object' ? token.baseVision : {};
       const vision = visionAllowed ? `<div class="token-config-grid">
         <label class="token-config-check"><input type="checkbox" data-token-vision-enabled data-token-id="${escapeHtml(token.id)}" ${token.vision?.enabled === false ? '' : 'checked'} ${structureAllowed ? '' : 'disabled'}> 启用视野</label>
         <label>精确范围（米）<input type="number" min="0" step="5" data-token-vision-precise data-token-id="${escapeHtml(token.id)}" value="${token.vision?.preciseRangeOverrideMeters ?? ''}" placeholder="继承规则值"></label>
         <label>模糊范围（米）<input type="number" min="0" step="5" data-token-vision-vague data-token-id="${escapeHtml(token.id)}" value="${token.vision?.vagueRangeOverrideMeters ?? ''}" placeholder="继承规则值"></label>
+        <label>先天视野上限（格）<input type="number" min="0" step="1" data-token-base-vision="maxVisionCells" data-token-id="${escapeHtml(token.id)}" value="${baseVis.maxVisionCells ?? ''}" placeholder="默认"></label>
+        <label>先天黑暗视觉（格）<input type="number" min="0" step="1" data-token-base-vision="darkvisionCells" data-token-id="${escapeHtml(token.id)}" value="${baseVis.darkvisionCells ?? ''}" placeholder="0"></label>
+        <label>先天真视（格）<input type="number" min="0" step="1" data-token-base-vision="truesightCells" data-token-id="${escapeHtml(token.id)}" value="${baseVis.truesightCells ?? ''}" placeholder="0"></label>
+        <label class="token-config-check"><input type="checkbox" data-token-base-vision="lowLight" data-token-id="${escapeHtml(token.id)}" ${baseVis.lowLight ? 'checked' : ''}> 昏暗视觉</label>
         <button type="button" class="small-button" data-sheet-action="restore-token-vision" data-token-id="${escapeHtml(token.id)}">恢复规则值</button>
         ${fieldFeedback(token.id, 'vision')}
       </div>` : '<div class="entity-empty">当前身份没有视野覆盖权限。</div>';
@@ -644,6 +649,29 @@ export function createEntityTokenController({
       await changeAccess(target.dataset.tokenId, {
         vision: { [key]: target.value === '' ? null : Number(target.value) },
       }, { field: 'vision' });
+      return true;
+    }
+    if (target?.matches?.('[data-token-base-vision]')) {
+      const tokenId = target.dataset.tokenId;
+      const field = target.dataset.tokenBaseVision;
+      const token = api.tokens.get(tokenId);
+      if (token && field) {
+        const nextBase = { ...(token.baseVision && typeof token.baseVision === 'object' ? token.baseVision : {}) };
+        if (field === 'lowLight') {
+          if (target.checked) nextBase.lowLight = true;
+          else delete nextBase.lowLight;
+        } else {
+          const val = target.value === '' ? null : Number(target.value);
+          if (val !== null && Number.isFinite(val) && val >= 0) nextBase[field] = val;
+          else delete nextBase[field];
+        }
+        const scene = api.world?.getActiveScene?.();
+        await api.world?.performOperations?.([{
+          type: 'token.upsert',
+          payload: { sceneId: scene?.id, token: { ...token, baseVision: nextBase } },
+        }], { source: 'token:base-vision' });
+        setStatus('已更新棋子先天视野设置');
+      }
       return true;
     }
     if (target?.matches?.('[data-token-rotation]')) {

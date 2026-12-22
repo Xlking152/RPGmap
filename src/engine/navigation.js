@@ -100,6 +100,9 @@ function resolvedMoverContext(explicit) {
       .map(value => String(value || '').trim().slice(0, 64))
       .filter(Boolean),
   )].sort();
+  const floorId = typeof source?.floorId === 'string' && source.floorId.trim()
+    ? source.floorId.trim()
+    : null;
   return Object.freeze({
     tokenId: source?.tokenId == null ? null : String(source.tokenId),
     elevationMeters: Number.isFinite(elevationMeters) ? elevationMeters : 0,
@@ -109,6 +112,7 @@ function resolvedMoverContext(explicit) {
     movementMode: ['walk', 'swim', 'waterWalk', 'fly'].includes(source?.movementMode) ? source.movementMode : null,
     elevationAtPoint: typeof source?.elevationAtPoint === 'function' ? source.elevationAtPoint : null,
     heightProfileKey: String(source?.heightProfileKey || ''),
+    floorId,
   });
 }
 
@@ -212,6 +216,11 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
   for (const descriptor of descriptors) {
     if (descriptor.kind !== 'feature') continue;
     const { feature, navigation } = descriptor;
+    if (moverContext?.floorId && Array.isArray(base.mapPackage?.floors) && base.mapPackage.floors.length > 1) {
+      const defaultFloor = base.mapPackage.floors.find(f => f?.kind !== 'roof' && f?.isRoof !== true)?.id || base.mapPackage.floors[0]?.id || 'L4-1';
+      const featureFloor = typeof feature.floorId === 'string' && feature.floorId.trim() ? feature.floorId.trim() : defaultFloor;
+      if (featureFloor !== moverContext.floorId) continue;
+    }
     const state = featureRuntimeState(feature, appState);
     const destroyed = featureIsDestroyed(feature, scene, state);
     if (!navigation.blocks
@@ -239,6 +248,15 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
     flags[index] |= CELL_CRATER;
     if (!moverContext?.movementMode) flags[index] |= CELL_BLOCKED;
   });
+  if (moverContext?.floorId && Array.isArray(scene?.floorSlabHits) && scene.floorSlabHits.length) {
+    for (const slabHit of scene.floorSlabHits) {
+      if (!slabHit || String(slabHit.floorId) !== String(moverContext.floorId)) continue;
+      if (moverContext?.movementMode === 'fly') continue;
+      paintPolygon(chunk, slabHit.polygon, index => {
+        flags[index] |= CELL_BLOCKED;
+      });
+    }
+  }
   for (const region of floodRegions || deriveFloodRegions(scene || {}, base.mapPackage.liquidBodies || [], base.mapPackage.features || [], base.mapPackage.floodRules || {}, base.metersPerUnit)) {
     paintPolygon(chunk, region.polygon, index => {
       flags[index] |= CELL_WATER;
@@ -314,7 +332,7 @@ function branchRevision(value) {
 
 function runtimeGridRevision(appState, moverContext, scene) {
   const featureStates = appState?.preferences?.featureStates || {};
-  return `${moverContext.tokenId ?? ''}|${moverContext.elevationMeters}|${moverContext.diameterMeters}|${moverContext.statusVersion || ''}|${moverContext.movementMode || ''}|${moverContext.heightProfileKey || ''}|${(moverContext.collisionBypassGroups || []).join(',')}|${branchRevision(featureStates)}|${branchRevision(scene || {})}`;
+  return `${moverContext.tokenId ?? ''}|${moverContext.floorId || ''}|${moverContext.elevationMeters}|${moverContext.diameterMeters}|${moverContext.statusVersion || ''}|${moverContext.movementMode || ''}|${moverContext.heightProfileKey || ''}|${(moverContext.collisionBypassGroups || []).join(',')}|${branchRevision(featureStates)}|${branchRevision(scene || {})}`;
 }
 
 export function createNavigationBase(mapPackage) {

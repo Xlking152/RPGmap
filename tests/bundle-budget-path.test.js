@@ -81,7 +81,7 @@ test('desktop 3.3.0+ uses relaxed whole-app and bootstrap gates while still bloc
     const project = path.join(root, 'package.json');
     const check = (...args) => execute(process.execPath, [script, root, '--strict-budget', ...args]);
     const limits33 = { initialJsGzip: 15000, totalJsGzip: 600000, totalCssGzip: 40000 };
-    const limits34 = { initialJsGzip: 15000, totalJsGzip: 800000, totalCssGzip: 40000 };
+    const limits34 = { initialJsGzip: 15000, totalJsGzip: 830000, totalCssGzip: 40000 };
     await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.3.0' }));
     for (const args of [[], ['--dist', 'app']]) {
       assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits33);

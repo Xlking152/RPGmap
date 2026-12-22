@@ -1,15 +1,115 @@
 {
   "id": "cave-entrance-dungeon",
-  "name": "洞穴入口与小型地城",
-  "version": "1.0.0",
+  "name": "石砌地牢墓穴",
+  "version": "1.0.1",
   "theme": "classic-fantasy",
   "gridCols": 30,
   "gridRows": 30,
   "gridSizeMeters": 1.5,
   "pixelsPerGrid": 128,
-  "initialView": [0, 0, 45, 45],
-  "L0": { "assetId": "L0-01" },
-  "L1": { "assetId": "L1-02" },
+  "initialView": [
+    0,
+    0,
+    45,
+    45
+  ],
+  "lighting": {
+    "ambientMode": "dark",
+    "defaultMaxVisionMeters": 18
+  },
+  "lights": [
+    {
+      "id": "dungeon-torch-mouth",
+      "name": "洞口铁艺火把盆",
+      "x": 22.5,
+      "y": 25,
+      "elevationMeters": 1.6,
+      "preset": "normal",
+      "radiusMeters": 12,
+      "rangeMeters": 12,
+      "intensity": 1.15,
+      "color": "#ffaa52",
+      "state": "lit",
+      "brightRadiusMeters": 6,
+      "dimRadiusMeters": 12
+    },
+    {
+      "id": "dungeon-torch-hall-nw",
+      "name": "主厅西北烛台火把",
+      "x": 16.5,
+      "y": 14.5,
+      "elevationMeters": 1.5,
+      "preset": "normal",
+      "radiusMeters": 12,
+      "rangeMeters": 12,
+      "intensity": 1.25,
+      "color": "#ffaa52",
+      "state": "lit",
+      "brightRadiusMeters": 6,
+      "dimRadiusMeters": 12
+    },
+    {
+      "id": "dungeon-torch-hall-ne",
+      "name": "主厅东北烛台火把",
+      "x": 27.6,
+      "y": 14.5,
+      "elevationMeters": 1.5,
+      "preset": "normal",
+      "radiusMeters": 12,
+      "rangeMeters": 12,
+      "intensity": 1.25,
+      "color": "#ffaa52",
+      "state": "lit",
+      "brightRadiusMeters": 6,
+      "dimRadiusMeters": 12
+    },
+    {
+      "id": "dungeon-torch-west-wing",
+      "name": "西侧翼廊烛台火把",
+      "x": 9,
+      "y": 15,
+      "elevationMeters": 1.5,
+      "preset": "normal",
+      "radiusMeters": 12,
+      "rangeMeters": 12,
+      "intensity": 1.1,
+      "color": "#ffbb66",
+      "state": "lit",
+      "brightRadiusMeters": 6,
+      "dimRadiusMeters": 12
+    },
+    {
+      "id": "dungeon-torch-secret",
+      "name": "东密室炼金烛台",
+      "x": 35.8,
+      "y": 16.8,
+      "elevationMeters": 1.5,
+      "preset": "normal",
+      "radiusMeters": 12,
+      "rangeMeters": 12,
+      "intensity": 1.1,
+      "color": "#ffbb66",
+      "state": "lit",
+      "brightRadiusMeters": 6,
+      "dimRadiusMeters": 12
+    }
+  ],
+  "decals": {
+    "craterBase": "L0-crater-base-deep",
+    "fire": "L1-rim-fire-embers",
+    "bludgeoning": "L1-rim-bludgeoning-cracks",
+    "force": "L1-rim-force-rift",
+    "acid": "L1-rim-acid-scorch",
+    "cold": "L1-rim-cold-frost",
+    "rubbleStone": "L3-rubble-irregular-stone",
+    "rubbleWood": "L3-rubble-irregular-wood"
+  },
+  "L0": {
+    "assetId": "L0-01"
+  },
+  "L1": {
+    "assetId": "L1-02"
+  },
   "L2": {
     "assetId": "L2-03",
     "fill": "#8f8b82",
@@ -18,16 +118,68 @@
         "id": "outer-grass-ground",
         "assetId": "L2-01",
         "polygon": [
-          [0, 27.6], [11.5, 27.2], [19.0, 27.8], [26.0, 27.8],
-          [34.5, 27.0], [45, 27.6], [45, 45], [0, 45]
+          [
+            0,
+            27.6
+          ],
+          [
+            11.5,
+            27.2
+          ],
+          [
+            19,
+            27.8
+          ],
+          [
+            26,
+            27.8
+          ],
+          [
+            34.5,
+            27
+          ],
+          [
+            45,
+            27.6
+          ],
+          [
+            45,
+            45
+          ],
+          [
+            0,
+            45
+          ]
         ]
       },
       {
         "id": "cave-entry-trail",
         "assetId": "L2-02",
         "polygon": [
-          [19.2, 26.2], [25.8, 26.2], [26.5, 34.5], [25.2, 44.5],
-          [19.8, 44.5], [18.8, 34.5]
+          [
+            19.2,
+            26.2
+          ],
+          [
+            25.8,
+            26.2
+          ],
+          [
+            26.5,
+            34.5
+          ],
+          [
+            25.2,
+            44.5
+          ],
+          [
+            19.8,
+            44.5
+          ],
+          [
+            18.8,
+            34.5
+          ]
         ]
       }
     ],
@@ -39,37 +191,233 @@
         "isWater": true,
         "waterLevelMeters": 0,
         "polygon": [
-          [2.0, 3.0], [11.0, 2.4], [22.5, 3.2], [33.5, 2.6], [43.0, 3.0],
-          [43.0, 8.4], [33.0, 8.8], [22.5, 8.2], [11.5, 8.8], [2.0, 8.4]
+          [
+            2,
+            3
+          ],
+          [
+            11,
+            2.4
+          ],
+          [
+            22.5,
+            3.2
+          ],
+          [
+            33.5,
+            2.6
+          ],
+          [
+            43,
+            3
+          ],
+          [
+            43,
+            8.4
+          ],
+          [
+            33,
+            8.8
+          ],
+          [
+            22.5,
+            8.2
+          ],
+          [
+            11.5,
+            8.8
+          ],
+          [
+            2,
+            8.4
+          ]
         ]
       }
     ],
     "decorations": [
-      { "id": "decor-cave-pine-sw1", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 6, "x": 1.2, "y": 29.2, "width": 4.2, "height": 4.2, "rotation": 15 },
-      { "id": "decor-cave-pine-sw2", "assetId": "L4-04A", "layer": "L4", "shadowHeightMeters": 5.5, "x": 7.2, "y": 30.8, "width": 3.8, "height": 3.8, "rotation": -25 },
-      { "id": "decor-cave-bush-sw", "assetId": "L4-04D", "layer": "L4", "shadowHeightMeters": 1.5, "x": 14.2, "y": 30.2, "width": 2.6, "height": 2.4, "rotation": 30 },
-      { "id": "decor-cave-pine-se1", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 6, "x": 38.8, "y": 29.4, "width": 4.2, "height": 4.2, "rotation": -18 },
-      { "id": "decor-cave-tree-se2", "assetId": "L4-04B", "layer": "L4", "shadowHeightMeters": 5.6, "x": 32.8, "y": 30.5, "width": 3.8, "height": 3.8, "rotation": 22 },
-      { "id": "decor-cave-fern-se", "assetId": "L4-04F", "layer": "L4", "shadowHeightMeters": 1.1, "x": 28.4, "y": 29.8, "width": 2.4, "height": 2.2, "rotation": -32 },
-      { "id": "decor-cave-rock-out-w", "assetId": "L4-01C", "layer": "L4", "shadowHeightMeters": 2.0, "x": 13.8, "y": 38.6, "width": 3.2, "height": 1.8, "rotation": 10 },
-      { "id": "decor-cave-rock-out-e", "assetId": "L4-01C", "layer": "L4", "shadowHeightMeters": 2.0, "x": 29.2, "y": 39.2, "width": 3.2, "height": 1.8, "rotation": -14 },
-      { "id": "decor-dungeon-rubble-nw", "assetId": "L4-02E", "layer": "L4", "shadowHeightMeters": 1.3, "x": 10.2, "y": 10.2, "width": 2.8, "height": 1.6, "rotation": 18 },
-      { "id": "decor-dungeon-barrels-secret", "assetId": "L4-05F", "layer": "L4", "shadowHeightMeters": 1.2, "x": 35.6, "y": 11.2, "width": 1.8, "height": 1.8, "rotation": 25 },
-      { "id": "decor-dungeon-table-secret", "assetId": "L4-05E", "layer": "L4", "shadowHeightMeters": 1.0, "x": 34.4, "y": 19.6, "width": 2.6, "height": 1.8, "rotation": -8 },
-      { "id": "decor-dungeon-fire-hall", "assetId": "L4-05G", "layer": "L2", "x": 21.7, "y": 10.4, "width": 1.6, "height": 1.6 }
+      {
+        "id": "decor-cave-pine-sw1",
+        "assetId": "L4-04C",
+        "layer": "L4",
+        "shadowHeightMeters": 6,
+        "x": 1.2,
+        "y": 29.2,
+        "width": 4.2,
+        "height": 4.2,
+        "rotation": 15
+      },
+      {
+        "id": "decor-cave-pine-sw2",
+        "assetId": "L4-04A",
+        "layer": "L4",
+        "shadowHeightMeters": 5.5,
+        "x": 7.2,
+        "y": 30.8,
+        "width": 3.8,
+        "height": 3.8,
+        "rotation": -25
+      },
+      {
+        "id": "decor-cave-bush-sw",
+        "assetId": "L4-04D",
+        "layer": "L4",
+        "shadowHeightMeters": 1.5,
+        "x": 14.2,
+        "y": 30.2,
+        "width": 2.6,
+        "height": 2.4,
+        "rotation": 30
+      },
+      {
+        "id": "decor-cave-pine-se1",
+        "assetId": "L4-04C",
+        "layer": "L4",
+        "shadowHeightMeters": 6,
+        "x": 38.8,
+        "y": 29.4,
+        "width": 4.2,
+        "height": 4.2,
+        "rotation": -18
+      },
+      {
+        "id": "decor-cave-tree-se2",
+        "assetId": "L4-04B",
+        "layer": "L4",
+        "shadowHeightMeters": 5.6,
+        "x": 32.8,
+        "y": 30.5,
+        "width": 3.8,
+        "height": 3.8,
+        "rotation": 22
+      },
+      {
+        "id": "decor-cave-fern-se",
+        "assetId": "L4-04F",
+        "layer": "L4",
+        "shadowHeightMeters": 1.1,
+        "x": 28.4,
+        "y": 29.8,
+        "width": 2.4,
+        "height": 2.2,
+        "rotation": -32
+      },
+      {
+        "id": "decor-cave-rock-out-w",
+        "assetId": "L4-01C",
+        "layer": "L4",
+        "shadowHeightMeters": 2,
+        "x": 13.8,
+        "y": 38.6,
+        "width": 3.2,
+        "height": 1.8,
+        "rotation": 10
+      },
+      {
+        "id": "decor-cave-rock-out-e",
+        "assetId": "L4-01C",
+        "layer": "L4",
+        "shadowHeightMeters": 2,
+        "x": 29.2,
+        "y": 39.2,
+        "width": 3.2,
+        "height": 1.8,
+        "rotation": -14
+      },
+      {
+        "id": "decor-dungeon-rubble-nw",
+        "assetId": "L4-02E",
+        "layer": "L4",
+        "shadowHeightMeters": 1.3,
+        "x": 10.2,
+        "y": 10.2,
+        "width": 2.8,
+        "height": 1.6,
+        "rotation": 18
+      },
+      {
+        "id": "decor-dungeon-barrels-secret",
+        "assetId": "L4-05F",
+        "layer": "L4",
+        "shadowHeightMeters": 1.2,
+        "x": 35.6,
+        "y": 11.2,
+        "width": 1.8,
+        "height": 1.8,
+        "rotation": 25
+      },
+      {
+        "id": "decor-dungeon-table-secret",
+        "assetId": "L4-05E",
+        "layer": "L4",
+        "shadowHeightMeters": 1,
+        "x": 34.4,
+        "y": 19.6,
+        "width": 2.6,
+        "height": 1.8,
+        "rotation": -8
+      },
+      {
+        "id": "decor-dungeon-fire-hall",
+        "assetId": "L4-05G",
+        "layer": "L2",
+        "x": 21.7,
+        "y": 10.4,
+        "width": 1.6,
+        "height": 1.6
+      }
     ]
   },
-  "L3": { "assetId": "L3-04" },
+  "L3": {
+    "assetId": "L3-04"
+  },
   "terrainElevationZones": [
     {
       "id": "outer-mountain-slope",
       "name": "洞外向阳坡地",
       "kind": "hill",
       "assetId": "L4-01A",
-      "elevationMeters": 2.0,
+      "elevationMeters": 2,
       "polygon": [
-        [3.4, 34.8], [13.0, 34.0], [22.5, 35.2], [33.5, 34.2], [41.8, 35.4],
-        [42.2, 42.4], [32.0, 43.2], [22.5, 42.6], [12.0, 43.2], [3.0, 42.2]
+        [
+          3.4,
+          34.8
+        ],
+        [
+          13,
+          34
+        ],
+        [
+          22.5,
+          35.2
+        ],
+        [
+          33.5,
+          34.2
+        ],
+        [
+          41.8,
+          35.4
+        ],
+        [
+          42.2,
+          42.4
+        ],
+        [
+          32,
+          43.2
+        ],
+        [
+          22.5,
+          42.6
+        ],
+        [
+          12,
+          43.2
+        ],
+        [
+          3,
+          42.2
+        ]
       ]
     }
   ],
@@ -153,8 +501,8 @@
           "openAssetId": "L4-05D",
           "x": 30.1,
           "y": 15.5,
-          "width": 1.0,
-          "height": 3.0,
+          "width": 1,
+          "height": 3,
           "blockingHeightMeters": 2.6,
           "open": false
         }
@@ -195,11 +543,171 @@
       "y": 11.5,
       "width": 2.6,
       "height": 1.8
+    },
+    {
+      "id": "dungeon-weapon-rack",
+      "name": "西侧翼廊兵器架",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-weapon-rack",
+      "blockingHeightMeters": 1.4,
+      "x": 5.2,
+      "y": 17.6,
+      "width": 3,
+      "height": 1.5
+    },
+    {
+      "id": "dungeon-banquet-table",
+      "name": "地下主厅橡木长宴桌",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-banquet-table-long",
+      "blockingHeightMeters": 0.9,
+      "x": 19.75,
+      "y": 15.6,
+      "width": 4.5,
+      "height": 1.5
+    },
+    {
+      "id": "dungeon-secret-desk",
+      "name": "密室炼金术士书桌",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-desk-alchemist",
+      "blockingHeightMeters": 0.9,
+      "x": 34.4,
+      "y": 14.2,
+      "width": 3,
+      "height": 1.5
+    },
+    {
+      "id": "dungeon-secret-bookshelf",
+      "name": "密室橡木古籍书架",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-bookshelf-oak",
+      "blockingHeightMeters": 2.2,
+      "x": 34.4,
+      "y": 11.2,
+      "width": 3,
+      "height": 1.5
+    },
+    {
+      "id": "dungeon-secret-chest",
+      "name": "密室铁箍橡木宝箱",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-chest-ironbound",
+      "blockingHeightMeters": 1,
+      "x": 38.2,
+      "y": 13.8,
+      "width": 1.5,
+      "height": 1.5
+    },
+    {
+      "id": "dungeon-hall-chest",
+      "name": "主厅角落宝箱",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-chest-ironbound",
+      "blockingHeightMeters": 1,
+      "x": 16,
+      "y": 19.2,
+      "width": 1.5,
+      "height": 1.5
+    },
+    {
+      "id": "dungeon-candelabra-mouth",
+      "name": "洞口锻铁烛台火把盆",
+      "category": "prop",
+      "material": "stone",
+      "assetId": "cf-l4-candelabra-torch",
+      "blocksMovement": false,
+      "blocksVision": false,
+      "blockingHeightMeters": 0,
+      "x": 21.9,
+      "y": 24.4,
+      "width": 1.2,
+      "height": 1.2
+    },
+    {
+      "id": "dungeon-candelabra-nw",
+      "name": "主厅西北锻铁烛台",
+      "category": "prop",
+      "material": "stone",
+      "assetId": "cf-l4-candelabra-torch",
+      "blocksMovement": false,
+      "blocksVision": false,
+      "blockingHeightMeters": 0,
+      "x": 15.9,
+      "y": 13.9,
+      "width": 1.2,
+      "height": 1.2
+    },
+    {
+      "id": "dungeon-candelabra-ne",
+      "name": "主厅东北锻铁烛台",
+      "category": "prop",
+      "material": "stone",
+      "assetId": "cf-l4-candelabra-torch",
+      "blocksMovement": false,
+      "blocksVision": false,
+      "blockingHeightMeters": 0,
+      "x": 27,
+      "y": 13.9,
+      "width": 1.2,
+      "height": 1.2
+    },
+    {
+      "id": "dungeon-candelabra-west",
+      "name": "西侧翼廊锻铁烛台",
+      "category": "prop",
+      "material": "stone",
+      "assetId": "cf-l4-candelabra-torch",
+      "blocksMovement": false,
+      "blocksVision": false,
+      "blockingHeightMeters": 0,
+      "x": 8.4,
+      "y": 14.4,
+      "width": 1.2,
+      "height": 1.2
+    },
+    {
+      "id": "dungeon-candelabra-secret",
+      "name": "东密室炼金锻铁烛台",
+      "category": "prop",
+      "material": "stone",
+      "assetId": "cf-l4-candelabra-torch",
+      "blocksMovement": false,
+      "blocksVision": false,
+      "blockingHeightMeters": 0,
+      "x": 35.2,
+      "y": 16.2,
+      "width": 1.2,
+      "height": 1.2
     }
   ],
   "viewpoints": [
-    { "id": "vp-overview", "name": "地城全景", "bounds": [0, 0, 45, 45] },
-    { "id": "vp-chamber", "name": "主厅与暗河", "bounds": [12, 3, 34, 26] }
+    {
+      "id": "vp-overview",
+      "name": "地城全景",
+      "bounds": [
+        0,
+        0,
+        45,
+        45
+      ]
+    },
+    {
+      "id": "vp-chamber",
+      "name": "主厅与暗河",
+      "bounds": [
+        12,
+        3,
+        34,
+        26
+      ]
+    }
   ],
   "spawnPoints": [
     {

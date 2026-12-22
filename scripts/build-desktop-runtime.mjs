@@ -10,7 +10,7 @@ import { build as viteBuild } from 'vite';
 import { verifyCityClient } from './verify-city-client.mjs';
 import { releaseMapFor, releaseMapsFor } from './release-map.mjs';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
-import { inspectMapArchive } from '../src/packages/map-archive.js';
+import { inspectMapArchive, inspectRegionBundleArchive } from '../src/packages/map-archive.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const execFileAsync = promisify(execFile);
@@ -92,8 +92,8 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     await execFileAsync(process.execPath, exportArgs, { cwd: root, windowsHide: true });
     for (const entry of bundledMaps) {
       const exportedBytes = await readFile(path.join(exportTemp, entry.localized));
-      const inspected = inspectMapArchive(exportedBytes);
-      if (entry.id === primaryBundledMap.id) {
+      const inspected = entry.kind === 'region-bundle' ? inspectRegionBundleArchive(exportedBytes) : inspectMapArchive(exportedBytes);
+      if (entry.id === primaryBundledMap.id && entry.kind !== 'region-bundle') {
         const preset = resolveLanzhouExportPreset(entry.version);
         verifyLanzhouExportReceipt(inspected, preset);
       } else if (inspected.manifest.id !== entry.id || inspected.manifest.version !== entry.version || inspected.fingerprint !== entry.fingerprint) {
@@ -112,6 +112,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     let count = 0;
     for (const entry of await readdir(srcDir, { withFileTypes: true })) {
       if (!entry.isFile()) continue;
+      if (/(?:^|[-_.])(?:tests?|fixtures?|benchmark|screenshots?|test-room|performance-log)(?:[-_.]|$)/i.test(entry.name)) continue;
       if (!entry.name.toLowerCase().endsWith('.json') || entry.name.toLowerCase() === 'manifest.json') continue;
       await cp(path.join(srcDir, entry.name), path.join(destDir, entry.name));
       count += 1;

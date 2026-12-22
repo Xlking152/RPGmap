@@ -27,7 +27,7 @@ test('v3.7.0 end-to-end PF1e campaign flow across all 5 bundled .rpgmap archives
   t.after(() => rm(workDir, { recursive: true, force: true }));
 
   const exportDir = path.join(workDir, 'exported');
-  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--out', exportDir], {
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--map-version', '1.2.0', '--out', exportDir], {
     cwd: root,
     windowsHide: true,
     stdio: 'pipe',
@@ -308,10 +308,10 @@ test('v3.7.0 end-to-end PF1e campaign flow across all 5 bundled .rpgmap archives
   ).state;
   assert.equal(deriveSceneState(bridgeState.sceneEvents).featureLayers['ambush-wood-bridge'], 'L2');
 
-  // Blast in north-bank-basin (elevation -1.5m < waterLevel 0m) adjacent to ambush-river (y=23) to reach L0.
-  const basinBlast = { id: 'blast-basin-1', shape: 'circle', origin: { x: 30, y: 22 }, radius: 2.5 };
-  bridgeState = commitProgressiveDamageEvent(bridgeState, basinBlast, bridgeMap.features, [], { liquidBodies: bridgeMap.liquidBodies }).state;
-  bridgeState = commitProgressiveDamageEvent(bridgeState, { ...basinBlast, id: 'blast-basin-2' }, bridgeMap.features, [], { liquidBodies: bridgeMap.liquidBodies }).state;
+  // Breach the new dam before checking the low basin.
+  bridgeState = commitProgressiveDamageEvent(bridgeState, { id: 'blast-dam', shape: 'circle',
+    origin: { x: 29, y: 20.85 }, radius: 4, destructionEnabled: true, destructionMode: 'to_rubble' },
+    bridgeMap.features, ['wall'], bridgeMap).state;
   const bridgeDerived = deriveSceneState(bridgeState.sceneEvents);
   const floodRegions = deriveFloodRegions(
     bridgeDerived,
@@ -395,8 +395,8 @@ test('v3.7.0 end-to-end PF1e campaign flow across all 5 bundled .rpgmap archives
   assert.equal(mapPackages.list().length, 5);
 
   // Remove 2 maps, restart manager, verify no automatic reflow.
-  await mapPackages.remove({ id: 'frontier-tavern-inn', version: '1.0.0' });
-  await mapPackages.remove({ id: 'ancient-ruins-camp', version: '1.0.0' });
+  await mapPackages.remove({ id: 'frontier-tavern-inn', version: '1.0.1' });
+  await mapPackages.remove({ id: 'ancient-ruins-camp', version: '1.0.1' });
   assert.equal(mapPackages.list().length, 3);
 
   const manager2 = createBundledMapManager({ bundledDir, stateFile, mapPackages });

@@ -1,0 +1,11 @@
+{
+  "id": "cf-l4-tavern-rug-crimson",
+  "label": "酒馆绯红织纹地毯",
+  "gridSize": [4, 2.25],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "fragile",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

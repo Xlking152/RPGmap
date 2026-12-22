@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 16" width="1000" height="800">
+  <defs>
+    <pattern id="ht-yard-pat" width="6" height="6" patternUnits="userSpaceOnUse">
+      <image href="assets/courtyard-ground-v3.webp" width="6" height="6" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="ht-brick-pat" width="4" height="4" patternUnits="userSpaceOnUse">
+      <image href="assets/song-interior-brick-floor.webp" width="4" height="4" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="ht-wall-h" width="4" height="1" patternUnits="userSpaceOnUse">
+      <image href="assets/stone-wall.webp" width="4" height="1" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="ht-wall-v" width="1" height="4" patternUnits="userSpaceOnUse">
+      <image href="assets/stone-wall.webp" width="4" height="1" transform="translate(1 0) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <radialGradient id="ht-glow-brazier" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffb15e" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#f08a2e" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#f08a2e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ht-glow-lantern" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe194" stop-opacity="0.44"/>
+      <stop offset="58%" stop-color="#f4b342" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#f4b342" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="ht-shadow" x="-20%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="0.22" dy="0.26" stdDeviation="0.18" flood-color="#140e08" flood-opacity="0.46"/>
+    </filter>
+    <filter id="ht-ao-blur" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Outer courtyard rammed-earth ground -->
+  <rect x="0" y="0" width="20" height="16" fill="url(#ht-yard-pat)"/>
+  <image href="assets/street-stone-v3.webp" x="7.8" y="13.8" width="4.4" height="2.2" preserveAspectRatio="xMidYMid slice"/>
+  <image href="assets/tree-elm-canopy-v2.webp" x="0.1" y="0.2" width="2.4" height="2.4" preserveAspectRatio="xMidYMid meet" filter="url(#ht-shadow)"/>
+  <image href="assets/tree-elm-canopy-v2.webp" x="17.5" y="12.6" width="2.4" height="2.4" preserveAspectRatio="xMidYMid meet" filter="url(#ht-shadow)"/>
+
+  <!-- Realistic Song courtyard house blue-brick interior floor + soft Wall-Floor AO -->
+  <rect x="2" y="2" width="16" height="12" fill="url(#ht-brick-pat)" stroke="#383028" stroke-width="0.16"/>
+  <rect x="2.95" y="3.0" width="14.1" height="10.0" fill="none" stroke="#140d07" stroke-width="0.9" opacity="0.28" filter="url(#ht-ao-blur)" pointer-events="none"/>
+
+  <!-- Round woven mat (2x2 grids = 3.0x3.0) centered under the Baxian table to soften blue-brick floor -->
+  <image href="assets/l4_song_woven_mat_round.webp" x="8.5" y="7.0" width="3.0" height="3.0" preserveAspectRatio="xMidYMid meet" opacity="0.96"/>
+
+  <!-- Song furniture calibrated to 1 grid = 1.5m -->
+  <g filter="url(#ht-shadow)">
+    <!-- North wall altar screen & NE carved bed -->
+    <image href="assets/l4_song_screen_altar.webp" x="5.6" y="3.1" width="4.3" height="1.72" preserveAspectRatio="xMidYMid meet"/>
+    <image href="assets/l4_song_bed_carved.webp" x="13.9" y="3.2" width="3.0" height="3.0" preserveAspectRatio="xMidYMid meet"/>
+    <!-- West interior wall wardrobe & bookshelf combo (2x1 grids = 3.0x1.5 rotated flush against west wall) -->
+    <image href="assets/l4_song_wardrobe_bookshelf.webp" x="2.25" y="6.8" width="3.0" height="1.5" transform="rotate(90 3.75 7.55)" preserveAspectRatio="xMidYMid meet"/>
+    <!-- Central Baxian table sitting on woven mat -->
+    <image href="assets/song-baxian-table.webp" x="8.95" y="7.45" width="2.1" height="2.1" preserveAspectRatio="xMidYMid meet"/>
+    <!-- SE corner bronze charcoal brazier (1x1 grid = 1.5x1.5) -->
+    <image href="assets/l4_song_brazier_bronze.webp" x="14.85" y="10.65" width="1.5" height="1.5" preserveAspectRatio="xMidYMid meet"/>
+    <!-- Inside porch floor lantern stand (0.8x0.8 grid = 1.2x1.2) -->
+    <image href="assets/l4_song_lantern_stand.webp" x="6.9" y="11.2" width="1.2" height="1.2" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+
+  <!-- Subtle warm interior glow pools aligned with pre-placed lights -->
+  <circle cx="15.6" cy="11.4" r="2.1" fill="url(#ht-glow-brazier)" pointer-events="none"/>
+  <circle cx="7.5" cy="11.8" r="2.4" fill="url(#ht-glow-lantern)" pointer-events="none"/>
+
+  <!-- Exterior destructible Song timber-and-brick perimeter walls -->
+  <g filter="url(#ht-shadow)">
+    <polygon data-feature-id="house-north-wall" points="2,2 18,2 18,3 2,3" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <rect data-feature-id="house-south-wall-w1" x="2" y="13.0" width="2.6" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <rect data-feature-id="house-south-wall-w2" x="7.2" y="13.0" width="1.5" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <rect data-feature-id="house-south-wall-e1" x="11.3" y="13.0" width="1.5" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <rect data-feature-id="house-south-wall-e2" x="15.4" y="13.0" width="2.6" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <!-- Left & right vertical walls -->
+    <g data-feature-id="house-west-wall">
+      <image href="assets/stone-wall.webp" width="5.0" height="1.0" transform="translate(3.0 3.0) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <image href="assets/stone-wall.webp" width="5.0" height="1.0" transform="translate(3.0 8.0) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <rect x="2" y="3" width="1.0" height="10" fill="none" stroke="#2b221a" stroke-width="0.12"/>
+    </g>
+    <g data-feature-id="house-east-wall-n">
+      <image href="assets/stone-wall.webp" width="4.6" height="1.0" transform="translate(18.0 3.0) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <rect x="17.0" y="3.0" width="1.0" height="4.6" fill="none" stroke="#2b221a" stroke-width="0.12"/>
+    </g>
+    <g data-feature-id="house-east-wall-s">
+      <image href="assets/stone-wall.webp" width="2.8" height="1.0" transform="translate(18.0 10.2) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <rect x="17.0" y="10.2" width="1.0" height="2.8" fill="none" stroke="#2b221a" stroke-width="0.12"/>
+    </g>
+    <!-- Stone corner caps -->
+    <rect x="2" y="2" width="1.0" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <rect x="17" y="2" width="1.0" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <rect x="2" y="13" width="1.0" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <rect x="17" y="13" width="1.0" height="1.0" fill="url(#ht-wall-h)" stroke="#2b221a" stroke-width="0.12"/>
+    <!-- Timber lattice windows (transparent & climbable) -->
+    <g data-feature-id="house-win-south-west">
+      <rect x="4.6" y="13.0" width="2.6" height="1.0" fill="#5b3d24" stroke="#2c1b0e" stroke-width="0.08"/>
+      <rect x="4.76" y="13.18" width="2.28" height="0.64" fill="rgba(255,232,175,0.62)" stroke="#fef3c7" stroke-width="0.05"/>
+      <line x1="5.9" y1="13.18" x2="5.9" y2="13.82" stroke="#5b3d24" stroke-width="0.08"/>
+    </g>
+    <g data-feature-id="house-win-south-east">
+      <rect x="12.8" y="13.0" width="2.6" height="1.0" fill="#5b3d24" stroke="#2c1b0e" stroke-width="0.08"/>
+      <rect x="12.96" y="13.18" width="2.28" height="0.64" fill="rgba(255,232,175,0.62)" stroke="#fef3c7" stroke-width="0.05"/>
+      <line x1="14.1" y1="13.18" x2="14.1" y2="13.82" stroke="#5b3d24" stroke-width="0.08"/>
+    </g>
+    <g data-feature-id="house-win-east">
+      <rect x="17.0" y="7.6" width="1.0" height="2.6" fill="#5b3d24" stroke="#2c1b0e" stroke-width="0.08"/>
+      <rect x="17.18" y="7.76" width="0.64" height="2.28" fill="rgba(255,232,175,0.62)" stroke="#fef3c7" stroke-width="0.05"/>
+      <line x1="17.18" y1="8.9" x2="17.82" y2="8.9" stroke="#5b3d24" stroke-width="0.08"/>
+    </g>
+    <!-- Timber doorway threshold & jamb posts overlapping brick wall ends -->
+    <rect x="8.52" y="12.96" width="2.96" height="1.08" fill="#2a1d14" stroke="#1a110b" stroke-width="0.06"/>
+    <image href="assets/door-open.webp" x="8.65" y="12.68" width="2.7" height="1.62" preserveAspectRatio="xMidYMid meet"/>
+    <rect x="8.50" y="12.92" width="0.28" height="1.16" fill="#3f2b1c" stroke="#1e130b" stroke-width="0.05"/>
+    <rect x="11.22" y="12.92" width="0.28" height="1.16" fill="#3f2b1c" stroke="#1e130b" stroke-width="0.05"/>
+  </g>
+</svg>

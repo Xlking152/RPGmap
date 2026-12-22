@@ -18,9 +18,19 @@ $program = Join-Path $installDirectory 'RPGmap.exe'
 $uninstaller = Join-Path $installDirectory 'Uninstall RPGmap.exe'
 $dataDirectory = Join-Path $artifactRoot 'desktop-smoke/UserData'
 $evidenceDirectory = Join-Path $artifactRoot 'desktop-smoke/evidence'
-$registryLeaf = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\44512149-81ce-5f49-845b-bb30cdfa714c'
+$builder = Join-Path $taskRoot 'desktop/builder.config.cjs'
+$guid = node -p "require(process.argv[1]).nsis.guid" $builder
+if ($LASTEXITCODE -ne 0 -or $guid -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') { throw 'Invalid NSIS GUID' }
+$installKey = "HKCU:\Software\$guid"
+$registryLeaf = "Software\Microsoft\Windows\CurrentVersion\Uninstall\$guid"
 $uninstallKey = 'HKCU:\' + $registryLeaf
-$registryKeys = @($uninstallKey, ('HKLM:\' + $registryLeaf), ('HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\44512149-81ce-5f49-845b-bb30cdfa714c'))
+$registryKeys = @($installKey, $uninstallKey, ('HKLM:\' + $registryLeaf), "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$guid", "HKLM:\Software\$guid")
+function Assert-RegisteredTarget {
+  $location = (Get-ItemProperty -LiteralPath $installKey -ErrorAction Stop).InstallLocation
+  $command = (Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction Stop).UninstallString
+  if (!$location -or [IO.Path]::GetFullPath($location).TrimEnd('\') -ne $installDirectory.TrimEnd('\') -or
+      $command -notmatch ('^"' + [regex]::Escape($uninstaller) + '"(\s|$)')) { throw 'Unexpected RPGmap installation target.' }
+}
 $findings = [Collections.Generic.List[object]]::new()
 $previousExpectedSource = $env:RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT
 $testInstallationStarted = $false
@@ -50,6 +60,7 @@ function Install-IntoTestDirectory([string]$File) {
   Assert-OwnedDirectory
   $process = Start-Process -FilePath $File -ArgumentList @('/S', ('/D=' + $installDirectory)) -WindowStyle Hidden -Wait -PassThru
   if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $program)) { throw 'NSIS could not install the frozen candidate into the test directory.' }
+  Assert-RegisteredTarget
   $script:testInstallationStarted = $true
 }
 function Remove-OwnedInstallation {

@@ -3,7 +3,10 @@ export async function registerInstalledMapPackages(registry, fetchImpl = globalT
   const response = await fetchImpl('/api/packages/maps', { cache: 'no-store' });
   if (!response.ok) throw new Error('map_catalog_unavailable');
   const catalog = await response.json();
-  for (const entry of catalog.maps || []) registry.registerLoader({ ...entry, source: 'installed', load: async () => {
+  const entries = (catalog.maps || []).flatMap(item => item.kind === 'region-bundle'
+    ? item.scenes.map(scene => ({ id: scene.id, title: scene.name, version: item.version, fingerprint: item.fingerprint }))
+    : [item]);
+  for (const entry of entries) registry.registerLoader({ ...entry, source: 'installed', load: async () => {
     const url = `/api/packages/maps/${encodeURIComponent(entry.id)}/${encodeURIComponent(entry.version)}`;
     const loaded = await fetchImpl(url, { cache: 'no-store' });
     if (!loaded.ok) throw Object.assign(new Error('map_package_not_found'), { code: 'map_package_not_found' });

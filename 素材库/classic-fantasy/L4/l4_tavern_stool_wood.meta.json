@@ -1,0 +1,11 @@
+{
+  "id": "cf-l4-tavern-stool-wood",
+  "label": "酒馆橡木圆凳",
+  "gridSize": [1, 1],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "cf-l4-tavern-hearth-stone",
+  "label": "酒馆石砌壁炉",
+  "gridSize": [4, 2.5],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "stone",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinAssetId": "L3-02",
+  "defaultLight": {
+    "preset": "normal",
+    "brightCells": 4,
+    "dimCells": 8,
+    "color": "#ff923b"
+  },
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

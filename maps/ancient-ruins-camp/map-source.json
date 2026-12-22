@@ -1,15 +1,70 @@
 {
   "id": "ancient-ruins-camp",
-  "name": "荒野古遗址营地",
-  "version": "1.0.0",
+  "name": "荒野古遗迹营地",
+  "version": "1.0.1",
   "theme": "classic-fantasy",
   "gridCols": 25,
   "gridRows": 25,
   "gridSizeMeters": 1.5,
   "pixelsPerGrid": 128,
-  "initialView": [0, 0, 37.5, 37.5],
-  "L0": { "assetId": "L0-01" },
-  "L1": { "assetId": "L1-01" },
+  "initialView": [
+    0,
+    0,
+    37.5,
+    37.5
+  ],
+  "lighting": {
+    "ambientMode": "dim",
+    "defaultMaxVisionMeters": 20
+  },
+  "lights": [
+    {
+      "id": "ruins-campfire-strong",
+      "name": "石圈营火（强光 15ft）",
+      "x": 18.8,
+      "y": 18.8,
+      "elevationMeters": 0.5,
+      "preset": "strong",
+      "radiusMeters": 18,
+      "rangeMeters": 18,
+      "intensity": 1.35,
+      "color": "#ff9e4a",
+      "state": "lit",
+      "brightRadiusMeters": 9,
+      "dimRadiusMeters": 18
+    },
+    {
+      "id": "ruins-camp-lantern-west",
+      "name": "行军木棚提灯",
+      "x": 9.3,
+      "y": 23.2,
+      "elevationMeters": 1.2,
+      "preset": "strong",
+      "radiusMeters": 18,
+      "rangeMeters": 18,
+      "intensity": 0.95,
+      "color": "#ffd17a",
+      "state": "lit",
+      "brightRadiusMeters": 9,
+      "dimRadiusMeters": 18
+    }
+  ],
+  "decals": {
+    "craterBase": "L0-crater-base-deep",
+    "fire": "L1-rim-fire-embers",
+    "bludgeoning": "L1-rim-bludgeoning-cracks",
+    "force": "L1-rim-force-rift",
+    "acid": "L1-rim-acid-scorch",
+    "cold": "L1-rim-cold-frost",
+    "rubbleStone": "L3-rubble-irregular-stone",
+    "rubbleWood": "L3-rubble-irregular-wood"
+  },
+  "L0": {
+    "assetId": "L0-01"
+  },
+  "L1": {
+    "assetId": "L1-01"
+  },
   "L2": {
     "assetId": "L2-01",
     "fill": "#b5ad92",
@@ -18,23 +73,153 @@
         "id": "camp-dirt-clearing",
         "assetId": "L2-02",
         "polygon": [
-          [11.2, 13.8], [18.5, 12.6], [26.2, 14.0], [27.8, 19.6],
-          [26.0, 26.2], [19.0, 27.6], [11.6, 26.4], [9.8, 20.2]
+          [
+            11.2,
+            13.8
+          ],
+          [
+            18.5,
+            12.6
+          ],
+          [
+            26.2,
+            14
+          ],
+          [
+            27.8,
+            19.6
+          ],
+          [
+            26,
+            26.2
+          ],
+          [
+            19,
+            27.6
+          ],
+          [
+            11.6,
+            26.4
+          ],
+          [
+            9.8,
+            20.2
+          ]
         ]
       }
     ],
     "waterBodies": [],
     "decorations": [
-      { "id": "decor-ruins-tree-nw", "assetId": "L4-04C", "layer": "L4", "shadowHeightMeters": 5.5, "x": 0.4, "y": 13.8, "width": 3.4, "height": 3.4, "rotation": 20 },
-      { "id": "decor-ruins-tree-sw", "assetId": "L4-04A", "layer": "L4", "shadowHeightMeters": 5.8, "x": 1.2, "y": 29.8, "width": 4.4, "height": 4.4, "rotation": -18 },
-      { "id": "decor-ruins-bush-sw", "assetId": "L4-04D", "layer": "L4", "shadowHeightMeters": 1.4, "x": 6.4, "y": 32.5, "width": 2.6, "height": 2.4, "rotation": 32 },
-      { "id": "decor-ruins-tree-ne", "assetId": "L4-04B", "layer": "L4", "shadowHeightMeters": 5.6, "x": 32.4, "y": 1.4, "width": 4.2, "height": 4.2, "rotation": 15 },
-      { "id": "decor-ruins-bush-ne", "assetId": "L4-04E", "layer": "L4", "shadowHeightMeters": 1.4, "x": 17.2, "y": 1.6, "width": 2.6, "height": 2.4, "rotation": -24 },
-      { "id": "decor-ruins-fern-e", "assetId": "L4-04F", "layer": "L4", "shadowHeightMeters": 1.0, "x": 33.4, "y": 18.8, "width": 2.6, "height": 2.4, "rotation": 40 },
-      { "id": "decor-ruins-rubble-n", "assetId": "L4-02E", "layer": "L4", "shadowHeightMeters": 1.2, "x": 24.0, "y": 2.4, "width": 3.0, "height": 1.8, "rotation": 12 },
-      { "id": "decor-ruins-rubble-w", "assetId": "L4-02E", "layer": "L4", "shadowHeightMeters": 1.2, "x": 2.6, "y": 25.0, "width": 2.8, "height": 1.7, "rotation": -20 },
-      { "id": "decor-ruins-boulder-se", "assetId": "L4-01C", "layer": "L4", "shadowHeightMeters": 1.8, "x": 22.8, "y": 33.2, "width": 2.8, "height": 1.7, "rotation": 18 },
-      { "id": "decor-ruins-barrels-camp", "assetId": "L4-05F", "layer": "L4", "shadowHeightMeters": 1.1, "x": 10.6, "y": 19.6, "width": 1.6, "height": 1.6, "rotation": -14 }
+      {
+        "id": "decor-ruins-tree-nw",
+        "assetId": "L4-04C",
+        "layer": "L4",
+        "shadowHeightMeters": 5.5,
+        "x": 0.4,
+        "y": 13.8,
+        "width": 3.4,
+        "height": 3.4,
+        "rotation": 20
+      },
+      {
+        "id": "decor-ruins-tree-sw",
+        "assetId": "L4-04A",
+        "layer": "L4",
+        "shadowHeightMeters": 5.8,
+        "x": 1.2,
+        "y": 29.8,
+        "width": 4.4,
+        "height": 4.4,
+        "rotation": -18
+      },
+      {
+        "id": "decor-ruins-bush-sw",
+        "assetId": "L4-04D",
+        "layer": "L4",
+        "shadowHeightMeters": 1.4,
+        "x": 6.4,
+        "y": 32.5,
+        "width": 2.6,
+        "height": 2.4,
+        "rotation": 32
+      },
+      {
+        "id": "decor-ruins-tree-ne",
+        "assetId": "L4-04B",
+        "layer": "L4",
+        "shadowHeightMeters": 5.6,
+        "x": 32.4,
+        "y": 1.4,
+        "width": 4.2,
+        "height": 4.2,
+        "rotation": 15
+      },
+      {
+        "id": "decor-ruins-bush-ne",
+        "assetId": "L4-04E",
+        "layer": "L4",
+        "shadowHeightMeters": 1.4,
+        "x": 17.2,
+        "y": 1.6,
+        "width": 2.6,
+        "height": 2.4,
+        "rotation": -24
+      },
+      {
+        "id": "decor-ruins-fern-e",
+        "assetId": "L4-04F",
+        "layer": "L4",
+        "shadowHeightMeters": 1,
+        "x": 33.4,
+        "y": 18.8,
+        "width": 2.6,
+        "height": 2.4,
+        "rotation": 40
+      },
+      {
+        "id": "decor-ruins-rubble-n",
+        "assetId": "L4-02E",
+        "layer": "L4",
+        "shadowHeightMeters": 1.2,
+        "x": 24,
+        "y": 2.4,
+        "width": 3,
+        "height": 1.8,
+        "rotation": 12
+      },
+      {
+        "id": "decor-ruins-rubble-w",
+        "assetId": "L4-02E",
+        "layer": "L4",
+        "shadowHeightMeters": 1.2,
+        "x": 2.6,
+        "y": 25,
+        "width": 2.8,
+        "height": 1.7,
+        "rotation": -20
+      },
+      {
+        "id": "decor-ruins-boulder-se",
+        "assetId": "L4-01C",
+        "layer": "L4",
+        "shadowHeightMeters": 1.8,
+        "x": 22.8,
+        "y": 33.2,
+        "width": 2.8,
+        "height": 1.7,
+        "rotation": 18
+      },
+      {
+        "id": "decor-ruins-barrels-camp",
+        "assetId": "L4-05F",
+        "layer": "L4",
+        "shadowHeightMeters": 1.1,
+        "x": 10.6,
+        "y": 19.6,
+        "width": 1.6,
+        "height": 1.6,
+        "rotation": -14
+      }
     ]
   },
   "L3": {
@@ -47,10 +232,40 @@
       "name": "可爬高地石台",
       "kind": "hill",
       "assetId": "L4-01A",
-      "elevationMeters": 3.0,
+      "elevationMeters": 3,
       "polygon": [
-        [3.6, 3.2], [9.2, 2.6], [13.2, 4.0], [13.8, 9.2],
-        [12.4, 13.2], [7.2, 13.8], [3.2, 12.2], [2.8, 7.2]
+        [
+          3.6,
+          3.2
+        ],
+        [
+          9.2,
+          2.6
+        ],
+        [
+          13.2,
+          4
+        ],
+        [
+          13.8,
+          9.2
+        ],
+        [
+          12.4,
+          13.2
+        ],
+        [
+          7.2,
+          13.8
+        ],
+        [
+          3.2,
+          12.2
+        ],
+        [
+          2.8,
+          7.2
+        ]
       ]
     },
     {
@@ -59,8 +274,38 @@
       "kind": "depression",
       "elevationMeters": -1.5,
       "polygon": [
-        [26.4, 25.6], [31.2, 25.2], [34.4, 27.0], [34.8, 31.4],
-        [33.0, 34.4], [28.4, 34.8], [25.6, 32.8], [25.4, 28.6]
+        [
+          26.4,
+          25.6
+        ],
+        [
+          31.2,
+          25.2
+        ],
+        [
+          34.4,
+          27
+        ],
+        [
+          34.8,
+          31.4
+        ],
+        [
+          33,
+          34.4
+        ],
+        [
+          28.4,
+          34.8
+        ],
+        [
+          25.6,
+          32.8
+        ],
+        [
+          25.4,
+          28.6
+        ]
       ]
     }
   ],
@@ -124,7 +369,7 @@
       "material": "stone",
       "assetId": "L4-02D",
       "ruinAssetId": "L3-04",
-      "blockingHeightMeters": 3.0,
+      "blockingHeightMeters": 3,
       "x": 24,
       "y": 15,
       "width": 2.4,
@@ -141,7 +386,7 @@
       "x": 3.5,
       "y": 16.5,
       "width": 3.2,
-      "height": 2.0
+      "height": 2
     },
     {
       "id": "camp-rubble-cover",
@@ -189,15 +434,57 @@
       "blocksMovement": false,
       "blocksVision": false,
       "blockingHeightMeters": 0,
-      "x": 18.0,
-      "y": 18.0,
+      "x": 18,
+      "y": 18,
       "width": 1.6,
       "height": 1.6
+    },
+    {
+      "id": "camp-weapon-rack",
+      "name": "营地兵器架",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-weapon-rack",
+      "blockingHeightMeters": 1.4,
+      "x": 13.8,
+      "y": 21.8,
+      "width": 3,
+      "height": 1.5
+    },
+    {
+      "id": "camp-loot-chest",
+      "name": "铁箍橡木补给宝箱",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "cf-l4-chest-ironbound",
+      "blockingHeightMeters": 1,
+      "x": 20.6,
+      "y": 12.6,
+      "width": 1.5,
+      "height": 1.5
     }
   ],
   "viewpoints": [
-    { "id": "vp-overview", "name": "遗址全景", "bounds": [0, 0, 37.5, 37.5] },
-    { "id": "vp-camp", "name": "营地核心", "bounds": [10, 12, 30, 30] }
+    {
+      "id": "vp-overview",
+      "name": "遗址全景",
+      "bounds": [
+        0,
+        0,
+        37.5,
+        37.5
+      ]
+    },
+    {
+      "id": "vp-camp",
+      "name": "营地核心",
+      "bounds": [
+        10,
+        12,
+        30,
+        30
+      ]
+    }
   ],
   "spawnPoints": [
     {
@@ -227,7 +514,7 @@
       "name": "营火中心",
       "label": "营地空地",
       "x": 19.5,
-      "y": 23.0,
+      "y": 23,
       "elevationMeters": 0,
       "radiusMeters": 4.5,
       "facingDeg": 0,

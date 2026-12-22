@@ -311,5 +311,5 @@ test('Phase D Module 4: app version alignment and release-map registration', asy
   assert.match(changelog, new RegExp(`^## v${escapedVersion}$`, 'm'));
   assert.match(changelog, /^## v3\.4\.0$/m);
   assert.equal(releaseMapFor('3.4.0').version, '1.1.5');
-  assert.equal(releaseMapFor(pkg.version).version, '1.2.0');
+  assert.equal(releaseMapFor(pkg.version).version, '1.3.0');
 });

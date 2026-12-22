@@ -20,6 +20,39 @@ export function effectiveFeatureOpen(state, feature) {
   );
 }
 
+/** Effective authored window shuttered state; default false (transparent). */
+export function effectiveFeatureShuttered(state, feature) {
+  if (typeof state?.shuttered === 'boolean') return state.shuttered;
+  if (typeof feature?.shuttered === 'boolean') return feature.shuttered;
+  if (typeof feature?.interaction?.initialState?.shuttered === 'boolean') {
+    return feature.interaction.initialState.shuttered;
+  }
+  return false;
+}
+
+/** Effective window transparency; destroyed windows are always transparent, shuttered windows are opaque. */
+export function effectiveFeatureTransparent(state, feature, isDestroyed = false) {
+  if (isDestroyed) return true;
+  if (effectiveFeatureShuttered(state, feature)) return false;
+  if (typeof state?.transparent === 'boolean') return state.transparent;
+  if (typeof feature?.transparent === 'boolean') return feature.transparent;
+  if (typeof feature?.interaction?.initialState?.transparent === 'boolean') {
+    return feature.interaction.initialState.transparent;
+  }
+  return true;
+}
+
+/** Effective window climbability; destroyed windows are always climbable/passable. */
+export function effectiveFeatureClimbable(state, feature, isDestroyed = false) {
+  if (isDestroyed) return true;
+  if (typeof state?.climbable === 'boolean') return state.climbable;
+  if (typeof feature?.climbable === 'boolean') return feature.climbable;
+  if (typeof feature?.interaction?.initialState?.climbable === 'boolean') {
+    return feature.interaction.initialState.climbable;
+  }
+  return true;
+}
+
 function cloneFeatureValue(value) {
   if (Array.isArray(value)) return value.map(cloneFeatureValue);
   if (!isPlainObject(value)) return value;

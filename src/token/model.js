@@ -125,6 +125,24 @@ export function normalizeSceneToken(raw, { actorId, tokenId, actor = null, rules
     locked: source.locked === true,
     showName: source.showName !== false,
     effects: clone(array(source.effects)),
+    ...(typeof source.ownerActorId === 'string' && source.ownerActorId.trim()
+      ? { ownerActorId: source.ownerActorId.trim().slice(0, 160) }
+      : {}),
+    ...(typeof source.controllerPlayerId === 'string' && source.controllerPlayerId.trim()
+      ? { controllerPlayerId: source.controllerPlayerId.trim().slice(0, 160) }
+      : {}),
+    ...(() => {
+      const aff = typeof source.affiliationType === 'string' ? source.affiliationType.trim() : '';
+      if (!['companion', 'summon', 'follower', 'light_construct'].includes(aff)) return {};
+      return {
+        affiliationType: aff,
+        blocksMovement: typeof source.blocksMovement === 'boolean' ? source.blocksMovement : aff !== 'light_construct',
+        followOnTransition: typeof source.followOnTransition === 'boolean' ? source.followOnTransition : (aff === 'companion' || aff === 'follower'),
+      };
+    })(),
+    ...(source.baseVision && typeof source.baseVision === 'object' && !Array.isArray(source.baseVision)
+      ? { baseVision: clone(source.baseVision) }
+      : {}),
   };
 }
 

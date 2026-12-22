@@ -417,6 +417,17 @@ export function normalizeActionDefinition(raw = {}) {
       };
     }
   }
+  const rawEnvDestruct = plainObject(source.environmentDestruction) ? source.environmentDestruction : null;
+  const envMode = rawEnvDestruct && ['none', 'progressive', 'to_rubble', 'obliterate'].includes(String(rawEnvDestruct.mode || '').toLowerCase())
+    ? String(rawEnvDestruct.mode).toLowerCase()
+    : null;
+  const environmentDestruction = rawEnvDestruct ? {
+    ...(envMode ? { mode: envMode } : {}),
+    ...(cleanText(rawEnvDestruct.damageType, '', 24) ? { damageType: cleanText(rawEnvDestruct.damageType, '', 24).toLowerCase() } : {}),
+    ...(rawEnvDestruct.maxMaterialTier !== undefined && rawEnvDestruct.maxMaterialTier !== null && rawEnvDestruct.maxMaterialTier !== ''
+      ? { maxMaterialTier: rawEnvDestruct.maxMaterialTier }
+      : {}),
+  } : null;
   return {
     id,
     name,
@@ -425,6 +436,7 @@ export function normalizeActionDefinition(raw = {}) {
     ...(rawIcon ? { icon: rawIcon } : {}),
     ...(iconTone ? { iconTone } : {}),
     ...(ammo ? { ammo } : {}),
+    ...(environmentDestruction && Object.keys(environmentDestruction).length ? { environmentDestruction } : {}),
     rangeMeters: nonNegative(source.rangeMeters, 0),
     cost: normalizeCost(source.cost),
     targeting: normalizeTargeting(source.targeting),

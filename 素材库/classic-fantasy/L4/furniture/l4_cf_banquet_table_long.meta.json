@@ -1,0 +1,18 @@
+{
+  "id": "cf-l4-banquet-table-long",
+  "label": "中世纪橡木长宴桌",
+  "layer": "L4",
+  "theme": "classic-fantasy",
+  "gridSize": [3, 1],
+  "gridSpan": [3, 1],
+  "seatOffsets": [],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "wood",
+  "materialTier": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-wood",
+  "ruinAssetId": "L3-rubble-irregular-wood",
+  "source": "nano-banana"
+}

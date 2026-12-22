@@ -1,0 +1,24 @@
+{
+  "id": "se-l4-song-lantern-stand",
+  "label": "宋式落地木质宫灯架",
+  "layer": "L4",
+  "theme": "song-east",
+  "gridSize": [0.8, 0.8],
+  "gridSpan": [0.8, 0.8],
+  "seatOffsets": [],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "wood",
+  "materialTier": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-wood",
+  "ruinAssetId": "L3-rubble-irregular-wood",
+  "defaultLight": {
+    "preset": "weak",
+    "brightCells": 2,
+    "dimCells": 4,
+    "color": "#ffcf7a"
+  },
+  "source": "nano-banana"
+}

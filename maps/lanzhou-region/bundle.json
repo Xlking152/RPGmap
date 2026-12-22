@@ -1,0 +1,33 @@
+{
+  "id": "lanzhou-region",
+  "version": "1.3.0",
+  "title": "北宋兰州城",
+  "author": "RPGmap",
+  "description": "北宋兰州城 v1.3.0 正式区域包：总览图 -> 城南坊市箱庭（双独立掀顶建筑与完整宋风陈设、夜晚窗光溢洒）-> 懒克隆北宋民宅堂屋母版。",
+  "outputName": "北宋兰州城-1.3.0.rpgmap",
+  "scenes": [
+    {
+      "sceneKey": "overview",
+      "id": "lanzhou-demo-overview",
+      "name": "兰州城片区总览",
+      "role": "overview",
+      "sourceDir": "overview"
+    },
+    {
+      "sceneKey": "district-hub",
+      "id": "lanzhou-demo-south-market",
+      "name": "城南坊市箱庭",
+      "role": "district-hub",
+      "parentSceneKey": "overview",
+      "sourceDir": "district-hub"
+    },
+    {
+      "sceneKey": "house-template",
+      "id": "lanzhou-demo-house-tpl",
+      "name": "北宋民宅通用母版",
+      "role": "template",
+      "parentSceneKey": "district-hub",
+      "sourceDir": "house-template"
+    }
+  ]
+}

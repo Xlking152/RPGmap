@@ -1,0 +1,11 @@
+{
+  "id": "L1-rim-cold-frost",
+  "label": "寒霜冰晶边缘贴花",
+  "gridSize": [6, 6],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "ground",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

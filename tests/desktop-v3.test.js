@@ -218,6 +218,10 @@ test('desktop package allowlist excludes campaign data, raw maps and source maps
     'resources/bundled-maps/Lanzhou-1.1.5.rpgmap',
   ]) assert.doesNotThrow(() => assertDesktopPayloadPath(permitted), permitted);
   for (const forbidden of [
+    'resources/mcp/src/capture-phase6-lighting-screenshots.mjs',
+    'resources/app/assets/phase6-screenshot-3.png',
+    'resources/app/assets/test-room.js',
+    'resources/server/benchmark-log.mjs',
     'resources/app/assets/runtime.svg',
     'resources/app/assets/lanzhou-123.json',
     'resources/app/Lanzhou-1.1.5.rpgmap',
@@ -353,6 +357,12 @@ test('desktop stage requires bundled Lanzhou archive for 3.3.0 and later', async
 
 test('NSIS uninstaller cleans packaged mcp and bundled-maps directories without touching user data', async () => {
   const nsh = await readFile(path.join(root, 'desktop', 'installer.nsh'), 'utf8');
+  assert.doesNotMatch(nsh, /!macro customInit/);
+  for (const script of ['desktop-installer-smoke', 'desktop-release-acceptance']) {
+    const driver = await readFile(path.join(root, 'scripts', script + '.ps1'), 'utf8');
+    assert.match(driver, /require\(process.argv\[1\]\).nsis.guid/);
+    assert.match(driver, /Assert-RegisteredTarget/);
+  }
   assert.match(nsh, /RMDir "\$INSTDIR\\resources\\bundled-maps"/);
   assert.match(nsh, /RMDir "\$INSTDIR\\resources\\mcp\\src"/);
   assert.match(nsh, /RMDir "\$INSTDIR\\resources\\mcp"/);

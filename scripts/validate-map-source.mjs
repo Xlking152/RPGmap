@@ -6,7 +6,12 @@ import { prepareMapPackage } from '../src/map-package/contract.js';
 import { allocateSpawnSlots } from '../src/spatial/kernel.js';
 import { createNavigationGrid, NAVIGATION_CELL_FLAGS } from '../src/engine/navigation.js';
 import { deriveSceneState } from '../src/engine/state.js';
-import { inspectMapArchive } from '../src/packages/map-archive.js';
+import {
+  inspectMapArchive,
+  inspectRegionBundleArchive,
+  isRegionBundleManifest,
+  readMapArchiveFiles,
+} from '../src/packages/map-archive.js';
 
 const ASSET_WARN_BYTES = 25 * 1024 * 1024;
 const ASSET_ERROR_BYTES = 80 * 1024 * 1024;
@@ -201,6 +206,23 @@ export function validateMapSource({
       .map(entry => [String(entry.id), entry]),
   );
 
+  const lightIds = new Set();
+  for (const light of data.lights || []) {
+    const label = String(light?.id || '');
+    if (!label || lightIds.has(label) || !Number.isFinite(light.x) || !Number.isFinite(light.y)
+      || light.x < 0 || light.y < 0 || light.x > width || light.y > height) {
+      errors.push({ code: 'invalid_light', label, message: '光源标识重复、缺失或坐标越界' });
+      continue;
+    }
+    lightIds.add(label);
+    if (!light.attachedFeatureId) continue;
+    const host = features.find(feature => feature.id === light.attachedFeatureId);
+    if (!host || (host.floorId || 'L4-1') !== (light.floorId || 'L4-1')
+      || (light.fixtureAssetId && host.assetId !== light.fixtureAssetId)
+      || (host.center && Math.hypot(light.x - host.center[0], light.y - host.center[1]) > 1.25)) {
+      errors.push({ code: 'invalid_light_fixture', label, message: '绑定灯具缺失、跨层、贴图不符或偏离灯具中心超过 1.25 米' });
+    }
+  }
   // 1. L3 ruin pairing & asset reference checks
   let destructibleL4Count = 0;
   for (const feature of features) {
@@ -326,6 +348,151 @@ export function validateMapSource({
     checkPolygon(zone?.polygon, `terrainElevationZone:${zone?.id ?? '(unnamed)'}`, width, height, errors);
   }
 
+  // 2b. Optional multi-floor (floors[]), feature.floorId, and spatial portals[] checks
+  const rawFloors = Array.isArray(data.floors) ? data.floors : [];
+  const declaredFloorIds = new Set();
+  for (let i = 0; i < rawFloors.length; i += 1) {
+    const floor = rawFloors[i];
+    const fid = String(floor?.id ?? '').trim();
+    if (!fid) {
+      errors.push({ code: 'invalid_floor_id', label: `floors[${i}]`, message: `floors[${i}] 缺少有效的 id` });
+      continue;
+    }
+    if (declaredFloorIds.has(fid)) {
+      errors.push({ code: 'duplicate_floor_id', label: `floor:${fid}`, message: `重复的楼层 ID：${fid}` });
+      continue;
+    }
+    declaredFloorIds.add(fid);
+    const baseRef = typeof floor.baseImage === 'string'
+      ? floor.baseImage.trim()
+      : (typeof floor.baseImage?.assetRef === 'string' ? floor.baseImage.assetRef.trim() : '');
+    if (baseRef) {
+      if (isExternalUrl(baseRef)) {
+        errors.push({ code: 'external_asset_url', label: `floor:${fid}.baseImage`, message: `楼层底图禁止外链：${baseRef}` });
+      } else if (baseRef.startsWith('assets/') && !assetMap.has(baseRef)) {
+        errors.push({ code: 'missing_asset_file', label: `floor:${fid}.baseImage`, message: `楼层底图不存在于 assets Map：${baseRef}` });
+      }
+    }
+    if (floor.zRange !== undefined && floor.zRange !== null) {
+      if (!Array.isArray(floor.zRange) || floor.zRange.length !== 2
+        || !Number.isFinite(Number(floor.zRange[0])) || !Number.isFinite(Number(floor.zRange[1]))
+        || Number(floor.zRange[1]) <= Number(floor.zRange[0])) {
+        errors.push({ code: 'invalid_floor_z_range', label: `floor:${fid}.zRange`, message: `楼层 ${fid} 的 zRange 必须满足 [zMin, zMax] 且 zMin < zMax` });
+      }
+    }
+    const cutoutPoly = floor.cutoutPolygon || floor.baseImage?.cutoutPolygon;
+    if (cutoutPoly !== undefined && cutoutPoly !== null) {
+      checkPolygon(cutoutPoly, `floor:${fid}.cutoutPolygon`, width, height, errors);
+    } else if (baseRef && (floor.isRoof === true || floor.kind === 'roof' || Number(floor.floorIndex ?? i) > 0)) {
+      warnings.push({
+        code: 'missing_upper_floor_cutout',
+        label: `floor:${fid}`,
+        message: `上层/屋顶楼层 ${fid} 使用底图时建议声明 cutoutPolygon（严禁烘培屋外院落/街道）`,
+      });
+    }
+    for (let z = 0; z < (Array.isArray(floor.roofAutoHideZones) ? floor.roofAutoHideZones.length : 0); z += 1) {
+      const rawZone = floor.roofAutoHideZones[z];
+      const poly = Array.isArray(rawZone) ? rawZone : rawZone?.polygon;
+      checkPolygon(poly, `floor:${fid}.roofAutoHideZones[${z}]`, width, height, errors);
+    }
+  }
+  if (declaredFloorIds.size > 0) {
+    for (const floor of rawFloors) {
+      const fid = String(floor?.id ?? '').trim();
+      for (let z = 0; z < (Array.isArray(floor?.roofAutoHideZones) ? floor.roofAutoHideZones.length : 0); z += 1) {
+        const rawZone = floor.roofAutoHideZones[z];
+        const reveals = rawZone && !Array.isArray(rawZone) && typeof rawZone.revealsFloorId === 'string'
+          ? rawZone.revealsFloorId.trim()
+          : '';
+        if (reveals && !declaredFloorIds.has(reveals)) {
+          errors.push({
+            code: 'unknown_roof_reveal_floor',
+            label: `floor:${fid}.roofAutoHideZones[${z}]`,
+            message: `屋顶掀开区 revealsFloorId "${reveals}" 未在 floors[] 中声明`,
+          });
+        }
+      }
+    }
+    for (const feature of features) {
+      if (feature?.floorId !== undefined && feature?.floorId !== null && String(feature.floorId).trim() !== '') {
+        const ffid = String(feature.floorId).trim();
+        if (!declaredFloorIds.has(ffid)) {
+          errors.push({
+            code: 'unknown_feature_floor_id',
+            label: `feature:${feature.id}`,
+            message: `要素 ${feature.id} 引用的楼层 floorId "${ffid}" 未在 floors[] 中声明`,
+          });
+        }
+      }
+      if (feature?.zRange !== undefined && feature?.zRange !== null) {
+        if (!Array.isArray(feature.zRange) || feature.zRange.length !== 2
+          || !Number.isFinite(Number(feature.zRange[0])) || !Number.isFinite(Number(feature.zRange[1]))
+          || Number(feature.zRange[1]) <= Number(feature.zRange[0])) {
+          errors.push({
+            code: 'invalid_feature_z_range',
+            label: `feature:${feature.id}.zRange`,
+            message: `要素 ${feature.id} 的 zRange 必须满足 [zMin, zMax] 且 zMin < zMax`,
+          });
+        }
+      }
+    }
+  }
+
+  const rawPortals = Array.isArray(data.portals) ? data.portals : [];
+  const seenPortalIds = new Set();
+  for (let i = 0; i < rawPortals.length; i += 1) {
+    const portal = rawPortals[i];
+    const pid = String(portal?.id ?? '').trim();
+    if (!pid) {
+      errors.push({ code: 'invalid_portal_id', label: `portals[${i}]`, message: `portals[${i}] 缺少 id` });
+      continue;
+    }
+    if (seenPortalIds.has(pid)) {
+      errors.push({ code: 'duplicate_portal_id', label: `portal:${pid}`, message: `重复的传送门 ID：${pid}` });
+      continue;
+    }
+    seenPortalIds.add(pid);
+    const px = Number(portal.x);
+    const py = Number(portal.y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) {
+      errors.push({ code: 'invalid_portal_coordinate', label: `portal:${pid}`, message: `传送门 ${pid} 坐标非法` });
+    } else if (width > 0 && height > 0 && (px < 0 || py < 0 || px > width || py > height)) {
+      errors.push({ code: 'portal_out_of_bounds', label: `portal:${pid}`, message: `传送门 ${pid} (${px}, ${py}) 超出地图边界` });
+    }
+    if (declaredFloorIds.size > 0 && portal.floorId && !declaredFloorIds.has(String(portal.floorId).trim())) {
+      errors.push({
+        code: 'unknown_portal_source_floor',
+        label: `portal:${pid}`,
+        message: `传送门 ${pid} 所在楼层 floorId "${portal.floorId}" 未在 floors[] 中声明`,
+      });
+    }
+    if (portal.kind === 'floor') {
+      const targetFloor = String(portal.targetFloorId ?? '').trim();
+      if (declaredFloorIds.size > 0 && !declaredFloorIds.has(targetFloor)) {
+        errors.push({
+          code: 'unknown_portal_target_floor',
+          label: `portal:${pid}`,
+          message: `同图换层传送门 ${pid} 的目标楼层 "${targetFloor}" 未在 floors[] 中声明`,
+        });
+      }
+      const tx = Number(portal.targetX);
+      const ty = Number(portal.targetY);
+      if (!Number.isFinite(tx) || !Number.isFinite(ty)) {
+        errors.push({ code: 'invalid_portal_target', label: `portal:${pid}`, message: `传送门 ${pid} 目标坐标非法` });
+      } else if (width > 0 && height > 0 && (tx < 0 || ty < 0 || tx > width || ty > height)) {
+        errors.push({ code: 'portal_target_out_of_bounds', label: `portal:${pid}`, message: `传送门 ${pid} 目标点 (${tx}, ${ty}) 超出地图边界` });
+      }
+    } else if (portal.kind === 'scene') {
+      const hasTarget = [portal.targetMapId, portal.targetSceneId, portal.targetSceneKey, portal.templateMapId, portal.templateSceneKey]
+        .some(v => String(v ?? '').trim());
+      if (!hasTarget) {
+        errors.push({ code: 'invalid_portal_target_scene', label: `portal:${pid}`, message: `跨图传送门 ${pid} 缺少 targetMapId / targetSceneId / templateMapId` });
+      }
+    } else {
+      errors.push({ code: 'invalid_portal_kind', label: `portal:${pid}`, message: `传送门 ${pid} 的 kind 必须是 "floor" 或 "scene"` });
+    }
+  }
+
   // 3. Named spawn point uniqueness & walkability checks
   const rawSpawns = Array.isArray(data.spawnPoints) ? data.spawnPoints : [];
   const seenSpawnIds = new Set();
@@ -436,10 +603,39 @@ async function readDirectoryAssets(dir, prefix = '') {
   return map;
 }
 
+async function validateRegionBundleInspected(inspected, assetIndex, minPartySlots) {
+  const errors = [];
+  const warnings = [];
+  const sceneReports = [];
+  for (const [sceneKey, sceneRec] of inspected.scenes) {
+    const report = validateMapSource({
+      data: sceneRec.data,
+      svg: sceneRec.svg,
+      assets: inspected.files,
+      assetIndex,
+      options: { minPartySlots },
+    });
+    sceneReports.push({ sceneKey, id: sceneRec.id, role: sceneRec.role, ok: report.ok, errors: report.errors, warnings: report.warnings, stats: report.stats });
+    for (const err of report.errors) errors.push({ ...err, sceneKey });
+    for (const warn of report.warnings) warnings.push({ ...warn, sceneKey });
+  }
+  return {
+    ok: errors.length === 0,
+    kind: 'region-bundle',
+    id: inspected.manifest.id,
+    version: inspected.manifest.version,
+    sceneCount: inspected.manifest.scenes.length,
+    assetStats: inspected.manifest.assetStats || null,
+    errors,
+    warnings,
+    scenes: sceneReports,
+  };
+}
+
 async function runCli() {
   const target = process.argv[2];
   if (!target) {
-    console.error('Usage: node scripts/validate-map-source.mjs <map-dir-or-.rpgmap> [--min-slots N]');
+    console.error('Usage: node scripts/validate-map-source.mjs <map-or-bundle-dir-or-.rpgmap> [--min-slots N]');
     process.exit(2);
   }
   const slotsFlag = process.argv.indexOf('--min-slots');
@@ -449,11 +645,51 @@ async function runCli() {
   const indexPath = path.join(root, '素材库', '资源索引.json');
   const assetIndex = existsSync(indexPath) ? JSON.parse(await readFile(indexPath, 'utf8')) : null;
 
-  let input;
   if (resolved.toLowerCase().endsWith('.rpgmap')) {
-    const inspected = inspectMapArchive(await readFile(resolved));
-    input = { data: inspected.data, svg: inspected.svg, assets: inspected.files };
-  } else if (existsSync(path.join(resolved, 'map-source.json'))) {
+    const bytes = await readFile(resolved);
+    const rawFiles = readMapArchiveFiles(bytes, {
+      validateFile(p) {
+        if (['manifest.json', 'map.json', 'map.svg', 'README.md', 'preview.webp'].includes(p)) return;
+        if (/^scenes\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\/map\.(json|svg)$/.test(p)) return;
+        if (!p.startsWith('assets/') || !/\.(png|webp|jpe?g|gif|svg|glb)$/i.test(p)) {
+          throw new Error(`Unsupported package file: ${p}`);
+        }
+      },
+    });
+    const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(rawFiles.get('manifest.json')));
+    if (isRegionBundleManifest(manifest)) {
+      const inspected = inspectRegionBundleArchive(bytes);
+      const report = await validateRegionBundleInspected(inspected, assetIndex, minPartySlots);
+      console.log(JSON.stringify(report, null, 2));
+      if (!report.ok) process.exit(1);
+      return;
+    }
+    const inspected = inspectMapArchive(bytes);
+    const report = validateMapSource({ data: inspected.data, svg: inspected.svg, assets: inspected.files, assetIndex, options: { minPartySlots } });
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exit(1);
+    return;
+  }
+
+  if (existsSync(path.join(resolved, 'bundle.json'))) {
+    const { buildRegionBundleFromDir } = await import('./build-region-bundle.mjs');
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'rpgmap-validate-bundle-'));
+    try {
+      const built = await buildRegionBundleFromDir(resolved, { outDir: tmpDir, assetIndex });
+      const inspected = inspectRegionBundleArchive(await readFile(built.archivePath));
+      const report = await validateRegionBundleInspected(inspected, assetIndex, minPartySlots);
+      console.log(JSON.stringify(report, null, 2));
+      if (!report.ok) process.exit(1);
+      return;
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  let input;
+  if (existsSync(path.join(resolved, 'map-source.json'))) {
     const { buildStandardMapFromSource } = await import('./build-standard-map.mjs');
     input = await buildStandardMapFromSource(resolved, { assetIndex });
   } else {

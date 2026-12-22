@@ -265,3 +265,33 @@ test('setup maps tab shows one-click restore button when bundled map is uninstal
   assert.equal(descendants(conflictPanel).find(node => node.tag === 'button' && node.textContent?.includes('重装内置地图')), undefined);
   assert.equal(descendants(conflictPanel).some(node => String(node.textContent ?? '').includes('内容不同')), true);
 });
+
+test('region and four standalone archives seed, survive restart, uninstall and restore together', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'rpgmap-five-'));
+  try {
+    const { releaseMapsFor } = await import('../scripts/release-map.mjs');
+    const specs = releaseMapsFor('3.8.0');
+    const bundledDir = path.join(root, 'bundled');
+    await mkdir(bundledDir);
+    for (const spec of specs) {
+      await writeFile(path.join(bundledDir, spec.filename), await readFile(path.resolve('resources/bundled-maps', spec.localized)));
+    }
+    const open = async () => {
+      const mapPackages = await new MapPackageStore({ root: path.join(root, 'maps') }).initialize();
+      return { mapPackages, manager: createBundledMapManager({ bundledDir, mapPackages, stateFile: path.join(root,'config','state.json') }) };
+    };
+    const first = await open();
+    assert.equal((await first.manager.seedMissing()).seeded.length, 5);
+    const restarted = await open();
+    assert.equal(restarted.mapPackages.list().length, 5);
+    for (const { id, version, fingerprint } of specs) {
+      assert.equal(restarted.mapPackages.list().find(m => m.id === id).fingerprint, fingerprint);
+      await restarted.mapPackages.remove({ id, version });
+    }
+    const fresh = await open();
+    assert.equal((await fresh.manager.seedMissing()).seeded.length, 0);
+    assert.equal(fresh.mapPackages.list().length, 0);
+    await fresh.manager.restore();
+    assert.equal((await fresh.manager.listStatus()).filter(m => m.installed).length, 5);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

@@ -149,6 +149,34 @@ export function createAppShellUiV2() {
         inspect.dataset.mainTool = 'inspect';
         const vision = button(documentNode, '视野', () => { setMainTool('pan'); activatePanel('vision'); });
         vision.dataset.visionTool = 'true';
+        let lightLayerPromise = null;
+        let lightLayerCtrl = null;
+        const lightLayerBtn = button(documentNode, '光源图层', async () => {
+          if (!lightLayerCtrl) {
+            lightLayerPromise ||= import('./light-layer-controls.js').then(({ createLightLayerController }) => {
+              lightLayerCtrl = createLightLayerController(api);
+              return lightLayerCtrl;
+            });
+            await lightLayerPromise;
+          }
+          const next = lightLayerCtrl.toggle();
+          lightLayerBtn.classList.toggle('active', next);
+        });
+        lightLayerBtn.dataset.lightLayerTool = 'true';
+        let affiliationsPromise = null;
+        let affiliationsCtrl = null;
+        const affiliationsBtn = button(documentNode, '附属物', async () => {
+          if (!affiliationsCtrl) {
+            affiliationsPromise ||= import('./affiliations-panel.js').then(({ createAffiliationsPanelController }) => {
+              affiliationsCtrl = createAffiliationsPanelController(api);
+              return affiliationsCtrl;
+            });
+            await affiliationsPromise;
+          }
+          const next = affiliationsCtrl.toggle();
+          affiliationsBtn.classList.toggle('active', next);
+        });
+        affiliationsBtn.dataset.affiliationsTool = 'true';
         const dice = button(documentNode, '掷骰', () => { api.dice?.toggle?.(); });
         dice.dataset.diceTool = 'true';
         dice.setAttribute('aria-expanded', 'false');
@@ -156,7 +184,7 @@ export function createAppShellUiV2() {
           void import('./compendium-browser.js').then(({ openCompendiumBrowser }) => openCompendiumBrowser(api));
         });
         compendiumBtn.dataset.compendiumBrowserTool = 'true';
-        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision, dice, compendiumBtn);
+        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision, lightLayerBtn, affiliationsBtn, dice, compendiumBtn);
       }
 
       let exportButton = null;
@@ -418,7 +446,31 @@ export function createAppShellUiV2() {
         } else if (canControl && token.placement === 'feature') {
           actions.append(button(documentNode, '离开建筑', () => void api.movement?.exitFeature?.(token.id), 'small-button primary'));
         }
-        if (canControl) actions.append(button(documentNode, '高度', event => api.elevation?.openTokenElevationEditor?.(token.id, event), 'small-button'));
+        if (canControl) {
+          const stepElev = async (deltaMeters) => {
+            const cur = Number(token.elevationMeters) || 0;
+            const next = Math.round((cur + deltaMeters) * 100) / 100;
+            try {
+              const scene = api.world?.getActiveScene?.();
+              await api.world?.performOperations?.([{
+                type: 'token.upsert',
+                payload: { sceneId: scene?.id, token: { ...token, elevationMeters: next } },
+              }], { source: 'elevation:quick-step' });
+              api.emit?.('elevation:token-change', { tokenId: token.id, elevationMeters: next });
+            } catch (err) {
+              api.showToast?.(`高程调整失败：${err?.message || err}`, 'error');
+            }
+          };
+          const elevDown = button(documentNode, '高程 -1格', () => void stepElev(-1.5), 'small-button');
+          elevDown.dataset.tokenElevationStep = '-1.5';
+          const elevUp = button(documentNode, '高程 +1格', () => void stepElev(1.5), 'small-button');
+          elevUp.dataset.tokenElevationStep = '1.5';
+          actions.append(
+            elevDown,
+            elevUp,
+            button(documentNode, '高度', event => api.elevation?.openTokenElevationEditor?.(token.id, event), 'small-button'),
+          );
+        }
         if (canControl && !overview.restricted) {
           actions.append(button(documentNode, '技能', () => {
             void api.entities?.openToken?.(token.id, 'actions');

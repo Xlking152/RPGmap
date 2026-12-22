@@ -83,6 +83,7 @@ export async function startMapRuntimeBase({
     storageAdapter,
     initialLoad,
     runtimeAdapters,
+    loadPortalMap: reference => mapPackageRegistry.load(reference),
     tools: [
       createAppLifecycleSystem(),
       createPerformanceDiagnosticsSystem(),
@@ -128,6 +129,34 @@ export async function startMapRuntimeBase({
           api.on?.('app:destroy', () => {
             destroyed = true;
             unsub?.();
+          });
+        },
+      },
+      {
+        register(api) {
+          const hasPortals = Boolean(api.mapPackage?.portals?.length)
+            || Boolean(api.floors?.hasMultiFloor?.())
+            || Boolean(api.portals?.isTemplateInstance?.());
+          if (!api.floors?.hasMultiFloor?.() && !hasPortals) return;
+          let destroyed = false;
+          if (api.floors?.hasMultiFloor?.()) {
+            void import('../ui/floor-controls.js').then(({ createFloorControlsSystem }) => {
+              if (!destroyed) createFloorControlsSystem().register(api);
+            });
+          }
+          if (api.portals) {
+            void import('../ui/portal-controls.js').then(({ createPortalControlsSystem }) => {
+              if (!destroyed) createPortalControlsSystem().register(api);
+            });
+          }
+          const unsubSelect = api.on?.('token:select', (event) => {
+            const tokenId = event?.detail?.tokenId || event?.detail?.id;
+            const token = tokenId ? api.tokens?.get?.(tokenId) : null;
+            if (token) api.floors?.syncFromToken?.(token);
+          });
+          api.on?.('app:destroy', () => {
+            destroyed = true;
+            unsubSelect?.();
           });
         },
       },

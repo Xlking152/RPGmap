@@ -107,7 +107,7 @@ import { emptyExploration, validateExploration, enqueueExploration, explorationD
   invalidateExploration, finishExplorationChunk, selectExplorationJob } from './exploration-queue.mjs';
 import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
 import { createMcpHttpHandler } from '../../mcp/index.mjs';
-import { createDamagePreview, commitDamageEvent } from '../../src/engine/state.js';
+import { createDamagePreview, commitDamageEvent, commitProgressiveDamageEvent } from '../../src/engine/state.js';
 import { resolveTokenActor } from '../../src/token/actor.js';
 import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/index.js';
 import {
@@ -483,6 +483,9 @@ if (world.state) {
   const schemaMigration = migrateWorldSchema3State(featureMigration.state, {
     statusDefinitions: serverRuleset.statuses?.definitions,
   });
+  if (schemaMigration.state.preferences?.worldV2) {
+    schemaMigration.state.preferences.worldV2 = mapPackages.completeRegionWorld(schemaMigration.state.preferences.worldV2);
+  }
   assertWorldState(schemaMigration.state);
   for (const scene of schemaMigration.state.preferences?.worldV2?.scenes || []) validateSceneOcclusion(scene, visionMapForScene(scene));
   world.state = schemaMigration.state;
@@ -1384,7 +1387,26 @@ function authorizeOperations(session, operations) {
       }
       return value;
     }
+    if (value.type === 'actor.itemLight') {
+      const actor = world.state.preferences.worldV2.actors.find(a => a.id === payload.actorId);
+      if (actor?.type !== 'pc' || user?.ownership?.[actor.id] !== OWNERSHIP.OWNER) operationDenied('actor_not_owned', 'Only owned PC items may be lit');
+      return value;
+    }
+    if (value.type.startsWith('token.affiliation.')) {
+      const spawn = value.type === 'token.affiliation.spawn';
+      const targetId = String(spawn ? payload.ownerTokenId : payload.tokenId);
+      const { token, actor } = canonicalRecord(targetId);
+      if (!token || !sessionControlsToken(session, targetId)
+        || (spawn ? actor?.type !== 'pc' || user?.ownership?.[actor.id] !== OWNERSHIP.OWNER
+          : token.controllerPlayerId !== session.userId || !token.affiliationType)) {
+        operationDenied('token_not_controlled', 'Affiliation is not controlled by this Player');
+      }
+      return value;
+    }
     if (value.type === 'token.create') {
+      if (payload.token?.affiliationType || payload.token?.ownerActorId || payload.token?.controllerPlayerId) {
+        operationDenied('invalid_affiliation', 'Use the affiliation placement operation');
+      }
       if (String(payload.sceneId || '') !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
         operationDenied('scene_not_active', 'Players may place Tokens only in the active Scene');
       }
@@ -1459,13 +1481,55 @@ function authorizeOperations(session, operations) {
       if (Object.keys(payload.changes || {}).some(key => key !== 'name')) operationDenied('actor_classification_gm_only', 'Only the GM can change Actor classification or party');
       return value;
     }
-    if (value.type === 'scene.door.use') {
+    if (value.type === 'scene.door.use' || value.type === 'window.traverse' || value.type === 'scene.window.shutter') {
       const tokenId = String(payload.tokenId || '');
       const sceneId = String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '');
       if (sceneId !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-        operationDenied('scene_not_active', 'Players may interact with doors only in the active Scene');
+        operationDenied('scene_not_active', 'Players may interact with doors/windows only in the active Scene');
       }
       if (session.role !== 'gm') authorizeMovedToken(tokenId);
+      return value;
+    }
+    if (value.type === 'light.place') {
+      const sceneId = String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '');
+      if (sceneId !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
+        operationDenied('scene_not_active', 'Players may place lights only in the active Scene');
+      }
+      if (session.role !== 'gm') {
+        const rawLight = payload.light && typeof payload.light === 'object' ? payload.light : payload;
+        value.payload = {
+          ...payload,
+          sceneId,
+          light: { ...rawLight, ownerId: session.userId, createdByRole: 'player' },
+        };
+      }
+      return value;
+    }
+    if (value.type === 'light.move' || value.type === 'light.update' || value.type === 'light.remove') {
+      const sceneId = String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '');
+      if (sceneId !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
+        operationDenied('scene_not_active', 'Players may modify lights only in the active Scene');
+      }
+      if (session.role !== 'gm') {
+        const activeScene = (world.state?.preferences?.worldV2?.scenes || []).find(s => String(s.id) === sceneId);
+        const ids = Array.isArray(payload.lightIds) && payload.lightIds.length
+          ? payload.lightIds.map(String)
+          : (payload.lightId ? [String(payload.lightId)] : []);
+        if (!ids.length) operationDenied('invalid_light', 'Light ID is required');
+        for (const id of ids) {
+          const light = (activeScene?.lights || []).find(l => String(l.id) === id);
+          if (!light) operationDenied('light_not_found', `Light not found: ${id}`);
+          if (light.createdByRole !== 'player' || String(light.ownerId || '') !== String(session.userId || '')) {
+            operationDenied('light_not_owned', 'Players may only modify their own lights');
+          }
+          if (value.type === 'light.update' && light.state === 'destroyed') {
+            const patch = payload.patch || payload;
+            if (patch.repair === true || (patch.state && patch.state !== 'destroyed')) {
+              operationDenied('light_destroyed', 'Only the GM can repair or relight a destroyed light');
+            }
+          }
+        }
+      }
       return value;
     }
     if (value.type === 'actor.upsert') {
@@ -1937,6 +2001,18 @@ const mcpHandler = createMcpHttpHandler({
   getRuleset: () => serverRuleset,
   compendiumStore,
   getMapForScene: scene => visionMapForScene(scene),
+  getMapById: (mapId, version) => {
+    const id = String(mapId || '').trim();
+    if (!id) return null;
+    const exactVersion = version || mapPackages.list().find(entry =>
+      entry.id === id || entry.scenes?.some(scene => scene.id === id))?.version;
+    if (!exactVersion) return null;
+    try {
+      return mapPackages.get({ id, version: exactVersion }) || null;
+    } catch {
+      return null;
+    }
+  },
   validateTokenMovePath: args => validateAuthoritativeTokenMovePath({
     ...args,
     ruleset: serverRuleset,
@@ -1945,6 +2021,17 @@ const mcpHandler = createMcpHttpHandler({
   }),
   createDamagePreview,
   commitDamageEvent,
+  commitProgressiveDamageEvent,
+  onPingMap: payload => broadcastWorld({ type: 'map:ping', payload }),
+  onAudioSync: payload => broadcastWorld({ type: 'audio:sync', payload }),
+  onPushHandout: payload => {
+    for (const [socket, viewer] of sessions) {
+      const gm = viewer.role === 'gm';
+      if (!gm && (viewer.identityStatus !== 'active' || !(payload.visibility === 'all'
+        || (payload.visibility === 'selected' && payload.recipientIds.includes(String(viewer.userId)))))) continue;
+      sendSocket(socket, { type: 'handout:push', payload: gm ? payload : { ...payload, recipientIds: [] } });
+    }
+  },
   readBody: (req, limit) => requestBody(req, limit),
   sendJson,
   async commitOperations({ operations, operationId, sourceLabel = 'MCP' }) {
@@ -1955,8 +2042,14 @@ const mcpHandler = createMcpHttpHandler({
       if (!world.state) {
         throw Object.assign(new Error('World 尚未初始化，请先在 RPGmap 中启动世界'), { code: 'world_uninitialized' });
       }
+      const pendingUpserts = new Map(
+        operations
+          .filter(op => op.type === 'scene.upsert' && op.payload?.scene?.id)
+          .map(op => [String(op.payload.scene.id), op.payload.scene]),
+      );
       for (const operation of operations.filter(operation => operation.type === 'scene.activate')) {
-        const target = canonicalScene(operation.payload?.sceneId);
+        const sid = String(operation.payload?.sceneId || '');
+        const target = pendingUpserts.get(sid) || canonicalScene(sid);
         visionMapForScene(target);
       }
       const now = new Date().toISOString();
@@ -3734,8 +3827,14 @@ server.on('upgrade', (req, socket) => {
           await createRecoveryPoint({ sceneId: operations.find(operation => ['scene.environment.reset', 'scene.clear'].includes(operation.type)).payload.sceneId,
             reason: 'authoritative-scene-reset' });
         }
+        const pendingUpserts = new Map(
+          operations
+            .filter(op => op.type === 'scene.upsert' && op.payload?.scene?.id)
+            .map(op => [String(op.payload.scene.id), op.payload.scene]),
+        );
         for (const operation of operations.filter(operation => operation.type === 'scene.activate')) {
-          const target = canonicalScene(operation.payload.sceneId);
+          const sid = String(operation.payload?.sceneId || '');
+          const target = pendingUpserts.get(sid) || canonicalScene(sid);
           visionMapForScene(target);
         }
         committedOperations = operations;

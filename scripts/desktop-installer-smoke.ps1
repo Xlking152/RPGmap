@@ -12,8 +12,20 @@ if (-not $Installer) { $Installer = Join-Path $artifactRoot ('desktop/RPGmap-Set
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
 $explicitMap = $Map
 if ($explicitMap) { $explicitMap = (Resolve-Path -LiteralPath $explicitMap).Path }
-$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\44512149-81ce-5f49-845b-bb30cdfa714c'
-if (Test-Path -LiteralPath $uninstallKey) { throw 'An RPGmap installation is already registered. Uninstall the previous test installation first; this test never replaces an existing user installation.' }
+$builder = Join-Path $taskRoot 'desktop/builder.config.cjs'
+$guid = node -p "require(process.argv[1]).nsis.guid" $builder
+if ($LASTEXITCODE -ne 0 -or $guid -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') { throw 'Invalid NSIS GUID' }
+$installKey = "HKCU:\Software\$guid"
+$registryLeaf = "Software\Microsoft\Windows\CurrentVersion\Uninstall\$guid"
+$uninstallKey = 'HKCU:\' + $registryLeaf
+$registryKeys = @($installKey, $uninstallKey, ('HKLM:\' + $registryLeaf), "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$guid", "HKLM:\Software\$guid")
+function Assert-RegisteredTarget {
+  $location = (Get-ItemProperty -LiteralPath $installKey -ErrorAction Stop).InstallLocation
+  $command = (Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction Stop).UninstallString
+  if (!$location -or [IO.Path]::GetFullPath($location).TrimEnd('\') -ne $installDirectory.TrimEnd('\') -or
+      $command -notmatch ('^"' + [regex]::Escape($uninstaller) + '"(\s|$)')) { throw 'Unexpected RPGmap installation target.' }
+}
+foreach ($key in $registryKeys) { if (Test-Path -LiteralPath $key) { throw 'An RPGmap installation is already registered.' } }
 $evidenceDirectory = Join-Path $artifactRoot 'desktop-smoke/evidence'
 $dataDirectory = Join-Path $artifactRoot 'desktop-smoke/UserData'
 $findings = [Collections.Generic.List[object]]::new()
@@ -23,8 +35,10 @@ $uninstaller = Join-Path $installDirectory 'Uninstall RPGmap.exe'
 function Invoke-TestInstaller {
   $process = Start-Process -FilePath $Installer -ArgumentList @('/S', ('/D=' + $installDirectory)) -WindowStyle Hidden -Wait -PassThru
   if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $program)) { throw "Installer failed: $($process.ExitCode)" }
+  Assert-RegisteredTarget
 }
 function Invoke-TestUninstaller {
+  Assert-RegisteredTarget
   if (-not (Test-Path -LiteralPath $uninstaller)) { throw 'Test uninstaller missing.' }
   $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
   if ($process.ExitCode -ne 0) { throw "Uninstaller failed: $($process.ExitCode)" }

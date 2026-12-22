@@ -102,7 +102,17 @@ export function resolveTokenHealthBadge(health, ruleset = null) {
   return null;
 }
 
-export function createTokenViewModel({ token, actor, selected = false, ruleset, gmViewer = false, invisible = false, healthBadge = null } = {}) {
+export function createTokenViewModel({
+  token,
+  actor,
+  selected = false,
+  ruleset,
+  gmViewer = false,
+  invisible = false,
+  healthBadge = null,
+  floorDimmed = false,
+  floorBadge = '',
+} = {}) {
   if (!token || !actor || token.placement !== 'map' || token.hidden === true) return null;
   const x = finite(token.x);
   const y = finite(token.y);
@@ -144,5 +154,7 @@ export function createTokenViewModel({ token, actor, selected = false, ruleset, 
     gmOnly: token?.visibility?.mode === 'gm',
     invisible: Boolean(invisible),
     healthBadge: healthBadge ? Object.freeze({ ...healthBadge }) : null,
+    floorDimmed: Boolean(floorDimmed),
+    floorBadge: floorBadge ? String(floorBadge) : '',
   });
 }

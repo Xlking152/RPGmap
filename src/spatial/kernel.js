@@ -4,8 +4,9 @@ import { createNavigationGrid, NAVIGATION_CELL_FLAGS } from '../engine/navigatio
 import { deriveSceneState } from '../engine/state.js';
 import { isIndexableOccluderCollection, queryOccluders } from './index.js';
 import { resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
-import { effectiveFeatureOpen } from '../world/feature-states.js';
+import { effectiveFeatureOpen, effectiveFeatureShuttered, effectiveFeatureTransparent } from '../world/feature-states.js';
 import { hasImmutableVisionData } from '../vision/immutable-data.js';
+import { isFeatureWindow, resolveEffectiveSceneLights, toSpatialLightSource } from '../vision/lighting-model.js';
 
 const EPSILON = 1e-9;
 const NORMALIZED_VISION_OCCLUDERS = new WeakSet();
@@ -293,12 +294,13 @@ export function normalizeVisionOccluder(value) {
     id: String(value?.id ?? value?.featureId ?? ''),
     featureId: value?.featureId == null ? null : String(value.featureId),
     shapeId: value?.shapeId == null ? null : String(value.shapeId),
-    kind: value?.kind === 'building' || value?.kind === 'door' ? value.kind : 'wall',
+    kind: value?.kind === 'building' || value?.kind === 'door' || value?.kind === 'window' ? value.kind : 'wall',
     polygon: Object.freeze(polygon.map(point => Object.freeze(point))),
     polygons: Object.freeze(regions),
     blockingHeightMeters: height,
     passableWhenOpen: value?.passableWhenOpen === true,
     passableWhenDestroyed: value?.passableWhenDestroyed !== false,
+    ...(value?.kind === 'window' ? { shuttered: value?.shuttered === true } : {}),
   });
   NORMALIZED_VISION_OCCLUDERS.add(normalized);
   return normalized;
@@ -316,15 +318,39 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
   const legacy = Array.isArray(mapPackage?.visionOccluders) ? mapPackage.visionOccluders : null;
   const legacyIds = legacy && new Set(legacy.flatMap(raw => [raw.id, raw.featureId]
     .filter(value => value != null).map(String)));
+  const floorList = Array.isArray(mapPackage?.floors) ? mapPackage.floors : [];
+  const filterFloorId = floorList.length > 1 && typeof options.floorId === 'string' && options.floorId.trim()
+    ? options.floorId.trim()
+    : null;
+  const defaultFloorId = floorList.find(f => f?.kind !== 'roof' && f?.isRoof !== true)?.id || floorList[0]?.id || 'L4-1';
+  const targetFloorRecord = filterFloorId ? floorList.find(f => f.id === filterFloorId) : null;
+  const targetFloorBaseElev = Number(targetFloorRecord?.baseElevationMeters) || 0;
+  const matchesVisionFloor = (feature) => {
+    if (!filterFloorId || !feature) return true;
+    const fFloor = typeof feature.floorId === 'string' && feature.floorId.trim() ? feature.floorId.trim() : defaultFloorId;
+    if (fFloor === filterFloorId) return true;
+    // Upper floor viewers still see tall exterior occluders rising above their floor base elevation
+    if (fFloor === defaultFloorId && targetFloorBaseElev > 0) {
+      const h = Number(feature?.capabilities?.vision?.blockingHeightMeters ?? feature?.capabilities?.navigation?.blockingHeightMeters);
+      if (Number.isFinite(h) && h > targetFloorBaseElev + 0.5) return true;
+    }
+    return false;
+  };
   const declaredFeatures = [...features.values()].flatMap(feature => {
+    if (!matchesVisionFloor(feature)) return [];
     const vision = feature?.capabilities?.vision;
     const binding = bindings.get(String(feature.id));
+    const isWindow = isFeatureWindow(feature);
     if (legacy && (states[feature.id]?.vision?.occluder !== true
       || legacyIds.has(String(vision?.id || feature.id)) || legacyIds.has(String(feature.id)))) return [];
-    if (states[feature.id]?.vision?.occluder !== true && !binding && vision?.occluder !== true) return [];
+    if (!isWindow && states[feature.id]?.vision?.occluder !== true && !binding && vision?.occluder !== true && vision?.blocksSight !== true) return [];
     const navigation = feature?.capabilities?.navigation || {};
+    const hostFeatureId = feature?.interaction?.hostFeatureId || feature?.hostFeatureId || null;
+    const kind = isWindow ? 'window' : feature.capabilities?.openable ? 'door' : feature.category === 'building' ? 'building' : 'wall';
     return [{ ...vision, id: vision?.id || feature.id, featureId: feature.id,
-      kind: feature.capabilities?.openable ? 'door' : feature.category === 'building' ? 'building' : 'wall',
+      kind,
+      ...(hostFeatureId ? { hostShapeId: hostFeatureId } : {}),
+      ...(isWindow ? { shuttered: effectiveFeatureShuttered(states[feature.id], feature) } : {}),
       polygon: vision?.polygon || navigation.blockingPolygon || feature?.geometry?.points,
       blockingHeightMeters: vision && Object.hasOwn(vision, 'blockingHeightMeters') ? vision.blockingHeightMeters : navigation.blockingHeightMeters,
       passableWhenOpen: vision?.passableWhenOpen ?? navigation.passableWhenOpen,
@@ -338,6 +364,7 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
   const rawEntries = [];
   for (const raw of declared) {
     const feature = features.get(String(raw.featureId || raw.id));
+    if (feature && !matchesVisionFloor(feature)) continue;
     const binding = bindings.get(String(raw.featureId || raw.id));
     if (binding) continue;
     rawEntries.push({ ...raw, kind: raw.kind || (feature?.capabilities?.openable ? 'door' : feature?.category === 'building' ? 'building' : 'wall') });
@@ -345,10 +372,13 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
   for (const shape of shapes) {
     if (!shape.enabled) continue;
     const feature = features.get(shape.featureId);
+    if (feature && !matchesVisionFloor(feature)) continue;
     const vision = feature?.capabilities?.vision;
+    const isWindow = shape.kind === 'window' || isFeatureWindow(feature);
     rawEntries.push({ id: shape.featureId || shape.id, featureId: shape.featureId, shapeId: shape.id,
-      kind: shape.kind, polygon: shape.points, hostShapeId: shape.hostShapeId,
+      kind: isWindow ? 'window' : shape.kind, polygon: shape.points, hostShapeId: shape.hostShapeId,
       blockingHeightMeters: shape.blockingHeightMeters,
+      ...(isWindow ? { shuttered: shape.shuttered === true || effectiveFeatureShuttered(states[shape.featureId], feature) } : {}),
       passableWhenOpen: shape.kind === 'door' || vision?.passableWhenOpen === true,
       passableWhenDestroyed: vision?.passableWhenDestroyed !== false });
   }
@@ -403,7 +433,9 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
       const feature = features.get(featureId), state = states[featureId] || {};
       const key = JSON.stringify([scale, rawByFeature.get(featureId), feature?.geometry, feature?.capabilities,
         feature?.interaction?.initialState?.open, feature?.interaction?.initialOpen, feature?.initialOpen,
-        state.vision, state.custom, state.open, destroyed.has(featureId), hits.get(featureId) || [],
+        feature?.interaction?.initialState?.shuttered, feature?.shuttered,
+        feature?.interaction?.initialState?.transparent, feature?.transparent,
+        state.vision, state.custom, state.open, state.shuttered, state.transparent, destroyed.has(featureId), hits.get(featureId) || [],
         aperturesByHost.get(featureId) || []]);
       versions.set(featureId, featureGeometryVersion(cache, featureId, key));
     }
@@ -434,9 +466,23 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
       continue;
     }
     const open = effectiveFeatureOpen(state, feature);
+    const isWindow = occluder.kind === 'window' || isFeatureWindow(feature);
+    const isDestroyed = destroyed.has(featureId);
+    const windowShuttered = isWindow && (
+      typeof state.shuttered === 'boolean'
+        ? state.shuttered
+        : (typeof raw.shuttered === 'boolean' ? raw.shuttered : effectiveFeatureShuttered(state, feature))
+    );
+    const windowTransparent = isWindow && !windowShuttered
+      && effectiveFeatureTransparent(state, feature, isDestroyed);
     if (raw.hostShapeId) doors.push({ ...occluder, hostShapeId: raw.hostShapeId });
-    // Turning off a door leaves its aperture in the host, as before.
-    if (vision.occluder === false || occluder.passableWhenDestroyed && destroyed.has(featureId)) continue;
+    // Turning off a door or leaving a transparent unshuttered window cuts its aperture in the host wall
+    // without blocking light or line of sight. Shuttered or opaque intact windows block like walls.
+    if (vision.occluder === false || occluder.passableWhenDestroyed && isDestroyed) continue;
+    if (isWindow && windowTransparent) continue;
+    // Also honor explicit blocksLight/blocksVision false flags on non-window features
+    if (!isWindow && (feature?.blocksLight === false && feature?.blocksVision === false)) continue;
+    if (!isWindow && (vision.blocksLight === false && vision.blocksVision === false)) continue;
     const version = versionFor(featureId);
     if (pristineRefs) {
       version.normalizations ||= new Map();
@@ -463,7 +509,7 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
   for (const door of doors) {
     const hostId = aliases.get(door.hostShapeId) || door.hostShapeId;
     const host = entries.get(hostId);
-    if (!host || host.kind === 'door') continue;
+    if (!host || host.kind === 'door' || host.kind === 'window') continue;
     const featureId = String(host.featureId || host.id);
     const index = apertureSlots.get(featureId) || 0;
     apertureSlots.set(featureId, index + 1);
@@ -701,6 +747,11 @@ export function normalizeLightSource(value) {
   return Object.freeze({
     ...point,
     id: String(value?.id ?? ''),
+    ...(value.floorId ? { floorId: value.floorId } : {}),
+    ...(value.ownerTokenId ? { ownerTokenId: value.ownerTokenId } : {}),
+    ...(value.sceneLightId ? { sceneLightId: value.sceneLightId } : {}),
+    ...(Number.isFinite(value.brightRadiusMeters) ? { brightRadiusMeters: value.brightRadiusMeters } : {}),
+    ...(Number.isFinite(value.dimRadiusMeters) ? { dimRadiusMeters: value.dimRadiusMeters } : {}),
     rangeMeters,
     intensity: Math.max(0, Math.min(4, number(value?.intensity, 1))),
     color: /^#[0-9a-f]{6}$/i.test(String(value?.color || '')) ? String(value.color) : '#fff3c4',
@@ -708,19 +759,41 @@ export function normalizeLightSource(value) {
   });
 }
 
-export function deriveSceneLightSources(mapPackage, scene = null) {
-  const declared = Array.isArray(mapPackage?.lights) ? mapPackage.lights : [];
+export function deriveSceneLightSources(mapPackage, scene = null, options = {}) {
+  const floorList = Array.isArray(mapPackage?.floors) ? mapPackage.floors : [];
+  const defaultFloorId = floorList.find(f => f?.kind !== 'roof' && f?.isRoof !== true)?.id || floorList[0]?.id || 'L4-1';
+  const filterFloorId = floorList.length > 1 && typeof options?.floorId === 'string' && options.floorId.trim()
+    ? options.floorId.trim()
+    : null;
+  // Authored fixtures initialize a scene once. An empty scene list means they were removed.
+  const authored = Array.isArray(mapPackage?.lights) ? mapPackage.lights : [];
+  const sceneIds = new Set((scene?.lights || []).map(light => String(light.id)));
+  const declared = authored.filter(light => light?.state === undefined && !sceneIds.has(String(light?.id))
+    && (!filterFloorId || (light?.floorId || defaultFloorId) === filterFloorId));
   const tokenLights = (Array.isArray(scene?.tokens) ? scene.tokens : []).flatMap(token => {
     if (token?.placement !== 'map' || token?.light?.enabled !== true) return [];
+    const tokenFloor = typeof token.floorId === 'string' && token.floorId.trim() ? token.floorId.trim() : defaultFloorId;
+    if (filterFloorId && tokenFloor !== filterFloorId) return [];
     return [{
       ...token.light,
+      ...(floorList.length > 1 || token.floorId ? { floorId: tokenFloor } : {}),
+      ownerTokenId: token.id,
       id: `token-light:${String(token.id || '')}`,
       x: Number(token.x),
       y: Number(token.y),
       elevationMeters: (Number(token.elevationMeters) || 0) + (Number(token.light.elevationOffsetMeters) || 0),
     }];
   });
-  return [...declared, ...tokenLights].flatMap(value => normalizeLightSource(value) || []);
+  const effectiveLights = resolveEffectiveSceneLights(Array.isArray(scene?.lights) ? scene : {
+    lights: authored.filter(light => light?.state !== undefined && light.enabled !== false),
+  }, scene?.sceneEvents);
+  const sceneLights = effectiveLights.flatMap(light => {
+    const source = toSpatialLightSource(light, defaultFloorId);
+    if (!source) return [];
+    if (filterFloorId && source.floorId !== filterFloorId) return [];
+    return [source];
+  });
+  return [...declared, ...tokenLights, ...sceneLights].flatMap(value => normalizeLightSource(value) || []);
 }
 
 export function resolveLightingAtPoint(point, ambient = 'normal', lights = [], options = {}) {

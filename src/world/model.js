@@ -5,6 +5,7 @@ import { normalizeTokenAccess } from '../token/access.js';
 import { normalizeTokenLight } from '../token/model.js';
 import { normalizeFogState } from '../vision/fog.js';
 import { normalizeOcclusionShapes } from '../vision/occlusion-model.js';
+import { normalizeAmbientMode, normalizeMaxVisionMeters, normalizeSceneLights } from '../vision/lighting-model.js';
 import { normalizeLightweightMarker } from '../marker/model.js';
 import { normalizeFeatureStateRecords } from './feature-states.js';
 import { WORLD_SCHEMA_VERSION, WORLD_STATE_KEY } from './constants.js';
@@ -85,6 +86,15 @@ function normalizeWorldToken(raw, actorIds, { rawActorsById = new Map(), actorsB
   }
   const extension = clone(token);
   delete extension.hidden;
+  const normalizedFloorId = typeof token.floorId === 'string' && token.floorId.trim()
+    ? token.floorId.trim()
+    : undefined;
+  delete extension.floorId;
+  const maxVisionOverride = token.maxVisionMeters !== undefined && token.maxVisionMeters !== null
+    && Number.isFinite(Number(token.maxVisionMeters)) && Number(token.maxVisionMeters) > 0
+    ? Number(token.maxVisionMeters)
+    : undefined;
+  delete extension.maxVisionMeters;
   return {
     ...extension,
     id: tokenId,
@@ -98,6 +108,8 @@ function normalizeWorldToken(raw, actorIds, { rawActorsById = new Map(), actorsB
     diameterMeters: Math.max(0.1, finite(token.diameterMeters ?? token.size, 1)),
     rotation: finite(token.rotation, 0),
     elevationMeters: finite(token.elevationMeters, 0),
+    ...(normalizedFloorId ? { floorId: normalizedFloorId } : {}),
+    ...(maxVisionOverride !== undefined ? { maxVisionMeters: maxVisionOverride } : {}),
     movement: normalizeMovementState(token.movement),
     light: normalizeTokenLight(token.light),
     controllerUserIds: access.controllerUserIds,
@@ -131,6 +143,22 @@ function normalizeScene(raw, {
     seen.add(token.id);
     tokens.push(token);
   }
+  const authoredLights = mapId === fallbackMap.id && mapVersion === fallbackMap.version
+    ? mapPackage?.lights?.filter(light => light?.state !== undefined && light.enabled !== false) : null;
+  const normalizedLights = Array.isArray(source.lights)
+    ? normalizeSceneLights(source.lights)
+    : authoredLights?.length ? normalizeSceneLights(authoredLights) : undefined;
+  const normalizedLighting = source.lighting && typeof source.lighting === 'object' && !Array.isArray(source.lighting)
+    ? {
+        ambientMode: normalizeAmbientMode(source.lighting.ambientMode, 'bright'),
+        ...(source.lighting.defaultMaxVisionMeters !== undefined
+          ? { defaultMaxVisionMeters: normalizeMaxVisionMeters(source.lighting.defaultMaxVisionMeters) }
+          : {}),
+      }
+    : (typeof source.lighting === 'string' ? { ambientMode: normalizeAmbientMode(source.lighting, 'bright') } : undefined);
+  const normalizedDefaultMaxVision = source.defaultMaxVisionMeters !== undefined && source.defaultMaxVisionMeters !== null
+    ? normalizeMaxVisionMeters(source.defaultMaxVisionMeters)
+    : undefined;
   return cloneWithReplacements(source, {
     id: id(source.id, sceneIdForMap(mapId)),
     name: text(source.name, text(mapPackage?.title ?? mapPackage?.name, mapId)),
@@ -141,6 +169,9 @@ function normalizeScene(raw, {
     sceneEvents: clone(array(source.sceneEvents)),
     featureStates: normalizeFeatureStateRecords(source.featureStates),
     occlusionShapes: [...normalizeOcclusionShapes(source.occlusionShapes)],
+    ...(normalizedLights !== undefined ? { lights: normalizedLights } : {}),
+    ...(normalizedLighting !== undefined ? { lighting: normalizedLighting } : {}),
+    ...(normalizedDefaultMaxVision !== undefined ? { defaultMaxVisionMeters: normalizedDefaultMaxVision } : {}),
     fog: normalizeFogState(source.fog),
     settings: {
       ...clone(object(source.settings)),
@@ -240,6 +271,7 @@ export function createWorldV2FromRuntimeState(state, { mapPackage, ruleset, worl
       id: sceneId,
       name: text(mapPackage?.title ?? mapPackage?.name, mapRef.id),
       mapPackage: mapRef,
+      ...(mapPackage?.lighting ? { lighting: clone(mapPackage.lighting) } : {}),
       tokens,
       markers: clone(array(state?.markers)),
       attackAreas: canonicalAttackAreas(state?.attackAreas),
@@ -342,6 +374,7 @@ export function createEmptyWorldScene(world, { mapPackage, ruleset = null, id: s
     id: candidate,
     name: name || `Scene ${normalized.scenes.length + 1}`,
     mapPackage: mapRef,
+    ...(mapPackage?.lighting ? { lighting: clone(mapPackage.lighting) } : {}),
     tokens: [], markers: [], attackAreas: [], sceneEvents: [], featureStates: {}, fog: normalizeFogState(),
     settings: createDefaultSceneSettings(),
   }, { mapPackage, ruleset, actorIds: new Set(normalized.actors.map(actor => String(actor.id))) });

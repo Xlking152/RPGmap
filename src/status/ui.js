@@ -684,6 +684,42 @@ export function createStatusUiController({ api, documentNode, getContext, render
     void perform(`definition:${definition.id}`, () => statusApiCall(api, 'deleteDefinition', definition.id), '状态定义已删除');
   }
   function handleClick(event) {
+    const templateBtn = event.target?.closest?.('[data-status-template-id]');
+    if (templateBtn?.dataset?.statusTemplateId) {
+      const form = templateBtn.closest?.('[data-status-definition-form]');
+      if (!form) return false;
+      const tplId = templateBtn.dataset.statusTemplateId;
+      const TEMPLATES = {
+        'tpl-torch-light': { id: 'torch-light', name: '火把照明', category: 'buff', icon: 'flame', color: '#ffb357', lightBrightCells: 4, lightDimCells: 8, lightColor: '#ffb357' },
+        'tpl-cantrip-light': { id: 'cantrip-light', name: '光亮术', category: 'buff', icon: 'sparkles', color: '#fff0b3', lightBrightCells: 4, lightDimCells: 8, lightColor: '#fff0b3' },
+        'tpl-darkvision-12': { id: 'darkvision-12', name: '黑暗视觉 12 格', category: 'buff', icon: 'moon', color: '#94a3b8', darkvisionCells: 12 },
+        'tpl-low-light': { id: 'low-light', name: '昏暗视觉', category: 'buff', icon: 'eye', color: '#a3e635', visionLowLight: true },
+        'tpl-truesight-12': { id: 'truesight-12', name: '真视 12 格', category: 'buff', icon: 'eye', color: '#38bdf8', truesightCells: 12 },
+        'tpl-blinded': { id: 'blinded', name: '目盲', category: 'debuff', icon: 'eye-off', color: '#ef4444', visionBlinded: true },
+        'tpl-vision-share': { id: 'vision-share', name: '共享视野', category: 'buff', icon: 'eye', color: '#22d3ee', visionShareMode: 'add' },
+      };
+      const tpl = TEMPLATES[tplId];
+      if (!tpl) return false;
+      event.preventDefault();
+      const setVal = (name, val) => { const el = form.elements?.[name]; if (el && !el.readOnly) el.value = String(val ?? ''); };
+      const setChk = (name, val) => { const el = form.elements?.[name]; if (el) el.checked = Boolean(val); };
+      if (!form.dataset.statusDefinitionId) setVal('id', tpl.id);
+      setVal('name', tpl.name);
+      setVal('category', tpl.category);
+      if (tpl.icon && form.elements?.icon) form.elements.icon.value = tpl.icon;
+      setVal('color', tpl.color);
+      setVal('lightBrightCells', tpl.lightBrightCells ?? '');
+      setVal('lightDimCells', tpl.lightDimCells ?? '');
+      if (tpl.lightColor) setVal('lightColor', tpl.lightColor);
+      setVal('darkvisionCells', tpl.darkvisionCells ?? '');
+      setVal('truesightCells', tpl.truesightCells ?? '');
+      setChk('visionLowLight', tpl.visionLowLight);
+      setChk('visionBlinded', tpl.visionBlinded);
+      if (tpl.visionShareMode) setVal('visionShareMode', tpl.visionShareMode);
+      const adv = templateBtn.closest('details');
+      if (adv) adv.open = true;
+      return true;
+    }
     const actionNode = event.target?.closest?.('[data-status-action]');
     if (!actionNode) return false;
     const action = actionNode.dataset.statusAction;
@@ -778,7 +814,52 @@ export function createStatusUiController({ api, documentNode, getContext, render
       const durationUnit = String(values.get('defaultDurationUnit') || '');
       const durationValue = Math.floor(Number(values.get('defaultDurationValue')) || 0);
       const defaultDuration = durationUnit && durationValue > 0 ? { unit: durationUnit, value: durationValue } : null;
-      const definition = { id, name, description: String(values.get('description') || '').trim(), icon: String(values.get('icon') || '').trim(), color: safeColor(values.get('color')), category: String(values.get('category') || 'neutral'), scopes, maxStacks, changes, capabilities, defaultDuration };
+      const lightBrightRaw = String(values.get('lightBrightCells') ?? '').trim();
+      const lightDimRaw = String(values.get('lightDimCells') ?? '').trim();
+      const lightSource = (lightBrightRaw !== '' || lightDimRaw !== '')
+        ? {
+            preset: 'custom',
+            brightCells: Math.max(0, Number(lightBrightRaw) || 0),
+            dimCells: Math.max(0, Number(lightDimRaw) || Math.max(0, (Number(lightBrightRaw) || 0) * 2)),
+            color: safeColor(values.get('lightColor'), '#ffcf7a'),
+            active: true,
+          }
+        : undefined;
+      const darkvisionRaw = String(values.get('darkvisionCells') ?? '').trim();
+      const truesightRaw = String(values.get('truesightCells') ?? '').trim();
+      const visionLowLight = values.get('visionLowLight') === 'on';
+      const visionBlinded = values.get('visionBlinded') === 'on';
+      const visionInvisible = values.get('visionInvisible') === 'on';
+      const visionEffect = (darkvisionRaw !== '' || truesightRaw !== '' || visionLowLight || visionBlinded || visionInvisible)
+        ? {
+            ...(darkvisionRaw !== '' ? { darkvisionCells: Math.max(0, Number(darkvisionRaw) || 0) } : {}),
+            ...(truesightRaw !== '' ? { truesightCells: Math.max(0, Number(truesightRaw) || 0) } : {}),
+            ...(visionLowLight ? { lowLight: true } : {}),
+            ...(visionBlinded ? { blinded: true } : {}),
+            ...(visionInvisible ? { invisible: true } : {}),
+          }
+        : undefined;
+      const visionShareMode = String(values.get('visionShareMode') || '');
+      const visionShareTargetActorId = String(values.get('visionShareTargetActorId') || '').trim();
+      const visionShare = (visionShareMode === 'add' || visionShareMode === 'replace')
+        ? { mode: visionShareMode, targetActorId: visionShareTargetActorId }
+        : undefined;
+      const definition = {
+        id,
+        name,
+        description: String(values.get('description') || '').trim(),
+        icon: String(values.get('icon') || '').trim(),
+        color: safeColor(values.get('color')),
+        category: String(values.get('category') || 'neutral'),
+        scopes,
+        maxStacks,
+        changes,
+        capabilities,
+        defaultDuration,
+        ...(lightSource ? { lightSource } : {}),
+        ...(visionEffect ? { visionEffect } : {}),
+        ...(visionShare ? { visionShare } : {}),
+      };
       const submit = form.querySelector('[type="submit"]');
       if (submit) { submit.disabled = true; submit.textContent = '正在等待服务器确认…'; }
       void perform(`definition:${id}`, async () => { const result = await statusApiCall(api, 'upsertDefinition', definition, { actorId: context.actor?.id }); closeDefinitionEditor(); return result; }, '状态定义已获服务器确认').then(() => {

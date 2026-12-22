@@ -1,0 +1,24 @@
+{
+  "id": "cf-l4-candelabra-torch",
+  "label": "中世纪锻铁立式多头烛台火把盆",
+  "layer": "L4",
+  "theme": "classic-fantasy",
+  "gridSize": [0.8, 0.8],
+  "gridSpan": [0.8, 0.8],
+  "seatOffsets": [],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "stone",
+  "materialTier": "stone",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinRef": "L3-rubble-irregular-stone",
+  "ruinAssetId": "L3-rubble-irregular-stone",
+  "defaultLight": {
+    "preset": "normal",
+    "brightCells": 4,
+    "dimCells": 8,
+    "color": "#ffb357"
+  },
+  "source": "nano-banana"
+}

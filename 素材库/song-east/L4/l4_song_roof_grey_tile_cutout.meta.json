@@ -1,0 +1,12 @@
+{
+  "id": "se-l4-song-roof-grey-tile-cutout",
+  "label": "北宋灰青瓦屋顶",
+  "gridSize": [8, 5],
+  "blocksMovement": false,
+  "blocksVision": true,
+  "material": "stone",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinAssetId": "L3-01",
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

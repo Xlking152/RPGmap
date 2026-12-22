@@ -23,7 +23,7 @@ test('Player current card removes technical IDs and mutation buttons for uncontr
   assert.match(appShell, /棋子 ID/);
   assert.match(appShell, /角色 ID/);
   assert.match(appShell, /const canControl = !player \|\| api\.multiplayer\?\.canControlToken\?\.\(token\.id\) === true/);
-  assert.match(appShell, /if \(canControl\) actions\.append\(button\(documentNode, '高度'/);
+  assert.match(appShell, /if \(canControl\) \{\s+const stepElev = [\s\S]*?actions\.append\(\s+elevDown,\s+elevUp,\s+button\(documentNode, '高度'[^}]+\);\s+\}/);
 });
 
 test('plain C opens only the primary selected Token sheet', () => {

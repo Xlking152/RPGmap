@@ -1,0 +1,12 @@
+{
+  "id": "cf-l4-tavern-bar-counter",
+  "label": "酒馆橡木吧台",
+  "gridSize": [4, 1.5],
+  "blocksMovement": true,
+  "blocksVision": false,
+  "material": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "ruinAssetId": "L3-02",
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

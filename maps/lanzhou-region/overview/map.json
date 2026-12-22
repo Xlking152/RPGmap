@@ -1,0 +1,85 @@
+{
+  "id": "lanzhou-demo-overview",
+  "version": "1.3.0",
+  "mapPackageApiVersion": 1,
+  "name": "兰州城片区总览",
+  "title": "兰州城片区总览",
+  "width": 36,
+  "height": 24,
+  "gridSizeMeters": 2,
+  "metersPerUnit": 1,
+  "initialView": [0, 0, 36, 24],
+  "layers": [
+    { "id": "ground", "role": "base" },
+    { "id": "structures", "role": "structure" },
+    { "id": "labels", "role": "labels" }
+  ],
+  "artAssets": {
+    "ground": "assets/loess-terrain-v2.webp",
+    "decals": {
+      "craterBase": "assets/l0_crater_base_deep.webp",
+      "fire": "assets/l1_rim_fire_embers.webp",
+      "bludgeoning": "assets/l1_rim_bludgeoning_cracks.webp",
+      "force": "assets/l1_rim_force_rift.webp",
+      "acid": "assets/l1_rim_acid_scorch.webp",
+      "cold": "assets/l1_rim_cold_frost.webp",
+      "rubbleStone": "assets/l3_rubble_irregular_stone.webp",
+      "rubbleWood": "assets/l3_rubble_irregular_wood.webp"
+    },
+    "ruins": {
+      "default": {
+        "normal": "assets/song-rubble.webp",
+        "severe": "assets/song-rubble.webp"
+      }
+    }
+  },
+  "spawnPoints": [
+    {
+      "id": "sp-city-gate",
+      "name": "南城门大道",
+      "x": 18,
+      "y": 14,
+      "radiusMeters": 4,
+      "defaultFormation": "compact"
+    }
+  ],
+  "portals": [
+    {
+      "id": "portal-to-south-market",
+      "kind": "scene",
+      "name": "城南坊市入口",
+      "label": "进入城南坊市",
+      "x": 18,
+      "y": 12,
+      "radiusMeters": 3,
+      "targetSceneKey": "district-hub",
+      "targetSpawnPointId": "sp-market-gate"
+    }
+  ],
+  "features": [
+    {
+      "id": "ov-city-wall-west",
+      "name": "西段城垣",
+      "category": "wall",
+      "geometry": { "type": "polygon", "points": [[2, 4], [14, 4], [14, 6], [2, 6]] },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": { "blocksMovement": true },
+        "vision": { "blocksSight": true },
+        "destructible": true
+      }
+    },
+    {
+      "id": "ov-city-wall-east",
+      "name": "东段城垣",
+      "category": "wall",
+      "geometry": { "type": "polygon", "points": [[22, 4], [34, 4], [34, 6], [22, 6]] },
+      "ruinStyle": "default",
+      "capabilities": {
+        "navigation": { "blocksMovement": true },
+        "vision": { "blocksSight": true },
+        "destructible": true
+      }
+    }
+  ]
+}

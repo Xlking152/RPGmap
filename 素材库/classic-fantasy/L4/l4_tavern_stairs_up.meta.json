@@ -1,0 +1,11 @@
+{
+  "id": "cf-l4-tavern-stairs-up",
+  "label": "酒馆上楼橡木楼梯",
+  "gridSize": [4, 2.25],
+  "blocksMovement": false,
+  "blocksVision": false,
+  "material": "wood",
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "source": "RPGmap Phase 5.5 AI 生图入库"
+}

@@ -1,10 +1,10 @@
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { inspectMapArchive } from '../../src/packages/map-archive.js';
+import { inspectAnyMapArchive } from './package-store.mjs';
 import { writeManagedJson } from './managed-worlds.mjs';
 
 const STATE_SCHEMA_VERSION = 1;
-const mapKey = (id, version) => `${id}@${version}`;
+const mapKey = (id, version) => `${id === 'lanzhou-region-demo' ? 'lanzhou-region' : id}@${version}`;
 
 function fail(code, message = code) {
   throw Object.assign(new Error(message), { code });
@@ -48,14 +48,14 @@ async function scanBundledMaps(bundledDir) {
     if (!entry.isFile() || entry.isSymbolicLink()) continue;
     const fullPath = path.join(resolved, entry.name);
     const bytes = await readFile(fullPath);
-    const inspected = inspectMapArchive(bytes);
+    const { inspected } = inspectAnyMapArchive(bytes);
     const id = inspected.manifest.id;
     const version = inspected.manifest.version;
     found.push({
       id,
       version,
       title: inspected.manifest.title || id,
-      name: inspected.data.name || inspected.manifest.title || id,
+      name: inspected.data?.name || inspected.manifest.title || id,
       fingerprint: inspected.fingerprint,
       filename: entry.name,
       filePath: fullPath,

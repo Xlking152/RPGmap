@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 26" width="1440" height="1040">
+  <defs>
+    <pattern id="mk-yard-pat" width="7" height="7" patternUnits="userSpaceOnUse">
+      <image href="assets/courtyard-ground-v3.webp" width="7" height="7" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="mk-street-pat" width="4" height="4" patternUnits="userSpaceOnUse">
+      <image href="assets/street-stone-v3.webp" width="4" height="4" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="mk-brick-pat" width="4" height="4" patternUnits="userSpaceOnUse">
+      <image href="assets/song-interior-brick-floor.webp" width="4" height="4" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="mk-wood-pat" width="4" height="4" patternUnits="userSpaceOnUse">
+      <image href="assets/wood-plank-floor.webp" width="4" height="4" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="mk-wall-h" width="4" height="1" patternUnits="userSpaceOnUse">
+      <image href="assets/stone-wall.webp" width="4" height="1" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <pattern id="mk-wall-v" width="1" height="4" patternUnits="userSpaceOnUse">
+      <image href="assets/stone-wall.webp" width="4" height="1" transform="translate(1 0) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>
+    <linearGradient id="mk-street-v-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000"/>
+      <stop offset="10%" stop-color="#fff"/>
+      <stop offset="90%" stop-color="#fff"/>
+      <stop offset="100%" stop-color="#000"/>
+    </linearGradient>
+    <mask id="mk-street-v-mask">
+      <rect x="13.7" y="0" width="7.8" height="26" fill="url(#mk-street-v-fade)"/>
+    </mask>
+    <linearGradient id="mk-street-h-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000"/>
+      <stop offset="14%" stop-color="#fff"/>
+      <stop offset="86%" stop-color="#fff"/>
+      <stop offset="100%" stop-color="#000"/>
+    </linearGradient>
+    <mask id="mk-street-h-mask">
+      <rect x="0" y="15.7" width="36" height="5.2" fill="url(#mk-street-h-fade)"/>
+    </mask>
+    <filter id="mk-shadow" x="-15%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="0.35" dy="0.42" stdDeviation="0.32" flood-color="#140d07" flood-opacity="0.52"/>
+    </filter>
+    <filter id="mk-prop-shadow" x="-20%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="0.18" dy="0.22" stdDeviation="0.16" flood-color="#18120c" flood-opacity="0.44"/>
+    </filter>
+    <filter id="mk-ao-blur" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Courtyard & dirt base -->
+  <rect x="0" y="0" width="36" height="26" fill="url(#mk-yard-pat)"/>
+  <!-- Feathered main blue-stone market street & cross alley (0.5 grid soft transition) -->
+  <rect x="13.7" y="0" width="7.8" height="26" fill="url(#mk-street-pat)" mask="url(#mk-street-v-mask)"/>
+  <rect x="0" y="15.7" width="36" height="5.2" fill="url(#mk-street-pat)" mask="url(#mk-street-h-mask)"/>
+
+  <g data-floor-id="L4-1">
+    <!-- West Tea House interior -->
+    <rect x="3" y="5" width="11" height="10" fill="url(#mk-wood-pat)" stroke="#3e2c1c" stroke-width="0.18"/>
+    <rect x="3.85" y="6.0" width="9.3" height="8.1" fill="none" stroke="#181008" stroke-width="0.85" opacity="0.26" filter="url(#mk-ao-blur)" pointer-events="none"/>
+    <polygon data-feature-id="market-west-inn-wall" points="3,5 14,5 14,6 3,6" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.12"/>
+    <rect x="3" y="14.1" width="4.4" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="9.6" y="14.1" width="4.4" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <!-- West Tea House vertical walls -->
+    <image href="assets/stone-wall.webp" width="4.05" height="0.9" transform="translate(3.9 6) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+    <image href="assets/stone-wall.webp" width="4.05" height="0.9" transform="translate(3.9 10.05) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+    <rect x="3" y="6" width="0.9" height="8.1" fill="none" stroke="#2c241e" stroke-width="0.1"/>
+    <g data-feature-id="market-west-inn-east-wall-n">
+      <image href="assets/stone-wall.webp" width="3.2" height="0.9" transform="translate(14.0 6) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <rect x="13.1" y="6" width="0.9" height="3.2" fill="none" stroke="#2c241e" stroke-width="0.1"/>
+    </g>
+    <g data-feature-id="market-west-inn-east-wall-s">
+      <image href="assets/stone-wall.webp" width="2.3" height="0.9" transform="translate(14.0 11.8) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <rect x="13.1" y="11.8" width="0.9" height="2.3" fill="none" stroke="#2c241e" stroke-width="0.1"/>
+    </g>
+    <!-- Stone corner caps -->
+    <rect x="3" y="5" width="0.95" height="1.0" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="13.05" y="5" width="0.95" height="1.0" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="3" y="14.1" width="0.95" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="13.05" y="14.1" width="0.95" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <!-- West Tea House windows -->
+    <g data-feature-id="market-west-win-street">
+      <rect x="13.1" y="9.2" width="0.9" height="2.6" fill="#5b3d24" stroke="#2c1b0e" stroke-width="0.08"/>
+      <rect x="13.26" y="9.36" width="0.58" height="2.28" fill="rgba(255,232,175,0.62)" stroke="#fef3c7" stroke-width="0.05"/>
+      <line x1="13.26" y1="10.5" x2="13.84" y2="10.5" stroke="#5b3d24" stroke-width="0.08"/>
+    </g>
+    <g data-feature-id="market-west-win-south">
+      <rect x="10.2" y="14.1" width="2.3" height="0.9" fill="#5b3d24" stroke="#2c1b0e" stroke-width="0.08"/>
+      <rect x="10.36" y="14.26" width="1.98" height="0.58" fill="rgba(255,232,175,0.62)" stroke="#fef3c7" stroke-width="0.05"/>
+      <line x1="11.35" y1="14.26" x2="11.35" y2="14.84" stroke="#5b3d24" stroke-width="0.08"/>
+    </g>
+    <!-- West Tea House doorway -->
+    <rect x="7.22" y="14.06" width="2.56" height="0.98" fill="#2c1f16" stroke="#1b120c" stroke-width="0.06"/>
+    <image href="assets/door-open.webp" x="7.38" y="13.86" width="2.24" height="1.42" preserveAspectRatio="xMidYMid meet"/>
+    <rect x="7.20" y="14.02" width="0.26" height="1.06" fill="#3f2b1c" stroke="#1e130b" stroke-width="0.05"/>
+    <rect x="9.54" y="14.02" width="0.26" height="1.06" fill="#3f2b1c" stroke="#1e130b" stroke-width="0.05"/>
+    <!-- West Tea House Song furnishings: tea counter (2.5x1 = 3.75x1.5), woven mat, tables, lantern stand & brazier -->
+    <image href="assets/l4_song_woven_mat_round.webp" x="4.6" y="10.6" width="2.9" height="2.9" preserveAspectRatio="xMidYMid meet" opacity="0.95"/>
+    <g filter="url(#mk-prop-shadow)">
+      <image href="assets/l4_song_tea_counter.webp" x="4.6" y="6.05" width="3.75" height="1.5" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/l4_song_lantern_stand.webp" x="11.4" y="6.2" width="1.2" height="1.2" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/song-baxian-table.webp" x="4.95" y="7.95" width="2.1" height="2.1" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/song-baxian-table.webp" x="9.45" y="7.95" width="2.1" height="2.1" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/song-baxian-table.webp" x="4.95" y="11.0" width="2.1" height="2.1" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/l4_song_brazier_bronze.webp" x="11.15" y="12.05" width="1.5" height="1.5" preserveAspectRatio="xMidYMid meet"/>
+    </g>
+
+    <!-- East Courtyard House interior -->
+    <rect x="21" y="5" width="12" height="10" fill="url(#mk-brick-pat)" stroke="#3e362e" stroke-width="0.18"/>
+    <rect x="21.85" y="6.0" width="10.3" height="8.1" fill="none" stroke="#14100c" stroke-width="0.85" opacity="0.26" filter="url(#mk-ao-blur)" pointer-events="none"/>
+    <polygon data-feature-id="market-east-house-wall" points="21,5 33,5 33,6 21,6" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.12"/>
+    <rect x="21" y="14.1" width="4.8" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="28.2" y="14.1" width="4.8" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <!-- East Courtyard House vertical walls -->
+    <g data-feature-id="market-east-house-west-wall-n">
+      <image href="assets/stone-wall.webp" width="4.6" height="0.9" transform="translate(21.9 6) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <rect x="21" y="6" width="0.9" height="4.6" fill="none" stroke="#2c241e" stroke-width="0.1"/>
+    </g>
+    <g data-feature-id="market-east-house-west-wall-s">
+      <image href="assets/stone-wall.webp" width="1.1" height="0.9" transform="translate(21.9 13.0) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+      <rect x="21" y="13.0" width="0.9" height="1.1" fill="none" stroke="#2c241e" stroke-width="0.1"/>
+    </g>
+    <image href="assets/stone-wall.webp" width="4.05" height="0.9" transform="translate(33.0 6) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+    <image href="assets/stone-wall.webp" width="4.05" height="0.9" transform="translate(33.0 10.05) rotate(90)" preserveAspectRatio="xMidYMid slice"/>
+    <rect x="32.1" y="6" width="0.9" height="8.1" fill="none" stroke="#2c241e" stroke-width="0.1"/>
+    <!-- Stone corner caps -->
+    <rect x="21" y="5" width="0.95" height="1.0" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="32.05" y="5" width="0.95" height="1.0" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="21" y="14.1" width="0.95" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <rect x="32.05" y="14.1" width="0.95" height="0.9" fill="url(#mk-wall-h)" stroke="#2c241e" stroke-width="0.1"/>
+    <!-- East House windows -->
+    <g data-feature-id="market-east-win-street">
+      <rect x="21" y="10.6" width="0.9" height="2.4" fill="#5b3d24" stroke="#2c1b0e" stroke-width="0.08"/>
+      <rect x="21.16" y="10.76" width="0.58" height="2.08" fill="rgba(255,232,175,0.62)" stroke="#fef3c7" stroke-width="0.05"/>
+      <line x1="21.16" y1="11.8" x2="21.74" y2="11.8" stroke="#5b3d24" stroke-width="0.08"/>
+    </g>
+    <g data-feature-id="market-east-win-south">
+      <rect x="22.6" y="14.1" width="2.2" height="0.9" fill="#5b3d24" stroke="#2c1b0e" stroke-width="0.08"/>
+      <rect x="22.76" y="14.26" width="1.88" height="0.58" fill="rgba(255,232,175,0.62)" stroke="#fef3c7" stroke-width="0.05"/>
+      <line x1="23.7" y1="14.26" x2="23.7" y2="14.84" stroke="#5b3d24" stroke-width="0.08"/>
+    </g>
+    <!-- East Courtyard House doorway -->
+    <rect x="25.62" y="14.06" width="2.76" height="0.98" fill="#2c1f16" stroke="#1b120c" stroke-width="0.06"/>
+    <image href="assets/door-closed.webp" x="25.80" y="14.06" width="2.40" height="0.98" preserveAspectRatio="none"/>
+    <rect x="25.60" y="14.02" width="0.26" height="1.06" fill="#3f2b1c" stroke="#1e130b" stroke-width="0.05"/>
+    <rect x="28.14" y="14.02" width="0.26" height="1.06" fill="#3f2b1c" stroke="#1e130b" stroke-width="0.05"/>
+    <!-- East House Song furnishings -->
+    <image href="assets/l4_song_woven_mat_round.webp" x="24.55" y="9.55" width="3.0" height="3.0" preserveAspectRatio="xMidYMid meet" opacity="0.95"/>
+    <g filter="url(#mk-prop-shadow)">
+      <image href="assets/l4_song_screen_altar.webp" x="22.8" y="6.05" width="4.8" height="1.95" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/l4_song_bed_carved.webp" x="28.9" y="6.3" width="3.0" height="3.0" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/l4_song_wardrobe_bookshelf.webp" x="21.2" y="8.25" width="2.8" height="1.4" transform="rotate(90 22.6 8.95)" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/song-baxian-table.webp" x="24.95" y="9.95" width="2.2" height="2.2" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/l4_song_lantern_stand.webp" x="22.5" y="12.0" width="1.2" height="1.2" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/l4_song_brazier_bronze.webp" x="29.05" y="11.75" width="1.5" height="1.5" preserveAspectRatio="xMidYMid meet"/>
+    </g>
+
+    <!-- Exterior street stalls, wooden cart, street lantern stands, courtyard trees -->
+    <g filter="url(#mk-prop-shadow)">
+      <image href="assets/l4_song_lantern_stand.webp" x="14.3" y="15.2" width="1.2" height="1.2" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/l4_song_lantern_stand.webp" x="19.8" y="15.2" width="1.2" height="1.2" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/stall-01.webp" x="3.5" y="21.0" width="3.4" height="2.4" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/stall-02.webp" x="7.8" y="21.1" width="3.4" height="2.4" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/stall-03.webp" x="24.5" y="21.0" width="3.4" height="2.4" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/tree-elm-canopy-v2.webp" x="0.2" y="1.0" width="3.8" height="3.8" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/tree-elm-canopy-v2.webp" x="31.8" y="0.8" width="4.0" height="4.0" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/tree-elm-canopy-v2.webp" x="0.4" y="20.4" width="3.4" height="3.4" preserveAspectRatio="xMidYMid meet"/>
+      <image href="assets/tree-elm-canopy-v2.webp" x="30.2" y="20.6" width="4.2" height="4.2" preserveAspectRatio="xMidYMid meet"/>
+    </g>
+  </g>
+
+  <!-- Independent lift-off realistic Song Dynasty roofs with full overhanging eaves -->
+  <g data-floor-id="L4-roof" pointer-events="none">
+    <g data-roof-zone="roof-west-inn" filter="url(#mk-shadow)">
+      <image href="assets/market-shop-01.webp" x="2.2" y="4.4" width="12.6" height="11.2" preserveAspectRatio="xMidYMid slice"/>
+    </g>
+    <g data-roof-zone="roof-east-house" filter="url(#mk-shadow)">
+      <image href="assets/l4_song_roof_grey_tile_cutout.webp" x="20.05" y="4.15" width="13.9" height="11.7" preserveAspectRatio="none"/>
+    </g>
+  </g>
+</svg>

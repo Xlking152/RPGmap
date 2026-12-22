@@ -176,7 +176,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 38 native map control, story, compendium, progression, audio, handout, ping, disposition, and scene transition tools', async () => {
+test('MCP initialize and tools/list expose all 43 native map control, story, compendium, progression, audio, handout, ping, disposition, and scene transition tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -187,8 +187,8 @@ test('MCP initialize and tools/list expose all 38 native map control, story, com
   assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 38);
-  assert.equal(READONLY_TOOLS.length, 9);
+  assert.equal(names.length, 43);
+  assert.equal(READONLY_TOOLS.length, 10);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
     'search_compendium', 'get_compendium_item', 'grant_compendium_item',
@@ -201,6 +201,7 @@ test('MCP initialize and tools/list expose all 38 native map control, story, com
     'award_xp', 'preview_level_up', 'apply_level_up',
     'list_audio_playlists', 'play_audio', 'push_handout', 'ping_map',
     'set_actor_disposition', 'transition_scene_tokens',
+    'list_scene_portals', 'use_portal', 'manage_lights', 'traverse_window', 'set_window_shutter',
   ]) {
     assert.ok(names.includes(required), `missing tool ${required}`);
   }
@@ -625,7 +626,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 38);
+  assert.equal(resGet.body.tools.length, 43);
   assert.equal(resGet.body.readOnly, false);
 
   // Untrusted browser Origin is rejected on loopback without secret
@@ -1082,7 +1083,7 @@ test('MCP full story & combat loop tools: get_actor_sheet, post_narration, spend
   // 9. Read-only mode allows get_actor_sheet and preview_level_up and blocks all write tools
   const ro = createHarness({ readOnly: true, rulesetId: 'pf1e' });
   const roList = await ro.runtime.handleRpcMessage({ jsonrpc: '2.0', id: 416, method: 'tools/list' });
-  assert.equal(roList.result.tools.length, 9);
+  assert.equal(roList.result.tools.length, 10);
   assert.ok(roList.result.tools.some(t => t.name === 'get_actor_sheet'));
   assert.ok(roList.result.tools.some(t => t.name === 'preview_level_up'));
   assert.ok(roList.result.tools.some(t => t.name === 'list_audio_playlists'));
@@ -1195,6 +1196,7 @@ test('Phase C MCP tools: list_audio_playlists, play_audio, push_handout, ping_ma
   assert.equal(JSON.parse(playRes.result.content[0].text).status, 'ok');
   assert.equal(lastAudio.ambienceId, 'rain');
   assert.equal(lastAudio.volume, 0.7);
+  assert.equal(lastAudio.sceneId, world.state.preferences.worldV2.activeSceneId);
 
   const handoutRes = await runtime.handleRpcMessage({
     jsonrpc: '2.0', id: 603, method: 'tools/call',
@@ -1203,6 +1205,7 @@ test('Phase C MCP tools: list_audio_playlists, play_audio, push_handout, ping_ma
   const handoutBody = JSON.parse(handoutRes.result.content[0].text);
   assert.equal(handoutBody.handout.visibility, 'selected');
   assert.equal(lastHandout.title, '遗迹信函');
+  assert.equal(lastHandout.sceneId, world.state.preferences.worldV2.activeSceneId);
 
   const pingRes = await runtime.handleRpcMessage({
     jsonrpc: '2.0', id: 604, method: 'tools/call',
@@ -1436,4 +1439,17 @@ test('get_actor_sheet exposes primaryWeapon, ammo, encumbrance and spend_resourc
   assert.equal(spend.infiniteAmmo, true);
   assert.equal(spend.delta, 0);
   assert.equal(commits.at(-1).operations.some(op => op.type === 'actor.runtime.perform'), false);
+});
+
+test('area query and cast exclude tokens occupying the same coordinates on another floor', async () => {
+  const { runtime, world } = createHarness();
+  const tokens = world.state.preferences.worldV2.scenes[0].tokens;
+  tokens.find(t => t.id === 'tok-e1').floorId = 'L4-2';
+  for (const name of ['query_area_targets', 'cast_area_attack']) {
+    const reply = await runtime.callTool(name, { shape: 'circle', anchorTokenId: 'tok-hero',
+      floorId: 'L4-1', radiusMeters: 30, excludeTokenIds: ['tok-hero'] });
+    assert.ok(!reply.isError, reply.content[0].text);
+    const data = JSON.parse(reply.content[0].text);
+    assert.ok(!data.hitTargets.some(hit => hit.tokenId === 'tok-e1'));
+  }
 });

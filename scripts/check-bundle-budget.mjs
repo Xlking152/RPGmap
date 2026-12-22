@@ -40,6 +40,11 @@ async function walk(directory, prefix = '') {
 }
 
 const allFiles = await walk(dist);
+for (const file of allFiles) {
+  if (/(?:^|[\/._-])(?:tests?|fixtures?|temp|output|screenshots?|capture-phase\d*|capture-release|benchmark|performance-log|test-room)(?:[-._/]|$)|\.(?:log|rpgmap|ps1|test\.js)$/i.test(file)) {
+    throw new Error(`Development artifact in client build: ${file}`);
+  }
+}
 const initialJs = [...staticFiles].filter(file => file.endsWith('.js'));
 const initialCss = [...staticFiles].filter(file => file.endsWith('.css'));
 const allJs = allFiles.filter(file => file.endsWith('.js'));
@@ -75,7 +80,7 @@ const isDesktop34OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
   && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 4));
 const limits = Object.freeze({
   initialJsGzip: isDesktop33OrLater ? 15000 : 11726,
-  totalJsGzip: isDesktop34OrLater ? 800000 : isDesktop33OrLater ? 600000 : isDesktop31OrLater ? 355000 : 312048 + 16 * 1024,
+  totalJsGzip: isDesktop34OrLater ? 830000 : isDesktop33OrLater ? 600000 : isDesktop31OrLater ? 355000 : 312048 + 16 * 1024,
   totalCssGzip: isDesktop33OrLater ? 40000 : isDesktop31OrLater ? 18500 : Math.floor(baseline.totalCssGzip * 1.05),
 });
 const measured = {

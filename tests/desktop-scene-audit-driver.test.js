@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
-const source = await readFile(new URL('../scripts/desktop-browser-smoke.mjs', import.meta.url), 'utf8');
+const source = (await readFile(new URL('../scripts/desktop-browser-smoke.mjs', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
 function functionFromDriver(name) {
   const start = source.indexOf(`function ${name}(`);
   assert.notEqual(start, -1);

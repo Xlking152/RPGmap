@@ -35,6 +35,31 @@ export function renderStatusDefinitionEditor(definition = null) {
     <label>说明<textarea name="description" maxlength="4000" rows="2">${escapeHtml(current.description || '')}</textarea></label>
     <fieldset class="status-scope-options"><legend>可作用范围</legend><label><input type="checkbox" name="scopes" value="actor" ${scopes.has('actor') ? 'checked' : ''}> 角色状态</label><label><input type="checkbox" name="scopes" value="token" ${scopes.has('token') ? 'checked' : ''}> 棋子状态</label></fieldset>
     <fieldset class="status-capability-grid"><legend>能力效果</legend><label>移动 ${capability('canMove', capabilities.canMove == null ? '' : String(capabilities.canMove))}</label><label>互动 ${capability('canInteract', capabilities.canInteract == null ? '' : String(capabilities.canInteract))}</label><label>战斗行动 ${capability('canActInCombat', capabilities.canActInCombat == null ? '' : String(capabilities.canActInCombat))}</label><label>视野精度 <select name="visionPrecision"><option value="">继承默认</option><option value="vague" ${capabilities.visionPrecision === 'vague' ? 'selected' : ''}>仅模糊</option></select></label><label class="status-capability-checkbox"><input type="checkbox" name="collisionBypassStructure" ${capabilities.collisionBypassGroups?.includes?.('structure') ? 'checked' : ''}> 可穿越建筑阻挡</label></fieldset>
+    <details class="status-definition-advanced" ${(current.lightSource || current.visionEffect || current.visionShare) ? 'open' : ''}><summary>发光 / 视野感知 / 视野共享（按格）</summary>
+      <div class="status-definition-grid">
+        <label>发光明亮格<input name="lightBrightCells" type="number" min="0" step="0.5" value="${current.lightSource?.brightCells ?? ''}" placeholder="如 4"></label>
+        <label>发光昏暗格<input name="lightDimCells" type="number" min="0" step="0.5" value="${current.lightSource?.dimCells ?? ''}" placeholder="如 8"></label>
+        <label>光色<input name="lightColor" type="color" value="${safeColor(current.lightSource?.color, '#ffcf7a')}"></label>
+        <label>黑暗视觉格<input name="darkvisionCells" type="number" min="0" step="1" value="${current.visionEffect?.darkvisionCells ?? ''}" placeholder="如 12"></label>
+        <label>真视格<input name="truesightCells" type="number" min="0" step="1" value="${current.visionEffect?.truesightCells ?? ''}" placeholder="如 12"></label>
+        <label>共享视野模式<select name="visionShareMode"><option value="">不共享</option><option value="add" ${current.visionShare?.mode === 'add' ? 'selected' : ''}>同步叠加 (add)</option><option value="replace" ${current.visionShare?.mode === 'replace' ? 'selected' : ''}>附身借眼 (replace)</option></select></label>
+        <label>共享目标角色 ID<input name="visionShareTargetActorId" maxlength="160" value="${escapeHtml(current.visionShare?.targetActorId || '')}" placeholder="actor-id"></label>
+      </div>
+      <div class="status-scope-options">
+        <label><input type="checkbox" name="visionLowLight" ${current.visionEffect?.lowLight ? 'checked' : ''}> 昏暗视觉</label>
+        <label><input type="checkbox" name="visionBlinded" ${current.visionEffect?.blinded ? 'checked' : ''}> 目盲</label>
+        <label><input type="checkbox" name="visionInvisible" ${current.visionEffect?.invisible ? 'checked' : ''}> 隐身标记</label>
+      </div>
+      <div class="status-template-chips" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">
+        <button type="button" class="small-button" data-status-template-id="tpl-torch-light">火把 (4/8格)</button>
+        <button type="button" class="small-button" data-status-template-id="tpl-cantrip-light">光亮术 (4/8格)</button>
+        <button type="button" class="small-button" data-status-template-id="tpl-darkvision-12">黑暗视觉 (12格)</button>
+        <button type="button" class="small-button" data-status-template-id="tpl-low-light">昏暗视觉</button>
+        <button type="button" class="small-button" data-status-template-id="tpl-truesight-12">真视 (12格)</button>
+        <button type="button" class="small-button" data-status-template-id="tpl-blinded">目盲</button>
+        <button type="button" class="small-button" data-status-template-id="tpl-vision-share">共享视野</button>
+      </div>
+    </details>
     <details class="status-definition-advanced" ${current.changes?.length ? 'open' : ''}><summary>高级数值效果</summary><label>数值变化<textarea name="changes" rows="3" aria-label="数值变化，格式为属性路径、方式和数值，以竖线分隔">${escapeHtml(changesText(current.changes))}</textarea><small>仅限角色范围 · 白名单属性</small></label></details>
     <footer><button type="button" class="small-button" data-status-action="definition-close">取消</button><button type="submit" class="small-button primary">保存定义</button></footer>
   </form></div>`;
