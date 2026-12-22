@@ -17,7 +17,11 @@ import { sourceAudienceSnapshotChanges } from './audience-snapshot.js';
 import { renderUiIcon } from '../ui/icons.js';
 
 const REVISION_CONFLICT_RETRY_LIMIT = 3;
-const REVISION_RETRY_INTENTS = new Set(['chat.append', 'status.apply', 'status.remove']);
+// A portal arrival can publish exploration while the form is being submitted.
+// Spawn/dismiss target a stable token ID. The server revalidates ownership
+// and the target on retry. Never replay an absolute share-mode replacement.
+const REVISION_RETRY_INTENTS = new Set(['chat.append', 'status.apply', 'status.remove',
+  'token.affiliation.spawn', 'token.affiliation.dismiss']);
 
 function canRetryDocumentIntent(operation) {
   return operation?.documentBatch === true && Array.isArray(operation.writes) && operation.writes.length > 0

@@ -28,7 +28,8 @@ function reference(value) {
   validateMapArchivePath(id); validateMapArchivePath(version);
   return { id, version };
 }
-const key = ref => JSON.stringify([ref.id === 'lanzhou-region-demo' ? 'lanzhou-region' : ref.id, ref.version]);
+const canonicalMapId = id => id === 'lanzhou-region-demo' ? 'lanzhou-region' : id;
+const key = ref => JSON.stringify([canonicalMapId(ref.id), ref.version]);
 function freeze(value, seen = new WeakSet()) {
   if (value && typeof value === 'object' && !seen.has(value)) {
     seen.add(value); Object.values(value).forEach(child => freeze(child, seen)); Object.freeze(value);
@@ -271,7 +272,7 @@ export class MapPackageStore {
     const next = structuredClone(world);
     next.regionBundleTemplates ??= {};
     for (const bundle of bundles) {
-      const id = bundle.id === 'lanzhou-region-demo' ? 'lanzhou-region' : bundle.id;
+      const id = canonicalMapId(bundle.id);
       const { registeredScenes, registeredTemplates } = registerRegionBundleScenes({}, { manifest: { ...bundle, id } });
       const templates = Object.hasOwn(next.regionBundleTemplates, id) ? next.regionBundleTemplates[id] : {};
       for (const tpl of registeredTemplates) {
@@ -350,7 +351,7 @@ export class MapPackageStore {
         const candidate = item?.map ?? item?.mapPackage ?? item;
         const id = candidate?.id ?? candidate?.mapId, version = candidate?.version ?? candidate?.mapVersion;
         if (!id) return true;
-        if (id === ref.id && (!version || version === ref.version)) return true;
+        if (canonicalMapId(id) === canonicalMapId(ref.id) && (!version || version === ref.version)) return true;
         if (bundleSceneIds?.has(id) && (!version || version === ref.version)) return true;
         return false;
       });
