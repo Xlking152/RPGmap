@@ -172,8 +172,12 @@ export function createAffiliationsPanelController(api) {
   function render() {
     if (!open) { panel.hidden = true; return; }
     panel.hidden = false;
-    const scene = activeSceneFromApi(api);
-    const list = ownedAffiliations(scene, viewerContext(api));
+    const existing = panel.querySelector('[data-aff-form]');
+    if (activeForm && existing?.dataset.affForm === activeForm) {
+      // Refresh cards without detaching focused inputs on a remote state update.
+      renderCards();
+      return;
+    }
 
     let formHtml = '';
     if (activeForm === 'light') {
@@ -210,6 +214,44 @@ export function createAffiliationsPanelController(api) {
       </form>`;
     }
 
+    panel.innerHTML = `
+      <div class="rpgmap-aff-head">
+        <strong>附属物 / 召唤物</strong>
+        <button type="button" class="rpgmap-aff-btn" data-aff-close>关闭</button>
+      </div>
+      <div class="rpgmap-aff-actions">
+        <button type="button" class="rpgmap-aff-btn primary" data-aff-open="light">🔥 投放火焰/光球</button>
+        <button type="button" class="rpgmap-aff-btn" data-aff-open="summon">🦉 创建召唤物/宝宝</button>
+      </div>
+      ${formHtml}
+      <div class="rpgmap-aff-list"></div>
+    `;
+
+    panel.querySelector('[data-aff-close]')?.addEventListener('click', () => setOpen(false));
+    panel.querySelectorAll('[data-aff-open]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeForm = activeForm === btn.dataset.affOpen ? null : btn.dataset.affOpen;
+        render();
+      });
+    });
+    panel.querySelector('[data-aff-cancel]')?.addEventListener('click', () => { activeForm = null; render(); });
+
+    for (const kind of ['light', 'summon']) {
+      const form = panel.querySelector(`[data-aff-form="${kind}"]`);
+      form?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        void spawnAffiliation(kind, new FormData(form));
+      });
+    }
+
+    renderCards();
+  }
+
+  function renderCards() {
+    const container = panel.querySelector('.rpgmap-aff-list');
+    if (!container) return;
+    const scene = activeSceneFromApi(api);
+    const list = ownedAffiliations(scene, viewerContext(api));
     const cardsHtml = list.length ? list.map(tok => {
       const isConstruct = tok.affiliationType === 'light_construct';
       const shareEff = (tok.effects || []).find(e => e?.visionShare);
@@ -230,36 +272,7 @@ export function createAffiliationsPanelController(api) {
       </div>`;
     }).join('') : '<div class="rpgmap-aff-empty">当前没有已投放的光球或召唤物</div>';
 
-    panel.innerHTML = `
-      <div class="rpgmap-aff-head">
-        <strong>附属物 / 召唤物</strong>
-        <button type="button" class="rpgmap-aff-btn" data-aff-close>关闭</button>
-      </div>
-      <div class="rpgmap-aff-actions">
-        <button type="button" class="rpgmap-aff-btn primary" data-aff-open="light">🔥 投放火焰/光球</button>
-        <button type="button" class="rpgmap-aff-btn" data-aff-open="summon">🦉 创建召唤物/宝宝</button>
-      </div>
-      ${formHtml}
-      <div class="rpgmap-aff-list">${cardsHtml}</div>
-    `;
-
-    panel.querySelector('[data-aff-close]')?.addEventListener('click', () => setOpen(false));
-    panel.querySelectorAll('[data-aff-open]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeForm = activeForm === btn.dataset.affOpen ? null : btn.dataset.affOpen;
-        render();
-      });
-    });
-    panel.querySelector('[data-aff-cancel]')?.addEventListener('click', () => { activeForm = null; render(); });
-
-    for (const kind of ['light', 'summon']) {
-      const form = panel.querySelector(`[data-aff-form="${kind}"]`);
-      form?.addEventListener('submit', (ev) => {
-        ev.preventDefault();
-        void spawnAffiliation(kind, new FormData(form));
-      });
-    }
-
+    container.innerHTML = cardsHtml;
     panel.querySelectorAll('[data-aff-select]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.affSelect;

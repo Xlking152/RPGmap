@@ -1602,6 +1602,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
           ? { ...item, placement: 'map', x: resolved.to.x, y: resolved.to.y, floorId: resolved.to.floorId }
           : item
       ));
+      updateTokenAnchors(scene, tokenId, resolved.to);
     }
     return {
       action: type,

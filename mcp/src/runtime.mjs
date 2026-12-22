@@ -4706,7 +4706,7 @@ export function createMcpRuntime({
         recipientIds: Array.isArray(args.recipientIds) ? args.recipientIds.map(String) : [],
         createdAt: new Date().toISOString(),
       };
-      const idx = activeHandouts.findIndex(h => h.id === handout.id);
+      const idx = activeHandouts.findIndex(h => h.sceneId === handout.sceneId && h.id === handout.id);
       if (idx >= 0) activeHandouts[idx] = handout;
       else activeHandouts.push(handout);
       if (typeof onPushHandout === 'function') await onPushHandout(handout);

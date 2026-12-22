@@ -98,7 +98,7 @@ export function createMovementFastPathSystem() {
             const route = waypoints.map(point => ({
               x: point.x + offset.x,
               y: point.y + offset.y,
-              elevationMeters: Math.max(0, (point.elevationMeters ?? leaderOrigin.elevationMeters ?? 0) + offset.elevationMeters),
+              elevationMeters: (point.elevationMeters ?? leaderOrigin.elevationMeters ?? 0) + offset.elevationMeters,
             }));
             let from = origin;
             for (const destination of route) {

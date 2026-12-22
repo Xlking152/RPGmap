@@ -1,3 +1,34 @@
+import { readRuntimeState } from '../engine/state-access.js';
+
+// Receive scene events before the first sheet is opened. An import may
+// complete after a scene switch, including a round trip to the same ID.
+export function installSceneMedia(api, load) {
+  const world = () => readRuntimeState(api)?.preferences?.worldV2;
+  let worldId = world()?.id, sceneId = world()?.activeSceneId, generation = 0;
+  const resetIfChanged = () => {
+    const next = world();
+    if (worldId === next?.id && sceneId === next?.activeSceneId) return;
+    worldId = next?.id;
+    sceneId = next?.activeSceneId;
+    generation++;
+    api.handoutsPanel?.close();
+    api.audioPanel?.close();
+    api.audioEngine?.applySync({ paused: true, trackId: null, trackUrl: null, ambienceId: null });
+  };
+  for (const event of ['scene:activate', 'state:import', 'state:commit']) api.on?.(event, resetIfChanged);
+  api.on?.('app:destroy', () => { generation++; });
+  for (const type of ['audio:sync', 'handout:push']) {
+    api.on?.(type, async ({ detail }) => {
+      if (!detail || (detail.sceneId && detail.sceneId !== sceneId)) return;
+      const pending = generation;
+      await load();
+      if (pending !== generation) return;
+      if (type === 'audio:sync') api.audioEngine?.applySync(detail);
+      else api.handoutsPanel?.show(detail);
+    });
+  }
+}
+
 export function createEntitySystem(options = {}) {
   return {
     register(api) {
@@ -112,7 +143,6 @@ export function createEntitySystem(options = {}) {
             audioBtn.textContent = '🎵';
             audioBtn.addEventListener('click', () => { void audioPanel.open(); }, { signal: abort.signal });
             toolbar.append(audioBtn);
-            api.on?.('audio:sync', evt => { if (evt?.detail) audioEngine.applySync(evt.detail); });
             api.on?.('app:destroy', () => { audioPanel.destroy(); audioEngine.destroy(); audioBtn.remove(); });
           }
           if (typeof createHandoutsPanel === 'function' && !api.handoutsPanel) {
@@ -125,11 +155,11 @@ export function createEntitySystem(options = {}) {
             handoutBtn.title = '资料夹';
             handoutBtn.textContent = '📜';
             handoutBtn.addEventListener('click', () => {
-              const latest = api.handouts?.list?.() || [];
+              const sceneId = readRuntimeState(api)?.preferences?.worldV2?.activeSceneId;
+              const latest = (api.handouts?.list?.() || []).filter(entry => entry.sceneId === sceneId);
               if (latest.length) handoutsPanel.show(latest[latest.length - 1]);
             }, { signal: abort.signal });
             toolbar.append(handoutBtn);
-            api.on?.('handout:push', evt => { if (evt?.detail) handoutsPanel.show(evt.detail); });
             api.on?.('app:destroy', () => { handoutsPanel.destroy(); handoutBtn.remove(); });
           }
           // Phase C: Idempotent Aura sync hook on state:commit
@@ -168,6 +198,8 @@ export function createEntitySystem(options = {}) {
         });
         return loading;
       }
+
+      installSceneMedia(api, load);
 
       function invoke(method, ...args) {
         return load().then(entityApi => entityApi?.[method]?.(...args));
