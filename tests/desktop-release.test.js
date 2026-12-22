@@ -102,12 +102,13 @@ test('the desktop release-map CLI and verifier agree on pinned packages and reje
     const output = execFileSync(process.execPath, ['scripts/release-map.mjs', appVersion], { cwd: root, windowsHide: true, encoding: 'utf8' });
     assert.deepEqual(JSON.parse(output), releaseMapFor(appVersion));
   }
-  for (const unknown of ['3.0.0', '3.1.1', '3.2.1', '3.3.1', '3.8.2']) {
+  for (const unknown of ['3.0.0', '3.1.1', '3.2.1', '3.3.1', '3.8.3']) {
     assert.throws(() => releaseMapFor(unknown), /未登记/);
   }
   assert.equal(releaseMapsFor('3.6.1').length, 1);
   assert.equal(releaseMapsFor('3.6.1')[0].filename, 'Lanzhou-1.1.5.rpgmap');
   assert.deepEqual(releaseMapsFor('3.8.1'), releaseMapsFor('3.8.0'));
+  assert.deepEqual(releaseMapsFor('3.8.2'), releaseMapsFor('3.8.1'));
   assert.deepEqual(releaseMapsFor('3.8.1-rc.1'), releaseMapsFor('3.8.1'));
   assert.deepEqual(releaseMapsFor('3.8.1').map(item => item.filename), [
     'Lanzhou-1.3.0.rpgmap',
