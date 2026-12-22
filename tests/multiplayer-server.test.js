@@ -3008,6 +3008,110 @@ test('LAN validates Lanzhou house entry, return, recycling and re-entry against 
   }
 });
 
+test('LAN house requests require GM review, revalidate movers, and return to the original market entrance', async t => {
+  const { MapPackageStore } = await import('../deployment/local-server/package-store.mjs');
+  const dir = await mkdtemp(path.join(tmpdir(), 'rpgmap-portal-review-'));
+  const maps = await new MapPackageStore({ root: path.join(dir, 'packages', 'maps') }).initialize();
+  const bundle = await maps.install(await readFile(new URL('../resources/bundled-maps/北宋兰州城-1.3.0.rpgmap', import.meta.url)));
+  const market = maps.getRegionBundleScene(bundle, 'district-hub');
+  const portal = market.portals.find(p => p.templateSceneKey === 'house-template');
+  const state = initialTokenVisionWorld();
+  const seed = state.preferences.worldV2.scenes[0];
+  seed.mapPackage = { id: market.id, version: bundle.version };
+  seed.settings.lineOfSightEnabled = true;
+  const [scout, enemy] = seed.tokens;
+  seed.tokens.length = 2;
+  Object.assign(scout, { x: 23.7, y: 15.7, floorId: portal.floorId });
+  Object.assign(enemy, { x: 23.7, y: 12.5, floorId: portal.floorId });
+  state.preferences.entitySystem.tokens = structuredClone(seed.tokens);
+  state.preferences.worldV2 = maps.completeRegionWorld(state.preferences.worldV2);
+  const runtime = await startServer({}, dir);
+  let gm, player;
+  t.after(async () => { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); });
+  gm = await openAndHello(runtime.url, { name: 'Portal GM', requestedRole: 'gm' });
+  const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' || m.type === 'world.denied');
+  gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+  assert.equal((await ready).type, 'world.snapshot');
+  const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+  gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Scout', defaultActorId: scout.actorId, ownership: { [scout.actorId]: 'owner' } }));
+  player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
+  const source = waitForMessage(player.ws, m => m.type === 'vision.source.ack');
+  player.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: scout.id }));
+  await source;
+  const active = async client => {
+    const { state: snapshot } = await requestWorldSnapshot(client.ws);
+    const w = snapshot.preferences.worldV2;
+    return w.scenes.find(s => s.id === w.activeSceneId);
+  };
+  let seq = 0;
+  async function mutate(type, data) {
+    const operationId = 'portal-test-' + (++seq);
+    const { revision } = await requestWorldSnapshot(gm.ws);
+    const reply = waitForMessage(gm.ws, m => m.operationId === operationId && /\.(ack|denied)$/.test(m.type));
+    gm.ws.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: revision,
+      operations: [{ type, payload: { sceneId: seed.id, ...data } }] }));
+    const result = await reply;
+    assert.equal(result.type, 'world.operation.ack', result.message);
+  }
+  const visible = async () => (await active(player)).tokens.some(t => t.id === enemy.id);
+  for (const shuttered of [true, false, true, false]) {
+    await mutate('scene.window.shutter', { featureId: 'market-east-win-south', shuttered });
+    assert.equal(await visible(), !shuttered, 'enemy visibility behind the east courtyard window');
+  }
+  const result = (client, message) => {
+    const done = waitForMessage(client.ws, m => m.type === 'portal.result');
+    client.ws.send(JSON.stringify(message));
+    return done;
+  };
+  const request = { type: 'portal.request', sceneId: seed.id, portalId: portal.id, tokenIds: [scout.id] };
+  const ask = async () => {
+    const prompt = waitForMessage(gm.ws, m => m.type === 'portal.review');
+    const sent = await result(player, request);
+    assert.equal(sent.code, null, sent.message);
+    return (await prompt).requestId;
+  };
+  assert.equal((await result(player, { ...request, tokenIds: [enemy.id] })).code, 'portal_permission_denied');
+  assert.equal((await result(player, request)).code, 'portal_out_of_range');
+  const move = x => mutate('token.move', { tokenId: scout.id, placement: 'map', x, y: portal.y });
+  await move(portal.x);
+  const review = { type: 'portal.review', requestId: await ask(), approved: true };
+  assert.equal((await result(player, request)).code, 'portal_request_pending');
+  assert.equal((await result(player, review)).code, 'portal_review_denied');
+  assert.equal((await active(gm)).id, seed.id);
+  await move(portal.x - 5);
+  assert.equal((await result(gm, review)).code, 'portal_out_of_range');
+  assert.equal((await result(gm, review)).code, 'portal_review_denied');
+  await move(portal.x);
+  const rejected = waitForMessage(player.ws, m => m.type === 'portal.result' && m.code === 'portal_rejected');
+  gm.ws.send(JSON.stringify({ ...review, requestId: await ask(), approved: false }));
+  await rejected;
+  assert.equal((await active(gm)).id, seed.id);
+  async function approve() {
+    const requestId = await ask();
+    const ack = waitForMessage(gm.ws, m => m.operationId === requestId && /\.(ack|denied)$/.test(m.type));
+    const granted = waitForMessage(player.ws, m => m.type === 'portal.result');
+    gm.ws.send(JSON.stringify({ ...review, requestId, targetX: 0, targetY: 0 }));
+    const reply = await ack;
+    assert.equal(reply.type, 'document.batch.ack', reply.message);
+    assert.equal((await granted).code, null);
+    assert.equal((await result(gm, { ...review, requestId })).code, 'portal_review_denied');
+    return active(player);
+  }
+  const house = await approve();
+  const back = house.dynamicPortals.find(p => p.isReturnPortal);
+  assert.equal(back.targetSceneId, seed.id);
+  assert.equal(house.tokens.find(t => t.id === scout.id).x, back.x);
+  request.sceneId = house.id;
+  request.portalId = back.id;
+  const returned = await approve();
+  assert.equal(returned.id, seed.id);
+  const token = returned.tokens.find(t => t.id === scout.id);
+  assert.deepEqual([token.x, token.y, token.floorId], [portal.x, portal.y, portal.floorId]);
+  const disk = (await durableWorld(dir)).state.preferences.worldV2;
+  assert.ok(!disk.scenes.some(s => s.id === house.id));
+  assert.equal(disk.scenes.flatMap(s => s.tokens).filter(t => t.id === scout.id).length, 1);
+});
+
 test('LAN creates canonical owned summons and orbs without generic template grants', async () => {
   const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
   const { affiliationSpawnOperation } = await import('../src/ui/affiliations-panel.js');

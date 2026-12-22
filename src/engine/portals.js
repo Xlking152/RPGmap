@@ -1,3 +1,4 @@
+import { resolveActorDisposition } from '../actor/classification.js';
 import { normalizeFogState } from '../vision/fog.js';
 import { deriveSceneState } from './state.js';
 import {
@@ -22,6 +23,24 @@ export function followsPortalParty(token, actor, moverActorIds, controllers) {
   if (token.followOnTransition === false) return false;
   if (owner) return moverActorIds.has(String(owner));
   return actor.type === 'summon' || (token.controllerUserIds || []).some(id => controllers.has(String(id)));
+}
+
+export function includePortalCompanions({ portal, sourceTokens, mapPackage, movers, actorsById }) {
+  const moverIds = new Set(movers.map((t) => String(t.id)));
+  const moverActorIds = new Set(movers.map((t) => String(t.actorId)));
+  const controllers = new Set(movers.flatMap((t) => (t.controllerUserIds || []).map(String)));
+  for (const tok of sourceTokens) {
+    if (!tok || moverIds.has(String(tok.id)) || tok.actorLink !== false) continue;
+    const actor = actorsById.get(String(tok.actorId));
+    if (!actor || resolveActorDisposition(actor, tok) !== 'friendly') continue;
+    const sameFloor = resolveTokenFloorId(tok, mapPackage, primaryFloorId(mapPackage))
+      === String(portal.floorId || primaryFloorId(mapPackage));
+    if (!sameFloor) continue;
+    if (followsPortalParty(tok, actor, moverActorIds, controllers)) {
+      moverIds.add(String(tok.id));
+      movers.push(tok);
+    }
+  }
 }
 
 function sanitizeSlug(value) {
@@ -691,4 +710,151 @@ export function planTemplateInstanceExit({
     exploredPortalIds,
     parentSceneId: parentScene ? String(parentScene.id) : null,
   };
+}
+
+// This planner is shared by offline/GM clicks and server-approved player requests.
+export async function planScenePortalTransfer({ world, portal, sourceScene, mapPackage, movers, loadPortalMap, options = {} }) {
+  const actorsById = new Map(world.actors.map(a => [String(a.id), a]));
+  const sourceTokens = sourceScene.tokens || [];
+  // Cross-scene portal (including lazy template instantiation & clean recycling)
+  let targetScene = resolvePortalTargetScene({ world, portal, sourceScene, explicitTargetSceneId: options.targetSceneId });
+  let targetMap = options.targetMapPackage || null;
+  let templateCreated = false;
+  const ops = [];
+
+  if (!targetScene && isLazyTemplatePortal(portal)) {
+    targetScene = findExistingTemplateInstance(world, sourceScene, portal);
+    if (!targetScene) {
+      if (!targetMap && typeof options.loadTemplateMapPackage === 'function') {
+        targetMap = await options.loadTemplateMapPackage(portal);
+      }
+      const templateScene = resolveRegionBundleTemplateScene(world, sourceScene, portal);
+      if (!targetMap && templateScene?.mapPackage && loadPortalMap) {
+        targetMap = await loadPortalMap(templateScene.mapPackage);
+      }
+      if (!targetMap && portal.templateSceneKey && sourceScene.bundleGroupId) {
+        throw Object.assign(new Error('找不到区域房间模板'), { code: 'map_package_not_found' });
+      }
+      targetMap ??= mapPackage;
+      targetScene = buildLazyTemplateInstanceScene({
+        world,
+        sourceScene,
+        portal,
+        templateMapPackage: targetMap,
+        templateScene,
+      });
+      ops.push({ type: 'scene.upsert', payload: { scene: targetScene } });
+      templateCreated = true;
+    }
+  }
+  if (!targetScene) {
+    throw Object.assign(new Error(`找不到传送门目标场景：${portal.targetSceneId || portal.targetSceneKey || portal.targetMapId}`), { code: 'scene_not_found' });
+  }
+  if (!targetMap && loadPortalMap && targetScene.mapPackage) targetMap = await loadPortalMap(targetScene.mapPackage);
+  if (!targetMap) {
+    targetMap = (String(targetScene.mapPackage?.id) === String(mapPackage.id) ? mapPackage : null)
+      || { width: mapPackage.width, height: mapPackage.height, metersPerUnit: mapPackage.metersPerUnit || 1, features: [] };
+  }
+
+  const targetTokens = Array.isArray(targetScene.tokens) ? targetScene.tokens : [];
+  const existingByActor = new Map();
+  for (const tok of targetTokens) {
+    if (tok.actorLink !== false && tok.actorId != null && !existingByActor.has(String(tok.actorId))) {
+      existingByActor.set(String(tok.actorId), tok);
+    }
+  }
+
+  const spawnId = portal.targetSpawnPointId || portal.targetSpawnId;
+  const spawnPoint = (spawnId && Array.isArray(targetMap.spawnPoints)
+    ? targetMap.spawnPoints.find((sp) => String(sp.id) === String(spawnId))
+    : null) || {
+    x: Number.isFinite(Number(portal.targetX)) ? Number(portal.targetX) : (Number(targetMap.width) || 20) / 2,
+    y: Number.isFinite(Number(portal.targetY)) ? Number(portal.targetY) : (Number(targetMap.height) || 20) / 2,
+    elevationMeters: Number.isFinite(Number(portal.targetElevationMeters)) ? Number(portal.targetElevationMeters) : 0,
+    radiusMeters: 4.5,
+    defaultFormation: 'compact',
+  };
+  const targetFloorId = portal.targetFloorId || primaryFloorId(targetMap);
+  const metersPerUnit = Math.max(1e-6, Number(targetMap.metersPerUnit) || 1);
+  const ringStep = (spawnPoint.defaultFormation === 'spread' ? 3.0 : 1.5) / metersPerUnit;
+  const maxW = Number(targetMap.width) || 0;
+  const maxH = Number(targetMap.height) || 0;
+  const slots = movers.map((_, i) => {
+    if (i === 0) return { x: spawnPoint.x, y: spawnPoint.y, elevationMeters: spawnPoint.elevationMeters || 0, rotation: 0 };
+    const a = ((i - 1) * Math.PI * 2) / Math.max(1, movers.length - 1);
+    const rx = spawnPoint.x + Math.cos(a) * ringStep;
+    const ry = spawnPoint.y + Math.sin(a) * ringStep;
+    return {
+      x: maxW > 0 ? Math.max(0.5, Math.min(maxW - 0.5, rx)) : rx,
+      y: maxH > 0 ? Math.max(0.5, Math.min(maxH - 0.5, ry)) : ry,
+      elevationMeters: spawnPoint.elevationMeters || 0,
+      rotation: 0,
+    };
+  });
+
+  const moverIds = new Set(movers.map((t) => String(t.id)));
+  const remaining = sourceTokens.filter((t) => !moverIds.has(String(t?.id)));
+  const exitPlan = planTemplateInstanceExit({
+    world,
+    leavingScene: sourceScene,
+    remainingTokens: remaining,
+    actorsById,
+    targetScene,
+  });
+  const transferOps = [];
+  const migratedTokens = [];
+  for (let i = 0; i < movers.length; i += 1) {
+    const srcTok = movers[i];
+    const isLinked = srcTok.actorLink !== false;
+    const existing = isLinked ? existingByActor.get(String(srcTok.actorId)) : null;
+    const nextId = existing ? String(existing.id) : String(srcTok.id);
+    const slot = slots[i] || { x: spawnPoint.x, y: spawnPoint.y, elevationMeters: spawnPoint.elevationMeters || 0, rotation: 0 };
+    const nextToken = {
+      ...clone(existing || srcTok),
+      id: nextId,
+      actorId: String(srcTok.actorId),
+      actorLink: isLinked,
+      actorDelta: isLinked ? null : clone(srcTok.actorDelta || {}),
+      placement: 'map',
+      featureId: null,
+      floorId: targetFloorId,
+      x: slot.x,
+      y: slot.y,
+      elevationMeters: Number.isFinite(Number(portal.targetElevationMeters)) ? Number(portal.targetElevationMeters) : (slot.elevationMeters ?? 0),
+      rotation: slot.rotation ?? srcTok.rotation ?? 0,
+    };
+    transferOps.push({ type: 'token.delete', payload: { sceneId: String(sourceScene.id), tokenId: String(srcTok.id) } });
+    transferOps.push({ type: 'token.upsert', payload: { sceneId: String(targetScene.id), token: nextToken } });
+    migratedTokens.push({
+      tokenId: nextId,
+      actorId: String(srcTok.actorId),
+      floorId: targetFloorId,
+      x: nextToken.x,
+      y: nextToken.y,
+      elevationMeters: nextToken.elevationMeters,
+      reused: Boolean(existing),
+    });
+  }
+
+  ops.push(...(exitPlan.preOps || []));
+  ops.push(...transferOps);
+  ops.push({ type: 'scene.activate', payload: { sceneId: String(targetScene.id) } });
+  ops.push(...(exitPlan.postOps || []));
+
+  return { ops, result: {
+    ok: true,
+    kind: 'scene',
+    portalId: portal.id,
+    sourceSceneId: String(sourceScene.id),
+    targetSceneId: String(targetScene.id),
+    targetFloorId,
+    migratedTokens,
+    templateInstance: {
+      created: templateCreated,
+      recycled: exitPlan.recycled,
+      retained: exitPlan.retained,
+      reason: templateCreated ? 'lazy-cloned' : exitPlan.reason,
+      sceneId: templateCreated ? String(targetScene.id) : (isTemplateInstanceScene(sourceScene) ? String(sourceScene.id) : null),
+    },
+  } };
 }
