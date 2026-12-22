@@ -35,7 +35,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   const permittedRoot = path.join(root, 'artifact');
   if (stage === permittedRoot || !stage.startsWith(`${permittedRoot}${path.sep}`)) throw new Error('桌面暂存目录必须位于仓库 artifact 的子目录。');
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  await rm(stage, { recursive: true, force: true });
+  await rm(stage, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   await mkdir(path.join(stage, 'resources', 'server'), { recursive: true });
   await mkdir(path.join(stage, 'application', 'desktop'), { recursive: true });
   if (buildClient) await viteBuild();
@@ -103,7 +103,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
       await writeFile(path.join(bundledMapsDir, entry.filename), exportedBytes);
     }
   } finally {
-    await rm(exportTemp, { recursive: true, force: true });
+    await rm(exportTemp, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   }
   const bundledCompendiumDir = path.join(stage, 'resources', 'bundled-compendium');
   const copyPackJsons = async (srcDir, destDir) => {

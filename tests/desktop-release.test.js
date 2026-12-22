@@ -17,7 +17,7 @@ const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, enc
 const temporary = await mkdtemp(path.join(tmpdir(), 'rpgmap-desktop-release-'));
 after(async () => {
   if (path.dirname(temporary) !== path.resolve(tmpdir()) || !path.basename(temporary).startsWith('rpgmap-desktop-release-')) throw new Error('Unexpected temporary directory');
-  await rm(temporary, { recursive: true, force: true });
+  await rm(temporary, { recursive: true, force: true, maxRetries: 6 });
 });
 execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--out', path.join(temporary, 'export')], { cwd: root, windowsHide: true, stdio: 'pipe' });
 const mapBytes = await readFile(path.join(temporary, 'export', '北宋兰州城-1.3.0.rpgmap'));

@@ -1,6 +1,59 @@
 ; UserData is outside $INSTDIR and must never be passed to RemoveFiles or RMDir.
 !include "TextFunc.nsh"
 !include "StrFunc.nsh"
+
+; Previous uninstallers only handle PROGRAM-FILES.txt. Before an in-place
+; upgrade, recover the one known old loose archive, never a whole directory.
+; Hashes are the official 3.1/3.2 SHA256SUMS and deterministic exports from
+; the tagged 3.3.0 to 3.6.1 sources. Leave all unknown bytes in place.
+!macro rpgmapPreserveLegacyMap recoveryRoot
+  StrCpy $0 "$INSTDIR\resources\Lanzhou-1.1.5.rpgmap"
+  IfFileExists "$0" 0 rpgmap_legacy_done
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i.r1'
+  IntOp $1 $1 & 0x400
+  StrCmp $1 0 0 rpgmap_legacy_done
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR\resources") i.r1'
+  IntOp $1 $1 & 0x400
+  StrCmp $1 0 0 rpgmap_legacy_done
+  System::Call 'kernel32::GetFileAttributesW(w r0) i.r1'
+  IntOp $1 $1 & 0x410
+  StrCmp $1 0 0 rpgmap_legacy_done
+  ${StdUtils.HashFile} $1 "SHA2-256" "$0"
+  StrCmp $1 "fff8e0f59867c9afebb41a8d002bb4ab14697ec8a36bd49fd2a910cb94c02097" rpgmap_legacy_known
+  StrCmp $1 "eb1fa1697c1b8b7b9577f5f7402f7506c781fe03122270f07dcea361b08792e0" rpgmap_legacy_known
+  StrCmp $1 "21bbd4d64246a8ca6e1f3046792544f66d9d93b633250db2752cc8cb3696f482" rpgmap_legacy_known
+  StrCmp $1 "59108411f0a3860e4c00df90b43d35f691e3a9b5e2b78602fde9906c8ab46c15" rpgmap_legacy_known
+  StrCmp $1 "3019e92da8dd65014f07846bcaf42155318a5ffb3b3d22c055d200165e91a7e8" rpgmap_legacy_known
+  StrCmp $1 "868f51481f9431db052b8be603ee3d8b02c4dbdda7ff23f98f98cfd1a24b6a33" rpgmap_legacy_known
+  StrCmp $1 "f7f4e89147332ddb45220c04743e5a94de00af0695dbfc8cf5898998dc34ce5d" rpgmap_legacy_known
+  StrCmp $1 "3fb6bf5a8ef141eff3bd3d5a072c90d55450ac7217082d9d6470178aa5531901" rpgmap_legacy_known
+  StrCmp $1 "d114a923a049346d65a86f4023b5a2f5b2f89352eab6fe7e5d232a548c41a3c1" 0 rpgmap_legacy_done
+  rpgmap_legacy_known:
+    CreateDirectory "${recoveryRoot}"
+    System::Call 'kernel32::GetFileAttributesW(w "${recoveryRoot}") i.r2'
+    IntOp $2 $2 & 0x400
+    StrCmp $2 0 0 rpgmap_legacy_failed
+    System::Call 'kernel32::GetTickCount() i.r2'
+    StrCpy $3 "${recoveryRoot}\LegacyMap-${VERSION}-$2"
+    System::Call 'kernel32::CreateDirectoryW(w r3, p 0) i.r2'
+    StrCmp $2 1 0 rpgmap_legacy_failed
+    ClearErrors
+    FileOpen $4 "$3\ORIGIN.txt" w
+    IfErrors rpgmap_legacy_failed
+    FileWriteUTF16LE /BOM $4 "$0$\r$\nSHA256 $1$\r$\n"
+    FileClose $4
+    IfErrors rpgmap_legacy_failed
+    ; COPY_ALLOWED | WRITE_THROUGH permits another drive, never replacement.
+    StrCpy $4 "$3\Lanzhou-1.1.5.rpgmap"
+    System::Call 'kernel32::MoveFileExW(w r0, w r4, i 10) i.r2'
+    StrCmp $2 1 0 rpgmap_legacy_failed
+    ${StdUtils.HashFile} $2 "SHA2-256" "$4"
+    StrCmp $1 $2 rpgmap_legacy_done
+  rpgmap_legacy_failed:
+    Abort "RPGmap could not preserve a legacy archive in ProgramRecovery. Check the installation and recovery directories before retrying."
+  rpgmap_legacy_done:
+!macroend
+
 !macro customCheckAppRunning
   ; Request shutdown through Electron's single-instance channel. Never kill the
   ; runtime: persistence must finish before either replacement or uninstall.
@@ -21,6 +74,14 @@
       Abort "RPGmap is still running. Program files have not been replaced."
     rpgmap_close_complete:
   ${EndIf}
+  !ifndef BUILD_UNINSTALLER
+    ReadRegStr $R8 HKCU "Software\${APP_GUID}" "InstallLocation"
+    ${If} $R8 == $INSTDIR
+    ${AndIf} ${FileExists} "$INSTDIR\resources\PROGRAM-FILES.txt"
+    ${AndIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      !insertmacro rpgmapPreserveLegacyMap "$LOCALAPPDATA\RPGmap\ProgramRecovery"
+    ${EndIf}
+  !endif
 !macroend
 !ifdef BUILD_UNINSTALLER
   ${UnStrStr}

@@ -34,7 +34,7 @@ before(async () => {
   assert.equal(mapPackage.fingerprint, '82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43');
   assert.equal(mapPackage.features.length, 103);
 });
-after(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
+after(async () => { if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 6 }); });
 
 const writes = socket => socket.messages.filter(message =>
   ['world.push', 'world.operation', 'document.batch'].includes(message.type));

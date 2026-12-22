@@ -72,6 +72,6 @@ test('candidate proof detects untracked runtime code changes and additions befor
     await writeFile(path.join(fixtureRoot, 'src/runtime/core/worker.js'), 'export const worker = 1;\n');
     await assert.rejects(assertVisionSourceProofUnchanged(proof, fixtureRoot), /source changed during measurement/);
   } finally {
-    await rm(fixtureRoot, { recursive: true, force: true });
+    await rm(fixtureRoot, { recursive: true, force: true, maxRetries: 6 });
   }
 });

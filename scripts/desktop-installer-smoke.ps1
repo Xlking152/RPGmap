@@ -96,11 +96,17 @@ try {
   [IO.File]::AppendAllText((Join-Path $installDirectory 'resources/PROGRAM-FILES.txt'), "resources\app\assets\obsolete-program-canary.js`r`n")
   $userNote = Join-Path $installDirectory 'KEEP-USER-NOTE.txt'
   [IO.File]::WriteAllText($userNote, 'Unmanaged file must survive update and uninstall.')
+  $customMap = Join-Path $installDirectory 'resources/Lanzhou-1.1.5.rpgmap'
+  if (-not (Test-Path -LiteralPath $customMap)) {
+    [IO.File]::WriteAllText($customMap, 'Unregistered player map with a legacy filename.')
+  }
+  $customMapHash = (Get-FileHash -LiteralPath $customMap -Algorithm SHA256).Hash
   $recoveryRoot = Join-Path $env:LOCALAPPDATA 'RPGmap/ProgramRecovery'
   $previousRecovery = @(Get-ChildItem -LiteralPath $recoveryRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
   Invoke-TestInstaller
   Assert-Test (-not (Test-Path -LiteralPath $canary)) 'Same-version update removes obsolete manifest-owned files'
   Assert-Test (Test-Path -LiteralPath $userNote) 'Same-version update preserves unmanaged program-directory files'
+  Assert-Test ((Get-FileHash -LiteralPath $customMap -Algorithm SHA256).Hash -eq $customMapHash) 'Same-version update leaves unknown map bytes at the original legacy path'
   Assert-Test ((Get-FileHash -LiteralPath $worldFile -Algorithm SHA256).Hash -eq $worldHash) 'Same-version update preserves World bytes'
   Assert-Test ((Get-FileHash -LiteralPath $usersFile -Algorithm SHA256).Hash -eq $usersHash) 'Same-version update preserves approved Player permissions'
   foreach ($file in $contentHashes.Keys) { if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $contentHashes[$file]) { throw 'Installed content was changed by program update.' } }
@@ -112,6 +118,7 @@ try {
   Assert-Test ([bool]($newRecovery | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'resources/app/assets/obsolete-program-canary.js') })) 'Update makes a complete previous-program recovery copy before removal'
   Invoke-TestUninstaller
   Assert-Test (Test-Path -LiteralPath $userNote) 'Uninstall preserves unmanaged files'
+  Assert-Test ((Get-FileHash -LiteralPath $customMap -Algorithm SHA256).Hash -eq $customMapHash) 'Uninstall preserves the unregistered player map'
   Assert-Test ((Get-FileHash -LiteralPath $worldFile -Algorithm SHA256).Hash -eq $worldHash) 'Uninstall preserves user World bytes'
   Assert-Test ((Get-FileHash -LiteralPath $usersFile -Algorithm SHA256).Hash -eq $usersHash) 'Uninstall preserves approved Player permissions'
   Invoke-TestInstaller
