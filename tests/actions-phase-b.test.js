@@ -517,6 +517,6 @@ test('server Phase B: synthetic caster reads actorDelta, action.cast resolves ac
   } finally {
     for (const s of sockets) s.close();
     await s1.stop();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 6 });
   }
 });
