@@ -1516,7 +1516,7 @@ function authorizeOperations(session, operations) {
       }
       if (session.role !== 'gm') {
         const activeScene = (world.state?.preferences?.worldV2?.scenes || []).find(s => String(s.id) === sceneId);
-        const ids = Array.isArray(payload.lightIds) && payload.lightIds.length
+        const ids = value.type !== 'light.move' && Array.isArray(payload.lightIds) && payload.lightIds.length
           ? payload.lightIds.map(String)
           : (payload.lightId ? [String(payload.lightId)] : []);
         if (!ids.length) operationDenied('invalid_light', 'Light ID is required');

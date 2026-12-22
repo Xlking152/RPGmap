@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { documentWritesToWorldOperations, worldOperationsToDocumentWrites } from '../src/documents/protocol.js';
 import { commitProgressiveDamageEvent, createDamagePreview, deriveSceneState, undoLastSceneEvent } from '../src/engine/state.js';
 import { deriveDynamicSlabBreachPortals, resolveFallenTokensForSlabHits } from '../src/engine/floors.js';
 import { createFeatureOperations } from '../src/interaction/operations.js';
@@ -49,7 +50,8 @@ function fixture() {
   const scene = () => state.preferences.worldV2.scenes[0];
   let revision = 1;
   const apply = (operations, role = 'gm') => {
-    const applied = applyWorldOperations(state, operations, {
+    const writes = worldOperationsToDocumentWrites(operations, { worldId: 'world', sceneId: 's' });
+    const applied = applyWorldOperations(state, documentWritesToWorldOperations(writes), {
       ruleset: infiniteHorrorRuleset, mapForScene: () => map, source: { role, userId: role },
     });
     state = applied.state;
@@ -68,6 +70,20 @@ function fixture() {
     spatial: (floorId = 'L4-1') => sceneVisionContext(map, scene(), null, { floorId }),
   };
 }
+
+test('window and light document writes stay bound to the addressed scene and token', () => {
+  const types = ['window.traverse', 'scene.window.shutter', 'light.place', 'light.move', 'light.update', 'light.remove'];
+  const operations = types.map(type => ({ type, payload: type === 'window.traverse'
+    ? { sceneId: 's', tokenId: 'pc', featureId: 'west' } : { sceneId: 's' } }));
+  const writes = worldOperationsToDocumentWrites(operations, { worldId: 'world', sceneId: 's' });
+  assert.deepEqual(documentWritesToWorldOperations(writes), operations);
+  assert.deepEqual(writes[0].document, { type: 'Token', id: 'pc', parent: { type: 'Scene', id: 's' } });
+  for (const write of writes.slice(1)) assert.deepEqual(write.document, { type: 'Scene', id: 's', parent: null });
+  for (const write of writes) {
+    const forged = { ...write, data: { ...write.data, sceneId: 'other' } };
+    assert.throws(() => documentWritesToWorldOperations([forged]), { code: 'document_target_mismatch' });
+  }
+});
 
 test('overlapping beams survive either open shutter and disappear with both shutters closed', async () => {
   const game = fixture();

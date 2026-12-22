@@ -55,6 +55,12 @@ const INTENT_TO_OPERATION = new Map([
   ['scene.clear', 'scene.clear'],
   ['scene.settings.patch', 'scene.settings.patch'],
   ['scene.door.use', 'scene.door.use'],
+  ['scene.window.shutter', 'scene.window.shutter'],
+  ['window.traverse', 'window.traverse'],
+  ['light.place', 'light.place'],
+  ['light.move', 'light.move'],
+  ['light.update', 'light.update'],
+  ['light.remove', 'light.remove'],
   ['scene.featureState.patch', 'scene.featureState.patch'],
   ['scene.occlusionShape.upsert', 'scene.occlusionShape.upsert'],
   ['scene.occlusionShape.delete', 'scene.occlusionShape.delete'],
@@ -175,10 +181,10 @@ function withAddress(write) {
   }
   const targetType = (write.intent === 'actor.runtime.perform' || write.intent.startsWith('actor.action.')) && payload.tokenId ? 'Token'
     : write.intent.startsWith('actor.') ? 'Actor'
-      : write.intent.startsWith('token.') ? 'Token'
+      : write.intent.startsWith('token.') || write.intent === 'window.traverse' ? 'Token'
         : write.intent.startsWith('marker.') ? 'Marker'
           : write.intent.startsWith('journal.') ? 'Journal'
-          : write.intent.startsWith('scene.') ? 'Scene'
+          : write.intent.startsWith('scene.') || write.intent.startsWith('light.') ? 'Scene'
             : write.intent.startsWith('fog.') ? 'Fog'
               : write.intent.startsWith('status.') ? 'Status'
                 : write.intent.startsWith('chat.') ? 'ChatMessage'
@@ -245,10 +251,10 @@ export function worldOperationsToDocumentWrites(operations, { worldId, sceneId, 
       documentType = 'Token'; id = data.tokenId;
     } else if (type.startsWith('actor.')) { documentType = 'Actor'; id = data.actor?.id ?? data.actorId; }
     else if (type.startsWith('journal.')) { documentType = 'Journal'; id = data.journal?.id ?? data.journalId; }
-    else if (type.startsWith('token.')) { documentType = 'Token'; id = data.token?.id ?? data.tokenId; }
+    else if (type.startsWith('token.') || type === 'window.traverse') { documentType = 'Token'; id = data.token?.id ?? data.tokenId; }
     else if (type.startsWith('marker.')) { documentType = 'Marker'; id = data.marker?.id ?? data.markerId; }
     else if (type.startsWith('scene.fog.')) { documentType = 'Fog'; id = data.sceneId ?? sceneId; }
-    else if (type.startsWith('scene.')) { documentType = 'Scene'; id = data.scene?.id ?? data.sceneId ?? sceneId; }
+    else if (type.startsWith('scene.') || type.startsWith('light.')) { documentType = 'Scene'; id = data.scene?.id ?? data.sceneId ?? sceneId; }
     else if (type.startsWith('status.')) { documentType = 'Status'; id = data.targetId ?? data.definition?.id ?? data.statusId ?? 'definitions'; }
     else if (type.startsWith('chat.')) { documentType = 'ChatMessage'; id = data.id ?? `${operationId}:${index}`; }
     else if (type.startsWith('combat.')) { documentType = 'Combat'; id = 'active'; }
@@ -256,7 +262,7 @@ export function worldOperationsToDocumentWrites(operations, { worldId, sceneId, 
     if (['Token', 'Marker', 'Fog'].includes(documentType)) parent = { type: 'Scene', id: String(data.sceneId ?? sceneId) };
     const action = type.endsWith('.delete') || type === 'chat.clear' ? 'delete'
       : type === 'chat.append' ? 'append'
-        : ['token.move', 'token.reposition', 'token.movePath', 'marker.move'].includes(type) ? 'move' : 'update';
+        : ['token.move', 'token.reposition', 'token.movePath', 'marker.move', 'window.traverse'].includes(type) ? 'move' : 'update';
     if (type === 'actor.delete') data.deleteReferencedTokens = true;
     return normalizeDocumentWrite({ action, document: { type: documentType, id: String(id ?? ''), parent }, intent, data });
   });
