@@ -11,6 +11,7 @@ import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight 
 import { normalizeStatusDefinition, stableHash } from '../status/model.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
+import { itemLightDepleted } from '../actor/item-light.js';
 import {
   ACTOR_DISPOSITIONS,
   actorUsesIndependentInstances,
@@ -633,7 +634,8 @@ function projectGranularOperationState(state, operations, privateEvents = false,
   }
   for (const operation of operations) {
     const payload = operation.payload || {};
-    if (TOKEN_POSITION_TYPES.has(operation.type) && String(payload.sceneId || world.activeSceneId) === String(world.activeSceneId)) {
+    if ((TOKEN_POSITION_TYPES.has(operation.type) || operation.type === 'window.traverse')
+      && String(payload.sceneId || world.activeSceneId) === String(world.activeSceneId)) {
       const tokenId = String(payload.tokenId ?? '');
       const sceneIndex = scene.tokens?.findIndex(item => String(item?.id ?? '') === tokenId) ?? -1;
       const token = sceneIndex >= 0 ? scene.tokens[sceneIndex] : null;
@@ -651,7 +653,7 @@ function projectGranularOperationState(state, operations, privateEvents = false,
       }
       state.attackAreas = clone(scene.attackAreas || []);
     }
-    if ((operation.type === 'scene.featureState.patch' || operation.type === 'scene.door.use')
+    if ((operation.type === 'scene.featureState.patch' || operation.type === 'scene.door.use' || operation.type === 'scene.window.shutter')
       && String(payload.sceneId || world.activeSceneId) === String(world.activeSceneId)) {
       state.preferences.featureStates = plainObject(state.preferences.featureStates)
         ? state.preferences.featureStates
@@ -723,6 +725,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const item = Array.isArray(inventory) && inventory.find(i => i.id === payload.itemId);
     const light = item && (item.lighting || item.lightSource);
     if (!light || typeof payload.active !== 'boolean') fail('Unknown light item', 'item_not_found');
+    if (payload.active && itemLightDepleted(item)) fail('Light item is depleted', 'item_depleted');
     const itemId = String(item.id);
     const updated = syncInventoryItemLight(actor, { ...item, lightSource: light }, payload.active);
     actor.effects = updated.effects.filter(e => e.id !== 'item-light-' + itemId);

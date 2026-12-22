@@ -19,7 +19,7 @@ import {
   zRangeCoversElevation,
   zRangesOverlap,
 } from './floors.js';
-import { findLightsAttachedToFeatures, hitTestLightsInPolygon } from '../vision/lighting-model.js';
+import { findLightsAttachedToFeatures, hitTestLightsInPolygon, resolveEffectiveSceneLights } from '../vision/lighting-model.js';
 
 export const SAVE_VERSION = 2;
 export const DESTRUCTION_LAYERS = Object.freeze({
@@ -906,7 +906,8 @@ export function createDamagePreview(area, features, categories, options = {}) {
     const { floorSlabHits, roofBreaches } = mode === 'to_rubble'
         ? { floorSlabHits: [], roofBreaches: [] }
         : computeVerticalBreaches(areaSnapshot, polygon, eventZRange, options);
-    const craterPolygon = mode !== 'to_rubble' && (mode === 'obliterate' || canCreateGroundCrater(areaSnapshot, eventZRange, options))
+    const craterPolygon = mode !== 'to_rubble' && canCreateGroundCrater(
+        mode === 'obliterate' ? { ...areaSnapshot, craterEnabled: true } : areaSnapshot, eventZRange, options)
         ? polygon.map((point) => coordinatePoint(point, 'crater polygon point'))
         : null;
 
@@ -986,6 +987,27 @@ function appendEvent(state, event) {
     };
 }
 
+function sceneLightsForHistory(state) {
+    const world = state.preferences?.worldV2;
+    const scene = world?.scenes?.find(entry => entry.id === world.activeSceneId);
+    return scene?.lights ?? state.lights ?? [];
+}
+
+// World operations commit only the history. Standalone scenes also keep a
+// materialized light list, so both paths need the same previous-state records.
+function appendDamageEvent(state, event, hitLights) {
+    if (!hitLights.length) return appendEvent(state, event);
+    const destroyedLightIds = hitLights.map(light => String(light.id)).sort();
+    const lightStateSnapshots = hitLights.map(light => ({ id: String(light.id), previousState: light.state || 'lit' }));
+    const next = appendEvent(state, { ...event, destroyedLightIds, lightStateSnapshots });
+    if (!Array.isArray(state.lights)) return next;
+    const hitSet = new Set(destroyedLightIds);
+    return {
+        ...next,
+        lights: state.lights.map(light => hitSet.has(String(light?.id)) ? { ...light, state: 'destroyed' } : light),
+    };
+}
+
 /**
  * Append a damage event and return a new state. Both call orders are accepted:
  *   commitDamageEvent(state, area, preview)       (public specification)
@@ -1049,7 +1071,9 @@ export function commitDamageEvent(state, areaOrPreview, previewOrArea) {
         ...(floorSlabHits.length ? { floorSlabHits } : {}),
         ...(roofBreaches.length ? { roofBreaches } : {}),
     };
-    return appendEvent(state, event);
+    const lights = resolveEffectiveSceneLights({ lights: sceneLightsForHistory(state) }, events);
+    const fixtures = [...objectIds, ...clipHits.map(hit => hit.featureId)];
+    return appendDamageEvent(state, event, findLightsAttachedToFeatures(lights, fixtures));
 }
 
 function pointInsideAnyPolygon(point, polygons = []) {
@@ -1088,6 +1112,7 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
     }
     const attackPoly = attackAreaToPolygon(areaSnapshot).map((pt) => coordinatePoint(pt, 'attack polygon point'));
     const preview = createDamagePreview(areaSnapshot, features, categories, { ...options, destructionMode: mode, maxMaterialTier: maxMat, damageType });
+    const canCraterGround = canCreateGroundCrater({ ...areaSnapshot, craterEnabled: true }, preview.zRange || null, options);
     const currentScene = deriveSceneState(events);
     const featureById = new Map((features || []).map((f) => [String(f.id), f]));
     const center = areaSnapshot.origin;
@@ -1134,20 +1159,19 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
                 else clipHits.push({ featureId: fid, polygon: attackPoly });
             } else if (transition.nextTier === 'L1') {
                 chosenTier = chosenTier === 'L0' ? 'L0' : 'L1';
-                if (!craterPolygon) craterPolygon = attackPoly;
+                if (canCraterGround && !craterPolygon) craterPolygon = attackPoly;
             } else if (transition.nextTier === 'L0') {
                 if (mode === 'obliterate') {
                     if (preview.objectIds.includes(fid)) objectIds.push(fid);
                     else clipHits.push({ featureId: fid, polygon: attackPoly });
                 }
                 chosenTier = 'L0';
-                craterPolygon = attackPoly;
+                if (canCraterGround) craterPolygon = attackPoly;
             }
         }
     } else if (mode !== 'to_rubble') {
         const hitWater = pointInsideAnyPolygon(center, liquidBodies.map((b) => b.polygon));
         if (hitWater) return { state, transition: { nextTier: 'L2', skipped: true, reason: 'water_immune' } };
-        const canCraterGround = mode === 'obliterate' || canCreateGroundCrater({ ...areaSnapshot, craterEnabled: true }, preview.zRange || null, options);
         if (canCraterGround) {
             // 空地递进：查当前重叠区最高已破坏层级（L0 优先 > L1 > L2）
             const inL0 = pointInsideAnyPolygon(center, currentScene.l0DepthBands || []);
@@ -1164,7 +1188,7 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
     const roofBreaches = mode === 'to_rubble' ? [] : (preview.roofBreaches || []);
     const candidateLights = Array.isArray(options.lights)
       ? options.lights
-      : (Array.isArray(options.sceneLights) ? options.sceneLights : (Array.isArray(state?.lights) ? state.lights : []));
+      : (Array.isArray(options.sceneLights) ? options.sceneLights : sceneLightsForHistory(state));
     const polyHitLights = candidateLights.length > 0
       ? hitTestLightsInPolygon(candidateLights, attackPoly, {
           sourceFloorId: areaSnapshot.sourceFloorId || null,
@@ -1184,10 +1208,8 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
       if (light?.id != null) hitLightsById.set(String(light.id), light);
     }
     const hitLights = [...hitLightsById.values()];
-    const destroyedLightIds = hitLights.map((l) => String(l.id)).sort();
-    const lightStateSnapshots = hitLights.map((l) => ({ id: String(l.id), previousState: l.state || 'lit' }));
     if (!objectIds.length && !clipHits.length && !craterPolygon && !floorSlabHits.length && !roofBreaches.length
-      && !destroyedLightIds.length && !layerOps.some((op) => !op.skipped)) {
+      && !hitLights.length && !layerOps.some((op) => !op.skipped)) {
         return { state, transition: { nextTier: 'L2', skipped: true, reason: mode === 'to_rubble' ? 'stops_at_rubble' : 'no_effect' } };
     }
     const event = {
@@ -1206,23 +1228,16 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
         ...(preview.zRange ? { zRange: preview.zRange } : {}),
         ...(floorSlabHits.length ? { floorSlabHits } : {}),
         ...(roofBreaches.length ? { roofBreaches } : {}),
-        ...(destroyedLightIds.length ? { destroyedLightIds, lightStateSnapshots } : {}),
         progressive: true,
         layerOps,
     };
-    let nextState = appendEvent(state, event);
-    if (destroyedLightIds.length && Array.isArray(state?.lights)) {
-        const hitSet = new Set(destroyedLightIds);
-        nextState = {
-            ...nextState,
-            lights: state.lights.map((light) => (hitSet.has(String(light?.id)) ? { ...light, state: 'destroyed' } : light)),
-        };
-    }
+    const nextState = appendDamageEvent(state, event, hitLights);
+    const committed = nextState.sceneEvents.at(-1);
     return {
         state: nextState,
-        event,
-        destroyedLightIds,
-        lightStateSnapshots,
+        event: committed,
+        destroyedLightIds: committed.destroyedLightIds || [],
+        lightStateSnapshots: committed.lightStateSnapshots || [],
         transition: layerOps[0] || { nextTier: chosenTier || 'L3', skipped: false },
     };
 }
@@ -1234,7 +1249,7 @@ export function commitRestoreEvent(state, featureIds) {
     const currentlyDamaged = new Set(derived.damagedFeatureIds);
     const effective = requested.filter((featureId) => currentlyDamaged.has(featureId)).sort();
     if (effective.length === 0) return state;
-    const lightIds = (state.lights || []).filter(light => effective.includes(light.attachedFeatureId)
+    const lightIds = sceneLightsForHistory(state).filter(light => effective.includes(light.attachedFeatureId)
         && derived.destroyedLightIds.includes(light.id)).map(light => light.id);
     return appendEvent(restoreLightSnapshots(state, events, lightIds), {
         id: nextEventId(events),
