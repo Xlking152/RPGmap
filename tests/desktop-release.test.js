@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assembleDesktopRelease, assertChecksumManifest, assertReleaseIdentity, releaseFiles, verifyDesktopRelease,
   LANZHOU_FINGERPRINT } from '../scripts/desktop-release.mjs';
-import { buildMapArchive, inspectMapArchive, writeMapArchiveFiles } from '../src/packages/map-archive.js';
+import { inspectMapArchive, inspectRegionBundleArchive, writeMapArchiveFiles } from '../src/packages/map-archive.js';
 import { releaseMapFor, releaseMapsFor } from '../scripts/release-map.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,15 +19,15 @@ after(async () => {
   if (path.dirname(temporary) !== path.resolve(tmpdir()) || !path.basename(temporary).startsWith('rpgmap-desktop-release-')) throw new Error('Unexpected temporary directory');
   await rm(temporary, { recursive: true, force: true });
 });
-execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--map-version', '1.2.0', '--out', path.join(temporary, 'export')], { cwd: root, windowsHide: true, stdio: 'pipe' });
-const mapBytes = await readFile(path.join(temporary, 'export', '北宋兰州城-1.2.0.rpgmap'));
+execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--out', path.join(temporary, 'export')], { cwd: root, windowsHide: true, stdio: 'pipe' });
+const mapBytes = await readFile(path.join(temporary, 'export', '北宋兰州城-1.3.0.rpgmap'));
 const extraBundledBytes = new Map();
-for (const entry of releaseMapsFor('3.7.0').slice(1)) {
+for (const entry of releaseMapsFor('3.8.1').slice(1)) {
   extraBundledBytes.set(entry.filename, await readFile(path.join(temporary, 'export', entry.localized)));
 }
 let sequence = 0;
 
-async function fixture(version = '3.7.0', mapContent = mapBytes) {
+async function fixture(version = '3.8.1', mapContent = mapBytes) {
   const directory = path.join(temporary, String(++sequence));
   const stage = path.join(directory, 'stage');
   const commit = sourceCommit;
@@ -102,14 +102,15 @@ test('the desktop release-map CLI and verifier agree on pinned packages and reje
     const output = execFileSync(process.execPath, ['scripts/release-map.mjs', appVersion], { cwd: root, windowsHide: true, encoding: 'utf8' });
     assert.deepEqual(JSON.parse(output), releaseMapFor(appVersion));
   }
-  for (const unknown of ['3.0.0', '3.1.1', '3.2.1', '3.3.1']) {
+  for (const unknown of ['3.0.0', '3.1.1', '3.2.1', '3.3.1', '3.8.2']) {
     assert.throws(() => releaseMapFor(unknown), /未登记/);
   }
   assert.equal(releaseMapsFor('3.6.1').length, 1);
   assert.equal(releaseMapsFor('3.6.1')[0].filename, 'Lanzhou-1.1.5.rpgmap');
-  assert.equal(releaseMapsFor('3.7.0').length, 5);
-  assert.deepEqual(releaseMapsFor('3.7.0').map(item => item.filename), [
-    'Lanzhou-1.2.0.rpgmap',
+  assert.deepEqual(releaseMapsFor('3.8.1'), releaseMapsFor('3.8.0'));
+  assert.deepEqual(releaseMapsFor('3.8.1-rc.1'), releaseMapsFor('3.8.1'));
+  assert.deepEqual(releaseMapsFor('3.8.1').map(item => item.filename), [
+    'Lanzhou-1.3.0.rpgmap',
     'FrontierTavernInn-1.0.1.rpgmap',
     'ForestAmbushBridge-1.0.1.rpgmap',
     'AncientRuinsCamp-1.0.1.rpgmap',
@@ -117,44 +118,46 @@ test('the desktop release-map CLI and verifier agree on pinned packages and reje
   ]);
 });
 
-test('3.7.0 freezes three official files and records bundled Lanzhou 1.2.0 from stage', async () => {
+test('3.7.0 keeps its original map names and fingerprints after the 3.8 map upgrade', async () => {
   const map = releaseMapFor('3.7.0');
+  // Export receipt of c4c71f27, independent of the current map-source.json files.
+  assert.deepEqual(releaseMapsFor('3.7.0').map(({ filename, fingerprint }) => [filename, fingerprint]), [
+    ['Lanzhou-1.2.0.rpgmap', '82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43'],
+    ['FrontierTavernInn-1.0.0.rpgmap', '14fe31f98a29fc0fc358725062f0c171f410a184013fa1434eed1e97d1a9d341'],
+    ['ForestAmbushBridge-1.0.0.rpgmap', '3989967c53dc39f2c6adbc60fa13ff2c949c51fb36b7946b2bbf8d482540f038'],
+    ['AncientRuinsCamp-1.0.0.rpgmap', 'c1c07516eec2bd541475e0b81664a867e22ba71a47feac370d5463050028f7bb'],
+    ['CaveEntranceDungeon-1.0.0.rpgmap', '44db8ce9fe19170fa0827865456cb5421dcf31b60d36d839959d0de04689839a'],
+  ]);
+  assert.deepEqual(releaseMapsFor('3.7.0-rc.1'), releaseMapsFor('3.7.0'));
   const dest = path.join(temporary, 'city-export-370');
   execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', dest, '--map-version', map.version], { cwd: root, windowsHide: true, stdio: 'pipe' });
-  const f = await fixture('3.7.0', await readFile(path.join(dest, map.localized)));
-  const receipt = await assembleDesktopRelease(f);
-  assert.equal(receipt.bundledMap.version, '1.2.0');
-  assert.equal(receipt.bundledMap.fingerprint, map.fingerprint);
-  assert.equal(receipt.bundledMaps.length, 5);
-  assert.deepEqual((await readdir(f.output)).sort(), ['README.md', 'RPGmap-Setup-3.7.0.exe', 'SHA256SUMS.txt']);
-  assert.deepEqual(await verify(f), receipt);
+  const legacy = inspectMapArchive(await readFile(path.join(dest, map.localized)));
+  assert.equal(legacy.fingerprint, map.fingerprint);
+  assert.equal(legacy.manifest.version, '1.2.0');
 });
 
-test('the assembler rejects a wrong bundled map version inside stage', async () => {
-  const map = releaseMapFor('3.7.0');
-  assert.equal(map.localized, '北宋兰州城-1.2.0.rpgmap');
-  const inspected = inspectMapArchive(mapBytes);
-  const wrongArchive = buildMapArchive({
-    data: { ...structuredClone(inspected.data), version: '1.1.2' },
-    svg: inspected.svg,
-    assets: new Map([...inspected.files].filter(([name]) => !['manifest.json', 'map.json', 'map.svg'].includes(name))),
-    metadata: { sourceCommit },
-  });
-  const wrongVersion = await fixture('3.7.0', wrongArchive);
-  await assert.rejects(assembleDesktopRelease(wrongVersion), /地图身份/);
+test('the 3.8.1 verifier rejects a frozen receipt with a substituted historical map', async () => {
+  const f = await fixture();
+  await assembleDesktopRelease(f);
+  const frozen = JSON.parse(await readFile(f.frozenReceipt, 'utf8'));
+  frozen.release.bundledMaps[1] = releaseMapsFor('3.7.0')[1];
+  await writeFile(f.frozenReceipt, JSON.stringify(frozen));
+  await assert.rejects(verify(f), /冻结内置地图内容记录不匹配/);
 });
 
 test('the official assembler freezes exactly three files and checksums cover the other two', async () => {
   const f = await fixture();
   const result = await assembleDesktopRelease(f);
-  assert.deepEqual((await readdir(f.output)).sort(), ['README.md', 'RPGmap-Setup-3.7.0.exe', 'SHA256SUMS.txt']);
-  assert.equal(result.bundledMap.fingerprint, releaseMapFor('3.7.0').fingerprint);
+  assert.deepEqual((await readdir(f.output)).sort(), ['README.md', 'RPGmap-Setup-3.8.1.exe', 'SHA256SUMS.txt']);
+  assert.equal(result.bundledMap.fingerprint, releaseMapFor('3.8.1').fingerprint);
+  assert.equal(result.bundledMap.version, '1.3.0');
+  assert.equal(result.bundledMaps.length, 5);
   assert.equal(LANZHOU_FINGERPRINT, '6b4c7c7fe7bf2a09fcb4d2ab147c3046f70c1b5ec47ae07f3b8ff07f324a78b3');
   assert.equal(result.sourceCommit, sourceCommit);
   assert.deepEqual(await verify(f), result);
   const checksums = await readFile(path.join(f.output, 'SHA256SUMS.txt'), 'utf8');
   assert.equal(checksums.trim().split('\n').length, 2);
-  for (const filename of ['README.md', 'RPGmap-Setup-3.7.0.exe']) {
+  for (const filename of ['README.md', 'RPGmap-Setup-3.8.1.exe']) {
     assert.ok(checksums.includes(`${hash(await readFile(path.join(f.output, filename)))} *${filename}\n`));
   }
 });
@@ -186,11 +189,11 @@ test('a clean source identity and verified installation are mandatory, with no c
 });
 
 test('bundled stage map cannot substitute another source commit or a second map version', async () => {
-  const inspected = inspectMapArchive(mapBytes);
+  const inspected = inspectRegionBundleArchive(mapBytes);
   for (const mutate of [m => m.sourceCommit = 'a'.repeat(40), m => m.version = '2.0.0']) {
     const files = new Map(inspected.files), manifest = structuredClone(inspected.manifest); mutate(manifest);
     files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
-    const f = await fixture('3.7.0', writeMapArchiveFiles(files));
+    const f = await fixture('3.8.1', writeMapArchiveFiles(files));
     await assert.rejects(assembleDesktopRelease(f), /地图身份|Map identity|version|版本/);
   }
 });
