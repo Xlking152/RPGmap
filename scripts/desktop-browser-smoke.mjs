@@ -15,7 +15,7 @@ import { createWorldWal, worldWalChecksum } from '../deployment/local-server/wor
 import { applyWorldOperationPatch } from '../src/world/operations.js';
 import { runDesktopSceneLifecycleAudit, validateSceneLifecycleOptions } from './desktop-scene-lifecycle-audit.mjs';
 import { createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
-import { selectInstalledMap, verifyBundledCatalogue } from './desktop-map-selection.mjs';
+import { expectedUpgradeFixture, selectInstalledMap, upgradeFixtureState, verifyBundledCatalogue } from './desktop-map-selection.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argumentsByName = new Map(process.argv.slice(2).map(argument => {
@@ -30,6 +30,7 @@ const installer = argumentsByName.get('--installer') ? path.resolve(argumentsByN
 const captureScreenshots = argumentsByName.has('--screenshots');
 const legacyDirectory = argumentsByName.get('--legacy-directory') ? path.resolve(argumentsByName.get('--legacy-directory')) : null;
 const prepareUpgradeFixture = argumentsByName.has('--prepare-upgrade-fixture');
+const verifyUpgradeFixture = argumentsByName.has('--verify-upgrade-fixture');
 const exerciseExistingInput = argumentsByName.has('--exercise-input');
 const verifyBundledLifecycle = argumentsByName.has('--verify-bundled-lifecycle');
 const sceneAudit = argumentsByName.has('--scene-audit');
@@ -42,6 +43,7 @@ const bundledMapFiles = await readdir(bundledMapsDir).then(entries => entries.fi
 const hasBundledMaps = bundledMapFiles.length > 0;
 if (installer && !reuseData && !mapFile && !hasBundledMaps) throw new Error('A running-application installer smoke requires --map or bundled maps to exercise a persisted World.');
 if (prepareUpgradeFixture && (reuseData || installer || legacyDirectory || verifyBundledLifecycle)) throw new Error('Upgrade preparation is a separate, normally closed fixture run.');
+if (verifyUpgradeFixture && (!reuseData || !exerciseExistingInput)) throw new Error('--verify-upgrade-fixture requires --reuse-data and --exercise-input');
 if (verifyBundledLifecycle && (reuseData || sceneAudit || legacyDirectory || !hasBundledMaps)) throw new Error('--verify-bundled-lifecycle requires fresh disposable data and bundled maps.');
 if (sceneAudit && (!mapFile || !minimalMapFile || reuseData || prepareUpgradeFixture)) throw new Error('--scene-audit requires --map and --minimal-map in a new disposable World.');
 if (minimalMapFile && !sceneAudit) throw new Error('--minimal-map requires --scene-audit; it cannot be silently ignored.');
@@ -275,9 +277,24 @@ async function desktopMovementWalDiagnostics(worldId, tokenId, afterRevision) {
   return { afterRevision, records: desktopMovementWalResults(records, tokenId, afterRevision) };
 }
 
-async function checkMapInput(worldId) {
-  const tokenId = 'desktop-smoke-token';
-  const start = await establishMapToken('desktop-smoke-actor', tokenId, '桌面拖动验收');
+async function liveUpgradeFixture() {
+  await eventually(() => debuggerClient.evaluate(`Boolean(document.querySelector('#app')?.rpgMapApp?.multiplayer?.getStatus()?.connected)`));
+  return debuggerClient.evaluate(`(${upgradeFixtureState.toString()})(document.querySelector('#app').rpgMapApp.world.get())`);
+}
+
+async function checkMapInput(worldId, historical = null) {
+  const tokenId = historical ? 'upgrade-smoke-token' : 'desktop-smoke-token';
+  const label = historical ? '升级保留验收' : '桌面拖动验收';
+  let start;
+  if (historical) {
+    const recovered = await liveUpgradeFixture();
+    assert.deepEqual(recovered, historical, 'Upgrade changed the historical scene, map, actor or token');
+    start = recovered.point;
+    await debuggerClient.evaluate(`(() => {
+      const api = document.querySelector('#app').rpgMapApp;
+      api.map.setView({lat:api.mapPackage.height-${start.y}, lng:${start.x}}, 1, {animate:false});
+    })()`);
+  } else start = await establishMapToken('desktop-smoke-actor', tokenId, label);
   await eventually(() => debuggerClient.evaluate(`Boolean(document.querySelector('[data-token-id="${tokenId}"]'))`));
   const zoomBefore = await debuggerClient.evaluate(`document.querySelector('#app').rpgMapApp.map.getZoom()`);
   const zoomButton = await debuggerClient.evaluate(`(() => {const r=document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
@@ -285,7 +302,7 @@ async function checkMapInput(worldId) {
   await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...zoomButton, button: 'left', buttons: 0, clickCount: 1 });
   await eventually(() => debuggerClient.evaluate(`document.querySelector('#app').rpgMapApp.map.getZoom() > ${zoomBefore}`));
   await eventually(() => debuggerClient.evaluate(`!document.querySelector('#app').rpgMapApp.map._animatingZoom`));
-  await eventually(() => debuggerClient.evaluate(`Boolean([...document.querySelectorAll('.token-v2-tooltip')].find(node => node.textContent.includes('桌面拖动验收') && node.getBoundingClientRect().width > 0))`));
+  await eventually(() => debuggerClient.evaluate(`Boolean([...document.querySelectorAll('.token-v2-tooltip')].find(node => node.textContent.includes(${JSON.stringify(label)}) && node.getBoundingClientRect().width > 0))`));
   const metersPerPixel = await debuggerClient.evaluate(`(${movementMetersPerPixel.toString()})(document.querySelector('#app').rpgMapApp.map, document.querySelector('#app').rpgMapApp.mapPackage)`);
   const movementStep = recommendedMovementStep({ metersPerPixel });
   const routeCandidates = [30, 15, 10, 5].flatMap(distance => [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]].map(([dx,dy]) => {
@@ -721,6 +738,10 @@ try {
   if (verifyBundledLifecycle) await runBundledMapLifecycle(initial, installer, bundled[0]);
   let expectedMapCount = initial.maps.length;
   let worldId = reuseData ? initial.activeWorldId : null;
+  if (reuseData && exerciseExistingInput) assert.ok(worldId, 'Input acceptance requires an active World');
+  const historical = verifyUpgradeFixture
+    ? expectedUpgradeFixture(JSON.parse(await readFile(path.join(evidenceRoot, 'desktop-upgrade-fixture.json'), 'utf8')), worldId)
+    : null;
   let minimalReference = null, sceneAuditResult = null;
   if ((mapFile || hasBundledMaps) && !reuseData) {
     let mapReference = bundled[0];
@@ -779,8 +800,10 @@ try {
     } else if (!reuseData || exerciseExistingInput) {
       if (prepareUpgradeFixture) {
         const point = await establishMapToken('upgrade-smoke-actor', 'upgrade-smoke-token', '升级保留验收');
-        findings.push({ test: 'historical release prepares a normal Document Actor and Token fixture without claiming drag acceptance', passed: true, point });
-      } else await checkMapInput(worldId);
+        const upgradeFixture = await liveUpgradeFixture();
+        assert.deepEqual(upgradeFixture.point, point);
+        findings.push({ test: 'historical release prepares a normal Document Actor and Token fixture without claiming drag acceptance', passed: true, worldId, upgradeFixture });
+      } else await checkMapInput(worldId, historical);
       const identity = await debuggerClient.evaluate(`(async () => {
         const health = await fetch('/api/health').then(response => response.json());
         const catalog = await fetch('/api/manage/catalog').then(response => response.json());

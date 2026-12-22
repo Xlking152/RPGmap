@@ -19,3 +19,27 @@ export function verifyBundledCatalogue(catalog, version, fresh) {
   }
   return expected;
 }
+
+// Also evaluated in the historical Electron renderer, so keep it self-contained.
+export function upgradeFixtureState(world) {
+  const scene = world.scenes.find(item => item.id === world.activeSceneId);
+  const actor = world.actors.find(item => item.id === 'upgrade-smoke-actor');
+  const token = scene?.tokens.find(item => item.id === 'upgrade-smoke-token');
+  if (!actor || !token || token.actorId !== actor.id || token.placement !== 'map'
+    || !Number.isFinite(token.x) || !Number.isFinite(token.y)) {
+    throw new Error('Missing or mismatched historical Actor and Token in the active Scene');
+  }
+  return {
+    sceneId: scene.id, mapId: scene.mapPackage.id, mapVersion: scene.mapPackage.version,
+    actorId: actor.id, actorName: actor.name, tokenId: token.id, point: { x: token.x, y: token.y },
+  };
+}
+
+export function expectedUpgradeFixture(report, activeWorldId) {
+  assert.equal(report.mode, 'desktop-upgrade-fixture');
+  assert.equal(report.outcome, 'passed');
+  const fixture = report.findings.find(item => item.passed && item.upgradeFixture);
+  assert.ok(fixture?.worldId && activeWorldId, 'Upgrade must reopen the historical active World');
+  assert.equal(activeWorldId, fixture.worldId, 'Active World changed on upgrade');
+  return fixture.upgradeFixture;
+}

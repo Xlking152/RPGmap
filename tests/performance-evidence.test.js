@@ -36,11 +36,7 @@ await execFileAsync('git', ['add', '--', 'src', 'deployment/local-server', 'maps
 after(async () => {
   if (originalAlternates === undefined) delete process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
   else process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES = originalAlternates;
-  await rm(historicalSourceRoot, { recursive: true, force: true });
-});
-test('immutable vision baseline has complete repository paths from a nested working directory', async () => {
-  assert.deepEqual(await visionSourceAtCommit(path.join(root, 'src'), baselineCommit), baselineSource);
-  assert.ok(baselineSource.sourceFileHashes['src/spatial/kernel.js']);
+  await rm(historicalSourceRoot, { recursive: true, force: true, maxRetries: 6 });
 });
 const removed = new Set((await execFileAsync('git', ['ls-files', '--deleted', '-z', '--', 'src', 'deployment/local-server',
   'maps/lanzhou/runtime.json'], { cwd: historicalSourceRoot })).stdout.split('\0').filter(Boolean));
@@ -49,6 +45,13 @@ const files = (await execFileAsync('git', ['ls-files', '--cached', '--others', '
     || file === 'maps/lanzhou/runtime.json')).sort();
 const sourceFileHashes = Object.fromEntries(await Promise.all(files.map(async file => [file,
   hash((await readFile(path.join(historicalSourceRoot, file), 'utf8')).replaceAll('\r\n', '\n'))])));
+
+// Finish all asynchronous fixture setup before registering tests. Otherwise a
+// fast first test can trigger after() while the module is still reading files.
+test('immutable vision baseline has complete repository paths from a nested working directory', async () => {
+  assert.deepEqual(await visionSourceAtCommit(path.join(root, 'src'), baselineCommit), baselineSource);
+  assert.ok(baselineSource.sourceFileHashes['src/spatial/kernel.js']);
+});
 
 function latencies(values) {
   const sorted = [...values].sort((a, b) => a - b), at = q => sorted[Math.ceil(sorted.length * q) - 1];
@@ -240,7 +243,7 @@ async function fixture(t, version = '2.5.4') {
   t.after(async () => {
     if (path.dirname(path.resolve(directory)) !== path.resolve(tmpdir())
       || !path.basename(directory).startsWith('rpgmap-release-evidence-')) throw new Error('Unexpected fixture directory');
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true, maxRetries: 6 });
   });
   const desktop = Number(version.split('.')[0]) >= 3;
   const evidenceBaselineCommit = desktop ? '9fdcbc09e0ae1bd992ce02e0aad1b79dbd544dd5' : baselineCommit;

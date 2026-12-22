@@ -169,6 +169,7 @@ jobs:
             Installer = 'candidate/frozen/delivery/' + $candidate.build.installer.file
             ExpectedInstallerSha256 = $candidate.build.installer.sha256
             ExpectedSourceCommit = $env:GITHUB_SHA
+            CandidateStage = 'candidate/desktop-stage'
             PreviousInstaller = $previousInstaller
             PreviousInstallerSha256 = $previousHash
             PreviousSourceCommit = $env:PREVIOUS_COMMIT

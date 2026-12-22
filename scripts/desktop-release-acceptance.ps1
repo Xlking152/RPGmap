@@ -7,6 +7,7 @@
   [Parameter(Mandatory)][string]$PreviousInstallerSha256,
   [Parameter(Mandatory)][string]$PreviousSourceCommit,
   [string]$ExpectedPreviousVersion = '',
+  [string]$CandidateStage = '',
   [string]$UnpackedExecutable = '',
   [string]$LegacyDirectory = '',
   [string]$MinimalMap = ''
@@ -158,6 +159,7 @@ try {
   $Installer = (Resolve-Path -LiteralPath $Installer).Path
   if ($Map) { $Map = (Resolve-Path -LiteralPath $Map).Path }
   $PreviousInstaller = (Resolve-Path -LiteralPath $PreviousInstaller).Path
+  if ($CandidateStage) { $CandidateStage = (Resolve-Path -LiteralPath $CandidateStage).Path }
   if ($LegacyDirectory) {
     if (-not $UnpackedExecutable) { $UnpackedExecutable = Join-Path $artifactRoot 'desktop/win-unpacked/RPGmap.exe' }
     $UnpackedExecutable = (Resolve-Path -LiteralPath $UnpackedExecutable).Path
@@ -192,9 +194,14 @@ try {
   if (-not $fixtureUsers.Count) { throw 'The historical fixture must contain an approved Player identity.' }
   Install-IntoTestDirectory $Installer
   [void](Assert-InstalledSource $ExpectedSourceCommit $currentApplicationVersion)
+  if ($CandidateStage) {
+    & node scripts/verify-desktop-package.mjs "--stage=$CandidateStage" "--installed=$installDirectory"
+    if ($LASTEXITCODE -ne 0) { throw 'Upgraded program files differ from the frozen stage or stale files remain.' }
+    Assert-Acceptance $true 'Upgraded program directory matches the frozen candidate before first launch'
+  }
   Assert-FixtureHashes $fixtureHashes
   Assert-Acceptance $true "Actual $previousApplicationVersion to $currentApplicationVersion installer upgrade preserves World, WAL, Player permissions, packages and catalogue bytes before the new runtime opens"
-  Invoke-BrowserAcceptance $program $ExpectedSourceCommit @('--reuse-data', '--exercise-input', '--screenshots')
+  Invoke-BrowserAcceptance $program $ExpectedSourceCommit @('--reuse-data', '--exercise-input', '--verify-upgrade-fixture', '--screenshots')
   Assert-PackageHashes $fixturePackageHashes "Upgraded $currentApplicationVersion runtime changed or removed an existing UserData package"
   Assert-Acceptance $true "$currentApplicationVersion runtime preserves existing UserData/packages bytes after startup and restart"
   $recoveredUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw -Encoding UTF8 | ConvertFrom-Json).users

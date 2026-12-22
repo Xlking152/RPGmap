@@ -51,6 +51,7 @@ test('fresh Windows runners exercise both upgrade paths against the exact frozen
     'https://github.com/Xlking152/RPGmap/releases/download/v3.8.0/RPGmap-Setup-3.8.0.exe',
     '22c16db4f26b16e37d263d0ac7932186905f2e5410b4979716fcb029f827d074',
     'ExpectedInstallerSha256 = $candidate.build.installer.sha256', 'ExpectedSourceCommit = $env:GITHUB_SHA',
+    "CandidateStage = 'candidate/desktop-stage'",
     'PreviousInstallerSha256 = $previousHash', 'PreviousSourceCommit = $env:PREVIOUS_COMMIT',
     'desktop-release-acceptance.ps1 @upgrade', 'RPGmap-upgrade-${{ matrix.previous }}-${{ github.sha }}',
   ]) assert.ok(upgrade.includes(required), required);
@@ -60,7 +61,8 @@ test('fresh Windows runners exercise both upgrade paths against the exact frozen
   assert.doesNotMatch(upload, /UserData|\.log|desktop-release-acceptance\.json|\.png/);
   assert.match(upgradeDriver, /if \(\$LegacyDirectory\) \{\s*if \(-not \$UnpackedExecutable\)/);
   assert.match(upgradeDriver, /Assert-FileHash \$PreviousInstaller \$PreviousInstallerSha256[\s\S]*Install-IntoTestDirectory \$PreviousInstaller/);
-  assert.match(upgradeDriver, /Assert-FixtureHashes \$fixtureHashes[\s\S]*--reuse-data[\s\S]*Assert-PackageHashes \$fixturePackageHashes/);
+  assert.match(upgradeDriver, /Install-IntoTestDirectory \$Installer[\s\S]*verify-desktop-package\.mjs "--stage=\$CandidateStage" "--installed=\$installDirectory"[\s\S]*Assert-FixtureHashes \$fixtureHashes/);
+  assert.match(upgradeDriver, /Assert-FixtureHashes \$fixtureHashes[\s\S]*--reuse-data[\s\S]*--exercise-input[\s\S]*--verify-upgrade-fixture[\s\S]*Assert-PackageHashes \$fixturePackageHashes/);
   const summary = upgradeDriver.split('$summary = @{')[1].split('$summary |')[0];
   assert.doesNotMatch(summary, /\.error|\.Exception|\$fixtureUsers|\$dataDirectory|\$installDirectory/);
 });
