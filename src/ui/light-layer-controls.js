@@ -4,13 +4,9 @@ import { readConnectionState } from '../multiplayer/connection-state.js';
 import { feetToMeters, metersToFeet, normalizeDistanceUnit, resolveActiveDistanceUnit } from '../measurement/units.js';
 import {
   DEFAULT_LIGHT_COLOR,
-  DEFAULT_MAX_VISION_METERS,
-  LIGHT_PRESETS,
   canUserControlLight,
   formatLightPresetLabel,
   resolveLightRadiiMeters,
-  resolveLightRadiusMeters,
-  resolveSceneAmbientMode,
   resolveSceneDefaultMaxVisionMeters,
   resolveEffectiveSceneLights,
 } from '../vision/lighting-model.js';
@@ -26,7 +22,7 @@ function installStyles(doc) {
     [data-light-layer-active="true"] .leaflet-marker-icon,
     [data-light-layer-active="true"] [data-feature-id] { pointer-events: none !important; }
     .rpgmap-light-layer-markers { position:absolute; inset:0; z-index:545; pointer-events:none; }
-    [data-light-layer-active="true"] .rpgmap-light-layer-markers { pointer-events:auto; cursor:crosshair; }
+    [data-light-layer-active="true"] .rpgmap-light-layer-markers { pointer-events:auto; cursor:crosshair; touch-action:none; }
     .rpgmap-light-token-dot {
       position:absolute; width:26px; height:26px; border-radius:50%; transform:translate(-50%,-50%);
       display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800;
@@ -46,29 +42,14 @@ function installStyles(doc) {
       position:absolute; border:1.5px dashed #38bdf8; background:rgba(56,189,248,.16);
       pointer-events:none; z-index:550;
     }
-    .rpgmap-light-toolbar {
-      position:absolute; top:56px; left:50%; transform:translateX(-50%); z-index:1660;
-      display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 10px;
-      background:rgba(18,26,32,.95); color:#e8f1f0; border:1px solid rgba(255,207,122,.45);
-      border-radius:10px; box-shadow:0 8px 28px rgba(0,0,0,.45); backdrop-filter:blur(8px);
-      font:600 12px/1.2 "Microsoft YaHei",system-ui,sans-serif; max-width:94vw;
-    }
-    .rpgmap-light-toolbar .lt-sep { width:1px; height:20px; background:rgba(255,255,255,.16); margin:0 2px; }
-    .rpgmap-light-toolbar .lt-btn {
-      border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.08); color:#e8f1f0;
-      border-radius:6px; padding:4px 8px; font:600 11px/1.2 "Microsoft YaHei",system-ui,sans-serif; cursor:pointer;
-    }
-    .rpgmap-light-toolbar .lt-btn:hover { background:rgba(255,207,122,.22); }
-    .rpgmap-light-toolbar .lt-btn.active { background:#d99a2b; color:#1f1300; border-color:#ffcf7a; }
-    .rpgmap-light-toolbar .lt-btn.danger { border-color:rgba(239,68,68,.55); color:#fecaca; }
-    .rpgmap-light-toolbar .lt-btn:disabled { opacity:.4; cursor:not-allowed; }
-    .rpgmap-light-toolbar .lt-input {
-      width:60px; padding:3px 5px; border-radius:5px; border:1px solid rgba(255,255,255,.25);
-      background:rgba(0,0,0,.35); color:#f8fafc; font-size:11px;
-    }
-    .rpgmap-light-toolbar .lt-badge {
-      font-size:11px; color:#ffcf7a; font-weight:700; padding:0 4px;
-    }
+    .vision-text-command[data-vision-lights][aria-pressed=true] { background:var(--ui-accent); color:white; }
+    .rpgmap-light-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; }
+    .rpgmap-light-toolbar small { width:100%; color:var(--ui-muted); font-size:12px; }
+    .rpgmap-light-toolbar :is(button,select,input) { min-height:30px; border:1px solid var(--ui-line); padding:4px 6px; color:inherit; background:var(--ui-surface); border-radius:4px; font-size:12px; }
+    .rpgmap-light-toolbar input { max-width:64px; }
+    .rpgmap-light-toolbar button:not(:disabled):hover { border-color:var(--ui-accent); }
+    .rpgmap-light-toolbar button[aria-pressed=true] { background:var(--ui-accent); color:white; }
+    .rpgmap-light-toolbar .danger { color:#ac3540; }
   `;
   doc.head.append(style);
 }
@@ -91,7 +72,6 @@ export function createLightLayerController(api) {
   const mapContainer = api.map.getContainer();
   const doc = mapContainer.ownerDocument || document;
   installStyles(doc);
-  const host = mapContainer.parentElement || doc.body;
 
   let active = false;
   let preset = 'normal'; // 'weak' | 'normal' | 'strong' | 'custom'
@@ -114,10 +94,7 @@ export function createLightLayerController(api) {
   toolbar.dataset.rpgmapLightToolbar = 'true';
   toolbar.dataset.keyboardTrap = 'true';
   toolbar.hidden = true;
-  toolbar.addEventListener('keydown', (ev) => {
-    if (ev.target?.matches?.('input,select,textarea')) ev.stopPropagation();
-  });
-  host.append(toolbar);
+
 
   const getUnit = () => normalizeDistanceUnit(resolveActiveDistanceUnit(api));
   const currentFloorId = () => api.floors?.getActiveFloorId?.() || 'L4-1';
@@ -145,7 +122,9 @@ export function createLightLayerController(api) {
     const scene = activeSceneFromApi(api);
     const floorId = currentFloorId();
     const viewer = viewerIdentity(api);
-    const lights = resolveEffectiveSceneLights(scene, scene?.sceneEvents).filter(l => !l.floorId || l.floorId === floorId);
+    const lights = resolveEffectiveSceneLights(scene, scene?.sceneEvents)
+      .filter(l => (!l.floorId || l.floorId === floorId) && canUserControlLight(l, viewer));
+    selectedIds = new Set(lights.map(l => String(l.id)).filter(id => selectedIds.has(id)));
     for (const light of lights) {
       const pt = api.map.latLngToContainerPoint(worldToLatLng({ x: light.x, y: light.y }, api.mapPackage.height));
       const dot = doc.createElement('div');
@@ -154,7 +133,7 @@ export function createLightLayerController(api) {
       dot.dataset.state = light.state || 'lit';
       dot.style.left = `${pt.x}px`;
       dot.style.top = `${pt.y}px`;
-      dot.style.opacity = canUserControlLight(light, viewer) ? '1' : '0.55';
+
       const label = formatLightPresetLabel(light.preset, light.dimRadiusMeters ?? light.radiusMeters, 'cell', light.brightRadiusMeters);
       dot.title = `${label} · ${light.state}`;
       dot.textContent = light.state === 'destroyed' ? '✕' : light.state === 'lit' ? '☀' : '○';
@@ -184,116 +163,57 @@ export function createLightLayerController(api) {
     const scene = activeSceneFromApi(api);
     const unit = getUnit();
     const viewer = viewerIdentity(api);
-    const ambientMode = resolveSceneAmbientMode(scene);
-    const defaultMaxVision = resolveSceneDefaultMaxVisionMeters(scene);
-    const hasSelection = selectedIds.size > 0;
+    const maxVision = resolveSceneDefaultMaxVisionMeters(scene);
     const sceneId = scene?.id;
-
-    const badge = doc.createElement('span');
-    badge.className = 'lt-badge';
-    badge.textContent = '光源图层（格）';
-    toolbar.append(badge);
-
-    // Preset buttons (1格 = 1.5m = 5ft)
-    for (const [id, label] of [
-      ['weak', '弱 2/4格'],
-      ['normal', '中 4/8格'],
-      ['strong', '强 6/12格'],
-      ['custom', '自定义'],
-    ]) {
-      const btn = doc.createElement('button');
-      btn.type = 'button';
-      btn.className = `lt-btn${preset === id ? ' active' : ''}`;
-      btn.dataset.lightPreset = id;
-      btn.textContent = label;
-      btn.onclick = () => { preset = id; renderToolbar(); };
-      toolbar.append(btn);
-    }
-
-    if (preset === 'custom') {
-      const bLbl = doc.createElement('span');
-      bLbl.textContent = '明亮';
-      bLbl.style.fontSize = '11px';
-      const bInput = doc.createElement('input');
-      bInput.type = 'number';
-      bInput.className = 'lt-input';
-      bInput.min = '0';
-      bInput.step = '0.5';
-      bInput.value = String(customBrightCells);
-      bInput.dataset.lightCustomBright = 'true';
-      bInput.title = '明亮半径（格，1格=1.5m/5ft）';
-      const dLbl = doc.createElement('span');
-      dLbl.textContent = '昏暗';
-      dLbl.style.fontSize = '11px';
-      const dInput = doc.createElement('input');
-      dInput.type = 'number';
-      dInput.className = 'lt-input';
-      dInput.min = '0.5';
-      dInput.step = '0.5';
-      dInput.value = String(customDimCells);
-      dInput.dataset.lightCustomDim = 'true';
-      dInput.title = '昏暗总半径（格，需 ≥ 明亮格数）';
-      bInput.onchange = () => {
-        customBrightCells = Math.max(0, Number(bInput.value) || 0);
-        if (customDimCells < customBrightCells) {
-          customDimCells = Math.max(0.5, customBrightCells);
-          dInput.value = String(customDimCells);
-        }
-      };
-      dInput.onchange = () => {
-        customDimCells = Math.max(Math.max(0.5, customBrightCells), Number(dInput.value) || 0.5);
-        dInput.value = String(customDimCells);
-      };
-      const u = doc.createElement('span');
-      u.textContent = '格';
-      u.style.fontSize = '11px';
-      toolbar.append(bLbl, bInput, dLbl, dInput, u);
-    }
-
-    const colorInput = doc.createElement('input');
-    colorInput.type = 'color';
-    colorInput.value = customColor;
-    colorInput.dataset.lightColor = 'true';
-    colorInput.title = '光色';
-    colorInput.style.cssText = 'width:26px;height:24px;padding:0;border:1px solid rgba(255,255,255,.3);border-radius:4px;background:transparent;cursor:pointer;';
-    colorInput.oninput = () => { customColor = colorInput.value; };
-    toolbar.append(colorInput);
-
-    const fixtureSelect = doc.createElement('select');
-    fixtureSelect.className = 'lt-input';
-    fixtureSelect.style.width = 'auto';
-    fixtureSelect.dataset.lightFixtureSelect = 'true';
-    fixtureSelect.title = '放置模式：带灯具贴图或纯无形光源';
-    for (const [val, label] of [
-      ['', '无形光源'],
-      ['cf-l4-candelabra-torch', '火把烛台'],
-      ['se-l4-song-lantern-stand', '宫灯架'],
-      ['se-l4-song-brazier-bronze', '铜炭盆'],
+    const fixtures = [
+      ['', '无形光源'], ['cf-l4-candelabra-torch', '火把烛台'],
+      ['se-l4-song-lantern-stand', '宫灯架'], ['se-l4-song-brazier-bronze', '铜炭盆'],
       ['cf-l4-nightstand-candle', '床头烛台'],
-    ]) {
-      const opt = doc.createElement('option');
-      opt.value = val;
-      opt.textContent = label;
-      if (val === fixtureAssetId) opt.selected = true;
-      fixtureSelect.append(opt);
-    }
-    fixtureSelect.onchange = () => { fixtureAssetId = fixtureSelect.value; };
-    toolbar.append(fixtureSelect);
+    ];
+    const presets = [['weak', '弱 2/4'], ['normal', '中 4/8'], ['strong', '强 6/12'], ['custom', '自定义']];
+    toolbar.innerHTML = `
+      <small>点击空地放置，拖动框选，Ctrl 点击多选</small>
+      <small>明亮半径 / 昏暗总半径（格）</small>
+      ${presets.map(([id, title]) => `<button type="button" data-light-preset="${id}" aria-pressed="${preset === id}">${title}</button>`).join('')}
+      ${preset === 'custom' ? `<label>明亮 <input type="number" data-light-custom-bright min="0" step="0.5" value="${customBrightCells}"></label>
+      <label>昏暗 <input type="number" data-light-custom-dim min="0.5" step="0.5" value="${customDimCells}"></label>` : ''}
+      <select data-light-fixture-select aria-label="灯具">${fixtures.map(([id, label]) => `<option value="${id}" ${id === fixtureAssetId ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      <input type="color" value="${customColor}" aria-label="光色" data-light-color>
+      ${viewer.isGm ? `<label>视野上限 <input type="number" data-light-vision min="1" value="${unit === 'ft' ? Math.round(metersToFeet(maxVision)) : Number(maxVision.toFixed(1))}"> ${unit}</label>` : ''}
+      <small>已选 ${selectedIds.size} 个光源</small>`;
+    toolbar.onclick = event => {
+      const next = event.target.dataset.lightPreset;
+      if (next) { preset = next; renderToolbar(); }
+    };
+    toolbar.onchange = ({target}) => {
+      if (target.matches('[data-light-color]')) customColor = target.value;
+      if (target.matches('[data-light-fixture-select]')) fixtureAssetId = target.value;
+      if (target.matches('[data-light-custom-bright],[data-light-custom-dim]')) {
+        const bright = toolbar.querySelector('[data-light-custom-bright]');
+        const dim = toolbar.querySelector('[data-light-custom-dim]');
+        customBrightCells = Math.max(0, Number(bright.value));
+        customDimCells = Math.max(0.5, customBrightCells, Number(dim.value));
+        bright.value = String(customBrightCells);
+        dim.value = String(customDimCells);
+      }
+      if (viewer.isGm && target.matches('[data-light-vision]') && Number(target.value) > 0) {
+        const value = Number(target.value);
+        void runOps([{ type: 'scene.settings.patch', payload: { sceneId, patch: { defaultMaxVisionMeters: unit === 'ft' ? feetToMeters(value) : value } } }]);
+      }
+    };
+    const hasSelection = selectedIds.size > 0;
 
-    const sep1 = doc.createElement('span'); sep1.className = 'lt-sep'; toolbar.append(sep1);
-
-    // Batch actions for selected lights
     const mkBatchBtn = (label, cls, onClick) => {
       const btn = doc.createElement('button');
       btn.type = 'button';
-      btn.className = `lt-btn${cls ? ` ${cls}` : ''}`;
+      btn.className = cls;
       btn.disabled = !hasSelection;
       btn.textContent = label;
       btn.onclick = onClick;
       return btn;
     };
     toolbar.append(
-      mkBatchBtn(`开启(${selectedIds.size})`, '', () => runOps([{
+      mkBatchBtn('开启', '', () => runOps([{
         type: 'light.update',
         payload: { sceneId, lightIds: [...selectedIds], patch: { state: 'lit' } },
       }])),
@@ -301,11 +221,11 @@ export function createLightLayerController(api) {
         type: 'light.update',
         payload: { sceneId, lightIds: [...selectedIds], patch: { state: 'extinguished' } },
       }])),
-      mkBatchBtn('应用范围', '', () => runOps([{
+      mkBatchBtn('应用范围和颜色', '', () => runOps([{
         type: 'light.update',
         payload: { sceneId, lightIds: [...selectedIds], patch: { preset, ...radiiFromControls(), color: customColor } },
       }])),
-      mkBatchBtn('毁灭', 'danger', () => runOps([{
+      mkBatchBtn('损毁', 'danger', () => runOps([{
         type: 'light.update',
         payload: { sceneId, lightIds: [...selectedIds], patch: { state: 'destroyed' } },
       }])),
@@ -323,42 +243,6 @@ export function createLightLayerController(api) {
       }])));
     }
 
-    if (viewer.isGm) {
-      const sep2 = doc.createElement('span'); sep2.className = 'lt-sep'; toolbar.append(sep2);
-      for (const [m, label] of [['bright', '明亮'], ['dim', '昏暗'], ['dark', '黑暗']]) {
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = `lt-btn${ambientMode === m ? ' active' : ''}`;
-        btn.dataset.ambientMode = m;
-        btn.textContent = label;
-        btn.onclick = () => runOps([{ type: 'scene.settings.patch', payload: { sceneId, patch: { ambientMode: m } } }]);
-        toolbar.append(btn);
-      }
-      const visLabel = doc.createElement('span');
-      visLabel.style.fontSize = '11px';
-      visLabel.textContent = '视野上限';
-      toolbar.append(visLabel);
-      const visInput = doc.createElement('input');
-      visInput.type = 'number';
-      visInput.className = 'lt-input';
-      visInput.min = '1';
-      visInput.step = unit === 'ft' ? '5' : '1';
-      visInput.value = String(unit === 'ft' ? Math.round(metersToFeet(defaultMaxVision)) : Number(defaultMaxVision.toFixed(1)));
-      visInput.onchange = () => {
-        const raw = Number(visInput.value);
-        if (!Number.isFinite(raw) || raw <= 0) return;
-        const meters = unit === 'ft' ? feetToMeters(raw) : raw;
-        void runOps([{ type: 'scene.settings.patch', payload: { sceneId, patch: { defaultMaxVisionMeters: meters } } }]);
-      };
-      toolbar.append(visInput);
-    }
-
-    const closeBtn = doc.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'lt-btn';
-    closeBtn.textContent = '退出专层';
-    closeBtn.onclick = () => setActive(false);
-    toolbar.append(closeBtn);
   }
 
   function render() {
@@ -368,13 +252,17 @@ export function createLightLayerController(api) {
 
   // Click empty overlay to place light; drag to marquee multi-select
   function onOverlayPointerDown(ev) {
-    if (!active || ev.button !== 0 || ev.target.closest('.rpgmap-light-token-dot')) return;
+    if (!active || ev.button !== 0 || !ev.isPrimary) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (ev.target.closest('.rpgmap-light-token-dot')) return;
+    overlayRoot.setPointerCapture(ev.pointerId);
     const rect = overlayRoot.getBoundingClientRect();
     dragStart = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
   }
 
   function onOverlayPointerMove(ev) {
-    if (!active || !dragStart) return;
+    if (!active || !dragStart || !ev.isPrimary) return;
     const rect = overlayRoot.getBoundingClientRect();
     const x = ev.clientX - rect.left;
     const y = ev.clientY - rect.top;
@@ -391,7 +279,7 @@ export function createLightLayerController(api) {
   }
 
   function onOverlayPointerUp(ev) {
-    if (!active || !dragStart) return;
+    if (!active || !dragStart || !ev.isPrimary) return;
     const rect = overlayRoot.getBoundingClientRect();
     const endX = ev.clientX - rect.left;
     const endY = ev.clientY - rect.top;
@@ -406,7 +294,7 @@ export function createLightLayerController(api) {
       const floorId = currentFloorId();
       const nextSel = ev.ctrlKey || ev.metaKey ? new Set(selectedIds) : new Set();
       for (const light of (scene?.lights || [])) {
-        if (light.floorId && light.floorId !== floorId) continue;
+        if ((light.floorId && light.floorId !== floorId) || !canUserControlLight(light, viewerIdentity(api))) continue;
         const pt = api.map.latLngToContainerPoint(worldToLatLng({ x: light.x, y: light.y }, api.mapPackage.height));
         if (pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY) nextSel.add(String(light.id));
       }
@@ -416,9 +304,13 @@ export function createLightLayerController(api) {
     }
     // Single click on empty space -> place transparent light token
     const scene = activeSceneFromApi(api);
-    if (!scene) return;
+    if (!scene || endX < 0 || endX > rect.width || endY < 0 || endY > rect.height) return;
     const latlng = api.map.containerPointToLatLng([endX, endY]);
     const worldPt = latLngToWorld(latlng, api.mapPackage.height);
+    if (worldPt.x < 0 || worldPt.x > api.mapPackage.width || worldPt.y < 0 || worldPt.y > api.mapPackage.height) {
+      api.showToast?.('请在地图范围内放置光源', 'warning');
+      return;
+    }
     const radii = radiiFromControls();
     void runOps([{
       type: 'light.place',
@@ -443,23 +335,40 @@ export function createLightLayerController(api) {
   overlayRoot.addEventListener('pointerdown', onOverlayPointerDown);
   overlayRoot.addEventListener('pointermove', onOverlayPointerMove);
   overlayRoot.addEventListener('pointerup', onOverlayPointerUp);
+  overlayRoot.addEventListener('pointercancel', cancelDrag);
+  for (const name of ['click', 'dblclick', 'mousedown']) overlayRoot.addEventListener(name, e => e.stopPropagation());
+
+  function cancelDrag() {
+    dragStart = null;
+    marqueeEl?.remove();
+    marqueeEl = null;
+  }
 
   function setActive(next) {
+    if (active === Boolean(next)) return active;
     active = Boolean(next);
     if (active) {
+      // Pan owns pointer capture for token selection. Use a dedicated tool for light placement.
+      api.setTool('lights');
       mapContainer.dataset.lightLayerActive = 'true';
     } else {
       delete mapContainer.dataset.lightLayerActive;
+      cancelDrag();
       selectedIds.clear();
+      if (api.getTool() === 'lights') api.setTool('pan');
     }
     render();
     api.emit?.('light-layer:mode-change', { active });
+    return active;
   }
 
   const off = [
     api.on?.('state:commit', render),
     api.on?.('state:patch', render),
-    api.on?.('floor:change', render),
+    api.on?.('floor:change', () => { cancelDrag(); selectedIds.clear(); render(); }),
+    api.on?.('tool:change', ({ detail }) => { if (detail.tool !== 'lights') setActive(false); }),
+    api.on?.('scene:switch-starting', () => setActive(false)),
+    api.on?.('multiplayer:capabilities', render),
     api.on?.('measurement:unit-change', render),
   ];
   const onMapMove = () => renderMarkers();
@@ -478,6 +387,7 @@ export function createLightLayerController(api) {
   api.on?.('app:destroy', destroy);
 
   return {
+    toolbar,
     isActive: () => active,
     setActive,
     toggle: () => setActive(!active),

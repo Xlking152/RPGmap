@@ -1,4 +1,5 @@
 import { attackAreaToPolygon, distanceMeters, pointInPolygon } from '../engine/geometry.js';
+import { resolveTokenFloorId } from '../engine/floors.js';
 import {
   defaultDispositionForActorType,
   normalizeDisposition,
@@ -203,6 +204,7 @@ export function resolveActionTargets({
   };
 
   let selected = [];
+  let polygon = null;
   const outOfRangeTargetIds = [];
   const outOfRangeTargets = [];
   let targetPointOutOfRange = false;
@@ -259,24 +261,15 @@ export function resolveActionTargets({
         targetPointOutOfRange = true;
       }
     }
+    polygon = attackAreaToPolygon(areaSnapshot);
     if (!targetPointOutOfRange) {
-      let polygon = null;
-      try {
-        polygon = attackAreaToPolygon(areaSnapshot);
-      } catch {
-        polygon = null;
-      }
-      if (polygon) {
-        const inside = tokens.filter(token => {
-          const point = tokenPoint(token);
-          if (!point) return false;
-          return pointInPolygon(point, polygon);
-        });
-        selected = inside.filter(allowToken);
-        if (action.targeting.maxTargets && selected.length > action.targeting.maxTargets) {
-          selected = selected.slice(0, action.targeting.maxTargets);
-        }
-      }
+      const floor = casterToken && resolveTokenFloorId(casterToken, mapPackage);
+      selected = tokens.filter(token => {
+        const point = tokenPoint(token);
+        return point && token.hidden !== true && (!floor || resolveTokenFloorId(token, mapPackage) === floor)
+          && pointInPolygon(point, polygon) && allowToken(token);
+      });
+      if (action.targeting.maxTargets) selected = selected.slice(0, action.targeting.maxTargets);
     }
   }
 
@@ -285,6 +278,7 @@ export function resolveActionTargets({
     origin: resolvedOrigin,
     targetPoint: targetPoint || resolvedOrigin,
     areaSnapshot,
+    polygon,
     targets: selected,
     targetIds: selected.map(token => String(token.id)),
     outOfRangeTargetIds,

@@ -365,18 +365,30 @@ export function createEntityUiTool(options = {}) {
             }
             const selectors = [
               ['header', ':scope > .entity-sheet-header'],
+              ['classification', ':scope > .sheet-token-drawer'],
               ['classification', ':scope > .entity-classification'],
               ['tabs', ':scope > .entity-sheet-tabs'],
               ['body', ':scope > .entity-sheet-body'],
               ['approval', ':scope > .sheet-approval-bar'],
             ];
-            for (const [name, selector] of selectors) {
-              if (affected && !affected.has(name)) continue;
+            // A lazily opened drawer must be inserted before the tabs, not after the body.
+            let nextPart = null;
+            for (const [name, selector] of selectors.reverse()) {
               const currentPart = currentSheet.querySelector(selector);
+              if (affected && !affected.has(name)) {
+                nextPart = currentPart || nextPart;
+                continue;
+              }
               const incomingPart = incomingSheet.querySelector(selector);
-              if (!incomingPart) currentPart?.remove();
-              else if (!currentPart) { currentSheet.append(incomingPart); initializeSheetFields(incomingPart, draftsFor(record)); }
-              else reconcileSheetNode(currentPart, incomingPart, { drafts: draftsFor(record) });
+              if (!incomingPart) {
+                currentPart?.remove();
+                continue;
+              }
+              if (!currentPart) {
+                currentSheet.insertBefore(incomingPart, nextPart);
+                initializeSheetFields(incomingPart, draftsFor(record));
+              } else reconcileSheetNode(currentPart, incomingPart, { drafts: draftsFor(record) });
+              nextPart = currentPart || incomingPart;
             }
           }
         }
@@ -1181,6 +1193,10 @@ export function createEntityUiTool(options = {}) {
         const opened = sheetManager.open({ actorId, tokenId, sceneId, tab });
         if (!opened.record) return false;
         activeSheetKey = opened.record.key;
+        if (tokenId && (tab === 'token' || tab === 'token-vision')) {
+          tokenSettingsOpenMap.set(activeSheetKey, true);
+          if (tab === 'token-vision') tokenController.showVisionTab(tokenId);
+        }
         renderSheetRecord(opened.record);
         focusSheet(opened.record.key);
         return true;

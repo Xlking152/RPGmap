@@ -8,6 +8,8 @@ import { normalizeLightSource } from '../spatial/kernel.js';
 import { renderUiIcon } from './icons.js';
 import { installAtmosphere, weatherOptions } from '../vision/atmosphere.js';
 import { metersToFeet } from '../measurement/units.js';
+import { ambientModeToSceneLighting, resolveSceneAmbientMode, resolveEffectiveSceneLights } from '../vision/lighting-model.js';
+import { isKeyboardShortcutBlocked } from './keyboard-guard.js';
 
 const PF1E_SENSE_FIELDS = Object.freeze([
   ['normalVisionFeet', '正常视距', 'ft'],
@@ -81,8 +83,11 @@ export function readVisionPanelState(api) {
   const source = sources.find(item => item.id === sourceId) || null;
   const parties = [...new Set([...actors.map(actor => actor.partyId),
     ...Object.keys(scene?.fog?.exploredByParty || {})].filter(Boolean).map(String))].sort();
+  const fixtures = gm ? resolveEffectiveSceneLights(scene, scene?.sceneEvents) : [];
   const lights = gm ? [
-    ...(api.mapPackage?.lights || []).flatMap(light => {
+    ...fixtures.map(light => ({ ...light, name: light.name || '场景光源', kind: 'scene',
+      rangeMeters: Number(light.dimRadiusMeters ?? light.radiusMeters) || 0 })),
+    ...(api.mapPackage?.lights || []).filter(light => !fixtures.some(item => item.id === light.id)).flatMap(light => {
       const normalized = normalizeLightSource(light);
       return normalized ? [{ ...normalized, name: light.name || '地图光源', kind: 'map' }] : [];
     }),
@@ -93,7 +98,7 @@ export function readVisionPanelState(api) {
       enabled: token.light.enabled === true, color: /^#[0-9a-f]{6}$/i.test(token.light.color || '') ? token.light.color : '#fff3c4',
     })),
   ] : [];
-  const lighting = ['normal', 'dim', 'dark'].includes(scene?.settings?.lighting) ? scene.settings.lighting : 'normal';
+  const lighting = ambientModeToSceneLighting(resolveSceneAmbientMode(scene));
   const region = api.vision?.getVisibleRegion?.() || null;
   const visionModel = isPf1eVision(api, region) ? 'pf1e' : 'infinite-horror';
   let pf1eVision = null;
@@ -151,9 +156,9 @@ export function createVisionPanelActions(api, { confirm = () => false } = {}) {
       requireGm();
       if (!['normal', 'dim', 'dark'].includes(lighting)) throw new Error('无效的环境光');
       const { scene } = worldState(api);
-      if (!scene || scene.settings?.lighting === lighting) return null;
-      return api.world.performOperations([{ type: 'scene.upsert', payload: {
-        scene: { ...scene, settings: { ...scene.settings, lighting } },
+      if (!scene || ambientModeToSceneLighting(resolveSceneAmbientMode(scene)) === lighting) return null;
+      return api.world.performOperations([{ type: 'scene.settings.patch', payload: {
+        sceneId: scene.id, patch: { ambientMode: lighting === 'normal' ? 'bright' : lighting },
       } }], { source: 'vision:lighting' });
     },
     async setLight(tokenId, enabled) {
@@ -211,7 +216,7 @@ export function createVisionPanelActions(api, { confirm = () => false } = {}) {
 
 const iconButton = (icon, label, data, disabled = false) => `<button type="button" class="vision-icon-button" ${data} title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" ${disabled ? 'disabled' : ''}>${renderUiIcon(icon)}</button>`;
 
-export function renderVisionPanel(state, { partyId = '', radiusMeters = 20, busy = false, error = '', placement = false } = {}) {
+export function renderVisionPanel(state, { partyId = '', radiusMeters = 20, busy = false, error = '', placement = false, editing = false } = {}) {
   const disabled = busy ? 'disabled' : '';
   const source = state.source;
   const isPf1e = state.visionModel === 'pf1e';
@@ -241,12 +246,14 @@ export function renderVisionPanel(state, { partyId = '', radiusMeters = 20, busy
     : `<footer class="vision-legend"><span><i data-vision-level="precise"></i>精确</span><span><i data-vision-level="vague"></i>模糊</span><span><i data-vision-level="explored"></i>已探索</span><span><i data-vision-level="unknown"></i>未探索</span></footer>`;
   return `<div class="vision-panel" aria-busy="${busy}" data-ruleset-vision="${escapeHtml(state.visionModel || 'infinite-horror')}">
     <header class="vision-panel-heading"><div><h2>视野与光照</h2><span>${escapeHtml(state.sceneName)}</span></div>${renderUiIcon('eye', { size: 22 })}</header>
+    <button type="button" class="vision-text-command" data-vision-lights aria-pressed="${editing}" aria-keyshortcuts="L" ${disabled}>${renderUiIcon('lightbulb')}${editing ? '结束编辑光源（Esc）' : '编辑光源（L）'}</button>
+    <div data-vision-light-editor></div>
     <label class="vision-occlusion-row">本机天气<select data-vision-weather>${[...weatherOptions].map(([value, name]) => `<option value="${value}" ${value === state.weather ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
     ${state.gm ? `<div class="vision-segmented" role="group" aria-label="视角模式"><button type="button" data-vision-mode="full" aria-pressed="${!state.sourceId}" ${disabled}>全图</button><button type="button" data-vision-mode="token" aria-pressed="${Boolean(state.sourceId)}" ${busy || !state.sources.length ? 'disabled' : ''}>玩家预览</button></div>` : ''}
     <section class="vision-panel-section vision-source-section"><label for="vision-source-select">视野来源</label><div class="vision-source-control"><span class="vision-source-avatar">${portrait}</span><select id="vision-source-select" data-vision-source ${busy || !state.sources.length ? 'disabled' : ''}><option value="" ${state.sourceId ? '' : 'selected'} disabled>${state.gm ? '全图视角' : '选择可控棋子'}</option>${state.sources.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === state.sourceId ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}</select>${iconButton('map-pin', '定位视野来源', 'data-vision-locate-source', !source || busy)}</div>${rangeSummaryHtml}</section>
     ${pf1eSensesHtml}
     <section class="vision-panel-section"><h3>场景光照</h3><div class="vision-segmented" role="group" aria-label="场景光照">${lightingOptions.map(([value, label]) => `<button type="button" data-vision-lighting="${value}" aria-pressed="${state.lighting === value}" ${busy || !state.gm ? 'disabled' : ''}>${label}</button>`).join('')}</div><div class="vision-occlusion-row"><span>${renderUiIcon('shield')}视线遮挡</span><span class="vision-state-tag">规则启用</span>${state.canEditOcclusion ? iconButton('sliders', '编辑场景遮挡', 'data-vision-edit-occlusion', busy) : ''}</div></section>
-    ${state.gm ? `<section class="vision-panel-section"><div class="vision-section-title"><h3>光源列表</h3><span>${state.lights.length}</span></div><div class="vision-light-list">${state.lights.map(light => `<article class="vision-light-row"><span class="vision-light-swatch" style="--light-color:${escapeHtml(light.color)}">${renderUiIcon('circle')}</span><div class="vision-light-name"><strong>${escapeHtml(light.name)}</strong><small>${light.kind === 'map' ? '地图光源 · 只读' : '棋子光源'}</small></div><span class="vision-light-range">${light.rangeMeters} m</span>${iconButton('map-pin', `定位 ${light.name}`, `data-vision-locate-light="${escapeHtml(light.id)}"`, busy)}${light.kind === 'token' ? `<input type="checkbox" class="vision-light-toggle" aria-label="启用 ${escapeHtml(light.name)} 光源" data-vision-light-token="${escapeHtml(light.tokenId)}" ${light.enabled ? 'checked' : ''} ${disabled}>` : ''}</article>`).join('') || '<p class="vision-empty">当前场景没有光源</p>'}</div>${source ? `<button type="button" class="vision-text-command" data-vision-edit-source ${disabled}>${renderUiIcon('settings')}棋子光源与视野设置</button>` : ''}</section>
+    ${state.gm ? `<section class="vision-panel-section"><div class="vision-section-title"><h3>光源列表</h3><span>${state.lights.length}</span></div><div class="vision-light-list">${state.lights.map(light => `<article class="vision-light-row"><span class="vision-light-swatch" style="--light-color:${escapeHtml(light.color || '#ffcf7a')}">${renderUiIcon('circle')}</span><div class="vision-light-name"><strong>${escapeHtml(light.name)}</strong><small>${light.kind === 'map' ? '地图光源 · 只读' : light.kind === 'scene' ? (light.state === 'lit' ? '已开启' : light.state === 'destroyed' ? '已损毁' : '已关闭') : '棋子光源'}</small></div><span class="vision-light-range">${light.rangeMeters} m</span>${iconButton('map-pin', `定位 ${light.name}`, `data-vision-locate-light="${escapeHtml(light.id)}"`, busy)}${light.kind === 'token' ? `<input type="checkbox" class="vision-light-toggle" aria-label="启用 ${escapeHtml(light.name)} 光源" data-vision-light-token="${escapeHtml(light.tokenId)}" ${light.enabled ? 'checked' : ''} ${disabled}>` : ''}</article>`).join('') || '<p class="vision-empty">当前场景没有光源</p>'}</div>${source ? `<button type="button" class="vision-text-command" data-vision-edit-source ${disabled}>${renderUiIcon('settings')}棋子光源与视野设置</button>` : ''}</section>
     <section class="vision-panel-section"><div class="vision-section-title"><h3>队伍探索</h3><select aria-label="探索队伍" data-vision-party ${busy || !state.parties.length ? 'disabled' : ''}>${state.parties.map(value => `<option value="${escapeHtml(value)}" ${partyId === value ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('')}</select></div><div class="vision-hide-settings"><label>隐藏半径 <span><input type="number" min="5" max="120" step="5" value="${radiusMeters}" data-vision-hide-radius ${disabled}> m</span></label><button type="button" class="vision-text-command" data-vision-hide ${busy || !state.parties.length ? 'disabled' : ''}>${renderUiIcon(placement ? 'x' : 'eye')}${placement ? '取消选择' : '重新隐藏区域'}</button></div><button type="button" class="vision-reset-command" data-vision-reset ${busy || !state.parties.length ? 'disabled' : ''}>${renderUiIcon('rotate-ccw')}重置队伍探索</button></section>` : ''}
     ${legendHtml}<div class="vision-panel-feedback" role="status">${escapeHtml(error || (busy ? '正在保存…' : placement ? '选择地图上的隐藏区域中心' : ''))}</div>
   </div>`;
@@ -259,6 +266,7 @@ export function installVisionPanel(api, { container }) {
   const atmosphere = installAtmosphere(api.map, documentNode);
   const actions = createVisionPanelActions(api, { confirm: message => windowNode.confirm(message) });
   let partyId = '', radiusMeters = 20, busy = false, error = '', pending = null, destroyed = false, frame = null;
+  let lights;
   const off = [];
   function render() {
     if (destroyed) return;
@@ -267,7 +275,9 @@ export function installVisionPanel(api, { container }) {
     state.weather = atmosphere?.weather;
     if (!state.parties.includes(partyId)) partyId = state.source?.partyId || state.parties[0] || '';
     if (pending && (pending.sceneId !== state.sceneId || !state.gm)) pending = null;
-    container.innerHTML = renderVisionPanel(state, { partyId, radiusMeters, busy, error, placement: Boolean(pending) });
+    const editing = lights?.isActive() === true;
+    container.innerHTML = renderVisionPanel(state, { partyId, radiusMeters, busy, error, placement: Boolean(pending), editing });
+    if (editing) container.querySelector('[data-vision-light-editor]').append(lights.toolbar);
   }
   function schedule() {
     if (!destroyed && container.hidden) atmosphere?.setLighting(worldState(api).scene?.settings?.lighting);
@@ -284,9 +294,25 @@ export function installVisionPanel(api, { container }) {
   function locate(point) {
     if (point) api.map.panTo(worldToLatLng(point, api.mapPackage.height));
   }
+  function toggleLights() {
+    return run(async () => {
+      pending = null;
+      if (!lights) {
+        const { createLightLayerController } = await import('./light-layer-controls.js');
+        if (destroyed || api.getActivePanel() !== 'vision') return;
+        lights = createLightLayerController(api);
+      }
+      lights.toggle();
+    });
+  }
+  function endLights() {
+    if (lights?.isActive()) lights.setActive(false);
+  }
   function handleClick(event) {
     const button = event.target.closest?.('button');
     if (!button || !container.contains(button) || button.disabled) return;
+    if (button.hasAttribute('data-vision-lights')) return toggleLights();
+    if (button.closest('[data-vision-light-editor]')) return;
     const state = readVisionPanelState(api);
     if (button.dataset.visionMode === 'full') return run(() => actions.setSource(null));
     if (button.dataset.visionMode === 'token') {
@@ -297,7 +323,10 @@ export function installVisionPanel(api, { container }) {
     if (button.dataset.visionLighting) return run(() => actions.setLighting(button.dataset.visionLighting));
     if (button.hasAttribute('data-vision-locate-source')) locate(worldState(api).scene?.tokens?.find(token => String(token.id) === state.sourceId));
     if (button.hasAttribute('data-vision-locate-light')) locate(state.lights.find(light => light.id === button.dataset.visionLocateLight));
-    if (button.hasAttribute('data-vision-edit-source') && state.sourceId) api.entities?.openToken?.(state.sourceId, 'token');
+    if (button.hasAttribute('data-vision-edit-source') && state.sourceId) {
+      endLights();
+      api.entities?.openToken?.(state.sourceId, 'token-vision');
+    }
     if (button.hasAttribute('data-vision-edit-occlusion') && state.canEditOcclusion) return run(() => api.occlusionEditor.open());
     if (button.hasAttribute('data-vision-reset')) return run(() => actions.resetExplored(partyId));
     if (button.hasAttribute('data-vision-hide') && state.gm) {
@@ -307,6 +336,7 @@ export function installVisionPanel(api, { container }) {
   }
   function handleChange(event) {
     const target = event.target;
+    if (target.closest('[data-vision-light-editor]')) return;
     if (target.hasAttribute('data-vision-weather')) return atmosphere?.setWeather(target.value);
     if (target.hasAttribute('data-vision-source')) return run(() => actions.setSource(target.value));
     if (target.hasAttribute('data-vision-party')) { partyId = target.value; pending = null; }
@@ -332,17 +362,24 @@ export function installVisionPanel(api, { container }) {
   }
   function cancel(event) {
     if (event.key === 'Escape' && pending) { pending = null; event.preventDefault(); render(); }
+    if (event.key === 'Escape' && lights?.isActive()) { event.preventDefault(); endLights(); }
+    if (event.code === 'KeyL' && !event.repeat && !event.defaultPrevented && api.getActivePanel() === 'vision'
+      && !container.closest('.is-inspector-collapsed') && ['pan', 'lights'].includes(api.getTool())
+      && !isKeyboardShortcutBlocked(event, documentNode) && !event.target?.closest?.('[role="dialog"]')) {
+      event.preventDefault();
+      void toggleLights();
+    }
   }
   container.addEventListener('click', handleClick);
   container.addEventListener('change', handleChange);
   api.map.getContainer().addEventListener('click', handleMapClick, true);
   documentNode.addEventListener('keydown', cancel);
-  for (const name of ['state:patch', 'state:commit', 'state:import', 'vision:source-change', 'multiplayer:capabilities', 'multiplayer:status', 'scene:switch-complete', 'token:property-change']) {
+  for (const name of ['state:patch', 'state:commit', 'state:import', 'vision:source-change', 'multiplayer:capabilities', 'multiplayer:status', 'scene:switch-complete', 'token:property-change', 'light-layer:mode-change']) {
     const dispose = api.on?.(name, schedule); if (typeof dispose === 'function') off.push(dispose);
   }
   const panelDispose = api.on?.('ui:panel-change', event => {
     if ((event.detail?.name || event.detail?.panel || event.detail?.id) === 'vision') render();
-    else if (pending) { pending = null; render(); }
+    else { endLights(); pending = null; }
   });
   if (typeof panelDispose === 'function') off.push(panelDispose);
   function destroy() {

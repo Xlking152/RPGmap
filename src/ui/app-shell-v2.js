@@ -18,7 +18,7 @@ function button(documentNode, label, action, className = 'ui-primary-tool') {
   node.type = 'button';
   node.className = className;
   const icon = {
-    '选择': 'mouse-pointer-2', '范围': 'circle-dashed', '检查': 'search', '视野': 'eye', '掷骰': 'dices',
+    '选择': 'mouse-pointer-2', '范围': 'circle-dashed', '检查': 'search', '视野': 'eye', '掷骰': 'dices', '附属物': 'users',
     '打开合集库': 'book-open', '我的角色卡': 'user', '导出': 'download', '导入': 'upload', '导入角色卡': 'upload', '回到底图': 'map',
     '找到我的棋子': 'locate-fixed', '记录': 'book-open', '移动棋子': 'move',
     '恢复地图环境': 'rotate-ccw', '清空当前场景': 'trash-2',
@@ -149,20 +149,6 @@ export function createAppShellUiV2() {
         inspect.dataset.mainTool = 'inspect';
         const vision = button(documentNode, '视野', () => { setMainTool('pan'); activatePanel('vision'); });
         vision.dataset.visionTool = 'true';
-        let lightLayerPromise = null;
-        let lightLayerCtrl = null;
-        const lightLayerBtn = button(documentNode, '光源图层', async () => {
-          if (!lightLayerCtrl) {
-            lightLayerPromise ||= import('./light-layer-controls.js').then(({ createLightLayerController }) => {
-              lightLayerCtrl = createLightLayerController(api);
-              return lightLayerCtrl;
-            });
-            await lightLayerPromise;
-          }
-          const next = lightLayerCtrl.toggle();
-          lightLayerBtn.classList.toggle('active', next);
-        });
-        lightLayerBtn.dataset.lightLayerTool = 'true';
         let affiliationsPromise = null;
         let affiliationsCtrl = null;
         const affiliationsBtn = button(documentNode, '附属物', async () => {
@@ -173,18 +159,18 @@ export function createAppShellUiV2() {
             });
             await affiliationsPromise;
           }
-          const next = affiliationsCtrl.toggle();
-          affiliationsBtn.classList.toggle('active', next);
+          affiliationsCtrl.toggle();
         });
+        api.on?.('affiliations-panel:toggle', ({ detail }) => {
+          affiliationsBtn.classList.toggle('active', detail.open);
+          affiliationsBtn.setAttribute('aria-expanded', String(detail.open));
+        });
+        affiliationsBtn.setAttribute('aria-expanded', 'false');
         affiliationsBtn.dataset.affiliationsTool = 'true';
         const dice = button(documentNode, '掷骰', () => { api.dice?.toggle?.(); });
         dice.dataset.diceTool = 'true';
         dice.setAttribute('aria-expanded', 'false');
-        const compendiumBtn = button(documentNode, '打开合集库', () => {
-          void import('./compendium-browser.js').then(({ openCompendiumBrowser }) => openCompendiumBrowser(api));
-        });
-        compendiumBtn.dataset.compendiumBrowserTool = 'true';
-        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision, lightLayerBtn, affiliationsBtn, dice, compendiumBtn);
+        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision, affiliationsBtn, dice);
       }
 
       let exportButton = null;
@@ -310,7 +296,13 @@ export function createAppShellUiV2() {
         if (actorImport) menuBody.append(actorImport);
         menuBody.append(exportButton, importButton, button(documentNode, '回到底图', () => api.resetView?.()), resetButton, clearButton);
         menuBody.addEventListener('click', event => { if (event.target.closest('button')) menu.open = false; });
-        toolbarRight.append(menu);
+        const compendiumBtn = button(documentNode, '打开合集库', () => {
+          void import('./compendium-browser.js').then(({ openCompendiumBrowser }) => openCompendiumBrowser(api))
+            .catch(error => api.showToast?.(`无法打开合集库：${error.message}`, 'error'));
+        });
+        compendiumBtn.dataset.compendiumBrowserTool = 'true';
+        compendiumBtn.querySelector('span').textContent = '合集库';
+        toolbarRight.append(compendiumBtn, menu);
       }
 
       function syncWorldSettingsControls() {

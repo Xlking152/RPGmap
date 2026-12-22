@@ -99,6 +99,7 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
   sheetClose.addEventListener('click', () => { setInspectorVisible(false); toggle.focus(); });
 
   function setInspectorVisible(visible) {
+    if (!visible && api.getTool?.() === 'lights') api.setTool('pan');
     shell.classList.toggle('is-inspector-collapsed', !visible);
     toggle.setAttribute('aria-expanded', String(visible));
     toggle.title = visible ? '收起侧栏' : '展开侧栏';
@@ -116,7 +117,7 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
   function syncTools() {
     const tool = api.getTool?.() || 'pan';
     const panel = !shell.classList.contains('is-inspector-collapsed') && sidebar.querySelector('.panel.active')?.dataset.panel;
-    const selected = tool === 'pan' && ['markers','vision'].includes(panel) ? panel : tool;
+    const selected = tool === 'lights' ? 'vision' : tool === 'pan' && ['markers','vision'].includes(panel) ? panel : tool;
     for (const button of toolbar?.querySelectorAll('[data-main-tool],[data-ui-panel],[data-vision-tool]') || []) {
       const match = (button.dataset.mainTool || button.dataset.uiPanel || 'vision') === selected;
       button.classList.toggle('active', match);

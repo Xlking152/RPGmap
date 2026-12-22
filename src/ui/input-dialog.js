@@ -168,7 +168,9 @@ export function openConfirmDialog(documentNode, {
   confirmLabel = '确认',
   cancelLabel = '取消',
   danger = false,
+  signal,
 } = {}) {
+  if (signal?.aborted) return Promise.resolve(false);
   if (!documentNode?.body?.append) {
     const fn = documentNode?.defaultView?.confirm || globalThis.confirm;
     return Promise.resolve(typeof fn === 'function' ? Boolean(fn(message || title)) : true);
@@ -191,8 +193,10 @@ export function openConfirmDialog(documentNode, {
     const confirmBtn = backdrop.querySelector('[data-dialog-confirm]');
 
     let settled = false;
+    const onAbort = () => finish(false);
     function finish(val) {
       if (settled) return;
+      signal?.removeEventListener('abort', onAbort);
       settled = true;
       documentNode.removeEventListener('keydown', onKeydown, true);
       backdrop.remove();
@@ -212,6 +216,7 @@ export function openConfirmDialog(documentNode, {
     });
     cancelBtn?.addEventListener('click', () => finish(false));
     confirmBtn?.addEventListener('click', () => finish(true));
+    signal?.addEventListener('abort', onAbort, { once: true });
 
     documentNode.addEventListener('keydown', onKeydown, true);
     documentNode.body.append(backdrop);
