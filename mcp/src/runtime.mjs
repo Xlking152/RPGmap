@@ -13,6 +13,8 @@ import {
   isInfiniteAmmoEnabled,
 } from '../../src/actor/weapon-ammo.js';
 import { isAlly } from '../../src/actions/targeting.js';
+import { attackAreaToPolygon, pointInPolygon } from '../../src/engine/geometry.js';
+import { areaContainsToken, previewSceneArea } from '../../src/scene/area-resolution.js';
 import { allocateSpawnSlots } from '../../src/spatial/kernel.js';
 import { collectTokenAuras } from '../../src/aura/engine.js';
 import {
@@ -160,90 +162,11 @@ function safeHexColor(value, fallback = AREA_COLORS[0]) {
   return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : fallback;
 }
 
-function bearingVector(degrees) {
-  const radians = (degrees * Math.PI) / 180;
-  return { x: Math.sin(radians), y: -Math.cos(radians) };
+export function computeAreaPolygon(area, segments) {
+  return attackAreaToPolygon(area, { segments }).slice(0, -1);
 }
 
-function pointOnBearing(origin, distance, degrees) {
-  const dir = bearingVector(degrees);
-  return [origin.x + dir.x * distance, origin.y + dir.y * distance];
-}
-
-export function computeAreaPolygon(area, segments = 32) {
-  const shape = String(area.shape || '').toLowerCase();
-  const origin = { x: Number(area.origin?.x), y: Number(area.origin?.y) };
-  if (!Number.isFinite(origin.x) || !Number.isFinite(origin.y)) {
-    throw fail('范围起点坐标无效');
-  }
-  const heading = Number.isFinite(Number(area.headingDeg)) ? Number(area.headingDeg) : 0;
-
-  if (shape === 'circle') {
-    const radius = asFiniteNumber(Number(area.radius ?? area.range), 'radius', { min: 0.0001 });
-    const points = [];
-    for (let i = 0; i < segments; i += 1) {
-      points.push(pointOnBearing(origin, radius, heading + (i * 360) / segments));
-    }
-    return points;
-  }
-
-  if (shape === 'sector') {
-    const range = asFiniteNumber(Number(area.range ?? area.radius), 'range', { min: 0.0001 });
-    const angle = asFiniteNumber(Number(area.angleDeg), 'angleDeg', { min: 0.1, max: 360 });
-    if (angle >= 359.999) {
-      return computeAreaPolygon({ ...area, shape: 'circle', radius: range }, segments);
-    }
-    const arcSegments = Math.max(2, Math.ceil((segments * angle) / 360));
-    const startHeading = heading - angle / 2;
-    const points = [[origin.x, origin.y]];
-    for (let i = 0; i <= arcSegments; i += 1) {
-      points.push(pointOnBearing(origin, range, startHeading + (i * angle) / arcSegments));
-    }
-    return points;
-  }
-
-  if (shape === 'rect' || shape === 'rectangle') {
-    const length = asFiniteNumber(Number(area.length ?? area.range), 'length', { min: 0.0001 });
-    const width = asFiniteNumber(Number(area.width), 'width', { min: 0.0001 });
-    const forward = bearingVector(heading);
-    const right = { x: -forward.y, y: forward.x };
-    const halfWidth = width / 2;
-    const end = { x: origin.x + forward.x * length, y: origin.y + forward.y * length };
-    return [
-      [origin.x - right.x * halfWidth, origin.y - right.y * halfWidth],
-      [origin.x + right.x * halfWidth, origin.y + right.y * halfWidth],
-      [end.x + right.x * halfWidth, end.y + right.y * halfWidth],
-      [end.x - right.x * halfWidth, end.y - right.y * halfWidth],
-    ];
-  }
-
-  throw fail(`不支持的范围形状：${shape}（支持 circle / sector / rect）`);
-}
-
-function pointOnSegment(px, py, ax, ay, bx, by, eps = 1e-6) {
-  const cross = (py - ay) * (bx - ax) - (px - ax) * (by - ay);
-  if (Math.abs(cross) > eps * Math.max(1, Math.hypot(bx - ax, by - ay))) return false;
-  const dot = (px - ax) * (bx - ax) + (py - ay) * (by - ay);
-  if (dot < -eps) return false;
-  const lenSq = (bx - ax) ** 2 + (by - ay) ** 2;
-  return dot <= lenSq + eps;
-}
-
-export function isPointInPolygon(point, polygon) {
-  const px = Number(point.x);
-  const py = Number(point.y);
-  if (!Number.isFinite(px) || !Number.isFinite(py) || !Array.isArray(polygon) || polygon.length < 3) return false;
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, yi] = polygon[i];
-    const [xj, yj] = polygon[j];
-    if (pointOnSegment(px, py, xi, yi, xj, yj)) return true;
-    const intersects = ((yi > py) !== (yj > py))
-      && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi);
-    if (intersects) inside = !inside;
-  }
-  return inside;
-}
+export const isPointInPolygon = pointInPolygon;
 
 function activeWorldV2(state) {
   const worldV2 = state?.preferences?.worldV2;
@@ -1103,6 +1026,12 @@ function resolveAreaSpec(state, scene, map, args, existingCount = 0, draftState 
       : [...DESTRUCTION_TARGETS],
   };
 
+  if (area.shape === 'rect') area.shape = 'rectangle';
+  if (area.shape === 'sector' && angleDeg === 360) {
+    area.shape = 'circle';
+    area.radius = area.range;
+  }
+  if (args.zRange) area.zRange = normalizeZRange(args.zRange);
   const sourceId = args.casterTokenId || args.anchorTokenId;
   const source = sourceId ? findToken(scene, sourceId, draftState) : null;
   if (args.floorId || source?.floorId || map?.floors?.length > 1) {
@@ -1143,10 +1072,8 @@ function findTokensInArea(state, scene, map, area, {
   for (const token of tokens) {
     const tid = String(token.id);
     if (excluded.has(tid)) continue;
-    if (area.sourceFloorId && (token.floorId || primaryFloorId(map)) !== area.sourceFloorId) continue;
     const pos = tokenPosition(token, map);
-    if (!pos) continue;
-    if (!isPointInPolygon(pos, polygon)) continue;
+    if (!areaContainsToken(token, map, area, polygon, pos)) continue;
     const rawActor = findActor(worldV2, token.actorId, draftState);
     const effectiveToken = applyDisposition(token, draftState?.tokenDispositions, tid);
     const effectiveActor = applyDisposition(rawActor, draftState?.actorDispositions, rawActor?.id);
@@ -1483,7 +1410,8 @@ export const MCP_TOOLS = [
         includeSelf: { type: 'boolean', description: '可选，是否包含施法者本人（默认 false）。' },
         excludeTokenIds: { type: 'array', items: { type: 'string' }, description: '排除不受影响的棋子 ID 列表。' },
         targetTokenIds: { type: 'array', items: { type: 'string' }, description: '可选，手动覆盖受伤害/状态的棋子 ID 列表；省略时自动取几何范围内所有命中棋子。' },
-        damageAmount: { type: 'number', description: '可选，对每个命中目标造成的生命值伤害（正数）。' },
+        damageAmount: { type: 'integer', minimum: 0, description: '固定棋子伤害，不能与 damageFormula 同时使用。' },
+        damageFormula: { type: 'string', description: '如 3d6+5，全体共用一次结果。返回 resolutionId 时可用 clear_area_attacks 的 undoResolutionId 撤销。' },
         damageType: { type: 'string', description: '可选，伤害类型。无限规则伤势槽模式支持 B（冲击）/ L（严重，默认）/ A（恶性）；传其他风味名将自动按 L 结算。' },
         applyStatus: {
           type: 'object',
@@ -1518,7 +1446,8 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       properties: {
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
-        areaId: { type: 'string', description: '要删除的单个范围 ID；省略时清空当前场景的所有范围覆盖层。' },
+        areaId: { type: 'string', description: '要删除的单个范围 ID，省略时清空当前场景的所有范围覆盖层。' },
+        undoResolutionId: { type: 'string', description: '仅撤销指定战报的扣血、破坏与坠落，保留范围覆盖层。不能同时传 areaId。' },
       },
     },
   },
@@ -2222,6 +2151,11 @@ function toolJsonResult(data, isError = false) {
   };
 }
 
+function withDamageResult(summary, committed) {
+  const result = summary.resolutionId && committed.results?.find(r => r.resolutionId === summary.resolutionId);
+  return result ? { ...summary, damageAmount: result.amount, affectedTokenIds: result.targetIds } : summary;
+}
+
 export function createMcpRuntime({
   getWorld,
   getMapForScene,
@@ -2238,7 +2172,7 @@ export function createMcpRuntime({
   onPushHandout = null,
   onPingMap = null,
   readOnly = false,
-  appVersion = '3.8.1',
+  appVersion = '3.8.2',
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
@@ -2380,9 +2314,14 @@ export function createMcpRuntime({
       const requestedZRange = normalizeZRange(args.zRange);
       if (requestedFloorId) area.sourceFloorId = requestedFloorId;
       if (requestedZRange) area.zRange = requestedZRange;
-      if (args.damageAmount !== undefined && Number.isFinite(Number(args.damageAmount))) {
-        area.damageAmount = Math.max(0, Number(args.damageAmount));
-      }
+      if (args.damageAmount !== undefined && args.damageFormula !== undefined) throw fail('固定伤害和伤害骰式只能选一种');
+      if (args.damageAmount !== undefined && (!Number.isSafeInteger(args.damageAmount) || args.damageAmount < 0)) throw fail('伤害须为非负整数');
+      const damageFormula = args.damageFormula === undefined ? null : asString(args.damageFormula, 'damageFormula', { maxLength: 256 });
+      const targetIds = Array.isArray(args.targetTokenIds)
+        ? [...new Set(args.targetTokenIds.map(String))]
+        : hits.map(item => item.tokenId);
+      if (targetIds.some(id => !hits.some(hit => hit.tokenId === id))) throw fail('只允许选择已命中的目标');
+      const damageSpec = normalizeDamageType(args.damageType);
       const requestedDestructionMode = typeof args.destructionMode === 'string' && ['none', 'progressive', 'to_rubble', 'obliterate'].includes(args.destructionMode.trim().toLowerCase())
         ? args.destructionMode.trim().toLowerCase()
         : undefined;
@@ -2396,6 +2335,27 @@ export function createMcpRuntime({
         area.maxMaterialTier = args.maxMaterialTier;
       }
       const effectiveDestructionMode = requestedDestructionMode || (area.destructionEnabled ? 'progressive' : 'none');
+      // Standalone damage shares the GM panel's authoritative roll, preflight and undo.
+      if (!args.applyStatus && targetIds.length && (damageFormula || args.damageAmount > 0)) {
+        const snapshot = { ...scene, tokens: sceneTokensWithDraft(scene, draftState), sceneEvents: currentSceneEvents };
+        const preview = previewSceneArea(snapshot, map, area, area.sourceFloorId);
+        const resolutionId = 'area-' + randomUUID();
+        ops.push({ type: 'scene.content.replace', payload: { sceneId: scene.id, expectedActiveSceneId: scene.id,
+          expectedAttackAreas: currentAreas, attackAreas: nextAreas } });
+        ops.push({ type: 'scene.area.resolve', payload: { sceneId: scene.id, areaId: area.id, guard: preview.guard,
+          resolutionId, targetIds, woundType: damageSpec.canonical, formula: damageFormula || String(args.damageAmount) } });
+        if (args.narration) ops.push({ type: 'chat.append', payload: { event: 'damage', text: asString(args.narration, 'narration') } });
+        if (draftState) {
+          draftState.attackAreasByScene.set(String(scene.id), nextAreas);
+          if (preview.event) draftState.sceneEventsByScene.set(String(scene.id), [...currentSceneEvents, preview.event]);
+        }
+        return { ops, summary: { tool: toolName, areaId: area.id, resolutionId, name: area.name, shape: area.shape,
+          origin: area.origin, headingDeg: area.headingDeg, includeAllies: resolvedIncludeAllies, includeSelf: resolvedIncludeSelf,
+          excludedAllyTokenIds, hitTargets: hits, affectedTokenIds: targetIds, damageFormula, damageAmount: args.damageAmount ?? null,
+          damageType: damageSpec.canonical, appliedStatuses: [], destructionApplied: Boolean(preview.event),
+          destructionMode: effectiveDestructionMode, craterCreated: Boolean(preview.craterPolygon),
+          fallenTokens: preview.fallenTokens, floorSlabHits: preview.event?.floorSlabHits || [] } };
+      }
       let affectedFloors = [];
       let rubbleFeatureIds = [];
       let craterCreated = false;
@@ -2440,8 +2400,8 @@ export function createMcpRuntime({
               fallenUpdatedTokens = fallen.updatedTokens || [];
             }
           }
-        } catch {
-          destructionApplied = false;
+        } catch (error) {
+          throw fail('地形破坏未提交，' + error.message);
         }
       }
 
@@ -2471,13 +2431,8 @@ export function createMcpRuntime({
         if (nextSceneEvents) draftState.sceneEventsByScene.set(String(scene.id), nextSceneEvents);
       }
 
-      const targetIds = Array.isArray(args.targetTokenIds)
-        ? args.targetTokenIds.map(tid => String(findToken(scene, tid, draftState).id))
-        : hits.map(item => item.tokenId);
-
-      const damageSpec = normalizeDamageType(args.damageType);
-      if (args.damageAmount !== undefined && Number(args.damageAmount) > 0) {
-        const amount = asFiniteNumber(Number(args.damageAmount), 'damageAmount', { min: 0 });
+      const amount = damageFormula && targetIds.length ? Math.max(0, Math.floor(rollDice(damageFormula, { rng: randomInt }).total)) : args.damageAmount;
+      if (amount > 0) {
         for (const tid of targetIds) {
           ops.push({
             type: 'actor.runtime.perform',
@@ -2530,8 +2485,8 @@ export function createMcpRuntime({
         excludedAllyTokenIds,
         hitTargets: hits,
         affectedTokenIds: targetIds,
-        damageAmount: args.damageAmount !== undefined ? Number(args.damageAmount) : null,
-        ...(args.damageAmount !== undefined && Number(args.damageAmount) > 0
+        damageAmount: amount ?? null,
+        ...(amount > 0
           ? { damageType: damageSpec.canonical, ...(damageSpec.requested ? { requestedDamageType: damageSpec.requested } : {}) }
           : {}),
         appliedStatuses,
@@ -2548,6 +2503,12 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'clear_area_attacks') {
+      if (args.undoResolutionId) {
+        if (args.areaId) throw fail('撤销战报时请勿同时指定 areaId');
+        const resolutionId = asString(args.undoResolutionId, 'undoResolutionId');
+        ops.push({ type: 'scene.area.undo', payload: { sceneId: scene.id, resolutionId } });
+        return { ops, summary: { tool: toolName, undoneResolutionId: resolutionId } };
+      }
       const currentAreas = draftSceneAttackAreas(scene, draftState);
       const areaId = args.areaId ? asString(args.areaId, 'areaId') : null;
       const nextAreas = areaId ? currentAreas.filter(item => String(item.id) !== areaId) : [];
@@ -5103,7 +5064,7 @@ export function createMcpRuntime({
         status: 'committed',
         name: args.name || null,
         revision: committed.revision,
-        steps: summaries,
+        steps: summaries.map(summary => withDamageResult(summary, committed)),
       });
     }
 
@@ -5117,7 +5078,7 @@ export function createMcpRuntime({
       return toolJsonResult({
         status: 'committed',
         revision: committed.revision,
-        ...compiled.summary,
+        ...withDamageResult(compiled.summary, committed),
       });
     }
 

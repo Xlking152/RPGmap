@@ -274,6 +274,28 @@ test('real Infinite Horror integration: get_map_state, spawn_token, apply_hp_cha
   });
 });
 
+test('MCP area damage rolls once, rejects unlisted targets and rolls back HP and wounds together', async () => {
+  const { world, runtime } = createRealServerHarness();
+  const args = { shape: 'circle', origin: { x: 510, y: 520 }, radiusMeters: 30, damageFormula: '1d4+1' };
+  const invalid = await call(runtime, 'cast_area_attack', { ...args, damageAmount: 7 });
+  assert.ok(invalid.isError);
+  assert.ok((await call(runtime, 'cast_area_attack', { ...args, targetTokenIds: ['foreign'] })).isError);
+  assert.equal(world.revision, 1);
+  const query = async () => (await call(runtime, 'get_map_state')).data.tokens.map(t => t.health);
+  const before = await query();
+  const hit = await call(runtime, 'cast_area_attack', args);
+  assert.equal(hit.isError, false, hit.data.message);
+  assert.ok(hit.data.damageAmount >= 2 && hit.data.damageAmount <= 5);
+  const after = await query();
+  assert.deepEqual(after.map((h, i) => before[i].current - h.current), [hit.data.damageAmount, hit.data.damageAmount]);
+  const undo = { undoResolutionId: hit.data.resolutionId };
+  const undone = await call(runtime, 'clear_area_attacks', undo);
+  assert.equal(undone.isError, false, undone.data.message);
+  assert.deepEqual(await query(), before);
+  assert.ok((await call(runtime, 'clear_area_attacks', undo)).isError);
+  assert.equal(world.revision, 3);
+});
+
 test('real Infinite Horror integration: multi-target cast_area_attack with Chinese buff & non-add changes buff', async () => {
   const { runtime } = createRealServerHarness();
 

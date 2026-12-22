@@ -1315,7 +1315,7 @@ test('query_area_targets and cast_area_attack enforce includeAllies and includeS
   assert.ok(cOffData.excludedAllyTokenIds.includes('tok-ally'));
   assert.ok(!cOffData.affectedTokenIds.includes('tok-ally'));
   assert.ok(cOffData.affectedTokenIds.includes('tok-e1'));
-  const offDmgTokens = commits.at(-1).operations.filter(op => op.type === 'actor.runtime.perform').map(op => op.payload.tokenId);
+  const offDmgTokens = commits.at(-1).operations.find(op => op.type === 'scene.area.resolve').payload.targetIds;
   assert.ok(!offDmgTokens.includes('tok-ally'));
   assert.ok(offDmgTokens.includes('tok-e1'));
 

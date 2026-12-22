@@ -1,7 +1,7 @@
 import { performActorOperation } from '../actor/model.js';
 import { findActorAmmoItem, isInfiniteAmmoEnabled, normalizeAmmoSpec } from '../actor/weapon-ammo.js';
 import { describeHealth } from '../health/model.js';
-import { commitDamageEvent, createDamagePreview } from '../engine/state.js';
+import { commitDamageEvent, createDamagePreview, undoLastSceneEvent } from '../engine/state.js';
 import { getStatusDefinitions, reduceStatusOperation } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
 
@@ -998,6 +998,26 @@ export function revertActionResolutionInState(rawState, rawResolution, {
 
   const resolution = clone(rawResolution);
   const undo = plainObject(resolution.undoSnapshot) ? resolution.undoSnapshot : {};
+  if (undo.areaSceneId) {
+    const last = scene.sceneEvents?.at(-1);
+    if (scene.id !== undo.areaSceneId || (undo.terrainEventId &&
+        (last?.id !== undo.terrainEventId || last?.createdAt !== undo.terrainCreatedAt))) {
+      throw new Error('场景或破坏历史已改变，请先返回原场景并撤销后续破坏');
+    }
+    for (const target of undo.targets) {
+      const token = scene.tokens.find(t => t.id === target.tokenId);
+      if (!token || token.actorId !== target.actorId || (token.actorLink !== false) !== target.actorLink) throw new Error('受伤棋子已改变，无法完整撤销');
+    }
+    for (const fall of undo.falls || []) {
+      const token = scene.tokens.find(t => t.id === fall.tokenId);
+      if (!token || token.x !== fall.x || token.y !== fall.y || token.floorId !== fall.toFloorId
+          || token.elevationMeters !== fall.targetElevationMeters) throw new Error('坠落棋子已移动，无法完整撤销');
+      for (const key of ['floorId', 'elevationMeters']) {
+        if (fall[key] == null) delete token[key];
+        else token[key] = fall[key];
+      }
+    }
+  }
   const resolutionId = String(resolution.resolutionId || '');
   const summary = {
     revertedTargets: 0,
@@ -1134,7 +1154,8 @@ export function revertActionResolutionInState(rawState, rawResolution, {
   if (terrainEventId) {
     const beforeLen = Array.isArray(scene.sceneEvents) ? scene.sceneEvents.length : 0;
     if (Array.isArray(scene.sceneEvents)) {
-      scene.sceneEvents = scene.sceneEvents.filter(ev => String(ev?.id || '') !== String(terrainEventId));
+      if (undo.areaSceneId) Object.assign(scene, undoLastSceneEvent(scene));
+      else scene.sceneEvents = scene.sceneEvents.filter(ev => String(ev?.id || '') !== String(terrainEventId));
       if (scene.sceneEvents.length !== beforeLen) {
         state.sceneEvents = clone(scene.sceneEvents);
         summary.terrainReverted = true;

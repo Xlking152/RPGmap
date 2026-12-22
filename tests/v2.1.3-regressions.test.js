@@ -25,12 +25,19 @@ test('chat composer acknowledges successful sends and clears only after the tran
   assert.match(chatController, /消息发送失败/);
 });
 
-test('Token-bound attack areas keep the live anchor but preview and damage use a resolved free snapshot', () => {
+test('Token-bound attack areas keep the live anchor but preview and damage use a resolved free snapshot', async () => {
   assert.match(areaSystem, /anchor: \{ type: 'free', markerId: null \}/);
   assert.match(areaSystem, /origin: resolvedOrigin\(area\)/);
-  assert.match(areaSystem, /createDamagePreview\(resolved, api\.mapPackage\.features \|\| \[\], categories, api\.mapPackage\)/);
-  assert.match(areaSystem, /commitDamageEvent\(before, resolved, current\)/);
-  assert.match(areaSystem, /const before = scene \? \{ \.\.\.state, sceneEvents: scene\.sceneEvents \|\| \[\] \} : state/);
+  const { previewSceneArea } = await import('../src/scene/area-resolution.js');
+  const area = { id: 'blast', origin: { x: 1, y: 1 }, anchor: { type: 'token', tokenId: 't' },
+    shape: 'circle', radius: 5, destructionEnabled: true, destructionMode: 'obliterate', craterEnabled: true };
+  const scene = { tokens: [{ id: 't', x: 20, y: 30 }], sceneEvents: [] };
+  const { areaSnapshot, event } = previewSceneArea(scene, { features: [], metersPerUnit: 1 }, area);
+  scene.tokens[0].x++;
+  assert.equal(area.anchor.type, 'token');
+  assert.equal(areaSnapshot.anchor.type, 'free');
+  assert.deepEqual(event.areaSnapshot.origin, { x: 20, y: 30 });
+  assert.equal(scene.sceneEvents.length, 0);
   assert.match(areaSystem, /await api\.world\.performOperations\(\[\{ type: 'scene\.content\.replace'/);
   assert.match(areaSystem, /resolvedOrigin\(\{ \.\.\.area, anchor \}\)/);
   assert.match(areaSystem, /anchor = type === 'token' \? \{ type: 'token', tokenId: value \}/);
