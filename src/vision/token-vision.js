@@ -154,8 +154,10 @@ function collectActiveEffects(token, actor, statusDefinitions = []) {
       if (def?.id) byId.set(String(def.id), def);
     }
   }
+  const actorEffects = token?.actorLink === false && Array.isArray(token?.actorDelta?.effects)
+    ? token.actorDelta.effects : actor?.effects;
   const sources = [
-    ...(Array.isArray(actor?.effects) ? actor.effects : []),
+    ...(Array.isArray(actorEffects) ? actorEffects : []),
     ...(Array.isArray(actor?.statuses) ? actor.statuses : []),
     ...(Array.isArray(token?.effects) ? token.effects : []),
   ];
