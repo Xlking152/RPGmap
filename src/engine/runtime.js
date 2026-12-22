@@ -732,6 +732,9 @@ export function createRpgMapRuntime({
         const userId = options.userId ?? mp.session?.userId ?? mp.userId ?? null;
         const actorsById = new Map((world.actors || []).map((a) => [String(a?.id), a]));
         const sourceTokens = Array.isArray(sourceScene.tokens) ? sourceScene.tokens : [];
+        const playerDrop = !isGm && portal.kind === 'floor' && portal.reason === 'slab-breach';
+        const canControlToken = playerDrop && typeof api.multiplayer?.canControlToken === 'function'
+          ? id => api.multiplayer.canControlToken(id) : null;
 
         // Select movers: explicit tokenIds > active selection > closest PC on portal floor
         let explicitIds = Array.isArray(options.tokenIds) && options.tokenIds.length
@@ -745,6 +748,7 @@ export function createRpgMapRuntime({
           const portalFloor = String(portal.floorId || primaryFloorId(mapPackage));
           const candidates = sourceTokens.filter((t) => {
             if (!t || (t.placement ?? 'map') !== 'map') return false;
+            if (canControlToken && !canControlToken(t.id)) return false;
             const actor = actorsById.get(String(t.actorId));
             return actor?.type === 'pc' && resolveTokenFloorId(t, mapPackage, primaryFloorId(mapPackage)) === portalFloor;
           });
@@ -756,7 +760,7 @@ export function createRpgMapRuntime({
         }
 
         // Optional companion auto-follow
-        if (options.includeCompanions !== false && movers.length) {
+        if (!playerDrop && options.includeCompanions !== false && movers.length) {
           const moverIds = new Set(movers.map((t) => String(t.id)));
           const moverActorIds = new Set(movers.map((t) => String(t.actorId)));
           const controllers = new Set(movers.flatMap((t) => (t.controllerUserIds || []).map(String)));
@@ -782,7 +786,8 @@ export function createRpgMapRuntime({
           isGm,
           userId,
           actorsById,
-          requireAllInRange: options.requireAllInRange === true,
+          canControlToken,
+          requireAllInRange: playerDrop || options.requireAllInRange === true,
         });
         if (!validation.valid) {
           throw Object.assign(new Error(validation.reason), {
@@ -827,7 +832,17 @@ export function createRpgMapRuntime({
 
         if (portal.kind === 'floor') {
           const plan = planFloorPortalTransfer({ portal, tokens: movers, mapPackage, scene: sourceScene });
-          await commitOps(plan.ops, 'portal:floor');
+          if (playerDrop) {
+            // The player never submits a Token snapshot or a landing position.
+            const ops = movers.map(token => ({ type: 'token.slabDrop',
+              payload: { sceneId: sourceScene.id, tokenId: token.id, portalId: portal.id } }));
+            await api.world.performOperations(ops, { source: 'portal:floor', kind: 'world' });
+            // Each individual drop lands at the breach, without the GM party spread.
+            if (movers.length > 1) plan.movedTokens = movers.flatMap(token =>
+              planFloorPortalTransfer({ portal, tokens: [token], mapPackage, scene: sourceScene }).movedTokens);
+          } else {
+            await commitOps(plan.ops, 'portal:floor');
+          }
           if (hasMultiFloorStack(mapPackage)) {
             api.floors.setActiveFloor(plan.targetFloorId);
           } else {

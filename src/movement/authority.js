@@ -68,6 +68,8 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
     const requestedMode = normalizeMovementMode(movementMode, token?.movement?.mode || 'walk');
     const capabilityFailure = reposition ? null : movementCapabilityFailure(movement, requestedMode, verticalAction);
     if (capabilityFailure) return failure(capabilityFailure);
+    // A validated breach connects two floors, not a walkable path across the hole.
+    if (operationType === 'token.slabDrop') return { valid: true };
     const transition = destination && (destination.placement === 'feature' || token.placement === 'feature');
     if (!mapPackage) return failure('movement_map_unavailable');
     if (!bases.has(mapPackage)) bases.set(mapPackage, createNavigationBase(mapPackage));

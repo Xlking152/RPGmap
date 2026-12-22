@@ -227,6 +227,7 @@ export function validatePortalUse({
   isGm = false,
   userId = null,
   actorsById = null,
+  canControlToken = null,
   requireAllInRange = false,
 } = {}) {
   if (!portal) {
@@ -245,7 +246,10 @@ export function validatePortalUse({
   if (!isGm) {
     for (const token of movers) {
       const actor = actorsById?.get?.(String(token.actorId)) || null;
-      if (!canUserControlToken(token, { isGm, userId, actor })) {
+      const controls = typeof canControlToken === 'function'
+        ? canControlToken(String(token.id)) === true
+        : canUserControlToken(token, { isGm, userId, actor });
+      if (!controls) {
         return {
           valid: false,
           code: 'portal_permission_denied',

@@ -3249,3 +3249,87 @@ test('tavern window and light writes use controlled tokens and preserve GM and o
     assert.deepEqual(saved.state.preferences.worldV2.scenes[0].lights, before.filter(l => l.id !== 'mine'));
   } finally { gm?.ws.close(); player?.ws.close(); other?.ws.close(); await stopServer(runtime); }
 });
+
+test('a player can drop only their own nearby token through a live tavern slab breach', async () => {
+  const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
+  const { MapPackageStore } = await import('../deployment/local-server/package-store.mjs');
+  const { inspectMapArchive } = await import('../src/packages/map-archive.js');
+  const { commitProgressiveDamageEvent } = await import('../src/engine/state.js');
+  const { listScenePortals } = await import('../src/engine/portals.js');
+  const bytes = await readFile(new URL('../resources/bundled-maps/边境酒馆旅店-1.0.1.rpgmap', import.meta.url));
+  const { data: map } = inspectMapArchive(bytes);
+  const mapDir = await mkdtemp(path.join(tmpdir(), 'rpgmap-slab-'));
+  const store = await new MapPackageStore({ root: path.join(mapDir, 'packages', 'maps') }).initialize();
+  await store.install(bytes);
+  const runtime = await startServer({}, mapDir);
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.mapPackage = { id: map.id, version: map.version };
+    const [owner, foreign] = scene.tokens;
+    Object.assign(owner, { x: 18.7, y: 15.5, floorId: 'L4-2', elevationMeters: 3 });
+    Object.assign(foreign, { x: 17.3, y: 15.5, floorId: 'L4-2', elevationMeters: 3 });
+    scene.tokens = [owner, foreign, { ...structuredClone(owner), id: 'far-away', x: 24 }];
+    state.preferences.entitySystem.tokens = structuredClone(scene.tokens);
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await ready;
+    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Scout', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+    player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
+    let revision = 1, seq = 0;
+    async function submit(client, type, fields, denied) {
+      const operationId = 'slab-' + (++seq);
+      const writes = worldOperationsToDocumentWrites([{ type, payload: { sceneId: scene.id, ...fields } }],
+        { worldId: 'world-test', sceneId: scene.id, operationId });
+      const pending = waitForMessage(client.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
+      const commits = denied ? [] : [gm, player].map(peer => waitForMessage(peer.ws,
+        m => m.type === 'document.batch.committed' && m.operationId === operationId));
+      client.ws.send(JSON.stringify({ type: 'document.batch', operationId, baseRevision: revision,
+        operationSchema: WORLD_OPERATION_SCHEMA_VERSION, writes }));
+      const [result, ...changes] = await Promise.all([pending, ...commits]);
+      assert.equal(result.type, denied ? 'document.batch.denied' : 'document.batch.ack', JSON.stringify(result));
+      if (denied) assert.equal(result.code, denied, JSON.stringify(result));
+      else revision++;
+      assert.equal(result.revision, revision);
+      return changes;
+    }
+    const blast = commitProgressiveDamageEvent(scene, { id: 'blast', shape: 'circle',
+      origin: { x: 18, y: 15.5 }, radius: 0.5, sourceFloorId: 'L4-2', zRange: [3, 6],
+      damageAmount: 45, destructionEnabled: true, destructionMode: 'obliterate' }, map.features, ['prop'], map);
+    await submit(gm, 'scene.content.replace', { expectedSceneEvents: [], sceneEvents: blast.state.sceneEvents });
+    const [host, peer] = await Promise.all([requestWorldSnapshot(gm.ws), requestWorldSnapshot(player.ws)]);
+    const sceneOf = state => state.preferences.worldV2.scenes[0];
+    const portal = listScenePortals({ mapPackage: map, scene: sceneOf(peer.state) }).find(p => p.reason === 'slab-breach');
+    assert.ok(portal);
+    const position = (state, id = owner.id) => {
+      const token = sceneOf(state).tokens.find(t => t.id === id);
+      return [token.floorId, token.x, token.y, token.elevationMeters];
+    };
+    assert.deepEqual(position(peer.state), ['L4-2', 18.7, 15.5, 3]);
+    const drop = { tokenId: owner.id, portalId: portal.id };
+    await submit(player, 'token.upsert', { token: { ...owner, floorId: 'L4-1', elevationMeters: 0 } }, 'token_upsert_gm_only');
+    await submit(player, 'token.slabDrop', { ...drop, tokenId: foreign.id }, 'portal_permission_denied');
+    await submit(player, 'token.slabDrop', { ...drop, tokenId: 'far-away' }, 'portal_out_of_range');
+    await submit(player, 'token.slabDrop', { ...drop, portalId: portal.id + '-missing' }, 'portal_not_found');
+    for (const forged of [{ x: 3, y: 3 }, { floorId: 'L4-2' }, { elevationMeters: 30 }]) {
+      await submit(player, 'token.slabDrop', { ...drop, ...forged }, 'portal_invalid_payload');
+    }
+    const [gmCommit, playerCommit] = await submit(player, 'token.slabDrop', drop);
+    await submit(player, 'token.slabDrop', drop, 'portal_wrong_floor');
+    const landed = ['L4-1', portal.targetX, portal.targetY, 0];
+    assert.deepEqual(position(applyDocumentChanges(host.state, gmCommit.changes)), landed);
+    assert.deepEqual(position(applyDocumentChanges(peer.state, playerCommit.changes)), landed);
+    const saved = await durableWorld(runtime.mapDir);
+    assert.deepEqual(position(saved.state), landed);
+    for (const id of [foreign.id, 'far-away']) assert.deepEqual(position(saved.state, id), position(host.state, id));
+    const { userId, authToken } = player.bound;
+    const closed = new Promise(resolve => player.ws.addEventListener('close', resolve, { once: true }));
+    player.ws.close();
+    await closed;
+    player = await openAndHello(runtime.url, { name: 'Scout', requestedRole: 'player', userId, authToken });
+    assert.deepEqual(position(player.welcome.world.state), landed);
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+});

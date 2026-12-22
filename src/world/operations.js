@@ -27,6 +27,9 @@ import {
   resolveTokenActor,
 } from '../token/actor.js';
 import { normalizeTokenAccess } from '../token/access.js';
+import { deriveDynamicSlabBreachPortals } from '../engine/floors.js';
+import { deriveSceneState } from '../engine/state.js';
+import { planFloorPortalTransfer, validatePortalUse } from '../engine/portals.js';
 import { normalizeSceneToken } from '../token/model.js';
 import {
   computeFogExploration,
@@ -124,6 +127,7 @@ const OPERATION_TYPES = new Set([
   'token.create',
   'token.upsert',
   'token.move',
+  'token.slabDrop',
   'token.reposition',
   'token.movePath',
   'token.actorDelta.replace',
@@ -1310,6 +1314,27 @@ function applyCanonicalOperation(state, operation, context = {}) {
       return { action: type, sceneId: String(scene.id), tokenId: leaderId, tokenIds, motion };
     }
     const { index, token } = tokenById(scene, payload.tokenId);
+    if (type === 'token.slabDrop') {
+      if (Object.keys(payload).some(key => !['sceneId', 'tokenId', 'portalId'].includes(key))
+        || ![payload.sceneId, payload.tokenId, payload.portalId].every(id => typeof id === 'string' && id.trim())) {
+        fail('A slab drop accepts only Scene, Token and breach IDs', 'portal_invalid_payload');
+      }
+      if (token.locked) fail('Token is locked', 'token_locked');
+      const mapPackage = operationMapForScene(context, scene);
+      const hits = deriveSceneState(scene.sceneEvents || []).floorSlabHits;
+      const portal = deriveDynamicSlabBreachPortals(hits, mapPackage).find(p => p.id === payload.portalId);
+      // Control and combat turn are checked by the caller against the current session.
+      const use = validatePortalUse({ portal, tokens: [token], scene, mapPackage, isGm: true });
+      if (!use.valid) fail(use.reason, use.code);
+      const plan = planFloorPortalTransfer({ portal, tokens: [token], mapPackage, scene });
+      const next = plan.ops[0].payload.token;
+      const validation = context.validateTokenMovePath?.({ state, world, scene, token,
+        origin: { x: token.x, y: token.y, elevationMeters: token.elevationMeters }, destination: next, operationType: type });
+      if (validation === false || validation?.valid === false) fail(validation?.reason || 'Movement is not allowed', validation?.code || 'path_blocked');
+      scene.tokens[index] = next;
+      updateTokenAnchors(scene, token.id, next);
+      return { action: type, sceneId: scene.id, tokenId: token.id, portalId: portal.id, ...plan.movedTokens[0] };
+    }
     if (type === 'token.move' || type === 'token.reposition') {
       if (type === 'token.reposition' && !['gm', 'offline'].includes(context.source?.role)) {
         fail('Only the GM can reposition Tokens', 'token_reposition_gm_only');
