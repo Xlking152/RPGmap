@@ -3,10 +3,8 @@ import { readRuntimeState } from '../engine/state-access.js';
 import { readConnectionState } from '../multiplayer/connection-state.js';
 import {
   AFFILIATION_TYPES,
-  createAffiliationTokenDraft,
   normalizeBaseVision,
   normalizeLightSourceEffect,
-  normalizeVisionShare,
 } from '../vision/token-vision.js';
 import { DEFAULT_LIGHT_COLOR } from '../vision/lighting-model.js';
 
@@ -76,8 +74,7 @@ function viewerContext(api) {
 function activeSceneFromApi(api) {
   const state = readRuntimeState(api);
   const world = state?.preferences?.worldV2 || api.world?.get?.() || {};
-  const scene = world.scenes?.find(s => String(s?.id) === String(world.activeSceneId)) || null;
-  return { world, scene };
+  return world.scenes?.find(s => String(s?.id) === String(world.activeSceneId)) || null;
 }
 
 const TYPE_LABEL = {
@@ -86,6 +83,34 @@ const TYPE_LABEL = {
   summon: '召唤物',
   follower: '随从',
 };
+
+// The server derives the owner Actor, controller and effects from this intent.
+// Missing options must be absent before the document protocol validates it.
+export function affiliationSpawnOperation(kind, fields, { sceneId, tokenId, ownerTokenId }) {
+  const light = kind === 'light';
+  const name = String(fields.get('name') || (light ? '火焰光球' : '召唤物')).trim();
+  const payload = { sceneId, tokenId, ownerTokenId, name };
+  if (light) {
+    const brightCells = Math.max(0, Number(fields.get('brightCells')) || 0);
+    const dimCells = Math.max(0.5, brightCells, Number(fields.get('dimCells')) || 8);
+    payload.affiliationType = 'light_construct';
+    payload.followOnTransition = false;
+    payload.lightSource = normalizeLightSourceEffect({
+      preset: 'custom', brightCells, dimCells, color: fields.get('color') || DEFAULT_LIGHT_COLOR, active: true,
+    });
+  } else {
+    payload.affiliationType = String(fields.get('affiliationType') || 'summon');
+    payload.followOnTransition = fields.has('followOnTransition');
+    const baseVision = normalizeBaseVision({
+      darkvisionCells: fields.get('darkvisionCells'),
+      truesightCells: fields.get('truesightCells'),
+      lowLight: fields.has('lowLight'),
+    });
+    if (baseVision) payload.baseVision = baseVision;
+    if (fields.has('shareVision')) payload.mode = fields.get('shareMode') === 'replace' ? 'replace' : 'add';
+  }
+  return { type: 'token.affiliation.spawn', payload };
+}
 
 export function createAffiliationsPanelController(api) {
   const mapContainer = api.map.getContainer();
@@ -106,17 +131,16 @@ export function createAffiliationsPanelController(api) {
   });
   host.append(panel);
 
-  function resolveOwnerTokenAndActor(world, scene) {
+  function resolveOwnerToken(scene) {
     const viewer = viewerContext(api);
     const tokens = Array.isArray(scene?.tokens) ? scene.tokens : [];
     const selectedId = api.selection?.getPrimaryTokenId?.();
     const selected = selectedId ? tokens.find(t => String(t.id) === String(selectedId)) : null;
     const eligible = t => t && t.placement === 'map' && !t.affiliationType
       && (viewer.isGm || api.multiplayer?.canControlToken?.(t.id) === true);
-    const ownerToken = (eligible(selected) && selected)
+    return (eligible(selected) && selected)
       || tokens.find(t => eligible(t) && t.actorId === viewer.defaultActorId)
       || tokens.find(eligible) || null;
-    return { viewer, ownerToken, ownerActorId: ownerToken?.actorId || '' };
   }
 
   function ownedAffiliations(scene, viewer) {
@@ -128,22 +152,17 @@ export function createAffiliationsPanelController(api) {
     });
   }
 
-  async function spawnAffiliation(draft, { isConstruct = false } = {}) {
-    const { world, scene } = activeSceneFromApi(api);
-    const { ownerToken } = resolveOwnerTokenAndActor(world, scene);
+  async function spawnAffiliation(kind, fields) {
+    const scene = activeSceneFromApi(api);
+    const ownerToken = resolveOwnerToken(scene);
     if (!ownerToken) { api.showToast?.('请先选择地图上的主人角色', 'error'); return; }
     const tokenId = 'tok-aff-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
-    const ops = [{ type: 'token.affiliation.spawn', payload: {
-      sceneId: scene.id, tokenId, ownerTokenId: ownerToken.id, name: draft.name,
-      affiliationType: draft.affiliationType, baseVision: draft.baseVision,
-      followOnTransition: draft.followOnTransition, lightSource: draft.effects.find(e => e.lightSource)?.lightSource,
-      mode: draft.effects.find(e => e.visionShare)?.visionShare.mode,
-    } }];
     try {
-      await api.world.performOperations(ops, { source: isConstruct ? 'affiliation:spawn-light' : 'affiliation:spawn-summon' });
+      const op = affiliationSpawnOperation(kind, fields, { sceneId: scene.id, tokenId, ownerTokenId: ownerToken.id });
+      await api.world.performOperations([op], { source: `affiliation:spawn-${kind}` });
       api.selection?.replace?.([tokenId], tokenId);
       activeForm = null;
-      api.showToast?.(`已投放「${draft.name}」`, 'success');
+      api.showToast?.(`已投放「${op.payload.name}」`, 'success');
       render();
     } catch (err) {
       api.showToast?.(`投放失败：${err?.message || err}`, 'error');
@@ -153,9 +172,8 @@ export function createAffiliationsPanelController(api) {
   function render() {
     if (!open) { panel.hidden = true; return; }
     panel.hidden = false;
-    const { world, scene } = activeSceneFromApi(api);
-    const { viewer, ownerToken, ownerActorId } = resolveOwnerTokenAndActor(world, scene);
-    const list = ownedAffiliations(scene, viewer);
+    const scene = activeSceneFromApi(api);
+    const list = ownedAffiliations(scene, viewerContext(api));
 
     let formHtml = '';
     if (activeForm === 'light') {
@@ -234,55 +252,11 @@ export function createAffiliationsPanelController(api) {
     });
     panel.querySelector('[data-aff-cancel]')?.addEventListener('click', () => { activeForm = null; render(); });
 
-    const lightForm = panel.querySelector('[data-aff-form="light"]');
-    if (lightForm) {
-      lightForm.addEventListener('submit', (ev) => {
+    for (const kind of ['light', 'summon']) {
+      const form = panel.querySelector(`[data-aff-form="${kind}"]`);
+      form?.addEventListener('submit', (ev) => {
         ev.preventDefault();
-        const fd = new FormData(lightForm);
-        const name = String(fd.get('name') || '火焰光球').trim();
-        const brightCells = Math.max(0, Number(fd.get('brightCells')) || 0);
-        const dimCells = Math.max(Math.max(0.5, brightCells), Number(fd.get('dimCells')) || 8);
-        const color = String(fd.get('color') || DEFAULT_LIGHT_COLOR);
-        const ls = normalizeLightSourceEffect({ preset: 'custom', brightCells, dimCells, color, active: true });
-        const draft = createAffiliationTokenDraft({
-          name,
-          ownerActorId,
-          controllerPlayerId: viewer.userId,
-          affiliationType: 'light_construct',
-          lightSource: ls,
-        });
-        void spawnAffiliation(draft, { isConstruct: true });
-      });
-    }
-
-    const summonForm = panel.querySelector('[data-aff-form="summon"]');
-    if (summonForm) {
-      summonForm.addEventListener('submit', (ev) => {
-        ev.preventDefault();
-        const fd = new FormData(summonForm);
-        const name = String(fd.get('name') || '召唤物').trim();
-        const affiliationType = String(fd.get('affiliationType') || 'summon');
-        const darkvisionCells = Math.max(0, Number(fd.get('darkvisionCells')) || 0);
-        const truesightCells = Math.max(0, Number(fd.get('truesightCells')) || 0);
-        const lowLight = fd.get('lowLight') === 'on';
-        const baseVision = normalizeBaseVision({
-          ...(darkvisionCells > 0 ? { darkvisionCells } : {}),
-          ...(truesightCells > 0 ? { truesightCells } : {}),
-          ...(lowLight ? { lowLight: true } : {}),
-        });
-        const shareVision = fd.get('shareVision') === 'on' && ownerActorId;
-        const shareMode = fd.get('shareMode') === 'replace' ? 'replace' : 'add';
-        const visionShare = shareVision ? normalizeVisionShare({ targetActorId: ownerActorId, mode: shareMode }) : null;
-        const draft = createAffiliationTokenDraft({
-          name,
-          ownerActorId,
-          controllerPlayerId: viewer.userId,
-          affiliationType,
-          baseVision,
-          visionShare,
-        });
-        draft.followOnTransition = fd.get('followOnTransition') === 'on';
-        void spawnAffiliation(draft, { isConstruct: false });
+        void spawnAffiliation(kind, new FormData(form));
       });
     }
 
