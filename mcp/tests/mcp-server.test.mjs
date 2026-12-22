@@ -277,9 +277,13 @@ test('cast_area_attack atomically creates attack area, deals damage, applies sta
   assert.deepEqual(data.affectedTokenIds, ['tok-e1']);
   assert.equal(world.state.preferences.worldV2.scenes[0].attackAreas.length, 1);
   const opTypes = commits[0].operations.map(op => op.type);
-  assert.deepEqual(opTypes, ['scene.content.replace', 'actor.runtime.perform', 'status.definition.upsert', 'status.apply', 'chat.append']);
-  assert.equal(commits[0].operations[1].payload.operation.type, 'health.damage');
-  assert.equal(commits[0].operations[1].payload.operation.damageType, 'L');
+  assert.deepEqual(opTypes, ['scene.content.replace', 'status.definition.upsert', 'scene.area.resolve', 'chat.append']);
+  const { payload } = commits[0].operations[2];
+  assert.equal(payload.woundType, 'L');
+  assert.deepEqual(payload.targetIds, ['tok-e1']);
+  assert.equal(payload.formula, '12');
+  assert.equal(payload.status.statusId, commits[0].operations[1].payload.definition.id);
+  assert.deepEqual(payload.status.duration, { unit: 'rounds', value: 2 });
 });
 
 test('cast_area_attack with Chinese custom status hitting multiple targets reuses one deterministic statusId', async () => {
@@ -303,12 +307,11 @@ test('cast_area_attack with Chinese custom status hitting multiple targets reuse
   assert.equal(data.status, 'committed');
   assert.equal(data.appliedStatuses.length, 3);
   const upserts = commits[0].operations.filter(op => op.type === 'status.definition.upsert');
-  const applies = commits[0].operations.filter(op => op.type === 'status.apply');
+  const applies = commits[0].operations.filter(op => op.type === 'scene.area.resolve');
   assert.equal(upserts.length, 1);
-  assert.equal(applies.length, 3);
-  for (const applyOp of applies) {
-    assert.equal(applyOp.payload.statusId, upserts[0].payload.definition.id);
-  }
+  assert.equal(applies.length, 1);
+  assert.equal(applies[0].payload.targetIds.length, 3);
+  assert.equal(applies[0].payload.status.statusId, upserts[0].payload.definition.id);
 });
 
 test('add_buff normalizes changes.target and caps maxStacks to 1 for non-additive changes', async () => {
@@ -1315,7 +1318,7 @@ test('query_area_targets and cast_area_attack enforce includeAllies and includeS
   assert.ok(cOffData.excludedAllyTokenIds.includes('tok-ally'));
   assert.ok(!cOffData.affectedTokenIds.includes('tok-ally'));
   assert.ok(cOffData.affectedTokenIds.includes('tok-e1'));
-  const offDmgTokens = commits.at(-1).operations.filter(op => op.type === 'actor.runtime.perform').map(op => op.payload.tokenId);
+  const offDmgTokens = commits.at(-1).operations.find(op => op.type === 'scene.area.resolve').payload.targetIds;
   assert.ok(!offDmgTokens.includes('tok-ally'));
   assert.ok(offDmgTokens.includes('tok-e1'));
 

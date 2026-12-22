@@ -207,23 +207,25 @@ button { color: inherit; }
 .scene-feature.scene-destroyed { display: none; }
 .scene-label-destroyed { display: none !important; }
 .scene-ruin, .scene-crater, .scene-flood { pointer-events: none; }
-.scene-flood-inlet polygon { opacity: .9; }
+/* Reveal an already settled water surface from each actual inlet. SVG
+   coordinates are map units, so the clipping stays aligned when zooming. */
 .scene-flood-flow-line {
   fill: none;
-  stroke: #b9d6d2;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  opacity: .78;
+  stroke: #d2f2e8;
+  stroke-width: .055;
+  opacity: 0;
 }
-.scene-flood-new.scene-flood-inlet polygon { animation: flood-inlet-fill 550ms ease-out both; }
-.scene-flood-new .scene-flood-flow-line { animation: flood-flow-draw 550ms ease-out both; }
-.scene-flood-new:not(.scene-flood-inlet) polygon { animation: flood-pool-fill 450ms 500ms ease-out both; }
-@keyframes flood-inlet-fill { from { opacity: 0; } to { opacity: .9; } }
-@keyframes flood-flow-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
-@keyframes flood-pool-fill { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .scene-flood-new polygon, .scene-flood-new .scene-flood-flow-line { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not([data-reduced-effects="true"]):not(.reduced-effects) .scene-flood-new {
+    animation: flood-spread 460ms var(--delay) ease-out backwards;
+  }
+  .scene-flood-new .scene-flood-flow-line { animation: flood-flow 460ms var(--delay) ease-out; }
 }
+@keyframes flood-spread {
+  from { clip-path: circle(0 at var(--source)) view-box; }
+  to { clip-path: circle(var(--reach) at var(--source)) view-box; }
+}
+@keyframes flood-flow { 35% { opacity: .45; } }
 .generated-terrain-texture, .generated-river-texture, .generated-rubble-decal { pointer-events: none; }
 .generated-rubble-decal {
   opacity: .52;

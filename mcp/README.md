@@ -26,8 +26,8 @@ mcp/
 | `preview_move_path` | 是 | 只读移动路径预演：复用服务端真实碰撞、阻挡、地形代价与行动预算校验，返回是否可达、路径点、移动距离与受阻原因 |
 | `roll_dice` | 是* | 掷骰检定：支持 `1d20+5`、`2d6-1`、`d100` 及多组表达式，返回每颗骰子明细与总和；可选 `postToChat: true` 写入聊天栏（*只读模式下禁止写入聊天栏） |
 | `move_token` | 否 | 移动指定棋子（`walk` / `jump` / `fly` / `teleport` / `forced`、`waypoints` 多段路径及 `reposition` 重定位） |
-| `cast_area_attack` | 否 | 释放范围攻击：绘制可视化范围覆盖层、判定命中、可选同步伤害（`health.damage`，支持 `B`/`L`/`A`）/附加状态/地形破坏与战报 |
-| `clear_area_attacks` | 否 | 移除指定范围覆盖层或清空当前场景全部范围标记 |
+| `cast_area_attack` | 否 | 用 `damageAmount` 指定固定值，或用 `damageFormula`（如 `3d6+5`）共享一次掷骰。支持 B/L/A 伤势、附加状态和地形破坏。`targetTokenIds` 只能从实际命中名单里选取。 |
+| `clear_area_attacks` | 否 | 传 `areaId` 删除覆盖层，不传参数则清空覆盖层。单独传 `undoResolutionId` 可以撤销带 `resolutionId` 的范围战报，保留覆盖层。 |
 | `add_buff` | 否 | 添加或叠加 Buff/Debuff（不存在的自定义状态会自动创建定义并生效，修正项使用 `{ target, mode, value }`） |
 | `update_buff` | 否 | 更新已存在状态的层数、启用状态或剩余轮数备注 |
 | `remove_buff` | 否 | 移除指定棋子或角色上的 Buff/Debuff |

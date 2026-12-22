@@ -476,7 +476,15 @@ export function createEntityTokenController({
         <label class="token-config-check"><input type="checkbox" data-token-base-vision="lowLight" data-token-id="${escapeHtml(token.id)}" ${baseVis.lowLight ? 'checked' : ''}> 昏暗视觉</label>
         <button type="button" class="small-button" data-sheet-action="restore-token-vision" data-token-id="${escapeHtml(token.id)}">恢复规则值</button>
         ${fieldFeedback(token.id, 'vision')}
-      </div>` : '<div class="entity-empty">当前身份没有视野覆盖权限。</div>';
+      </div>
+        ${structureAllowed ? `<fieldset class="token-config-grid"><legend>棋子光源</legend>
+          <label class="token-config-check"><input type="checkbox" data-token-light-field="enabled" data-token-id="${escapeHtml(token.id)}" ${tokenLight.enabled === true ? 'checked' : ''}> 启用光源</label>
+          <label>范围（m）<input type="number" min="0" step="1" data-token-light-field="rangeMeters" data-token-id="${escapeHtml(token.id)}" value="${Math.max(0, Number(tokenLight.rangeMeters) || 0)}"></label>
+          <label>强度 <input type="number" min="0" max="4" step="0.1" data-token-light-field="intensity" data-token-id="${escapeHtml(token.id)}" value="${Math.max(0, Number(tokenLight.intensity) || 1)}"></label>
+          <label>离地高度（m）<input type="number" min="0" step="0.1" data-token-light-field="elevationOffsetMeters" data-token-id="${escapeHtml(token.id)}" value="${Math.max(0, Number(tokenLight.elevationOffsetMeters) || 0)}"></label>
+          <label>颜色 <input type="color" data-token-light-field="color" data-token-id="${escapeHtml(token.id)}" value="${escapeHtml(tokenLight.color || '#fff3c4')}"></label>
+        </fieldset>` : ''}
+      ` : '<div class="entity-empty">当前身份没有视野覆盖权限。</div>';
       const permissions = `<div class="token-config-grid">
         <label>可见性 <select data-token-visibility data-token-id="${escapeHtml(token.id)}" ${structureAllowed ? '' : 'disabled'}><option value="public" ${token.visibility?.mode === 'public' ? 'selected' : ''}>公开</option><option value="party" ${token.visibility?.mode === 'party' ? 'selected' : ''}>队伍</option><option value="gm" ${token.visibility?.mode === 'gm' ? 'selected' : ''}>仅 GM</option><option value="users" ${token.visibility?.mode === 'users' ? 'selected' : ''}>指定用户</option></select></label>
         <label>控制者 ${usersSelect(token.id, 'controllers', token.controllerUserIds || [], !structureAllowed)}</label>
@@ -488,13 +496,6 @@ export function createEntityTokenController({
         <fieldset class="token-config-grid"><legend>移动能力</legend>
           ${[['walk','步行'],['swim','游泳'],['waterWalk','水上行走'],['fly','飞行']].map(([capability,label]) => `<label class="token-config-check"><input type="checkbox" data-token-movement-capability="${capability}" data-token-id="${escapeHtml(token.id)}" ${movementCapabilities[capability] === true || (movementCapabilities[capability] == null && ['walk','swim'].includes(capability)) ? 'checked' : ''} ${structureAllowed ? '' : 'disabled'}> ${label}</label>`).join('')}
         </fieldset>
-        ${structureAllowed ? `<fieldset class="token-config-grid"><legend>棋子光源</legend>
-          <label class="token-config-check"><input type="checkbox" data-token-light-field="enabled" data-token-id="${escapeHtml(token.id)}" ${tokenLight.enabled === true ? 'checked' : ''}> 启用光源</label>
-          <label>范围（m）<input type="number" min="0" step="1" data-token-light-field="rangeMeters" data-token-id="${escapeHtml(token.id)}" value="${Math.max(0, Number(tokenLight.rangeMeters) || 0)}"></label>
-          <label>强度 <input type="number" min="0" max="4" step="0.1" data-token-light-field="intensity" data-token-id="${escapeHtml(token.id)}" value="${Math.max(0, Number(tokenLight.intensity) || 1)}"></label>
-          <label>离地高度（m）<input type="number" min="0" step="0.1" data-token-light-field="elevationOffsetMeters" data-token-id="${escapeHtml(token.id)}" value="${Math.max(0, Number(tokenLight.elevationOffsetMeters) || 0)}"></label>
-          <label>颜色 <input type="color" data-token-light-field="color" data-token-id="${escapeHtml(token.id)}" value="${escapeHtml(tokenLight.color || '#fff3c4')}"></label>
-        </fieldset>` : ''}
         ${structureAllowed ? `<fieldset class="token-config-grid"><legend>全场景空间规则</legend>
           <label>每回合移动预算（m）<input type="number" min="0" step="1" data-scene-movement-budget value="${movementBudget ?? ''}" placeholder="留空表示不限"></label>
           <label>开门距离（m）<input type="number" min="0.1" step="0.1" data-scene-door-range value="${Number(scene.settings?.defaultDoorInteractionRangeMeters) || 2}"></label>
@@ -697,6 +698,7 @@ export function createEntityTokenController({
   return Object.freeze({
     tokens,
     actorTokens,
+    showVisionTab(tokenId) { tokenTabs.set(String(tokenId), 'vision'); },
     renderActorTokenSection,
     beginPlacement,
     beginRelocation,

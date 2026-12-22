@@ -196,13 +196,6 @@ export function createVisionFogSystem() {
           // source/geometry generations still reject invalidated results.
           visibilityRowsCache = { signature: next.signature, source: next.input.source,
             requestedAt: next.requestedAt, stateRevision: next.stateRevision, feedbackRecorded: false, ...result };
-          const visPolys = [];
-          const cont = result?.continuous;
-          if (Array.isArray(cont?.polygon) && cont.polygon.length >= 3) visPolys.push(cont.polygon);
-          else if (Array.isArray(cont?.visible)) {
-            for (const poly of cont.visible) if (Array.isArray(poly) && poly.length >= 3) visPolys.push(poly);
-          }
-          api.floors?.updateVisibilityPolygons?.(visPolys);
           // Replace the complete mask at the next frame, coalescing Worker,
           // animation, Fog and viewport updates into one atomic paint.
           scheduleRender(null);
@@ -387,6 +380,7 @@ export function createVisionFogSystem() {
         const renderStarted = performance.now();
         const audience = liveVisionState();
         if (!audience) {
+          lightSpillLayer?.clear();
           canvases.forEach(canvas => { canvas.hidden = true; });
           finish.reset();
           return;

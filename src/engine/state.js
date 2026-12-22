@@ -1134,7 +1134,17 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
                 layerOps.push({ featureId: fid, fromTier: 'L2', toTier: 'L2', skipped: true, reason: 'water_immune' });
                 continue;
             }
-            const curState = currentScene.featureLayers?.[fid] || 'L4';
+            let curState = currentScene.featureLayers?.[fid] || 'L4';
+            // A partial hit does not consume the next damage step for the
+            // whole wall. A fresh section must still be able to breach.
+            if (curState !== 'L4' && !currentScene.destroyedObjectIds.includes(fid)) {
+                let fresh = polygonIntersection(featureToPolygon(feature), attackPoly);
+                for (const cut of currentScene.clipHits) {
+                    if (!fresh.length) break;
+                    if (cut.featureId === fid) fresh = polygonDifference(fresh, cut.polygon);
+                }
+                if (fresh.length && polygonArea(fresh) > 1e-6) curState = 'L4';
+            }
             const transition = computeDestructionTransition({
                 currentTier: curState,
                 hasEntity: true,
@@ -1438,15 +1448,6 @@ export function deriveSceneState(events) {
     };
 }
 
-/**
- * Derive the destruction polygons that should fill with liquid.
- *
- * A destruction polygon (a clip-hit attack polygon or a destroyed object
- * footprint) floods when more than 1% of its area overlaps any liquid body.
- * The returned polygons are the destruction ranges with the original liquid
- * bodies subtracted, so the flood only covers the destroyed land and never
- * paints over the existing water; it visibly starts at the water's edge.
- */
 function tuple(point) {
     return Array.isArray(point) ? [Number(point[0]), Number(point[1])] : [Number(point.x), Number(point.y)];
 }
@@ -1527,14 +1528,7 @@ function connectorPolygon(start, end, width) {
     ];
 }
 
-function polygonKey(ring) {
-    return ring.map((point) => {
-        const [x, y] = tuple(point);
-        return `${Math.round(x * 100) / 100},${Math.round(y * 100) / 100}`;
-    }).join('|');
-}
-
-function blockerPolygons(scene, features) {
+function blockerPolygons(scene, features, breaches) {
     const destroyed = new Set(scene.destroyedObjectIds || []);
     const clipByFeature = new Map();
     for (const hit of scene.clipHits || []) {
@@ -1544,10 +1538,12 @@ function blockerPolygons(scene, features) {
     }
     const result = [];
     for (const feature of (features || [])) {
-        if (!['building', 'wall', 'gate', 'pass-wall'].includes(feature.category) || destroyed.has(feature.id)) continue;
+        if (!['building', 'wall', 'gate', 'pass-wall'].includes(feature.category)) continue;
         let poly;
         try { poly = featureToPolygon(feature); } catch { continue; }
         const cuts = clipByFeature.get(feature.id);
+        if ((cuts?.length || destroyed.has(feature.id)) && feature.category === 'wall') breaches.push(poly);
+        if (destroyed.has(feature.id)) continue;
         if (!cuts?.length) {
             result.push(poly);
             continue;
@@ -1570,21 +1566,26 @@ function connectionIsClear(connector, blockers) {
     const cBounds = polygonBounds(connector);
     return blockers.every((blocker) => {
         if (!boundsOverlap(cBounds, polygonBounds(blocker))) return true;
-        try { return intersectionArea(connector, blocker) <= 0.5; } catch { return false; }
+        try { return intersectionArea(connector, blocker) <= 1e-6; } catch { return false; }
     });
 }
 
+// Resolve water immediately. The channel entry and phase describe a visual
+// transition only. The polygon is authoritative for both navigation and display.
 export function deriveFloodRegions(scene, liquidBodies = [], features = [], rules = {}, metersPerUnit = 1, terrainElevationZones = null) {
     if (!scene) return [];
     const scale = Number(metersPerUnit);
     if (!Number.isFinite(scale) || scale <= 0) throw new Error('flood map scale must be positive and finite');
+    if (!liquidBodies?.length || rules.enabled === false) return [];
     const elevZones = Array.isArray(terrainElevationZones)
         ? terrainElevationZones
         : (Array.isArray(rules?.terrainElevationZones) ? rules.terrainElevationZones : []);
     if (scale !== 1) {
         // Evaluate distances, widths and numeric tolerances in meters; only
         // derived render geometry is converted back to map coordinates.
-        const polygonInMeters = polygon => polygon.map(point => tuple(point).map(value => value * scale));
+        const rescale = (polygon, factor) => polygon.map(point =>
+            Array.isArray(point?.[0]) ? rescale(point, factor) : tuple(point).map(value => value * factor));
+        const polygonInMeters = polygon => rescale(polygon, scale);
         const mapRegions = regions => (regions || []).map(region => ({ ...region, polygon: polygonInMeters(region.polygon) }));
         const metricFeatures = features.map(feature => {
             try { return { ...feature, geometry: { type: 'polygon', points: polygonInMeters(featureToPolygon(feature)) } }; }
@@ -1597,24 +1598,29 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
             craterRegions: mapRegions(scene.craterRegions),
             ...(scene.l0DepthBands ? { l0DepthBands: mapRegions(scene.l0DepthBands) } : {}),
         }, mapRegions(liquidBodies), metricFeatures, rules, 1, metricZones).map(region => ({
-            ...region, polygon: region.polygon.map(point => tuple(point).map(value => value / scale)),
+            ...region, polygon: rescale(region.polygon, 1 / scale),
+            ...(region.entry ? { entry: region.entry.map(value => value / scale) } : {}),
+            ...(region.mouth ? { mouth: rescale(region.mouth, 1 / scale) } : {}),
             ...(region.flowLine ? { flowLine: region.flowLine.map(point => tuple(point).map(value => value / scale)) } : {}),
         }));
     }
-    const maxGap = Number(rules.maxInflowGapMeters ?? 12);
-    const inletWidth = Number(rules.inletWidthMeters ?? 6);
-    const propagationGap = Number(rules.propagationGapMeters ?? 1);
+    // Tactical maps use real contact unless a map specifies an inlet range.
+    // Preserve the legacy world-map distances for older content.
+    const tactical = rules.mode === 'static-bfs';
+    const maxGap = Number(rules.maxInflowGapMeters ?? (tactical ? 0 : 12));
+    const inletWidth = Number(rules.inletWidthMeters ?? (tactical ? 1.5 : 6));
+    const propagationGap = Number(rules.propagationGapMeters ?? (tactical ? 0 : 1));
     const featureById = new Map((features || []).map((feature) => [feature.id, feature]));
     const craterEventIds = new Set((scene.craterRegions || []).map((crater) => crater.eventId));
     const legacyCandidates = [];
-    (scene.clipHits || []).forEach((hit, index) => {
+    if (!tactical) (scene.clipHits || []).forEach((hit, index) => {
         if (hit?.polygon && !craterEventIds.has(hit.eventId)) {
             const feat = featureById.get(hit.featureId);
             if (feat?.bridgeOverWater) return;
             legacyCandidates.push({ id: `clip-${hit.eventId || index}`, polygon: hit.polygon, kind: 'legacy', elevationMeters: -DESTRUCTION_DEPTH_STEP_METERS });
         }
     });
-    (scene.destroyedObjectIds || []).forEach((id) => {
+    if (!tactical) (scene.destroyedObjectIds || []).forEach((id) => {
         const feature = featureById.get(id);
         if (!feature || feature.bridgeOverWater) return;
         try {
@@ -1631,7 +1637,7 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     const craters = (scene.craterRegions || []).map((crater) => {
         let minElev = -DESTRUCTION_DEPTH_STEP_METERS;
         const cBounds = polygonBounds(crater.polygon);
-        for (const band of depthLookup) {
+        if (!tactical) for (const band of depthLookup) {
             if (Number.isFinite(Number(crater.elevationMeters))) break;
             if (!boundsOverlap(cBounds, band.bounds)) continue;
             try {
@@ -1661,117 +1667,127 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
             kind: 'depression',
         }));
 
-    const blockers = blockerPolygons(scene, features);
-    const flooded = new Map(); // id -> { bodyId, waterLevelMeters }
+    const breaches = [];
+    const blockers = blockerPolygons(scene, features, breaches);
+    const hills = tactical ? depressions.filter(zone => zone.elevationMeters > 0) : [];
+    // On a ridge only the deeper overlap of repeated hits may be below
+    // water. Avoid lowering an entire crater to its deepest point.
+    if (tactical && (hills.length || liquidBodies.some(body => body.waterLevelMeters < 0))) {
+        depthLookup.forEach((band, i) => craters.push({ ...band, id: 'depth-' + i, kind: 'crater', elevationMeters: band.depthMeters }));
+    }
+    const flooded = new Map();
     const regions = [];
     const bfsQueue = [];
-    const patchNodes = [...craters, ...depressions];
-
-    for (const body of liquidBodies || []) {
-        const bodyWaterLevel = Number.isFinite(Number(body.waterLevelMeters)) ? Number(body.waterLevelMeters) : 0;
-        const bodyBounds = polygonBounds(body.polygon);
-        for (const candidate of legacyCandidates) {
-            const area = polygonArea(candidate.polygon);
-            if (area <= 0) continue;
-            if (!boundsOverlap(bodyBounds, polygonBounds(candidate.polygon))) continue;
-            try {
-                if (intersectionArea(candidate.polygon, body.polygon) / area > 0.01) {
-                    flooded.set(candidate.id, { bodyId: body.id, waterLevelMeters: bodyWaterLevel });
-                }
-            } catch {
-                // Invalid optional liquid metadata is ignored.
+    // A wall spanning a low area can divide it into distinct basins. Only
+    // components with an actual path to the water should get wet.
+    const patchNodes = [...craters, ...depressions].flatMap(patch => {
+        if (!tactical) return [patch];
+        let surface = patch.polygon;
+        for (const wall of blockers) {
+            if (!boundsOverlap(patch.bounds, polygonBounds(wall))) continue;
+            surface = polygonDifference(surface, wall);
+            if (!surface.length) return [];
+        }
+        const parts = [];
+        function addParts(polygons, elevationMeters) {
+            for (const polygon of flattenMultiPolygons(polygons)) {
+                parts.push({ ...patch, id: parts.length ? patch.id + '-' + parts.length : patch.id,
+                    polygon, bounds: polygonBounds(polygon), elevationMeters });
             }
         }
-        for (const patch of patchNodes) {
-            if (!(patch.elevationMeters < bodyWaterLevel)) continue;
-            if (!boundsOverlap(bodyBounds, patch.bounds, maxGap)) continue;
-            let connection = null;
-            try {
-                if (boundsOverlap(bodyBounds, patch.bounds) && intersectionArea(patch.polygon, body.polygon) > 1e-6) {
-                    connection = { distance: 0, from: patch.polygon[0], to: patch.polygon[0] };
-                } else {
-                    connection = polygonConnectionCandidates(body.polygon, patch.polygon, maxGap)
-                        .find((candidate) => connectionIsClear(
-                            connectorPolygon(candidate.from, candidate.to, inletWidth),
-                            blockers,
-                        ));
-                }
-            } catch {
-                connection = null;
-            }
-            if (!connection) continue;
-            const prev = flooded.get(patch.id);
-            if (!prev || bodyWaterLevel > prev.waterLevelMeters) {
-                flooded.set(patch.id, { bodyId: body.id, waterLevelMeters: bodyWaterLevel });
-                bfsQueue.push(patch);
-            }
-            if (patch.kind === 'crater') {
-                const inlet = connectorPolygon(connection.from, connection.to, inletWidth);
-                if (inlet) {
-                    regions.push({
-                        id: `inlet-${body.id}-${patch.id}`,
-                        sourceBodyId: body.id,
-                        eventId: patch.eventId,
-                        kind: 'inlet',
-                        waterLevelMeters: bodyWaterLevel,
-                        terrainTag: 'flooded',
-                        polygon: inlet,
-                        flowLine: [[...connection.from], [...connection.to]],
-                    });
-                }
-            }
+        if (patch.elevationMeters < 0) for (const hill of hills) {
+            if (!boundsOverlap(patch.bounds, hill.bounds)) continue;
+            if (patch.kind === 'crater') addParts(polygonIntersection(surface, hill.polygon), hill.elevationMeters + patch.elevationMeters);
+            surface = polygonDifference(surface, hill.polygon);
+            if (!surface.length) break;
+        }
+        if (surface === patch.polygon) return [patch];
+        addParts(surface, patch.elevationMeters);
+        return parts;
+    });
+
+    function connect(source, target, gap, width, throughDam = false) {
+        const a = source.polygon;
+        const b = target.polygon;
+        if (!boundsOverlap(source.bounds, target.bounds, gap)) return;
+        if (boundsOverlap(source.bounds, target.bounds)) {
+            const shared = polygonIntersection(a, b);
+            if (shared.length) return { entry: shared[0][0][0], mouth: shared };
+        }
+        const outer = p => Array.isArray(p[0]?.[0]) ? p[0] : p;
+        for (const { from, to, distance } of polygonConnectionCandidates(outer(a), outer(b), gap)) {
+            // Seat the opening slightly inside a curved bank, avoiding a dry
+            // seam where the bank bends away from the tangent of the inlet.
+            const start = tactical && distance > 1e-6
+                ? from.map((v, i) => v + (v - to[i]) * .18 / distance) : from;
+            const inlet = connectorPolygon(start, to, width);
+            if (!connectionIsClear(inlet, blockers)) continue;
+            if (!inlet) return { entry: to };
+            if (throughDam && !breaches.some(wall => intersectionArea(inlet, wall) > 1e-6)) continue;
+            // Riverbank art can extend into the water. Reveal the actual
+            // source texture beneath it, strictly inside the river polygon.
+            const back = from.map((v, i) => v + (v - to[i]) * 2 / distance);
+            const mouth = tactical && polygonIntersection(connectorPolygon(back, to, width), a);
+            return { entry: to, inlet, flowLine: [from, to], mouth };
         }
     }
 
-    // Deterministic BFS propagation across adjacent low-elevation patches (no walls blocking)
+    function fill(source, target, bodyId, waterLevelMeters, parent = null) {
+        const prev = flooded.get(target.id);
+        if (target.elevationMeters >= waterLevelMeters || (prev && prev.waterLevelMeters >= waterLevelMeters)) return;
+        const dam = !parent && !maxGap && target.kind === 'depression' && breaches.length > 0;
+        const link = connect(source, target, parent ? propagationGap : dam ? 12 : maxGap,
+            parent ? Math.min(inletWidth, 2) : inletWidth, dam);
+        if (!link) return;
+        const phase = parent ? parent.phase + 1 : 0;
+        flooded.set(target.id, { ...link, bodyId, waterLevelMeters, phase: phase + Number(Boolean(link.inlet)) });
+        bfsQueue.push(target);
+    }
+
+    for (const body of liquidBodies) {
+        const level = Number.isFinite(Number(body.waterLevelMeters)) ? Number(body.waterLevelMeters) : 0;
+        const source = { polygon: body.polygon, bounds: polygonBounds(body.polygon) };
+        for (const candidate of legacyCandidates) {
+            if (!boundsOverlap(source.bounds, polygonBounds(candidate.polygon))) continue;
+            const shared = polygonIntersection(candidate.polygon, body.polygon);
+            if (shared.length && polygonArea(shared) / polygonArea(candidate.polygon) > .01) {
+                flooded.set(candidate.id, { bodyId: body.id, waterLevelMeters: level, entry: shared[0][0][0], phase: 0 });
+            }
+        }
+        for (const patch of patchNodes) fill(source, patch, body.id, level);
+    }
+
     for (let head = 0; head < bfsQueue.length; head++) {
         const source = bfsQueue[head];
-        const srcState = flooded.get(source.id);
-        if (!srcState) continue;
-        for (const target of patchNodes) {
-            if (target.id === source.id) continue;
-            if (!(target.elevationMeters < srcState.waterLevelMeters)) continue;
-            const prev = flooded.get(target.id);
-            if (prev && prev.waterLevelMeters >= srcState.waterLevelMeters) continue;
-            if (!boundsOverlap(source.bounds, target.bounds, propagationGap)) continue;
-            let connected = false;
-            try {
-                if (intersectionArea(source.polygon, target.polygon) > 1e-6) {
-                    connected = true;
-                } else {
-                    const candidate = polygonConnectionCandidates(source.polygon, target.polygon, propagationGap)[0];
-                    connected = Boolean(candidate && connectionIsClear(connectorPolygon(candidate.from, candidate.to, Math.min(inletWidth, 2)), blockers));
-                }
-            } catch { connected = false; }
-            if (!connected) continue;
-            flooded.set(target.id, { bodyId: srcState.bodyId, waterLevelMeters: srcState.waterLevelMeters });
-            bfsQueue.push(target);
-        }
+        const parent = flooded.get(source.id);
+        for (const target of patchNodes) fill(source, target, parent.bodyId, parent.waterLevelMeters, parent);
     }
 
-    const candidates = [...legacyCandidates, ...patchNodes];
-    const seen = new Set(regions.map((region) => polygonKey(region.polygon)));
-    for (const candidate of candidates) {
-        const floodInfo = flooded.get(candidate.id);
-        if (!floodInfo) continue;
+    const seen = new Set();
+    for (const candidate of [...legacyCandidates, ...patchNodes]) {
+        const info = flooded.get(candidate.id);
+        if (!info) continue;
+        const { entry, phase, waterLevelMeters, bodyId, inlet, flowLine, mouth } = info;
+        const sourceArt = tactical && mouth?.length ? { mouth } : {};
+        const common = { sourceBodyId: bodyId, waterLevelMeters, terrainTag: 'flooded', eventId: candidate.eventId || null };
+        if (inlet) regions.push({
+            ...common, id: `inlet-${bodyId}-${candidate.id}`, kind: 'inlet',
+            polygon: inlet, flowLine, entry: (phase === 1 && sourceArt.mouth?.[0]?.[0]?.[0]) || flowLine[0],
+            phase: phase - 1, ...(phase === 1 && sourceArt),
+        });
         let remainder = normalizePolygonGeometry(candidate.polygon);
         const bounds = candidate.bounds || polygonBounds(candidate.polygon);
-        for (const body of liquidBodies || []) {
-            if (!boundsOverlap(bounds, polygonBounds(body.polygon))) continue;
-            try { remainder = polygonDifference(remainder, body.polygon); } catch { /* retain remainder */ }
+        for (const body of liquidBodies) {
+            if (boundsOverlap(bounds, polygonBounds(body.polygon))) remainder = polygonDifference(remainder, body.polygon);
+            if (!remainder.length) break;
         }
-        flattenMultiPolygonRings(remainder).forEach((ring, index) => {
-            const key = polygonKey(ring);
+        flattenMultiPolygons(remainder).forEach((polygon, index) => {
+            const key = JSON.stringify(polygon);
             if (seen.has(key)) return;
             seen.add(key);
             regions.push({
-                id: `flood-${candidate.id}-${index}`,
-                sourceBodyId: floodInfo.bodyId,
-                eventId: candidate.eventId || null,
-                kind: candidate.kind,
-                waterLevelMeters: floodInfo.waterLevelMeters,
-                terrainTag: 'flooded',
-                polygon: ring,
+                ...common, id: `flood-${candidate.id}-${index}`, kind: candidate.kind, polygon, entry, phase,
+                ...(phase === 0 && index === 0 && sourceArt),
             });
         });
     }
@@ -1780,16 +1796,6 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
 
 export function deriveFloodPolygons(scene, liquidBodies = [], features = [], rules = {}, metersPerUnit = 1) {
     return deriveFloodRegions(scene, liquidBodies, features, rules, metersPerUnit).map((region) => region.polygon);
-}
-
-function flattenMultiPolygonRings(multi) {
-    const rings = [];
-    (multi || []).forEach((polygon) => {
-        (polygon || []).forEach((ring) => {
-            if (Array.isArray(ring) && ring.length >= 3 && polygonArea(ring) > 1e-6) rings.push(ring);
-        });
-    });
-    return rings;
 }
 
 export function undoLastSceneEvent(state) {

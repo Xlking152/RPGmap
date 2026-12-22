@@ -48,12 +48,29 @@ test('vision panel GM actions preserve scene fields and use existing authoritati
   await f.actions.setLight('t', false);
   assert.deepEqual(f.calls[0], { source: null });
   assert.deepEqual(f.calls[1], { source: 'enemy' });
-  assert.equal(f.calls[2].operations[0].type, 'scene.upsert');
-  assert.deepEqual(f.calls[2].operations[0].payload.scene.settings, { lighting: 'dark', extension: 'keep' });
-  assert.deepEqual(f.calls[2].operations[0].payload.scene.tokens, f.scene.tokens);
+  assert.deepEqual(f.calls[2].operations, [{ type: 'scene.settings.patch', payload: {
+    sceneId: 's', patch: { ambientMode: 'dark' },
+  } }]);
   assert.deepEqual(f.calls[3], { id: 't', patch: { light: { enabled: false, rangeMeters: 8, intensity: 2 } } });
   assert.equal(f.scene.settings.lighting, 'normal', 'UI never mutates canonical data before acknowledgement');
   assert.equal(f.scene.tokens[0].light.enabled, true);
+});
+
+test('integrated light editing displays current scene fixtures, respects destruction and never leaks GM light names', () => {
+  const f = fixture({ connected: true });
+  f.scene.lights = [{ id: 'torch', name: 'Hidden chamber', state: 'lit', dimRadiusMeters: 12 }];
+  f.scene.sceneEvents = [{ type: 'damage', id: 'blast', destroyedLightIds: ['torch'] }];
+  f.scene.lighting = { ambientMode: 'dark' };
+  const gm = readVisionPanelState(f.api);
+  assert.equal(gm.lighting, 'dark');
+  assert.equal(gm.lights.find(item => item.id === 'torch').state, 'destroyed');
+  const html = renderVisionPanel(gm, { editing: true });
+  assert.match(html, /data-vision-lights aria-pressed="true" aria-keyshortcuts="L"/);
+  assert.match(html, /Hidden chamber.*已损毁/);
+  f.connection.session.role = 'player';
+  const player = renderVisionPanel(readVisionPanelState(f.api));
+  assert.match(player, /data-vision-lights aria-pressed="false"/);
+  assert.doesNotMatch(player, /Hidden chamber/);
 });
 
 test('forged UI requests and disconnected player sessions never submit GM operations', async () => {

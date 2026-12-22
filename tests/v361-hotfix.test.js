@@ -125,7 +125,7 @@ test('action editor modal and aiming confirm bar both expose friendly fire toggl
   const aimingSrc = await readFile(path.join(root, 'src', 'actions', 'ui', 'aiming-controller.js'), 'utf8');
   assert.match(aimingSrc, /data-aim-toggle-allies/);
   assert.match(aimingSrc, /友伤：/);
-  assert.match(aimingSrc, /import \{[^}]*\bisAlly\b[^}]*\} from '\.\.\/targeting\.js'/);
+  assert.match(aimingSrc, /import \{[^}]*\bresolveActionTargets\b[^}]*\} from '\.\.\/targeting\.js'/);
   assert.doesNotMatch(aimingSrc, /function isSameAlly/);
   assert.match(aimingSrc, /preferInlineAction: active\.allyOverridden === true/);
 });

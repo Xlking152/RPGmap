@@ -273,7 +273,7 @@ test('MCP cast_area_attack supports destructionMode, damageType, maxMaterialTier
     commitProgressiveDamageEvent,
     commitOperations: async (payload) => {
       const ops = Array.isArray(payload) ? payload : payload.operations;
-      const applied = applyWorldOperations(worldState.state, ops, { ruleset: infiniteHorrorRuleset });
+      const applied = applyWorldOperations(worldState.state, ops, { ruleset: infiniteHorrorRuleset, mapPackage: mcpMap, source: { role: 'gm' } });
       worldState = { ...worldState, revision: worldState.revision + 1, state: applied.state };
       return { revision: worldState.revision, results: applied.results };
     },

@@ -3,14 +3,13 @@ import {
   attackAreaToPolygon,
   distanceMeters,
   latLngToWorld,
-  pointInPolygon,
   worldToLatLng,
 } from '../../engine/geometry.js';
 import { createDamagePreview } from '../../engine/state.js';
 import { formatDistance, resolveActiveDistanceUnit } from '../../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../../path/labels.js';
 import { normalizeActionDefinition } from '../model.js';
-import { buildActionAreaSnapshot, isAlly, isTargetInActionRange } from '../targeting.js';
+import { resolveActionTargets, isTargetInActionRange } from '../targeting.js';
 import { executeActionPipeline } from '../pipeline.js';
 import {
   applyActionResolutionToState,
@@ -102,30 +101,12 @@ export function createActionAimingSystem() {
       const candidateTokens = () => (api.tokens?.list?.() || []).filter(token => token?.placement === 'map' && token.hidden !== true);
 
       const evaluateAoEPreview = () => {
-        if (!session) return { areaSnapshot: null, hitTokens: [], terrainCount: 0 };
-        const scale = Math.max(1e-6, Number(api.mapPackage?.metersPerUnit) || 1);
-        const areaSnapshot = buildActionAreaSnapshot({
-          action: session.action,
-          origin: session.origin,
-          targetPoint: session.targetPoint,
-          headingDeg: session.headingDeg,
+        const { areaSnapshot, polygon, targets: hitTokens, targetPointOutOfRange } = resolveActionTargets({
+          ...session,
+          scene: { tokens: candidateTokens() },
+          actorsById: { get: id => api.tokens.getActor(id) },
           mapPackage: api.mapPackage,
         });
-        if (!areaSnapshot) return { areaSnapshot: null, hitTokens: [], terrainCount: 0 };
-        let polygon = null;
-        try { polygon = attackAreaToPolygon(areaSnapshot); } catch { polygon = null; }
-        const hitTokens = polygon ? candidateTokens().filter(token => {
-          const point = tokenPoint(token);
-          if (!point || !pointInPolygon(point, polygon)) return false;
-          const isSelf = session.casterToken && String(token.id) === String(session.casterToken.id);
-          if (isSelf) return session.action.targeting.includeSelf === true;
-          if (!session.action.targeting.includeAllies && session.casterActor) {
-            let targetActor = null;
-            try { targetActor = api.tokens?.resolveActor?.(token.id)?.actor || null; } catch {}
-            if (isAlly(session.casterActor, targetActor, session.casterToken, token)) return false;
-          }
-          return true;
-        }) : [];
 
         let terrainCount = 0;
         if (session.action.terrain?.enabled && Array.isArray(api.mapPackage?.features)) {
@@ -141,7 +122,7 @@ export function createActionAimingSystem() {
             terrainCount = 0;
           }
         }
-        return { areaSnapshot, polygon, hitTokens, terrainCount, scale };
+        return { polygon, hitTokens, terrainCount, targetPointOutOfRange };
       };
 
       const positionConfirmBar = () => {
@@ -153,19 +134,20 @@ export function createActionAimingSystem() {
         const vh = windowNode?.innerHeight || 720;
         const combatHudEl = documentNode.querySelector?.('[data-combat-hud]');
         const combatHudVisible = combatHudEl && !combatHudEl.hidden && documentNode.body?.dataset?.combatHudCollapsed !== 'true';
-        let bottomPx = 24;
+        let bottomPx = 36;
         if (combatHudVisible) {
           const hudRect = combatHudEl.getBoundingClientRect?.();
           if (hudRect && hudRect.height > 0 && hudRect.top > vh * 0.35) {
-            bottomPx = Math.max(24, Math.min(vh - 72, Math.round(vh - hudRect.top + 14)));
+            bottomPx = Math.max(bottomPx, Math.min(vh - 72, Math.round(vh - hudRect.top + 14)));
           }
         }
         hud.style.left = `${centerX}px`;
+        if (mapRect?.width) hud.style.maxWidth = `${Math.min(860, mapRect.width - 12)}px`;
         hud.style.bottom = `${bottomPx}px`;
         hud.style.transform = 'translateX(-50%)';
       };
 
-      const renderHud = () => {
+      const renderHud = preview => {
         if (!session) {
           hud?.remove();
           hud = null;
@@ -178,6 +160,7 @@ export function createActionAimingSystem() {
           hud.setAttribute('aria-label', '技能施放确认栏');
           documentNode.body.append(hud);
           hud.addEventListener('click', event => {
+            if (!session || session.submitting) return;
             if (event.target.closest('[data-aim-cancel]')) {
               cancel();
             } else if (event.target.closest('[data-aim-toggle-allies]')) {
@@ -222,9 +205,7 @@ export function createActionAimingSystem() {
             : { inRange: true, effectiveDistanceMeters: 0 };
           return { id, name: token?.name || token?.label || id, inRange: check.inRange };
         });
-        const aoe = ['circle', 'cone', 'line', 'rect'].includes(mode)
-          ? evaluateAoEPreview()
-          : { hitTokens: [], terrainCount: 0 };
+        const aoe = preview || (isAreaMode(mode) ? evaluateAoEPreview() : {});
         const sizeText = formatDistance(session.action.targeting.sizeMeters || 0, unit, { showKm: false });
         const state = buildAimConfirmState({
           action: session.action,
@@ -233,6 +214,7 @@ export function createActionAimingSystem() {
           selectedTargets,
           hitTokens: aoe.hitTokens,
           terrainCount: aoe.terrainCount,
+          targetPointOutOfRange: aoe.targetPointOutOfRange,
           rangeText,
           sizeText,
         });
@@ -278,13 +260,13 @@ export function createActionAimingSystem() {
           );
         }
 
-        const addReticleMarker = (token, point, inRange, distMeters) => {
+        const addReticleMarker = (token, point, inRange, distMeters, compact = false) => {
           const label = inRange
             ? `🎯 已锁定：${escapeAimHtml(token.name || token.id)}${distMeters > 0 ? ` · 距离 ${escapeAimHtml(formatDistance(distMeters, unit, { showKm: false }))}` : ''}`
             : `✖ 超出射程`;
           const icon = L.divIcon({
             className: '',
-            html: `<div class="rpg-aim-reticle${inRange ? '' : ' is-invalid'}"><div class="rpg-aim-reticle-ring"></div><span class="rpg-aim-reticle-tick tl"></span><span class="rpg-aim-reticle-tick tr"></span><span class="rpg-aim-reticle-tick bl"></span><span class="rpg-aim-reticle-tick br"></span><div class="rpg-aim-lock-label">${label}</div></div>`,
+            html: `<div class="rpg-aim-reticle${inRange ? '' : ' is-invalid'}"><div class="rpg-aim-reticle-ring"></div><span class="rpg-aim-reticle-tick tl"></span><span class="rpg-aim-reticle-tick tr"></span><span class="rpg-aim-reticle-tick bl"></span><span class="rpg-aim-reticle-tick br"></span>${compact ? '' : `<div class="rpg-aim-lock-label">${label}</div>`}</div>`,
             iconSize: [0, 0],
             iconAnchor: [0, 0],
           });
@@ -295,6 +277,7 @@ export function createActionAimingSystem() {
           }).addTo(aimLayer);
         };
 
+        let preview;
         if (mode === 'single' || mode === 'multi') {
           for (const token of candidateTokens()) {
             const point = tokenPoint(token);
@@ -325,7 +308,8 @@ export function createActionAimingSystem() {
             }
           }
         } else if (['circle', 'cone', 'line', 'rect'].includes(mode)) {
-          const { polygon, hitTokens } = evaluateAoEPreview();
+          preview = evaluateAoEPreview();
+          const { polygon, hitTokens } = preview;
           if (polygon && polygon.length >= 3) {
             L.polygon(polygon.map(([x, y]) => worldToLatLng({ x, y }, api.mapPackage.height)), {
               pane: AIM_PANE,
@@ -340,11 +324,11 @@ export function createActionAimingSystem() {
           for (const token of hitTokens) {
             const point = tokenPoint(token);
             if (!point) continue;
-            const dist = session.origin ? distanceMeters(session.origin, point, api.mapPackage) : 0;
-            addReticleMarker(token, point, true, dist);
+            const dist = session.origin ? distanceMeters(session.origin, point, scale) : 0;
+            addReticleMarker(token, point, true, dist, hitTokens.length > 1);
           }
         }
-        renderHud();
+        renderHud(preview);
       };
 
       const cancel = (message = '已取消施放') => {
@@ -518,6 +502,7 @@ export function createActionAimingSystem() {
             preferInlineAction: active.allyOverridden === true,
           });
           const casterId = active.casterToken?.id ? String(active.casterToken.id) : null;
+          if (session !== active) return true;
           cancel('');
           if (casterId && api.tokens?.get?.(casterId)) {
             if (String(api.selection?.getPrimaryTokenId?.() || '') !== casterId) {
@@ -617,7 +602,7 @@ export function createActionAimingSystem() {
         perShotOverride = null,
       } = {}) => {
         if (!rawAction) return false;
-        if (api.world?.isSceneTransitionPending?.()) return false;
+        if (session?.submitting || api.world?.isSceneTransitionPending?.()) return false;
         const action = normalizeActionDefinition(rawAction);
         const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
@@ -652,7 +637,7 @@ export function createActionAimingSystem() {
       };
 
       const onPointerMove = event => {
-        if (!session) return;
+        if (!session || session.submitting) return;
         const mode = session.action.targeting.mode;
         if (!['circle', 'cone', 'line', 'rect'].includes(mode) || session.locked) return;
         const point = latLngToWorld(api.map.mouseEventToLatLng(event), api.mapPackage.height);
@@ -668,7 +653,7 @@ export function createActionAimingSystem() {
       };
 
       const onPointerDown = event => {
-        if (!session || event.button !== 0) return;
+        if (!session || session.submitting || event.button !== 0) return;
         if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-modal-backdrop,.entity-sheet')) return;
         const mode = session.action.targeting.mode;
         if (mode === 'self') return;
@@ -764,7 +749,7 @@ export function createActionAimingSystem() {
       };
 
       const onWheel = event => {
-        if (!session) return;
+        if (!session || session.submitting) return;
         const mode = session.action.targeting.mode;
         if (!['cone', 'line', 'rect'].includes(mode)) return;
         event.preventDefault();
@@ -775,20 +760,21 @@ export function createActionAimingSystem() {
       };
 
       const onContextMenu = event => {
-        if (!session) return;
+        if (!session || session.submitting) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         cancel();
       };
 
       const onKeydown = event => {
-        if (!session) return;
+        if (!session || session.submitting || event.repeat) return;
         if (isKeyboardShortcutBlocked(event, documentNode)) return;
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopImmediatePropagation();
           cancel();
         } else if (event.key === 'Enter' || event.key === ' ') {
+          if (event.target?.closest?.('.rpg-aim-hud button')) return;
           const confirmBtn = hud?.querySelector?.('[data-aim-confirm]');
           if (confirmBtn && !confirmBtn.disabled) {
             event.preventDefault();

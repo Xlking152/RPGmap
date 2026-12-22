@@ -5,6 +5,7 @@ export function buildAimConfirmState({
   selectedTargets = [],
   hitTokens = [],
   terrainCount = 0,
+  targetPointOutOfRange = false,
   rangeText = '',
   sizeText = '',
 } = {}) {
@@ -27,7 +28,10 @@ export function buildAimConfirmState({
       invalid: false,
     };
   }
-  const lockText = locked ? '已定锚（可滚轮旋转）' : '移动鼠标瞄准，点击地图定锚';
+  if (targetPointOutOfRange) {
+    return { canConfirm: false, summary: '落点超出射程，请重新瞄准', confirmLabel: '确认释放（Enter）', invalid: true };
+  }
+  const lockText = locked ? (mode === 'circle' ? '已定锚' : '已定锚（可滚轮旋转）') : '移动鼠标瞄准，点击地图定锚';
   const terrainText = action?.terrain?.enabled ? ` · 波及 ${terrainCount} 处地物` : '';
   return {
     canConfirm: Boolean(locked || mode === 'circle'),

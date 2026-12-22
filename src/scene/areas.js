@@ -1,11 +1,9 @@
 import L from 'leaflet';
 import { attackAreaToPolygon, worldToLatLng } from '../engine/geometry.js';
-import { resolveEffectiveSceneLights } from '../vision/lighting-model.js';
-import { createDamagePreview, commitDamageEvent, commitProgressiveDamageEvent, undoLastSceneEvent } from '../engine/state.js';
-import {
-  resolveFallenTokensForSlabHits,
-  resolveFloorZRange,
-} from '../engine/floors.js';
+import { undoLastSceneEvent } from '../engine/state.js';
+import { previewSceneArea } from './area-resolution.js';
+import { parseDiceExpression } from '../dice/parser.js';
+import { readRuntimeState } from '../engine/state-access.js';
 import {
   convertDisplayToMeters,
   convertMetersForDisplay,
@@ -34,18 +32,19 @@ function createElement(documentNode, tag, className = '', text = null) {
 function featureById(mapPackage, featureId) {
   return (mapPackage?.features || []).find(feature => String(feature.id) === String(featureId)) || null;
 }
-function defaultArea(shape, origin, index = 0) {
+function defaultArea(shape, origin, index, map) {
+  const size = convertDisplayToMeters(10, 'ft') / (map.metersPerUnit || 1);
   return {
     id: uid('area'),
     name: shape === 'circle' ? '圆形范围' : shape === 'sector' ? '扇形范围' : '矩形范围',
     shape,
     origin: { x: Number(origin.x), y: Number(origin.y) },
     anchor: { type: 'free', markerId: null },
-    radius: 100,
-    range: 200,
+    radius: size,
+    range: size,
     angleDeg: 60,
-    length: 300,
-    width: 80,
+    length: size,
+    width: size,
     headingDeg: 0,
     color: AREA_COLORS[index % AREA_COLORS.length],
     opacity: 0.18,
@@ -72,6 +71,18 @@ export function createSceneAreaSystem() {
       let selectedAreaId = null;
       let placingShape = null;
       let preview = null;
+      let applying = false;
+      let damageAreaId = null;
+      let formula = '1d6';
+      const canDamage = () => {
+        const caps = api.multiplayer?.getCapabilities?.() || api.multiplayer?.getStatus?.();
+        return !caps?.connected || caps.role === 'gm';
+      };
+      function clearPreview() {
+        if (!preview) return;
+        preview = null;
+        api.emit?.('scene:preview', null);
+      }
       let destroyed = false;
       const off = [];
       const initialState = api.getState();
@@ -168,7 +179,7 @@ export function createSceneAreaSystem() {
         if (patch.anchor) area.anchor = clone(patch.anchor);
         area.opacity = clamp(Number(area.opacity ?? 0.18), 0.05, 0.55);
         area.headingDeg = ((Number(area.headingDeg || 0) % 360) + 360) % 360;
-        preview = null;
+        clearPreview();
         await commitAreas(next, options.source || 'scene-area:update', options);
         render();
         return true;
@@ -206,7 +217,8 @@ export function createSceneAreaSystem() {
           polygon.on('click', event => {
             L.DomEvent.stopPropagation(event.originalEvent);
             selectedAreaId = area.id;
-            preview = null;
+            api.setTool?.('aoe');
+            clearPreview();
             api.setActivePanel?.('areas');
             render();
           });
@@ -306,13 +318,11 @@ export function createSceneAreaSystem() {
         const checks = createElement(documentNode, 'div', 'category-grid');
         for (const [key, label] of [
           ['visible', '显示范围'],
-          ['destructionEnabled', '启用场景破坏'],
-          ['severeDamage', '严重破坏'],
-          ['craterEnabled', '形成弹坑'],
+          ...(canDamage() ? [['tokenDamage', '造成棋子伤害']] : []),
         ]) {
           const chip = createElement(documentNode, 'label', 'check-chip');
           const input = documentNode.createElement('input');
-          input.type = 'checkbox'; input.name = key; input.checked = area[key] === true || (key === 'visible' && area.visible !== false);
+          input.type = 'checkbox'; input.name = key; input.checked = key === 'visible' ? area.visible !== false : damageAreaId === area.id;
           chip.append(input, documentNode.createTextNode(label));
           checks.append(chip);
         }
@@ -341,17 +351,28 @@ export function createSceneAreaSystem() {
         }
         dtSel.value = area.damageType || '';
         dtField.append(dtSel);
-        section.append(dtField);
+        if (activeMode !== 'none') section.append(dtField);
+        if (damageAreaId === area.id && canDamage()) {
+          const row = inputRow('伤害数值或骰式（全体共用一次结果）', 'damageFormula', formula, { type: 'text' });
+          section.append(row);
+        }
 
         const actions = createElement(documentNode, 'div', 'button-row');
         for (const [action, label, className] of [
-          ['preview', '预览影响', 'primary'], ['apply', '应用破坏', 'danger'], ['duplicate', '复制', ''], ['delete', '删除', 'danger'],
+          ['preview', preview ? '取消预览' : '预览影响', 'primary'], ['apply', applying ? '结算中…' : '确认应用', 'danger'], ['duplicate', '复制', ''], ['delete', '删除', 'danger'],
         ]) {
           const button = createElement(documentNode, 'button', `small-button ${className}`.trim(), label);
           button.type = 'button'; button.dataset.areaAction = action; button.dataset.areaId = area.id;
-          if (action === 'apply') button.disabled = preview?.areaId !== area.id
-            || !(preview.objectIds?.length || preview.clipHits?.length || preview.craterPolygon || preview.floorSlabHits?.length || preview.roofBreaches?.length);
+          if (action === 'apply') button.disabled = applying || !canDamage() || preview?.areaId !== area.id
+            || !(preview.event || preview.selected?.length);
           actions.append(button);
+        }
+        const previous = lastAction();
+        if (canDamage() && previous) {
+          const undo = createElement(documentNode, 'button', 'small-button', '撤销范围结算');
+          undo.type = 'button';
+          undo.addEventListener('click', () => void undoArea(previous).catch(e => showOperationError(e, '撤销失败')));
+          actions.append(undo);
         }
         section.append(actions);
         if (preview?.areaId === area.id) {
@@ -359,6 +380,19 @@ export function createSceneAreaSystem() {
           const summary = createElement(documentNode, 'p', 'preview-summary', `预计影响 ${hits.length} 个地物${preview.craterPolygon ? '，并形成弹坑' : ''}`);
           summary.setAttribute?.('role', 'status');
           section.append(summary);
+          if (preview.selected) {
+            const list = createElement(documentNode, 'div', 'category-grid');
+            section.append(createElement(documentNode, 'p', 'preview-summary', '已选 ' + preview.selected.length + ' / ' + preview.targetIds.length + ' 个目标 · ' + formula));
+            for (const id of preview.targetIds) {
+              const chip = createElement(documentNode, 'label', 'check-chip');
+              const input = documentNode.createElement('input');
+              input.type = 'checkbox'; input.name = 'damageTarget'; input.value = id;
+              input.checked = preview.selected.includes(id);
+              chip.append(input, documentNode.createTextNode(actorName(api.tokens?.get?.(id) || { id })));
+              list.append(chip);
+            }
+            section.append(list);
+          }
           if (hits.length && api.focusFeature) {
             const list = createElement(documentNode, 'div', 'area-targets');
             const capabilities = api.multiplayer?.getCapabilities?.();
@@ -414,117 +448,93 @@ export function createSceneAreaSystem() {
         if (destroyed || api.world?.isSceneTransitionPending?.()) return false;
         api.setTool?.('aoe');
         placingShape = ['circle', 'sector', 'rectangle'].includes(shape) ? shape : 'circle';
-        preview = null;
+        clearPreview();
         api.setActivePanel?.('areas');
         status('范围放置：点击地图设置起点；Esc 取消');
         renderPanel();
         return true;
       }
 
-      function resolveVerticalTargeting(area) {
-        const floors = Array.isArray(api.mapPackage?.floors) ? api.mapPackage.floors : [];
-        if (floors.length <= 1) return {};
-        const mode = area.damageFloorMode || 'auto';
-        if (mode === 'all') {
-          const ranges = floors.map((f) => resolveFloorZRange(api.mapPackage, f.id)).filter(Boolean);
-          const minZ = ranges.length ? Math.min(...ranges.map((r) => r[0])) : 0;
-          const maxZ = ranges.length ? Math.max(...ranges.map((r) => r[1])) : 9;
-          return { zRange: [minZ, maxZ] };
-        }
-        if (mode === 'custom' && Array.isArray(area.zRange) && area.zRange.length === 2) {
-          return { zRange: [Number(area.zRange[0]), Number(area.zRange[1])] };
-        }
-        if (mode !== 'auto' && floors.some((f) => f.id === mode)) {
-          return { sourceFloorId: mode, zRange: resolveFloorZRange(api.mapPackage, mode) };
-        }
-        const activeFloorId = api.floors?.getActiveFloorId?.();
-        return activeFloorId ? { sourceFloorId: activeFloorId } : {};
+      function lastAction() {
+        const state = readRuntimeState(api);
+        const scene = activeScene(state);
+        return scene && state.preferences.chatSystem?.messages?.findLast(m => m.data?.status === 'applied'
+          && m.data.undoSnapshot?.areaSceneId === scene.id)?.data;
+      }
+
+      async function undoArea(data) {
+        clearPreview();
+        await api.world.performOperations([{ type: 'scene.area.undo', payload: {
+          sceneId: data.undoSnapshot.areaSceneId, resolutionId: data.resolutionId,
+        } }], { source: 'scene-area:undo', render: true });
+        api.emit?.('scene:undo', null);
+        render();
+        return true;
+      }
+
+      function simulate(area, state) {
+        return previewSceneArea(activeScene(state) || state, api.mapPackage, area, api.floors?.getActiveFloorId?.());
       }
 
       async function previewArea(areaId = selectedAreaId) {
-        if (destroyed || api.world?.isSceneTransitionPending?.()) return null;
+        if (destroyed || applying || api.world?.isSceneTransitionPending?.()) return null;
         refreshAreas();
         const area = areas().find(item => String(item.id) === String(areaId));
         if (!area) return null;
-        const categories = area.destructionEnabled ? (area.destructionTargets || []) : [];
-        const resolved = {
-          ...resolvedArea(area),
-          ...resolveVerticalTargeting(area),
-          destructionTargets: categories,
-          severeDamage: area.destructionEnabled && area.severeDamage,
-        };
-        preview = createDamagePreview(resolved, api.mapPackage.features || [], categories, api.mapPackage);
-        preview.areaId = area.id;
+        const damage = area.id === damageAreaId && canDamage();
+        if (damage) parseDiceExpression(formula);
+        preview = simulate(area, readRuntimeState(api));
+        if (damage) preview.selected = [...preview.targetIds];
+        preview.resolutionId = uid('area');
         renderPanel();
         api.emit?.('scene:preview', clone(preview));
         return preview;
       }
 
       async function applyArea(areaId = selectedAreaId) {
+        if (applying || !preview || preview.areaId !== areaId) return false;
+        const planned = preview;
+        applying = true;
         try {
           refreshAreas();
-          const area = areas().find(item => String(item.id) === String(areaId));
-          if (!area || !preview || String(preview.areaId) !== String(area.id)) return false;
-          const categories = area.destructionEnabled ? (area.destructionTargets || []) : [];
-          const resolved = {
-            ...resolvedArea(area),
-            ...resolveVerticalTargeting(area),
-            destructionTargets: categories,
-            severeDamage: area.destructionEnabled && area.severeDamage,
-          };
-          const current = createDamagePreview(resolved, api.mapPackage.features || [], categories, api.mapPackage);
-          if (current.signature !== preview.signature) {
-            preview = null;
-            renderPanel();
-            status('范围参数已变化，请重新预览');
+          const area = areas().find(item => item.id === areaId);
+          const state = readRuntimeState(api);
+          const scene = activeScene(state);
+          if (!area || simulate(area, state).guard !== planned.guard) {
+            clearPreview();
+            status('范围或目标已变化，请重新预览');
             return false;
           }
-          const state = api.getState();
-          const scene = activeScene(state);
-          const before = scene ? { ...state, sceneEvents: scene.sceneEvents || [] } : state;
-          if (!resolved.destructionEnabled || resolved.destructionMode === 'none') return false;
-          const next = resolved.destructionMode || api.mapPackage.destructionRules
-            ? commitProgressiveDamageEvent(before, resolved, api.mapPackage.features || [], categories, {
-              ...api.mapPackage,
-              lights: resolveEffectiveSceneLights({ lights: scene?.lights ?? api.mapPackage.lights }, before.sceneEvents),
-            }).state
-            : commitDamageEvent(before, resolved, current);
-          if (next === before) return false;
-          const event = next.sceneEvents.at(-1);
-          const { fallenTokens, updatedTokens } = event.floorSlabHits?.length
-            ? resolveFallenTokensForSlabHits({
-              tokens: scene?.tokens || api.tokens?.list?.() || [],
-              floorSlabHits: event.floorSlabHits,
-              mapPackage: api.mapPackage,
-            })
-            : { fallenTokens: [], updatedTokens: scene?.tokens || [] };
+          const { event, fallenTokens, selected: ids, guard, resolutionId } = planned;
+          if (!event && !ids?.length) return false;
+          clearPreview();
+          renderPanel();
           if (scene && typeof api.world?.performOperations === 'function') {
-            const ops = [{ type: 'scene.content.replace', payload: {
-              sceneId: scene.id, expectedActiveSceneId: scene.id, expectedSceneEvents: before.sceneEvents,
-              expectedAttackAreas: scene.attackAreas || [], sceneEvents: next.sceneEvents,
-            } }];
-            for (const fallen of fallenTokens) {
-              const updated = updatedTokens.find((t) => String(t?.id) === String(fallen.tokenId));
-              if (updated) {
-                ops.push({ type: 'token.upsert', payload: {
-                  sceneId: scene.id, token: clone(updated),
-                } });
-              }
-            }
-            await api.world.performOperations(ops, { source: 'scene-area:damage', render: true });
-          } else {
-            await Promise.resolve(api.commitState(next, { source: 'scene-area:damage', render: true }));
-          }
-          preview = null;
+            const op = ids?.length || fallenTokens.length || area.destructionMode || api.mapPackage.destructionRules
+              ? { type: 'scene.area.resolve', payload: { sceneId: scene.id, areaId, guard, resolutionId,
+                  floorId: api.floors?.getActiveFloorId?.(), targetIds: ids || [], formula } }
+              : { type: 'scene.content.replace', payload: { sceneId: scene.id, expectedActiveSceneId: scene.id,
+                  expectedSceneEvents: scene.sceneEvents || [], expectedAttackAreas: scene.attackAreas || [],
+                  sceneEvents: [...(scene.sceneEvents || []), event] } };
+            await api.world.performOperations([op], { source: 'scene-area:damage', render: true, requestedOperationId: resolutionId });
+          } else if (event && !ids?.length) {
+            await api.commitState({ ...state, sceneEvents: [...(state.sceneEvents || []), event] }, { source: 'scene-area:damage', render: true });
+          } else throw new Error('需要活动世界才能结算伤害');
           refreshAreas();
-          render();
           api.emit?.('scene:damage', clone({ ...event, fallenTokens }));
           if (fallenTokens.length) api.emit?.('scene:tokens-fallen', clone(fallenTokens));
-          status(fallenTokens.length ? `场景破坏已应用，${fallenTokens.length} 个棋子坠落下层` : '场景破坏已应用');
+          status(ids?.length ? '范围伤害已结算，详见战报' : '场景破坏已应用');
           return true;
         } catch (error) {
+          if (selectedAreaId === areaId && !preview) {
+            preview = planned;
+            api.emit?.('scene:preview', clone(preview));
+          }
           showOperationError(error, '场景破坏未应用');
           throw error;
+        } finally {
+          applying = false;
+          render();
         }
       }
 
@@ -532,7 +542,7 @@ export function createSceneAreaSystem() {
         const next = areas().filter(area => String(area.id) !== String(areaId));
         if (next.length === areas().length) return false;
         if (String(selectedAreaId) === String(areaId)) selectedAreaId = next[0]?.id || null;
-        preview = null;
+        clearPreview();
         await commitAreas(next, 'scene-area:delete');
         render();
         return true;
@@ -542,19 +552,20 @@ export function createSceneAreaSystem() {
         const newButton = event.target.closest?.('[data-new-area-shape]');
         if (newButton) { void beginPlacement(newButton.dataset.newAreaShape); return; }
         const selectButton = event.target.closest?.('[data-select-area]');
-        if (selectButton) { selectedAreaId = selectButton.dataset.selectArea; preview = null; render(); return; }
+        if (selectButton) { api.setTool?.('aoe'); selectedAreaId = selectButton.dataset.selectArea; clearPreview(); render(); return; }
         const action = event.target.closest?.('[data-area-action]');
         if (!action) return;
         const areaId = action.dataset.areaId;
-        if (action.dataset.areaAction === 'preview') void previewArea(areaId).catch(error => showOperationError(error, '破坏预览失败'));
+        if (action.dataset.areaAction === 'preview' && preview) { clearPreview(); renderPanel(); }
+        else if (action.dataset.areaAction === 'preview') void previewArea(areaId).catch(error => showOperationError(error, '破坏预览失败'));
         else if (action.dataset.areaAction === 'apply') void applyArea(areaId).catch(() => {});
         else if (action.dataset.areaAction === 'destructionMode') {
           const mode = action.dataset.mode || 'progressive';
           void patchArea(areaId, {
             destructionEnabled: mode !== 'none',
             destructionMode: mode === 'none' ? 'progressive' : mode,
-            ...(mode === 'to_rubble' ? { craterEnabled: false } : {}),
-            ...(mode === 'obliterate' ? { craterEnabled: true, severeDamage: true } : {}),
+            craterEnabled: mode === 'obliterate',
+            severeDamage: mode === 'obliterate',
           }).catch(() => {});
         }
         else if (action.dataset.areaAction === 'delete') void removeArea(areaId).catch(() => {});
@@ -563,8 +574,21 @@ export function createSceneAreaSystem() {
           if (!source) return;
           const copy = clone(source); copy.id = uid('area'); copy.name = `${source.name || '范围'} 副本`.slice(0, 80); copy.anchor = { type: 'free', markerId: null };
           const origin = resolvedOrigin(source); copy.origin = { x: origin.x + 20, y: origin.y + 20 };
-          const next = [...clone(areas()), copy]; selectedAreaId = copy.id; preview = null;
+          const next = [...clone(areas()), copy]; selectedAreaId = copy.id; clearPreview();
           void commitAreas(next, 'scene-area:duplicate').then(render).catch(() => {});
+        }
+      });
+
+      panel?.addEventListener('input', event => {
+        if (event.target.name !== 'damageFormula') return;
+        formula = event.target.value.trim();
+        if (preview) {
+          clearPreview();
+          const input = event.target;
+          renderPanel();
+          const next = panel.querySelector('[name=damageFormula]');
+          next?.focus();
+          next?.setSelectionRange(input.selectionStart, input.selectionEnd);
         }
       });
 
@@ -583,7 +607,15 @@ export function createSceneAreaSystem() {
           void patchArea(area.id, { anchor, origin: resolvedOrigin({ ...area, anchor }) }).catch(() => {});
           return;
         }
-        if (['visible', 'destructionEnabled', 'severeDamage', 'craterEnabled'].includes(target.name)) {
+        if (target.name === 'tokenDamage' && canDamage()) {
+          damageAreaId = target.checked ? area.id : null;
+          clearPreview(); renderPanel(); return;
+        }
+        if (target.name === 'damageTarget' && preview?.selected && canDamage()) {
+          preview.selected = preview.targetIds.filter(id => id === target.value ? target.checked : preview.selected.includes(id));
+          renderPanel(); return;
+        }
+        if (target.name === 'visible') {
           void patchArea(area.id, { [target.name]: target.checked }).catch(() => {});
           return;
         }
@@ -633,12 +665,12 @@ export function createSceneAreaSystem() {
         const point = { x: Number(event.latlng.lng), y: Number(api.mapPackage.height - event.latlng.lat) };
         if (point.x < 0 || point.y < 0 || point.x > api.mapPackage.width || point.y > api.mapPackage.height) return;
         const next = clone(areas());
-        const area = defaultArea(placingShape, point, next.length);
+        const area = defaultArea(placingShape, point, next.length, api.mapPackage);
         next.push(area);
         selectedAreaId = area.id;
         placingShape = null;
         void commitAreas(next, 'scene-area:create').then(() => {
-          api.setTool?.('pan');
+          api.setActivePanel?.('areas');
           render();
           status('范围已放置');
           api.emit?.('area:create', clone(area));
@@ -647,7 +679,8 @@ export function createSceneAreaSystem() {
       api.map.on('click', mapClick);
 
       function cancelPlacement() {
-        if (!placingShape) return;
+        if (!placingShape && api.getTool?.() !== 'aoe') return;
+        clearPreview();
         placingShape = null;
         api.setTool?.('pan');
         renderPanel();
@@ -663,7 +696,7 @@ export function createSceneAreaSystem() {
       }
       for (const name of ['scene:switch-starting', 'scene:reset-starting']) {
         off.push(api.on?.(name, () => {
-          placingShape = null; preview = null; selectedAreaId = null;
+          placingShape = null; clearPreview(); selectedAreaId = null;
           if (api.getTool?.() === 'aoe') api.setTool?.('pan');
           render();
         }));
@@ -675,6 +708,9 @@ export function createSceneAreaSystem() {
           if (targetId && areas().some(area => area.anchor?.type === kind
             && String(area.anchor?.[`${kind}Id`] || '') === targetId)) render();
         }));
+      }
+      for (const name of ['floor:change', 'tool:change', 'token:move', 'token:delete', 'marker:move', 'scene:activate']) {
+        off.push(api.on?.(name, () => { if (preview) { clearPreview(); renderPanel(); } }));
       }
       off.push(api.on?.('scene:content-change', event => {
         if (event.detail?.types?.some(type => ['AttackArea', 'Marker'].includes(type))) { refreshAreas(); render(); }
@@ -690,14 +726,17 @@ export function createSceneAreaSystem() {
 
       api.sceneAreas = Object.freeze({
         canonicalTokenAnchors: true,
+        getPreview: () => preview,
         pendingShape: () => placingShape,
         cancelPlacement() { placingShape = null; },
         resolvedList: () => areas().filter(area => area.visible !== false).map(resolvedArea),
-        newDraft(shape, point) { return defaultArea(shape, point, areas().length); },
+        newDraft(shape, point) { return defaultArea(shape, point, areas().length, api.mapPackage); },
         previewDraft(area, fields) { return buildAttackDraft(area, api.mapPackage, fields); },
         async undoSceneEvent(sceneId) {
           const scene = activeScene(api.getState());
           if (!scene || scene.id !== sceneId || api.world.isSceneTransitionPending?.()) throw new Error('场景已切换');
+          const previous = lastAction();
+          if (previous && (!previous.undoSnapshot.terrainEventId || previous.undoSnapshot.terrainEventId === scene.sceneEvents?.at(-1)?.id)) return undoArea(previous);
           const next = undoLastSceneEvent(scene);
           if (next === scene) return false;
           await api.world.performOperations([{ type: 'scene.content.replace', payload: {
@@ -721,7 +760,7 @@ export function createSceneAreaSystem() {
         preview: previewArea,
         apply: applyArea,
         update: patchArea,
-        select(areaId) { selectedAreaId = areaId; preview = null; render(); return selected(); },
+        select(areaId) { selectedAreaId = areaId; clearPreview(); render(); return selected(); },
         list() { return clone(areas()); },
         getSelected() { return clone(selected()); },
         render,

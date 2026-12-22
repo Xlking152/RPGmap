@@ -134,10 +134,8 @@ export async function startMapRuntimeBase({
       },
       {
         register(api) {
-          const hasPortals = Boolean(api.mapPackage?.portals?.length)
-            || Boolean(api.floors?.hasMultiFloor?.())
-            || Boolean(api.portals?.isTemplateInstance?.());
-          if (!api.floors?.hasMultiFloor?.() && !hasPortals) return;
+          // Hosted worlds receive runtime return portals after boot. Even a
+          // single-floor map without authored portals can have exits or pits.
           let destroyed = false;
           if (api.floors?.hasMultiFloor?.()) {
             void import('../ui/floor-controls.js').then(({ createFloorControlsSystem }) => {

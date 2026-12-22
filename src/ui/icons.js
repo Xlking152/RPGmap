@@ -1,6 +1,6 @@
 import {
   BookOpen, Check, ChevronDown, ChevronRight, Circle, CircleDashed, Dices, Download, Droplet, Eye,
-  Folder, FolderPlus, Info, Layers, Map,
+  Folder, FolderPlus, Info, Layers, Lightbulb, Map,
   LocateFixed, MapPin, Minus, MoreHorizontal, MousePointer2, Move, PanelRightClose, PanelRightOpen,
   Pencil, Plus, RotateCcw, Ruler, Search, Settings, Shield, SlidersHorizontal, Sparkles, Swords, Trash2,
   Undo2, Upload, User, Users, X,
@@ -21,6 +21,7 @@ const ICONS = Object.freeze({
   'folder-plus': FolderPlus,
   info: Info,
   layers: Layers,
+  lightbulb: Lightbulb,
   'locate-fixed': LocateFixed,
   map: Map,
   'map-pin': MapPin,

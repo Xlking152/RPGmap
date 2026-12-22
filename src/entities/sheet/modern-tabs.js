@@ -385,7 +385,7 @@ export function renderModernSheetHero({
     <div class="sheet-hero-right">
       <div class="sheet-hero-top-actions">
         ${permPill}
-        ${token ? `<button type="button" class="small-button${sheetContext.tokenSettingsOpen ? ' active' : ''}" data-sheet-action="toggle-token-settings" title="配置棋子外观、缩放与高程">棋子设置</button>` : ''}
+        ${token ? `<button type="button" class="small-button${sheetContext.tokenSettingsOpen ? ' active' : ''}" data-sheet-action="toggle-token-settings" aria-expanded="${Boolean(sheetContext.tokenSettingsOpen)}" title="配置棋子外观、缩放与高程">棋子设置</button>` : ''}
         <button type="button" class="small-button entity-sheet-close" title="关闭角色卡" aria-label="关闭角色卡" data-sheet-action="close">${renderUiIcon('x')}</button>
       </div>
       <div class="sheet-hero-btn-group">
@@ -393,7 +393,7 @@ export function renderModernSheetHero({
         ${runtimeAllowed ? '<button type="button" class="small-button" data-sheet-action="long-rest" title="长休恢复生命与资源">长休恢复</button>' : ''}
         <button type="button" class="small-button" data-sheet-action="export-json" title="导出标准角色卡 JSON">导出 JSON</button>
         ${(editable || sheetContext.owner || isGm) ? '<button type="button" class="small-button" data-sheet-action="import-json" title="导入标准角色卡 JSON（按当前权限直改或提交审批）">导入 JSON</button>' : ''}
-        ${canManageOwnership ? `<button type="button" class="small-button" data-actor-ownership-open data-actor-id="${escapeEntityHtml(actor?.id || '')}" title="配置角色归属与可见权限">归属权限</button>` : ''}
+        ${canManageOwnership ? `<button type="button" class="small-button" data-actor-ownership-open="${escapeEntityHtml(token?.actorId || actor?.id || '')}" title="配置角色归属与可见权限">归属权限</button>` : ''}
       </div>
     </div>
   </header>`;

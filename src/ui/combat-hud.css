@@ -703,6 +703,8 @@ body[data-combat-hud-active="true"] .selected-token-summary {
 }
 
 /* High-visibility targeting reticle & floating confirm bar */
+body:has(> .rpg-aim-confirm-bar) > .entity-sheet-window { visibility: hidden; }
+
 .rpg-aim-reticle {
   position: relative;
   width: 56px;
@@ -779,7 +781,10 @@ body[data-combat-hud-active="true"] .selected-token-summary {
   box-shadow: 0 14px 36px rgba(2, 6, 23, 0.78), 0 0 18px rgba(56, 189, 248, 0.22);
   color: #f8fafc;
   font-size: 13px;
-  max-width: min(94vw, 720px);
+  width: max-content;
+  max-width: min(94vw, 860px);
+  box-sizing: border-box;
+  justify-content: center;
 }
 
 .rpg-aim-hud.rpg-aim-confirm-bar strong,

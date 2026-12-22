@@ -13,6 +13,7 @@ import { inspectContentPackage } from './package-inspection.mjs';
 import { listRulesets, rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
 import { applyActorEditPatchToState, summarizeActorEditPatch } from '../../src/actor/edit-patch.js';
 import { buildGhostDiceHint } from '../../src/contracts/dice3d.js';
+import { findScenePortal, includePortalCompanions, planScenePortalTransfer, validatePortalUse } from '../../src/engine/portals.js';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { canPermission, canPlaceActorTemplate } from './permissions-model.mjs';
@@ -609,6 +610,47 @@ function persistAccess(snapshot = access) {
 }
 
 const sessions = new Map();
+// A table has one active scene, so only one scene-change vote can be open.
+let pendingPortal = null;
+const portalOrigin = Symbol('portalOrigin');
+function portalNotice(socket, message, code = null) {
+  if (sessions.has(socket)) sendSocket(socket, { type: 'portal.result', code, message });
+}
+function endPortalRequest(message, code) {
+  const request = pendingPortal;
+  if (!request) return;
+  pendingPortal = null;
+  clearTimeout(request.timer);
+  if (message && sessions.has(request.gm)) sendSocket(request.gm, { type: 'portal.closed', requestId: request.id });
+  if (message) portalNotice(request.socket, message, code);
+  return request;
+}
+function cancelInactivePortal() {
+  if (pendingPortal && world.state?.preferences?.worldV2?.activeSceneId !== pendingPortal.sceneId) {
+    endPortalRequest('场景已切换，请重新申请', 'portal_scene_changed');
+  }
+}
+function checkPortalRequest({ socket, sceneId, portalId, tokenIds }) {
+  const user = sessions.get(socket);
+  if (!user || user.role !== 'player' || user.identityStatus !== 'active' || !user.userId || findUser(user.userId)?.disabled !== false) {
+    operationDenied('portal_identity_required', '需要有效玩家身份');
+  }
+  const current = world.state?.preferences?.worldV2;
+  if (!current || current.activeSceneId !== sceneId) operationDenied('portal_scene_changed', '当前场景已切换');
+  const sourceScene = canonicalScene(sceneId);
+  const mapPackage = visionMapForScene(sourceScene);
+  const portal = findScenePortal(portalId, { scene: sourceScene, mapPackage });
+  if (portal?.kind !== 'scene') operationDenied('portal_not_found', '场景入口不存在');
+  if (!Array.isArray(tokenIds) || tokenIds.length < 1 || tokenIds.length > 32) operationDenied('portal_token_required', '请选择要进出的棋子');
+  const movers = sourceScene.tokens.filter(token => tokenIds.includes(token.id));
+  if (movers.length !== tokenIds.length || movers.some(token => token.locked)) {
+    operationDenied('portal_permission_denied', '请选择自己可控制的未锁定棋子');
+  }
+  const result = validatePortalUse({ portal, tokens: movers, scene: sourceScene, mapPackage,
+    canControlToken: id => sessionControlsToken(user, id), requireAllInRange: true });
+  if (!result.valid) operationDenied(result.code, result.reason);
+  return { world: current, sourceScene, portal, mapPackage, movers };
+}
 const resumeHistory = [];
 const committedPatches = new WeakMap();
 const RESUME_HISTORY_LIMIT = 256;
@@ -877,6 +919,10 @@ function audienceStateFor(session, state = world.state, projectionOptions = {}) 
   return projected;
 }
 function sendWorldOperationDenied(socket, message, code, description, extra = {}) {
+  if (message?.[portalOrigin]) {
+    portalNotice(socket, description, code);
+    portalNotice(message[portalOrigin], '场景切换未完成，请重新申请', code);
+  }
   const documentBatch = message?.type === 'document.batch' || message?._documentBatch === true;
   return sendSocket(socket, {
     type: documentBatch ? 'document.batch.denied' : 'world.operation.denied',
@@ -2128,6 +2174,7 @@ const mcpHandler = createMcpHttpHandler({
       const baseRevision = world.revision;
       const beforeState = world.state;
       world = nextWorld;
+      cancelInactivePortal();
       const actorCatalogChanged = operations.some(operation =>
         operation.type === 'actor.upsert' || operation.type === 'actor.delete');
       if (actorCatalogChanged) {
@@ -2418,6 +2465,9 @@ server.on('upgrade', (req, socket) => {
     closed = true;
     clearTimeout(helloTimer);
     if (sessions.delete(socket)) {
+      if (pendingPortal && (pendingPortal.socket === socket || pendingPortal.gm === socket)) {
+        endPortalRequest('申请已因连接中断而取消', 'portal_disconnected');
+      }
       broadcastPresence();
       broadcastAccessSnapshots();
     }
@@ -2555,6 +2605,44 @@ server.on('upgrade', (req, socket) => {
 
     const session = sessions.get(socket);
     if (!session) return closeSocket(socket, 1008, 'session missing');
+
+    if (message?.type === 'portal.request') {
+      const gm = [...sessions].find(([, client]) => client.role === 'gm')?.[0];
+      const request = { socket, gm, sceneId: message.sceneId, portalId: message.portalId, tokenIds: message.tokenIds };
+      try {
+        const { portal, movers, world: current } = checkPortalRequest(request);
+        if (!gm) return portalNotice(socket, '需要 GM 在线确认', 'portal_no_gm');
+        if (pendingPortal) return portalNotice(socket, '已有进出申请待确认', 'portal_request_pending');
+        request.id = randomUUID();
+        request.expires = Date.now() + 60000;
+        request.timer = setTimeout(() => endPortalRequest('申请已过期，请重新申请', 'portal_expired'), 60000);
+        pendingPortal = request;
+        const names = movers.map(t => current.actors.find(a => a.id === t.actorId)?.name || t.id);
+        sendSocket(gm, { type: 'portal.review', requestId: request.id,
+          message: `${session.name} 申请「${portal.label || portal.name || portal.id}」。移动 ${names.join('、')} 和随行伙伴，并切换全桌场景？` });
+        return portalNotice(socket, '已申请，等待 GM 确认');
+      } catch (error) { return portalNotice(socket, error.message, error.code || 'portal_invalid'); }
+    }
+
+    if (message?.type === 'portal.review') {
+      if (session.role !== 'gm' || !pendingPortal || pendingPortal.gm !== socket || pendingPortal.id !== message.requestId) {
+        return portalNotice(socket, '申请已失效或无权审批', 'portal_review_denied');
+      }
+      if (Date.now() >= pendingPortal.expires) { endPortalRequest('申请已过期', 'portal_expired'); return; }
+      if (message.approved !== true) { endPortalRequest('GM 已拒绝本次进出申请', 'portal_rejected'); return; }
+      const request = endPortalRequest();
+      try {
+        const context = checkPortalRequest(request);
+        includePortalCompanions({ ...context, sourceTokens: context.sourceScene.tokens,
+          actorsById: new Map(context.world.actors.map(a => [a.id, a])) });
+        const { ops } = await planScenePortalTransfer({ ...context, loadPortalMap: mapPackage => visionMapForScene({ mapPackage }) });
+        message = { type: 'world.operation', operationId: request.id, baseRevision: world.revision, operations: ops,
+          _documentBatch: true, [portalOrigin]: request.socket };
+      } catch (error) {
+        portalNotice(socket, error.message, error.code || 'portal_invalid');
+        return portalNotice(request.socket, '进出条件已变化，请重新申请', error.code || 'portal_invalid');
+      }
+    }
 
     if (message?.type === 'document.batch') {
       try {
@@ -3930,6 +4018,7 @@ server.on('upgrade', (req, socket) => {
       const baseRevision = world.revision;
       const beforeState = world.state;
       world = nextWorld;
+      cancelInactivePortal();
       const actorCatalogChanged = envelope.operations.some(operation =>
         operation.type === 'actor.upsert' || operation.type === 'actor.delete');
       if (actorCatalogChanged) {
@@ -3975,6 +4064,7 @@ server.on('upgrade', (req, socket) => {
         onOriginProjection: acknowledge,
       });
       if (!acknowledged) acknowledge(session.audienceProjection || audienceStateFor(session));
+      if (message[portalOrigin]) portalNotice(message[portalOrigin], 'GM 已批准进出申请');
       kickExploration();
       if (actorCatalogChanged) {
         broadcastAccessSnapshots();
@@ -4062,6 +4152,7 @@ server.on('upgrade', (req, socket) => {
       worldWal.adoptCheckpoint();
       worldCheckpoint.cancel();
       world = nextWorld;
+      endPortalRequest('世界已重新载入，请重新申请', 'portal_scene_changed');
       resetResumeHistory();
       const snapshot = {
         type: 'world.snapshot',

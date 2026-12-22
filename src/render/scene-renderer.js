@@ -94,7 +94,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     ruinsLayer = baseSvg.querySelector('#layer-scene-ruins');
     if (!ruinsLayer) {
       ruinsLayer = svgNode('g', { id: 'layer-scene-ruins', 'data-layer': 'scene-ruins', 'pointer-events': 'none' });
-      const structures = baseSvg.querySelector('#layer-destructible') || baseSvg.querySelector('[data-layer="structure"]');
+      const structures = baseSvg.querySelector('#layer-destructible') || baseSvg.querySelector('#layer-l4') || baseSvg.querySelector('[data-layer="structure"]');
       if (structures) structures.parentNode.insertBefore(ruinsLayer, structures);
       else {
         const labels = baseSvg.querySelector('#layer-labels');
@@ -104,8 +104,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     floodLayer = baseSvg.querySelector('#layer-flood');
     if (!floodLayer) {
       floodLayer = svgNode('g', { id: 'layer-flood', 'data-layer': 'flood' });
-      const labels = baseSvg.querySelector('#layer-labels');
-      if (labels) labels.parentNode.insertBefore(floodLayer, labels); else baseSvg.append(floodLayer);
+      ruinsLayer.parentNode.insertBefore(floodLayer, ruinsLayer.nextSibling);
     }
     runtimeDefs = svgNode('defs', { id: 'scene-runtime-defs' });
     ruinsLayer.append(runtimeDefs);
@@ -123,12 +122,11 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       }));
       runtimeDefs.append(pattern);
     }
-    const floodDepth = svgNode('radialGradient', { id: 'scene-flood-depth', cx: '50%', cy: '50%', r: '72%' });
-    for (const [offset, color, opacity] of [['0%', '#2f5a6b', '.88'], ['55%', '#4f879b', '.72'],
-      ['85%', '#7fa8ad', '.42'], ['100%', '#9dbdb8', '.12']]) {
-      floodDepth.append(svgNode('stop', { offset, 'stop-color': color, 'stop-opacity': opacity }));
+    if (mapPackage.liquidBodies?.length) {
+      const land = mask('scene-land', { minX: 0, minY: 0, maxX: mapPackage.width, maxY: mapPackage.height }, '#fff');
+      for (const body of mapPackage.liquidBodies) appendPolygonPaths(land, ruinsPolygons(body.polygon), '#000');
+      runtimeDefs.append(land);
     }
-    runtimeDefs.append(floodDepth);
   }
 
   function mask(id, bounds, initialFill) {
@@ -203,14 +201,14 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     }
   }
 
-  function updateRuin(feature, damage, index, punchPolygons = []) {
+  function updateRuin(feature, damage, index, punchPolygons, punchSignature) {
     // Event IDs identify authority history, not pixels. Whole ordinary damage
     // does not need its old ordinary local hits in the display signature.
     const hasRubbleDecal = Boolean(resolveDecalUrl(feature?.material === 'wood' || feature?.material === 'fragile' ? 'rubbleWood' : 'rubbleStone'));
     const signature = JSON.stringify({ damage: { whole: damage.whole, severeWhole: damage.severeWhole,
       hits: damage.hits.filter(hit => !damage.whole || hit.severe)
         .map(hit => ({ polygon: hit.polygon, severe: hit.severe })) }, normal: resolveRuinsResource(feature, mapPackage.artAssets),
-      severe: resolveRuinsResource(feature, mapPackage.artAssets, true), d: hasRubbleDecal, p: punchPolygons.length });
+      severe: resolveRuinsResource(feature, mapPackage.artAssets, true), d: hasRubbleDecal }) + punchSignature;
     const existing = ruinRecords.get(feature.id);
     if (existing?.signature === signature) { reusedObjectCount++; return; }
     const cached = inactiveRuins.get(feature.id);
@@ -296,74 +294,48 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     let a = hashSeed(String(seed || 'rim'));
     return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  function ringBounds(ring) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const [x, y] of ring) {
-      if (x < minX) minX = x; if (y < minY) minY = y;
-      if (x > maxX) maxX = x; if (y > maxY) maxY = y;
-    }
-    return { minX, minY, maxX, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: Math.max(0.5, maxX - minX), h: Math.max(0.5, maxY - minY) };
-  }
   function resolveDecalUrl(key) {
     const decals = mapPackage.artAssets?.decals;
     if (!decals || typeof decals !== 'object') return null;
     const raw = decals[key];
     return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
   }
-  function appendCraterRimVfx(parent, eventId, poly, damageType, isSlab = false) {
-    const dt = String(damageType || '').toLowerCase();
-    const g = svgNode('g', {
-      class: `scene-rim-vfx scene-rim-${dt || 'default'}${isSlab ? ' scene-rim-slab' : ''}`,
-      'data-rim-event': eventId || '',
-      'data-damage-type': dt || 'default',
-      'pointer-events': 'none',
-    });
-    const rng = makeRng(`${eventId || 'evt'}:${dt}:${isSlab ? 'slab' : 'ground'}`);
-    const decalKey = isSlab ? 'slabBreach' : (dt || 'craterRim');
-    const decalUrl = resolveDecalUrl(decalKey) || (!isSlab ? resolveDecalUrl('craterRim') : null);
-    for (const rings of ruinsPolygons(poly)) {
-      const outer = rings[0];
-      if (!outer || outer.length < 3) continue;
-      if (decalUrl) {
-        const b = ringBounds(outer);
-        const scale = 1.24 + rng() * 0.14;
-        const angle = (rng() * 360).toFixed(1);
-        const dw = b.w * scale;
-        const dh = b.h * scale;
-        g.append(svgNode('image', {
-          href: decalUrl,
-          x: (b.cx - dw / 2).toFixed(2),
-          y: (b.cy - dh / 2).toFixed(2),
-          width: dw.toFixed(2),
-          height: dh.toFixed(2),
-          preserveAspectRatio: 'xMidYMid meet',
-          transform: `rotate(${angle} ${b.cx.toFixed(2)} ${b.cy.toFixed(2)})`,
-          opacity: isSlab ? '.95' : '.92',
-          'data-decal-key': decalKey,
-          ...(dt === 'fire' ? { class: 'scene-rim-ember' } : {}),
-        }));
-      } else {
-        // Fallback: restrained dark inner cut shadow only (zero procedural fire/ice/acid/debris shapes).
-        const d = ruinsPath(rings);
-        const unit = Math.max(0.08, Math.min(2.2, (mapPackage.width || 36) / 140));
-        g.append(svgNode('path', {
-          d, fill: 'none', stroke: isSlab ? '#120a05' : '#231a12',
-          'stroke-opacity': isSlab ? '.84' : '.52',
-          'stroke-width': (unit * (isSlab ? 2.6 : 1.8)).toFixed(2),
-          'stroke-linejoin': 'round',
-        }));
-      }
+  // A decal is circular. Take a material sample from its upper wall, never
+  // the central void or outer ring. The actual attack defines the silhouette.
+  function materialFill(key) {
+    const url = key && resolveDecalUrl(key);
+    if (!url) return null;
+    const id = 'scene-material-' + key;
+    if (!runtimeDefs.querySelector('#' + id)) {
+      const size = 2.4 / (mapPackage.metersPerUnit || 1);
+      const pattern = svgNode('pattern', { id, patternUnits: 'userSpaceOnUse',
+        width: size, height: size * .6, viewBox: '.39 .16 .22 .132' });
+      pattern.append(svgNode('image', { href: url, width: 1, height: 1, 'data-decal-key': key }));
+      runtimeDefs.append(pattern);
     }
-    parent.append(g);
+    return 'url(#' + id + ')';
   }
 
+  function appendCraterRimVfx(parent, eventId, poly, damageType, isSlab = false) {
+    const fill = materialFill(damageType || (isSlab && 'slabBreach'));
+    if (!fill) return;
+    const g = svgNode('g', { 'data-rim-event': eventId, 'data-damage-type': damageType || 'slab',
+      class: damageType === 'fire' ? 'scene-rim-ember' : '', opacity: .5 });
+    appendPolygonPaths(g, ruinsPolygons(poly), fill);
+    parent.append(g);
+  }
   function updateCraters(craters, depthBands = [], l1Regions = []) {
     const l1Sig = JSON.stringify(l1Regions.map((r) => ({ id: r.eventId, dt: r.damageType || '', polygon: r.polygon })));
     if (l1Record?.signature !== l1Sig) {
       l1Record?.group.remove(); l1Record = null;
       if (l1Regions.length) {
         const g = svgNode('g', { class: 'scene-scorch-l1', 'data-layer-tier': 'L1', 'data-scorch-regions': l1Regions.length });
-        for (const r of l1Regions) appendPolygonPaths(g, ruinsPolygons(r.polygon), 'url(#scene-l1-scorch-texture)');
+        if (mapPackage.liquidBodies?.length) g.setAttribute('mask', 'url(#scene-land)');
+        const fill = baseSvg.querySelector('#standard-l1-scorch') ? 'url(#standard-l1-scorch)' : 'url(#scene-l1-scorch-texture)';
+        for (const r of l1Regions) {
+          appendPolygonPaths(g, ruinsPolygons(r.polygon), fill);
+          appendCraterRimVfx(g, r.eventId, r.polygon, r.damageType);
+        }
         ruinsLayer.insertBefore(g, runtimeDefs.nextSibling);
         l1Record = { signature: l1Sig, group: g };
       }
@@ -373,34 +345,33 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       d: depthBands.filter((b) => b.hitCount >= 2).map((b) => ({ n: b.hitCount, p: b.polygon })),
     });
     if (craterRecord?.signature === signature) return;
-    craterRecord?.group.remove(); craterRecord?.rim?.remove(); craterRecord?.mask.remove(); craterRecord = null;
+    craterRecord?.group.remove(); craterRecord?.mask.remove(); craterRecord = null;
     if (!craters.length) return;
     // One map-aligned image and one union mask prevent overlapping crater decals from darkening.
     const bounds = { minX: 0, minY: 0, maxX: mapPackage.width, maxY: mapPackage.height };
     const displayMask = mask('scene-craters-mask', bounds, '#000');
     for (const crater of craters) appendPolygonPaths(displayMask, ruinsPolygons(crater.polygon), '#fff');
+    for (const body of mapPackage.liquidBodies || []) appendPolygonPaths(displayMask, ruinsPolygons(body.polygon), '#000');
     const group = svgNode('g', { class: 'scene-crater', 'data-layer-tier': 'L0', 'data-crater-regions': craters.length,
       mask: 'url(#scene-craters-mask)' });
-    const craterBaseUrl = resolveDecalUrl('craterBase');
-    if (craterBaseUrl) {
-      for (const crater of craters) {
-        const rng = makeRng(`${crater.eventId || 'c'}:base`);
-        for (const rings of ruinsPolygons(crater.polygon)) {
-          if (!rings[0] || rings[0].length < 3) continue;
-          const b = ringBounds(rings[0]);
-          const sz = Math.max(b.w, b.h) * (1.18 + rng() * 0.14);
-          const ang = (rng() * 360).toFixed(1);
-          group.append(svgNode('image', {
-            href: craterBaseUrl, x: (b.cx - sz / 2).toFixed(2), y: (b.cy - sz / 2).toFixed(2),
-            width: sz.toFixed(2), height: sz.toFixed(2), preserveAspectRatio: 'xMidYMid meet',
-            transform: `rotate(${ang} ${b.cx.toFixed(2)} ${b.cy.toFixed(2)})`, 'data-decal-key': 'craterBase',
-          }));
-        }
+    const fill = baseSvg.querySelector('#standard-l0-crater')
+      ? 'url(#standard-l0-crater)' : materialFill('craterBase');
+    if (fill) {
+      // Offset a second copy of the union inside its mask. Only the upper
+      // and left cut faces are shaded, even where blasts overlap.
+      const wall = svgNode('rect', { width: bounds.maxX, height: bounds.maxY, fill });
+      group.append(wall, svgNode('rect', { width: bounds.maxX, height: bounds.maxY, fill: '#1d150d', opacity: .68 }));
+      for (const step of [.08, .22]) {
+        const offset = step / (mapPackage.metersPerUnit || 1);
+        const bed = svgNode('g', { transform: `translate(${offset} ${offset})`, opacity: .5 });
+        for (const crater of craters) appendPolygonPaths(bed, ruinsPolygons(crater.polygon), fill);
+        group.append(bed);
       }
     } else {
       group.append(texture({ id: 'scene-ground', category: 'terrain', ruinStyle: 'terrain' }, bounds, true));
     }
-    // L0 深坑连续加深：hitCount >= 2 叠加递增暗化遮罩与内缘等高阴影（零额外贴图）
+    for (const crater of craters) appendCraterRimVfx(group, crater.eventId, crater.polygon, crater.damageType);
+    // Repeated hits darken only the precise intersection.
     for (const band of depthBands) {
       if (!band || band.hitCount < 2) continue;
       const shadeOpacity = Math.min(0.68, 0.22 * (band.hitCount - 1));
@@ -408,28 +379,21 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       for (const rings of ruinsPolygons(band.polygon)) {
         depthGroup.append(svgNode('path', {
           d: ruinsPath(rings), fill: '#120e0a', 'fill-opacity': shadeOpacity.toFixed(2),
-          stroke: '#0b0806', 'stroke-opacity': Math.min(0.8, shadeOpacity + 0.18).toFixed(2),
-          'stroke-width': Math.min(6, 1.5 * band.hitCount), 'fill-rule': 'evenodd', 'clip-rule': 'evenodd',
+          'fill-rule': 'evenodd', 'clip-rule': 'evenodd',
         }));
       }
       group.append(depthGroup);
     }
-    const rimGroup = svgNode('g', { class: 'scene-crater-rims', 'data-rim-count': craters.length, 'pointer-events': 'none' });
-    for (const crater of craters) appendCraterRimVfx(rimGroup, crater.eventId, crater.polygon, crater.damageType, false);
     runtimeDefs.append(displayMask);
-    ruinsLayer.insertBefore(group, runtimeDefs.nextSibling);
-    ruinsLayer.insertBefore(rimGroup, group.nextSibling);
-    craterRecord = { signature, group, rim: rimGroup, mask: displayMask };
+    ruinsLayer.insertBefore(group, (l1Record?.group || runtimeDefs).nextSibling);
+    craterRecord = { signature, group, mask: displayMask };
     maskBuildCount++;
   }
 
   function updateFloods(scene) {
     const liquids = mapPackage.liquidBodies || [];
-    // Without a liquid source no feature can flood. Retain the shared
-    // derivation (including scale validation) without its unused feature scan.
-    const floodFeatures = Array.isArray(liquids) && liquids.length === 0 ? [] : mapPackage.features || [];
-    const regions = deriveFloodRegions(scene, liquids, floodFeatures,
-      mapPackage.floodRules || {}, mapPackage.metersPerUnit ?? 1, mapPackage.terrainElevationZones || []);
+    const regions = deriveFloodRegions(scene, liquids, mapPackage.features || [],
+      mapPackage.floodRules || {}, mapPackage.metersPerUnit ?? 1, mapPackage.terrainElevationZones);
     const active = new Set(regions.map((region) => region.id));
     for (const [id, record] of floodRecords) if (!active.has(id)) { record.group.remove(); floodRecords.delete(id); }
     for (const region of regions) {
@@ -437,29 +401,30 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       const old = floodRecords.get(region.id);
       if (old?.signature === signature) continue;
       old?.group.remove();
-      const group = svgNode('g', { class: `scene-flood scene-flood-${region.kind}${previousEvents && !old ? ' scene-flood-new' : ''}`,
+      const animate = previousEvents && !old;
+      const pattern = 'standard-l2-water-' + (1 + liquids.findIndex(body => body.id === region.sourceBodyId));
+      const fill = baseSvg.querySelector('#' + pattern) ? 'url(#' + pattern + ')' : '#4f8290';
+      const group = svgNode('g', { class: `scene-flood scene-flood-${region.kind}${animate ? ' scene-flood-new' : ''}`,
         'data-flood-for': region.id, 'data-terrain-tag': 'flooded' });
+      const [x, y] = region.entry;
+      let reach = 0;
+      if (region.mouth) appendPolygonPaths(group, region.mouth, fill);
       for (const rings of ruinsPolygons(region.polygon)) {
-        if (rings.length === 1) group.append(svgNode('polygon', { points: rings[0].map((point) => point.join(',')).join(' '),
-          fill: 'url(#scene-flood-depth)', stroke: '#2c5f72', 'stroke-opacity': '.65', 'stroke-width': '1.6' }));
-        else {
-          for (const rp of [rings]) group.append(svgNode('path', {
-            d: ruinsPath(rp), fill: 'url(#scene-flood-depth)', stroke: '#2c5f72', 'stroke-opacity': '.65', 'stroke-width': '1.6',
-            'fill-rule': 'evenodd', 'clip-rule': 'evenodd',
-          }));
-        }
+        if (rings.length === 1) group.append(svgNode('polygon', { points: rings[0].map(p => p.join(',')).join(' '), fill }));
+        else appendPolygonPaths(group, [rings], fill);
+        for (const [u, v] of rings[0]) reach = Math.max(reach, Math.hypot(u - x, v - y));
       }
-      if (region.kind === 'inlet' && Array.isArray(region.flowLine)) group.append(svgNode('path', {
-        d: `M ${region.flowLine[0][0]} ${region.flowLine[0][1]} L ${region.flowLine[1][0]} ${region.flowLine[1][1]}`,
-        class: 'scene-flood-flow-line', pathLength: 1,
+      if (animate) group.setAttribute('style',
+        `--source:${x}px ${y}px;--reach:${reach + .01}px;--delay:${Math.min(region.phase, 8) * 280}ms`);
+      if (animate && region.flowLine) group.append(svgNode('path', {
+        d: 'M' + region.flowLine.join(' L'), class: 'scene-flood-flow-line', pathLength: 1,
       }));
       floodLayer.append(group);
       floodRecords.set(region.id, { signature, group });
     }
   }
 
-  function updatePreview() {
-    const preview = getDamagePreview?.();
+  function updatePreview(preview) {
     const next = new Set(preview?.featureIds || [...(preview?.objectIds || []), ...(preview?.clipHits || []).map((hit) => hit.featureId)]);
     for (const id of previousPreviewIds) if (!next.has(id)) featureNode(id)?.classList.remove('preview-hit');
     for (const id of next) if (!previousPreviewIds.has(id)) featureNode(id)?.classList.add('preview-hit');
@@ -536,6 +501,11 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     const existing = roofMaskRecords.get(floorId);
     const hiddenForFloor = zones.filter((z) => z.floorId === floorId && hiddenZoneIds.has(z.id));
     const totalForFloor = zones.filter((z) => z.floorId === floorId);
+    // Region artwork includes eaves beyond the floor polygon. Lift the
+    // matching roof group as well as cutting out its interior footprint.
+    for (const group of roofGroup.querySelectorAll('[data-roof-zone]')) {
+      group.style.display = hiddenZoneIds.has(group.getAttribute('data-roof-zone')) ? 'none' : '';
+    }
 
     // 1F observer auto-hide lifts the whole zone/roof; distinct from localized roof breaches and peek cuts.
     if (totalForFloor.length > 0 && hiddenForFloor.length >= totalForFloor.length) {
@@ -565,7 +535,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       const bounds = { minX: 0, minY: 0, maxX: mapPackage.width, maxY: mapPackage.height };
       const maskNode = mask(maskId, bounds, '#fff');
       for (const zone of hiddenForFloor) {
-        appendPolygonPaths(maskNode, [zone.polygon], '#000');
+        appendPolygonPaths(maskNode, [[zone.polygon]], '#000');
       }
       for (const breach of roofBreachesForFloor) {
         appendPolygonPaths(maskNode, ruinsPolygons(breach.polygon), '#000');
@@ -682,7 +652,8 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     for (const floor of floors) {
       registerFloorTexture(floor);
       const groupId = `layer-floor-${floor.id}`;
-      const group = baseSvg.querySelector(`#${CSS.escape(groupId)}`) || detachedFloorGroups.get(floor.id) || null;
+      const group = baseSvg.querySelector(`#${CSS.escape(groupId)}`) || detachedFloorGroups.get(floor.id)
+        || [...baseSvg.children].find(g => g.getAttribute('data-floor-id') === floor.id);
       if (!group) continue;
 
       const isRoof = floor.isRoof === true || floor.kind === 'roof';
@@ -734,7 +705,13 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     renderCount++;
     lastDamagedFeatureVisits = 0;
     ensureLayers();
-    const events = getSceneEvents?.() || [];
+    const committed = getSceneEvents?.() || [];
+    const preview = getDamagePreview?.();
+    const pending = preview?.event;
+    // Render the simulated damage using the exact same scene derivation.
+    // During a commit the real event can arrive before the UI clears its draft.
+    const events = pending && !committed.some(e => (e.id ?? e.eventId) === pending.id)
+      ? [...committed, pending] : committed;
     const unchanged = previousAssets === mapPackage.artAssets && (events === previousEvents || (previousEvents && events.length === previousEvents.length
       && events.every((event, index) => event === previousEvents[index])));
     if (!unchanged) {
@@ -770,12 +747,13 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
         ...scene.craterRegions.map((c) => c.polygon),
         ...(scene.l1Regions || []).map((r) => r.polygon),
       ];
+      const punchSignature = JSON.stringify(punchPolygons);
       for (const id of ruinRecords.keys()) if (!damage.has(id)) removeRuin(id);
       const affected = [...damage].filter(([id]) => featureById.has(id))
         .sort(([left], [right]) => featureIndexById.get(left) - featureIndexById.get(right));
       for (const [id, record] of affected) {
         lastDamagedFeatureVisits++;
-        updateRuin(featureById.get(id), record, featureIndexById.get(id), punchPolygons);
+        updateRuin(featureById.get(id), record, featureIndexById.get(id), punchPolygons, punchSignature);
       }
       updateCraters(scene.craterRegions, scene.l0DepthBands || [], scene.l1Regions || []);
       updateFloods(scene);
@@ -785,7 +763,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       previousAssets = mapPackage.artAssets;
     }
     updateFloorLayers();
-    updatePreview();
+    updatePreview(preview);
   }
 
   function render() {

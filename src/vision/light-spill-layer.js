@@ -70,9 +70,9 @@ export function createLightSpillLayer(api, documentNode) {
 
   let lastSig = '';
   const prefix = `p6ls-${++uidCounter}`;
+  const zones = listRoofAutoHideZones(api.mapPackage);
 
   function computeClosedRoofPolygons(activeFloorId) {
-    const zones = listRoofAutoHideZones(api.mapPackage);
     if (!zones.length) return [];
     const floorRec = resolveFloorRecord(api.mapPackage, activeFloorId);
     const isViewingRoof = floorRec?.isRoof === true || floorRec?.kind === 'roof';
@@ -89,20 +89,23 @@ export function createLightSpillLayer(api, documentNode) {
   }
 
   return {
+    clear() {
+      if (lastSig === 'empty') return;
+      defs.replaceChildren();
+      contentRoot.replaceChildren();
+      api.floors?.updatePeekPolygons?.([]);
+      svg.hidden = true;
+      lastSig = 'empty';
+    },
     update({ scene, observer, maxVisionMeters, lights, occluders, metersPerUnit, activeFloorId, geometryVersion, lightVersion }) {
       const ambientMode = resolveSceneAmbientMode(scene);
       const hasLit = Array.isArray(lights) && lights.some(l => l && l.enabled !== false && (l.state === undefined || l.state === 'lit'));
-      if (ambientMode === 'bright' && !hasLit) {
-        if (lastSig !== 'empty') {
-          defs.replaceChildren();
-          contentRoot.replaceChildren();
-          api.floors?.updatePeekPolygons?.([]);
-          svg.hidden = true;
-          lastSig = 'empty';
-        }
-        return;
-      }
-      const closedRoofPolygons = computeClosedRoofPolygons(activeFloorId);
+      // Daylight still needs a line-of-sight cutout, even with no lamps.
+      const peek = observer && zones.length && api.floors?.getRoofMode?.() === 'auto'
+        && !resolveFloorRecord(api.mapPackage, activeFloorId)?.isRoof;
+      if (ambientMode === 'bright' && !hasLit && !peek) return this.clear();
+      // The observer clip already limits light to exactly the exposed area.
+      const closedRoofPolygons = peek ? [] : computeClosedRoofPolygons(activeFloorId);
       const sig = JSON.stringify([
         ambientMode,
         geometryVersion,
@@ -126,7 +129,7 @@ export function createLightSpillLayer(api, documentNode) {
         closedRoofPolygons,
         ambientMode,
       });
-      if (data.vLosPolygon && data.vLosPolygon.length >= 3) {
+      if (peek && data.vLosPolygon && data.vLosPolygon.length >= 3) {
         api.floors?.updatePeekPolygons?.([data.vLosPolygon]);
       } else {
         api.floors?.updatePeekPolygons?.([]);

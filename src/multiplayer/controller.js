@@ -1,4 +1,5 @@
 import { multiplayerSocketUrl, normalizeRequestedRole, sanitizeMultiplayerName } from './protocol.js';
+import { openConfirmDialog } from '../ui/input-dialog.js';
 import { canControlActor, validateLocalPlayerChange } from './permissions.js';
 import {
   deriveWorldOperations,
@@ -68,6 +69,7 @@ export function createMultiplayerController() {
       let clients = [];
       let access = { revision: 0, users: [], pending: [], actors: [], canManage: false, selfUserId: null };
       let pendingActorOwnership = null;
+      let portalPrompt = null;
       const pendingDiceRolls = new Map();
       const pendingActionRequests = new Map();
       let inFlight = false;
@@ -1072,6 +1074,28 @@ export function createMultiplayerController() {
           return;
         }
 
+        if (message.type === 'portal.closed' && message.requestId === portalPrompt?.id) {
+          portalPrompt?.abort();
+          return;
+        }
+        if (message.type === 'portal.review' && session?.role === 'gm') {
+          const currentSocket = socket;
+          portalPrompt?.abort();
+          const prompt = portalPrompt = Object.assign(new AbortController(), { id: message.requestId });
+          void openConfirmDialog(documentNode, { title: '场景切换申请',
+            message: message.message, confirmLabel: '允许切换', cancelLabel: '拒绝',
+            signal: prompt.signal }).then(approved => {
+            if (portalPrompt === prompt) portalPrompt = null;
+            if (!prompt.signal.aborted && socket === currentSocket && connected) send({ type: 'portal.review', requestId: message.requestId, approved });
+          });
+          return;
+        }
+
+        if (message.type === 'portal.result') {
+          api.showToast?.(message.message, message.code ? 'error' : 'success');
+          return;
+        }
+
         if (message.type === 'presence') {
           clients = Array.isArray(message.clients) ? message.clients : [];
           renderButton();
@@ -1543,6 +1567,7 @@ export function createMultiplayerController() {
           socket = null;
           remoteEpoch += 1;
           connected = false;
+          portalPrompt?.abort();
           joining = false;
           stopHeartbeat();
           session = null;
@@ -1568,6 +1593,7 @@ export function createMultiplayerController() {
       }
 
       function disconnect() {
+        portalPrompt?.abort();
         intentionalClose = true;
         joinError = '';
         clearHelloTimer();
@@ -1778,6 +1804,7 @@ export function createMultiplayerController() {
         disconnect,
         requestWorld: () => send({ type: 'world.snapshot.request' }),
         requestAccess: () => send({ type: 'access.request' }),
+        requestPortal: (sceneId, portalId, tokenIds) => send({ type: 'portal.request', sceneId, portalId, tokenIds }),
         updateActorOwnership({ actorId, changes } = {}) {
           if (!connected || session?.role !== 'gm' || access.canManage !== true) {
             return Promise.reject(new Error('只有已连接的 GM 可以修改 Actor 权限'));
@@ -1932,6 +1959,7 @@ export function createMultiplayerController() {
       };
 
       api.on?.('app:destroy', () => {
+        portalPrompt?.abort();
         intentionalClose = true;
         clearHelloTimer();
         clearReconnectTimer();

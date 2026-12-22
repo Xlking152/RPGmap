@@ -9,6 +9,7 @@ import {
 } from './feature-states.js';
 import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight } from '../vision/token-vision.js';
 import { normalizeStatusDefinition, stableHash } from '../status/model.js';
+import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import { itemLightDepleted } from '../actor/item-light.js';
@@ -140,6 +141,8 @@ const OPERATION_TYPES = new Set([
   'scene.activate',
   'scene.delete',
   'scene.content.replace',
+  'scene.area.resolve',
+  'scene.area.undo',
   'scene.reset',
   'scene.environment.reset',
   'scene.clear',
@@ -1492,6 +1495,26 @@ function applyCanonicalOperation(state, operation, context = {}) {
       resetScope: type === 'scene.clear' ? 'scene' : 'environment' };
   }
 
+  if (type === 'scene.area.resolve' || type === 'scene.area.undo') {
+    if (!['gm', 'offline'].includes(context.source?.role)) fail('只有 GM 可以结算范围', 'area_gm_only');
+    const scene = activeScene(world);
+    if (scene.id !== payload.sceneId) fail('当前场景已切换', 'scene_content_conflict');
+    const resolutionId = identifier(payload.resolutionId, 'resolutionId');
+    if (type === 'scene.area.undo') {
+      Object.assign(state, undoSceneArea(state, scene, resolutionId, context));
+      return { action: type, resolutionId };
+    }
+    const map = operationMapForScene(context, scene);
+    const applied = applySceneArea(state, scene, map, { ...payload, resolutionId }, context);
+    Object.assign(state, applied.state);
+    const featureIds = applied.resolution.terrain?.affectedFeatureIds;
+    if (featureIds?.length) validateSceneOcclusionGeometry(map, activeScene(worldFromState(state)), { featureIds });
+    applyCanonicalOperation(state, { type: 'chat.append', payload: {
+      event: 'combat', text: applied.text, data: applied.resolution,
+    } }, context);
+    return { action: type, resolutionId, amount: applied.amount, targetIds: applied.resolution.targeting.targetIds };
+  }
+
   if (type === 'scene.content.replace') {
     const scene = sceneById(world, payload.sceneId);
     if (payload.expectedActiveSceneId !== undefined
@@ -2087,7 +2110,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
         operationContext[immutableFogResetScopeKey] = immutableFogResetScope;
       }
       results.push(applyCanonicalOperation(state, operation, operationContext));
-      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.')
+      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.')
         || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear'].includes(operation.type)) {
         entityProjectionDirty = true;
       }

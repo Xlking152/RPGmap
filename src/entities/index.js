@@ -148,19 +148,7 @@ export function createEntitySystem(options = {}) {
           if (typeof createHandoutsPanel === 'function' && !api.handoutsPanel) {
             const handoutsPanel = createHandoutsPanel({ documentNode });
             api.handoutsPanel = handoutsPanel;
-            const handoutBtn = documentNode.createElement('button');
-            handoutBtn.type = 'button';
-            handoutBtn.className = 'small-button';
-            handoutBtn.dataset.rpgHandoutsToggle = '1';
-            handoutBtn.title = '资料夹';
-            handoutBtn.textContent = '📜';
-            handoutBtn.addEventListener('click', () => {
-              const sceneId = readRuntimeState(api)?.preferences?.worldV2?.activeSceneId;
-              const latest = (api.handouts?.list?.() || []).filter(entry => entry.sceneId === sceneId);
-              if (latest.length) handoutsPanel.show(latest[latest.length - 1]);
-            }, { signal: abort.signal });
-            toolbar.append(handoutBtn);
-            api.on?.('app:destroy', () => { handoutsPanel.destroy(); handoutBtn.remove(); });
+            api.on?.('app:destroy', () => handoutsPanel.destroy());
           }
           // Phase C: Idempotent Aura sync hook on state:commit
           if (typeof evaluateAuraEffects === 'function' && typeof applyAuraDiffsToTokens === 'function') {
