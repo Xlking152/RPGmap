@@ -3119,3 +3119,56 @@ test('LAN creates canonical owned summons and orbs without generic template gran
     assert.ok(!restored.actors.some(actor => actor.affiliationTokenId));
   } finally { gm?.ws.close(); player?.ws.close(); coOwner?.ws.close(); await stopServer(runtime); }
 });
+
+test('pit movement verifies the landing, keeps GM-only reposition and restores the depth on reconnect', async () => {
+  const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
+  const runtime = await startServer();
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.sceneEvents = [{ id: 'crater', type: 'damage', objectIds: [], clipHits: [], destructionTier: 'L0',
+      areaSnapshot: { id: 'blast', shape: 'circle', origin: { x: 14, y: 10 }, radius: 3 },
+      craterPolygon: [[11, 7], [17, 7], [17, 13], [11, 13]] }];
+    state.sceneEvents = structuredClone(scene.sceneEvents);
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await ready;
+    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Scout', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+    player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
+    let revision = 1;
+    const position = snapshot => {
+      const token = snapshot.state.preferences.worldV2.scenes[0].tokens.find(t => t.id === 'token-a');
+      return [token.x, token.y, token.elevationMeters];
+    };
+    async function move(operationId, type, changes, denied) {
+      const payload = { sceneId: scene.id, tokenId: 'token-a', placement: 'map', movementMode: 'walk', ...changes };
+      const pending = waitForMessage(player.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
+      player.ws.send(JSON.stringify({ type: 'document.batch', operationId, baseRevision: revision,
+        operationSchema: WORLD_OPERATION_SCHEMA_VERSION, writes: worldOperationsToDocumentWrites([{ type, payload }],
+          { worldId: 'world-test', sceneId: scene.id, operationId }) }));
+      const result = await pending;
+      assert.equal(result.type, denied ? 'document.batch.denied' : 'document.batch.ack', JSON.stringify(result));
+      if (denied) assert.equal(result.code, denied);
+      else revision++;
+      assert.equal(result.revision, revision);
+    }
+    const jump = { x: 12.2, y: 10, elevationMeters: -1.524, verticalAction: 'pit-jump' };
+    await move('pit-reposition', 'token.reposition', jump, 'token_reposition_gm_only');
+    await move('pit-down', 'token.move', jump);
+    assert.deepEqual(position(await requestWorldSnapshot(gm.ws)), [12.2, 10, -1.524]);
+    const { userId, authToken } = player.bound;
+    const closed = new Promise(resolve => player.ws.addEventListener('close', resolve, { once: true }));
+    player.ws.close();
+    await closed;
+    player = await openAndHello(runtime.url, { name: 'Scout', requestedRole: 'player', userId, authToken });
+    assert.deepEqual(position(player.welcome.world), [12.2, 10, -1.524]);
+    const climb = { x: 9.8, y: 10, elevationMeters: 0, verticalAction: 'pit-climb' };
+    await move('pit-teleport', 'token.move', { ...climb, x: 100 }, 'invalid_pit_destination');
+    await move('pit-up', 'token.move', climb);
+    assert.deepEqual(position(await requestWorldSnapshot(gm.ws)), [9.8, 10, 0]);
+    assert.deepEqual(position(await durableWorld(runtime.mapDir)), [9.8, 10, 0]);
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+});

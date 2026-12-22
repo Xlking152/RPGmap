@@ -1,7 +1,7 @@
 import { distance3dMeters } from '../spatial/kernel.js';
 
 export const MOVEMENT_MODES = Object.freeze(['walk', 'swim', 'waterWalk', 'fly']);
-export const MOVEMENT_VERTICAL_ACTIONS = Object.freeze(['takeoff', 'landing']);
+export const MOVEMENT_VERTICAL_ACTIONS = Object.freeze(['takeoff', 'landing', 'pit-jump', 'pit-climb']);
 
 function finiteNonNegative(value, fallback = 0) {
   const number = Number(value);
