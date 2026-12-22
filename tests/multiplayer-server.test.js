@@ -173,7 +173,7 @@ async function stopServer(runtime, { removeMap = true } = {}) {
       ]);
     }
   }
-  if (removeMap) await rm(runtime.mapDir, { recursive: true, force: true });
+  if (removeMap) await rm(runtime.mapDir, { recursive: true, force: true, maxRetries: 6 });
 }
 
 async function durableWorld(mapDir) {
@@ -3004,14 +3004,15 @@ test('LAN validates Lanzhou house entry, return, recycling and re-entry against 
   } finally {
     gm?.ws.close();
     if (runtime) await stopServer(runtime);
-    else await rm(dir, { recursive: true, force: true });
+    else await rm(dir, { recursive: true, force: true, maxRetries: 6 });
   }
 });
 
 test('LAN creates canonical owned summons and orbs without generic template grants', async () => {
   const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
-  const runtime = await startServer();
-  let gm, player;
+  const { affiliationSpawnOperation } = await import('../src/ui/affiliations-panel.js');
+  let runtime = await startServer();
+  let gm, player, coOwner;
   try {
     gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
     const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
@@ -3022,9 +3023,13 @@ test('LAN creates canonical owned summons and orbs without generic template gran
     state.preferences.entitySystem.actors[0] = structuredClone(hero);
     gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
     await ready;
-    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
-    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Player', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
-    player = await openAndHello(runtime.url, { name: 'Player', requestedRole: 'player', claimCode: (await claim).claimCode });
+    async function claimOwner(name) {
+      const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+      gm.ws.send(JSON.stringify({ type: 'access.user.create', name, defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+      return openAndClaim(runtime.url, { name, claimCode: (await claim).claimCode });
+    }
+    player = await claimOwner('Player');
+    coOwner = await claimOwner('Co-owner');
     let revision = 1, seq = 0;
     async function submit(client, type, payload, denied = null) {
       const operationId = 'aff-' + (++seq);
@@ -3039,18 +3044,32 @@ test('LAN creates canonical owned summons and orbs without generic template gran
       assert.equal(snapshot.revision, revision);
       return snapshot.state.preferences.worldV2;
     }
-    const spawn = { tokenId: 'owl', ownerTokenId: 'token-a', name: 'Owl', affiliationType: 'summon', mode: 'add', baseVision: { darkvisionCells: 12 } };
+    function fromForm(kind, tokenId, values) {
+      const fields = new FormData();
+      for (const [key, value] of Object.entries(values)) fields.set(key, value);
+      return affiliationSpawnOperation(kind, fields, { sceneId: 'scene-test', tokenId, ownerTokenId: 'token-a' }).payload;
+    }
+    const spawn = fromForm('summon', 'owl', { name: 'Owl', affiliationType: 'summon', shareVision: 'on',
+      shareMode: 'add', darkvisionCells: 12, truesightCells: 0, followOnTransition: 'on' });
     await submit(player, 'token.affiliation.spawn', { ...spawn, ownerTokenId: 'token-b' }, 'token_not_controlled');
+    await submit(player, 'token.affiliation.spawn', { ...spawn, sceneId: 'stale-scene' }, 'scene_not_active');
     await submit(gm, 'token.affiliation.spawn', { ...spawn, tokenId: 'gm-owl' });
     await submit(player, 'token.affiliation.dismiss', { tokenId: 'gm-owl' }, 'token_not_controlled');
     const lookup = (w, id) => w.scenes[0].tokens.find(t => t.id === id);
     const owl = await submit(player, 'token.affiliation.spawn', spawn);
     assert.equal(lookup(owl, 'owl').effects[0].visionShare.mode, 'add');
+    assert.equal(lookup(owl, 'owl').followOnTransition, true);
+    const move = { tokenId: 'owl', placement: 'map', x: 14, y: 10 };
+    await submit(coOwner, 'token.move', move, 'token_not_controlled');
+    await submit(coOwner, 'token.affiliation.dismiss', { tokenId: 'owl' }, 'token_not_controlled');
+    await submit(player, 'token.move', { ...move, tokenId: 'gm-owl' }, 'token_not_controlled');
+    await submit(player, 'token.move', move);
     for (const mode of ['replace','off','add']) {
       const changed = await submit(player, 'token.affiliation.share', { tokenId: 'owl', mode });
       assert.equal(lookup(changed, 'owl').effects[0]?.visionShare.mode ?? 'off', mode);
     }
-    const world = await submit(player, 'token.affiliation.spawn', { ...spawn, tokenId: 'orb', affiliationType: 'light_construct', lightSource: { brightCells: 2, dimCells: 4 } });
+    const world = await submit(player, 'token.affiliation.spawn', fromForm('light', 'orb', { name: 'Orb', brightCells: 0, dimCells: 4 }));
+    assert.equal(lookup(world, 'orb').effects[0].lightSource.brightCells, 0);
     assert.equal(lookup(world, 'orb').effects[0].lightSource.dimCells, 4);
     assert.equal(lookup(world, 'orb').effects[0].visionShare, undefined);
     for (const token of world.scenes[0].tokens) for (const effect of token.effects || []) {
@@ -3063,11 +3082,40 @@ test('LAN creates canonical owned summons and orbs without generic template gran
       assert.equal(actor.effects.some(e => e.lightSource?.sourceItemId === 'torch'), active);
       assert.equal(actor.system.inventory[0].lighting.lit, active);
     }
+    const { userId, authToken } = player.bound;
+    const closed = new Promise(resolve => player.ws.addEventListener('close', resolve, { once: true }));
+    player.ws.close();
+    await closed;
+    player = await openAndHello(runtime.url, { name: 'Player', requestedRole: 'player', userId, authToken });
+    assert.equal(lookup(player.welcome.world.state.preferences.worldV2, 'owl').controllerPlayerId, userId);
+    await submit(player, 'token.affiliation.share', { tokenId: 'owl', mode: 'off' });
+    async function setOwner(level) {
+      const changed = waitForMessage(player.ws, m => m.type === 'audience.snapshot' && m.reason === 'access.permissions.updated');
+      gm.ws.send(JSON.stringify({ type: 'access.user.update', userId, defaultActorId: '', ownership: { 'actor-a': level } }));
+      return (await changed).state.preferences.worldV2;
+    }
+    const revoked = await setOwner('observer');
+    await submit(player, 'token.move', { ...move, x: 15 }, 'token_not_controlled');
+    await submit(player, 'token.affiliation.share', { tokenId: 'owl', mode: 'add' }, 'token_not_controlled');
+    await submit(player, 'token.affiliation.dismiss', { tokenId: 'orb' }, 'token_not_controlled');
+    const deniedSource = waitForMessage(player.ws, m => m.type === 'vision.source.denied');
+    player.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: 'owl' }));
+    await deniedSource;
+    assert.notEqual(lookup(revoked, 'owl')?.controllerPlayerId, userId);
+    await setOwner('owner');
     for (const tokenId of ['owl','orb']) {
       const after = await submit(player, 'token.affiliation.dismiss', { tokenId });
       assert.ok(!lookup(after, tokenId));
       assert.ok(!after.actors.some(a => a.affiliationTokenId === tokenId));
     }
+    await submit(gm, 'token.affiliation.dismiss', { tokenId: 'gm-owl' });
     assert.equal((await durableWorld(runtime.mapDir)).revision, revision);
-  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+    await stopServer(runtime, { removeMap: false });
+    runtime = await startServer({}, runtime.mapDir);
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const restored = gm.welcome.world.state.preferences.worldV2;
+    assert.equal(gm.welcome.world.revision, revision);
+    assert.ok(!restored.scenes[0].tokens.some(token => token.affiliationType));
+    assert.ok(!restored.actors.some(actor => actor.affiliationTokenId));
+  } finally { gm?.ws.close(); player?.ws.close(); coOwner?.ws.close(); await stopServer(runtime); }
 });

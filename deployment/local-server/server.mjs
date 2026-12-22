@@ -1256,6 +1256,7 @@ function sessionControlsToken(session, tokenId) {
     token,
     actor,
     actorAccess: user?.ownership?.[String(actor?.id || '')] || 'none',
+    ownerActorAccess: user?.ownership?.[token?.ownerActorId] || 'none',
   });
 }
 function operationDenied(code, message) {
@@ -1393,12 +1394,15 @@ function authorizeOperations(session, operations) {
       return value;
     }
     if (value.type.startsWith('token.affiliation.')) {
+      if (String(payload.sceneId || '') !== String(world.state.preferences.worldV2.activeSceneId)) {
+        operationDenied('scene_not_active', 'Players may manage affiliations only in the active Scene');
+      }
       const spawn = value.type === 'token.affiliation.spawn';
       const targetId = String(spawn ? payload.ownerTokenId : payload.tokenId);
       const { token, actor } = canonicalRecord(targetId);
       if (!token || !sessionControlsToken(session, targetId)
         || (spawn ? actor?.type !== 'pc' || user?.ownership?.[actor.id] !== OWNERSHIP.OWNER
-          : token.controllerPlayerId !== session.userId || !token.affiliationType)) {
+          : !token.affiliationType)) {
         operationDenied('token_not_controlled', 'Affiliation is not controlled by this Player');
       }
       return value;

@@ -27,8 +27,17 @@ export function actorAccessAtLeast(value, minimum) {
 function tokenControlled(token, actor, context) {
   if (context.role === 'gm') return true;
   const userId = String(context.userId || '');
+  if (token?.affiliationType) return canControlAffiliation(token, userId, context.ownerActorAccess);
   if (userId && (token?.controllerUserIds || []).map(String).includes(userId)) return true;
   return actor?.type === 'pc' && normalizeActorAccessLevel(context.actorAccess) === ACTOR_ACCESS.OWNER;
+}
+
+// An affiliation's saved controller list must not outlive access to its owner.
+// A second owner of the same PC does not take over another player's summons.
+export function canControlAffiliation(token, userId, ownerActorAccess) {
+  return Boolean(token?.affiliationType && token.ownerActorId && userId
+    && token.controllerPlayerId === userId && token.controllerUserIds?.includes(userId)
+    && normalizeActorAccessLevel(ownerActorAccess) === ACTOR_ACCESS.OWNER);
 }
 
 export function canPermission(action, context = {}) {

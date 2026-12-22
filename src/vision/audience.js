@@ -1,7 +1,7 @@
 import { mergeActorDelta } from '../token/actor.js';
 import { normalizeFogState } from './fog.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
-import { canPlaceActorTemplate } from '../permissions/model.js';
+import { canControlAffiliation, canPlaceActorTemplate } from '../permissions/model.js';
 import { carriesLight, sceneVisionContext } from './context.js';
 import { isImmutableVisionData as immutablePolicyDocument, hasImmutableVisionData, recordImmutableVisionData } from './immutable-data.js';
 import {
@@ -412,6 +412,8 @@ export function canonicalMovementCollectionChanges(beforeState, afterState, isCa
 function tokenControlled(token, actor, context) {
   if (context.role === 'gm') return true;
   if (!context.userId) return false;
+  if (token?.affiliationType) return canControlAffiliation(token, context.userId,
+    ownershipLevel(context.user, token.ownerActorId));
   if (hasId(token?.controllerUserIds, context.userId)) return true;
   return actor?.type === 'pc' && ownershipLevel(context.user, actor.id) === 'owner';
 }
@@ -429,7 +431,7 @@ function viewerParties(world, context, actors) {
       const actor = actors.get(String(token.actorId));
       if (['pc', 'summon'].includes(String(actor?.type || ''))
         && actor?.partyId && !parties.has(String(actor.partyId))
-        && (context.role === 'gm' || hasId(token?.controllerUserIds, context.userId))) {
+        && tokenControlled(token, actor, context)) {
         parties.add(String(actor.partyId));
       }
     }
@@ -492,7 +494,8 @@ function movementPartyInputs(world, previous) {
       const token = knownTokens ? tokens[index] : descriptor.value, oldToken = before.tokens[index];
       if (token === oldToken) continue;
       if (!immutablePolicyDocument(token) || token.id !== oldToken.id || token.actorId !== oldToken.actorId
-        || token.controllerUserIds !== oldToken.controllerUserIds) return null;
+        || token.controllerUserIds !== oldToken.controllerUserIds || token.affiliationType !== oldToken.affiliationType
+        || token.ownerActorId !== oldToken.ownerActorId || token.controllerPlayerId !== oldToken.controllerPlayerId) return null;
     }
     // All other fields are the same previously verified immutable documents;
     // every new Token has also been checked, proving the replacement is immutable.
