@@ -92,12 +92,19 @@ const observerTransportSha256 = sceneAudit ? await sha256(fileURLToPath(new URL(
 const lifecycleDriverSha256 = sceneLifecycleAudit ? await sha256(fileURLToPath(new URL('./desktop-scene-lifecycle-audit.mjs', import.meta.url))) : null;
 const playerBrowserDriverSha256 = playerBrowserAudit ? await sha256(fileURLToPath(new URL('./desktop-player-browser-audit.mjs', import.meta.url))) : null;
 const affiliationAudit = argumentsByName.has('--affiliation-audit');
+const slabDropAudit = argumentsByName.has('--slab-drop-audit');
+if (slabDropAudit) {
+  if (affiliationAudit || sceneAudit || reuseData || mapFile || installer || legacyDirectory || prepareUpgradeFixture
+    || !hasBundledMaps || verifyBundledLifecycle) throw new Error('--slab-drop-audit requires a separate fresh bundled World');
+  if (argumentsByName.has('--bundled-map-id')) assert.equal(argumentsByName.get('--bundled-map-id'), 'frontier-tavern-inn');
+  argumentsByName.set('--bundled-map-id', 'frontier-tavern-inn');
+}
 if (affiliationAudit && (reuseData || mapFile || installer || legacyDirectory || prepareUpgradeFixture || !hasBundledMaps)) {
   throw new Error('--affiliation-audit requires an independent clean, bundled desktop run');
 }
 if (!reuseData) await rm(dataRoot, { recursive: true, force: true, maxRetries: 6 });
 await mkdir(evidenceRoot, { recursive: true });
-const mode = affiliationAudit ? 'desktop-affiliation-audit' : playerBrowserAudit ? sceneLifecycleAudit ? 'desktop-scene-lifecycle-player-browser-audit' : 'desktop-scene-player-browser-audit' : sceneLifecycleAudit ? 'desktop-scene-lifecycle-audit' : sceneAudit ? 'desktop-scene-audit' : prepareUpgradeFixture ? 'desktop-upgrade-fixture' : exerciseExistingInput ? 'desktop-upgraded-smoke' : legacyDirectory ? 'desktop-legacy-smoke' : reuseData ? 'desktop-reuse-smoke' : 'desktop-smoke';
+const mode = slabDropAudit ? 'desktop-slab-drop' : affiliationAudit ? 'desktop-affiliation-audit' : playerBrowserAudit ? sceneLifecycleAudit ? 'desktop-scene-lifecycle-player-browser-audit' : 'desktop-scene-player-browser-audit' : sceneLifecycleAudit ? 'desktop-scene-lifecycle-audit' : sceneAudit ? 'desktop-scene-audit' : prepareUpgradeFixture ? 'desktop-upgrade-fixture' : exerciseExistingInput ? 'desktop-upgraded-smoke' : legacyDirectory ? 'desktop-legacy-smoke' : reuseData ? 'desktop-reuse-smoke' : 'desktop-smoke';
 const recordFile = path.join(evidenceRoot, `${mode}.json`);
 await rm(recordFile, { force: true });
 const findings = [];
@@ -737,6 +744,7 @@ try {
   const bundled = hasBundledMaps ? verifyBundledCatalogue(initial, buildSource.version, !reuseData) : [];
   if (verifyBundledLifecycle) await runBundledMapLifecycle(initial, installer, bundled[0]);
   let expectedMapCount = initial.maps.length;
+  let slabResult;
   let worldId = reuseData ? initial.activeWorldId : null;
   if (reuseData && exerciseExistingInput) assert.ok(worldId, 'Input acceptance requires an active World');
   const historical = verifyUpgradeFixture
@@ -792,7 +800,12 @@ try {
       await writeFile(path.join(evidenceRoot, sceneAudit ? `${mode}-game.png` : reuseData ? 'desktop-game-restored.png' : 'desktop-game.png'), Buffer.from(gameScreenshot.data, 'base64'));
     }
     findings.push({ test: 'supervised World launch into map UI', passed: true, worldId });
-    if (affiliationAudit) {
+    if (slabDropAudit) {
+      const { runSlabDrop } = await import('./desktop-slab-drop-audit.mjs');
+      const actor = createDefaultActor({ id: 'slab-owner', name: '酒馆玩家', ruleset: infiniteHorrorRuleset });
+      slabResult = await runSlabDrop({ gm: debuggerClient, actor, eventually, freePort, catalogue, evidenceRoot, findings,
+        captureScreenshots, durableWorld: () => sceneAuditDurableWorld(worldId) });
+    } else if (affiliationAudit) {
       const { runAffiliationAudit } = await import('./desktop-affiliation-audit.mjs');
       await establishMapToken('desktop-smoke-actor', 'desktop-smoke-token', '城南坊市玩家');
       await runAffiliationAudit({ gm: debuggerClient, eventually, freePort, catalogue, evidenceRoot, findings,
@@ -881,7 +894,11 @@ try {
   assert.equal(recovered.maps.length, sceneLifecycleAudit ? lifecycleResult.expectedMapCount : expectedMapCount);
   if (hasBundledMaps) verifyBundledCatalogue(recovered, buildSource.version, false);
   if (worldId) assert.equal(recovered.activeWorldId, worldId);
-  if (affiliationAudit) {
+  if (slabDropAudit) {
+    const { checkSlabRestart } = await import('./desktop-slab-drop-audit.mjs');
+    await checkSlabRestart({ gm: debuggerClient, worldId, eventually, evidenceRoot, findings, captureScreenshots,
+      durableWorld: () => sceneAuditDurableWorld(worldId), slabResult });
+  } else if (affiliationAudit) {
     const saved = (await sceneAuditDurableWorld(worldId)).state.preferences.worldV2;
     assert.ok(saved.scenes.every(s => s.tokens.every(t => !t.affiliationType)));
     assert.ok(saved.actors.every(actor => !actor.affiliationTokenId));

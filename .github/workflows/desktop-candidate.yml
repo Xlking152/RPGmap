@@ -61,6 +61,16 @@ jobs:
           path: artifact/desktop-smoke/evidence/desktop-affiliation-audit.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Click a live tavern breach in Chrome and verify the landing after restart
+        run: node scripts/desktop-browser-smoke.mjs --slab-drop-audit --expected-source=${{ github.sha }}
+      - name: Retain the independent floor transfer report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-slab-drop-${{ github.sha }}
+          path: artifact/desktop-smoke/evidence/desktop-slab-drop.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Install, update and launch the actual installer
         shell: pwsh
         env:
