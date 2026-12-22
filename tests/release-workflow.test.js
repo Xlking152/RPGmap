@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const candidate = readFileSync(new URL('../.github/workflows/desktop-candidate.yml', import.meta.url), 'utf8');
 const publish = readFileSync(new URL('../.github/workflows/publish-desktop-release.yml', import.meta.url), 'utf8');
 const workflows = readdirSync(new URL('../.github/workflows/', import.meta.url));
+const upgradeDriver = readFileSync(new URL('../scripts/desktop-release-acceptance.ps1', import.meta.url), 'utf8');
 
 test('main and pull requests build the Windows desktop candidate with the locked toolchain and existing gates', () => {
   assert.match(candidate, /pull_request:\s*\n\s*branches: \[main\]/);
@@ -30,6 +33,66 @@ test('main and pull requests build the Windows desktop candidate with the locked
   assert.match(candidate, /benchmark:lan -- --assert --package=candidate\/desktop-stage\/resources --output=artifact\/backend-local-gm\.json/);
   assert.doesNotMatch(candidate, /occlusion-lan-benchmark\.mjs|--multiplayer|continue-on-error/);
   assert.doesNotMatch(candidate, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
+});
+
+test('fresh Windows runners exercise both upgrade paths against the exact frozen candidate', () => {
+  const upgrade = candidate.split('\n  windows-upgrade:')[1]?.split('\n  backend-gates:')[0];
+  assert.ok(upgrade);
+  for (const required of [
+    'needs: desktop-candidate', 'runs-on: windows-latest', 'fail-fast: false',
+    "previous: '3.7.0'", 'c4c71f27a9f3c764ac83071e61cc0a06ccda4342',
+    "previous: '3.8.0'", 'c1313deb3b65835a11075a78fc25df5c0bb184e0',
+    'actions/download-artifact@', 'name: RPGmap-desktop-${{ github.sha }}',
+    'desktop-release.mjs verify', '--stage=candidate/desktop-stage',
+    'ref: ${{ matrix.commit }}', 'working-directory: previous', 'RPGMAP_SOURCE_COMMIT: ${{ matrix.commit }}',
+    'previous/artifact/desktop-build-receipt.json', 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe',
+    'https://github.com/Xlking152/RPGmap/releases/download/v3.8.0/RPGmap-Setup-3.8.0.exe',
+    '22c16db4f26b16e37d263d0ac7932186905f2e5410b4979716fcb029f827d074',
+    'ExpectedInstallerSha256 = $candidate.build.installer.sha256', 'ExpectedSourceCommit = $env:GITHUB_SHA',
+    'PreviousInstallerSha256 = $previousHash', 'PreviousSourceCommit = $env:PREVIOUS_COMMIT',
+    'desktop-release-acceptance.ps1 @upgrade', 'RPGmap-upgrade-${{ matrix.previous }}-${{ github.sha }}',
+  ]) assert.ok(upgrade.includes(required), required);
+  assert.equal(upgrade.match(/npm run package:desktop/g)?.length, 1);
+  const upload = upgrade.split('uses: actions/upload-artifact@')[1];
+  assert.match(upload, /path: artifact\/desktop-smoke\/evidence\/upgrade-summary\.json/);
+  assert.doesNotMatch(upload, /UserData|\.log|desktop-release-acceptance\.json|\.png/);
+  assert.match(upgradeDriver, /if \(\$LegacyDirectory\) \{\s*if \(-not \$UnpackedExecutable\)/);
+  assert.match(upgradeDriver, /Assert-FileHash \$PreviousInstaller \$PreviousInstallerSha256[\s\S]*Install-IntoTestDirectory \$PreviousInstaller/);
+  assert.match(upgradeDriver, /Assert-FixtureHashes \$fixtureHashes[\s\S]*--reuse-data[\s\S]*Assert-PackageHashes \$fixturePackageHashes/);
+  const summary = upgradeDriver.split('$summary = @{')[1].split('$summary |')[0];
+  assert.doesNotMatch(summary, /\.error|\.Exception|\$fixtureUsers|\$dataDirectory|\$installDirectory/);
+});
+
+test('the Windows upgrade driver allows new maps only after startup and rejects changed or missing package bytes', t => {
+  if (process.platform !== 'win32') {
+    t.diagnostic('The two Windows upgrade jobs execute the PowerShell assertions.');
+    return;
+  }
+  // Exercise only these two pure checks, without invoking NSIS or accessing the registry.
+  const checks = upgradeDriver.slice(upgradeDriver.indexOf('function Assert-PackageHashes'), upgradeDriver.indexOf('Push-Location $taskRoot'));
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', String.raw`
+    $ErrorActionPreference = 'Stop'
+    ${checks}
+    function Get-PackageHashes { return $observed }
+    function Get-FixtureHashes { return $observed }
+    function Assert-Rejected([scriptblock]$Run) {
+      try { & $Run } catch { return }
+      throw 'Expected integrity check to fail'
+    }
+    $original = @{ 'packages\maps\tavern\1.0.0\package.rpgmap' = 'original-hash' }
+    $observed = $original.Clone()
+    Assert-FixtureHashes $original
+    $observed['packages\maps\tavern\1.0.1\package.rpgmap'] = 'new-map'
+    Assert-PackageHashes $original 'changed'
+    Assert-Rejected { Assert-FixtureHashes $original }
+    $observed['packages\maps\tavern\1.0.0\package.rpgmap'] = 'substitute'
+    Assert-Rejected { Assert-PackageHashes $original 'changed' }
+    $observed.Remove('packages\maps\tavern\1.0.0\package.rpgmap')
+    Assert-Rejected { Assert-PackageHashes $original 'missing' }
+    $observed = $original.Clone()
+    $observed['packages\rulesets\extra.js'] = 'unrelated'
+    Assert-Rejected { Assert-PackageHashes $original 'unexpected' }
+  `], { cwd: fileURLToPath(new URL('..', import.meta.url)), windowsHide: true });
 });
 
 test('Windows smoke, assembly and publication use the three-file bundled release contract', () => {
