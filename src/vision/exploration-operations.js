@@ -5,7 +5,7 @@ import { sphereGroundRadiusMeters } from '../spatial/kernel.js';
 
 const worldOf = state => state?.preferences?.worldV2;
 const sceneOf = (state, sceneId) => worldOf(state)?.scenes?.find(scene => String(scene.id) === String(sceneId));
-const movementTypes = new Set(['token.move', 'token.movePath', 'token.reposition']);
+const movementTypes = new Set(['token.move', 'token.movePath', 'token.reposition', 'token.slabDrop']);
 const invalidatingTypes = new Set(['scene.fog.reset', 'scene.fog.hide', 'scene.reset', 'scene.environment.reset', 'scene.clear', 'scene.delete', 'scene.upsert']);
 const pointOf = token => ({ x: Number(token.x), y: Number(token.y), elevationMeters: Number(token.elevationMeters) || 0 });
 const samePoint = (a, b) => a.x === b.x && a.y === b.y && a.elevationMeters === b.elevationMeters;
@@ -105,7 +105,7 @@ export function createExplorationOperationCapture({ sourceIds = [], ruleset, map
           if (!watched.has(tokenId)) continue;
           const source = describe(state, tokenId, sceneId), old = prepared.positions?.get(tokenId);
           if (!source) continue;
-          const continuous = movementTypes.has(operation.type) && operation.type !== 'token.reposition'
+          const continuous = (operation.type === 'token.move' || operation.type === 'token.movePath')
             && old?.placement === 'map';
           const path = continuous ? [motion.from || old, ...(motion.waypoints || [motion.to || source])] : [source];
           if (continuous && motion.to && !samePoint(pointOf(path.at(-1)), pointOf(motion.to))) path.push(motion.to);

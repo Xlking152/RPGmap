@@ -1,7 +1,7 @@
 import { mergeActorDelta } from '../token/actor.js';
 import { normalizeFogState } from './fog.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
-import { canPlaceActorTemplate } from '../permissions/model.js';
+import { canControlAffiliation, canPlaceActorTemplate } from '../permissions/model.js';
 import { carriesLight, sceneVisionContext } from './context.js';
 import { isImmutableVisionData as immutablePolicyDocument, hasImmutableVisionData, recordImmutableVisionData } from './immutable-data.js';
 import {
@@ -17,7 +17,7 @@ import {
   resolveSceneAmbientMode,
   resolveTokenMaxVisionMeters,
 } from './lighting-model.js';
-import { collectEffectiveObservers, isTargetVisibleToObservers } from './token-vision.js';
+import { collectEffectiveObservers, isTargetVisibleToObservers, resolveTokenVision } from './token-vision.js';
 import { isPointVisibleInFvttLighting } from './lighting-composer.js';
 
 const clone = structuredClone;
@@ -316,6 +316,7 @@ function targetedMovementProjection(state, rawState, context, previousProjection
       const requiresDetection = !policy.authorized && !policy.visibilityOverride;
       const active = change.sceneId === String(world.activeSceneId);
       const level = requiresDetection && active ? detectionLevel(token, vision, metersPerUnit, {
+        invisible: policy.invisible,
         lineOfSightEnabled: !visionIgnoresOcclusion(vision), occluders, sourceOccluders, lights,
         ambient: ambientModeToSceneLighting(resolveSceneAmbientMode(activeScene(world))),
       }) : 'precise';
@@ -412,6 +413,8 @@ export function canonicalMovementCollectionChanges(beforeState, afterState, isCa
 function tokenControlled(token, actor, context) {
   if (context.role === 'gm') return true;
   if (!context.userId) return false;
+  if (token?.affiliationType) return canControlAffiliation(token, context.userId,
+    ownershipLevel(context.user, token.ownerActorId));
   if (hasId(token?.controllerUserIds, context.userId)) return true;
   return actor?.type === 'pc' && ownershipLevel(context.user, actor.id) === 'owner';
 }
@@ -429,7 +432,7 @@ function viewerParties(world, context, actors) {
       const actor = actors.get(String(token.actorId));
       if (['pc', 'summon'].includes(String(actor?.type || ''))
         && actor?.partyId && !parties.has(String(actor.partyId))
-        && (context.role === 'gm' || hasId(token?.controllerUserIds, context.userId))) {
+        && tokenControlled(token, actor, context)) {
         parties.add(String(actor.partyId));
       }
     }
@@ -492,7 +495,8 @@ function movementPartyInputs(world, previous) {
       const token = knownTokens ? tokens[index] : descriptor.value, oldToken = before.tokens[index];
       if (token === oldToken) continue;
       if (!immutablePolicyDocument(token) || token.id !== oldToken.id || token.actorId !== oldToken.actorId
-        || token.controllerUserIds !== oldToken.controllerUserIds) return null;
+        || token.controllerUserIds !== oldToken.controllerUserIds || token.affiliationType !== oldToken.affiliationType
+        || token.ownerActorId !== oldToken.ownerActorId || token.controllerPlayerId !== oldToken.controllerPlayerId) return null;
     }
     // All other fields are the same previously verified immutable documents;
     // every new Token has also been checked, proving the replacement is immutable.
@@ -529,9 +533,11 @@ function effectsForToken(token, actor) {
 }
 
 function tokenInvisible(token, actor, definitions) {
-  return effectsForToken(token, actor).some(effect => {
-    if (effect?.enabled === false) return false;
-    return definitions.get(String(effect?.definitionId ?? ''))?.capabilities?.visibility === 'invisible';
+  return token.invisible === true || effectsForToken(token, actor).some(effect => {
+    if (!effect || effect.enabled === false || effect.active === false) return false;
+    const definition = definitions.get(String(effect.definitionId ?? effect.statusId ?? ''));
+    return definition?.capabilities?.visibility === 'invisible'
+      || (effect.visionEffect ?? definition?.visionEffect)?.invisible === true;
   });
 }
 
@@ -554,7 +560,9 @@ function tokenAudiencePolicy(token, actor, context, parties, definitions) {
   if (!visibleByPolicy(token, actor, context, parties, controlled, visibilityOverride)) return { visible: false };
   const authorized = authorizedForPrivateData(actor, parties, controlled);
   const invisible = tokenInvisible(token, actor, definitions);
-  return { visible: !invisible || authorized || visibilityOverride, authorized, visibilityOverride, invisible };
+  // Invisibility depends on the observer's position and truesight. Defer it
+  // until after the GM/user/party visibility gate, including on movement.
+  return { visible: true, authorized, visibilityOverride, invisible };
 }
 
 function currentVision(world, context, actors) {
@@ -589,10 +597,20 @@ function currentVision(world, context, actors) {
     vagueRangeMeters = Math.min(vagueRangeMeters || maxVisionMeters, maxVisionMeters);
   }
   const definitions = new Map((world.statusDefinitions || []).map(item => [String(item?.id ?? ''), item]));
-  const effectivePreciseRangeMeters = tokenVisionPrecision(token, actor, definitions) === 'vague'
-    ? 0
-    : preciseRangeMeters;
   if (token.vision?.enabled === false || vagueRangeMeters <= 0) return null;
+  const personal = resolveTokenVision({ token, actor: resolved, statusDefinitions: definitions, defaultMaxVisionMeters: maxVisionMeters });
+  const senses = clone(description.senses || {});
+  if (personal.lowLight) senses.lowLightVision = true;
+  if (personal.truesightMeters > 0) senses.truesightMeters = Math.min(personal.maxVisionMeters, personal.truesightMeters);
+  if (personal.darkvisionMeters > 0) senses.darkvisionMeters = Math.min(personal.maxVisionMeters, personal.darkvisionMeters);
+  // Retain the source for independent pet sight even if the owner's own
+  // sight is disabled. Older ruleset blindness still grants vague detection.
+  if (personal.blinded) {
+    senses.blinded = true;
+    vagueRangeMeters = 0;
+  }
+  const effectivePreciseRangeMeters = personal.blinded || tokenVisionPrecision(token, actor, definitions) === 'vague'
+    ? 0 : preciseRangeMeters;
   return Object.freeze({
     tokenId: String(token.id), x: Number(token.x), y: Number(token.y),
     elevationMeters: Number(token.elevationMeters) || 0,
@@ -604,7 +622,7 @@ function currentVision(world, context, actors) {
       Math.max(effectivePreciseRangeMeters, vagueRangeMeters), token.elevationMeters,
     ) ?? 0,
     lineOfSightEnabled: true,
-    senses: clone(description.senses || {}),
+    senses,
     lighting: sceneLighting,
     ...(hasExplicitMaxVision ? { maxVisionMeters } : {}),
     ...(token.floorId ? { floorId: token.floorId } : {}),
@@ -613,9 +631,21 @@ function currentVision(world, context, actors) {
 
 function detectionLevel(token, vision, metersPerUnit, {
   lineOfSightEnabled = false, occluders = [], sourceOccluders = null, lights = [], ambient = 'normal',
-  lineOfSightCache = null,
+  lineOfSightCache = null, invisible = false,
 } = {}) {
-  if (!vision || token?.placement !== 'map' || (token.floorId || 'L4-1') !== (vision.floorId || 'L4-1')) return 'none';
+  if (!vision || vision.senses.blinded || token?.placement !== 'map' || (token.floorId || 'L4-1') !== (vision.floorId || 'L4-1')) return 'none';
+  const { trueSight, truesightMeters, darkvisionMeters } = vision.senses;
+  if (invisible || trueSight || truesightMeters || darkvisionMeters) {
+    const distance = Math.hypot((token.x - vision.x) * metersPerUnit, (token.y - vision.y) * metersPerUnit,
+      (Number(token.elevationMeters) || 0) - vision.elevationMeters);
+    const precise = vision.preciseRangeMeters > 0 && distance <= vision.preciseRangeMeters;
+    const reveal = precise && (trueSight === true || (truesightMeters > 0 && distance <= truesightMeters));
+    if (invisible && !reveal) return 'none';
+    if (reveal || (precise && distance <= darkvisionMeters)) {
+      return perceptionLevelAtPoint({ vision, target: token, ambient: 'normal', occluders, sourceOccluders,
+        metersPerUnit, lineOfSightEnabled, lineOfSightCache });
+    }
+  }
   if (vision.maxVisionMeters !== undefined && (ambient === 'dim' || ambient === 'dark')) {
     const visible = isPointVisibleInFvttLighting({
       observer: vision,
@@ -856,7 +886,8 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     ? visionOccludersForSource(vision, occluders, metersPerUnit) : occluders;
   const lights = spatial?.lights || deriveSceneLightSources(context.mapPackage, currentScene);
   const owner = vision && currentScene?.tokens?.find(token => String(token.id) === vision.tokenId);
-  const hasShare = owner && (currentScene.tokens.some(token => token.effects?.some(effect => effect?.visionShare))
+  const hasShare = owner && (currentScene.tokens.some(token => token.effects?.some(effect => effect?.visionShare)
+      || token.actorDelta?.effects?.some(effect => effect?.visionShare))
     || world.statusDefinitions?.some(def => def?.visionShare) || world.actors?.some(actor => actor.effects?.some(effect => effect?.visionShare)));
   const observers = hasShare ? collectEffectiveObservers({
     actorId: owner.actorId, actorsById: actors, statusDefinitions: definitions,
@@ -867,7 +898,13 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     defaultMaxVisionMeters: resolveTokenMaxVisionMeters(null, currentScene),
   }).filter(entry => entry.role !== 'self') : [];
   const replaceSight = observers.some(entry => entry.role === 'shared_replace');
-  const sourceUnchanged = !hasShare && movementCache && JSON.stringify(previousProjection?.preferences?.audienceVision?.source || null)
+  const preciseObservers = [], vagueObservers = [];
+  for (const entry of observers) {
+    if (tokenVisionPrecision(entry.token, entry.actor, definitions) === 'vague') vagueObservers.push(entry);
+    else preciseObservers.push(entry);
+  }
+  const sourceUnchanged = !observers.length && !previousPolicies?.sharedSight && movementCache
+    && JSON.stringify(previousProjection?.preferences?.audienceVision?.source || null)
     === JSON.stringify(vision);
   const mapMetricsUnchanged = previousPolicies?.metersPerUnit === metersPerUnit;
   const mapPackageUnchanged = previousPolicies?.mapPackage === context.mapPackage;
@@ -997,23 +1034,22 @@ export function projectStateForAudience(rawState, rawContext = {}) {
         continue;
       }
       const { authorized, visibilityOverride, invisible } = policy;
-      const hostile = !authorized;
-      const requiresDetection = hostile && !visibilityOverride;
-      let level = requiresDetection && isActive
-        ? reuseDetection && unchanged && !movedIds.has(String(rawToken.id))
-          ? prior ? prior.audienceVisibility === 'vague' ? 'vague' : 'precise' : 'none'
-          : detectionLevel(rawToken, vision, metersPerUnit, {
-          lineOfSightEnabled: lineOfSightEnabled && !visionIgnoresOcclusion(vision), occluders, sourceOccluders, lights, ambient: ambientModeToSceneLighting(resolveSceneAmbientMode(currentScene)),
+      const requiresDetection = !authorized && !visibilityOverride;
+      let level = 'precise';
+      if (requiresDetection && isActive) {
+        level = replaceSight ? 'none' : detectionLevel(rawToken, vision, metersPerUnit, {
+          invisible, lineOfSightEnabled: lineOfSightEnabled && !visionIgnoresOcclusion(vision),
+          occluders, sourceOccluders, lights, ambient: ambientModeToSceneLighting(resolveSceneAmbientMode(currentScene)),
           lineOfSightCache: policyCacheable ? rayContext?.cache : null,
-        })
-        : 'precise';
-      if (requiresDetection && isActive && observers.length && rawToken.placement === 'map' && (replaceSight || level !== 'precise')) {
-        const shared = isTargetVisibleToObservers({
-          observers, target: rawToken, targetEffects: rawToken.effects || [], targetStatusDefinitions: definitions,
-          ambientMode: resolveSceneAmbientMode(currentScene), lights, occluders, metersPerUnit,
         });
-        if (shared.visible) level = 'precise';
-        else if (replaceSight) level = 'none';
+        if (observers.length && rawToken.placement === 'map' && level !== 'precise') {
+          const target = invisible ? { ...rawToken, invisible: true } : rawToken;
+          const canSee = group => group.length && isTargetVisibleToObservers({
+            observers: group, target, ambientMode: resolveSceneAmbientMode(currentScene), lights, occluders, metersPerUnit,
+          }).visible;
+          if (canSee(preciseObservers)) level = 'precise';
+          else if (!invisible && canSee(vagueObservers)) level = 'vague';
+        }
       }
       if (requiresDetection && (!isActive || level === 'none')) { rememberSelection(rawToken); continue; }
       let token;
@@ -1126,7 +1162,7 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   projectionAudiences.set(state.preferences.audienceVision, stamp);
   projectionPolicies.set(state.preferences.audienceVision, {
     sourceTokenId: String(context.visionSourceTokenId || ''), metersPerUnit,
-    mapPackage: context.mapPackage, policies, partyIds: Object.freeze([...parties]),
+    mapPackage: context.mapPackage, policies, sharedSight: observers.length > 0, partyIds: Object.freeze([...parties]),
     partyInputs: partyInputs || viewerPartyInputs(rawWorld),
     targetedIndex, targetedState: targetedIndex ? rawState : null,
     canonicalState: canonicalProjection ? rawState : null, occluders, lights, rayDescriptor, rayContexts,

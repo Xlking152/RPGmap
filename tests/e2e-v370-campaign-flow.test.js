@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createMcpRuntime } from '../mcp/index.mjs';
 import { releaseMapsFor } from '../scripts/release-map.mjs';
 import { validateMapSource } from '../scripts/validate-map-source.mjs';
-import { inspectMapArchive } from '../src/packages/map-archive.js';
+import { inspectMapArchive, inspectRegionBundleArchive } from '../src/packages/map-archive.js';
 import { prepareMapPackage } from '../src/map-package/contract.js';
 import {
   createInitialState,
@@ -22,39 +22,35 @@ import { createBundledMapManager } from '../deployment/local-server/bundled-maps
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('v3.7.0 end-to-end PF1e campaign flow across all 5 bundled .rpgmap archives', async t => {
+test('v3.8.1 end-to-end PF1e campaign flow with the five official bundled .rpgmap archives', async t => {
   const workDir = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-v370-e2e-'));
   t.after(() => rm(workDir, { recursive: true, force: true }));
 
   const exportDir = path.join(workDir, 'exported');
-  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--map-version', '1.2.0', '--out', exportDir], {
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--out', exportDir], {
     cwd: root,
     windowsHide: true,
     stdio: 'pipe',
   });
 
   // 1. Verify all 5 .rpgmap packages pass inspectMapArchive + validateMapSource + pinned fingerprints.
-  const expectedMaps = releaseMapsFor('3.7.0');
+  const expectedMaps = releaseMapsFor('3.8.1');
   assert.equal(expectedMaps.length, 5);
   const assetIndex = JSON.parse(await readFile(path.join(root, '素材库', '资源索引.json'), 'utf8'));
   const preparedById = new Map();
-  const archiveBytesByFilename = new Map();
 
   for (const spec of expectedMaps) {
     const bytes = await readFile(path.join(exportDir, spec.localized));
-    archiveBytesByFilename.set(spec.filename, bytes);
-    const inspected = inspectMapArchive(bytes);
+    const inspected = spec.kind === 'region-bundle' ? inspectRegionBundleArchive(bytes) : inspectMapArchive(bytes);
     assert.equal(inspected.manifest.id, spec.id);
     assert.equal(inspected.manifest.version, spec.version);
     assert.equal(inspected.fingerprint, spec.fingerprint, `fingerprint mismatch for ${spec.id}`);
-    const report = validateMapSource({
-      data: inspected.data,
-      svg: inspected.svg,
-      assets: inspected.files,
-      assetIndex,
-    });
-    assert.equal(report.ok, true, `${spec.id} validation failed: ${JSON.stringify(report.errors)}`);
-    preparedById.set(spec.id, prepareMapPackage({ ...inspected.data, svg: inspected.svg }, { source: 'archive' }));
+    const scenes = inspected.scenes ? [...inspected.scenes.values()] : [inspected];
+    for (const { data, svg } of scenes) {
+      const report = validateMapSource({ data, svg, assets: inspected.files, assetIndex });
+      assert.equal(report.ok, true, `${data.id} validation failed: ${JSON.stringify(report.errors)}`);
+      preparedById.set(data.id, prepareMapPackage({ ...data, svg }, { source: 'archive' }));
+    }
   }
 
   const tavernMap = preparedById.get('frontier-tavern-inn');

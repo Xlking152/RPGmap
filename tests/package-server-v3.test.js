@@ -113,7 +113,7 @@ test('management package inspection validates bytes without installing maps or e
     assert.deepEqual((await readdir(path.join(root, 'packages', 'rulesets'))).filter(name => !name.startsWith('.')), []);
     assert.equal((await server.api('/api/manage/maps/inspect', { method: 'POST', body: Buffer.from('invalid archive') })).status, 400);
     assert.equal((await server.api('/api/manage/rulesets/inspect', { method: 'POST', body: Buffer.from('invalid archive') })).status, 400);
-  } finally { await server.stop(); await rm(root, { recursive: true, force: true }); }
+  } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
 });
 
 test('installed server packages enforce exact maps, multiplayer Scene isolation, reset backups and durable restoration', async () => {
@@ -191,7 +191,7 @@ test('installed server packages enforce exact maps, multiplayer Scene isolation,
     const restored = (await snapshot(reconnected.ws)).state.preferences.worldV2;
     assert.equal(restored.activeSceneId, a.id); assert.equal(restored.scenes.find(scene => scene.id === a.id).tokens.length, 1);
     assert.equal(restored.scenes.find(scene => scene.id === a.id).featureStates['demo-door'].open, true);
-  } finally { await server.stop(); await rm(root, { recursive: true, force: true }); }
+  } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
 });
 
 test('a second trusted ruleset imports, binds a World and reloads without an infinite rules dependency', async () => {
@@ -209,7 +209,7 @@ test('a second trusted ruleset imports, binds a World and reloads without an inf
     const actor = createDefaultActor({ id: 'counter', ruleset: prepareRuleset(minimalRuleset) });
     assert.equal((await operation(gm.ws, [{ type: 'actor.upsert', payload: { actor } }])).type, 'world.operation.ack');
     assert.equal((await snapshot(gm.ws)).state.preferences.worldV2.actors[0].system.counter, 0);
-  } finally { await server.stop(); await rm(root, { recursive: true, force: true }); }
+  } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
 });
 
 test('managed JSON imports and startup migrations publish inline images in shared durable storage', async () => {
@@ -248,5 +248,5 @@ test('managed JSON imports and startup migrations publish inline images in share
     response = await server.api(`/api/content/${id}`, { manager: false, token: gm.welcome.contentToken });
     assert.equal(response.status, 200); assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
     assert.deepEqual(Buffer.from(JSON.parse(await readFile(blobFile, 'utf8')).data, 'base64'), png);
-  } finally { await server.stop(); await rm(root, { recursive: true, force: true }); }
+  } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
 });

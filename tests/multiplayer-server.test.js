@@ -173,7 +173,7 @@ async function stopServer(runtime, { removeMap = true } = {}) {
       ]);
     }
   }
-  if (removeMap) await rm(runtime.mapDir, { recursive: true, force: true });
+  if (removeMap) await rm(runtime.mapDir, { recursive: true, force: true, maxRetries: 6 });
 }
 
 async function durableWorld(mapDir) {
@@ -3004,14 +3004,15 @@ test('LAN validates Lanzhou house entry, return, recycling and re-entry against 
   } finally {
     gm?.ws.close();
     if (runtime) await stopServer(runtime);
-    else await rm(dir, { recursive: true, force: true });
+    else await rm(dir, { recursive: true, force: true, maxRetries: 6 });
   }
 });
 
 test('LAN creates canonical owned summons and orbs without generic template grants', async () => {
   const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
-  const runtime = await startServer();
-  let gm, player;
+  const { affiliationSpawnOperation } = await import('../src/ui/affiliations-panel.js');
+  let runtime = await startServer();
+  let gm, player, coOwner;
   try {
     gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
     const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
@@ -3022,9 +3023,13 @@ test('LAN creates canonical owned summons and orbs without generic template gran
     state.preferences.entitySystem.actors[0] = structuredClone(hero);
     gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
     await ready;
-    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
-    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Player', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
-    player = await openAndHello(runtime.url, { name: 'Player', requestedRole: 'player', claimCode: (await claim).claimCode });
+    async function claimOwner(name) {
+      const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+      gm.ws.send(JSON.stringify({ type: 'access.user.create', name, defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+      return openAndClaim(runtime.url, { name, claimCode: (await claim).claimCode });
+    }
+    player = await claimOwner('Player');
+    coOwner = await claimOwner('Co-owner');
     let revision = 1, seq = 0;
     async function submit(client, type, payload, denied = null) {
       const operationId = 'aff-' + (++seq);
@@ -3039,18 +3044,32 @@ test('LAN creates canonical owned summons and orbs without generic template gran
       assert.equal(snapshot.revision, revision);
       return snapshot.state.preferences.worldV2;
     }
-    const spawn = { tokenId: 'owl', ownerTokenId: 'token-a', name: 'Owl', affiliationType: 'summon', mode: 'add', baseVision: { darkvisionCells: 12 } };
+    function fromForm(kind, tokenId, values) {
+      const fields = new FormData();
+      for (const [key, value] of Object.entries(values)) fields.set(key, value);
+      return affiliationSpawnOperation(kind, fields, { sceneId: 'scene-test', tokenId, ownerTokenId: 'token-a' }).payload;
+    }
+    const spawn = fromForm('summon', 'owl', { name: 'Owl', affiliationType: 'summon', shareVision: 'on',
+      shareMode: 'add', darkvisionCells: 12, truesightCells: 0, followOnTransition: 'on' });
     await submit(player, 'token.affiliation.spawn', { ...spawn, ownerTokenId: 'token-b' }, 'token_not_controlled');
+    await submit(player, 'token.affiliation.spawn', { ...spawn, sceneId: 'stale-scene' }, 'scene_not_active');
     await submit(gm, 'token.affiliation.spawn', { ...spawn, tokenId: 'gm-owl' });
     await submit(player, 'token.affiliation.dismiss', { tokenId: 'gm-owl' }, 'token_not_controlled');
     const lookup = (w, id) => w.scenes[0].tokens.find(t => t.id === id);
     const owl = await submit(player, 'token.affiliation.spawn', spawn);
     assert.equal(lookup(owl, 'owl').effects[0].visionShare.mode, 'add');
+    assert.equal(lookup(owl, 'owl').followOnTransition, true);
+    const move = { tokenId: 'owl', placement: 'map', x: 14, y: 10 };
+    await submit(coOwner, 'token.move', move, 'token_not_controlled');
+    await submit(coOwner, 'token.affiliation.dismiss', { tokenId: 'owl' }, 'token_not_controlled');
+    await submit(player, 'token.move', { ...move, tokenId: 'gm-owl' }, 'token_not_controlled');
+    await submit(player, 'token.move', move);
     for (const mode of ['replace','off','add']) {
       const changed = await submit(player, 'token.affiliation.share', { tokenId: 'owl', mode });
       assert.equal(lookup(changed, 'owl').effects[0]?.visionShare.mode ?? 'off', mode);
     }
-    const world = await submit(player, 'token.affiliation.spawn', { ...spawn, tokenId: 'orb', affiliationType: 'light_construct', lightSource: { brightCells: 2, dimCells: 4 } });
+    const world = await submit(player, 'token.affiliation.spawn', fromForm('light', 'orb', { name: 'Orb', brightCells: 0, dimCells: 4 }));
+    assert.equal(lookup(world, 'orb').effects[0].lightSource.brightCells, 0);
     assert.equal(lookup(world, 'orb').effects[0].lightSource.dimCells, 4);
     assert.equal(lookup(world, 'orb').effects[0].visionShare, undefined);
     for (const token of world.scenes[0].tokens) for (const effect of token.effects || []) {
@@ -3063,11 +3082,254 @@ test('LAN creates canonical owned summons and orbs without generic template gran
       assert.equal(actor.effects.some(e => e.lightSource?.sourceItemId === 'torch'), active);
       assert.equal(actor.system.inventory[0].lighting.lit, active);
     }
+    const { userId, authToken } = player.bound;
+    const closed = new Promise(resolve => player.ws.addEventListener('close', resolve, { once: true }));
+    player.ws.close();
+    await closed;
+    player = await openAndHello(runtime.url, { name: 'Player', requestedRole: 'player', userId, authToken });
+    assert.equal(lookup(player.welcome.world.state.preferences.worldV2, 'owl').controllerPlayerId, userId);
+    await submit(player, 'token.affiliation.share', { tokenId: 'owl', mode: 'off' });
+    async function setOwner(level) {
+      const changed = waitForMessage(player.ws, m => m.type === 'audience.snapshot' && m.reason === 'access.permissions.updated');
+      gm.ws.send(JSON.stringify({ type: 'access.user.update', userId, defaultActorId: '', ownership: { 'actor-a': level } }));
+      return (await changed).state.preferences.worldV2;
+    }
+    const revoked = await setOwner('observer');
+    await submit(player, 'token.move', { ...move, x: 15 }, 'token_not_controlled');
+    await submit(player, 'token.affiliation.share', { tokenId: 'owl', mode: 'add' }, 'token_not_controlled');
+    await submit(player, 'token.affiliation.dismiss', { tokenId: 'orb' }, 'token_not_controlled');
+    const deniedSource = waitForMessage(player.ws, m => m.type === 'vision.source.denied');
+    player.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: 'owl' }));
+    await deniedSource;
+    assert.notEqual(lookup(revoked, 'owl')?.controllerPlayerId, userId);
+    await setOwner('owner');
     for (const tokenId of ['owl','orb']) {
       const after = await submit(player, 'token.affiliation.dismiss', { tokenId });
       assert.ok(!lookup(after, tokenId));
       assert.ok(!after.actors.some(a => a.affiliationTokenId === tokenId));
     }
+    await submit(gm, 'token.affiliation.dismiss', { tokenId: 'gm-owl' });
     assert.equal((await durableWorld(runtime.mapDir)).revision, revision);
+    await stopServer(runtime, { removeMap: false });
+    runtime = await startServer({}, runtime.mapDir);
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const restored = gm.welcome.world.state.preferences.worldV2;
+    assert.equal(gm.welcome.world.revision, revision);
+    assert.ok(!restored.scenes[0].tokens.some(token => token.affiliationType));
+    assert.ok(!restored.actors.some(actor => actor.affiliationTokenId));
+  } finally { gm?.ws.close(); player?.ws.close(); coOwner?.ws.close(); await stopServer(runtime); }
+});
+
+test('pit movement verifies the landing, keeps GM-only reposition and restores the depth on reconnect', async () => {
+  const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
+  const runtime = await startServer();
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.sceneEvents = [{ id: 'crater', type: 'damage', objectIds: [], clipHits: [], destructionTier: 'L0',
+      areaSnapshot: { id: 'blast', shape: 'circle', origin: { x: 14, y: 10 }, radius: 3 },
+      craterPolygon: [[11, 7], [17, 7], [17, 13], [11, 13]] }];
+    state.sceneEvents = structuredClone(scene.sceneEvents);
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await ready;
+    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Scout', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+    player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
+    let revision = 1;
+    const position = snapshot => {
+      const token = snapshot.state.preferences.worldV2.scenes[0].tokens.find(t => t.id === 'token-a');
+      return [token.x, token.y, token.elevationMeters];
+    };
+    async function move(operationId, type, changes, denied) {
+      const payload = { sceneId: scene.id, tokenId: 'token-a', placement: 'map', movementMode: 'walk', ...changes };
+      const pending = waitForMessage(player.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
+      player.ws.send(JSON.stringify({ type: 'document.batch', operationId, baseRevision: revision,
+        operationSchema: WORLD_OPERATION_SCHEMA_VERSION, writes: worldOperationsToDocumentWrites([{ type, payload }],
+          { worldId: 'world-test', sceneId: scene.id, operationId }) }));
+      const result = await pending;
+      assert.equal(result.type, denied ? 'document.batch.denied' : 'document.batch.ack', JSON.stringify(result));
+      if (denied) assert.equal(result.code, denied);
+      else revision++;
+      assert.equal(result.revision, revision);
+    }
+    const jump = { x: 12.2, y: 10, elevationMeters: -1.524, verticalAction: 'pit-jump' };
+    await move('pit-reposition', 'token.reposition', jump, 'token_reposition_gm_only');
+    await move('pit-down', 'token.move', jump);
+    assert.deepEqual(position(await requestWorldSnapshot(gm.ws)), [12.2, 10, -1.524]);
+    const { userId, authToken } = player.bound;
+    const closed = new Promise(resolve => player.ws.addEventListener('close', resolve, { once: true }));
+    player.ws.close();
+    await closed;
+    player = await openAndHello(runtime.url, { name: 'Scout', requestedRole: 'player', userId, authToken });
+    assert.deepEqual(position(player.welcome.world), [12.2, 10, -1.524]);
+    const climb = { x: 9.8, y: 10, elevationMeters: 0, verticalAction: 'pit-climb' };
+    await move('pit-teleport', 'token.move', { ...climb, x: 100 }, 'invalid_pit_destination');
+    await move('pit-up', 'token.move', climb);
+    assert.deepEqual(position(await requestWorldSnapshot(gm.ws)), [9.8, 10, 0]);
+    assert.deepEqual(position(await durableWorld(runtime.mapDir)), [9.8, 10, 0]);
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+});
+
+test('tavern window and light writes use controlled tokens and preserve GM and other players’ lights', async () => {
+  const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
+  const { MapPackageStore } = await import('../deployment/local-server/package-store.mjs');
+  const bytes = await readFile(new URL('../resources/bundled-maps/边境酒馆旅店-1.0.1.rpgmap', import.meta.url));
+  const mapDir = await mkdtemp(path.join(tmpdir(), 'rpgmap-tavern-'));
+  const store = await new MapPackageStore({ root: path.join(mapDir, 'packages', 'maps') }).initialize();
+  await store.install(bytes);
+  const runtime = await startServer({}, mapDir);
+  let gm, player, other;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.mapPackage = { id: 'frontier-tavern-inn', version: '1.0.1' };
+    scene.tokens = scene.tokens.slice(0, 2);
+    Object.assign(scene.tokens[0], { x: 11.4, y: 20.25, floorId: 'L4-1' });
+    state.preferences.entitySystem.tokens = structuredClone(scene.tokens);
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await ready;
+    async function join(name) {
+      const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+      gm.ws.send(JSON.stringify({ type: 'access.user.create', name, defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+      return openAndClaim(runtime.url, { name, claimCode: (await claim).claimCode });
+    }
+    player = await join('Scout');
+    other = await join('Companion');
+    let revision = 1, seq = 0;
+    const snapshot = async () => (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.scenes[0];
+    async function submit(client, type, fields, denied) {
+      const operationId = 'tavern-' + (++seq);
+      const payload = { sceneId: scene.id, ...fields };
+      const writes = worldOperationsToDocumentWrites([{ type, payload }], { worldId: 'world-test', sceneId: scene.id, operationId });
+      const pending = waitForMessage(client.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
+      client.ws.send(JSON.stringify({ type: 'document.batch', operationId, baseRevision: revision,
+        operationSchema: WORLD_OPERATION_SCHEMA_VERSION, writes }));
+      const result = await pending;
+      assert.equal(result.type, denied ? 'document.batch.denied' : 'document.batch.ack', JSON.stringify(result));
+      if (denied) assert.equal(result.code, denied, JSON.stringify(result));
+      else revision++;
+      assert.equal(result.revision, revision);
+    }
+    const window = { featureId: 'tavern-win-south-west', tokenId: 'token-a' };
+    await submit(player, 'window.traverse', { ...window, tokenId: 'token-b' }, 'token_not_controlled');
+    await submit(player, 'scene.window.shutter', { ...window, shuttered: true });
+    assert.equal((await snapshot()).featureStates[window.featureId].shuttered, true);
+    await submit(player, 'scene.window.shutter', { ...window, shuttered: false });
+    await submit(player, 'window.traverse', window);
+    assert.ok((await snapshot()).tokens.find(t => t.id === window.tokenId).y < 19.05);
+
+    const light = { x: 12, y: 18, preset: 'normal', ownerId: 'gm', createdByRole: 'gm' };
+    await submit(gm, 'light.place', { light: { ...light, id: 'fixed' } });
+    await submit(player, 'light.place', { light: { ...light, id: 'mine' } });
+    await submit(other, 'light.place', { light: { ...light, id: 'theirs' } });
+    const before = (await snapshot()).lights;
+    const mine = before.find(l => l.id === 'mine');
+    assert.equal(mine.ownerId, player.bound.userId);
+    assert.equal(mine.createdByRole, 'player');
+    assert.equal(before.find(l => l.id === 'theirs').ownerId, other.bound.userId);
+    for (const lightId of ['fixed', 'theirs']) {
+      await submit(player, 'light.move', { lightId, x: 14, y: 18 }, 'light_not_owned');
+      await submit(player, 'light.move', { lightId, lightIds: ['mine'], x: 14, y: 18 }, 'light_not_owned');
+      await submit(player, 'light.update', { lightIds: ['mine', lightId], patch: { state: 'destroyed' } }, 'light_not_owned');
+      await submit(player, 'light.remove', { lightIds: ['mine', lightId] }, 'light_not_owned');
+    }
+    assert.deepEqual((await snapshot()).lights, before);
+    await submit(player, 'light.move', { lightId: 'mine', x: 13, y: 17 });
+    await submit(player, 'light.update', { lightIds: ['mine'], patch: { state: 'extinguished' } });
+    const moved = (await snapshot()).lights.find(l => l.id === 'mine');
+    assert.deepEqual([moved.x, moved.y, moved.state], [13, 17, 'extinguished']);
+    await submit(player, 'light.remove', { lightIds: ['mine'] });
+    const saved = await durableWorld(runtime.mapDir);
+    assert.equal(saved.revision, revision);
+    assert.deepEqual(saved.state.preferences.worldV2.scenes[0].lights, before.filter(l => l.id !== 'mine'));
+  } finally { gm?.ws.close(); player?.ws.close(); other?.ws.close(); await stopServer(runtime); }
+});
+
+test('a player can drop only their own nearby token through a live tavern slab breach', async () => {
+  const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
+  const { MapPackageStore } = await import('../deployment/local-server/package-store.mjs');
+  const { inspectMapArchive } = await import('../src/packages/map-archive.js');
+  const { commitProgressiveDamageEvent } = await import('../src/engine/state.js');
+  const { listScenePortals } = await import('../src/engine/portals.js');
+  const bytes = await readFile(new URL('../resources/bundled-maps/边境酒馆旅店-1.0.1.rpgmap', import.meta.url));
+  const { data: map } = inspectMapArchive(bytes);
+  const mapDir = await mkdtemp(path.join(tmpdir(), 'rpgmap-slab-'));
+  const store = await new MapPackageStore({ root: path.join(mapDir, 'packages', 'maps') }).initialize();
+  await store.install(bytes);
+  const runtime = await startServer({}, mapDir);
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.mapPackage = { id: map.id, version: map.version };
+    const [owner, foreign] = scene.tokens;
+    Object.assign(owner, { x: 18.7, y: 15.5, floorId: 'L4-2', elevationMeters: 3 });
+    Object.assign(foreign, { x: 17.3, y: 15.5, floorId: 'L4-2', elevationMeters: 3 });
+    scene.tokens = [owner, foreign, { ...structuredClone(owner), id: 'far-away', x: 24 }];
+    state.preferences.entitySystem.tokens = structuredClone(scene.tokens);
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await ready;
+    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Scout', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+    player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
+    let revision = 1, seq = 0;
+    async function submit(client, type, fields, denied) {
+      const operationId = 'slab-' + (++seq);
+      const writes = worldOperationsToDocumentWrites([{ type, payload: { sceneId: scene.id, ...fields } }],
+        { worldId: 'world-test', sceneId: scene.id, operationId });
+      const pending = waitForMessage(client.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
+      const commits = denied ? [] : [gm, player].map(peer => waitForMessage(peer.ws,
+        m => m.type === 'document.batch.committed' && m.operationId === operationId));
+      client.ws.send(JSON.stringify({ type: 'document.batch', operationId, baseRevision: revision,
+        operationSchema: WORLD_OPERATION_SCHEMA_VERSION, writes }));
+      const [result, ...changes] = await Promise.all([pending, ...commits]);
+      assert.equal(result.type, denied ? 'document.batch.denied' : 'document.batch.ack', JSON.stringify(result));
+      if (denied) assert.equal(result.code, denied, JSON.stringify(result));
+      else revision++;
+      assert.equal(result.revision, revision);
+      return changes;
+    }
+    const blast = commitProgressiveDamageEvent(scene, { id: 'blast', shape: 'circle',
+      origin: { x: 18, y: 15.5 }, radius: 0.5, sourceFloorId: 'L4-2', zRange: [3, 6],
+      damageAmount: 45, destructionEnabled: true, destructionMode: 'obliterate' }, map.features, ['prop'], map);
+    await submit(gm, 'scene.content.replace', { expectedSceneEvents: [], sceneEvents: blast.state.sceneEvents });
+    const [host, peer] = await Promise.all([requestWorldSnapshot(gm.ws), requestWorldSnapshot(player.ws)]);
+    const sceneOf = state => state.preferences.worldV2.scenes[0];
+    const portal = listScenePortals({ mapPackage: map, scene: sceneOf(peer.state) }).find(p => p.reason === 'slab-breach');
+    assert.ok(portal);
+    const position = (state, id = owner.id) => {
+      const token = sceneOf(state).tokens.find(t => t.id === id);
+      return [token.floorId, token.x, token.y, token.elevationMeters];
+    };
+    assert.deepEqual(position(peer.state), ['L4-2', 18.7, 15.5, 3]);
+    const drop = { tokenId: owner.id, portalId: portal.id };
+    await submit(player, 'token.upsert', { token: { ...owner, floorId: 'L4-1', elevationMeters: 0 } }, 'token_upsert_gm_only');
+    await submit(player, 'token.slabDrop', { ...drop, tokenId: foreign.id }, 'portal_permission_denied');
+    await submit(player, 'token.slabDrop', { ...drop, tokenId: 'far-away' }, 'portal_out_of_range');
+    await submit(player, 'token.slabDrop', { ...drop, portalId: portal.id + '-missing' }, 'portal_not_found');
+    for (const forged of [{ x: 3, y: 3 }, { floorId: 'L4-2' }, { elevationMeters: 30 }]) {
+      await submit(player, 'token.slabDrop', { ...drop, ...forged }, 'portal_invalid_payload');
+    }
+    const [gmCommit, playerCommit] = await submit(player, 'token.slabDrop', drop);
+    await submit(player, 'token.slabDrop', drop, 'portal_wrong_floor');
+    const landed = ['L4-1', portal.targetX, portal.targetY, 0];
+    assert.deepEqual(position(applyDocumentChanges(host.state, gmCommit.changes)), landed);
+    assert.deepEqual(position(applyDocumentChanges(peer.state, playerCommit.changes)), landed);
+    const saved = await durableWorld(runtime.mapDir);
+    assert.deepEqual(position(saved.state), landed);
+    for (const id of [foreign.id, 'far-away']) assert.deepEqual(position(saved.state, id), position(host.state, id));
+    const { userId, authToken } = player.bound;
+    const closed = new Promise(resolve => player.ws.addEventListener('close', resolve, { once: true }));
+    player.ws.close();
+    await closed;
+    player = await openAndHello(runtime.url, { name: 'Scout', requestedRole: 'player', userId, authToken });
+    assert.deepEqual(position(player.welcome.world.state), landed);
   } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
 });

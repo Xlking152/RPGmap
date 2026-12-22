@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { buildDesktopRuntime } from './build-desktop-runtime.mjs';
 import { verifyDesktopStage, verifyDesktopInstallation } from './verify-desktop-package.mjs';
+import { retryDesktopFileLock } from './desktop-file-lock.mjs';
 
 const require = createRequire(import.meta.url);
 const config = require('../desktop/builder.config.cjs');
@@ -26,25 +27,25 @@ if (stageOnly) {
   execFileSync(process.execPath, [require.resolve('electron/install.js')], { cwd: root, stdio: 'inherit', windowsHide: true });
   const { build, Platform, Arch } = await import('electron-builder');
   const directoryOnly = process.argv.includes('--dir');
-  const built = await build({
+  const built = await retryDesktopFileLock(() => build({
     projectDir: root,
     targets: Platform.WINDOWS.createTarget(directoryOnly ? 'dir' : 'nsis', Arch.x64),
     config: { ...config, electronVersion: stage.version.electron, electronDist: path.join(root, 'node_modules', 'electron', 'dist'), directories: { ...config.directories, app: 'artifact/desktop-stage/application' } },
-  });
+  }));
   const installation = path.join(root, 'artifact', 'desktop', 'win-unpacked');
-  await verifyDesktopInstallation(installation, stage.stageRoot);
+  await retryDesktopFileLock(() => verifyDesktopInstallation(installation, stage.stageRoot));
   if (!directoryOnly) {
     const installer = built.find(item => /RPGmap-Setup-.+\.exe$/.test(item));
     if (!installer) throw new Error('未生成 NSIS 安装器。');
     if (sourceStatus() || execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim() !== stage.version.commit) throw new Error('打包期间源码发生改变，不能冻结产物。');
     const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-    const bytes = await readFile(installer);
+    const bytes = await retryDesktopFileLock(() => readFile(installer));
     const receipt = {
       schemaVersion: 1, version: stage.version.version, sourceCommit: stage.version.commit, sourceDirty: false,
       installer: { file: path.basename(installer), sha256: digest(bytes), bytes: bytes.length },
       stage: { installManifestSha256: digest(await readFile(path.join(stage.stageRoot, 'INSTALL-MANIFEST.json'))),
         verified: true, version: stage.version.version, sourceCommit: stage.version.commit, sourceDirty: false },
-      installation: { executableSha256: digest(await readFile(path.join(installation, 'RPGmap.exe'))) },
+      installation: { executableSha256: digest(await retryDesktopFileLock(() => readFile(path.join(installation, 'RPGmap.exe')))) },
       checks: { desktopStage: 'passed', desktopInstallation: 'passed' },
     };
     await writeFile(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`);

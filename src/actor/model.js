@@ -1,6 +1,7 @@
 import { getCompatibilityRuleset } from '../ruleset/active-compat.js';
 import { normalizeActorClassification } from './classification.js';
 import { normalizeActorPublicProfile } from './public-profile.js';
+import { reconcileItemLight } from './item-light.js';
 
 const clone = structuredClone;
 
@@ -223,6 +224,13 @@ export function performActorOperation(actor, operation = {}, context = {}) {
   }
   actor.system = actorRules(ruleset).normalizeSystem(actor.system, { actor, ...context });
   const result = actorRules(ruleset).applyRuntimeOperation(actor, clone(operation), context) || {};
+  if (result.changed && ['item.consume', 'item.upsert', 'item.delete'].includes(operation.type)) {
+    const itemId = result.value?.id ?? String(operation.itemId ?? operation.id ?? '').trim();
+    if (itemId) {
+      const light = reconcileItemLight(actor, itemId, operation.type === 'item.upsert');
+      if (light && result.value?.lighting) result.value.lighting = clone(light);
+    }
+  }
   if (result.changed) actor.updatedAt = new Date().toISOString();
   return {
     changed: result.changed === true,

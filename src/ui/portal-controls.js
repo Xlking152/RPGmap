@@ -3,7 +3,8 @@ import { worldToLatLng } from '../engine/geometry.js';
 import { readConnectionState } from '../multiplayer/connection-state.js';
 import { listSceneWindows, resolveWindowTraversal, WINDOW_TRAVERSE_MAX_RANGE_METERS, distanceTokenToWindowMeters } from '../interaction/window-authority.js';
 import { deriveSceneState } from '../engine/state.js';
-import { terrainElevationAt } from '../elevation/model.js';
+import { primaryFloorId } from '../engine/floors.js';
+import { resolvePitMove } from '../movement/pit.js';
 
 const STYLE_ID = 'rpgmap-portal-controls-style';
 
@@ -230,6 +231,7 @@ export function createPortalControlsSystem() {
             const windows = listSceneWindows(activeScene, api.mapPackage);
             for (const win of windows) {
               if (!win.center) continue;
+              if (!isGm && (activeToken.floorId || primaryFloorId(api.mapPackage)) !== win.floorId) continue;
               if (activeFloorId && win.floorId && String(win.floorId) !== String(activeFloorId)) continue;
               const feature = api.mapPackage.features.find(f => String(f?.id) === win.id);
               if (!feature) continue;
@@ -299,117 +301,31 @@ export function createPortalControlsSystem() {
               winMarker.addTo(layer);
             }
 
-            // Phase 6.4: L0 crater / pit context capsule ("跳入深坑 (-Xm)" / "爬出深坑")
-            const derivedState = deriveSceneState(activeScene.sceneEvents || []);
-            const bands = Array.isArray(derivedState?.l0DepthBands) ? derivedState.l0DepthBands : [];
-            const negZones = (Array.isArray(api.mapPackage?.terrainElevationZones) ? api.mapPackage.terrainElevationZones : [])
-              .filter(z => z && Array.isArray(z.polygon) && z.polygon.length >= 3 && Number(z.elevationMeters) < 0);
-            const pitPolys = [
-              ...bands.filter(b => b?.polygon?.length >= 3).map(b => ({
-                id: String(b.id || 'pit-band'),
-                polygon: b.polygon,
-                depthMeters: Math.abs(Number(b.depthMeters) || 1.5),
-              })),
-              ...negZones.map(z => ({
-                id: String(z.id || 'elev-pit'),
-                polygon: z.polygon,
-                depthMeters: Math.abs(Number(z.elevationMeters) || 1.5),
-              })),
-            ];
-            if (pitPolys.length) {
-              const tokenElev = Number(activeToken.elevationMeters) || 0;
-              const hereElev = terrainElevationAt(activeToken, api.mapPackage, derivedState);
-              const centroidOf = (poly) => {
-                let sx = 0, sy = 0, n = 0;
-                for (const p of poly) {
-                  const px = Array.isArray(p) ? Number(p[0]) : Number(p?.x);
-                  const py = Array.isArray(p) ? Number(p[1]) : Number(p?.y);
-                  if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-                  sx += px; sy += py; n += 1;
+            const pit = resolvePitMove(activeToken, api.mapPackage, deriveSceneState(activeScene.sceneEvents || []));
+            if (pit && (!activeFloorId || (activeToken.floorId || primaryFloorId(api.mapPackage)) === activeFloorId)) {
+              const climb = pit.verticalAction === 'pit-climb';
+              const label = climb ? '爬出深坑' : '跳入深坑';
+              const depth = Number(pit.elevationMeters.toFixed(3));
+              const latlng = worldToLatLng(climb ? activeToken : pit, api.mapPackage.height);
+              const icon = L.divIcon({
+                className: 'rpgmap-portal-icon-host',
+                iconSize: [0, 0],
+                html: `<button type="button" class="rpgmap-portal-marker kind-pit" style="--portal-offset-y:${climb ? 38 : 26}px" data-pit-action="${climb ? 'climb' : 'jump'}" title="${label}"><span aria-hidden="true">${climb ? '↑' : '⤓'}</span><span>${label}${climb ? '' : ' (' + depth + 'm)'}</span></button>`,
+              });
+              const marker = L.marker(latlng, { pane: 'portalPane', interactive: true, icon, keyboard: true });
+              marker.on('click', async event => {
+                L.DomEvent.stopPropagation(event);
+                try {
+                  await api.world.performOperations([{
+                    type: 'token.move',
+                    payload: { sceneId: activeScene.id, tokenId: activeToken.id, placement: 'map', movementMode: 'walk', ...pit },
+                  }], { source: climb ? 'pit:climb-out' : 'pit:jump-in' });
+                  api.showToast?.(`已${label}（高程 ${depth}m）`, 'success');
+                } catch (err) {
+                  api.showToast?.(err?.message || `无法${label}`, 'error');
                 }
-                return n ? { x: sx / n, y: sy / n } : null;
-              };
-              const nearestPitEdge = (poly) => {
-                let bestD = Infinity, bestPt = null;
-                for (const p of poly) {
-                  const px = Array.isArray(p) ? Number(p[0]) : Number(p?.x);
-                  const py = Array.isArray(p) ? Number(p[1]) : Number(p?.y);
-                  if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-                  const d = Math.hypot(Number(activeToken.x) - px, Number(activeToken.y) - py) * metersPerUnit;
-                  if (d < bestD) { bestD = d; bestPt = { x: px, y: py }; }
-                }
-                return { distMeters: bestD, point: bestPt };
-              };
-              if (hereElev < -0.25 && tokenElev <= hereElev + 0.5) {
-                const matched = pitPolys[0];
-                const edge = nearestPitEdge(matched.polygon);
-                const c = centroidOf(matched.polygon) || activeToken;
-                const dirX = (edge.point?.x ?? activeToken.x) - c.x;
-                const dirY = (edge.point?.y ?? activeToken.y) - c.y;
-                const len = Math.hypot(dirX, dirY) || 1;
-                const exitPt = {
-                  x: Number((Number(activeToken.x) + (dirX / len) * (1.2 / metersPerUnit)).toFixed(3)),
-                  y: Number((Number(activeToken.y) + (dirY / len) * (1.2 / metersPerUnit)).toFixed(3)),
-                };
-                const climbLatLng = worldToLatLng({ x: activeToken.x, y: activeToken.y }, api.mapPackage.height);
-                const climbIcon = L.divIcon({
-                  className: 'rpgmap-portal-icon-host',
-                  iconSize: [0, 0],
-                  html: `<button type="button" class="rpgmap-portal-marker kind-pit" style="--portal-offset-y:38px" data-pit-action="climb" title="爬出深坑恢复地面高程"><span aria-hidden="true">↑</span><span>爬出深坑</span></button>`,
-                });
-                const climbMarker = L.marker(climbLatLng, { pane: 'portalPane', interactive: true, icon: climbIcon, keyboard: true });
-                climbMarker.on('click', async (event) => {
-                  L.DomEvent.stopPropagation(event);
-                  try {
-                    const targetElev = Number(terrainElevationAt(exitPt, api.mapPackage, derivedState)) || 0;
-                    await api.world.performOperations([{
-                      type: 'token.reposition',
-                      payload: { sceneId: activeScene.id, tokenId: activeToken.id, x: exitPt.x, y: exitPt.y, elevationMeters: targetElev },
-                    }], { source: 'pit:climb-out' });
-                    api.showToast?.(`已爬出深坑（高程 ${targetElev}m）`, 'success');
-                  } catch (err) {
-                    api.showToast?.(err?.message || '无法爬出深坑', 'error');
-                  }
-                });
-                climbMarker.addTo(layer);
-              } else {
-                let bestPit = null;
-                for (const pit of pitPolys) {
-                  const { distMeters } = nearestPitEdge(pit.polygon);
-                  if (distMeters <= 3.5 && (!bestPit || distMeters < bestPit.distMeters)) {
-                    bestPit = { ...pit, distMeters, center: centroidOf(pit.polygon) };
-                  }
-                }
-                if (bestPit?.center) {
-                  const pitElev = Number((-Math.abs(bestPit.depthMeters)).toFixed(1));
-                  const pitLatLng = worldToLatLng(bestPit.center, api.mapPackage.height);
-                  const jumpIcon = L.divIcon({
-                    className: 'rpgmap-portal-icon-host',
-                    iconSize: [0, 0],
-                    html: `<span class="rpgmap-portal-anchor kind-breach" aria-hidden="true"></span><button type="button" class="rpgmap-portal-marker kind-pit" style="--portal-offset-y:26px" data-pit-action="jump" data-pit-id="${escapeHtml(bestPit.id)}" title="跳入深坑"><span aria-hidden="true">⤓</span><span>跳入深坑 (${pitElev}m)</span></button>`,
-                  });
-                  const jumpMarker = L.marker(pitLatLng, { pane: 'portalPane', interactive: true, icon: jumpIcon, keyboard: true });
-                  jumpMarker.on('click', async (event) => {
-                    L.DomEvent.stopPropagation(event);
-                    try {
-                      await api.world.performOperations([{
-                        type: 'token.reposition',
-                        payload: {
-                          sceneId: activeScene.id,
-                          tokenId: activeToken.id,
-                          x: Number(bestPit.center.x.toFixed(3)),
-                          y: Number(bestPit.center.y.toFixed(3)),
-                          elevationMeters: pitElev,
-                        },
-                      }], { source: 'pit:jump-in' });
-                      api.showToast?.(`已跳入深坑（高程 ${pitElev}m）`, 'success');
-                    } catch (err) {
-                      api.showToast?.(err?.message || '无法跳入深坑', 'error');
-                    }
-                  });
-                  jumpMarker.addTo(layer);
-                }
-              }
+              });
+              marker.addTo(layer);
             }
           }
         }
@@ -429,6 +345,7 @@ export function createPortalControlsSystem() {
         'multiplayer:status',
       ];
       const off = events.map((name) => api.on?.(name, render));
+      off.push(api.selection?.subscribe?.(render));
       off.push(api.on?.('app:destroy', () => {
         off.forEach((fn) => fn?.());
         layer.clearLayers();

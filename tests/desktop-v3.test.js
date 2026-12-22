@@ -358,6 +358,8 @@ test('desktop stage requires bundled Lanzhou archive for 3.3.0 and later', async
 test('NSIS uninstaller cleans packaged mcp and bundled-maps directories without touching user data', async () => {
   const nsh = await readFile(path.join(root, 'desktop', 'installer.nsh'), 'utf8');
   assert.doesNotMatch(nsh, /!macro customInit/);
+  assert.match(nsh, /rpgmap_delete_retry:[\s\S]*?Delete "\$R2"\s+IfFileExists "\$R2" 0 rpgmap_manifest_loop[\s\S]*?IntCmp \$R6 40 rpgmap_delete_failed[\s\S]*?Goto rpgmap_delete_retry/);
+  assert.match(nsh, /rpgmap_delete_failed:\s+FileClose \$R0\s+Abort/);
   for (const script of ['desktop-installer-smoke', 'desktop-release-acceptance']) {
     const driver = await readFile(path.join(root, 'scripts', script + '.ps1'), 'utf8');
     assert.match(driver, /require\(process.argv\[1\]\).nsis.guid/);

@@ -7,7 +7,7 @@ import {
 import { applyDocumentChanges } from '../documents/changes.js';
 import { worldOperationsToDocumentWrites } from '../documents/protocol.js';
 import { STATUS_SCHEMA_VERSION } from '../status/model.js';
-import { ACCESS_SCHEMA_VERSION, canPlaceActorTemplate } from '../permissions/model.js';
+import { ACCESS_SCHEMA_VERSION, canControlAffiliation, canPlaceActorTemplate } from '../permissions/model.js';
 import { escapeMultiplayerHtml as escapeHtml } from './access-ui.js';
 import { createMultiplayerSessionStorage, stageSceneReloadConnection, clearSceneReloadConnection } from './session.js';
 import { createOperationId, parseTransportMessage, sendTransportMessage } from './transport.js';
@@ -17,7 +17,11 @@ import { sourceAudienceSnapshotChanges } from './audience-snapshot.js';
 import { renderUiIcon } from '../ui/icons.js';
 
 const REVISION_CONFLICT_RETRY_LIMIT = 3;
-const REVISION_RETRY_INTENTS = new Set(['chat.append', 'status.apply', 'status.remove']);
+// A portal arrival can publish exploration while the form is being submitted.
+// Spawn/dismiss target a stable token ID. The server revalidates ownership
+// and the target on retry. Never replay an absolute share-mode replacement.
+const REVISION_RETRY_INTENTS = new Set(['chat.append', 'status.apply', 'status.remove',
+  'token.affiliation.spawn', 'token.affiliation.dismiss']);
 
 function canRetryDocumentIntent(operation) {
   return operation?.documentBatch === true && Array.isArray(operation.writes) && operation.writes.length > 0
@@ -478,6 +482,8 @@ export function createMultiplayerController() {
         if (session?.role === 'gm') return true;
         const token = api.tokens?.get?.(tokenId);
         if (!token) return false;
+        if (token.affiliationType) return canControlAffiliation(token, session?.userId,
+          api.multiplayer.getActorAccessLevel(token.ownerActorId));
         if ((token.controllerUserIds || []).map(String).includes(String(session?.userId || ''))) return true;
         // These predicates only read state. Public World/getState snapshots
         // remain detached, but copying them for every Token during a render

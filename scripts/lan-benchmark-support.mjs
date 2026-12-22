@@ -183,7 +183,7 @@ export async function stopBenchmarkServer(runtime) {
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || !path.basename(relative).startsWith('rpgmap-lan-benchmark-')) {
     throw new Error(`Refusing to remove unexpected benchmark directory: ${runtime.mapDir}`);
   }
-  await rm(runtime.mapDir, { recursive: true, force: true });
+  await rm(runtime.mapDir, { recursive: true, force: true, maxRetries: 6 });
 }
 
 export async function connectBenchmarkClient(runtime, schemas, hello) {

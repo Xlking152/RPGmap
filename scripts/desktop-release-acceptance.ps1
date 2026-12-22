@@ -6,6 +6,8 @@
   [Parameter(Mandatory)][string]$PreviousInstaller,
   [Parameter(Mandatory)][string]$PreviousInstallerSha256,
   [Parameter(Mandatory)][string]$PreviousSourceCommit,
+  [string]$ExpectedPreviousVersion = '',
+  [string]$CandidateStage = '',
   [string]$UnpackedExecutable = '',
   [string]$LegacyDirectory = '',
   [string]$MinimalMap = ''
@@ -34,9 +36,13 @@ function Assert-RegisteredTarget {
 $findings = [Collections.Generic.List[object]]::new()
 $previousExpectedSource = $env:RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT
 $testInstallationStarted = $false
+$testOwnsRegistration = $false
 $completed = $false
 $currentApplicationVersion = (Get-Content -LiteralPath (Join-Path $taskRoot 'package.json') -Raw | ConvertFrom-Json).version
 $previousApplicationVersion = $null
+$fixtureHashes = @{}
+$fixturePackageHashes = @{}
+$hostedWindows = $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_OS -eq 'Windows'
 
 function Assert-Acceptance([bool]$Condition, [string]$Description) {
   if (-not $Condition) { throw $Description }
@@ -54,6 +60,13 @@ function Assert-OwnedDirectory {
 function Assert-FileHash([string]$File, [string]$Expected) {
   if ($Expected -notmatch '^[0-9a-fA-F]{64}$') { throw 'A frozen SHA-256 is required.' }
   if ((Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Expected) { throw 'Installer bytes differ from the supplied frozen SHA-256.' }
+}
+function Assert-InstalledSource([string]$Commit, [string]$Version) {
+  $manifest = Get-Content -LiteralPath (Join-Path $installDirectory 'resources/INSTALL-MANIFEST.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($manifest.appId -ne 'org.rpgmap.desktop' -or $manifest.source.commit -ne $Commit -or
+      $manifest.source.sourceDirty -ne $false -or $manifest.version -ne $manifest.source.version -or
+      ($Version -and $manifest.version -ne $Version)) { throw 'Unexpected installed version or source commit.' }
+  return $manifest.version
 }
 function Install-IntoTestDirectory([string]$File) {
   Assert-NoOtherDesktop
@@ -83,9 +96,10 @@ function Remove-OwnedInstallation {
     $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw 'The test uninstaller did not finish normally.' }
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
-    while (((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $uninstallKey)) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    while (((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $installKey) -or (Test-Path -LiteralPath $uninstallKey)) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
   }
-  if ((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $uninstallKey)) { throw 'Temporary test installation registration was not cleared.' }
+  $remaining = @($program, $installKey, $uninstallKey | Where-Object { Test-Path -LiteralPath $_ })
+  if ($remaining.Count) { throw ('Temporary test installation was not cleared: ' + ($remaining -join ', ')) }
   $script:testInstallationStarted = $false
 }
 function Invoke-BrowserAcceptance([string]$Executable, [string]$Commit, [string[]]$ExtraArguments) {
@@ -98,12 +112,16 @@ function Get-FixtureHashes {
   $hashes = @{}
   foreach ($directory in @((Join-Path $dataDirectory 'worlds'), (Join-Path $dataDirectory 'packages'))) {
     Get-ChildItem -LiteralPath $directory -Recurse -File | ForEach-Object {
-      $relative = [IO.Path]::GetRelativePath($dataDirectory, $_.FullName)
+      $relative = $_.FullName.Substring($dataDirectory.Length + 1)
       $hashes[$relative] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
     }
   }
-  $catalogFile = Join-Path $dataDirectory 'config/catalog.json'
-  $hashes['config/catalog.json'] = (Get-FileHash -LiteralPath $catalogFile -Algorithm SHA256).Hash
+  foreach ($relative in @('config/catalog.json', 'config/bundled-content.json')) {
+    $file = Join-Path $dataDirectory $relative
+    if ($relative -eq 'config/catalog.json' -or (Test-Path -LiteralPath $file)) {
+      $hashes[$relative] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+    }
+  }
   return $hashes
 }
 function Get-PackageHashes {
@@ -111,7 +129,7 @@ function Get-PackageHashes {
   $packagesDirectory = Join-Path $dataDirectory 'packages'
   if (Test-Path -LiteralPath $packagesDirectory -PathType Container) {
     Get-ChildItem -LiteralPath $packagesDirectory -Recurse -File | ForEach-Object {
-      $relative = [IO.Path]::GetRelativePath($dataDirectory, $_.FullName)
+      $relative = $_.FullName.Substring($dataDirectory.Length + 1)
       $hashes[$relative] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
     }
   }
@@ -119,8 +137,13 @@ function Get-PackageHashes {
 }
 function Assert-PackageHashes([hashtable]$Before, [string]$Message) {
   $after = Get-PackageHashes
-  if ($Before.Count -ne $after.Count) { throw $Message }
+  # First launch can seed new map IDs and versions alongside the old ones.
   foreach ($file in $Before.Keys) { if ($after[$file] -ne $Before[$file]) { throw $Message } }
+  foreach ($file in $after.Keys) {
+    if (-not $Before.ContainsKey($file) -and $file -notmatch '^packages[\\/]maps[\\/]') {
+      throw 'Unexpected non-map package added during runtime upgrade.'
+    }
+  }
 }
 function Assert-FixtureHashes([hashtable]$Before) {
   $after = Get-FixtureHashes
@@ -133,18 +156,21 @@ try {
   Assert-OwnedDirectory
   foreach ($key in $registryKeys) { if (Test-Path -LiteralPath $key) { throw 'An RPGmap installation is already registered. This driver never replaces an existing user installation.' } }
   Assert-NoOtherDesktop
+  New-Item -ItemType Directory -Path $evidenceDirectory -Force | Out-Null
   $Installer = (Resolve-Path -LiteralPath $Installer).Path
   if ($Map) { $Map = (Resolve-Path -LiteralPath $Map).Path }
   $PreviousInstaller = (Resolve-Path -LiteralPath $PreviousInstaller).Path
-  if (-not $UnpackedExecutable) { $UnpackedExecutable = Join-Path $artifactRoot 'desktop/win-unpacked/RPGmap.exe' }
-  $UnpackedExecutable = (Resolve-Path -LiteralPath $UnpackedExecutable).Path
+  if ($CandidateStage) { $CandidateStage = (Resolve-Path -LiteralPath $CandidateStage).Path }
+  if ($LegacyDirectory) {
+    if (-not $UnpackedExecutable) { $UnpackedExecutable = Join-Path $artifactRoot 'desktop/win-unpacked/RPGmap.exe' }
+    $UnpackedExecutable = (Resolve-Path -LiteralPath $UnpackedExecutable).Path
+  }
   if ($ExpectedSourceCommit -notmatch '^[0-9a-fA-F]{40}$' -or $PreviousSourceCommit -notmatch '^[0-9a-fA-F]{40}$') { throw 'A full frozen source commit is required.' }
   Assert-FileHash $Installer $ExpectedInstallerSha256
   Assert-FileHash $PreviousInstaller $PreviousInstallerSha256
-  New-Item -ItemType Directory -Path $evidenceDirectory -Force | Out-Null
-
+  $testOwnsRegistration = $true
   Install-IntoTestDirectory $PreviousInstaller
-  $previousApplicationVersion = (Get-Content -LiteralPath (Join-Path $installDirectory 'resources/INSTALL-MANIFEST.json') -Raw | ConvertFrom-Json).version
+  $previousApplicationVersion = Assert-InstalledSource $PreviousSourceCommit $ExpectedPreviousVersion
   $previousBundledDir = Join-Path $installDirectory 'resources/bundled-maps'
   $previousHasBundled = (Test-Path -LiteralPath $previousBundledDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $previousBundledDir -Filter '*.rpgmap' -File).Count -gt 0)
   $previousMapArgs = @('--prepare-upgrade-fixture')
@@ -162,20 +188,27 @@ try {
   Invoke-BrowserAcceptance $program $PreviousSourceCommit $previousMapArgs
   $fixtureHashes = Get-FixtureHashes
   $fixturePackageHashes = Get-PackageHashes
-  $catalog = Get-Content -LiteralPath (Join-Path $dataDirectory 'config/catalog.json') -Raw | ConvertFrom-Json
+  if (!$fixturePackageHashes.Count) { throw 'Historical package inventory is empty.' }
+  $catalog = Get-Content -LiteralPath (Join-Path $dataDirectory 'config/catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $fixtureUsersFile = Join-Path $dataDirectory ('worlds/' + $catalog.activeWorldId + '/users.json')
-  $fixtureUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw | ConvertFrom-Json).users
+  $fixtureUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw -Encoding UTF8 | ConvertFrom-Json).users
   if (-not $fixtureUsers.Count) { throw 'The historical fixture must contain an approved Player identity.' }
   Install-IntoTestDirectory $Installer
+  [void](Assert-InstalledSource $ExpectedSourceCommit $currentApplicationVersion)
+  if ($CandidateStage) {
+    & node scripts/verify-desktop-package.mjs "--stage=$CandidateStage" "--installed=$installDirectory"
+    if ($LASTEXITCODE -ne 0) { throw 'Upgraded program files differ from the frozen stage or stale files remain.' }
+    Assert-Acceptance $true 'Upgraded program directory matches the frozen candidate before first launch'
+  }
   Assert-FixtureHashes $fixtureHashes
   Assert-Acceptance $true "Actual $previousApplicationVersion to $currentApplicationVersion installer upgrade preserves World, WAL, Player permissions, packages and catalogue bytes before the new runtime opens"
-  Invoke-BrowserAcceptance $program $ExpectedSourceCommit @('--reuse-data', '--exercise-input', '--screenshots')
-  Assert-PackageHashes $fixturePackageHashes "Upgraded $currentApplicationVersion runtime kept existing UserData/packages byte-for-byte unchanged"
+  Invoke-BrowserAcceptance $program $ExpectedSourceCommit @('--reuse-data', '--exercise-input', '--verify-upgrade-fixture', '--screenshots')
+  Assert-PackageHashes $fixturePackageHashes "Upgraded $currentApplicationVersion runtime changed or removed an existing UserData package"
   Assert-Acceptance $true "$currentApplicationVersion runtime preserves existing UserData/packages bytes after startup and restart"
-  $recoveredUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw | ConvertFrom-Json).users
+  $recoveredUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw -Encoding UTF8 | ConvertFrom-Json).users
   foreach ($user in $fixtureUsers) {
     $recovered = @($recoveredUsers | Where-Object { $_.id -eq $user.id })
-    if ($recovered.Count -ne 1 -or ($recovered[0] | ConvertTo-Json -Depth 32 -Compress) -ne ($user | ConvertTo-Json -Depth 32 -Compress)) { throw 'An existing approved Player identity changed after RC.2 restart and first drag.' }
+    if ($recovered.Count -ne 1 -or ($recovered[0] | ConvertTo-Json -Depth 32 -Compress) -cne ($user | ConvertTo-Json -Depth 32 -Compress)) { throw 'An existing approved Player identity changed after upgrade restart and first drag.' }
   }
   Assert-Acceptance $true "$currentApplicationVersion performs a real first Token drag and normal restart after cross-version upgrade while retaining the existing Player identity"
   $newHasBundled = (Test-Path -LiteralPath (Join-Path $installDirectory 'resources/bundled-maps') -PathType Container) -and (@(Get-ChildItem -LiteralPath (Join-Path $installDirectory 'resources/bundled-maps') -Filter '*.rpgmap' -File).Count -gt 0)
@@ -201,15 +234,33 @@ try {
   $findings.Add(@{ test = 'Sequential frozen release acceptance'; passed = $false; error = $_.Exception.Message })
   throw
 } finally {
-  if ($testInstallationStarted -or (Test-Path -LiteralPath $uninstallKey)) {
+  if ($testOwnsRegistration -and ($testInstallationStarted -or (Test-Path -LiteralPath $uninstallKey))) {
     try { Remove-OwnedInstallation; $findings.Add(@{ test = 'Failed run cleans up only its own registered test installation without killing a running app'; passed = $true }) }
     catch { $findings.Add(@{ test = 'Test cleanup blocked to preserve another installation or a running app'; passed = $false; error = $_.Exception.Message }) }
   }
   if (Test-Path -LiteralPath $evidenceDirectory) {
+    # The detailed report stays local. Do not upload UserData, logs, raw
+    # exception text, installation paths, screenshots or Player identities.
+    $summary = @{
+      outcome = $(if ($completed) { 'passed' } else { 'failed' })
+      hostedWindows = $hostedWindows
+      at = [DateTime]::UtcNow.ToString('o')
+      version = $currentApplicationVersion
+      expectedSourceCommit = $ExpectedSourceCommit
+      installerSha256 = $ExpectedInstallerSha256.ToLowerInvariant()
+      previousVersion = $previousApplicationVersion
+      previousSourceCommit = $PreviousSourceCommit
+      previousInstallerSha256 = $PreviousInstallerSha256.ToLowerInvariant()
+      comparedFixtureFiles = $fixtureHashes.Count
+      comparedPackageFiles = $fixturePackageHashes.Count
+      checks = @($findings | ForEach-Object { @{ test = $_.test; passed = $_.passed } })
+    }
+    $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidenceDirectory 'upgrade-summary.json') -Encoding UTF8
     @{ outcome = $(if ($completed) { 'passed' } else { 'failed' }); at = [DateTime]::UtcNow.ToString('o');
       expectedSourceCommit = $ExpectedSourceCommit; version = $currentApplicationVersion; previousVersion = $previousApplicationVersion; installer = $Installer; installerSha256 = $ExpectedInstallerSha256.ToLowerInvariant();
       previousSourceCommit = $PreviousSourceCommit; previousInstallerSha256 = $PreviousInstallerSha256.ToLowerInvariant();
-      findings = $findings; limitations = @('Executed on a development Windows host, not a clean Windows VM.', 'NSIS extraction interruption and rollback were not executed.', 'Native file chooser selection is not automated.', 'Private legacy UserData is stored only in temporary artifact/desktop-smoke/UserData and must not be distributed.')
+      hostedWindows = $hostedWindows
+      findings = $findings; limitations = @('NSIS extraction interruption and rollback were not executed.', 'Native file chooser selection is not automated.', 'Private legacy UserData is stored only in temporary artifact/desktop-smoke/UserData and must not be distributed.')
     } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidenceDirectory 'desktop-release-acceptance.json') -Encoding utf8
   }
   $env:RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT = $previousExpectedSource

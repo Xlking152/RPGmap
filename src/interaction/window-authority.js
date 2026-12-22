@@ -69,6 +69,10 @@ export function resolveWindowTraversal({
   if (!isFeatureWindow(feature)) return fail('not_a_window', '目标地物不是窗户');
   const isGm = !source?.role || ['gm', 'offline'].includes(String(source.role).toLowerCase());
   if (!token || token.placement !== 'map') return fail('window_actor_required', '需要地图上的有效棋子才能翻窗');
+  const defaultFloor = primaryFloorId(mapPackage);
+  if (!isGm && (token.floorId || defaultFloor) !== (feature.floorId || defaultFloor)) {
+    return fail('window_out_of_range', '棋子和窗户不在同一楼层');
+  }
 
   const fid = String(feature.id);
   const state = scene.featureStates?.[fid] || {};

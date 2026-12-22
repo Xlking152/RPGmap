@@ -12,6 +12,31 @@ const maps = new Map([
   ['3.6.1', '1.1.5'],
   ['3.7.0', '1.2.0'],
 ]);
+// c4c71f27a9f3c764ac83071e61cc0a06ccda4342 shipped these exact 1.0.0
+// maps. Never derive a historical receipt from the current authoring sources.
+const historical370 = [
+  {
+    id: 'frontier-tavern-inn', version: '1.0.0',
+    filename: 'FrontierTavernInn-1.0.0.rpgmap', localized: '边境酒馆旅店-1.0.0.rpgmap',
+    fingerprint: '14fe31f98a29fc0fc358725062f0c171f410a184013fa1434eed1e97d1a9d341',
+  },
+  {
+    id: 'forest-ambush-bridge', version: '1.0.0',
+    filename: 'ForestAmbushBridge-1.0.0.rpgmap', localized: '林间官道与伏击木桥-1.0.0.rpgmap',
+    fingerprint: '3989967c53dc39f2c6adbc60fa13ff2c949c51fb36b7946b2bbf8d482540f038',
+  },
+  {
+    id: 'ancient-ruins-camp', version: '1.0.0',
+    filename: 'AncientRuinsCamp-1.0.0.rpgmap', localized: '荒野古遗址营地-1.0.0.rpgmap',
+    fingerprint: 'c1c07516eec2bd541475e0b81664a867e22ba71a47feac370d5463050028f7bb',
+  },
+  {
+    id: 'cave-entrance-dungeon', version: '1.0.0',
+    filename: 'CaveEntranceDungeon-1.0.0.rpgmap', localized: '洞穴入口与小型地城-1.0.0.rpgmap',
+    fingerprint: '44db8ce9fe19170fa0827865456cb5421dcf31b60d36d839959d0de04689839a',
+  },
+];
+
 export const STANDARD_BUNDLED_MAPS = Object.freeze([
   Object.freeze({
     id: 'frontier-tavern-inn',
@@ -54,8 +79,9 @@ export const LANZHOU_REGION = Object.freeze({
 });
 
 export function releaseMapFor(appVersion) {
-  if (String(appVersion).replace(/-rc\.\d+$/, '') === '3.8.0') return LANZHOU_REGION;
-  const version = maps.get(String(appVersion).replace(/-rc\.\d+$/, ''));
+  const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
+  if (baseVersion === '3.8.0' || baseVersion === '3.8.1') return LANZHOU_REGION;
+  const version = maps.get(baseVersion);
   if (!version) throw new Error('未登记此应用版本的正式地图');
   const { fingerprint, published } = resolveLanzhouExportPreset(version);
   if (!published) throw new Error('正式交付不得使用未发布的地图候选。');
@@ -71,19 +97,9 @@ export function releaseMapFor(appVersion) {
 export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
-  const parts = /^(\d+)\.(\d+)\./.exec(baseVersion);
-  const major = parts ? Number(parts[1]) : 0;
-  const minor = parts ? Number(parts[2]) : 0;
-  if (major > 3 || (major === 3 && minor >= 7)) {
-    return [primary, ...STANDARD_BUNDLED_MAPS.map(item => ({
-      id: item.id,
-      version: item.version,
-      fingerprint: item.fingerprint,
-      filename: item.filename,
-      localized: item.localized,
-    }))];
-  }
-  return [primary];
+  const extra = baseVersion === '3.7.0' ? historical370
+    : primary.kind === 'region-bundle' ? STANDARD_BUNDLED_MAPS : [];
+  return [primary, ...extra.map(({ sourceDir, ...item }) => item)];
 }
 
 if (import.meta.main) {

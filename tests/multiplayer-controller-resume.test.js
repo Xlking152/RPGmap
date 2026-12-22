@@ -360,6 +360,23 @@ async function confirmRequest(socket, client, operationId, revision, change = ()
   await socket.receive({ type: 'document.batch.ack', operationId, revision, results: [] });
 }
 
+for (const type of ['token.affiliation.spawn', 'token.affiliation.dismiss']) {
+  test(type + ' keeps the same operation and token ID across concurrent exploration commits', async t => {
+    const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+    const payload = { sceneId: 'scene', tokenId: 'aff-test' };
+    if (type.endsWith('spawn')) Object.assign(payload, { affiliationType: 'light_construct', ownerTokenId: 'scout' });
+    const result = client.api.multiplayer.performOperations([{ type, payload }]);
+    const original = structuredClone(documentRequests(socket)[0]);
+    await confirmRequest(socket, client, 'background-fog', 5, state => {
+      state.preferences.worldV2.scenes[0].fog.exploredByParty.party.rows[0] = [[0, 7]];
+    });
+    await socket.receive(revisionDenial(original.operationId, 5));
+    assert.deepEqual(documentRequests(socket), [original, { ...original, baseRevision: 5 }]);
+    await confirmRequest(socket, client, original.operationId, 6);
+    assert.equal((await result).revision, 6);
+  });
+}
+
 test('the chat composer sends only ordinary player text immediately and after world updates', async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
   const message = { text: 'Market', event: 'chat', data: null };

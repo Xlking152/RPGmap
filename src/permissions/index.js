@@ -37,6 +37,7 @@ export function createPermissionSystem() {
             token,
             actor,
             actorAccess,
+            ownerActorAccess: token?.affiliationType && api.multiplayer?.getActorAccessLevel?.(token.ownerActorId),
             role,
             userId: status.session?.userId || '',
             activeCombatTokenId: activeCombatTokenId(api),

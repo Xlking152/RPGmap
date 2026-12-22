@@ -145,7 +145,8 @@ export async function runDesktopSceneLifecycleAudit(context) {
   const { evaluate, call, getSocket, eventually, catalogue, durableWorld, sceneContent, importMap, closeDesktop, launch,
     createSceneObserver, worldId, minimalMapFile, minimalMapSha256, sourceCommit, evidenceRoot, dataRoot, findings,
     captureScreenshots, screenshotPrefix, playerBrowser } = context;
-  assert.equal((await catalogue()).maps.length, 2, 'The optional lifecycle audit starts only after the unchanged two-map audit');
+  const initialCount = (await catalogue()).maps.length;
+  assert.ok(initialCount >= 2, 'The lifecycle audit requires both imported maps');
   const game = (fn, ...args) => evaluate(`(${fn.toString()})(document.querySelector('#app').rpgMapApp,${args.map(value => JSON.stringify(value)).join(',')})`);
   const content = () => game(api => api.getState());
   const request = (route, { method = 'GET', body } = {}) => evaluate(`fetch(${JSON.stringify(route)},{method:${JSON.stringify(method)},credentials:'same-origin',cache:'no-store',
@@ -354,7 +355,7 @@ export async function runDesktopSceneLifecycleAudit(context) {
     const installed = await importMap(fixture.receipt.file, fixture.receipt.sha256);
     assert.equal(installed.fingerprint, fixture.receipt.fingerprint);
   }
-  assert.equal((await catalogue()).maps.length, 4);
+  assert.equal((await catalogue()).maps.length, initialCount + 2);
   // Packages imported through management become available to a newly mounted
   // game registry. Re-enter through the real launcher rather than mutating the
   // current registry or pretending that its original package list is live.
@@ -441,7 +442,7 @@ export async function runDesktopSceneLifecycleAudit(context) {
   }, ['卸载地图', '1.4.0', '引用中的内容不能卸载']);
   await eventually(async () => {
     const catalog=await catalogue();
-    return catalog.maps.length===3&&!catalog.maps.some(map=>map.id===unused.id&&map.version===unused.version);
+    return catalog.maps.length===initialCount+1&&!catalog.maps.some(map=>map.id===unused.id&&map.version===unused.version);
   });
   const missing = await request(`/api/packages/maps/${encodeURIComponent(unused.id)}/${encodeURIComponent(unused.version)}`);
   assert.equal(missing.ok, false); assert.equal(missing.body.error, 'map_package_not_found');
@@ -455,7 +456,7 @@ export async function runDesktopSceneLifecycleAudit(context) {
   assert.deepEqual(lifecyclePersistentContent((await durableWorld(worldId)).state), beforeUninstallRestart,
     'Uninstalling an unreferenced map version cannot change any Scene, Actor, Journal, chat or combat');
   await closeDesktop();await launch();
-  const finalCatalog=await catalogue();assert.equal(finalCatalog.maps.length,3);
+  const finalCatalog=await catalogue();assert.equal(finalCatalog.maps.length,initialCount+1);
   assert.equal(finalCatalog.maps.some(map=>map.id===unused.id&&map.version===unused.version),false);
   await enterWorld();await waitConnected();
   const final=await settle();assert.equal(final.state.preferences.worldV2.scenes.length,4);assert.equal(final.state.preferences.worldV2.activeSceneId,sceneAId);
@@ -465,7 +466,7 @@ export async function runDesktopSceneLifecycleAudit(context) {
   assert.equal(mapFileHash(await readFile(minimalMapFile)),minimalMapSha256,'The original minimal archive must remain unchanged');
   findings.push({test:'normal restart retains complete World content and all four exact-version Scenes, and does not reinstall the unreferenced removed map version',passed:true,
     persistentContentSha256:createHash('sha256').update(JSON.stringify(beforeUninstallRestart)).digest('hex')});
-  return {expectedMapCount:3,expectedSceneCount:4,activeSceneId:sceneAId,fogRecalculation:visionFixture,fixtureReceipts:fixtures.map(fixture=>fixture.receipt),
+  return {expectedMapCount:initialCount+1,expectedSceneCount:4,activeSceneId:sceneAId,fogRecalculation:visionFixture,fixtureReceipts:fixtures.map(fixture=>fixture.receipt),
     limitations:[...(visionFixture.outcome==='not_executed'?[`Retained-source Fog recalculation was not executed: ${visionFixture.reason}`]:[]),
       'Recovery failure injection, clean Windows and VPN multi-machine behavior are not exercised by this local extension.',
       'Reset and restore use actual desktop buttons and native confirmation dialogs; package import uses the official inspected management API.']};

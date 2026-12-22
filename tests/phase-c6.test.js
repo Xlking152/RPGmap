@@ -874,6 +874,6 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
   } finally {
     for (const s of sockets) s.close();
     await s1.stop();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 6 });
   }
 });

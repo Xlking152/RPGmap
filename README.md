@@ -4,15 +4,15 @@ RPGmap 是面向桌面跑团的自托管战术地图工具。主持人从 Window
 
 “北宋兰州城 1.3.0”及 4 张通用战术地图（边境酒馆旅店、林间溪桥伏击战、荒野古遗迹营地、石砌地牢墓穴）以内置 `.rpgmap` 归档随 Windows 安装包提供（位于 `resources/bundled-maps/`，不混入 `resources/app/`）。首次启动时自动装入用户数据目录，开箱即可创建世界；无引用的地图可以卸载，重启或覆盖升级程序不会强制重装，可在管理首页“地图”页签逐图或一键重装缺失内置地图。
 
-## v3.8.0 已知问题
+## v3.8.1 修复内容
 
-Chrome 玩家从「附属物」面板投放光球时可能收到 `write must contain bounded safe JSON`，投放不会生效。召唤物表单也存在同类风险。依赖这些功能的团请先在测试世界验证。详见[修复交接清单](https://github.com/Xlking152/RPGmap/blob/v3.8.0/文档/v3.8.1修复交接.md)。
+修复了光球和召唤物的表单提交、撤权后仍可控制附属物、分队切图错误随行、装备耗尽后仍然发光等问题。旧世界继续使用创建时的地图版本。升级前请备份存档，详见[更新记录](CHANGELOG.md)。
 
 ## 安装与游玩
 
-请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。v3.8.0 对应以下三份下载，实际可用版本以发布页为准：
+请从[正式发布页](https://github.com/Xlking152/RPGmap/releases)选择同一个版本的文件。以下以 v3.8.1 为例，实际可用版本以发布页为准。
 
-- RPGmap-Setup-3.8.0.exe
+- RPGmap-Setup-3.8.1.exe
 - SHA256SUMS.txt
 - README.md（使用说明）
 

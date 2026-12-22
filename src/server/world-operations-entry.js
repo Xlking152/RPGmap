@@ -29,7 +29,7 @@ function trustedMetricsForScene(scene, context) {
 function trustedMetricsForOperations(state, operations, context) {
   const fogSceneIds = new Set((Array.isArray(operations) ? operations : [])
     .filter(operation => String(operation?.type || '').startsWith('scene.fog.')
-      || ['token.move', 'token.movePath', 'token.reposition'].includes(String(operation?.type || '')))
+      || ['token.move', 'token.movePath', 'token.reposition', 'token.slabDrop'].includes(String(operation?.type || '')))
     .map(operation => String(operation?.payload?.sceneId || state?.preferences?.worldV2?.activeSceneId || ''))
     .filter(Boolean));
   if (!fogSceneIds.size) return null;

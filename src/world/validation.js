@@ -99,7 +99,7 @@ function assertCurrentToken(token, actor, label) {
   stringIds(vision.overrideUserIds, `${label}.vision.overrideUserIds`);
   if (Object.hasOwn(token, 'hidden')) fail(`${label}.hidden is legacy-only`, 'legacy_token_hidden_forbidden');
   if (Object.hasOwn(token, 'elevationFt')) fail(`${label}.elevationFt is legacy-only`, 'legacy_height_forbidden');
-  if (!Number.isFinite(Number(token.elevationMeters)) || Number(token.elevationMeters) < 0) fail(`${label}.elevationMeters is invalid`);
+  if (!Number.isFinite(Number(token.elevationMeters))) fail(`${label}.elevationMeters is invalid`);
 }
 
 function assertMarker(marker, label) {

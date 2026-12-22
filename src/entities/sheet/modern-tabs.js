@@ -6,6 +6,7 @@ import { renderIconBadge } from '../../ui/icon-badge.js';
 import { getActiveRuleset, rulesetRegistry } from '../../ruleset/index.js';
 import { getActorProgressionSummary } from '../../progression/level-up-engine.js';
 import { ACTOR_DISPOSITION_LABELS, resolveActorDisposition } from '../../actor/classification.js';
+import { itemLightDepleted } from '../../actor/item-light.js';
 
 const DEFAULT_BONUS_TYPE_OPTIONS = [
   ['untyped', '无类型（可叠加）'],
@@ -905,6 +906,7 @@ export function renderModernInventoryTab({
     const chargesCur = hasCharges ? Math.max(0, Number(item.charges.current ?? 0)) : 0;
     const chargesMax = hasCharges ? Math.max(1, Number(item.charges.max)) : 0;
     const depleted = hasCharges ? chargesCur <= 0 : qty <= 0;
+    const light = item.lighting || item.lightSource;
     return `<article class="sheet-item-card${item.equipped ? ' equipped' : ''}" data-item-id="${escapeEntityHtml(item.id)}">
       <div class="sheet-item-main">
         <div class="sheet-item-title-row">
@@ -932,7 +934,7 @@ export function renderModernInventoryTab({
           <button type="button" class="small-button" data-sheet-item-qty="${escapeEntityHtml(item.id)}" data-delta="1" ${!canToggle ? 'disabled' : ''}>+</button>
         </span>
         ${item.category !== 'consumable' ? `<button type="button" class="small-button${item.equipped ? ' active' : ''}" data-sheet-item-equip="${escapeEntityHtml(item.id)}" ${!canToggle ? 'disabled' : ''}>${item.equipped ? '卸下' : '装备'}</button>` : ''}
-        ${(item.lighting || item.lightSource) ? `<button type="button" class="small-button${(item.lighting || item.lightSource)?.lit ? ' active' : ''}" data-sheet-item-ignite="${escapeEntityHtml(item.id)}" ${!canToggle ? 'disabled' : ''}>${(item.lighting || item.lightSource)?.lit ? '熄灭' : '点燃'}</button>` : ''}
+        ${light ? `<button type="button" class="small-button${light.lit ? ' active' : ''}" data-sheet-item-ignite="${escapeEntityHtml(item.id)}" ${!canToggle || (!light.lit && itemLightDepleted(item)) ? 'disabled' : ''}>${light.lit ? '熄灭' : '点燃'}</button>` : ''}
         ${isUsable ? `<button type="button" class="small-button primary" data-sheet-item-consume="${escapeEntityHtml(item.id)}" ${!canToggle || depleted ? 'disabled' : ''}>${depleted ? '已耗尽' : '使用'}</button>` : ''}
         ${editable ? `<button type="button" class="small-button" data-sheet-item-edit="${escapeEntityHtml(item.id)}">编辑</button>
         <button type="button" class="small-button danger" data-sheet-item-delete="${escapeEntityHtml(item.id)}">删除</button>` : ''}

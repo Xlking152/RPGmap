@@ -277,6 +277,19 @@ test('Lanzhou Region Bundle imports cleanly, hides template, and completes full 
       visibility: { mode: 'public' },
     });
 
+    // One party member is travelling. Only that member's opted-in companion should follow.
+    for (const [id, ownerActorId, followOnTransition, affiliationType] of [
+      ['pet', 'actor-hero', true, 'companion'],
+      ['stay', 'actor-hero', false, 'summon'],
+      ['orb', 'actor-hero', false, 'light_construct'],
+      ['other', 'actor-other', true, 'follower'],
+    ]) {
+      regWorld.actors.push({ id: 'actor-' + id + '-aff', type: 'summon', name: id, disposition: 'friendly' });
+      overviewScene.tokens.push({ ...overviewScene.tokens[0], id, actorId: 'actor-' + id + '-aff', actorLink: false,
+        ownerActorId, affiliationType, followOnTransition, controllerUserIds: ['shared'] });
+    }
+    regWorld.actors.push({ id: 'actor-other', type: 'pc', name: '留守角色', disposition: 'friendly' });
+    overviewScene.tokens[0].controllerUserIds = ['shared'];
     let worldState = {
       worldId: 'w-lanzhou-test',
       revision: 1,
@@ -324,6 +337,9 @@ test('Lanzhou Region Bundle imports cleanly, hides template, and completes full 
 
     // Move hero near courtyard house portal
     const hubScene = worldState.state.preferences.worldV2.scenes.find(s => s.id === toHub.targetSceneId);
+    assert.deepEqual(hubScene.tokens.map(t => t.id).sort(), ['pet', 'tok-hero']);
+    assert.deepEqual(worldState.state.preferences.worldV2.scenes.find(s => s.sceneKey === 'overview').tokens
+      .map(t => t.id).sort(), ['orb', 'other', 'stay']);
     const heroInHub = hubScene.tokens.find(t => t.actorId === 'actor-hero');
     heroInHub.x = 27;
     heroInHub.y = 15.8;
@@ -336,11 +352,13 @@ test('Lanzhou Region Bundle imports cleanly, hides template, and completes full 
     assert.equal(houseScene.role, 'template-instance');
     assert.equal(houseScene.bundleGroupId, 'lanzhou-region');
     assert.equal(houseScene.parentSceneKey, 'district-hub');
+    assert.equal(houseScene.tokens.filter(t => t.id === 'pet').length, 1);
     assert.ok(houseScene.dynamicPortals.some(p => p.isReturnPortal));
 
     // 4. Clean exit auto-recycles instance and marks exploredPortalIds
     const returnPortalId = houseScene.dynamicPortals.find(p => p.isReturnPortal).id;
     const exitClean = await callTool('use_portal', { portalId: returnPortalId });
+    assert.equal(worldState.state.preferences.worldV2.scenes.flatMap(s => s.tokens).filter(t => t.id === 'pet').length, 1);
     assert.equal(exitClean.templateInstance.recycled, true);
     assert.equal(worldState.state.preferences.worldV2.scenes.some(s => s.id === houseSceneId), false);
     const hubAfterClean = worldState.state.preferences.worldV2.scenes.find(s => s.sceneKey === 'district-hub');

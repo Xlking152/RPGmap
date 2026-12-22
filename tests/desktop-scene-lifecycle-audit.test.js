@@ -32,7 +32,8 @@ test('Lifecycle extension is explicit and cannot operate on reused, historical o
   }
   assert.match(driver,/const sceneLifecycleAudit = argumentsByName\.has\('--scene-lifecycle-audit'\)/);
   assert.match(driver,/await verifyRestartedScenes\(worldId, sceneAuditResult\);\s*if \(sceneLifecycleAudit\)/);
-  assert.match(driver,/sceneLifecycleAudit \? lifecycleResult\.expectedMapCount : reuseData \? initial\.maps\.length : sceneAudit \? 2/);
+  assert.match(driver,/sceneLifecycleAudit \? lifecycleResult\.expectedMapCount : expectedMapCount/);
+  assert.match(driver,/sceneAuditResult\.mapCount = expectedMapCount/);
   assert.match(driver,/const lifecycleDriverSha256 = sceneLifecycleAudit \?/);
   for(const outcome of ['passed','failed']) {
     const record=driver.split('\n').find(line=>line.includes('writeFile(recordFile,')&&line.includes(`outcome: '${outcome}'`));

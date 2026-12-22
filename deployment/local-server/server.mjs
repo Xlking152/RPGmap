@@ -1256,6 +1256,7 @@ function sessionControlsToken(session, tokenId) {
     token,
     actor,
     actorAccess: user?.ownership?.[String(actor?.id || '')] || 'none',
+    ownerActorAccess: user?.ownership?.[token?.ownerActorId] || 'none',
   });
 }
 function operationDenied(code, message) {
@@ -1322,9 +1323,9 @@ function authorizeOperations(session, operations) {
     }
     operationDenied('status_target_not_controlled', 'Status target is not controlled by this Player');
   };
-  const authorizeMovedToken = tokenId => {
+  const authorizeMovedToken = (tokenId, denial = 'token_not_controlled') => {
     if (!tokenId) operationDenied('token_target_required', 'Player Token movement requires tokenId');
-    if (!sessionControlsToken(session, tokenId)) operationDenied('token_not_controlled', 'Token is not controlled by this Player');
+    if (!sessionControlsToken(session, tokenId)) operationDenied(denial, 'Token is not controlled by this Player');
     const combat = world.state?.preferences?.combatSystem?.combat;
     if (combat?.state === 'active' && Array.isArray(combat.combatants) && combat.combatants.length) {
       const current = combat.combatants[Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0))];
@@ -1335,9 +1336,13 @@ function authorizeOperations(session, operations) {
     const value = structuredClone(operation);
     const payload = value.payload || {};
     if (value.type === 'token.reposition') operationDenied('token_reposition_gm_only', 'Only the GM can reposition Tokens');
-    if (['token.move', 'token.movePath'].includes(value.type)
+    if (['token.move', 'token.movePath', 'token.slabDrop'].includes(value.type)
       && String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '') !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
       operationDenied('scene_not_active', 'Players may move Tokens only in the active Scene');
+    }
+    if (value.type === 'token.slabDrop') {
+      authorizeMovedToken(String(payload.tokenId || ''), 'portal_permission_denied');
+      return value;
     }
     if (value.type === 'token.move') {
       const tokenId = String(payload.tokenId || '');
@@ -1349,7 +1354,7 @@ function authorizeOperations(session, operations) {
       if (!tokenIds.length || tokenIds.length > 64 || !tokenIds.includes(String(payload.tokenId || ''))) {
         operationDenied('token_target_required', 'Token path movement requires 1-64 controlled Tokens including the leader');
       }
-      tokenIds.forEach(authorizeMovedToken);
+      tokenIds.forEach(id => authorizeMovedToken(id));
       return value;
     }
     if (value.type === 'actor.runtime.perform') {
@@ -1393,12 +1398,15 @@ function authorizeOperations(session, operations) {
       return value;
     }
     if (value.type.startsWith('token.affiliation.')) {
+      if (String(payload.sceneId || '') !== String(world.state.preferences.worldV2.activeSceneId)) {
+        operationDenied('scene_not_active', 'Players may manage affiliations only in the active Scene');
+      }
       const spawn = value.type === 'token.affiliation.spawn';
       const targetId = String(spawn ? payload.ownerTokenId : payload.tokenId);
       const { token, actor } = canonicalRecord(targetId);
       if (!token || !sessionControlsToken(session, targetId)
         || (spawn ? actor?.type !== 'pc' || user?.ownership?.[actor.id] !== OWNERSHIP.OWNER
-          : token.controllerPlayerId !== session.userId || !token.affiliationType)) {
+          : !token.affiliationType)) {
         operationDenied('token_not_controlled', 'Affiliation is not controlled by this Player');
       }
       return value;
@@ -1512,7 +1520,7 @@ function authorizeOperations(session, operations) {
       }
       if (session.role !== 'gm') {
         const activeScene = (world.state?.preferences?.worldV2?.scenes || []).find(s => String(s.id) === sceneId);
-        const ids = Array.isArray(payload.lightIds) && payload.lightIds.length
+        const ids = value.type !== 'light.move' && Array.isArray(payload.lightIds) && payload.lightIds.length
           ? payload.lightIds.map(String)
           : (payload.lightId ? [String(payload.lightId)] : []);
         if (!ids.length) operationDenied('invalid_light', 'Light ID is required');

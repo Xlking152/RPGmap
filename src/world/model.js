@@ -1,5 +1,6 @@
 import { canonicalAttackAreas } from './attack-anchors.js';
 import { normalizeActorDocument } from '../actor/index.js';
+import { removeStaleItemLights } from '../actor/item-light.js';
 import { createInitialActorDelta, normalizeActorDelta } from '../token/actor.js';
 import { normalizeTokenAccess } from '../token/access.js';
 import { normalizeTokenLight } from '../token/model.js';
@@ -189,6 +190,7 @@ export function normalizeWorldV2(raw, { mapPackage = null, ruleset = null } = {}
   const rawActors = array(source.actors).filter(Boolean);
   const actors = rawActors
     .map(actor => normalizeActorDocument(actor, ruleset ? { ruleset } : {}));
+  for (const actor of actors) removeStaleItemLights(actor);
   const actorIds = new Set(actors.map(actor => id(actor?.id)).filter(Boolean));
   const rawActorsById = new Map(rawActors.map(actor => [id(actor?.id), actor]));
   const actorsById = new Map(actors.map(actor => [id(actor?.id), actor]));

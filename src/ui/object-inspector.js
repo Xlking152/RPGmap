@@ -45,6 +45,7 @@ export function describeObjectInspector(api, token, actor) {
         ? `${compactNum(precise)} / ${compactNum(vague)} ${unit}`
         : Number.isFinite(precise) ? formatDistance(precise, unit, { showKm: false }) : '未配置';
   const mode = api.movement?.getPreferredMode?.(token.id) || token.movement?.mode || 'walk';
+  const elevation = Number(token.elevationMeters) || 0;
   return {
     restricted: false,
     health: view ? {
@@ -58,7 +59,7 @@ export function describeObjectInspector(api, token, actor) {
     } : null,
     properties: [
       ['移动', MOVEMENT_LABELS[mode] || '未配置'],
-      ['高度', formatDistance(Math.max(0, Number(token.elevationMeters) || 0), unit, { showKm: false })],
+      ['高度', (elevation < 0 ? '-' : '') + formatDistance(Math.abs(elevation), unit, { showKm: false })],
       ['视野', vision],
       ['队伍', partyLabel(actor)],
     ],

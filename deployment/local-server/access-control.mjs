@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { assertSafeJson, assertWorldState, isSameChat } from './world-schema.mjs';
 import { statusStateChanged } from './status-operations.mjs';
 import { resolveStatusCapabilitiesForToken } from './status-capabilities-v2.mjs';
+import { canControlAffiliation } from './permissions-model.mjs';
 
 export const ACCESS_SCHEMA_VERSION = 4;
 export const OWNERSHIP = Object.freeze({ NONE: 'none', LIMITED: 'limited', OBSERVER: 'observer', OWNER: 'owner' });
@@ -314,6 +315,7 @@ function actorForToken(state, token) {
 export function userControlsToken(state, user, token) {
   if (!user || !token) return false;
   const userId = String(user.id || '');
+  if (token.affiliationType) return canControlAffiliation(token, userId, ownershipLevel(user, token.ownerActorId));
   if (userId && (token.controllerUserIds || []).map(String).includes(userId)) return true;
   const actor = actorForToken(state, token);
   return actor?.type === 'pc' && ownershipLevel(user, actor.id) === OWNERSHIP.OWNER;
