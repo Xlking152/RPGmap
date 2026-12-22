@@ -36,6 +36,7 @@ import {
   isLazyTemplatePortal,
   isTemplateInstanceScene,
   listScenePortals,
+  followsPortalParty,
   planFloorPortalTransfer,
   planTemplateInstanceExit,
   resolvePortalTargetScene,
@@ -766,11 +767,7 @@ export function createRpgMapRuntime({
             const sameFloor = resolveTokenFloorId(tok, mapPackage, primaryFloorId(mapPackage))
               === String(portal.floorId || primaryFloorId(mapPackage));
             if (!sameFloor) continue;
-            const follows = actor.type === 'summon'
-              || (tok.ownerActorId && moverActorIds.has(String(tok.ownerActorId)))
-              || (actor.ownerActorId && moverActorIds.has(String(actor.ownerActorId)))
-              || (Array.isArray(tok.controllerUserIds) && tok.controllerUserIds.some((u) => controllers.has(String(u))));
-            if (follows) {
+            if (followsPortalParty(tok, actor, moverActorIds, controllers)) {
               moverIds.add(String(tok.id));
               movers.push(tok);
             }

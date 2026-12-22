@@ -11,6 +11,19 @@ import {
 const clone = structuredClone;
 const DEFAULT_PORTAL_RADIUS_METERS = 2.2;
 
+// An affiliation has its own opt-in and owner. Its synthetic "summon"
+// actor and shared controller must never enlist it in a different party.
+export function followsPortalParty(token, actor, moverActorIds, controllers) {
+  const owner = token.ownerActorId || actor.ownerActorId;
+  if (token.affiliationType) {
+    return token.followOnTransition === true && Boolean(token.ownerActorId)
+      && moverActorIds.has(String(token.ownerActorId));
+  }
+  if (token.followOnTransition === false) return false;
+  if (owner) return moverActorIds.has(String(owner));
+  return actor.type === 'summon' || (token.controllerUserIds || []).some(id => controllers.has(String(id)));
+}
+
 function sanitizeSlug(value) {
   return String(value || 'instance')
     .replace(/[^A-Za-z0-9._:-]+/g, '-')

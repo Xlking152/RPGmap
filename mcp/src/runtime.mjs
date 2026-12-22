@@ -34,6 +34,7 @@ import {
   isLazyTemplatePortal,
   isTemplateInstanceScene,
   listScenePortals,
+  followsPortalParty,
   planFloorPortalTransfer,
   planTemplateInstanceExit,
   resolvePortalTargetScene,
@@ -3137,12 +3138,7 @@ export function createMcpRuntime({
             if (!actor) continue;
             const disp = resolveActorDisposition(actor, tok);
             if (disp !== 'friendly') continue;
-            const isSummon = actor.type === 'summon';
-            const sharedController = Array.isArray(tok.controllerUserIds)
-              && tok.controllerUserIds.some(uid => partyControllerUsers.has(String(uid)));
-            const ownedByPc = (tok.ownerActorId && selectedActorIds.has(String(tok.ownerActorId)))
-              || (actor.ownerActorId && selectedActorIds.has(String(actor.ownerActorId)));
-            if (isSummon || sharedController || ownedByPc) {
+            if (followsPortalParty(tok, actor, selectedActorIds, partyControllerUsers)) {
               selectedSourceTokenIds.add(String(tok.id));
               movingEntries.push({ sourceToken: tok, actor, fromSourceScene: true });
             }
@@ -3523,11 +3519,7 @@ export function createMcpRuntime({
           const actor = actorsById.get(String(tok.actorId));
           if (!actor || resolveActorDisposition(actor, tok) !== 'friendly') continue;
           if (resolveTokenFloorId(tok, sourceMap, primaryFloorId(sourceMap)) !== portalFloorId) continue;
-          const follows = actor.type === 'summon'
-            || (tok.ownerActorId && moverActorIds.has(String(tok.ownerActorId)))
-            || (actor.ownerActorId && moverActorIds.has(String(actor.ownerActorId)))
-            || (Array.isArray(tok.controllerUserIds) && tok.controllerUserIds.some(uid => controllers.has(String(uid))));
-          if (follows) {
+          if (followsPortalParty(tok, actor, moverActorIds, controllers)) {
             movers.push(tok);
             moverIds.add(String(tok.id));
           }
