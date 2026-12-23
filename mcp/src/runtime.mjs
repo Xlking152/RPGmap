@@ -1764,6 +1764,10 @@ export const MCP_TOOLS = [
           description: '可选分类过滤：spells / actions / items / features / statuses / actors / monsters。',
         },
         spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '可选，按法术环位（0–9）精准过滤。' },
+        spellClass: { type: 'string', description: '职业中文名，与 spellLevel 一起指定该职业的实际环位。' },
+        spellMode: { type: 'string', enum: ['automatic', 'assisted', 'manual'], description: '自动、辅助或手动裁定。' },
+        school: { type: 'string', description: '法术学派前缀，如塑能。' },
+        offset: { type: 'integer', minimum: 0, description: '跳过已读取的条目数。' },
         packId: { type: 'string', description: '可选，限定在指定合集包 ID 内检索。' },
         rulesetId: { type: 'string', description: '可选，规则集 ID；省略时自动使用当前世界的规则集。' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: '返回条数上限（默认 20，最大 50）。' },
@@ -4460,7 +4464,10 @@ export function createMcpRuntime({
         : 20;
       const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
       const store = resolveCompendiumStore();
-      const found = await store.search({ rulesetId, packId, category, spellLevel, q: query, limit });
+      const offset = Math.floor(asFiniteNumber(args.offset ?? 0, 'offset', { min: 0 }));
+      const filters = Object.fromEntries(['spellClass', 'spellMode', 'school'].filter(key => args[key] != null)
+        .map(key => [key, asString(args[key], key, { maxLength: 64 })]));
+      const found = await store.search({ rulesetId, packId, category, spellLevel, q: query, limit, offset, ...filters });
       const compactItems = (found.items || []).slice(0, limit).map(entry => {
         const rawSummary = String(entry.summary || '');
         const summary = rawSummary.length > COMPENDIUM_SUMMARY_MAX_LENGTH
@@ -4472,12 +4479,15 @@ export function createMcpRuntime({
           name: entry.name,
           category: entry.category,
           spellLevel: entry.spellLevel ?? null,
+          ...entry.category === 'spells' && { spellLevels: entry.spellLevels, englishName: entry.englishName,
+            school: entry.school, spellMode: entry.spellMode },
           summary,
         };
       });
       return toolJsonResult({
         rulesetId: found.rulesetId,
         total: found.total,
+        offset,
         returned: compactItems.length,
         items: compactItems,
       });

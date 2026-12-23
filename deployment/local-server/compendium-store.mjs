@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pf1eSpellIndexItem } from '../../src/rulesets/pf1e/spell-index.js';
 import {
   COMPENDIUM_PACK_CATEGORIES,
   bucketCompendiumPackItems,
@@ -168,6 +169,14 @@ function normalizePackEntries(pack, { source, readonly }) {
     if (!item.id) item.id = id;
     const name = cleanString(item.name, id);
     const category = classifySingleItem(pack.category, item);
+    if (pack.rulesetId === 'pf1e' && source === 'user' && category === 'spells') {
+      // Imported text is searchable, never a source of built-in recipes.
+      delete item.spellRule;
+      delete item.spellGlyph;
+      delete item.spellNotes;
+      delete item.spellMode;
+      delete item.automation;
+    }
     const spellLevel = extractSpellLevel(item);
     if (spellLevel !== null) hasSpellLevels = true;
     const summary = buildItemSummary(item, COMPENDIUM_SUMMARY_MAX_LENGTH);
@@ -175,6 +184,9 @@ function normalizePackEntries(pack, { source, readonly }) {
       name,
       id,
       cleanString(item.description),
+      cleanString(item.englishName),
+      cleanString(item.school),
+      ...Object.keys(item.spellLevels || {}),
       cleanString(item.summary),
       cleanString(item.cost?.label),
       cleanString(item.featureType),
@@ -244,6 +256,7 @@ export class CompendiumStore {
     this.includeLocal = includeLocal;
     this.cache = new Map();
     this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
+    this.builtinPacks = new Map();
   }
 
   async initialize() {
@@ -272,6 +285,7 @@ export class CompendiumStore {
         if (!parsed.ok) continue;
         if (!isValidCompendiumSegment(parsed.packId)) continue;
         const pack = normalizePackEntries(parsed.pack, { source, readonly });
+        if (source === 'builtin' && safeRuleset === 'pf1e' && /^spells(?:-extended-[\w-]+)?\.json$/.test(entry.name)) pack.pf1eSpells = true;
         if (this.cache.size >= 160) this.cache.delete(this.cache.keys().next().value);
         this.cache.set(fullPath,{stamp,pack});
         loaded.push(pack);
@@ -283,10 +297,26 @@ export class CompendiumStore {
     return loaded;
   }
 
+  _loadBuiltinPacks(rulesetId) {
+    if (!this.builtinPacks.has(rulesetId)) {
+      this.builtinPacks.set(rulesetId, this._readPacksFromDir(this.builtinDir, rulesetId, { source: 'builtin', readonly: true }));
+    }
+    return this.builtinPacks.get(rulesetId);
+  }
+
+  async pf1eSpellIndex() {
+    // The merged view allows local overrides. Only ship the immutable
+    // installation's spell packs as the authoritative cast registry.
+    const packs = await this._loadBuiltinPacks('pf1e');
+    this.spellIndex ||= packs.filter(pack => pack.pf1eSpells).flatMap(pack =>
+      pack.entries.filter(entry => entry.category === 'spells').map(entry => pf1eSpellIndexItem(entry.item)));
+    return this.spellIndex;
+  }
+
   async _loadMergedPacks(rulesetId) {
     const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
     const [builtinPacks, userPacks] = await Promise.all([
-      this._readPacksFromDir(this.builtinDir, safeRuleset, { source: 'builtin', readonly: true }),
+      this._loadBuiltinPacks(safeRuleset),
       this._readPacksFromDir(this.userDir, safeRuleset, { source: 'user', readonly: false }),
     ]);
 
@@ -364,6 +394,9 @@ export class CompendiumStore {
     packId = '',
     category = '',
     spellLevel = null,
+    spellClass = '',
+    school = '',
+    spellMode = '',
     q = '',
     limit = 20,
     offset = 0,
@@ -398,6 +431,7 @@ export class CompendiumStore {
     // Since _loadMergedPacks places user packs before builtin packs, first seen wins!
     const seenItemIds = new Set();
     const matched = [];
+    let total = 0;
     let hasSpellLevels = false;
 
     for (const pack of selectedPacks) {
@@ -416,9 +450,15 @@ export class CompendiumStore {
             continue;
           }
         }
-        if (targetSpellLevel !== null && entry.spellLevel !== targetSpellLevel &&
-            !Object.values(entry.item.spellLevels || {}).includes(targetSpellLevel)) continue;
+        const { spellLevels, englishName, school: itemSchool, spellMode: itemMode } = entry.item;
+        if (spellMode && spellMode !== itemMode) continue;
+        if (school && !String(itemSchool || '').startsWith(school)) continue;
+        if (spellClass && (!spellLevels || !Object.hasOwn(spellLevels, spellClass))) continue;
+        const level = spellClass ? spellLevels[spellClass] : entry.spellLevel;
+        if (targetSpellLevel !== null && (spellClass || !spellLevels
+          ? level !== targetSpellLevel : !Object.values(spellLevels).includes(targetSpellLevel))) continue;
         if (queryTerms.length && !queryTerms.every(term => entry.searchTokens.includes(term))) continue;
+        if (total++ < safeOffset || matched.length >= safeLimit) continue;
         matched.push({
           packId: entry.packId,
           packName: entry.packName,
@@ -426,7 +466,8 @@ export class CompendiumStore {
           id: entry.id,
           name: entry.name,
           category: entry.category,
-          spellLevel: entry.spellLevel,
+          spellLevel: targetSpellLevel ?? level,
+          ...entry.category === 'spells' && { spellLevels: structuredClone(spellLevels), englishName, school: itemSchool, spellMode: itemMode },
           ...(typeof entry.item?.icon === 'string' && entry.item.icon.trim() ? { icon: entry.item.icon.trim() } : {}),
           ...(typeof entry.item?.iconTone === 'string' && entry.item.iconTone.trim() ? { iconTone: entry.item.iconTone.trim() } : {}),
           summary: entry.summary,
@@ -434,8 +475,7 @@ export class CompendiumStore {
       }
     }
 
-    const total = matched.length;
-    const items = matched.slice(safeOffset, safeOffset + safeLimit);
+    const items = matched;
     return {
       rulesetId: safeRuleset,
       total,
@@ -624,6 +664,11 @@ export function createCompendiumStore({
     try {
       const store = (method === 'GET' || method === 'HEAD') &&
         !(typeof authenticate === 'function' && authenticate(req)) ? publicStore : privateStore;
+      if (rawPathname === '/api/compendiums/pf1e-spell-index') {
+        if (method === 'GET' || method === 'HEAD') sendJson(res, 200, { spells: await store.pf1eSpellIndex() });
+        else sendJson(res, 405, { error: 'method_not_allowed' });
+        return true;
+      }
       // GET /api/compendiums?rulesetId=...
       if (rawPathname === '/api/compendiums' || rawPathname === '/api/compendiums/') {
         if (method !== 'GET' && method !== 'HEAD') {
@@ -648,6 +693,9 @@ export function createCompendiumStore({
           packId: url.searchParams.get('packId') || '',
           category: url.searchParams.get('category') || '',
           spellLevel: url.searchParams.get('spellLevel'),
+          spellClass: url.searchParams.get('spellClass') || '',
+          spellMode: url.searchParams.get('spellMode') || '',
+          school: url.searchParams.get('school') || '',
           q: url.searchParams.get('q') || '',
           limit: url.searchParams.get('limit') || 20,
           offset: url.searchParams.get('offset') || 0,

@@ -22,6 +22,7 @@ import { isKeyboardShortcutBlocked } from '../../ui/keyboard-guard.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
 import { buildAimConfirmState } from './aim-confirm-state.js';
 import { isSupportedSpell, spellAutomation } from '../spell-cast.js';
+import { pf1eSpellClasses } from '../../rulesets/pf1e/spell-index.js';
 import { castingOptions, commitSpell, spellPreview, spellControls } from './spell-aim.js';
 
 export { buildAimConfirmState };
@@ -908,6 +909,9 @@ export function createActionAimingSystem() {
 
       api.actions = Object.freeze({
         quickSpell,
+        spellFilters: () => api.ruleset?.id === 'pf1e' ? {
+          classes: pf1eSpellClasses(), schools: ['防护','咒法','预言','惑控','塑能','幻术','死灵','变化'],
+        } : null,
         beginCast,
         castImmediate,
         cancel,

@@ -135,6 +135,7 @@ export function buildActionResolutionData(pipelineResult, {
       actorLink: target.actorLink !== false,
       check: compactCheck(target.check),
       ...(target.spellChecks ? { spellChecks: target.spellChecks.map(compactCheck) } : {}),
+      ...(target.srCheck ? { srCheck: { natural: Number(target.srCheck.natural), total: Number(target.srCheck.total), passed: target.srCheck.passed === true } } : {}),
       damageSegments: (target.damageSegments || []).map(seg => ({
         label: String(seg.label || '伤害'),
         formula: String(seg.formula || ''),
@@ -147,6 +148,7 @@ export function buildActionResolutionData(pipelineResult, {
         ...(Number.isFinite(Number(seg.statusDamageBonus)) && Number(seg.statusDamageBonus) !== 0 ? { statusDamageBonus: Number(seg.statusDamageBonus) } : {}),
         critMultiplier: Number(seg.critMultiplier) || 1,
         saveMultiplier: Number(seg.saveMultiplier) || 1,
+        ...(seg.resisted ? { resisted: Number(seg.resisted) } : {}),
         amount: Number(seg.amount) || 0,
         source: String(seg.source || 'base'),
         ...(seg.conditionLabel ? { conditionLabel: String(seg.conditionLabel) } : {}),

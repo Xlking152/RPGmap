@@ -1,0 +1,968 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "spells",
+  "packId": "pf1e-spells-extended-tg",
+  "name": "PF1e 法术 · TG",
+  "version": "2.32.0",
+  "exportedAt": "2026-12-20T10:09:48.147Z",
+  "items": [
+    {
+      "id": "pf1e-spell-antitech-field",
+      "name": "反科技场",
+      "englishName": "Antitech Field",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-antitech-field",
+      "spellLevels": {
+        "德鲁伊": 6,
+        "术士": 7,
+        "法师": 7,
+        "奥能师": 7
+      },
+      "spellLevel": 6,
+      "school": "防护系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "10尺",
+      "components": "语言、姿势、材料",
+      "description": "防护系 · 1个标准动作 · 10尺",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 6,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-destroy-robot",
+      "name": "机体破坏",
+      "englishName": "Destroy Robot",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-destroy-robot",
+      "spellLevels": {
+        "德鲁伊": 5,
+        "术士": 6,
+        "法师": 6,
+        "奥能师": 6
+      },
+      "spellLevel": 5,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "近距(25尺+5尺/等级)",
+      "components": "语言、姿势、材料、法器",
+      "description": "变化系 · 1个标准动作 · 近距(25尺+5尺/等级)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-detect-radiation",
+      "name": "侦测辐射",
+      "englishName": "Detect Radiation",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-detect-radiation",
+      "spellLevels": {
+        "吟游诗人": 1,
+        "牧师": 1,
+        "德鲁伊": 1,
+        "游侠": 1,
+        "术士": 1,
+        "法师": 1,
+        "奥能师": 1,
+        "先知": 1,
+        "战斗祭司": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "预言系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "120尺",
+      "components": "语言、姿势",
+      "description": "预言系 · 1个标准动作 · 120尺",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 37,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.divination.detect"
+    },
+    {
+      "id": "pf1e-spell-discharge",
+      "name": "断接能源",
+      "englishName": "Discharge",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-discharge",
+      "spellLevels": {
+        "吟游诗人": 3,
+        "牧师": 3,
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "奥能师": 3,
+        "先知": 3,
+        "战斗祭司": 3,
+        "歌者": 3
+      },
+      "spellLevel": 3,
+      "school": "防护系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "中距(100尺+10尺/等级)",
+      "components": "语言、姿势",
+      "description": "防护系 · 1个标准动作 · 中距(100尺+10尺/等级)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-discharge-greater",
+      "name": "高等断接能源",
+      "englishName": "Discharge,Greater",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "",
+      "spellLevels": {
+        "吟游诗人": 6,
+        "牧师": 6,
+        "魔战士": 6,
+        "术士": 6,
+        "法师": 6,
+        "女巫": 6,
+        "奥能师": 6,
+        "先知": 6,
+        "战斗祭司": 6,
+        "歌者": 6
+      },
+      "spellLevel": 6,
+      "school": "防护系",
+      "element": "",
+      "description": "防护系",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 6,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-infuse-robot",
+      "name": "魔化机体",
+      "englishName": "Infuse Robot",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-infuse-robot",
+      "spellLevels": {
+        "牧师": 7,
+        "德鲁伊": 7,
+        "术士": 7,
+        "法师": 7,
+        "女巫": 7,
+        "奥能师": 7,
+        "先知": 7
+      },
+      "spellLevel": 7,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "中距(100尺+10尺/等级)",
+      "components": "语言、姿势",
+      "description": "变化系 · 1个标准动作 · 中距(100尺+10尺/等级)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 7,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-irradiate",
+      "name": "辐射污染",
+      "englishName": "Irradiate",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-irradiate",
+      "spellLevels": {
+        "牧师": 3,
+        "德鲁伊": 4,
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "召唤师": 3,
+        "女巫": 3,
+        "奥能师": 3,
+        "先知": 3,
+        "战斗祭司": 3
+      },
+      "spellLevel": 3,
+      "school": "咒法系[创造]",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "duration": "立即",
+      "effectText": "特殊(见下文)",
+      "rangeText": "中距(100尺+10尺/等级)",
+      "saveText": "强韧部分(见下文)",
+      "spellResistance": "不可",
+      "components": "语言、姿势",
+      "description": "咒法系[创造] · 1个标准动作 · 中距(100尺+10尺/等级) · 立即 · 豁免 强韧部分(见下文) · 抗力 不可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.conjuration.*"
+    },
+    {
+      "id": "pf1e-spell-magic-circle-against-technology",
+      "name": "反科技法阵",
+      "englishName": "Magic Circle Against Technology",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-magic-circle-against-technology",
+      "spellLevels": {
+        "牧师": 4,
+        "术士": 4,
+        "法师": 4,
+        "奥能师": 4,
+        "先知": 4,
+        "战斗祭司": 4
+      },
+      "spellLevel": 4,
+      "school": "防护系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "接触",
+      "components": "语言、姿势、材料、法器",
+      "description": "防护系 · 1个标准动作 · 接触",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-greater-makewhole",
+      "name": "高等完全修复术",
+      "englishName": "Greater Makewhole",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "",
+      "spellLevels": {
+        "牧师": 4,
+        "术士": 4,
+        "法师": 4,
+        "奥能师": 4,
+        "先知": 4,
+        "战斗祭司": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "10尺",
+      "components": "语言、姿势",
+      "description": "变化系 · 1个标准动作 · 10尺",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-memory-of-function",
+      "name": "功能记录",
+      "englishName": "Memory of Function",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-memory-of-function",
+      "spellLevels": {
+        "牧师": 7,
+        "术士": 7,
+        "法师": 7,
+        "奥能师": 7,
+        "先知": 7
+      },
+      "spellLevel": 7,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "接触",
+      "components": "语言、姿势",
+      "description": "变化系 · 1个标准动作 · 接触",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 7,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-protection-from-technology",
+      "name": "防护科技",
+      "englishName": "Protection From Technology",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-protection-from-technology",
+      "spellLevels": {
+        "牧师": 2,
+        "术士": 2,
+        "法师": 2,
+        "奥能师": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "防护系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "接触",
+      "components": "语言、姿势、材料",
+      "description": "防护系 · 1个标准动作 · 接触",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-rebuke-technology",
+      "name": "打击科技",
+      "englishName": "Rebuke Technology",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-rebuke-technology",
+      "spellLevels": {
+        "德鲁伊": 4,
+        "术士": 4,
+        "法师": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 4,
+      "school": "防护系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "中距(100尺+10尺/等级)",
+      "components": "语言、姿势、材料、法器",
+      "description": "防护系 · 1个标准动作 · 中距(100尺+10尺/等级)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-recharge",
+      "name": "再充能",
+      "englishName": "Recharge",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-recharge",
+      "spellLevels": {
+        "吟游诗人": 2,
+        "牧师": 3,
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "奥能师": 3,
+        "先知": 3,
+        "战斗祭司": 3,
+        "歌者": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "接触",
+      "components": "语言、姿势、材料",
+      "description": "变化系 · 1个标准动作 · 接触",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-remove-radioactivity",
+      "name": "移除放射性",
+      "englishName": "Remove Radioactivity",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-remove-radioactivity",
+      "spellLevels": {
+        "吟游诗人": 4,
+        "牧师": 4,
+        "德鲁伊": 4,
+        "审判者": 4,
+        "圣武士": 4,
+        "游侠": 4,
+        "女巫": 4,
+        "先知": 4,
+        "战斗祭司": 4,
+        "歌者": 4
+      },
+      "spellLevel": 4,
+      "school": "咒法系(医疗)",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "接触",
+      "components": "语言、姿势",
+      "description": "咒法系(医疗) · 1个标准动作 · 接触",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 49,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.holy.heal"
+    },
+    {
+      "id": "pf1e-spell-greater-remove-radioactivity",
+      "name": "高等移除放射性",
+      "englishName": "Greater Remove Radioactivity",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "",
+      "spellLevels": {
+        "牧师": 8,
+        "德鲁伊": 8,
+        "女巫": 8,
+        "先知": 8
+      },
+      "spellLevel": 8,
+      "school": "咒法系(医疗)",
+      "element": "",
+      "description": "咒法系(医疗)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 49,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 8,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.holy.heal"
+    },
+    {
+      "id": "pf1e-spell-technomancy",
+      "name": "探知科技",
+      "englishName": "Technomancy",
+      "category": "spell",
+      "source": "TG",
+      "sourceFile": "Spell TG.html",
+      "sourceAnchor": "spell-technomancy",
+      "spellLevels": {
+        "吟游诗人": 1,
+        "术士": 1,
+        "法师": 1,
+        "奥能师": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "预言系",
+      "element": "",
+      "castingTime": "1个标准动作",
+      "rangeText": "60尺",
+      "components": "语言、姿势、材料",
+      "description": "预言系 · 1个标准动作 · 60尺",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 37,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.divination.detect"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { attackAreaToPolygon, pointInPolygon } from '../engine/geometry.js';
+import { rollDice } from '../dice/evaluator.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 import { resolveAreaGeometry } from '../scene/area-resolution.js';
 import { normalizeStatusDefinition } from '../status/model.js';
@@ -103,13 +104,18 @@ function planSpell(state, payload, context) {
   const linked = new Set();
   targets = targets.filter(t => t.actorLink === false || !linked.has(t.actorId) && linked.add(t.actorId));
   if (targets.length > 64) issue('spell_target_limit', '受影响目标超过 64 个');
-  if (!targets.length && !terrainEnabled && !(area && profile.mode === 'manual')) issue('spell_target_required', '请选择有效目标');
+  if (profile.spread && targets.some((origin, i) => targets.slice(i + 1).some(targetPoint =>
+    !isTargetInActionRange({ origin, targetPoint, rangeMeters: profile.spread, mapPackage: map }).inRange))) {
+    issue('spell_targets_apart', '任意两个目标的距离不能超过 ' + profile.spread + ' 米');
+  }
+  if (!targets.length && !terrainEnabled && !(area && !action.effects.damage.length && !action.effects.applyStatuses.length)) issue('spell_target_required', '请选择有效目标');
   const targetIds = targets.map(t => t.id);
   const preview = { action, area, resource, errors, targetIds, terrainEnabled, mode: profile.mode, gmNotes: profile.gmNotes,
     selection, ...selection, choices, spellLevel: level, sourceName: caster.name,
     dc: caster.dc[level], casterLevel: caster.casterLevel,
     centered: Boolean(profile.centered), alliesOnly: Boolean(profile.alliesOnly) };
   return { preview, code, profile, pipeline: {
+    defenseFor: token => resolveTokenActor(world, token.id, { ruleset })?.actor?.system?.defense || {},
     action, casterToken, casterActor, actorsById, scene, mapPackage: map, ruleset, terrainEnabled, rng: context.rng,
     statusDefinitions: world.statusDefinitions || [], situationalModifiers: context.spellModifiers,
     resolvedTargets: { ...stage, areaSnapshot: area, targets, targetIds }, sharedAreaDamage: Boolean(area),
@@ -120,12 +126,27 @@ export function previewSpellCast(state, payload, context) {
   return planSpell(state, payload, context).preview;
 }
 
-// Multiple rays require separate attack rolls but share one cost and one
-// target delta, so undo never heals the same attack twice.
+// SR is checked once per target, before any hits or saves. Multiple rays
+// roll separately but share one cost and one reversible target delta.
 function rollSpell(pipeline, profile) {
+  const original = pipeline.resolvedTargets;
+  const defenses = new Map();
+  const targets = original.targets.filter(token => {
+    const { sr, resistances } = pipeline.defenseFor(token);
+    const entry = { resistances };
+    defenses.set(token.id, entry);
+    if (profile.checkSr && sr > 0 && token.id !== pipeline.casterToken.id) {
+      const natural = rollDice('1d20', { rng: pipeline.rng }).total;
+      const total = natural + profile.casterLevel;
+      entry.srCheck = { natural, total, passed: total >= sr };
+      return entry.srCheck.passed;
+    }
+    return true;
+  });
+  pipeline = { ...pipeline, resolvedTargets: { ...original, targets } };
   const result = executeActionPipeline(pipeline);
   const first = result.targets[0];
-  if (profile.rays > 1) {
+  if (first && profile.rays > 1) {
     first.spellChecks = [first.check];
     for (let i = 1; i < profile.rays; i++) {
       const ray = executeActionPipeline(pipeline).targets[0];
@@ -133,26 +154,51 @@ function rollSpell(pipeline, profile) {
       first.damageSegments.push(...ray.damageSegments);
       first.totalDamage += ray.totalDamage;
     }
-    first.woundBreakdown.L = first.totalDamage;
   }
-  if (profile.disintegrate && first?.check.hit) {
+  if ((profile.disintegrate || profile.afterAttack) && first?.check.hit) {
     const save = executeActionPipeline({ ...pipeline, action: {
-      ...pipeline.action, check: { kind: 'save', saveAbility: 'fort', dc: profile.dc, saveOutcome: 'negates' },
+      ...pipeline.action, check: { kind: 'save', saveAbility: profile.afterAttack || 'fort', dc: profile.dc,
+        saveOutcome: profile.afterAttack === 'will' ? 'half' : 'partial' },
       effects: {},
     } }).targets[0].check;
     first.spellChecks = [first.check, save];
-    if (save.saveSucceeded) {
-      const reduced = executeActionPipeline({ ...pipeline, action: {
-        ...pipeline.action, check: { kind: 'none' }, effects: { damage: [{ ...pipeline.action.effects.damage[0], formula: '5d6' }] },
-      } }).targets[0];
-      first.damageSegments = reduced.damageSegments;
-      first.totalDamage = reduced.totalDamage;
-      first.woundBreakdown = reduced.woundBreakdown;
+    if (save.saveSucceeded && !profile.fullDamage && !profile.disintegrate && !profile.savedDice) {
+      for (const seg of first.damageSegments) {
+        seg.saveMultiplier = .5;
+        seg.amount = Math.floor(seg.amount / 2);
+      }
     }
   }
+  const savedDice = profile.disintegrate ? '5d6' : profile.savedDice;
+  if (savedDice && (first?.spellChecks?.at(-1) || first?.check)?.saveSucceeded) {
+    first.damageSegments = executeActionPipeline({ ...pipeline, action: {
+      ...pipeline.action, check: { kind: 'none' }, effects: { damage: [{ ...pipeline.action.effects.damage[0], formula: savedDice }] },
+    } }).targets[0].damageSegments;
+  }
+  if (first?.check.isCrit && profile.critRounds) {
+    for (const op of first.applyStatuses) op.duration = { unit: 'rounds', value: profile.critRounds };
+  }
+  const resolved = new Map(result.targets.map(entry => [entry.tokenId, entry]));
+  result.targets = original.targets.map(token => {
+    const { srCheck, resistances } = defenses.get(token.id);
+    const target = resolved.get(token.id);
+    if (!target) return { targetId: token.id, tokenId: token.id, actorId: token.actorId, targetName: token.name,
+      actorLink: token.actorLink, check: { kind: 'none' }, srCheck, skipped: true };
+    if (srCheck) target.srCheck = srCheck;
+    for (const seg of target.damageSegments) {
+      const key = energyType[seg.damageType];
+      const resisted = Math.min(resistances?.[key] || 0, profile.divineHalf ? Math.floor(seg.amount / 2) : seg.amount);
+      if (resisted) { seg.resisted = resisted; seg.amount -= resisted; }
+    }
+    target.totalDamage = target.damageSegments.reduce((total, seg) => total + seg.amount, 0);
+    target.woundBreakdown.L = target.totalDamage;
+    return target;
+  });
   if (result.terrain.error) fail('spell_terrain_failed', result.terrain.error);
   return result;
 }
+
+const energyType = { 火焰: 'fire', 强酸: 'acid', 电击: 'electricity', 闪电: 'electricity', 寒冷: 'cold', 音波: 'sonic' };
 
 function ensureSpellStatuses(state, profile, action, ruleset) {
   const world = state.preferences.worldV2;
@@ -210,7 +256,7 @@ export function applySpellCastToState(state, payload, context) {
     text: formatActionSummaryText(resolution), createdAt: now, sender, data: resolution });
   if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
   return { ...applied, result: { action: 'scene.spell.cast', sceneId: scene.id, resolutionId, status: resolution.status,
-    casterTokenId, spellId, targetIds, resourceConsumed, gmNotes, summary, ...castingInfo } };
+    casterTokenId, spellId, targetIds, resourceConsumed, gmNotes, automation: profile.mode, summary, ...castingInfo } };
 }
 
 export function undoSpellCast(state, payload, context) {

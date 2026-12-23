@@ -1,5 +1,9 @@
 // A learned action grants a spell ID. Resolve mechanics from this ruleset,
 // never from editable descriptions, suggested dice or costs in a character sheet.
+import { pf1eSpellMetadata } from './spell-index.js';
+import { schoolGlyph, spellRecipe } from './spell-recipes.js';
+export { registerPf1eSpells, pf1eSpellMetadata, pf1eSpellIndexItem } from './spell-index.js';
+
 const catalog = new Map();
 function add(name, level, range, detail = {}) {
   const spell = { name, level, range, ...detail };
@@ -59,42 +63,89 @@ add('心灵屏障', 8, close, marker('mind-blank', 14400, '记录 24 小时持�
 add('真言术：死', 9, close, { manual: true, note: '请由 GM 核对目标是否为生命值不超过 100 的活物及是否免疫，再裁定死亡。' });
 
 export const isSupportedSpell = (value, ruleset) => (!ruleset || ruleset.id === 'pf1e')
-  && catalog.has(typeof value === 'string' ? value : value?.id);
+  && supported(typeof value === 'string' ? value : value?.id);
+
+function supported(id) {
+  return catalog.has(id) || Boolean(pf1eSpellMetadata(id)?.spellRule);
+}
 
 export function spellAutomation(id) {
   const spell = catalog.get(id);
-  if (!spell) return null;
+  if (!spell) {
+    const meta = pf1eSpellMetadata(id);
+    return meta?.spellRule ? { mode: meta.spellMode, gmNotes: [...meta.spellNotes] } : null;
+  }
   return { mode: spell.manual ? 'manual' : spell.note ? 'assisted' : 'automatic', gmNotes: spell.note ? [spell.note] : [] };
 }
 
 export function pf1eSpellProfile(id, casting, { spellLevel } = {}) {
-  const spell = catalog.get(id);
+  return resolveProfile(id, pf1eSpellMetadata(id), casting, spellLevel);
+}
+
+// Only used by the trusted data build. The saved action provides a CL 1
+// display preview. Casts are always resolved again from the server index.
+export function compilePf1eSpell(item) {
+  const { id, name } = item;
+  if (!id || !name) throw new Error('法术必须有 ID 和名称');
+  const starter = catalog.has(id);
+  const { note, ...spellRule } = starter ? {} : spellRecipe(item);
+  const { mode: spellMode, gmNotes: spellNotes } = starter ? spellAutomation(id) : {
+    mode: spellRule.manual ? 'manual' : note ? 'assisted' : 'automatic', gmNotes: note ? [note] : [],
+  };
+  const spellLevel = item.spellLevel ?? item.cost?.spellLevel ?? catalog.get(id)?.level;
+  if (!Number.isInteger(spellLevel) || spellLevel < 0 || spellLevel > 9) throw new Error('缺少有效法术环位 ' + id);
+  const record = { ...item, spellLevel, spellMode, spellNotes, automation: spellMode,
+    ...!starter && { spellRule, spellGlyph: schoolGlyph(item.school) } };
+  if (starter) return record;
+  const { action } = resolveProfile(id, record, {}, spellLevel);
+  return { ...record, ...action };
+}
+
+function resolveProfile(id, meta, casting, spellLevel) {
+  const spell = catalog.get(id) || (meta?.spellRule && { ...meta.spellRule, name: meta.name, level: meta.spellLevel });
   if (!spell) return null;
   const cl = Math.max(1, Math.floor(casting?.casterLevel || 1));
   const value = item => typeof item === 'function' ? item(cl) : item;
-  const level = spellLevel ?? spell.level;
   const { mode = 'single', status, name, size, boost, save, attack } = spell;
+  const level = Number.isInteger(spellLevel) && spellLevel >= 0 && spellLevel <= 9 ? spellLevel : spell.level;
   const dc = 10 + level + (casting?.abilityMod || 0);
-  const rounds = value(spell.rounds);
+  const rounds = spell.perRound ? spell.perRound * cl : value(spell.rounds);
   const statusId = 'pf1e-' + status;
+  const scaled = Math.min(cl, spell.cap || cl);
+  const dice = spell.die ? Math.min(spell.cap, Math.max(1, Math.floor(cl / (spell.divisor || 1)))) + 'd' + spell.die
+    : spell.flatPerLevel ? String(spell.flatPerLevel * scaled)
+    : spell.wounds ? spell.wounds + 'd8+' + scaled : null;
+  const formula = (value(spell.formula) || (boost ? null : dice))?.replace('CL', cl);
+  const automation = catalog.has(id) ? spellAutomation(id) : { mode: meta.spellMode, gmNotes: [...meta.spellNotes] };
+  const range = { close, medium, far }[spell.range] || spell.range;
+  const melee = attack === 'touch';
   const action = {
-    id, name, category: 'spell', rangeMeters: value(spell.range),
+    id, name, category: 'spell', rangeMeters: value(range),
     cost: level ? { type: 'spellSlot', spellLevel: level, amount: 1 } : { type: 'none', spellLevel: 0 },
-    targeting: { mode, sizeMeters: size, angleDeg: 90, maxTargets: mode === 'multi' ? cl : null,
-      includeAllies: Boolean(boost || size), includeSelf: Boolean(boost || mode === 'self' || mode === 'circle' || mode === 'rect') },
-    check: attack ? { kind: 'attack', attackType: 'ranged_touch', defenseStat: 'touchAc', bonusFormula: '@combat.rangedAttack' }
-      : save ? { kind: 'save', saveAbility: save, dc, saveOutcome: spell.formula ? 'half' : 'negates' } : { kind: 'none' },
+    targeting: { mode, sizeMeters: size, angleDeg: 90, maxTargets: mode === 'multi' ? spell.maxTargets || cl : null,
+      includeAllies: Boolean(boost || size && !spell.excludeSelf), includeSelf: !spell.excludeSelf && Boolean(boost || mode === 'self' || mode === 'circle' || mode === 'rect') },
+    check: attack ? { kind: 'attack', attackType: melee ? 'touch' : 'ranged_touch', defenseStat: 'touchAc',
+      bonusFormula: melee ? '@combat.meleeAttack' : '@combat.rangedAttack' }
+      : save ? { kind: 'save', saveAbility: save, dc,
+        saveOutcome: spell.fullDamage || spell.savedDice ? 'partial' : formula && !spell.negate ? 'half' : 'negates',
+        ...spell.fullDamage && { partialMultiplier: 1 } } : { kind: 'none' },
     effects: {
-      damage: spell.formula ? [{ formula: value(spell.formula), damageType: spell.element, label: name, multiplyOnCrit: Boolean(attack) }] : [],
-      healing: value(spell.heal),
-      applyStatuses: status ? [{ statusId, trigger: save ? 'onSaveFail' : 'always',
+      damage: formula ? [{ formula, damageType: spell.element, label: name, multiplyOnCrit: Boolean(attack) },
+        ...spell.cold ? [{ formula: spell.cold, damageType: '寒冷', label: name }] : []] : [],
+      healing: boost && dice || value(spell.heal),
+      removeStatuses: spell.cleanse?.split(' ').map(key => ({ statusId: 'pf1e-' + key, trigger: 'always' })) || [],
+      applyStatuses: status ? [{ statusId, trigger: save ? 'onSaveFail' : attack ? 'onHit' : 'always',
         ...(rounds ? { duration: { unit: 'rounds', value: rounds } } : {}) }] : [],
     },
     terrain: spell.elemental ? { enabled: true, damageValue: 1, affectsDoors: true, affectsDestructible: true } : null,
   };
   return {
-    action, ...spellAutomation(id), dc, centered: spell.centered, alliesOnly: boost && size,
+    action, ...automation, dc, centered: spell.centered, alliesOnly: boost && size,
+    casterLevel: cl, spread: spell.spread, afterAttack: spell.afterAttack, fullDamage: spell.fullDamage, divineHalf: spell.divineHalf,
+    savedDice: spell.savedDice?.replace('CL', cl), critRounds: spell.critRounds,
+    checkSr: automation.mode !== 'manual' && !spell.noSr && !/^(否|无|不可|no\b)/i.test(meta?.spellResistance || '')
+      && !['pf1e-acid-splash', 'pf1e-grease', 'pf1e-mage-armor', 'chm-spell-蛛网术'].includes(id),
     rays: spell.rays ? Math.max(1, Math.min(3, 1 + Math.floor((cl - 3) / 4))) : 1, disintegrate: spell.disintegrate,
-    marker: spell.marker ? { id: statusId, name, description: spell.note, scopes: ['actor'], category: 'buff', icon: 'sparkles' } : null,
+    marker: spell.marker ? { id: statusId, name, description: automation.gmNotes[0], scopes: ['actor'], category: boost ? 'buff' : 'debuff', icon: 'sparkles' } : null,
   };
 }

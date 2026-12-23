@@ -201,4 +201,84 @@
     <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#blood)" stroke="#ff98ae" stroke-width="1.7"/>
     <g fill="none" color="#ff98ae" stroke="#ff98ae" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 39v-7L9 27V16Q24-3 39 16v11l-7 5v7Z" fill="currentColor" fill-opacity=".3"/><path d="M14 18l8 4-6 4Zm20 0-8 4 6 4Z" fill="#fff" stroke="#fff"/><path d="M21 35v5m6-5v5m-4-10 1-2 1 2"/></g>
   </symbol>
+  <symbol id="spell-35" viewBox="0 0 48 48">
+    <title>防护</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#blue)" stroke="#a4dcff" stroke-width="1.7"/>
+    <g fill="none" stroke="#a4dcff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6 39 12v11q-1 11-15 18Q10 34 9 23V12ZM24 11v24M14 16v7l5 6M34 16v7l-5 6"/><path d="m19 21 5-6 5 6-5 6Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-36" viewBox="0 0 48 48">
+    <title>咒法</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#jade)" stroke="#86ffcf" stroke-width="1.7"/>
+    <g fill="none" stroke="#86ffcf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 34q17 11 34 0M15 28 9 15l8-5m16 18 6-13-8-5M14 34l10-4 10 4-10 4Z"/><path d="M24 6l6 13-6 7-6-7Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-37" viewBox="0 0 48 48">
+    <title>预言</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#violet)" stroke="#e3bdff" stroke-width="1.7"/>
+    <g fill="none" stroke="#e3bdff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 24q19-23 38 0Q24 47 5 24ZM23 7v4m0 26v4M10 10l4 4m24-4-4 4M15 24a9 9 0 1 0 18 0 9 9 0 1 0-18 0"/><path d="M24 18l4 6-4 6-4-6Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-38" viewBox="0 0 48 48">
+    <title>惑控</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#blood)" stroke="#ffabc0" stroke-width="1.7"/>
+    <g fill="none" stroke="#ffabc0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 38 8 22Q3 7 17 10L24 15l7-5q14-3 9 12ZM8 33l5 5m27-5-5 5"/><path d="M24 29q-12-7-6-11 3-3 6 2 3-5 6-2 6 4-6 11Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-39" viewBox="0 0 48 48">
+    <title>塑能</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#amber)" stroke="#ffe397" stroke-width="1.7"/>
+    <g fill="none" stroke="#ffe397" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 5v6m0 26v6M5 24h6m26 0h6M10 10l6 6m16 16 6 6M10 38l6-6m16-16 6-6"/><path d="M24 12l4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-40" viewBox="0 0 48 48">
+    <title>幻术</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#violet)" stroke="#d3c4ff" stroke-width="1.7"/>
+    <g fill="none" stroke="#d3c4ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22 17 7l6 5M7 22l7 17 8 2M41 22 31 7l-6 5m16 10-7 17-8 2M11 25l7 2m19-2-7 2"/><path d="M24 13l8 8-8 15-8-15Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-41" viewBox="0 0 48 48">
+    <title>死灵</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#blood)" stroke="#ffc4c6" stroke-width="1.7"/>
+    <g fill="none" stroke="#ffc4c6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 30q-11-8-4-18 7-9 14-3 7-6 14 3 7 10-4 18v5l-10 6-10-6ZM19 34v-3m10 3v-3m-5 5v-5"/><path d="M13 18l8 3-3 5-5-3Zm22 0-8 3 3 5 5-3Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-42" viewBox="0 0 48 48">
+    <title>变化</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#leaf)" stroke="#b8f696" stroke-width="1.7"/>
+    <g fill="none" stroke="#b8f696" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 28A16 16 0 0 1 35 12l3 4m0-8v8h-8M39 20A16 16 0 0 1 13 36l-3-4m0 8v-8h8"/><path d="M17 24l7-8 7 8-7 8Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-43" viewBox="0 0 48 48">
+    <title>奥术</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#stone)" stroke="#d7efff" stroke-width="1.7"/>
+    <g fill="none" stroke="#d7efff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6l16 9v18l-16 9-16-9V15ZM8 15l16 10 16-10M24 25v17"/><path d="M16 16l8-5 8 5-8 5Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-44" viewBox="0 0 48 48">
+    <title>火焰</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#fire)" stroke="#ffc580" stroke-width="1.7"/>
+    <g fill="none" stroke="#ffc580" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 6q16 4 15 16l5-3q5 20-15 22Q7 39 8 25l6 3Q25 18 19 6Z"/><path d="M23 36q-6-4 1-10l2-4q7 10-3 14Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-45" viewBox="0 0 48 48">
+    <title>寒冷</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#ice)" stroke="#affaff" stroke-width="1.7"/>
+    <g fill="none" stroke="#affaff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 5v38M8 14l32 20M8 34l32-20M18 9l6 6 6-6M18 39l6-6 6 6M9 21l9-2-2-9M39 27l-9 2 2 9"/><path d="M24 18l6 6-6 6-6-6Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-46" viewBox="0 0 48 48">
+    <title>电击</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#blue)" stroke="#a0e9ff" stroke-width="1.7"/>
+    <g fill="none" stroke="#a0e9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16h8l4-8M6 24h6m30 0h-6m6 8h-8l-4 8"/><path d="M27 6 13 27h9l-2 15 15-23h-9Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-47" viewBox="0 0 48 48">
+    <title>音波</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#violet)" stroke="#f5cafb" stroke-width="1.7"/>
+    <g fill="none" stroke="#f5cafb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 13q-10 11 0 22m26-22q10 11 0 22M16 18q-6 6 0 12m16-12q6 6 0 12M16 8l8 4 8-4M16 40l8-4 8 4"/><path d="M24 14l4 10-4 10-4-10Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-48" viewBox="0 0 48 48">
+    <title>强酸</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#leaf)" stroke="#beff91" stroke-width="1.7"/>
+    <g fill="none" stroke="#beff91" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 8h10m-8 1v10L9 35q-1 4 4 4h22q5 0 4-4L27 19V9M9 16h4m-2-2v4m24-2h4m-2-2v4"/><path d="M14 35l6-8q3 3 8 0l6 8Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-49" viewBox="0 0 48 48">
+    <title>医疗</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#jade)" stroke="#95ffe4" stroke-width="1.7"/>
+    <g fill="none" stroke="#95ffe4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 14Q4 27 14 36l10 5 10-5q10-9 3-22M14 9l4-2m16 2-4-2"/><path d="M20 12h8v7h7v8h-7v7h-8v-7h-7v-8h7Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
+  <symbol id="spell-50" viewBox="0 0 48 48">
+    <title>力场</title>
+    <rect x="1" y="1" width="46" height="46" rx="10" fill="url(#blue)" stroke="#b8defd" stroke-width="1.7"/>
+    <g fill="none" stroke="#b8defd" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13l17-7 17 7-17 8ZM7 20l17 8 17-8M7 27l17 8 17-8M7 34l17 8 17-8"/><path d="M17 13l7-3 7 3-7 3Z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>
+  </symbol>
 </svg>

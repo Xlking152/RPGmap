@@ -8,6 +8,7 @@ import { createActorFromCompendium } from '../entities/model.js';
 
 const STYLE_ID = 'rpgmap-compendium-browser-style';
 const PAGE_SIZE = 50;
+const spellModeNames = { automatic: '自动', assisted: '辅助', manual: '手动' };
 
 const CATEGORY_TABS = Object.freeze([
   { id: 'all', label: '全部' },
@@ -244,6 +245,7 @@ function installCompendiumBrowserStyles(documentNode) {
       flex-wrap: wrap;
     }
     .rpg-cb-spell-pills[hidden] { display: none !important; }
+    .rpg-cb-spell-pills .rpg-cb-select { flex: 0 1 auto; max-width: 130px; min-width: 0; padding: 4px 6px; }
     .rpg-cb-spell-label {
       font-size: 11px;
       font-weight: 700;
@@ -624,7 +626,7 @@ function buildFallbackLocalItems(api) {
 function renderItemDetailsHtml(record, { unit, spell }) {
   const item = record.item || {};
   const categoryLabel = CATEGORY_LABELS[record.category] || record.category || '条目';
-  const spellTag = record.spellLevel !== null && record.spellLevel !== undefined
+  const spellTag = !item.spellLevels && record.spellLevel !== null && record.spellLevel !== undefined
     ? `<span class="rpg-cb-badge spell">${escapeHtml(String(record.spellLevel))} 环</span>`
     : '';
   const sourceTag = record.source === 'user'
@@ -633,7 +635,13 @@ function renderItemDetailsHtml(record, { unit, spell }) {
     : '<span class="rpg-cb-badge">内置基线</span>';
 
   const stats = [];
-  if (item.cost && typeof item.cost === 'object') {
+  if (record.category === 'spells') {
+    for (const [key, label] of [['school','学派'], ['castingTime','施法时间'], ['rangeText','射程'], ['targetText','目标'], ['areaText','区域'],
+      ['duration','持续时间'], ['saveText','豁免'], ['spellResistance','法术抗力'], ['components','成分']]) {
+      if (item[key]) stats.push({ label, value: String(item[key]) });
+    }
+  }
+  if (!item.spellLevels && item.cost && typeof item.cost === 'object') {
     const costText = [
       item.cost.label,
       !item.cost.label && item.cost.spellLevel != null ? `${item.cost.spellLevel} 环法术位` : '',
@@ -641,10 +649,10 @@ function renderItemDetailsHtml(record, { unit, spell }) {
     ].filter(Boolean).join(' · ') || item.cost.type || '无';
     stats.push({ label: '消耗', value: costText });
   }
-  if (Number.isFinite(Number(item.rangeMeters)) && Number(item.rangeMeters) > 0) {
+  if (!item.rangeText && Number.isFinite(Number(item.rangeMeters)) && Number(item.rangeMeters) > 0) {
     stats.push({ label: '射程', value: formatDistance(Number(item.rangeMeters), unit) });
   }
-  if (item.targeting && typeof item.targeting === 'object') {
+  if (spell?.mode !== 'manual' && item.targeting && typeof item.targeting === 'object') {
     const mode = TARGETING_MODE_LABELS[item.targeting.mode] || item.targeting.mode || '单体';
     const size = !['self','single','multi'].includes(item.targeting.mode) && Number(item.targeting.sizeMeters) > 0
       ? ` ${formatDistance(Number(item.targeting.sizeMeters), unit)}` : '';
@@ -654,7 +662,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
       : '';
     stats.push({ label: '目标 / 范围', value: `${mode}${size}${width}${angle}` });
   }
-  if (item.check && typeof item.check === 'object' && item.check.kind && item.check.kind !== 'none') {
+  if (!spell && item.check && typeof item.check === 'object' && item.check.kind && item.check.kind !== 'none') {
     const parts = [];
     if (item.check.attackType) parts.push(`攻击：${item.check.attackType}`);
     if (item.check.bonusFormula) parts.push(`加值 ${item.check.bonusFormula}`);
@@ -690,15 +698,15 @@ function renderItemDetailsHtml(record, { unit, spell }) {
       effectLines.push(`伤害：${[dmg.formula, dmg.damageType, dmg.label ? `(${dmg.label})` : ''].filter(Boolean).join(' ')}`);
     }
   }
-  if (item.effects?.healing && typeof item.effects.healing === 'object' && item.effects.healing.formula) {
-    effectLines.push(`治疗：${item.effects.healing.formula}`);
+  if (item.effects?.healing && (typeof item.effects.healing === 'string' || item.effects.healing.formula)) {
+    effectLines.push(`治疗 · ${item.effects.healing.formula || item.effects.healing}`);
   }
   if (Array.isArray(item.effects?.applyStatuses) && item.effects.applyStatuses.length) {
     const names = item.effects.applyStatuses.map(s => s?.name || s?.statusId || String(s)).filter(Boolean);
     if (names.length) effectLines.push(`附加状态：${names.join('、')}`);
   }
   if (Array.isArray(item.effects?.removeStatuses) && item.effects.removeStatuses.length) {
-    effectLines.push(`移除状态：${item.effects.removeStatuses.join('、')}`);
+    effectLines.push(`移除状态 · ${item.effects.removeStatuses.map(s => s?.statusId || s).join('、')}`);
   }
   if (Array.isArray(item.modifiers) && item.modifiers.length) {
     for (const mod of item.modifiers) {
@@ -721,6 +729,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
       ${detailBadge}
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
         <h3 class="rpg-cb-detail-title">${escapeHtml(record.name || item.name || record.id)}</h3>
+        ${item.englishName ? `<small>${escapeHtml(item.englishName)}</small>` : ''}
         <div class="rpg-cb-detail-meta">
           <span class="rpg-cb-badge">${escapeHtml(categoryLabel)}</span>
           ${spellTag}
@@ -730,7 +739,9 @@ function renderItemDetailsHtml(record, { unit, spell }) {
         </div>
       </div>
     </div>
-    ${spell ? `<div class="spell-guide">${spell.mode === 'manual' ? '主持人裁定' : spell.mode === 'assisted' ? '辅助结算' : '自动结算'} · 选中施法者，瞄准时按角色等级计算实际效果。</div>` : ''}
+    ${spell ? `<div class="spell-guide">${spellModeNames[spell.mode]}结算 · ${escapeHtml(spell.gmNotes?.join(' ') || '选中施法者，瞄准时按职业和施法者等级计算实际效果。')}</div>` : ''}
+    ${item.spellLevels ? `<div class="rpg-cb-detail-meta">${Object.entries(item.spellLevels).map(([name, level]) =>
+      `<span class="rpg-cb-badge spell">${escapeHtml(name)} ${escapeHtml(String(level))} 环</span>`).join('')}</div>` : ''}
     ${stats.length ? `
       <div class="rpg-cb-stats-grid">
         ${stats.map(s => `<div class="rpg-cb-stat-card"><div class="rpg-cb-stat-label">${escapeHtml(s.label)}</div><div class="rpg-cb-stat-val">${escapeHtml(s.value)}</div></div>`).join('')}
@@ -742,7 +753,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
     </div>
     ${effectLines.length ? `
       <div class="rpg-cb-section">
-        <h4>数值与效果</h4>
+        <h4>${item.spellRule ? '施法者 1 级示例，实际数值见瞄准预览' : '数值与效果'}</h4>
         <ul class="rpg-cb-effect-list">
           ${effectLines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}
         </ul>
@@ -767,6 +778,7 @@ export function createCompendiumBrowser(api) {
   root.hidden = true;
 
   const fileInput = documentNode.createElement('input');
+  const spellFilters = api.actions?.spellFilters?.();
   fileInput.type = 'file';
   fileInput.accept = '.json,application/json';
   fileInput.hidden = true;
@@ -801,6 +813,16 @@ export function createCompendiumBrowser(api) {
         </div>
       </div>
       <div class="rpg-cb-spell-pills" data-cb-spell-levels hidden>
+        ${spellFilters ? `
+          <select class="rpg-cb-select" data-cb-filter="spellClass" aria-label="施法职业">
+            <option value="">全部职业</option>${spellFilters.classes.map(name => `<option>${escapeHtml(name)}</option>`).join('')}
+          </select>
+          <select class="rpg-cb-select" data-cb-filter="school" aria-label="法术学派">
+            <option value="">全部学派</option>${spellFilters.schools.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}系</option>`).join('')}
+          </select>
+          <select class="rpg-cb-select" data-cb-filter="spellMode" aria-label="结算方式">
+            <option value="">全部结算</option>${Object.entries(spellModeNames).map(([id, name]) => `<option value="${id}">${name}结算</option>`).join('')}
+          </select>` : ''}
         <span class="rpg-cb-spell-label">环位：</span>
         <button type="button" class="rpg-cb-pill active" data-cb-spell-level="">全部</button>
         ${Array.from({ length: 10 }, (_, lvl) => `<button type="button" class="rpg-cb-pill" data-cb-spell-level="${lvl}">${lvl}环</button>`).join('')}
@@ -987,12 +1009,15 @@ export function createCompendiumBrowser(api) {
       return;
     }
 
+    const selectedClass = root.querySelector('[data-cb-filter="spellClass"]')?.value;
     listEl.innerHTML = items.map(entry => {
       const key = `${entry.packId}::${entry.id}`;
       const activeClass = key === selectedKey ? ' active' : '';
       const catLabel = CATEGORY_LABELS[entry.category] || entry.category;
-      const spellBadge = entry.spellLevel !== null && entry.spellLevel !== undefined
-        ? `<span class="rpg-cb-badge spell">${entry.spellLevel}环</span>`
+      const levelSet = entry.spellLevels && !selectedClass && !selectedSpellLevel
+        ? [...new Set(Object.values(entry.spellLevels))].sort().join('/') : entry.spellLevel;
+      const spellBadge = levelSet !== null && levelSet !== undefined
+        ? `<span class="rpg-cb-badge spell">${escapeHtml(String(levelSet))}环</span>`
         : '';
       const badge = renderIconBadge({
         id: entry.id,
@@ -1011,7 +1036,7 @@ export function createCompendiumBrowser(api) {
                 <span class="rpg-cb-item-name">${escapeHtml(entry.name)}</span>
                 <span class="rpg-cb-badges">
                   ${spellBadge}
-                  <span class="rpg-cb-badge">${escapeHtml(catLabel)}</span>
+                  <span class="rpg-cb-badge">${escapeHtml(spellModeNames[entry.spellMode] || catLabel)}</span>
                 </span>
               </div>
               ${entry.summary ? `<div class="rpg-cb-item-summary">${escapeHtml(entry.summary)}</div>` : ''}
@@ -1105,6 +1130,9 @@ export function createCompendiumBrowser(api) {
     if (selectedPackId) params.set('packId', selectedPackId);
     if (selectedCategory && selectedCategory !== 'all') params.set('category', selectedCategory);
     if (selectedSpellLevel !== '') params.set('spellLevel', selectedSpellLevel);
+    for (const filter of spellLevelsBar.querySelectorAll('[data-cb-filter]')) {
+      if (filter.value) params.set(filter.dataset.cbFilter, filter.value);
+    }
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
 
     try {
@@ -1440,6 +1468,7 @@ export function createCompendiumBrowser(api) {
     selectedCategory = btn.dataset.cbCategory || 'all';
     if (selectedCategory !== 'spells') {
       selectedSpellLevel = '';
+      for (const filter of spellLevelsBar.querySelectorAll('[data-cb-filter]')) filter.value = '';
       for (const pill of spellLevelsBar.querySelectorAll('[data-cb-spell-level]')) pill.classList.toggle('active', !pill.dataset.cbSpellLevel);
     }
     for (const tab of categoryBar.querySelectorAll('[data-cb-category]')) {
@@ -1450,6 +1479,7 @@ export function createCompendiumBrowser(api) {
     void loadSearch({ resetOffset: true });
   });
 
+  spellLevelsBar?.addEventListener('change', () => void loadSearch({ resetOffset: true }));
   spellLevelsBar?.addEventListener('click', event => {
     const btn = event.target.closest('[data-cb-spell-level]');
     if (!btn) return;
