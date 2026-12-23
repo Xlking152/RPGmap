@@ -266,7 +266,7 @@ export function inspectActionResourceCost(action, casterActor = null, {
       : ammoSpec.perShot;
     const matched = casterActor ? findActorAmmoItem(casterActor, ammoSpec) : null;
     const current = matched ? finiteNonNegativeInt(matched.quantity, 0) : 0;
-    const infinite = forceInfiniteAmmo === true || isInfiniteAmmoEnabled({ ammoSpec, worldSettings });
+    const infinite = forceInfiniteAmmo === true || matched?.unlimited === true || isInfiniteAmmoEnabled({ ammoSpec, worldSettings });
     const label = matched?.name || ammoSpec.itemName || action?.cost?.label || '弹药';
     return {
       type: 'ammo',

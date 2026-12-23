@@ -35,6 +35,7 @@ function installStyles(documentNode) {
     .rpgmap-token-movement-ghost-v2-core.blocked .rpgmap-token-movement-ghost-v2-badge { background:rgba(130,35,31,.9); }
     @keyframes rpgmap-token-ghost-pulse { from { transform:scale(.96); opacity:.78; } to { transform:scale(1.06); opacity:1; } }
     @media (prefers-reduced-motion:reduce) { .rpgmap-token-movement-ghost-v2-core::before { animation:none; } }
+    [data-reduce-motion="true"] .rpgmap-token-movement-ghost-v2-core::before { animation:none; }
   `;
   documentNode.head.append(style);
 }
@@ -103,7 +104,7 @@ export function createMovementGhostRenderer() {
       function pixelsPerMeter() {
         const origin = api.map.latLngToContainerPoint(worldToLatLng({ x: 0, y: 0 }, api.mapPackage.height));
         const unit = api.map.latLngToContainerPoint(worldToLatLng({ x: 1, y: 0 }, api.mapPackage.height));
-        return Math.hypot(unit.x - origin.x, unit.y - origin.y) || 1;
+        return (Math.hypot(unit.x - origin.x, unit.y - origin.y) || 1) / (api.mapPackage.metersPerUnit || 1);
       }
 
       function previewMembers() {
@@ -120,6 +121,7 @@ export function createMovementGhostRenderer() {
         const leaderPoint = latLngToWorld(endpoint.getLatLng(), api.mapPackage.height);
         const blocked = sameColor(endpoint.options?.color, BLOCKED_ROUTE_COLOR);
         const activeIds = new Set();
+        const scale = pixelsPerMeter();
         for (const member of members) {
           const model = tokenModel(member.tokenId);
           if (!model) continue;
@@ -127,7 +129,7 @@ export function createMovementGhostRenderer() {
           activeIds.add(id);
           const point = { x: leaderPoint.x + Number(member.dx || 0), y: leaderPoint.y + Number(member.dy || 0) };
           const latLng = worldToLatLng(point, api.mapPackage.height);
-          const sizePixels = Math.max(18, Math.min(144, model.diameterMeters * pixelsPerMeter()));
+          const sizePixels = Math.max(18, Math.min(144, model.diameterMeters * scale));
           const descriptor = createTokenGhostDescriptor(model, point, { blocked, sizePixels });
           if (!descriptor) continue;
           let marker = ghostMarkers.get(id);
@@ -143,7 +145,8 @@ export function createMovementGhostRenderer() {
             ghostMarkers.set(id, marker);
           } else {
             marker.setLatLng(latLng);
-            marker.setIcon(ghostIcon(descriptor));
+            const icon = ghostIcon(descriptor);
+            if (marker.options.icon.options.html !== icon.options.html) marker.setIcon(icon);
           }
         }
         for (const [id, marker] of ghostMarkers) {

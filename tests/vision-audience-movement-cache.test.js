@@ -40,6 +40,43 @@ function compare(before, previousProjection, after, tokenIds, viewer = context) 
   return cached;
 }
 
+test('monster bands never include exact HP in player tokens, actors, combat logs or movement updates', () => {
+  const state = fixture();
+  const world = state.preferences.worldV2;
+  const hostile = world.actors[1];
+  hostile.type = 'monster';
+  hostile.system.health = { current: 133, max: 159 };
+  const near = world.scenes[0].tokens.find(t => t.id === 'near');
+  near.actorLink = false;
+  near.actorDelta = { system: { health: { current: 42 } } };
+  state.preferences.chatSystem = { messages: [
+    { type: 'damage', text: '133 → 42', data: { targets: [{ actorId: 'hostile', before: 133, after: 42 }] } },
+    { type: 'combat', text: '42/159', data: { kind: 'action-resolution', targets: [{ tokenId: 'near', afterHealth: '42/159' }] } },
+    { type: 'combat', text: '自己的回合', data: { tokenId: 'source' } },
+  ] };
+  const combat = { state: 'active', turnIndex: 2, round: 2, turnOrigin: { x: 180, y: 50 },
+    combatants: ['blocked', 'source', 'near'].map(tokenId => ({ tokenId })) };
+  state.preferences.combatSystem = { combat };
+  const viewer = { ...context, ruleset: { ...ruleset, actor: { derive: actor => actor.system } } };
+  const projected = projectStateForAudience(state, viewer);
+  const inspect = projection => {
+    const tokens = projection.preferences.worldV2.scenes[0].tokens;
+    assert.equal(tokens.find(t => t.id === 'near').publicHealthBand, '重伤');
+    assert.equal(tokens.find(t => t.audienceVisibility === 'vague').publicHealthBand, undefined);
+    assert.deepEqual(tokens.find(t => t.id === 'near').actorDelta.system, {});
+    assert.deepEqual(projection.preferences.worldV2.actors.find(a => a.id === 'hostile').system, {});
+    assert.deepEqual(projection.preferences.chatSystem.messages.map(m => m.text), ['自己的回合']);
+    assert.equal(projection.preferences.combatSystem.combat.turnIndex, 1);
+  };
+  inspect(projected);
+  inspect(compare(state, projected, update(state, { tokenId: 'near', patch: { x: 78 } }), ['near'], viewer));
+  assert.equal(projectStateForAudience(state, { ...viewer, role: 'gm' }).preferences.chatSystem.messages.length, 3);
+  combat.turnIndex = 0;
+  const hidden = projectStateForAudience(state, viewer).preferences.combatSystem.combat;
+  assert.equal(hidden.turnHidden, true);
+  assert.equal(hidden.turnOrigin, null);
+});
+
 test('per-session movement reuse matches full projection through walls, range and consecutive source changes', () => {
   let before = fixture(), projected = projectStateForAudience(before, context);
   const initialSource = projected.preferences.worldV2.scenes[0].tokens.find(item => item.id === 'source');

@@ -3,6 +3,8 @@ import { latLngToWorld, worldToLatLng, formatDistance } from '../engine/geometry
 import { resolveActiveDistanceUnit } from '../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../path/labels.js';
 import { snapMovementPoint } from './snap.js';
+import { movementRouteBands } from './distance.js';
+import { escapeHtml } from '../ui/html.js';
 
 const DRAG_THRESHOLD_PX = 4;
 const MAX_KEYBOARD_STEPS = 48;
@@ -142,16 +144,34 @@ export function createMovementController({ settings } = {}) {
         labelLayer.clearLayers();
       }
 
+      function inspectRoute(current, route) {
+        if (!api.movementFast?.inspectTokenPath) return null;
+        let leader;
+        const movementMode = api.movement.getPreferredMode?.(current.tokenId);
+        for (const member of current.members) {
+          const points = route.slice(1).map(p => ({ x: p.x + member.dx, y: p.y + member.dy }));
+          const inspection = api.movementFast.inspectTokenPath(member.tokenId, points, { movementMode });
+          if (!inspection.valid) return inspection;
+          if (member.tokenId === current.tokenId) leader = inspection;
+        }
+        return leader;
+      }
+
       function drawPreview(target, { valid = true, pending = false } = {}) {
         if (!interaction) return;
         clearPreview();
-        const color = pending ? '#b77716' : valid ? '#176d76' : '#b52f2a';
         const route = [interaction.start, ...interaction.waypoints, target];
-        const points = route.map(point => worldToLatLng(point, api.mapPackage.height));
-        L.polyline(points, {
-          pane: MOVEMENT_PREVIEW_PANE, color, weight: 4, dashArray: pending ? '4 7' : '10 7',
-          interactive: false, className: 'token-route-preview',
-        }).addTo(routeLayer);
+        const inspection = inspectRoute(interaction, route) || { valid };
+        const profile = movementRouteBands(route, inspection, api.mapPackage.metersPerUnit);
+        const colors = { normal: '#176d76', extended: '#b77716', blocked: '#b52f2a' };
+        const color = !valid || !inspection.valid ? colors.blocked : pending ? colors.extended : colors[profile.bands.at(-1)?.kind || 'normal'];
+        for (const band of profile.bands) {
+          L.polyline(band.points.map(point => worldToLatLng(point, api.mapPackage.height)), {
+            pane: MOVEMENT_PREVIEW_PANE, color: !valid && inspection.valid ? colors.blocked : colors[band.kind],
+            weight: 4, dashArray: pending || band.kind === 'blocked' ? '4 7' : '10 7',
+            interactive: false, className: `token-route-preview token-route-${band.kind}`,
+          }).addTo(routeLayer);
+        }
         route.slice(1, -1).forEach((point, index) => {
           L.circleMarker(worldToLatLng(point, api.mapPackage.height), {
             pane: MOVEMENT_PREVIEW_PANE, radius: 7, color, weight: 3,
@@ -163,23 +183,26 @@ export function createMovementController({ settings } = {}) {
             .setContent(`拐点 ${index + 1}`)
             .addTo(labelLayer);
         });
-        L.circleMarker(points.at(-1), {
+        L.circleMarker(worldToLatLng(target, api.mapPackage.height), {
           pane: MOVEMENT_PREVIEW_PANE, radius: 9, color, weight: 2,
           fillColor: color, fillOpacity: .2, interactive: false,
         }).addTo(routeLayer);
-        let total = 0;
         const unit = resolveActiveDistanceUnit(api);
-        for (let index = 1; index < route.length; index += 1) {
-          const from = route[index - 1];
-          const to = route[index];
-          const distance = Math.hypot(Number(to.x) - Number(from.x), Number(to.y) - Number(from.y));
-          total += distance;
-          addPathDistanceLabel(labelLayer, api.mapPackage, {
-            x: (Number(from.x) + Number(to.x)) / 2,
-            y: (Number(from.y) + Number(to.y)) / 2,
-          }, formatDistance(distance, unit));
+        for (const segment of profile.segments) {
+          if (!segment.distance) continue;
+          const extra = segment.cost !== null && Math.abs(segment.cost - segment.distance) > 1e-6
+            ? ` · 消耗 ${formatDistance(segment.cost, unit)}` : '';
+          addPathDistanceLabel(labelLayer, api.mapPackage, segment.midpoint, formatDistance(segment.distance, unit) + extra);
         }
-        addPathDistanceLabel(labelLayer, api.mapPackage, target, `${pending ? '验证中 · ' : ''}总计 ${formatDistance(total, unit)}`, { total: true });
+        const details = [`${interaction.members.length > 1 && inspection.valid ? '领队' : ''}总计 ${formatDistance(profile.distance, unit)}`];
+        if (!inspection.valid && inspection.code !== 'movement_budget_exceeded') details.push(escapeHtml(inspection.reason || '路径受阻'));
+        else {
+          details.push(`消耗 ${formatDistance(profile.cost, unit)}`);
+          if (profile.remaining !== null) details.push(`可用 ${formatDistance(profile.remaining, unit)}`);
+          if (!inspection.valid) details.push('超出额度');
+          else if (profile.bands.some(b => b.kind === 'extended')) details.push('超出移速');
+        }
+        addPathDistanceLabel(labelLayer, api.mapPackage, target, `${pending ? '验证中 · ' : ''}${details.join(' · ')}`, { total: true });
       }
 
       function reset(message = '') {
@@ -230,7 +253,6 @@ export function createMovementController({ settings } = {}) {
             current.pending = false;
             return false;
           }
-          drawPreview(target, { valid: true });
           suppressClickUntil = Date.now() + 250;
           status(`${members.length > 1 ? `群组 ${members.length} Token` : 'Token'} 已移动 ${formatDistance(Number(result.distance) || 0, resolveActiveDistanceUnit(api))} · ${current.waypoints.length} 个拐点`);
           reset();
@@ -454,13 +476,13 @@ export function createMovementController({ settings } = {}) {
         drawPreview(target, { valid: true, pending: true });
         try {
           const routePoints = [current.start, ...current.waypoints, target];
-          const result = current.members.length > 1
+          const result = inspectRoute(current, routePoints) ?? (current.members.length > 1
             ? await api.movement.planTokenGroupMove?.(current.members.map(member => member.tokenId), current.tokenId, routePoints)
-            : await fastValidate(current.tokenId, target, routePoints.at(-2));
+            : await fastValidate(current.tokenId, target, routePoints.at(-2)));
           if (interaction !== current || sequence !== current.validationSequence) return false;
           if (!result?.valid) {
             drawPreview(target, { valid: false });
-            status('无法添加拐点：当前路径不可通行');
+            status(`无法添加拐点：${result?.reason || '当前路径不可通行'}`);
             return false;
           }
           current.waypoints.push(target);
@@ -531,6 +553,8 @@ export function createMovementController({ settings } = {}) {
           if (destroyed || api.world?.isSceneTransitionPending?.()) return false;
           const token = mapToken(tokenId);
           if (!token) return false;
+          const access = api.movement.inspectMovementAccess?.(token.id, token);
+          if (access?.valid === false) { status(access.reason); return false; }
           settings.beginSession(api.map, api.mapPackage);
           previousTool = ['ruler', 'token-move'].includes(api.getTool?.()) ? 'pan' : api.getTool?.() || 'pan';
           api.setTool?.('token-move');
@@ -546,9 +570,9 @@ export function createMovementController({ settings } = {}) {
           if (!interaction || interaction.tokenId !== String(token.id)) beginInteraction(token, { mode: 'click' });
           interaction.current = snapPoint(point);
           const current = interaction;
-          const result = current.members.length > 1
+          const result = inspectRoute(current, [current.start, ...current.waypoints, current.current]) ?? (current.members.length > 1
             ? await api.movement.planTokenGroupMove?.(current.members.map(member => member.tokenId), current.tokenId, [current.start, ...current.waypoints, current.current])
-            : await fastValidate(current.tokenId, current.current, current.waypoints.at(-1) || current.start);
+            : await fastValidate(current.tokenId, current.current, current.waypoints.at(-1) || current.start));
           if (interaction !== current || destroyed) return null;
           drawPreview(current.current, { valid: result?.valid !== false });
           return result;
@@ -602,6 +626,11 @@ export function createMovementController({ settings } = {}) {
       for (const name of ['scene:switch-starting', 'scene:reset-starting', 'scene:activate', 'state:import']) {
         off.push(api.on?.(name, cancelSceneInput));
       }
+      off.push(api.on?.('movement:party-lock-change', event => {
+        if (!event.detail?.blocked) return;
+        cancelSceneInput();
+        status('GM 已锁定队伍移动');
+      }));
 
       mapElement.addEventListener('pointerdown', pointerDown, true);
       documentNode.addEventListener('pointermove', pointerMove, true);

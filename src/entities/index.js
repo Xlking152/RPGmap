@@ -207,6 +207,7 @@ export function createEntitySystem(options = {}) {
           actorId: String(normalized.actorId || '').trim() || null,
           actorType,
           disposition,
+          ...(normalized.folder ? { folder: normalized.folder } : {}),
         };
         // This click must stay in the original trusted user gesture. Loading the
         // XLSX runtime before opening the picker loses activation in Edge/Chrome.
@@ -252,12 +253,14 @@ export function createEntitySystem(options = {}) {
       const unsubscribeSelection = api.selection?.subscribe?.(snapshot => {
         if (snapshot?.primaryId || snapshot?.ids?.length) void load();
       });
-      const unsubscribeCombatAutoLoad = api.on?.('state:commit', () => {
-        if (!loading && api.combat?.getCombat?.()?.active) void load();
-      });
-      if (api.selection?.getPrimaryTokenId?.() || api.combat?.getCombat?.()?.active) {
-        void load();
-      }
+      const loadCombat = event => {
+        if (loading || destroyed) return;
+        const combat = event?.detail?.state?.preferences?.combatSystem?.combat || api.combat?.getCombat?.();
+        if (combat?.state === 'active') void load();
+      };
+      const combatListeners = ['state:commit', 'state:import', 'combat:change'].map(name => api.on?.(name, loadCombat));
+      if (api.selection?.getPrimaryTokenId?.()) void load();
+      else queueMicrotask(() => loadCombat());
 
       api.entities = {
         canImportXlsx: typeof api.ruleset?.importers?.xlsx?.importFile === 'function',
@@ -275,7 +278,7 @@ export function createEntitySystem(options = {}) {
         destroyed = true;
         abort.abort();
         unsubscribeSelection?.();
-        unsubscribeCombatAutoLoad?.();
+        combatListeners.forEach(off => off?.());
         actorTabbar?.removeEventListener('click', handleActorTabClick, true);
         mapElement.removeEventListener('dblclick', handleTokenDoubleClick, true);
         documentNode.removeEventListener('keydown', handleCharacterSheetKey, true);

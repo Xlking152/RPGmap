@@ -10,7 +10,7 @@ mcp/
 ├── index.mjs                 # 统一导出入口
 ├── README.md                 # 使用与维护说明
 ├── src/
-│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 43 个地图操控/查询工具
+│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 46 个地图操控/查询工具
 │   ├── http-handler.mjs      # Streamable HTTP (/mcp) 路由、Origin 校验与鉴权中间件
 │   └── stdio.mjs             # Stdio CLI 桥接器（适配 Claude / Cursor / Codex 等）
 └── tests/
@@ -24,7 +24,13 @@ mcp/
 - 提交世界操作后，保存回执中的 `operationId` 和 `revision` 以便核对。撤销范围战报使用 `resolutionId`。如果调用超时，先检查最新状态，重复调用会产生新的操作。
 - 发生 `scene_not_active` 或 `world_changed` 时，重新读取当前地图并复核目标。遇到 `invalid_scene_id` 或 `scene_not_found` 时，请从场景列表选取有效 ID。`mcp_readonly` 表示当前连接无法提交写入。
 
-## 常用工具（完整的 43 项契约以 tools/list 为准）
+## 常用工具（完整的 46 项契约以 tools/list 为准）
+
+- `set_party_movement_locked` 接受布尔值 `locked`，控制当前场景的玩家移动。
+- `get_map_state` 返回 `partyMovementLocked` 和可撤销路线的 `undoMove`。仅对本 MCP 身份最近一次仍有效的独立路线移动调用 `undo_move`，传入其中的 `sceneId`、`tokenId` 和 `moveId`。切换场景、重启或后续变更可能令凭据失效。
+- `group_check` 对 1 至 32 个 `tokenIds` 执行 `formula` 公共骰式或 `check` 角色卡检定，支持可选难度 `dc`，并将结果写入战报。
+- `rest_actor` 的 `kind` 可选 `short` 或 `long`（默认）。恢复内容取决于当前规则包。
+- `spend_resource` 使用 `itemId` 和布尔值 `unlimited` 设置物品免耗。设置时不能提供 `delta`。
 
 | 工具名 | 只读 | 说明 |
 | --- | --- | --- |

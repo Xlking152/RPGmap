@@ -4,8 +4,7 @@ import { renderIconBadge } from './icon-badge.js';
 import { exportCompendiumPackJson, parseCompendiumPackJson } from '../content/exchange-format.js';
 import { openCastDialog } from '../actions/ui/cast-dialog.js';
 import { resolveActiveDistanceUnit, formatDistance } from '../measurement/units.js';
-import { createActorFromImport } from '../entities/model.js';
-import { normalizeActorDocument } from '../actor/index.js';
+import { createActorFromCompendium } from '../entities/model.js';
 
 const STYLE_ID = 'rpgmap-compendium-browser-style';
 const PAGE_SIZE = 50;
@@ -16,8 +15,11 @@ const CATEGORY_TABS = Object.freeze([
   { id: 'actions', label: '动作' },
   { id: 'items', label: '物品' },
   { id: 'features', label: '专长' },
-  { id: 'classes_archetypes', label: '职业与变体' },
-  { id: 'actors_monsters', label: '角色与怪物' },
+  { id: 'classes', label: '职业' },
+  { id: 'archetypes', label: '变体' },
+  { id: 'actors', label: '角色' },
+  { id: 'monsters', label: '怪物' },
+  { id: 'statuses', label: '状态' },
 ]);
 
 const CATEGORY_LABELS = Object.freeze({
@@ -587,12 +589,22 @@ function buildFallbackLocalItems(api) {
       id: String(act.id || act.name),
       name: String(act.name || act.id),
       category,
-      spellLevel: Number.isInteger(Number(spellLevel)) ? Number(spellLevel) : null,
+      spellLevel: spellLevel != null && Number.isInteger(Number(spellLevel)) ? Number(spellLevel) : null,
       summary: String(act.description || '').slice(0, 80),
       item: structuredClone(act),
     });
   }
   const actors = Array.isArray(api.ruleset?.actor?.templates?.presets) ? api.ruleset.actor.templates.presets : [];
+  for (const [category, presets, packName] of [
+    ['items', api.ruleset?.ui?.itemPresets, '规则内置物品'],
+    ['features', api.ruleset?.ui?.featPresets, '规则内置专长'],
+  ]) {
+    for (const item of presets || []) items.push({
+      packId: `${rulesetId}-builtin-${category}`, packName, category, source: 'builtin',
+      id: String(item.id || item.name), name: item.name, item: structuredClone(item),
+      spellLevel: null, summary: String(item.description || '').slice(0, 80),
+    });
+  }
   for (const actor of actors) {
     items.push({
       packId: `${rulesetId}-builtin-actors`,
@@ -852,6 +864,7 @@ export function createCompendiumBrowser(api) {
   let selectedKey = '';
   let activeDetail = null;
   let searchTimer = null;
+  let searchGeneration = 0;
   let offlineFallback = false;
   let fallbackItemsCache = [];
   let positioned = false;
@@ -1039,6 +1052,10 @@ export function createCompendiumBrowser(api) {
   }
 
   async function loadSearch({ resetOffset = false } = {}) {
+    const generation = ++searchGeneration;
+    selectedKey = '';
+    activeDetail = null;
+    renderDetail();
     if (resetOffset) offset = 0;
     const rulesetId = currentRulesetId();
     if (offlineFallback) {
@@ -1055,7 +1072,7 @@ export function createCompendiumBrowser(api) {
         return true;
       });
       const hasSpells = fallbackItemsCache.some(e => e.spellLevel !== null);
-      spellLevelsBar.hidden = !hasSpells;
+      spellLevelsBar.hidden = !hasSpells || !['spells', 'all'].includes(selectedCategory);
       total = filtered.length;
       items = filtered.slice(offset, offset + PAGE_SIZE);
       renderList();
@@ -1076,18 +1093,22 @@ export function createCompendiumBrowser(api) {
       const res = await windowNode.fetch(`/api/compendiums/search?${params.toString()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (generation !== searchGeneration) return;
       total = Number(data.total) || 0;
       items = Array.isArray(data.items) ? data.items : [];
       const anyPackHasSpells = packs.some(p => p.hasSpellLevels) || data.hasSpellLevels === true;
-      spellLevelsBar.hidden = !anyPackHasSpells;
+      spellLevelsBar.hidden = !anyPackHasSpells || !['spells', 'all'].includes(selectedCategory);
       renderList();
     } catch (error) {
-      setStatus(`检索合集失败：${error?.message || error}`);
+      if (generation === searchGeneration) setStatus(`检索合集失败：${error?.message || error}`);
     }
   }
 
   async function selectItem(packId, itemId) {
-    selectedKey = `${packId}::${itemId}`;
+    const key = `${packId}::${itemId}`;
+    selectedKey = key;
+    activeDetail = null;
+    syncActionButtons();
     renderList();
     if (offlineFallback) {
       const found = fallbackItemsCache.find(e => e.packId === packId && e.id === itemId);
@@ -1101,12 +1122,14 @@ export function createCompendiumBrowser(api) {
       const url = `/api/compendiums/item/${encodeURIComponent(packId)}/${encodeURIComponent(itemId)}?rulesetId=${encodeURIComponent(rulesetId)}`;
       const res = await windowNode.fetch(url, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
+      if (selectedKey !== key) return;
       if (!res.ok || !data?.ok) {
         throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
       }
       activeDetail = data;
       renderDetail();
     } catch (error) {
+      if (selectedKey !== key) return;
       activeDetail = null;
       detailEl.innerHTML = `<div class="rpg-cb-detail-empty">读取条目失败：${escapeHtml(error?.message || String(error))}</div>`;
       syncActionButtons();
@@ -1211,10 +1234,7 @@ export function createCompendiumBrowser(api) {
         return;
       }
       if (cat === 'actors' || cat === 'monsters') {
-        const imported = normalizeActorDocument(
-          createActorFromImport(structuredClone(activeDetail.item), { ruleset: api.ruleset }),
-          { ruleset: api.ruleset },
-        );
+        const imported = createActorFromCompendium(activeDetail.item, { ruleset: api.ruleset, type: cat === 'actors' ? 'pc' : 'monster' });
         await api.world.performOperations([{
           type: 'actor.upsert',
           payload: { actor: imported },
@@ -1385,6 +1405,10 @@ export function createCompendiumBrowser(api) {
     const btn = event.target.closest('[data-cb-category]');
     if (!btn) return;
     selectedCategory = btn.dataset.cbCategory || 'all';
+    if (selectedCategory !== 'spells') {
+      selectedSpellLevel = '';
+      for (const pill of spellLevelsBar.querySelectorAll('[data-cb-spell-level]')) pill.classList.toggle('active', !pill.dataset.cbSpellLevel);
+    }
     for (const tab of categoryBar.querySelectorAll('[data-cb-category]')) {
       const active = tab === btn;
       tab.classList.toggle('active', active);

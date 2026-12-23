@@ -1,4 +1,20 @@
 /* The map chrome stays separate from map/ruleset presentation. */
+.ui-table-tools { display: flex; align-items: center; gap: 3px; }
+.ui-table-tools > button { min-width: 32px; height: 34px; padding: 5px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-table-tools > button[aria-pressed=true] { background: var(--ui-danger); color: white; }
+.ui-table-dialog { color: var(--ui-ink); background: var(--ui-surface); border: 1px solid var(--ui-line-strong); border-radius: 12px; padding: 16px; width: min(440px, 92vw); max-height: 85dvh; box-shadow: var(--ui-shadow); }
+.ui-table-dialog::backdrop { background: #06102170; }
+.ui-table-dialog header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; }
+.ui-table-dialog div { display: grid; gap: 8px; min-width: 0; }
+.ui-table-dialog div div { max-height: 49dvh; overflow: auto; }
+.ui-table-dialog :is(select, input) { border-radius: var(--ui-radius); border: 1px solid var(--ui-line-strong); background: var(--ui-bg); font: inherit; font-size: 14px; color: var(--ui-ink); }
+.ui-table-dialog div :is(label, strong) { font-size: 14px; margin-top: 6px; }
+.ui-table-dialog div > small { color: var(--ui-muted); }
+.ui-table-dialog div > .small-button.primary { background: var(--ui-accent); color: white; justify-content: center; font-size: 14px; }
+.ui-table-dialog :is(select, input, .small-button) { text-align: left; justify-content: flex-start; min-width: 0; width: 100%; padding: 8px 10px; min-height: 36px; overflow-wrap: anywhere; }
+.ui-table-dialog output { display: block; color: var(--ui-muted); margin-top: 8px; }
+.ui-table-dialog [hidden], .ui-table-tools [hidden] { display: none !important; }
+@media (max-width: 800px) { .ui-table-tools { gap: 0; } .ui-table-tools > button { min-width: 28px; padding: 3px; max-width: 5em; } }
 body {
   --ink: var(--ui-ink); --muted: var(--ui-muted); --paper: var(--ui-bg);
   --paper-2: var(--ui-surface); --panel: var(--ui-surface);

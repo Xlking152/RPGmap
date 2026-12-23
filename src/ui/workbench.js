@@ -1,5 +1,6 @@
 import { renderUiIcon } from './icons.js';
 import { installWorkspaceDisplay } from './workspace-display.js';
+import { installTableTools } from './table-tools.js';
 import { installInspectorDesk } from './inspector-desk.js';
 import { inspectorLocation } from './object-inspector.js';
 import { latLngToWorld } from '../engine/geometry.js';
@@ -114,6 +115,7 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
   api.workbench = Object.freeze({ setInspectorVisible });
   installInspectorDesk(api, { shell, sidebar, documentNode, toggle });
   const removeDisplay = commands && installWorkspaceDisplay(api, shell, sidebar, commands);
+  const removeTableTools = installTableTools(api, shell, toolbarRight, documentNode);
   const removeReadout = installMapReadout(api, shell, documentNode);
 
   function syncTools() {
@@ -240,6 +242,7 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
     feedback.disconnect();
     removeReadout?.();
     removeDisplay?.();
+    removeTableTools();
     documentNode.removeEventListener('pointerdown', closeMenus);
     documentNode.removeEventListener('keydown', closeMenus);
     off.splice(0).forEach(dispose => dispose?.());

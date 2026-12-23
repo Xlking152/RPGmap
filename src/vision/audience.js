@@ -1,4 +1,6 @@
 import { mergeActorDelta } from '../token/actor.js';
+import { resolveActorDisposition } from '../actor/classification.js';
+import { resolveActorEffects } from '../status/model.js';
 import { normalizeFogState } from './fog.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import { canControlAffiliation, canPlaceActorTemplate } from '../permissions/model.js';
@@ -325,7 +327,7 @@ function targetedMovementProjection(state, rawState, context, previousProjection
           selected = clone(token);
           if (policy.invisible && selected.audienceVisibility !== 'allied-invisible') selected = { ...selected, audienceVisibility: 'allied-invisible' };
         } else selected = restrictedToken(token, { level, vision, metersPerUnit,
-          opaqueIdFor: context.opaqueIdFor, actor: level === 'vague' ? null : actor, definitions });
+          opaqueIdFor: context.opaqueIdFor, actor: level === 'vague' ? null : actor, definitions, ruleset: context.ruleset });
       }
     }
     if (selectionKind(selected) !== record.kind || selected && (String(selected.id) !== record.id || String(selected.actorId) !== record.actorId)) return null;
@@ -710,11 +712,27 @@ function actorPlacementGranted(actor, context) {
   return canPlaceActorTemplate(actor, grants);
 }
 
+// Calculate the band on the authoritative document. No percentages, derived
+// attributes or wound counts cross the audience boundary.
+export function publicHealthBand(token, actor, ruleset, definitions = new Map()) {
+  if (!actor || resolveActorDisposition(actor, token) !== 'hostile' || !ruleset?.actor?.derive) return null;
+  try {
+    const subject = token.actorLink === false ? mergeActorDelta(actor, token.actorDelta) : actor;
+    const effects = subject.effects?.length ? resolveActorEffects(subject, [...definitions.values()]) : [];
+    const health = ruleset.actor.derive(subject, { ruleset, effects })?.health;
+    if (!(health?.max > 0) || !Number.isFinite(health.current)) return null;
+    if (health.dead || health.current <= 0) return '倒地';
+    const ratio = health.current / health.max;
+    return ratio > .75 ? '健康' : ratio > .5 ? '轻伤' : ratio > .25 ? '重伤' : '危急';
+  } catch { return null; }
+}
+
 function restrictedToken(token, {
   level = 'precise', vision = null, metersPerUnit = 1, opaqueIdFor = null,
-  actor = null, definitions = new Map(),
+  actor = null, definitions = new Map(), ruleset = null,
 } = {}) {
   const vague = level === 'vague';
+  const band = vague ? null : publicHealthBand(token, actor, ruleset, definitions);
   const opaque = typeof opaqueIdFor === 'function'
     ? opaqueIdFor
     : (kind, value) => `audience-${kind}-${String(value)}`;
@@ -750,6 +768,7 @@ function restrictedToken(token, {
     showName: vague ? false : token.showName !== false,
     effects: [],
     publicStatuses: vague || !actor ? [] : publicStatusesForToken(token, actor, definitions),
+    ...(band ? { publicHealthBand: band } : {}),
     controllerUserIds: [],
     visibility: { mode: 'public', userIds: [] },
     vision: {
@@ -1071,7 +1090,7 @@ export function projectStateForAudience(rawState, rawContext = {}) {
         const priorVagueActor = movementCache ? projectedActors.get(String(token.actorId)) : null;
         vagueActors.push(vagueActorDocuments.has(priorVagueActor) ? priorVagueActor : vagueActor(rawToken, context.opaqueIdFor));
       } else {
-        token = unchanged && prior?.audienceRestricted === true && prior.audienceVisibility === 'precise' ? prior : restrictedToken(rawToken, { level, vision, metersPerUnit, actor, definitions });
+        token = unchanged && prior?.audienceRestricted === true && prior.audienceVisibility === 'precise' ? prior : restrictedToken(rawToken, { level, vision, metersPerUnit, actor, definitions, ruleset: context.ruleset });
         visibleTokenIds.add(String(token.id));
         sceneVisibleTokenIds.add(String(token.id));
         referencedActorIds.add(String(actor.id));
@@ -1140,9 +1159,17 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   };
   const combat = state.preferences?.combatSystem?.combat;
   if (plainObject(combat)) {
+    const current = combat.combatants?.[combat.turnIndex || 0];
     combat.combatants = (combat.combatants || []).filter(item => visibleTokenIds.has(String(item?.tokenId ?? '')));
     if (!combat.combatants.length) state.preferences.combatSystem.combat = null;
-    else combat.turnIndex = Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0));
+    else {
+      const index = combat.combatants.indexOf(current);
+      combat.turnIndex = Math.max(0, index);
+      if (index < 0) {
+        combat.turnHidden = true;
+        combat.turnOrigin = null;
+      }
+    }
   }
   const chat = state.preferences?.chatSystem;
   if (plainObject(chat)) {

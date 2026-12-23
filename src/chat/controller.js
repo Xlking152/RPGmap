@@ -1316,7 +1316,7 @@ export function createChatController({ selection } = {}) {
           event.preventDefault();
           const input = event.target.querySelector('[data-chat-message-input]');
           try {
-            const sent = await sendChatDraft(input, append);
+            const sent = await sendChatDraft(input, (type, text) => append(type, api.tableTools?.formatChat(text) ?? text));
             if (sent === false) return;
             if (input.isConnected && event.target.contains(documentNode.activeElement)) input.focus();
             if (api.multiplayer?.getStatus?.()?.connected) status('消息已发送');

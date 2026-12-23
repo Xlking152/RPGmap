@@ -3,6 +3,7 @@ import { deriveSceneState } from '../engine/state.js';
 import { primaryFloorId } from '../engine/floors.js';
 import { terrainElevationAt, tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js';
 import { resolvePitMove } from './pit.js';
+import { feetToMeters } from '../measurement/units.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { resolveStatuses, getStatusDefinitions } from '../status/model.js';
 import { getFeatureState } from '../interaction/feature-state.js';
@@ -44,7 +45,8 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
   const navigationCaches = new WeakMap();
   return ({ state, world = state?.preferences?.worldV2, scene, token, origin, waypoints = [], destination = null,
     operationType = 'token.movePath', ruleset, capabilities = null, status = null,
-    movementMode = null, verticalAction = null, isCanonicalData = null, canonicalMovementRuleset = null } = {}) => {
+    movementMode = null, verticalAction = null, isCanonicalData = null, canonicalMovementRuleset = null,
+    includeSegments = false } = {}) => {
     const reposition = operationType === 'token.reposition';
     if (!reposition && token?.locked === true) return failure('token_locked');
     const actorWorld = { ...world, activeSceneId: scene.id, scenes: [scene] };
@@ -177,6 +179,15 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
     }
     if (!reposition && verticalAction === 'landing' && finalElevation !== 0) return failure('movement_landing_invalid');
     let costMeters = 0;
+    const budgetMeters = normalizeMovementBudget(scene.settings?.movementBudgetMetersPerTurn);
+    const turnKey = movementTurnKey(state?.preferences?.combatSystem?.combat);
+    const profile = includeSegments ? {
+      segments: [], budgetMeters,
+      spentMeters: turnKey && token.movement?.turnKey === turnKey ? Number(token.movement.spentMeters) || 0 : 0,
+      speedMeters: Number(movement.speedMeters ?? resolvedActor?.system?.movement?.speedMeters
+        ?? resolvedActor?.system?.combat?.speedMeters ?? feetToMeters(Number(movement.speedFeet
+          ?? resolvedActor?.system?.combat?.speedFeet ?? resolvedActor?.system?.combat?.speed) || 0)) || null,
+    } : null;
     for (const [index, waypoint] of route.entries()) {
       const dx = waypoint.x - from.x;
       const dy = waypoint.y - from.y;
@@ -198,6 +209,7 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
         for (const [key, value] of cache.grids) if (value === segmentNavigation) cache.grids.delete(key);
       }
       if (!inspection.valid) return failure('path_blocked', 'Route is blocked', {
+        ...profile,
         segmentIndex: index, blockedCell: inspection.blockedCell || inspection.blockingCell || null, blockingFlags: inspection.blockingFlags || 0,
       });
       const distanceMeters = spatialDistanceMeters(from, waypoint, mapPackage.metersPerUnit ?? 1);
@@ -213,11 +225,10 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       }) ?? defaultCostMeters);
       if (!Number.isFinite(calculated) || calculated < 0) return failure('movement_cost_invalid');
       costMeters += calculated;
+      profile?.segments.push({ distanceMeters, costMeters: calculated });
       from = point(waypoint);
       from.elevationMeters = waypoint.elevationMeters;
     }
-    const budgetMeters = normalizeMovementBudget(scene.settings?.movementBudgetMetersPerTurn);
-    const turnKey = movementTurnKey(state?.preferences?.combatSystem?.combat);
     let movementState;
     try {
       movementState = nextMovementState(token.movement, {
@@ -227,11 +238,12 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       });
     } catch (error) {
       return failure(error.code || 'movement_budget_exceeded', error.message, {
+        ...profile,
         costMeters: error.costMeters, spentMeters: error.spentMeters, budgetMeters: error.budgetMeters,
       });
     }
     return { valid: true, collisionValidation: 'server', ...(anchorPoint ? { anchorPoint } : {}),
-      movementMode: requestedMode, costMeters, movementState,
+      movementMode: requestedMode, costMeters, movementState, ...profile,
       ...(statusOperations.length ? { statusOperations } : {}) };
   };
 }

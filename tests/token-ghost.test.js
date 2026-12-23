@@ -16,6 +16,7 @@ test('token ghost descriptor preserves the Token appearance and endpoint state',
 
 test('ghost only follows the dedicated movement endpoint circle marker', () => {
   assert.equal(isMovementEndpointLayer({ pane: 'measurePane', radius: 9, interactive: false }), true);
+  assert.equal(isMovementEndpointLayer({ pane: 'movementPreviewPane', radius: 9, interactive: false }), true);
   assert.equal(isMovementEndpointLayer({ pane: 'measurePane', radius: 5, interactive: false }), false);
   assert.equal(isMovementEndpointLayer({ pane: 'tokenPane', radius: 9, interactive: false }), false);
   assert.equal(isMovementEndpointLayer({ pane: 'measurePane', radius: 9, interactive: true }), false);

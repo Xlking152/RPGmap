@@ -10,6 +10,7 @@ export function createJournalSystem({ serverRuntime = false } = {}) {
     const world = () => api.getState().preferences.worldV2;
     const journals = {
       canEdit: gm,
+      open: id => openJournal(id),
       list() { return structuredClone(world().journals || []); },
       async read(entry) {
         const current = journals.list().find(value => value.id === entry.id && value.bodyRef === entry.bodyRef);
@@ -46,13 +47,15 @@ export function createJournalSystem({ serverRuntime = false } = {}) {
     doc.querySelector('.toolbar-right')?.append(button);
     let view = null;
     let opening = null;
-    button.addEventListener('click', () => {
-      if (opening) return;
+    function openJournal(id) {
+      if (opening) return opening;
       opening = import('./ui.js')
-        .then(module => { view ||= module.createJournalView(api); view.open(); })
+        .then(module => { view ||= module.createJournalView(api); view.open(id); })
         .catch(error => api.showToast?.(error.message, 'error') || api.setStatus?.(error.message))
         .finally(() => { opening = null; });
-    });
+      return opening;
+    }
+    button.addEventListener('click', () => openJournal());
     return () => { button.remove(); view?.destroy(); };
   } };
 }

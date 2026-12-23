@@ -67,11 +67,12 @@ function createFixtureWorld() {
   };
 }
 
-function createHarness({ readOnly = false, compendiumStore = null, rulesetId = 'pf1e', getRuleset = undefined } = {}) {
+function createHarness({ readOnly = false, compendiumStore = null, rulesetId = 'pf1e', getRuleset = undefined, getUndoMove } = {}) {
   const world = createFixtureWorld();
   world.state.preferences.worldV2.ruleset = { id: rulesetId, version: '1.0.0' };
   const commits = [];
   const runtime = createMcpRuntime({
+    getUndoMove,
     readOnly,
     compendiumStore,
     ...(typeof getRuleset === 'function' ? { getRuleset } : {}),
@@ -176,7 +177,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 43 native map control, story, compendium, progression, audio, handout, ping, disposition, and scene transition tools', async () => {
+test('MCP initialize and tools/list expose all 46 native map control and game tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -187,7 +188,7 @@ test('MCP initialize and tools/list expose all 43 native map control, story, com
   assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 43);
+  assert.equal(names.length, 46);
   assert.equal(READONLY_TOOLS.length, 10);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -196,6 +197,7 @@ test('MCP initialize and tools/list expose all 43 native map control, story, com
     'add_buff', 'update_buff', 'remove_buff', 'apply_hp_change',
     'start_combat', 'next_turn', 'end_combat', 'spawn_token', 'remove_token', 'use_door', 'switch_scene',
     'post_narration', 'spend_resource', 'rest_actor',
+    'set_party_movement_locked', 'undo_move', 'group_check',
     'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
     'award_xp', 'preview_level_up', 'apply_level_up',
@@ -668,7 +670,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 43);
+  assert.equal(resGet.body.tools.length, 46);
   assert.equal(resGet.body.readOnly, false);
 
   const audio = makeRes();
@@ -1490,6 +1492,61 @@ test('get_actor_sheet exposes primaryWeapon, ammo, encumbrance and spend_resourc
   assert.equal(spend.infiniteAmmo, true);
   assert.equal(spend.delta, 0);
   assert.equal(commits.at(-1).operations.some(op => op.type === 'actor.runtime.perform'), false);
+});
+
+test('MCP group rests skip full actors without applying recovery to the source snapshot', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  const { runtime, world, commits } = createHarness({ getRuleset: () => pf1eRuleset });
+  const actors = ['full', 'injured'].map(id => pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id }));
+  actors[1].system.runtime.health.nonlethal = 4;
+  world.state.preferences.worldV2.actors = actors;
+  const reply = await runtime.callTool('rest_actor', { actorIds: ['full', 'injured', 'injured'], kind: 'short' });
+  assert.ok(!reply.isError, reply.content[0].text);
+  const operations = commits.at(-1).operations;
+  assert.deepEqual(operations.map(op => op.type), ['actor.runtime.perform', 'chat.append']);
+  assert.equal(operations[0].payload.actorId, 'injured');
+  assert.equal(actors[1].system.runtime.health.nonlethal, 4);
+});
+
+test('MCP GM controls validate movement receipts, scene scope, group checks and item policies', async () => {
+  const receipt = { sceneId: 'scene-1', tokenId: 'tok-hero', moveId: 'move-1' };
+  const { runtime, world, commits } = createHarness({ getUndoMove: () => receipt });
+  const hero = world.state.preferences.worldV2.actors[0];
+  hero.system.inventory = [{ id: 'wand', name: '法杖', quantity: 2 }];
+  const call = async (name, args) => {
+    const result = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 22, method: 'tools/call', params: { name, arguments: args } });
+    assert.ok(!result.result.isError, result.result.content[0].text);
+    return JSON.parse(result.result.content[0].text);
+  };
+  assert.deepEqual((await call('get_map_state', {})).undoMove, receipt);
+  assert.equal((await call('get_map_state', { sceneId: 'scene-2' })).undoMove, null);
+  await call('undo_move', receipt);
+  assert.equal(commits.at(-1).operations[0].type, 'token.undoMove');
+  await call('set_party_movement_locked', { locked: true });
+  assert.deepEqual(commits.at(-1).operations[0].payload.patch, { partyMovementLocked: true });
+  await call('group_check', { tokenIds: ['tok-hero', 'tok-e1'], formula: '1d20+3', dc: 12 });
+  assert.equal(commits.at(-1).operations[0].payload.event, 'roll');
+  assert.deepEqual(commits.at(-1).operations[0].payload.data.tokenIds, ['tok-hero', 'tok-e1']);
+  await call('rest_actor', { actorIds: ['actor-hero'], kind: 'short' });
+  assert.equal(commits.at(-1).operations[0].payload.operation.type, 'rest.short');
+  const item = { actorId: hero.id, itemId: 'wand' };
+  await call('spend_resource', { ...item, unlimited: true });
+  assert.equal(commits.at(-1).operations[0].payload.operation.item.unlimited, true);
+  hero.system.inventory[0].unlimited = true;
+  await call('spend_resource', { ...item, delta: -2 });
+  assert.deepEqual(commits.at(-1).operations.map(op => op.type), ['chat.append']);
+  const count = commits.length;
+  for (const [name, args] of [
+    ['undo_move', { ...receipt, moveId: 'expired' }],
+    ['group_check', { tokenIds: ['tok-e1'], check: '隐匿', formula: '1d20' }],
+    ['set_party_movement_locked', { locked: true, sceneId: 'scene-2' }],
+    ['spend_resource', { ...item, unlimited: false, delta: -1 }],
+    ['rest_actor', { actorIds: [hero.id], kind: 'tiny' }],
+  ]) {
+    const result = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 22, method: 'tools/call', params: { name, arguments: args } });
+    assert.equal(result.result.isError, true, name);
+  }
+  assert.equal(count, commits.length);
 });
 
 test('area query and cast exclude tokens occupying the same coordinates on another floor', async () => {

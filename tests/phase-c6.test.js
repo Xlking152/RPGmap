@@ -267,6 +267,15 @@ test('Module 2: normalizeCost, PF1e spellSlot presets, consumption/interception,
   pf1eRuleset.actor.applyRuntimeOperation(wizRest, { type: 'health.damage', amount: 5, damageType: 'nonlethal' });
   pf1eRuleset.actor.applyRuntimeOperation(wizRest, { type: 'spellSlot.step', level: 3, amount: -2 });
   pf1eRuleset.actor.applyRuntimeOperation(wizRest, { type: 'resource.add-custom', resourceId: 'custom-charge', name: '充能', max: 4, current: 1 });
+  const beforeShort = pf1eRuleset.actor.derive(wizRest);
+  assert.equal(pf1eRuleset.actor.applyRuntimeOperation(wizRest, { type: 'rest.short' }).changed, true);
+  const afterShort = pf1eRuleset.actor.derive(wizRest);
+  assert.equal(afterShort.health.nonlethal, 0);
+  assert.equal(afterShort.health.current, beforeShort.health.current);
+  assert.equal(afterShort.spellcasting.spellSlots[3].current, beforeShort.spellcasting.spellSlots[3].current);
+  assert.equal(afterShort.resources.find(r => r.id === 'custom-charge').current, 1);
+  assert.equal(pf1eRuleset.actor.applyRuntimeOperation(wizRest, { type: 'rest.short' }).blocked, 'already_rested');
+  pf1eRuleset.actor.applyRuntimeOperation(wizRest, { type: 'health.damage', amount: 2, damageType: 'nonlethal' });
   const rested = pf1eRuleset.actor.applyRuntimeOperation(wizRest, { type: 'rest.long' });
   assert.equal(rested.changed, true);
   const derivedAfterRest = pf1eRuleset.actor.derive(wizRest);
