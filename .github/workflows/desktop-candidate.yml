@@ -115,9 +115,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Skip cross-version tests only for v4.0.1 PR #91 and its merge from the v4.0.0 commit.
+  # Only the v4.0.1 release build immediately following PR #91 skips the cross-version matrix.
   windows-upgrade:
-    if: github.base_ref != 'develop/v4.0.0' && github.event.pull_request.number != 91 && !(github.event.before == '63e415476b13ccae240f43077b5f52e594629025' && startsWith(github.event.head_commit.message, 'Merge PR #91 into main'))
+    if: github.base_ref != 'develop/v4.0.0' && (github.event.before != '5b4b63578b20253c50f2234f8cf78c5f856d53ca' || !startsWith(github.event.head_commit.message, 'Build RPGmap v4.0.1 desktop release'))
     name: Clean Windows upgrade from ${{ matrix.previous }}
     needs: desktop-candidate
     runs-on: windows-latest
