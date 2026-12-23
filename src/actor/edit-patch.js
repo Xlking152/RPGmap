@@ -132,7 +132,7 @@ function applyPatchToActorObject(actor, patch, ruleset) {
   return appliedAny;
 }
 
-export function applyActorEditPatchToState(state, { actorId = null, tokenId = null, patch } = {}, { ruleset } = {}) {
+export function applyActorEditPatchToState(state, { sceneId = null, actorId = null, tokenId = null, patch } = {}, { ruleset } = {}) {
   const nextState = clone(state);
   const world = nextState?.preferences?.worldV2;
   if (!plainObject(world)) fail('World V2 is not initialized', 'world_v2_required');
@@ -143,6 +143,7 @@ export function applyActorEditPatchToState(state, { actorId = null, tokenId = nu
   let targetScene = null;
   if (tokenId) {
     for (const scene of scenes) {
+      if (sceneId && scene.id !== sceneId) continue;
       const found = (scene?.tokens || []).find(item => String(item?.id) === String(tokenId));
       if (found) {
         targetToken = found;
@@ -151,6 +152,7 @@ export function applyActorEditPatchToState(state, { actorId = null, tokenId = nu
       }
     }
     if (!targetToken) fail(`Token not found: ${tokenId}`, 'token_not_found');
+    if (actorId && targetToken.actorId !== actorId) fail('棋子对应的角色已变化', 'actor_token_mismatch');
   }
 
   const resolvedActorId = String(actorId || targetToken?.actorId || '').trim();

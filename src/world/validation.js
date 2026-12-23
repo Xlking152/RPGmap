@@ -1,4 +1,5 @@
 import { assertSceneTriggers } from '../scene/triggers.js';
+import { validateGroups } from './scene-parties.js';
 import { WORLD_SCHEMA_VERSION } from './constants.js';
 import { assertFeatureStatePatch, isPlainObject } from './feature-states.js';
 import { normalizeOcclusionShapes } from '../vision/occlusion-model.js';
@@ -148,6 +149,7 @@ export function assertPersistedWorldV2(rawWorld, { acceptedSchemaVersions = [2, 
   identifier(world.id, 'worldV2.id');
   worldRulesetReference(world);
   const actorIds = uniqueIds(world.actors, 'worldV2.actors');
+  if (world.sceneRouting?.homeSceneId) validateGroups(world);
   const actorsById = new Map(world.actors.map(actor => [String(actor.id), actor]));
   if (Number(world.schemaVersion) === WORLD_SCHEMA_VERSION) {
     world.actors.forEach((actor, index) => assertCurrentActor(actor, `worldV2.actors[${index}]`));

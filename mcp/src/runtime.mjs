@@ -91,6 +91,7 @@ export const READONLY_TOOLS = Object.freeze([
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
+  'manage_party',
   'cast_spell',
   'manage_trigger',
   'set_party_movement_locked',
@@ -1824,6 +1825,16 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'manage_party',
+    description: 'GM 管理联机分队。list 返回可用玩家、分组和目的场景。assign 指定 groupId、userIds 和 targetSceneId，可带上当前场景 tokenIds 与 spawnPointId。return 归队，disband 结束分组。操作在服务器重新验证身份及落点。',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['action'], properties: {
+      action: { type: 'string', enum: ['list','assign','return','disband'] },
+      groupId: { type: 'string' }, name: { type: 'string' }, sceneId: { type: 'string' }, targetSceneId: { type: 'string' },
+      userIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 64 },
+      tokenIds: { type: 'array', items: { type: 'string' }, maxItems: 64 }, spawnPointId: { type: 'string' },
+    } },
+  },
+  {
     name: 'post_narration',
     description: '向跑团聊天栏发送纯剧情旁白、NPC 台词或系统提示（支持指定发言人 speaker 与公开/仅 GM 可见性）。',
     inputSchema: {
@@ -1832,6 +1843,8 @@ export const MCP_TOOLS = [
       required: ['text'],
       properties: {
         text: { type: 'string', description: '旁白、台词或系统提示正文（最多 4000 字）。' },
+        channel: { type: 'string', enum: ['public','scene','party'], default: 'public' },
+        groupId: { type: 'string', description: '限定分队时必填' },
         speaker: { type: 'string', description: '可选，发言人或 NPC 名称（如「酒馆老板」「旁白」）。' },
         visibility: { type: 'string', enum: ['public', 'gm'], description: '可见性：public（全员可见，默认）或 gm（仅 GM 可见）。' },
       },
@@ -2299,6 +2312,7 @@ function withDamageResult(summary, committed) {
 
 export function createMcpRuntime({
   getWorld,
+  getPartyUsers = () => [],
   getUndoMove = () => null,
   getMapForScene,
   getMapById = null,
@@ -2347,6 +2361,23 @@ export function createMcpRuntime({
       const payload = spellPayload(args, scene);
       const type = args.action === 'undo' ? 'scene.spell.undo' : 'scene.spell.cast';
       return { ops: [{ type, payload }], summary: { tool: toolName, sceneId: scene.id, resolutionId: payload.resolutionId, action: type } };
+    }
+    if (toolName === 'manage_party') {
+      const { action } = args;
+      if (!['assign','return','disband'].includes(action)) throw fail('list 应独立调用');
+      const payload = { action, sceneId: scene.id };
+      if (action !== 'disband') payload.groupId = asString(args.groupId, 'groupId', { maxLength: 160 });
+      if (action === 'assign') {
+        payload.targetSceneId = asString(args.targetSceneId, 'targetSceneId', { maxLength: 160 });
+        if (args.name) payload.name = asString(args.name, 'name', { maxLength: 60 });
+        if (args.spawnPointId) payload.spawnPointId = asString(args.spawnPointId, 'spawnPointId', { maxLength: 160 });
+        for (const key of ['userIds','tokenIds']) {
+          if (key === 'tokenIds' && args[key] == null) continue;
+          if (!Array.isArray(args[key]) || args[key].length > 64 || (key === 'userIds' && !args[key].length)) throw fail(key + ' 无效');
+          payload[key] = args[key].map(id => asString(id, key, { maxLength: 160 }));
+        }
+      }
+      return { ops: [{ type: 'scene.party', payload }], summary: { tool: toolName, ...payload } };
     }
     if (toolName === 'manage_trigger') {
       const action = asString(args.action, 'action');
@@ -3920,10 +3951,13 @@ export function createMcpRuntime({
         throw fail('visibility 必须为 public 或 gm', 'invalid_argument');
       }
       const displayText = speaker ? `【${speaker}】${text}` : text;
+      const channel = args.channel ?? 'public';
+      if (!['public','scene','party'].includes(channel)) throw fail('未知频道');
       ops.push({
         type: 'chat.append',
         payload: {
           event: 'narration',
+          channel, ...(channel === 'party' ? { groupId: asString(args.groupId, 'groupId', { maxLength: 160 }) } : {}),
           text: displayText,
           data: {
             kind: 'narration',
@@ -4826,6 +4860,12 @@ export function createMcpRuntime({
       return toolJsonResult({ status: 'preview', sceneId: scene.id, revision: worldSnapshot.revision, spellId: payload.spellId,
         targetIds, area, resource, gmNotes, terrainEnabled, errors, mode });
     }
+    if (name === 'manage_party' && rawArgs?.action === 'list') {
+      const world = activeWorldV2(state);
+      return toolJsonResult({ revision: worldSnapshot.revision, activeSceneId: world.activeSceneId,
+        routing: world.sceneRouting || null, users: getPartyUsers(),
+        scenes: world.scenes.map(scene => ({ id: scene.id, name: scene.name, mapPackage: scene.mapPackage })) });
+    }
     if (name === 'manage_trigger' && ['list', 'get'].includes(rawArgs?.action)) {
       const scene = findScene(state, rawArgs.sceneId, null, true);
       const triggers = scene.triggers || [];
@@ -5257,8 +5297,8 @@ export function createMcpRuntime({
             version: appVersion,
           },
           instructions: isReadOnly
-            ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、get_actor_sheet、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
-            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；跨图迁团/分队优先使用 transition_scene_tokens（读取 get_map_state.spawnPoints）；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；已学 PF1e 法术用 cast_spell 一键施法和自动扣费，读取 gmNotes 处理待裁定内容，勿重复扣减。仅对未结算消耗用 spend_resource 扣减资源或充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
+            ? `RPGmap 只读模式。当前开放 ${READONLY_TOOLS.join('、')}。roll_dice 只计算结果，不能写入聊天。`
+            : '先用 get_map_state 和 get_actor_sheet 确认场景、目标及角色。用 search_compendium、get_compendium_item 查资料，按需 grant_compendium_item。用 manage_party 查询玩家、分队或归队，跨图搬运棋子可用 transition_scene_tokens。用 manage_trigger 管理场景机关，post_narration 指定聊天频道。行动前用 preview_move_path 或 query_area_targets 预演。已学法术用 cast_spell 预览和结算，读取 gmNotes，避免重复扣费。只对未结算消耗使用 spend_resource。用 rest_actor 休息。关联写入可通过 execute_operations 原子提交。',
         },
       };
     }

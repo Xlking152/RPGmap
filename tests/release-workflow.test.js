@@ -77,7 +77,7 @@ test('fresh Windows runners exercise all four upgrade paths against the exact fr
 
 test('the Windows upgrade driver allows new maps only after startup and rejects changed or missing package bytes', t => {
   if (process.platform !== 'win32') {
-    t.diagnostic('The three Windows upgrade jobs execute the PowerShell assertions.');
+    t.diagnostic('The four Windows upgrade jobs execute the PowerShell assertions.');
     return;
   }
   // Exercise only these two pure checks, without invoking NSIS or accessing the registry.

@@ -3,6 +3,7 @@ import '../styles.css';
 import '../ui/design-tokens.css';
 import '../ui/workbench.css';
 import '../ui/scene-triggers.css';
+import '../ui/scene-parties.css';
 import '../actions/ui/spell-aim.css';
 import '../ui/inspector-desk.css';
 import '../ui/panels.css';

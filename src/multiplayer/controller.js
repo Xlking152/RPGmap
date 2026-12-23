@@ -104,12 +104,12 @@ export function createMultiplayerController() {
       let lastConnectionOptions = null;
       let resuming = false;
 
-      function prepareSceneReload() {
-        if (!connected || session?.identityStatus !== 'active' || !lastConnectionOptions) return;
-        stageSceneReloadConnection(windowNode.sessionStorage,
-          readRuntimeState(api)?.preferences?.worldV2?.id, lastConnectionOptions);
+      function prepareSceneReload(mapPackage, worldId = readRuntimeState(api)?.preferences?.worldV2?.id) {
+        if (!connected || session?.identityStatus !== 'active' || !lastConnectionOptions) return false;
+        return stageSceneReloadConnection(windowNode.sessionStorage,
+          worldId, lastConnectionOptions, Date.now(), mapPackage);
       }
-      api.on?.('scene:reload-required', prepareSceneReload);
+      api.on?.('scene:reload-required', event => prepareSceneReload(event?.detail?.mapPackage));
 
       const operationId = createOperationId;
 
@@ -391,7 +391,9 @@ export function createMultiplayerController() {
               lastServerState = structuredClone(serverState);
               lastObservedLocalState = structuredClone(requestedState);
               setMapStatus(`Scene 已切换到 ${requestedMapId}，正在重新载入地图…`);
-              prepareSceneReload();
+              if (!prepareSceneReload(requestedScene.mapPackage, requestedWorld.id)) {
+                throw new Error('当前标签页无法保存换图信息，请启用会话存储并重新加入。');
+              }
               queueMicrotask(() => documentNode.defaultView?.location?.reload?.());
               return true;
             }
@@ -458,9 +460,11 @@ export function createMultiplayerController() {
           .catch(error => setMapStatus(`聊天发送失败：${error.message}`));
       }
 
-      function chatPayload({ text, event = 'chat', data = null }) {
+      function chatPayload({ text, event = 'chat', data = null, channel, groupId, sceneId }) {
         // Even data:null is a protected field on player messages.
-        return event === 'chat' && data === null ? { text } : { text, event, data };
+        if (event !== 'chat' || data !== null) return { text, event, data };
+        if (!channel) return { text };
+        return { text, channel, ...(channel === 'party' ? { groupId } : {}), ...(channel === 'scene' ? { sceneId } : {}) };
       }
 
       function appendChat(message = {}) {
@@ -1112,6 +1116,7 @@ export function createMultiplayerController() {
             canManage: message.canManage === true,
             selfUserId: message.selfUserId || null,
           };
+          api.emit?.('multiplayer:access');
           if (!overlay.hidden && connected) renderDashboard();
           return;
         }

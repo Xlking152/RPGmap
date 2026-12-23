@@ -10,6 +10,7 @@ import {
 import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight } from '../vision/token-vision.js';
 import { normalizeStatusDefinition, stableHash } from '../status/model.js';
 import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
+import { applyPartyRequest, playerSceneId, routeMessage, validateGroups } from './scene-parties.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
 import { applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
@@ -144,6 +145,7 @@ const OPERATION_TYPES = new Set([
   'marker.delete',
   'scene.upsert',
   'scene.trigger',
+  'scene.party',
   'scene.activate',
   'scene.delete',
   'scene.content.replace',
@@ -380,6 +382,7 @@ function privateSceneEventsInput(rawState, operations, context) {
 }
 
 function cloneOperationInput(rawState, operations, context, privateEvents = false) {
+  if (operations.some(op => op.type === 'scene.activate')) return clone(rawState);
   // A crossing may also mutate a linked Actor, doors, other Tokens and notices.
   if (operations.some(op => ['token.move', 'token.movePath'].includes(op.type))
     && rawState?.preferences?.worldV2?.scenes?.some(scene => scene.triggers?.some(t => t.enabled))) return clone(rawState);
@@ -593,6 +596,31 @@ function applyStatusProjectionToWorld(state, operation) {
       ? mergeRuntimeToken(token, tokens.get(token.id))
       : token);
   }
+}
+
+// Only the active scene uses the legacy combat slot. Other scenes retain
+// their own combat records. Token IDs need only be unique within a scene.
+export function activateStateScene(state, sceneId) {
+  const world = worldFromState(state);
+  if (world.activeSceneId === sceneId) return state;
+  const oldScene = activeScene(world);
+  const nextScene = sceneById(world, sceneId);
+  // In shared legacy games a portal transfer may have moved combatants
+  // before scene.activate. Carry only movers, never a reused local token ID.
+  const system = state.preferences.combatSystem;
+  const moved = !world.sceneRouting && system?.combat?.combatants?.filter(c =>
+    !oldScene.tokens.some(t => t.id === c.tokenId) && nextScene.tokens.some(t => t.id === c.tokenId));
+  if (state.preferences.combatSystem?.combat) oldScene.combatSystem = state.preferences.combatSystem;
+  else delete oldScene.combatSystem;
+  state.preferences.combatSystem = nextScene.combatSystem || (moved?.length
+    ? { ...system, combat: { ...system.combat, combatants: moved } } : { schemaVersion: 1, combat: null });
+  delete nextScene.combatSystem;
+  world.activeSceneId = nextScene.id;
+  return projectWorldOperationState(state);
+}
+
+export function stateForScene(state, sceneId) {
+  return activateStateScene(clone(state), sceneId);
 }
 
 export function projectWorldOperationState(rawState) {
@@ -1484,6 +1512,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return { action: type, sceneId: String(scene.id), markerId };
   }
 
+  if (type === 'scene.party') {
+    if (!['gm', 'offline'].includes(context.source?.role)) fail('仅主持人可管理分队', 'permission_denied');
+    return applyPartyRequest(world, payload, scene => operationMapForScene(context, scene));
+  }
+
   if (type === 'scene.trigger') {
     if (!['gm', 'offline'].includes(context.source?.role)) fail('仅主持人可管理触发器', 'permission_denied');
     const scene = sceneById(world, payload.sceneId);
@@ -1505,7 +1538,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
 
   if (type === 'scene.activate') {
     const scene = sceneById(world, payload.sceneId);
-    world.activeSceneId = String(scene.id);
+    activateStateScene(state, scene.id);
     return { action: type, sceneId: String(scene.id) };
   }
 
@@ -1515,6 +1548,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const index = (world.scenes || []).findIndex(scene => String(scene?.id ?? '') === sceneId);
     if (index < 0) fail(`Unknown Scene: ${sceneId}`, 'scene_not_found');
     world.scenes.splice(index, 1);
+    validateGroups(world);
     return { action: type, sceneId };
   }
 
@@ -2055,7 +2089,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
       round: combat.round,
       turn: combat.turnIndex,
     });
-    world.actors = advanced.state.actors;
+    // A turn advances only effects on actors participating in this scene.
+    if (world.sceneRouting) {
+      const localActors = new Set(scene.tokens.filter(token => token.actorLink !== false).map(token => token.actorId));
+      const advancedActors = new Map(advanced.state.actors.map(actor => [actor.id, actor]));
+      world.actors = world.actors.map(actor => localActors.has(actor.id) ? advancedActors.get(actor.id) || actor : actor);
+    } else world.actors = advanced.state.actors;
     scene.tokens = advanced.state.tokens;
     world.statusDefinitions = advanced.state.statusDefinitions;
     return {
@@ -2085,6 +2124,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       data: plainObject(payload.data) ? clone(payload.data) : null,
     }), 'chat message');
     identifier(message.id, 'chat.id');
+    if (world.sceneRouting || payload.channel) routeMessage(world, message, payload, context.source);
     state.preferences.chatSystem = plainObject(state.preferences.chatSystem)
       ? state.preferences.chatSystem
       : { schemaVersion: 1, messages: [] };
@@ -2141,8 +2181,15 @@ export function prepareFogOperation(state, rawOperation, context = {}) {
 }
 
 function* worldOperationSteps(rawState, rawOperations, context = {}) {
+  const origin = rawState?.preferences?.worldV2;
+  const assigned = origin?.sceneRouting && context.source?.role === 'player'
+    ? playerSceneId(origin, context.source.userId) : null;
+  if (assigned && assigned !== origin.activeSceneId) rawState = stateForScene(rawState, assigned);
   const operations = array(rawOperations, 'operations').map((operation, index) =>
     normalizeWorldOperation(operation, `operations[${index}]`));
+  if (assigned && operations.some(op => op.type === 'scene.activate' || (op.payload?.sceneId && op.payload.sceneId !== assigned))) {
+    fail('当前操作不属于所在分队场景', 'scene_not_active');
+  }
   if (operations.length !== 1 && operations.some(op => op.type === 'token.undoMove')) {
     fail('撤销移动必须独立提交', 'invalid_world_operation');
   }
@@ -2240,6 +2287,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
     && typeof context.isCanonicalData === 'function' && context.isCanonicalData(rawState) === true;
   if (movementAdjudicationChanged || results.some(result => result?.triggered)) projectWorldOperationState(state);
   else projectGranularOperationState(state, operations, privateEvents, sharedPositionTokens);
+  if (assigned && assigned !== origin.activeSceneId) activateStateScene(state, origin.activeSceneId);
   return {
     state,
     operations,
@@ -2296,6 +2344,7 @@ export function createWorldOperationPatch(beforeState, afterState, { trustedCano
     patch.world.activeSceneId = String(afterWorld.activeSceneId ?? '');
   }
   patch.world.updatedAt = String(afterWorld.updatedAt || new Date().toISOString());
+  if (!same(beforeWorld.sceneRouting, afterWorld.sceneRouting)) patch.world.sceneRouting = clone(afterWorld.sceneRouting || null);
   if (!same(beforeWorld.templateLibrary, afterWorld.templateLibrary)) {
     patch.world.templateLibrary = diffById(Object.values(beforeWorld.templateLibrary || {}), Object.values(afterWorld.templateLibrary || {}));
   }
@@ -2377,6 +2426,8 @@ export function applyWorldOperationPatch(rawState, rawPatch, { mutate = false, p
   if (worldPatch.name !== undefined) world.name = String(worldPatch.name);
   if (worldPatch.activeSceneId !== undefined) world.activeSceneId = String(worldPatch.activeSceneId);
   if (worldPatch.updatedAt !== undefined) world.updatedAt = String(worldPatch.updatedAt);
+  if (worldPatch.sceneRouting === null) delete world.sceneRouting;
+  else if (worldPatch.sceneRouting) world.sceneRouting = clone(worldPatch.sceneRouting);
   if (worldPatch.templateLibrary) {
     world.templateLibrary = Object.fromEntries(applyIdPatch(Object.values(world.templateLibrary || {}), worldPatch.templateLibrary).map(entry => [entry.id, entry]));
     assertTemplateLibrary(world.templateLibrary);

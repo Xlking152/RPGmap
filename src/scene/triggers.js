@@ -132,7 +132,8 @@ export function applyMovementTriggers(world, scene, motion, context) {
       entries.sort((a, b) => a.t - b.t);
       for (const { trigger } of entries) {
         seen.add(trigger.id);
-        const key = trigger.mode === 'party' ? 'party:' + (actor.partyId || token.partyId || 'default')
+        const group = world.sceneRouting?.groups?.find(g => g.sceneId === scene.id && g.tokenIds?.includes(tokenId));
+        const key = trigger.mode === 'party' ? 'party:' + (group?.id || actor.partyId || token.partyId || 'default')
           : trigger.mode === 'token' ? 'token:' + tokenId : 'once';
         if (trigger.mode !== 'repeat') {
           if (trigger.fired.includes(key)) continue;

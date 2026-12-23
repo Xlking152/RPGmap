@@ -177,7 +177,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 48 native map control and game tools', async () => {
+test('MCP initialize and tools/list expose all 49 native map control and game tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -186,9 +186,10 @@ test('MCP initialize and tools/list expose all 48 native map control and game to
   assert.match(init.result.instructions, /post_narration/);
   assert.match(init.result.instructions, /spend_resource/);
   assert.match(init.result.instructions, /rest_actor/);
+  for (const name of ['manage_party','manage_trigger','cast_spell']) assert.ok(init.result.instructions.includes(name));
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 48);
+  assert.equal(names.length, 49);
   assert.equal(READONLY_TOOLS.length, 10);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -199,6 +200,7 @@ test('MCP initialize and tools/list expose all 48 native map control and game to
     'post_narration', 'spend_resource', 'rest_actor',
     'set_party_movement_locked', 'undo_move', 'group_check',
     'manage_trigger',
+    'manage_party',
     'cast_spell',
     'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
@@ -672,7 +674,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 48);
+  assert.equal(resGet.body.tools.length, 49);
   assert.equal(resGet.body.readOnly, false);
 
   const audio = makeRes();
@@ -1494,6 +1496,24 @@ test('get_actor_sheet exposes primaryWeapon, ammo, encumbrance and spend_resourc
   assert.equal(spend.infiniteAmmo, true);
   assert.equal(spend.delta, 0);
   assert.equal(commits.at(-1).operations.some(op => op.type === 'actor.runtime.perform'), false);
+});
+
+test('manage_party lists without writes, scopes transfers to the source and denies readonly changes', async () => {
+  const { runtime, commits } = createHarness();
+  const list = JSON.parse((await runtime.callTool('manage_party', { action: 'list' })).content[0].text);
+  assert.equal(list.activeSceneId, 'scene-1');
+  assert.equal(list.routing, null);
+  assert.deepEqual(list.users, []);
+  assert.ok(list.scenes.some(scene => scene.id === 'scene-1'));
+  assert.equal(commits.length, 0);
+  const args = { action:'assign', groupId:'blue', targetSceneId:'scene-2', userIds:['p1'], tokenIds:['tok-hero'] };
+  await runtime.callTool('manage_party', args);
+  assert.deepEqual(commits[0].operations, [{ type:'scene.party', payload:{ sceneId:'scene-1', ...args } }]);
+  const ro = createHarness({ readOnly:true });
+  const denial = await ro.runtime.handleRpcMessage({ jsonrpc:'2.0', id:90, method:'tools/call',
+    params:{ name:'manage_party', arguments:args } });
+  assert.equal(JSON.parse(denial.result.content[0].text).code,'mcp_readonly');
+  assert.equal(ro.commits.length,0);
 });
 
 test('cast_spell uses a learned ID, validates arguments, preserves retries and scopes undo', async () => {
