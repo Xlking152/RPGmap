@@ -1234,7 +1234,10 @@ export function createCompendiumBrowser(api) {
         return;
       }
       if (cat === 'actors' || cat === 'monsters') {
-        const imported = createActorFromCompendium(activeDetail.item, { ruleset: api.ruleset, type: cat === 'actors' ? 'pc' : 'monster' });
+        const templates = api.ruleset.actor?.templates;
+        const imported = offlineFallback && templates?.createFromPreset
+          ? templates.createFromPreset(activeDetail.id)
+          : createActorFromCompendium(activeDetail.item, { ruleset: api.ruleset, type: cat === 'actors' ? 'pc' : 'monster' });
         await api.world.performOperations([{
           type: 'actor.upsert',
           payload: { actor: imported },
