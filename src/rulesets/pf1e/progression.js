@@ -372,7 +372,7 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     casterLevel: sourceChange?.after ?? beforeDerived.spellcasting.casterLevel,
   };
 
-  return {
+  const preview = {
     ok: errors.length === 0,
     errors,
     warnings,
@@ -426,26 +426,21 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     before,
     after,
   };
+  // The saved base deltas must exclude feat modifiers. Only the displayed
+  // totals include the selected features and their stacking rules.
+  if (preview.ok && (chosenFeats.length || chosenFeatures.length || autoFeatures.some(f=>f.modifiers?.length))) {
+    const projected = normalizePf1eSystem(actor?.system);
+    grantLevelGrowth(projected, preview, context);
+    const totals = derivePf1eActor({ ...actor, system:projected });
+    Object.assign(after, { hpMax:totals.health.max, bab:totals.combat.bab,
+      fort:totals.saves.fort, ref:totals.saves.ref, will:totals.saves.will });
+  }
+  return preview;
 }
 
-export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
-  const preview = previewPf1eLevelUp(actor, plan, context);
-  if (!preview.ok) {
-    return {
-      ok: false,
-      changed: false,
-      blocked: preview.blocked || 'level_up_invalid',
-      errors: preview.errors,
-      preview,
-    };
-  }
-
-  const nextActor = clone(actor);
-  const sys = normalizePf1eSystem(nextActor.system);
-  if (preview.mythic) return applyMythic(nextActor,sys,preview);
-  const classDef = findClassDef(plan,context);
+function grantLevelGrowth(sys, preview, context) {
   const previousIdentity = {level:sys.identity.level,className:sys.identity.className};
-  if (preview.migratedClass) sys.classes.push(preview.migratedClass);
+  if (preview.migratedClass) sys.classes.push(clone(preview.migratedClass));
   const addedFeatureIds = [];
   const addedSkillIds = [];
   let addedClass = false;
@@ -581,6 +576,28 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
       modifiers: Array.isArray(found?.modifiers) ? found.modifiers : [],
     });
   }
+
+  return { previousIdentity, addedFeatureIds, addedSkillIds, addedClass, prevSpellAbility, prevCasterLevel,
+    previousClass, skillRanksDelta, promotedSkillIds, poolHistory };
+}
+
+export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
+  const preview = previewPf1eLevelUp(actor, plan, context);
+  if (!preview.ok) {
+    return {
+      ok: false,
+      changed: false,
+      blocked: preview.blocked || 'level_up_invalid',
+      errors: preview.errors,
+      preview,
+    };
+  }
+
+  const nextActor = clone(actor);
+  const sys = normalizePf1eSystem(nextActor.system);
+  if (preview.mythic) return applyMythic(nextActor,sys,preview);
+  const { previousIdentity, addedFeatureIds, addedSkillIds, addedClass, prevSpellAbility, prevCasterLevel,
+    previousClass, skillRanksDelta, promotedSkillIds, poolHistory } = grantLevelGrowth(sys, preview, context);
 
   // 6. Spell slots & caster level
   let castingHistory;

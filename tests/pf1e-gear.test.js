@@ -113,6 +113,9 @@ test('maneuver uses trusted CMB vs CMD, conditional feat bonus, size, scene, dup
     b.system.features=[{id:'chm-feat-精通摔绊'}];
   });
   const {state:hit,results:[result]}=run(state,payload);
+  const message=hit.preferences.chatSystem.messages.at(-1);
+  assert.equal(message.channel, 'scene');
+  assert.equal(message.sceneId, payload.sceneId);
   assert.equal(result.check.modifier,derive(actorFor(state,'fighter')).combat.cmb+4);
   assert.equal(result.check.targetValue,derive(actorFor(state,'foe')).combat.cmd+2);
   assert.ok(has(hit,'foe','pf1e-prone'));

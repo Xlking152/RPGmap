@@ -1413,6 +1413,9 @@ export function createCompendiumBrowser(api) {
 
   async function handleExportCurrentPack() {
     const rulesetId = currentRulesetId();
+    const local = selectedPackId ? packs.find(p => p.packId === selectedPackId)?.source === 'local'
+      : activeDetail ? activeDetail.source === 'local' : items.some(entry => entry.source === 'local');
+    if (local && windowNode.confirm?.('这次导出含本机规则书内容，可能包括个人译文。确认保存到本机？') !== true) return;
     try {
       if (selectedPackId && !offlineFallback) {
         const res = await windowNode.fetch(`/api/compendiums/pack/${encodeURIComponent(rulesetId)}/${encodeURIComponent(selectedPackId)}`, { cache: 'no-store' });

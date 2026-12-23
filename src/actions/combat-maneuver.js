@@ -49,6 +49,7 @@ export function applySceneManeuver(state, payload, context) {
     source:{ ...source, authoritativeAction:true }, resolvedBy:sender });
   const chat = applied.state.preferences.chatSystem ||= { schemaVersion:1, messages:[] };
   (chat.messages ||= []).push({ id:context.randomId?.() || globalThis.crypto.randomUUID(), type:'combat',
+    sceneId: scene.id, channel: 'scene',
     text:formatActionSummaryText(applied.resolution), createdAt:now, sender, data:applied.resolution });
   if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
   const { check, maneuver:outcome } = applied.resolution.targets[0];
