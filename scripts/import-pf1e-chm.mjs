@@ -8,8 +8,11 @@ import { exportCompendiumPackJson, parseCompendiumPackJson } from '../src/conten
 import { normalizeActionDefinition } from '../src/actions/model.js';
 import { inferSemanticIconKey } from '../src/ui/icon-catalog.js';
 
-export const DEFAULT_CHM_INPUT = 'C:\\Users\\15210\\Downloads\\Pathfinder.v2.32.0.SC.LCID0804.chm';
-export const DEFAULT_CHM_OUTPUT = 'artifact/pf1e-chm-packs';
+import { scanBook, CHM_SHA256 } from './pf1e-source.mjs';
+import { createHash } from 'node:crypto';
+import { isMainThread } from 'node:worker_threads';
+export const DEFAULT_CHM_INPUT = '../Pathfinder.v2.32.0.SC.LCID0804.chm';
+export const DEFAULT_CHM_OUTPUT = 'output/pf1e-chm-packs';
 
 const SIZE_MAP = new Map([
   ['超微', 'fine'], ['微型', 'diminutive'], ['超小', 'tiny'],
@@ -1674,40 +1677,6 @@ export function buildChmCompendiumPacks({
   };
 }
 
-function parseTocSpellFiles(tocHtml) {
-  const tokens = tocHtml.match(/<ul\b|<\/ul>|<param\s+name="(?:Name|Local)"\s+value="[^"]*">/gi) || [];
-  const stack = [];
-  let lastNode = null;
-  const spellFiles = [];
-  const seen = new Set();
-
-  for (const tok of tokens) {
-    if (/^<ul/i.test(tok)) {
-      stack.push(lastNode ? lastNode.name : 'ROOT');
-      continue;
-    }
-    if (/^<\/ul/i.test(tok)) {
-      stack.pop();
-      continue;
-    }
-    const mName = tok.match(/name="Name"\s+value="([^"]*)"/i);
-    if (mName) {
-      lastNode = { name: mName[1], local: '' };
-      continue;
-    }
-    const mLocal = tok.match(/name="Local"\s+value="([^"]*)"/i);
-    if (mLocal && lastNode && !lastNode.local) {
-      const local = decodeURIComponent(mLocal[1]).replace(/#.*$/, '');
-      lastNode.local = local;
-      if (stack.includes('法术') && local && !/^Spell(?:\s+index)?\.html$/i.test(local) && !seen.has(local)) {
-        seen.add(local);
-        spellFiles.push({ file: local, book: lastNode.name });
-      }
-    }
-  }
-  return spellFiles;
-}
-
 async function collectHtmlFiles(dir) {
   const results = [];
   async function walk(current) {
@@ -1723,15 +1692,12 @@ async function collectHtmlFiles(dir) {
 }
 
 function decompileChm(chmPath, targetDir) {
+  const opts = { stdio:'ignore', timeout:120000, windowsHide:true };
   if (process.platform === 'win32') {
-    try {
-      execFileSync('hh.exe', ['-decompile', targetDir, chmPath], { stdio: 'ignore', timeout: 120_000 });
-      return 'hh.exe';
-    } catch {
-      // fallback to 7z
-    }
+    execFileSync(path.join(process.env.SystemRoot || 'C:/Windows','hh.exe'), ['-decompile', targetDir, chmPath], opts);
+    return 'hh.exe';
   }
-  execFileSync('7z', ['x', `-o${targetDir}`, '-y', chmPath], { stdio: 'ignore', timeout: 120_000 });
+  execFileSync('7z', ['x', '-o'+targetDir, '-y', chmPath], opts);
   return '7z';
 }
 
@@ -1755,34 +1721,33 @@ async function readFileIfExists(fullPath) {
   }
 }
 
-export async function runChmImportCli(argv = process.argv.slice(2)) {
+export async function runChmImportCli(argv = process.argv.slice(2), {starter = [], quiet = false} = {}) {
   const { input, output, extractedDir } = parseCliArgs(argv);
   let workDir = extractedDir;
   let ownsTmpDir = false;
   let tool = 'pre-extracted';
 
-  if (!workDir) {
-    try {
-      await fs.access(input);
-    } catch {
-      throw new Error(`未找到 CHM 文件：${input}`);
-    }
-    workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'rpgmap-pf1e-chm-'));
-    ownsTmpDir = true;
-    tool = decompileChm(input, workDir);
-  }
-
   try {
+    if (!workDir) {
+      const info = await fs.stat(input);
+      if (info.size !== 69003495) throw new Error('仅支持中文规则书 v2.32.0 原文件。');
+      const bytes = await fs.readFile(input);
+      if (createHash('sha256').update(bytes).digest('hex') !== CHM_SHA256) throw new Error('CHM 文件校验失败，请检查版本。');
+      workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'rpgmap-pf1e-chm-'));
+      ownsTmpDir = true;
+      const verified = path.join(workDir,'verified.chm');
+      await fs.writeFile(verified,bytes,{flag:'wx'});
+      tool = decompileChm(verified, workDir);
+    }
     const htmlFiles = await collectHtmlFiles(workDir);
-    const spells = [];
-    const feats = [];
-    const traits = [];
-    const actions = [];
-    const items = [];
-    const monsters = [];
-
-    const seenSpellNames = new Set();
-    const usedSpellIds = new Set();
+    if (!extractedDir && htmlFiles.length !== 2140) throw new Error('规则书解包不完整，已保留原资料。');
+    if (!starter.length) {
+      const data = await fs.readFile(new URL('../packs/pf1e/spells.json',import.meta.url),'utf8').catch(()=>null);
+      if (data) starter=JSON.parse(data).items;
+    }
+    const scan = await scanBook(workDir, starter);
+    const {spells} = scan;
+    const feats = [], traits = [], actions = [], items = [], monsters = [];
     const seenFeatNames = new Set();
     const usedFeatIds = new Set();
     const seenTraitNames = new Set();
@@ -1793,19 +1758,6 @@ export async function runChmImportCli(argv = process.argv.slice(2)) {
     const usedItemIds = new Set();
     const seenMonsterNames = new Set();
     const usedMonsterIds = new Set();
-
-    const tocRaw = await fs.readFile(path.join(workDir, 'toc.hhc')).catch(() => null);
-    const tocSpellFiles = tocRaw ? parseTocSpellFiles(new TextDecoder('gb18030').decode(tocRaw)) : [];
-    for (const { file, book } of tocSpellFiles) {
-      const html = await readFileIfExists(path.join(workDir, file));
-      if (!html) continue;
-      for (const sp of parseChmSpellsPage(html, { filePath: file, sourceBook: book })) {
-        if (seenSpellNames.has(sp.name)) continue;
-        seenSpellNames.add(sp.name);
-        sp.id = uniqueId(sp.id, usedSpellIds);
-        spells.push(sp);
-      }
-    }
 
     for (const { file, book } of TOC_FEAT_PAGES) {
       const html = await readFileIfExists(path.join(workDir, file));
@@ -1899,19 +1851,41 @@ export async function runChmImportCli(argv = process.argv.slice(2)) {
     ];
 
     const validation = {};
-    await fs.mkdir(output, { recursive: true });
-    for (const [filename, pack] of outputs) {
-      const serialized = JSON.stringify(pack, null, 2) + '\n';
-      const check = parseCompendiumPackJson(serialized, 'pf1e');
-      if (!check.ok) {
-        throw new Error(`合集包校验失败 (${filename}): ${check.error}`);
+    const audit = { pages:scan.pages, pending:scan.pending, duplicates:scan.duplicates };
+    built.manifest.audit = { pages:scan.pages.length, pending:scan.pending.length, duplicates:scan.duplicates.length };
+    built.manifest.packs = [];
+    await fs.mkdir(output,{recursive:true});
+    for (const [name,base] of outputs) {
+      const groups = new Map();
+      for (const entry of base.items) {
+        const key = entry.category==='spell' ? (entry.sourceFile?.match(/^Spell ([a-z0-9]+)\./i)?.[1]?.toLowerCase() || 'other') : 'base';
+        if (!groups.has(key)) groups.set(key,[]);
+        groups.get(key).push(entry);
       }
-      validation[filename] = { ok: true, count: check.items.length, category: check.category };
-      await fs.writeFile(path.join(output, filename), serialized, 'utf8');
+      for (const [key,entries] of groups) {
+        const batches = [[]];
+        let size=0;
+        for (const item of entries) {
+          const n=Buffer.byteLength(JSON.stringify(item))+1;
+          if (n+size>7*1024*1024) { batches.push([]); size=0; }
+          batches.at(-1).push(item); size+=n;
+        }
+        for (const [i,items] of batches.entries()) {
+          const suffix = '-'+key+'-'+(i+1);
+          const filename = name.replace('.json',suffix+'.json');
+          const pack = {...base,items,packId:base.packId+suffix,name:base.name+' · '+key.toUpperCase()+' '+(i+1)};
+          const serialized = JSON.stringify(pack)+'\n';
+          const check = parseCompendiumPackJson(serialized, 'pf1e');
+          if (!check.ok || Buffer.byteLength(serialized)>8388608) throw new Error('合集包校验失败 '+filename+' '+check.error);
+          validation[filename] = { ok:true, count:items.length, category:pack.category };
+          built.manifest.packs.push({file:filename,packId:pack.packId,category:pack.category,name:pack.name,count:items.length});
+          await fs.writeFile(path.join(output,filename),serialized,'utf8');
+        }
+      }
     }
-    await fs.writeFile(path.join(output, 'manifest.json'), JSON.stringify(built.manifest, null, 2) + '\n', 'utf8');
-
-    console.log(JSON.stringify({
+    await fs.writeFile(path.join(output, 'source-audit.json'), JSON.stringify(audit,null,2)+'\n','utf8');
+    await fs.writeFile(path.join(output, 'manifest.json'), JSON.stringify(built.manifest,null,2)+'\n','utf8');
+    if (!quiet) console.log(JSON.stringify({
       ok: true,
       decompiler: tool,
       htmlFilesScanned: htmlFiles.length,
@@ -1929,7 +1903,7 @@ export async function runChmImportCli(argv = process.argv.slice(2)) {
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
+if (isMainThread && isMain) {
   runChmImportCli().catch(error => {
     console.error(`[import-pf1e-chm] ${error?.message || error}`);
     process.exit(1);

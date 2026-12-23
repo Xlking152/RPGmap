@@ -118,6 +118,40 @@ async function pickImport(kind) {
 }
 
 function registerBridge() {
+  let importing = false;
+  handle('rpgmap:pf1e-book', async operation => {
+    if (importing || !['import','rollback'].includes(operation)) throw new Error('请等待当前导入结束。');
+    importing = true;
+    const run = (op, options = {}) => new Promise((resolve,reject) => {
+      const { Worker } = require('node:worker_threads');
+      const worker = new Worker(path.join(paths.runtimeRoot,'server','pf1e-local.mjs'), {
+        workerData:{task:'pf1e-book',op,...options,userDir:path.join(paths.dataRoot,'compendiums'),
+          builtinDir:path.join(paths.runtimeRoot,'bundled-compendium')},
+      });
+      worker.once('message', m => m.error ? reject(new Error(m.error)) : resolve(m.result));
+      worker.once('error',reject);
+      worker.once('exit',code => reject(new Error('资料导入进程已退出 '+code)));
+    });
+    try {
+      if (operation==='rollback') {
+        const prompt=await dialog.showMessageBox(window,{type:'question',buttons:['取消','回退'],defaultId:0,cancelId:0,
+          message:'回到上一次导入前的规则书？',detail:'现有角色、世界和自建合集保持不变。'});
+        return prompt.response===1 ? await run('rollback') : {canceled:true};
+      }
+      const selection=await dialog.showOpenDialog(window,{title:'导入本机 PF1e 中文规则书 v2.32.0',properties:['openFile'],
+        filters:[{name:'中文规则书',extensions:['chm']}]});
+      if (selection.canceled || !selection.filePaths[0]) return {canceled:true};
+      const preview=await run('preview',{input:selection.filePaths[0]});
+      const {revision,counts:c,audit:a}=preview;
+      const confirm=await dialog.showMessageBox(window,{type:'question',buttons:['取消',preview.base?'更新规则书':'导入规则书'],defaultId:0,cancelId:0,
+        message:'已核对 '+a.pages+' 页，是否启用本地资料？',
+        detail:['法术 '+c.spells+' · 专长 '+c.feats+' · 特性 '+c.traits+' · 动作 '+c.actions+' · 物品 '+c.items+' · 生物 '+c.monsters,
+          c.classes ? '职业 '+c.classes+' · 变体 '+c.archetypes+' · 神话 '+c.mythic : '',
+          '保留自建条目 '+preview.custom+' 条，补充内置同名 ID '+preview.builtin+' 条。重复 '+a.duplicates+' 条，待核对 '+a.pending+' 条。',
+          '仅本机宿主与 GM 可查看本地译文。切换后可回退，现有角色保持不变。'].filter(Boolean).join('\n')});
+      return await run(confirm.response===1?'apply':'cancel',{revision});
+    } finally { importing=false; }
+  });
   handle('rpgmap:open-data', async () => {
     const error = await shell.openPath(paths.dataRoot);
     if (error) throw new Error(error);

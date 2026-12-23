@@ -98,11 +98,12 @@ test('preload exposes bounded launcher operations without filesystem or raw IPC 
     },
   });
   assert.equal(Object.isFrozen(exposed), true);
-  assert.deepEqual(Object.keys(exposed).sort(), ['exit', 'importLegacyDirectory', 'importPackage', 'importWorld', 'installUpdate', 'launchWorld', 'openDataDirectory', 'openGameInBrowser', 'setPort', 'showSetup'].sort());
+  assert.deepEqual(Object.keys(exposed).sort(), ['exit', 'importLegacyDirectory', 'importPackage', 'importWorld', 'installUpdate', 'launchWorld', 'openDataDirectory', 'openGameInBrowser', 'pf1eBook', 'setPort', 'showSetup'].sort());
   await exposed.launchWorld('world-test');
   await exposed.importPackage('map');
   await exposed.importLegacyDirectory('C:/private-do-not-read');
-  assert.deepEqual(invoked, [['rpgmap:launch-world', 'world-test'], ['rpgmap:import-package', 'map'], ['rpgmap:import-legacy-directory']]);
+  await exposed.pf1eBook('import', 'C:/private-do-not-read');
+  assert.deepEqual(invoked, [['rpgmap:launch-world', 'world-test'], ['rpgmap:import-package', 'map'], ['rpgmap:import-legacy-directory'], ['rpgmap:pf1e-book', 'import']]);
   for (const forbidden of ['readFile', 'writeFile', 'exec', 'spawn', 'ipcRenderer', 'send', 'invoke', 'require']) assert.equal(exposed[forbidden], undefined);
 });
 

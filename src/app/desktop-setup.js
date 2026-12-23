@@ -462,6 +462,10 @@ export async function startDesktopSetup({ container = document.getElementById('a
     group('用户数据', [...(dataPath ? [facts([['数据目录', dataPath]])] : []), element('div', { className: 'setup-actions' }, [
       button('导入旧版存档', () => importFile('world'), { symbol: () => Upload }),
       ...(desktop ? [button('打开用户数据目录', () => desktop.openDataDirectory(), { symbol: () => FolderOpen }), button('导入旧版数据目录', () => desktop.importLegacyDirectory(), { symbol: () => Upload })] : []),
+      ...(desktop?.pf1eBook ? [
+        button('导入或更新 PF1e 规则书', () => desktop.pf1eBook('import'), { symbol: () => Upload, message: () => '已启用本地规则书。' }),
+        button('回退规则书', () => desktop.pf1eBook('rollback'), { symbol: () => History, message: () => '已回退本地规则书。' }),
+      ] : []),
     ])]);
     group('程序', [facts([['版本', versionLabel()]]), ...(desktop ? [element('div', { className: 'setup-actions' }, [
       button('在浏览器打开游戏', () => desktop.openGameInBrowser(), { disabled: !catalog.activeWorldId, symbol: () => ExternalLink }),
