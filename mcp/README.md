@@ -24,9 +24,14 @@ mcp/
 - 提交世界操作后，保存回执中的 `operationId` 和 `revision` 以便核对。撤销范围战报使用 `resolutionId`。如果调用超时，先检查最新状态，重复调用会产生新的操作。
 - 发生 `scene_not_active` 或 `world_changed` 时，重新读取当前地图并复核目标。遇到 `invalid_scene_id` 或 `scene_not_found` 时，请从场景列表选取有效 ID。`mcp_readonly` 表示当前连接无法提交写入。
 
-## 常用工具（完整契约以 tools/list 为准）
+## 角色、规则集与批量操作
 
-- `combat_maneuver` 在当前场景以 `casterTokenId` 对 `targetTokenId` 发动 `maneuver` 指定的战技。检查 `outcome.note` 确认剩余裁定。重试务必保留 `resolutionId`，撤销时传入该标识和 `action: "undo"`。
+- 用 `get_actor_sheet`、`grant_compendium_item`、`spend_resource` 操作角色时，可用原有的 `actorId` 指定角色，也可传 `tokenId` 指定棋子，跨场景另传 `sceneId`。同时提供两个 ID 时，棋子必须属于指定角色。
+- 对独立怪物、NPC 和召唤物，请用 `tokenId`。例如给一只怪物发放药剂时调用 `grant_compendium_item`，参数为 `{"tokenId":"wolf-1","customItem":{"id":"potion","name":"药剂","quantity":2}}`。随后用 `spend_resource` 传 `{"tokenId":"wolf-1","itemId":"potion"}` 使用一瓶。查看模板本身可单独用 `actorId`。
+- 只读检索可指定其他规则集，直接发放仅限当前世界的规则集。无限规则的资源使用 `resourceId` 或 `itemId`，不使用 PF1e 法术位。升级工具要求规则集支持成长。
+- `execute_operations` 仅接受 `tools/list` 中 `calls.items.properties.tool.enum` 列出的工具。音频、推送讲义、地图提示必须独立调用。图鉴遭遇、施法预览和纯查询也应独立调用。
+
+## 常用工具（完整契约以 tools/list 为准）
 
 - `manage_party` 的 `list` 可查玩家、场景和组别。用 `assign` 建组并分配玩家，随行棋子需填写来源场景、目标场景和棋子列表。用 `return` 送回原场景，`disband` 回到共享视角。发旁白时 `channel` 可设为 public、scene 或 party，指定分队时填写 `groupId`。
 
@@ -49,10 +54,28 @@ mcp/
 | 工具名 | 只读 | 说明 |
 | --- | --- | --- |
 | `get_map_state` | 是 | 读取世界、活动场景、角色目录、棋子坐标/HP/伤势槽/Buff、当前战斗先攻与轮次、可交互门列表、范围覆盖层与状态定义目录 |
+| `get_actor_sheet` | 是 | 读取角色或指定棋子的生命、豁免、技能、已学动作、法术、资源、背包及状态 |
+| `search_compendium` | 是 | 按关键词或分类检索合集。职业与变体可用 classes、archetypes 或 classes_archetypes，怪物可按 CR、生物类型和伙伴类别筛选 |
+| `get_compendium_item` | 是 | 按 itemId 和可选的 packId 读取条目详情 |
+| `preview_level_up` | 是 | 预览目标职业升级的数值差异与待选项目 |
+| `list_audio_playlists` | 是 | 列出可用环境音及音频包曲目 |
 | `query_area_targets` | 是 | 只读范围预演：按 `circle` / `sector` / `rect` 计算命中棋子与距离 |
 | `preview_move_path` | 是 | 只读移动路径预演：复用服务端真实碰撞、阻挡、地形代价与行动预算校验，返回是否可达、路径点、移动距离与受阻原因 |
 | `roll_dice` | 是* | 掷骰检定：支持 `1d20+5`、`2d6-1`、`d100` 及多组表达式，返回每颗骰子明细与总和；可选 `postToChat: true` 写入聊天栏（*只读模式下禁止写入聊天栏） |
 | `move_token` | 否 | 移动指定棋子（`walk` / `jump` / `fly` / `teleport` / `forced`、`waypoints` 多段路径及 `reposition` 重定位） |
+| `set_party_movement_locked` | 否 | 锁定或放开当前场景的玩家移动 |
+| `undo_move` | 否 | 撤销仍符合条件的最近一次独立移动 |
+| `combat_maneuver` | 否 | 执行或撤销 PF1e 战技，按回执处理后续裁定 |
+| `cast_spell` | 否 | 预览、执行或撤销 PF1e 施法，按当前角色的可用来源结算 |
+| `group_check` | 否 | 同时对一组棋子进行检定并记录结果 |
+| `manage_party` | 否 | 查看或调整分队、迁移队员与归队 |
+| `manage_trigger` | 否 | 查看、设置、重置或删除当前场景的机关 |
+| `post_narration` | 否 | 按频道和可见范围发送旁白 |
+| `grant_compendium_item` | 否 | 发放法术、动作、物品、专长或自定义剧情物品 |
+| `spend_resource` | 否 | 调整法术位、资源、物品数量或充能，也能设置单件物品免耗 |
+| `rest_actor` | 否 | 为指定角色结算短休或长休 |
+| `award_xp` | 否 | 发放经验或触发里程碑 |
+| `apply_level_up` | 否 | 提交职业升级和选项 |
 | `cast_area_attack` | 否 | 用 `damageAmount` 指定固定值，或用 `damageFormula`（如 `3d6+5`）共享一次掷骰。支持 B/L/A 伤势、附加状态和地形破坏。`targetTokenIds` 只能从实际命中名单里选取。 |
 | `clear_area_attacks` | 否 | 传 `areaId` 删除覆盖层，不传参数则清空覆盖层。单独传 `undoResolutionId` 可以撤销带 `resolutionId` 的范围战报，保留覆盖层。 |
 | `add_buff` | 否 | 添加或叠加 Buff/Debuff（不存在的自定义状态会自动创建定义并生效，修正项使用 `{ target, mode, value }`） |
@@ -62,8 +85,15 @@ mcp/
 | `start_combat` | 否 | 开启战斗并按先攻（`initiative`）排序生成行动条 |
 | `next_turn` | 否 | 推进至下一位行动者（末尾自动进入下一轮并结算状态持续时间） |
 | `end_combat` | 否 | 结束当前战斗并清空先攻条 |
-| `spawn_token` | 否 | 在指定坐标召唤/放置新棋子（可复用已有角色或自动创建符合无限规则结构的新角色模板） |
+| `spawn_token` | 否 | 复用角色或创建指定生命值的棋子。PF1e 图鉴模式可传 encounter 预览或放置最多 16 个实例 |
 | `remove_token` | 否 | 从当前场景移除指定棋子 |
+| `set_actor_disposition` | 否 | 更改角色或棋子的阵营倾向 |
+| `set_token_visibility` | 否 | 设置棋子为公开、限主持人或仅同队可见 |
+| `add_marker` | 否 | 在指定坐标添加标记 |
+| `remove_marker` | 否 | 按 ID 删除标记 |
+| `play_audio` | 否 | 调整全桌音乐或环境音 |
+| `push_handout` | 否 | 向全员、指定玩家或主持人推送讲义 |
+| `ping_map` | 否 | 提示指定坐标或棋子位置，可选同步镜头 |
 | `manage_lights` | 否 | 操作场景光源，使用 get_map_state 返回的光源 ID |
 | `set_window_shutter` | 否 | 按 featureId 设置窗板 shuttered 布尔值 |
 | `traverse_window` | 否 | 使用 tokenId、featureId 翻窗 |
@@ -112,5 +142,5 @@ http://127.0.0.1:30000/mcp
 - **运行独立测试**：`cd mcp && npm test`（或在仓库根目录运行 `npm run test:mcp`）。
 - **增减 AI 工具**：只需编辑 `mcp/src/runtime.mjs` 中的 `MCP_TOOLS` 与 `compileSingleAction`，无需修改主程序其他文件。
 - **临时关闭 MCP**：启动服务时设置环境变量 `RPGMAP_MCP_ENABLED=0` 即可一键关闭 `/mcp` 端点。
-- **只读模式**：设置环境变量 `RPGMAP_MCP_READONLY=1` 后，`/mcp` 仅暴露并允许调用 `get_map_state`、`query_area_targets`、`preview_move_path`、`roll_dice`（纯掷骰，禁止写聊天栏），拒绝一切写入操作。
+- **只读模式**下，设置环境变量 `RPGMAP_MCP_READONLY=1` 后，`/mcp` 仅开放上表标为“是”或“是*”的 10 个工具。`roll_dice` 只能掷骰，禁止写聊天栏。
 - **鉴权与 Origin 保护**：默认允许本机回环非跨站连接，自动拒绝外部网页 `Origin` 的跨站预检与请求；如需密钥校验，可设置 `RPGMAP_MCP_SECRET=你的密钥`（及可选 `RPGMAP_MCP_ALLOW_LOOPBACK=0`），客户端通过 `Authorization: Bearer <密钥>` 或 `--secret <密钥>` 传入。

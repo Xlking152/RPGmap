@@ -2,7 +2,7 @@ import { attackAreaToPolygon, pointInPolygon } from '../engine/geometry.js';
 import { rollDice } from '../dice/evaluator.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 import { resolveAreaGeometry } from '../scene/area-resolution.js';
-import { normalizeStatusDefinition } from '../status/model.js';
+import { normalizeStatusDefinition, resolveStatuses } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { resolveCasting } from '../rulesets/pf1e/casting.js';
 import { pf1eSpellProfile, isSupportedSpell, spellAutomation } from '../rulesets/pf1e/spells.js';
@@ -38,8 +38,11 @@ function planSpell(state, payload, context) {
   const learned = casterActor?.system?.actions?.find(a => a.id === payload.spellId && a.category === 'spell');
   if (!learned) fail('spell_not_learned', '施法者未学习该法术');
   if (!isSupportedSpell(learned, ruleset)) fail('spell_unsupported', '当前法术尚未配置结算规则');
+  const { statuses: effects } = resolveStatuses({
+    schemaVersion: 4, statusDefinitions: world.statusDefinitions || [], actors: [casterActor], tokens: [casterToken],
+  }, { actor: casterActor, token: casterToken, ruleset });
   const { source: caster, level, selection, blocked, choices } = resolveCasting(
-    ruleset.actor.derive(casterActor).spellcasting, payload);
+    ruleset.actor.derive(casterActor, { effects }).spellcasting, payload);
   const profile = pf1eSpellProfile(learned.id, caster, { spellLevel: level });
   if (!profile) fail('spell_unsupported', '当前法术尚未配置结算规则');
   const action = normalizeActionDefinition(profile.action);

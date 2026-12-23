@@ -58,6 +58,7 @@ function installDialogStyles(documentNode) {
     }
     .rpg-dialog-actions {
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-end;
       gap: 8px;
       padding-top: 4px;
@@ -242,6 +243,7 @@ export function openActorClassificationDialog(documentNode, {
   defaultName = '',
   defaultType = 'pc',
   defaultDisposition = null,
+  allowGuidedCreation = false,
   allowXlsx = true,
   allowJson = true,
   onPickSource = null,
@@ -264,7 +266,9 @@ export function openActorClassificationDialog(documentNode, {
       : `<label style="display:grid;gap:4px;font-size:12px;color:var(--ui-muted,#475569);"><span>角色名称（可选）</span><input class="rpg-dialog-input" type="text" name="name" maxlength="80" value="${escapeHtml(defaultName)}" placeholder="留空则使用默认名称"></label>`;
     const actionsHtml = isImport
       ? `<button type="button" data-dialog-cancel>取消</button>${allowXlsx ? '<button type="button" class="primary" data-dialog-pick="xlsx">选择 XLSX 表格</button>' : ''}${allowJson ? '<button type="button" class="primary" data-dialog-pick="json">选择 JSON 卡片</button>' : ''}`
-      : '<button type="button" data-dialog-cancel>取消</button><button type="submit" class="primary" data-dialog-confirm>创建角色</button>';
+      : '<button type="button" data-dialog-cancel>取消</button>'+
+        (allowGuidedCreation?'<button type="button" data-dialog-blank>空白卡</button>':'')+
+        '<button type="submit" class="primary" data-dialog-confirm>创建角色</button>';
     backdrop.innerHTML = `<form class="rpg-dialog-card" role="dialog" aria-modal="true">
       <h3>${escapeHtml(title)}</h3>
       ${nameField}
@@ -291,12 +295,23 @@ export function openActorClassificationDialog(documentNode, {
     const form = backdrop.querySelector('form');
     const typeSelect = backdrop.querySelector('[data-dialog-actor-type]');
     const dispSelect = backdrop.querySelector('[data-dialog-disposition]');
+    const blankBtn = backdrop.querySelector('[data-dialog-blank]');
+    function refreshCreateMode() {
+      if (!blankBtn) return;
+      const guided = typeSelect.value==='pc';
+      blankBtn.hidden=!guided;
+      blankBtn.style.display=guided?'':'none';
+      backdrop.querySelector('[data-dialog-confirm]').textContent=guided?'一级建卡向导':'创建角色';
+    }
+    refreshCreateMode();
+    blankBtn?.addEventListener('click',()=>finish(readSelection()));
     const nameInput = backdrop.querySelector('input[name="name"]');
     const cancelBtn = backdrop.querySelector('[data-dialog-cancel]');
 
     typeSelect?.addEventListener('change', () => {
       const nextDisp = DEFAULT_DISPOSITION_BY_TYPE[typeSelect.value] || 'neutral';
       if (dispSelect) dispSelect.value = nextDisp;
+      refreshCreateMode();
     });
 
     let settled = false;
@@ -322,7 +337,7 @@ export function openActorClassificationDialog(documentNode, {
     }
 
     function onKeydown(event) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.isComposing) {
         event.preventDefault();
         event.stopPropagation();
         finish(null);
@@ -342,7 +357,9 @@ export function openActorClassificationDialog(documentNode, {
     form?.addEventListener('submit', event => {
       event.preventDefault();
       if (isImport) return;
-      finish(readSelection());
+      const selection=readSelection();
+      if (allowGuidedCreation && selection.actorType==='pc') selection.guided=true;
+      finish(selection);
     });
 
     documentNode.addEventListener('keydown', onKeydown, true);

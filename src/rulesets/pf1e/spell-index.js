@@ -22,7 +22,11 @@ export function registerPf1eSpells(items) {
   for (const [id, record] of validated) spellIndex.set(id, record);
 }
 
-export const pf1eSpellMetadata = id => spellIndex.get(id) || null;
+const legacyPresetIds = new Map([
+  ['pf1e-hold-person', 'pf1e-spell-hold-person'],
+  ['pf1e-cure-moderate-wounds', 'pf1e-spell-cure-moderate-wounds'],
+]);
+export const pf1eSpellMetadata = id => spellIndex.get(legacyPresetIds.get(id) || id) || null;
 
 export function pf1eSpellClasses() {
   const keys = new Set();

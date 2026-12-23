@@ -1491,7 +1491,7 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
   ]) {
     if (JSON.stringify(system[key]) !== JSON.stringify(baseSystem[key])) {
       diffFields[key] = clone(system[key]);
-    } else if (['inventory','features'].includes(key) && prior.system) {
+    } else if (['inventory','features','spellcasting'].includes(key) && prior.system) {
       // Returning an instance's equipment to the template must clear stale differences.
       delete prior.system[key];
     }
@@ -1932,8 +1932,8 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
   if (type === 'class.upsert') {
     const raw = plainObject(operation.classEntry ?? operation.item ?? operation);
     const id = cleanText(raw.id, (context.idFactory || defaultIdFactory)('class'));
-    const next = normalizePf1eClasses([{ ...raw, id }])[0];
     const index = actor.system.classes.findIndex(item => item.id === id);
+    const next = normalizePf1eClasses([{ ...actor.system.classes[index], ...raw, id }])[0];
     if (index < 0) actor.system.classes.push(next);
     else actor.system.classes[index] = next;
     return { changed: true, value: clone(next) };

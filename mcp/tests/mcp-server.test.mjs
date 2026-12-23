@@ -1220,6 +1220,49 @@ test('Phase A MCP progression tools: award_xp, preview_level_up, apply_level_up 
   assert.equal(applyBody.audit.hpGain, previewBody.preview.hpGain);
 });
 
+test('MCP creation shares point buy and level-one progression, requires confirmation and respects read-only sessions', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  const session = readOnly => createHarness({ getRuleset: () => pf1eRuleset, readOnly });
+  const call = async (h, name, args) => (await h.runtime.handleRpcMessage({
+    jsonrpc:'2.0', id:530, method:'tools/call', params:{name,arguments:args},
+  })).result;
+  const args = {
+    classId:'fighter',
+    createCharacter:pf1eRuleset.progression.characterBuilder.defaults('新战士'),
+    chosenFeatures:['feat-power-attack'], skillAllocations:{climb:1},
+  };
+  const h = session(false);
+  const actors = h.world.state.preferences.worldV2.actors;
+  const previous = structuredClone(actors);
+  const preview = JSON.parse((await call(h,'preview_level_up',args)).content[0].text);
+  assert.equal(preview.preview.ok,true);
+  assert.equal(preview.preview.after.hpMax,13);
+  assert.equal(preview.character.attributes.str,17);
+  assert.deepEqual(actors,previous);
+  assert.equal((await call(h,'apply_level_up',args)).isError,true);
+  const confirmed = {...args,confirmCreation:true};
+  for (const bad of [
+    {actorId:'actor-hero'}, {classId:'missing'}, {chosenFeatures:[]},
+    {skillAllocations:{climb:2}}, {createCharacter:{...args.createCharacter,budget:10}},
+  ]) assert.equal((await call(h,'apply_level_up',{...confirmed,...bad})).isError,true);
+  assert.equal(h.commits.length,0);
+  const ro = session(true);
+  assert.equal(JSON.parse((await call(ro,'preview_level_up',args)).content[0].text).preview.ok,true);
+  assert.equal((await call(ro,'apply_level_up',confirmed)).isError,true);
+  assert.equal(ro.commits.length,0);
+  const saved = JSON.parse((await call(h,'apply_level_up',confirmed)).content[0].text);
+  assert.equal(h.commits.length,1);
+  assert.equal(h.commits[0].operations.length,1);
+  assert.deepEqual(actors.slice(0,-1),previous);
+  const pc = actors.at(-1);
+  assert.equal(pc.id,saved.actorId);
+  assert.equal(pc.name,'新战士');
+  assert.equal(pc.type,'pc');
+  assert.equal(pc.system.identity.level,1);
+  assert.equal(pc.system.health.max,preview.preview.after.hpMax);
+  assert.equal(pc.system.skills.find(s=>s.id==='climb').ranks,1);
+});
+
 test('Phase C MCP tools: list_audio_playlists, play_audio, push_handout, ping_map', async () => {
   assert.ok(READONLY_TOOLS.includes('list_audio_playlists'));
   assert.ok(!READONLY_TOOLS.includes('play_audio'));

@@ -1,4 +1,5 @@
 import { escapeHtml } from './html.js';
+import { careerDetails } from './career-details.js';
 import { renderUiIcon } from './icons.js';
 import { renderIconBadge } from './icon-badge.js';
 import { exportCompendiumPackJson, parseCompendiumPackJson } from '../content/exchange-format.js';
@@ -657,7 +658,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
     if (ac) stats.push({ label:'防御等级', value:ac });
   }
   if (record.category === 'spells') {
-    for (const [key, label] of [['school','学派'], ['castingTime','施法时间'], ['rangeText','射程'], ['targetText','目标'], ['areaText','区域'],
+    for (const [key, label] of [['school','学派'], ['element','属性'], ['castingTime','施法时间'], ['rangeText','射程'], ['targetText','目标'], ['areaText','区域'],
       ['duration','持续时间'], ['saveText','豁免'], ['spellResistance','法术抗力'], ['components','成分']]) {
       if (item[key]) stats.push({ label, value: String(item[key]) });
     }
@@ -770,6 +771,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
         </div>
       </div>
     </div>
+    ${['classes', 'archetypes'].includes(record.category) ? careerDetails(item) : ''}
     ${spell ? `<div class="spell-guide">${spellModeNames[spell.mode]}结算 · ${escapeHtml(spell.gmNotes?.join(' ') || '选中施法者，瞄准时按职业和施法者等级计算实际效果。')}</div>` : ''}
     ${item.spellLevels ? `<div class="rpg-cb-detail-meta">${Object.entries(item.spellLevels).map(([name, level]) =>
       `<span class="rpg-cb-badge spell">${escapeHtml(name)} ${escapeHtml(String(level))} 环</span>`).join('')}</div>` : ''}
@@ -851,6 +853,12 @@ export function createCompendiumBrowser(api) {
           </select>
           <select class="rpg-cb-select" data-cb-filter="school" aria-label="法术学派">
             <option value="">全部学派</option>${spellFilters.schools.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}系</option>`).join('')}
+          </select>
+          <select class="rpg-cb-select" data-cb-filter="element" aria-label="法术属性">
+            <option value="">全部属性</option>${['火','寒冷','酸','电','音波','力场','土','水','死亡','黑暗'].map(name => `<option>${name}</option>`).join('')}
+          </select>
+          <select class="rpg-cb-select" data-cb-filter="book" aria-label="规则书来源">
+            <option value="">全部书目</option>${Object.entries({CRB:'核心规则书', APG:'进阶玩家手册', ARG:'进阶种族手册', ACG:'进化职业手册', UC:'极限战斗', UM:'极限魔法', OA:'异能魔法', UI:'极限诡道', TG:'科技指南', SUP:'补遗'}).map(([id,title]) => `<option value="${id}">${title} · ${id}</option>`).join('')}
           </select>
           <select class="rpg-cb-select" data-cb-filter="spellMode" aria-label="结算方式">
             <option value="">全部结算</option>${Object.entries(spellModeNames).map(([id, name]) => `<option value="${id}">${name}结算</option>`).join('')}
@@ -1019,10 +1027,15 @@ export function createCompendiumBrowser(api) {
   function renderPackOptions() {
     const prev = selectedPackId;
     const options = ['<option value="">全部合集包</option>'];
-    for (const pack of packs) {
-      const sourceLabel = pack.source === 'user' ? '外置' : pack.source === 'local' ? '本机' : '内置';
-      const selected = pack.packId === prev ? ' selected' : '';
-      options.push(`<option value="${escapeHtml(pack.packId)}"${selected}>${escapeHtml(pack.name)}（${pack.count} · ${sourceLabel}）</option>`);
+    for (const [source, label] of [['user','外置用户包'], ['local','本机规则书'], ['builtin','内置资料']]) {
+      const group = packs.filter(pack => pack.source === source);
+      if (!group.length) continue;
+      options.push(`<optgroup label="${label}">`);
+      for (const pack of group) {
+        const selected = pack.packId === prev ? ' selected' : '';
+        options.push(`<option value="${escapeHtml(pack.packId)}"${selected}>${escapeHtml(pack.name)}（${Number(pack.count)}）</option>`);
+      }
+      options.push('</optgroup>');
     }
     packSelect.innerHTML = options.join('');
     if (prev && !packs.some(p => p.packId === prev)) {

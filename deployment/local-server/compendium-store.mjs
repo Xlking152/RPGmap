@@ -166,6 +166,54 @@ function classifySingleItem(packCategory, item) {
   return 'items';
 }
 
+const ELEMENT_ALIASES = new Map(Object.entries({
+  火: ['火焰', '火系', 'fire', 'flame'],
+  寒冷: ['冷', '寒', '冰', '冰霜', 'cold', 'ice', 'frost'],
+  酸: ['酸蚀', '强酸', 'acid'],
+  电: ['闪电', '电击', '雷电', 'electric', 'electricity', 'lightning'],
+  音波: ['声波', 'sonic', 'sound'],
+  力场: ['force', 'force field'],
+  水: ['water'], 土: ['earth'], 死亡: ['death'], 黑暗: ['darkness'],
+  气: ['空气', 'air'], 风: ['wind'], 光明: ['光亮', 'light'], 心灵: ['精神', 'mind'],
+}).flatMap(([element, aliases]) => [element, ...aliases].map(alias => [alias, element])));
+
+const BOOK_TITLES = new Map(Object.entries({
+  CRB: '核心规则书', APG: '进阶玩家手册', ARG: '进阶种族手册', ACG: '进化职业手册',
+  UM: '极限魔法', UC: '极限战斗', UI: '极限诡道', OA: '异能魔法', TG: '科技指南', SUP: '补遗',
+}).map(([code, title]) => [title, code]));
+
+function bookKey(value) {
+  const text = cleanString(value);
+  if (BOOK_TITLES.has(text)) return BOOK_TITLES.get(text);
+  // The local reference uses e.g. "CRB-核心规则书". Pack origin (builtin,
+  // user or local), file names and pack IDs are never source-book identifiers.
+  const code = text.match(/^([a-z][a-z0-9]{1,15})(?:\s*[-–—]\s*[\u3400-\u9fff].*)?$/i)?.[1];
+  return code ? code.toUpperCase() : text;
+}
+
+function indexFacets(item, packId) {
+  const source = cleanString(item.sourceBook) || cleanString(item.book) || cleanString(item.source);
+  const book = source && source.length <= 64 && source !== packId &&
+    !/^(?:builtin|user|local|manual|unknown)$|[\\/<>\r\n]|\.(?:html?|json)$/i.test(source)
+    ? bookKey(source) : '';
+  const elements = new Set();
+  function add(value) {
+    for (const token of cleanString(value).toLowerCase().split(/[,，、;；/|或]|\s+(?:or|and)\s+/)) {
+      const element = ELEMENT_ALIASES.get(token.trim());
+      if (element) elements.add(element);
+    }
+  }
+  add(item.element);
+  if (Array.isArray(item.elements)) item.elements.forEach(add);
+  // Only structured descriptors and damage types count. A spell may mention
+  // another element in its name or prose without bearing that descriptor.
+  for (const match of cleanString(item.school).slice(0, 512).matchAll(/[\[【]([^\]】]+)[\]】]/g)) add(match[1]);
+  if (Array.isArray(item.effects?.damage)) {
+    for (const damage of item.effects.damage) add(damage?.damageType);
+  }
+  return { book, elements: [...elements] };
+}
+
 function normalizePackEntries(pack, { source, readonly }) {
   const entries = [];
   const rawItems = Array.isArray(pack.items) ? pack.items : [];
@@ -226,6 +274,7 @@ function normalizePackEntries(pack, { source, readonly }) {
       summary,
       searchTokens,
       stats,
+      facets: indexFacets(item, pack.packId),
       item,
     });
   }
@@ -356,7 +405,7 @@ export class CompendiumStore {
             for (const field of ['description','sourceTitle','englishName','sourceFile','sourceAnchor','pfsNote','levelNotes','aliases']) {
               if (e.item[field]) item[field]=e.item[field];
             }
-            return {...e, searchTokens:e.searchTokens+' '+trusted.searchTokens, item};
+            return {...e, searchTokens:e.searchTokens+' '+trusted.searchTokens, facets:trusted.facets, item};
           });
           const enhanced={...pack,entries,rawPack:{...pack.rawPack,items:entries.map(e=>e.item)}};
           this.referenceCache.set(pack,enhanced);
@@ -418,6 +467,8 @@ export class CompendiumStore {
     spellClass = '',
     school = '',
     spellMode = '',
+    element = '',
+    book = '',
     q = '',
     limit = 20,
     offset = 0,
@@ -441,6 +492,9 @@ export class CompendiumStore {
     }
 
     const queryLower = cleanString(q).toLocaleLowerCase();
+    const bookFilter = bookKey(book);
+    const rawElement = cleanString(element).toLowerCase();
+    const elementFilter = ELEMENT_ALIASES.get(rawElement);
     const queryTerms = queryLower ? queryLower.split(/\s+/).filter(Boolean) : [];
     const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 20)));
     const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
@@ -462,6 +516,9 @@ export class CompendiumStore {
           seenItemIds.add(entry.id);
         }
         if (entry.spellLevel !== null) hasSpellLevels = true;
+        const facets = entry.facets;
+        if (bookFilter && bookFilter !== 'ALL' && facets.book !== bookFilter) continue;
+        if (rawElement && rawElement !== 'all' && !facets.elements.includes(elementFilter)) continue;
         if (cr && entry.stats?.cr !== String(cr)) continue;
         if (creatureType && entry.stats?.creatureType !== creatureType) continue;
         if (bestiaryKind && entry.stats?.bestiaryKind !== bestiaryKind) continue;
@@ -490,6 +547,8 @@ export class CompendiumStore {
           id: entry.id,
           name: entry.name,
           ...entry.stats,
+          ...(facets.book ? { book: facets.book } : {}),
+          ...(facets.elements.length ? { element: facets.elements[0], elements: [...facets.elements] } : {}),
           category: entry.category,
           spellLevel: targetSpellLevel ?? level,
           ...entry.category === 'spells' && { spellLevels: structuredClone(spellLevels), englishName, school: itemSchool, spellMode: itemMode },
@@ -724,6 +783,8 @@ export function createCompendiumStore({
           spellClass: url.searchParams.get('spellClass') || '',
           spellMode: url.searchParams.get('spellMode') || '',
           school: url.searchParams.get('school') || '',
+          element: url.searchParams.get('element') || '',
+          book: url.searchParams.get('book') || '',
           q: url.searchParams.get('q') || '',
           limit: url.searchParams.get('limit') || 20,
           offset: url.searchParams.get('offset') || 0,
