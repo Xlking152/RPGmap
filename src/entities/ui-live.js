@@ -1590,7 +1590,7 @@ export function createEntityUiTool(options = {}) {
           const item = allCompendiumItems().find(entry => String(entry?.id || entry?.name) === String(itemId));
           if (!item) return;
           try {
-            if (!await performCanonicalRuntimeOperation({ type: 'item.upsert', item: structuredClone(item) }, {
+            if (!await performCanonicalRuntimeOperation({ type: 'item.upsert', item: structuredClone(item), grant: true }, {
               source: 'compendium:item.grant',
               actorId: selected.actorId,
               tokenId: selected.synthetic ? selected.token.id : null,
@@ -2377,10 +2377,12 @@ export function createEntityUiTool(options = {}) {
           if (!requireRuntimeEdit(actor, record)) return;
           const hasCharges = Boolean(match.charges && Number(match.charges.max) > 0);
           if (!match.unlimited && hasCharges && Number(match.charges.current || 0) <= 0) {
-            setStatus(`「${match.name}」充能已耗尽（可在编辑态或长休补充）`);
+            setStatus(`「${match.name}」充能已耗尽，请核对该物品的恢复条件`);
             return;
           }
-          if (!match.unlimited) await performCanonicalRuntimeOperation({ type: 'item.consume', itemId: match.id, amount: 1 }, { source: 'entities:item.consume', record });
+          const use = match.usable && api.ruleset?.actor?.itemUseOperation;
+          if ((use || !match.unlimited) && !await performCanonicalRuntimeOperation(
+            { type: use || 'item.consume', itemId: match.id, amount: 1 }, { source: 'entities:item.consume', record })) return;
           const effectText = match.useEffect || match.description || '';
           const remainText = match.unlimited ? '，免消耗' : hasCharges
             ? `，剩余充能 ${Math.max(0, Number(match.charges.current || 0) - 1)}/${match.charges.max}`

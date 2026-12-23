@@ -1017,7 +1017,7 @@ function projectResultsForSession(results, projectedState, session) {
       if (result.chatId && !projectedState.preferences.chatSystem?.messages?.some(m => m.id === result.chatId)) return false;
       if ([...(result.tokenIds || []), ...(result.targetIds || [])].some(id => !visible.tokens.has(String(id)))) return false;
     }
-    if (result?.action === 'scene.spell.undo') return false;
+    if (result?.action === 'scene.spell.undo' || result?.action === 'scene.maneuver') return false;
     if (result?.action === 'scene.spell.cast' && !visible.tokens.has(result.casterTokenId)) return false;
     if (result?.partyId && String(result?.action || '').startsWith('scene.fog.')
       && !(projectedState?.preferences?.audienceVision?.partyIds || []).includes(String(result.partyId))) return false;
@@ -1507,7 +1507,7 @@ function authorizeOperations(session, operations, scope) {
     return String(actors.find(actor => ['pc', 'summon'].includes(String(actor?.type || ''))
       && user?.ownership?.[String(actor.id)] === OWNERSHIP.OWNER && actor.partyId)?.partyId || '') || null;
   })();
-  const hudRuntimeTypes = new Set(['hud.setPins', 'hud.setMacros', 'item.consume', 'resource.customDelta']);
+  const hudRuntimeTypes = new Set(['hud.setPins', 'hud.setMacros', 'item.consume', 'item.use', 'resource.customDelta']);
   const playerRuntimeTypes = new Set([
     ...hudRuntimeTypes,
     'health.set-mode', 'health.runtime', 'health.damage', 'health.healing',
@@ -1593,6 +1593,7 @@ function authorizeOperations(session, operations, scope) {
         if ((runtimeType === 'hud.setPins' && (!Array.isArray(op.pins) || op.pins.length > 10 || !op.pins.every(validId)))
           || (runtimeType === 'hud.setMacros' && (!Array.isArray(op.macros) || op.macros.length > 4 || !op.macros.every(validMacro)))
           || (runtimeType === 'item.consume' && (!validId(op.itemId) || !Number.isSafeInteger(op.amount) || op.amount < 1))
+          || (runtimeType === 'item.use' && !validId(op.itemId))
           || (runtimeType === 'resource.customDelta' && (!validId(op.resourceId) || !Number.isSafeInteger(op.amount)))) {
           operationDenied('invalid_hud_operation', 'Invalid shortcut or resource update');
         }
@@ -3324,6 +3325,19 @@ server.on('upgrade', (req, socket) => {
       const explicitTargetIds = Array.isArray(message.targetIds)
         ? message.targetIds.map(String).slice(0, 64)
         : (message.targetId ? [String(message.targetId)] : []);
+      const maneuver = serverRuleset.actions?.maneuverProfile?.(actionDef, casterActor);
+      if (maneuver) {
+        if (!casterToken || explicitTargetIds.length !== 1)
+          return denyCast('invalid_action_target', '请指定战技施动者和一个目标');
+        if (session.role !== 'gm') {
+          const allowed = [casterActor?.system?.actions,canonicalWorld.actions,serverRuleset.actions?.presets]
+            .some(list => Array.isArray(list) && list.some(a => a.id === maneuver.id));
+          const visible = precise || spellContextForSession(session, casterToken.id).spellVisibleTokenIds;
+          if (!allowed || !visible?.has(explicitTargetIds[0]))
+            return denyCast('invalid_action_target', '请选择已获得的战技和可见目标');
+        }
+        actionDef = maneuver;
+      }
       if (precise && explicitTargetIds.some(id => !precise.has(id))) return denyCast('invalid_action_target', '请选择当前场景可见棋子');
       const validPoint = raw => (
         raw && typeof raw === 'object' && Number.isFinite(Number(raw.x)) && Number.isFinite(Number(raw.y))
@@ -3347,8 +3361,8 @@ server.on('upgrade', (req, socket) => {
       const perShotOverride = message.perShotOverride !== undefined && message.perShotOverride !== null && Number(message.perShotOverride) >= 1
         ? Math.max(1, Math.floor(Number(message.perShotOverride)))
         : null;
-      const situationalModifiers = normalizeSituationalModifiers(message.situationalModifiers);
-      const castOrigin = validPoint(message.origin);
+      const situationalModifiers = maneuver && session.role !== 'gm' ? null : normalizeSituationalModifiers(message.situationalModifiers);
+      const castOrigin = maneuver ? casterToken : validPoint(message.origin);
       const castTargetPoint = validPoint(message.targetPoint);
       const castHeadingDeg = Number.isFinite(Number(message.headingDeg)) ? Number(message.headingDeg) : null;
 

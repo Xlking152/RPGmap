@@ -1220,7 +1220,7 @@ export function createCompendiumBrowser(api) {
       }
 
       const op = cat === 'items'
-        ? { type: 'item.upsert', item: itemClone }
+        ? { type: 'item.upsert', item: itemClone, grant: true }
         : { type: 'feature.upsert', feature: itemClone };
       const label = cat === 'items' ? '物品' : '专长/特性';
 

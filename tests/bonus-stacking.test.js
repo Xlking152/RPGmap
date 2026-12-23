@@ -48,13 +48,13 @@ function makeActor(basePerception = 10) {
   }, { ruleset: infiniteHorrorRuleset });
 }
 
-test('STATUS_BONUS_TYPES includes all 18 required PF1e bonus types', () => {
+test('STATUS_BONUS_TYPES includes all 19 required PF1e bonus types', () => {
   const expected = [
     'untyped', 'dodge', 'circumstance', 'penalty',
     'enhancement', 'morale', 'luck', 'deflection',
     'armor', 'shield', 'naturalArmor', 'sacred',
     'profane', 'insight', 'alchemical', 'competence',
-    'resistance', 'size',
+    'trait', 'resistance', 'size',
   ];
   assert.deepEqual([...STATUS_BONUS_TYPES], expected);
 });

@@ -4,6 +4,7 @@ import { describeHealth } from '../health/model.js';
 import { commitDamageEvent, createDamagePreview, undoLastSceneEvent } from '../engine/state.js';
 import { getStatusDefinitions, reduceStatusOperation } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
+import { prepareManeuver, settleManeuver, undoManeuver } from './maneuver-effects.js';
 
 const clone = structuredClone;
 const VALID_WOUND_TYPES = new Set(['B', 'L', 'A']);
@@ -134,6 +135,7 @@ export function buildActionResolutionData(pipelineResult, {
       targetName: String(target.targetName || target.targetId),
       actorLink: target.actorLink !== false,
       check: compactCheck(target.check),
+      ...(target.maneuver ? { maneuver:clone(target.maneuver) } : {}),
       ...(target.spellChecks ? { spellChecks: target.spellChecks.map(compactCheck) } : {}),
       ...(target.srCheck ? { srCheck: { natural: Number(target.srCheck.natural), total: Number(target.srCheck.total), passed: target.srCheck.passed === true } } : {}),
       damageSegments: (target.damageSegments || []).map(seg => ({
@@ -203,6 +205,10 @@ export function formatActionSummaryText(resolutionData) {
       : status === 'reverted'
         ? (resolutionData?.resourcesRefunded ? '（已撤回 · 已返还资源）' : '（已撤回）')
         : '（已结算）';
+  if (targets[0]?.maneuver) {
+    const note = status === 'applied' && !targets[0].skipped ? targets[0].maneuver.note : '';
+    return `${casterName}${targetPart} · 【${actionName}】${statusText} ${note}`.trim();
+  }
   return `${casterName}${targetPart} · 施放【${actionName}】${statusText}`.trim();
 }
 
@@ -655,6 +661,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   const resolution = clone(rawResolution);
   const overrides = normalizeTargetOverrides(targetOverrides);
   if (resolution.quickSpell && resolution.sceneId !== scene.id) throw new Error('请返回施法场景后再结算');
+  const maneuver = prepareManeuver(resolution, world, scene, overrides, ruleset);
   const statusDefs = getStatusDefinitions({ statusDefinitions: world.statusDefinitions || [] });
   const defById = new Map(statusDefs.map(def => [String(def.id), def]));
 
@@ -675,7 +682,9 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     terrainEventId: null,
   };
 
-  for (const targetEntry of resolution.targets || []) {
+  const resolving = [...(resolution.targets || [])];
+  if (maneuver?.self) resolving.push(maneuver.self);
+  for (const targetEntry of resolving) {
     const tokenId = String(targetEntry.tokenId || targetEntry.targetId || '');
     const override = overrides.get(tokenId) || overrides.get(String(targetEntry.targetId || '')) || {};
     const skip = override.skip === true || (override.skip === undefined && targetEntry.skipped === true);
@@ -873,7 +882,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         world.actors = entityState.actors;
         scene.tokens = entityState.tokens;
         const afterEffect = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
-        if (resolution.quickSpell && existingBefore && afterEffect) {
+        if ((resolution.quickSpell || maneuver) && existingBefore && afterEffect) {
           if (duration && duration.remaining >= (afterEffect.duration?.remaining || 0)) afterEffect.duration = duration;
           afterEffect.source = { ...source, actionId: resolution.action.id, resolutionId: resolution.resolutionId };
         }
@@ -885,7 +894,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
           effectId: afterEffect?.id ? String(afterEffect.id) : null,
           resolutionId: resolution.resolutionId || null,
           createdNew: !existingBefore,
-          ...(resolution.quickSpell && existingBefore ? { previous: clone(existingBefore) } : {}),
+          ...((resolution.quickSpell || maneuver) && existingBefore ? { previous: clone(existingBefore) } : {}),
           stackedDelta: Math.max(0, stacksAfter - stacksBefore),
           stacksBefore,
           ...(durationBefore ? { durationBefore } : {}),
@@ -957,6 +966,10 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     });
   }
 
+  if (maneuver) {
+    undoSnapshot.maneuver = settleManeuver(state, world, scene, maneuver, ruleset, mapPackage, writeResolvedActorBack);
+    if (state.preferences.entitySystem) state.preferences.entitySystem.statusDefinitions = clone(world.statusDefinitions);
+  }
   // 可选地形破坏（复用 createDamagePreview + commitDamageEvent 权威链路）
   const shouldApplyTerrain = applyTerrain === undefined
     ? resolution.terrain?.enabled === true
@@ -1037,6 +1050,14 @@ export function revertActionResolutionInState(rawState, rawResolution, {
 
   const resolution = clone(rawResolution);
   const undo = plainObject(resolution.undoSnapshot) ? resolution.undoSnapshot : {};
+  if (undo.maneuver) {
+    for (const snap of undo.targets) {
+      const token = scene.tokens.find(t => t.id === snap.tokenId);
+      if (!token || token.actorId !== snap.actorId || (token.actorLink !== false) !== snap.actorLink)
+        throw new Error('战技目标已变化，无法完整撤销');
+    }
+    undoManeuver(world, scene, undo.maneuver, ruleset, writeResolvedActorBack);
+  }
   if (undo.areaSceneId || undo.spellSceneId) {
     const last = scene.sceneEvents?.at(-1);
     if (scene.id !== (undo.areaSceneId || undo.spellSceneId) || (undo.terrainEventId &&
@@ -1155,7 +1176,7 @@ export function revertActionResolutionInState(rawState, rawResolution, {
       }
       if (idx < 0 && appliedFx.effectId) {
         idx = effects.findIndex(fx => String(fx?.id || '') === String(appliedFx.effectId));
-        if (idx >= 0 && undo.spellSceneId) throw new Error('同一状态已重新施放，请先撤销后续法术');
+        if (idx >= 0 && (undo.spellSceneId || undo.maneuver)) throw new Error('同一状态已重新施放，请先撤销后续法术或战技');
       }
       if (idx < 0) continue;
       if (appliedFx.previous) {

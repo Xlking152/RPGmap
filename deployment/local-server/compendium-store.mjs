@@ -255,6 +255,7 @@ export class CompendiumStore {
     this.userDir = path.resolve(userDir);
     this.includeLocal = includeLocal;
     this.cache = new Map();
+    this.referenceCache = new WeakMap();
     this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
     this.builtinPacks = new Map();
   }
@@ -329,20 +330,24 @@ export class CompendiumStore {
       const active = await readFile(path.join(root,'active.json'),'utf8').then(JSON.parse).catch(()=>null);
       if (/^[a-f0-9-]{36}$/.test(active?.current || '')) {
         const local = await this._readPacksFromDir(path.join(root,active.current),safeRuleset,{source:'local',readonly:true});
-        const original = new Map(builtinPacks.flatMap(p => p.entries.map(e => [e.id,e])));
+        this.originalEntries ??= new Map(builtinPacks.flatMap(p => p.entries.map(e => [e.id,e])));
         for (const pack of local) {
           if (byPackId.has(pack.packId)) continue;
+          const cached=this.referenceCache.get(pack);
+          if (cached) { byPackId.set(pack.packId,cached); continue; }
           const entries = pack.entries.map(e => {
-            const trusted = original.get(e.id);
+            const trusted = this.originalEntries.get(e.id);
             if (!trusted || trusted.category!==e.category) return e;
             // Keep reviewed mechanics; a source annotation cannot change an action.
-            return {...e, searchTokens:e.searchTokens+' '+trusted.searchTokens,
-              item:{...trusted.item, name:e.name, description:e.item.description || trusted.item.description,
-                sourceTitle:e.item.sourceTitle, englishName:e.item.englishName || trusted.item.englishName,
-                sourceFile:e.item.sourceFile, sourceAnchor:e.item.sourceAnchor, pfsNote:e.item.pfsNote,
-                levelNotes:e.item.levelNotes, aliases:e.item.aliases || trusted.item.aliases}};
+            const item={...trusted.item,name:e.name};
+            for (const field of ['description','sourceTitle','englishName','sourceFile','sourceAnchor','pfsNote','levelNotes','aliases']) {
+              if (e.item[field]) item[field]=e.item[field];
+            }
+            return {...e, searchTokens:e.searchTokens+' '+trusted.searchTokens, item};
           });
-          byPackId.set(pack.packId,{...pack,entries,rawPack:{...pack.rawPack,items:entries.map(e=>e.item)}});
+          const enhanced={...pack,entries,rawPack:{...pack.rawPack,items:entries.map(e=>e.item)}};
+          this.referenceCache.set(pack,enhanced);
+          byPackId.set(pack.packId,enhanced);
         }
       }
     }

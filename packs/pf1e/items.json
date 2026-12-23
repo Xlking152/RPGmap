@@ -11,34 +11,37 @@
     {
       "id": "preset-potion-clw",
       "name": "治疗轻伤药水",
+      "slot": "",
+      "valueGp": 50,
+      "weight": 0.1,
+      "modifiers": [],
       "category": "consumable",
       "quantity": 1,
-      "weight": 0.1,
-      "valueGp": 50,
       "equipped": false,
       "usable": true,
-      "charges": null,
-      "useEffect": "回复 1d8+1 HP",
-      "description": "饮用后恢复 1d8+1 点生命值。",
-      "modifiers": [],
+      "description": "使用时为持有者恢复 1d8+1 点生命。特殊体质和施法资格由 GM 核对。",
+      "useEffect": "使用时为持有者恢复 1d8+1 点生命。特殊体质和施法资格由 GM 核对。",
+      "automation": "assisted",
       "icon": "sem:item.potion.heal"
     },
     {
       "id": "preset-wand-clw",
       "name": "治疗轻伤魔杖",
+      "slot": "",
+      "valueGp": 750,
+      "weight": 1,
+      "modifiers": [],
       "category": "magic",
       "quantity": 1,
-      "weight": 0.1,
-      "valueGp": 750,
       "equipped": false,
       "usable": true,
       "charges": {
-        "current": 50,
-        "max": 50
+        "max": 50,
+        "current": 50
       },
-      "useEffect": "回复 1d8+1 HP",
-      "description": "标准 50 充能治疗魔杖，每次使用消耗 1 点充能。",
-      "modifiers": [],
+      "description": "使用时为持有者恢复 1d8+1 点生命。特殊体质和施法资格由 GM 核对。",
+      "useEffect": "使用时为持有者恢复 1d8+1 点生命。特殊体质和施法资格由 GM 核对。",
+      "automation": "assisted",
       "icon": "sem:item.magic.wand"
     },
     {
@@ -64,75 +67,82 @@
     {
       "id": "preset-cloak-resistance-1",
       "name": "+1 抗力斗篷",
-      "category": "magic",
-      "quantity": 1,
-      "weight": 1,
+      "slot": "肩部",
       "valueGp": 1000,
-      "equipped": true,
-      "description": "三项豁免均获得 +1 抗力加值。",
+      "weight": 1,
       "modifiers": [
         {
           "target": "saves.fort",
           "value": 1,
           "bonusType": "resistance",
-          "mode": "add",
-          "label": "+1 抗力斗篷"
+          "mode": "add"
         },
         {
           "target": "saves.ref",
           "value": 1,
           "bonusType": "resistance",
-          "mode": "add",
-          "label": "+1 抗力斗篷"
+          "mode": "add"
         },
         {
           "target": "saves.will",
           "value": 1,
           "bonusType": "resistance",
-          "mode": "add",
-          "label": "+1 抗力斗篷"
+          "mode": "add"
         }
       ],
+      "category": "magic",
+      "quantity": 1,
+      "equipped": false,
+      "usable": false,
+      "description": "三项豁免均获得抗力加值。",
+      "useEffect": "",
+      "automation": "automatic",
       "icon": "sem:item.armor.*"
     },
     {
       "id": "preset-belt-str-2",
       "name": "+2 巨人力量腰带",
-      "category": "magic",
-      "quantity": 1,
-      "weight": 1,
+      "slot": "腰部",
       "valueGp": 4000,
-      "equipped": true,
-      "description": "穿戴时力量获得 +2 增强加值。",
+      "weight": 1,
       "modifiers": [
         {
-          "target": "abilities.str",
+          "target": "attributes.str",
           "value": 2,
           "bonusType": "enhancement",
-          "mode": "add",
-          "label": "巨人力量腰带"
+          "mode": "add"
         }
       ],
+      "category": "magic",
+      "quantity": 1,
+      "equipped": false,
+      "usable": false,
+      "description": "对应属性获得增强加值。",
+      "useEffect": "",
+      "automation": "automatic",
       "icon": "sem:item.armor.*"
     },
     {
       "id": "preset-ring-prot-1",
       "name": "+1 防护戒指",
-      "category": "magic",
-      "quantity": 1,
-      "weight": 0,
+      "slot": "戒指",
       "valueGp": 2000,
-      "equipped": true,
-      "description": "提供 +1 偏斜 AC。",
+      "weight": 0,
       "modifiers": [
         {
           "target": "defense.ac",
           "value": 1,
           "bonusType": "deflection",
-          "mode": "add",
-          "label": "+1 防护戒指"
+          "mode": "add"
         }
       ],
+      "category": "magic",
+      "quantity": 1,
+      "equipped": false,
+      "usable": false,
+      "description": "AC 获得偏斜加值。",
+      "useEffect": "",
+      "automation": "automatic",
       "icon": "sem:item.magic.ring"
     },
     {
@@ -150,17 +160,9 @@
     {
       "id": "chm-armor-皮甲",
       "name": "皮甲",
-      "englishName": "Leather",
-      "category": "gear",
       "slot": "轻型盔甲",
-      "quantity": 1,
       "weight": 15,
       "valueGp": 10,
-      "equipped": false,
-      "usable": false,
-      "charges": null,
-      "useEffect": "",
-      "description": "轻型盔甲；护甲加值 +2，最大敏捷加值 +6，防具检定减值 0，奥术失败率 10%。",
       "modifiers": [
         {
           "target": "defense.ac",
@@ -170,24 +172,20 @@
           "label": "皮甲"
         }
       ],
-      "source": "CRB/UE",
-      "sourceFile": "page_206.html",
-      "icon": "sem:item.armor.*"
+      "category": "gear",
+      "quantity": 1,
+      "equipped": false,
+      "usable": false,
+      "icon": "sem:item.armor.*",
+      "automation": "assisted",
+      "description": "装备后提供 +2 护甲加值。施法失败与熟练要求请 GM 核对。"
     },
     {
       "id": "chm-armor-镶嵌皮甲",
       "name": "镶嵌皮甲",
-      "englishName": "Studded leather",
-      "category": "gear",
       "slot": "轻型盔甲",
-      "quantity": 1,
       "weight": 20,
       "valueGp": 25,
-      "equipped": false,
-      "usable": false,
-      "charges": null,
-      "useEffect": "",
-      "description": "轻型盔甲；护甲加值 +3，最大敏捷加值 +5，防具检定减值 -1，奥术失败率 15%。",
       "modifiers": [
         {
           "target": "defense.ac",
@@ -197,24 +195,20 @@
           "label": "镶嵌皮甲"
         }
       ],
-      "source": "CRB/UE",
-      "sourceFile": "page_206.html",
-      "icon": "sem:item.armor.*"
+      "category": "gear",
+      "quantity": 1,
+      "equipped": false,
+      "usable": false,
+      "icon": "sem:item.armor.*",
+      "automation": "assisted",
+      "description": "装备后提供 +3 护甲加值。施法失败与熟练要求请 GM 核对。"
     },
     {
       "id": "chm-armor-胸甲",
       "name": "胸甲",
-      "englishName": "Breastplate",
-      "category": "gear",
       "slot": "中型盔甲",
-      "quantity": 1,
       "weight": 30,
       "valueGp": 200,
-      "equipped": false,
-      "usable": false,
-      "charges": null,
-      "useEffect": "",
-      "description": "中型盔甲；护甲加值 +6，最大敏捷加值 +3，防具检定减值 -4，奥术失败率 25%。",
       "modifiers": [
         {
           "target": "defense.ac",
@@ -224,28 +218,27 @@
           "label": "胸甲"
         }
       ],
-      "source": "CRB/UE",
-      "sourceFile": "page_206.html",
-      "icon": "sem:item.armor.*"
+      "category": "gear",
+      "quantity": 1,
+      "equipped": false,
+      "usable": false,
+      "icon": "sem:item.armor.*",
+      "automation": "assisted",
+      "description": "装备后提供 +6 护甲加值。施法失败与熟练要求请 GM 核对。"
     },
     {
       "id": "chm-item-储法戒指",
       "name": "储法戒指",
-      "englishName": "Ring of Spell Storing",
       "category": "magic",
       "slot": "戒指",
       "quantity": 1,
       "weight": 0,
       "valueGp": 50000,
+      "modifiers": [],
       "equipped": false,
       "usable": false,
-      "charges": null,
-      "useEffect": "",
-      "aura": "中等塑能系",
-      "casterLevel": 9,
-      "description": "储法戒指可以储存施展的至多5个环位的法术 (无所谓奥术神术，同时储存都行)，让穿戴者可以施放它们。所有储存的法术的CL都为可施放该法术的最低值。穿戴者不需要为施放储存的法术提供材料成分，也不需要专注于施放这些法术，而且穿甲时施放它们也没有奥术失败率 (因为此法施法没有姿势成分)。用戒指施法时间与正常施法时间相同，不过最少为一个标准动作。 若是随机获得的戒指，在决定其中储存的法术时视为随机获得一个卷轴。如果随机出的法术超过5环，则重骰；随机出的戒指只会储存1个法术。 施法者可以将法术储存进戒指中，当然最高不能超过5环。超魔过的法术储存进去时会占用超魔调整过的法术环位。施法者可以将卷轴中的法术储存进储法戒指中。 戒指可以告诉穿戴者所有储存在内的法术名字。 高等储法戒指 (Ring of Spell",
-      "modifiers": [],
-      "sourceFile": "page_220.html",
+      "description": "记录至多 5 环法术，存入和施放由 GM 确认。",
+      "automation": "reference",
       "icon": "sem:item.magic.ring"
     }
   ]
