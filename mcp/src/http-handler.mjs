@@ -62,6 +62,7 @@ export function createMcpHttpHandler({
   allowedOrigins = [],
   appVersion = '3.8.2',
   getWorld,
+  getPartyUsers,
   getMapForScene,
   getMapById = null,
   commitOperations,
@@ -79,6 +80,7 @@ export function createMcpHttpHandler({
 }) {
   const runtime = createMcpRuntime({
     getWorld,
+    getPartyUsers,
     getMapForScene,
     getMapById,
     commitOperations,

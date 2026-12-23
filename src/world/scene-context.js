@@ -1,6 +1,6 @@
 // Server and MCP only. Identity comes from the verified connection, never a
-// request body. All 3.x users share the active scene. Keep this selection in
-// one place so a later group assignment need not change individual tools.
+// request body. Old worlds follow the shared active scene until the GM splits them.
+import { playerSceneId } from './scene-parties.js';
 function deny(code, message) {
   throw Object.assign(new Error(message), { code });
 }
@@ -38,7 +38,7 @@ export function resolveSceneContext(world, viewer, { sceneId, activeOnly = false
   }
   if (!Array.isArray(world?.scenes)) deny('world_uninitialized', '请先启动世界');
   // Only a GM transaction can preview a scene.activate not yet committed.
-  const activeSceneId = String((gm && draftSceneId) || world.activeSceneId || world.scenes[0]?.id || '');
+  const activeSceneId = String((gm ? draftSceneId || world.activeSceneId : playerSceneId(world, userId)) || world.scenes[0]?.id || '');
   const context = { role, userId, activeSceneId };
   if (!gm || activeOnly) assertCurrentScene(context, sceneId);
   const id = sceneId == null ? activeSceneId : sceneKey(sceneId);

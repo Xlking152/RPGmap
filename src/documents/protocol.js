@@ -69,6 +69,7 @@ const INTENT_TO_OPERATION = new Map([
   ['light.remove', 'light.remove'],
   ['scene.featureState.patch', 'scene.featureState.patch'],
   ['scene.trigger', 'scene.trigger'],
+  ['scene.party', 'scene.party'],
   ['scene.occlusionShape.upsert', 'scene.occlusionShape.upsert'],
   ['scene.occlusionShape.delete', 'scene.occlusionShape.delete'],
   ['scene.occlusion.configure', 'scene.occlusion.configure'],

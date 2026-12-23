@@ -1,6 +1,9 @@
 import { escapeHtml } from '../ui/html.js';
 import { renderIconBadge } from '../ui/icon-badge.js';
 import { ChatStore } from './store.js';
+import { readRuntimeState } from '../engine/state-access.js';
+import { readConnectionState } from '../multiplayer/connection-state.js';
+import { chatDestinations, messageChannelLabel, refreshChatDestination } from './channels.js';
 import { activateSidebarPanel } from '../ui/sidebar-navigation.js';
 import { describeHealth, healthOperationPresentation, healthTypeLabel } from '../health/model.js';
 import {
@@ -872,7 +875,9 @@ export function createChatController({ selection } = {}) {
         api.combat?.canManage?.() && api.combat?.hasToken?.(tokenId),
       );
 
+      const world = () => readRuntimeState(api).preferences?.worldV2;
       function renderLog() {
+        const currentWorld = world();
         const messages = messagesForChannel(store.state.messages || [], channel.value);
         const shouldStickToBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 36;
         const expectedIds = new Set(messages.map(message => String(message.id)));
@@ -907,6 +912,10 @@ export function createChatController({ selection } = {}) {
               if (nextDetails) nextDetails.open = wasOpen;
               prevNode.replaceWith(node);
             }
+            if (node && message.type === 'chat' && message.channel) {
+              const label = node.querySelector('.chat-entry-head strong');
+              if (label) label.textContent = messageChannelLabel(message, currentWorld);
+            }
             if (node && node !== log.children[index]) log.insertBefore(node, log.children[index] || null);
           }
         }
@@ -930,12 +939,13 @@ export function createChatController({ selection } = {}) {
         const switching = !form || form !== composerHost.firstElementChild;
         if (!form) {
           composerHost.innerHTML = composerMode === 'message'
-            ? '<form class="chat-message-form" data-chat-message-form><input type="text" maxlength="1000" autocomplete="off" aria-label="消息内容" placeholder="输入消息…" data-chat-message-input><button class="primary" type="submit">发送</button></form>'
+            ? '<form class="chat-message-form" data-chat-message-form><select required class="wide" aria-label="发送频道" data-chat-destination></select><input type="text" maxlength="1000" autocomplete="off" aria-label="消息内容" placeholder="输入消息…" data-chat-message-input><button class="primary" type="submit">发送</button></form>'
             : operationFormHtml(composerMode, count, api.ruleset);
           form = composerHost.firstElementChild;
           forms.set(composerMode, form);
         } else if (switching) composerHost.replaceChildren(form);
-        if (composerMode !== 'message') {
+        if (composerMode === 'message') refreshChatDestination(form.querySelector('[data-chat-destination]'), world());
+        else {
           const config = healthOperationPresentation(composerMode, { ruleset: api.ruleset });
           const submit = form.querySelector('button');
           submit.disabled = !count || form.hasAttribute('aria-busy');
@@ -945,7 +955,7 @@ export function createChatController({ selection } = {}) {
         if (switching) form.querySelector('input')?.focus();
       }
 
-      function append(type, text, data = null) {
+      function append(type, text, data = null, route = {}) {
         const multiplayer = api.multiplayer?.getStatus?.();
         if (multiplayer?.connected) {
           // The server reserves system/combat/damage/healing event types for
@@ -957,12 +967,12 @@ export function createChatController({ selection } = {}) {
           const appendAfterWorld = ['combat', 'damage', 'healing'].includes(requested)
             ? api.multiplayer?.appendChatAfterWorld
             : api.multiplayer?.appendChat;
-          const result = appendAfterWorld?.({ text, event, data });
+          const result = appendAfterWorld?.({ text, event, data, ...route });
           if (result === false || result == null) status('聊天未发送：服务器连接不可用');
           return result ?? false;
         }
         try {
-          const item = store.append({ type, text, data });
+          const item = store.append({ type, text, data, ...route });
           if (item && typeof item.then === 'function') return item.then(value => { triggerDice3dForMessages([value]); renderLog(); return value; })
             .catch(error => { renderLog(); status(`聊天未发送：${error.message}`); return false; });
           triggerDice3dForMessages([item]);
@@ -1325,7 +1335,17 @@ export function createChatController({ selection } = {}) {
           event.preventDefault();
           const input = event.target.querySelector('[data-chat-message-input]');
           try {
-            const sent = await sendChatDraft(input, (type, text) => append(type, api.tableTools?.formatChat(text) ?? text));
+            const connection = readConnectionState(api);
+            if (connection?.resuming || (!connection?.connected && (connection?.retainsServerState || connection?.joining))) {
+              return status('正在重新连接，草稿已保留，请稍后发送。');
+            }
+            const select = event.target.querySelector('[data-chat-destination]');
+            const destination = chatDestinations(world()).find(option => option.key === select.value);
+            if (!destination) {
+              refreshChatDestination(select, world());
+              return status('频道已变更，请重新选择。');
+            }
+            const sent = await sendChatDraft(input, (type, text) => append(type, api.tableTools?.formatChat(text) ?? text, null, destination.route));
             if (sent === false) return;
             if (input.isConnected && event.target.contains(documentNode.activeElement)) input.focus();
             if (api.multiplayer?.getStatus?.()?.connected) status('消息已发送');
@@ -1419,6 +1439,12 @@ export function createChatController({ selection } = {}) {
         if (composerMode === 'damage' || composerMode === 'healing') renderComposer();
       });
       if (typeof selectionOff === 'function') off.push(selectionOff);
+      for (const key of ['state:import', 'state:patch', 'scene:activate', 'state:commit']) {
+        off.push(api.on(key, () => {
+          const selected = forms.get('message')?.querySelector('[data-chat-destination]');
+          if (selected) refreshChatDestination(selected, world());
+        }));
+      }
       off.push(api.on('ui:panel-change', event => {
         if ((event?.detail || event)?.panel === 'chat') showChatLog();
       }));

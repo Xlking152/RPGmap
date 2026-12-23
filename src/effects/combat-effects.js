@@ -146,7 +146,9 @@ export function createCombatEffects({ api, doc, commands }) {
     }
     if (!scene) return;
     const online = connection?.connected;
-    if (!online && connection?.retainsServerState) play = false;
+    // Replay commits carry the original server timestamp, so the normal
+    // freshness test would accept them. Record their IDs without animating.
+    if (connection?.resuming || (!online && connection?.retainsServerState)) play = false;
     const gm = online ? (connection.session?.role || connection.role) === 'gm' : !connection?.retainsServerState;
     const floor = api.floors?.getActiveFloorId?.();
     // Labels can be collapsed for an overlapping stack of fully visible tokens.

@@ -39,10 +39,11 @@ function setup({ prior=[], connected=true, motion=false, level='medium' } = {}) 
     requestAnimationFrame(fn) { scheduled.set(fn,fn); return fn; },
     cancelAnimationFrame:fn => scheduled.delete(fn),
   };
+  const connection = { connected, role:'player' };
   const api = {
     on(key,fn) { callbacks.set(key,fn); return () => callbacks.delete(key); },
     getState:() => state, mapPackage:{ height:100 },
-    multiplayer:{ getConnectionState:() => ({ connected, role:'player' }) },
+    multiplayer:{ getConnectionState:() => connection },
     floors:{ getActiveFloorId:() => 'L4-1' },
     renderer:{ hasTokenDetails:id => id !== 'absent' },
     map:{ getPane:() => pane, getSize:() => ({ x:360, y:150 }), containerPointToLayerPoint:() => ({ x:0,y:0 }),
@@ -61,7 +62,7 @@ function setup({ prior=[], connected=true, motion=false, level='medium' } = {}) 
     for (const fn of batch) fn(t);
   }
   return { source,target,scene,world,messages,callbacks,scheduled,positions,doc,media,pane,select,dataset,controller,
-    level:() => level, emit,commit,frame };
+    level:() => level, emit,commit,frame,connection };
 }
 
 test('only fresh applied resolutions animate, including the update of a pending review', () => {
@@ -87,6 +88,26 @@ test('only fresh applied resolutions animate, including the update of a pending 
   h.controller.destroy();
   assert.equal(h.callbacks.size,0);
   assert.ok(h.pane.canvas.removed);
+});
+
+test('resume commits consume historical IDs and terrain events before live playback resumes', () => {
+  const h = setup();
+  h.connection.resuming = true;
+  const missed = message('offline');
+  h.messages.push(missed);
+  h.commit(missed);
+  h.scene.sceneEvents.push(event);
+  h.commit(event,'SceneEvent');
+  assert.equal(h.scheduled.size,0);
+  h.connection.resuming = false;
+  h.commit(missed);
+  h.commit(event,'SceneEvent');
+  assert.equal(h.scheduled.size,0);
+  const fresh = message('after-sync');
+  h.messages.push(fresh);
+  h.commit(fresh);
+  assert.equal(h.scheduled.size,1);
+  h.controller.destroy();
 });
 
 test('rejoins, vision snapshots, old projected messages and noncanonical notifications never start a playback', () => {

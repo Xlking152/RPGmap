@@ -727,6 +727,7 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
         }));
         const res = await welcome;
         assert.equal(res.type, 'welcome', JSON.stringify(res));
+        ws.userId = res.session.userId;
         return ws;
       };
       const snapshot = ws => {
@@ -902,6 +903,74 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
       await deny('c6-player-undo', cancel, 'action_undo_gm_only');
       const restored = await sendOp(gm, 'c6-gm-undo', [cancel]);
       assert.equal(restored.results[0].summary.refundAmount, 1);
+
+      // Both maps contain the same Token IDs. The GM is in the first map
+      // with the goblin acting, the player's independent wizard in the other.
+      const otherId = 'c6-other';
+      const other = structuredClone((await snapshot(gm)).state.preferences.worldV2.scenes.find(s => s.id === sceneId));
+      other.id = otherId;
+      other.name = '小队场景';
+      const independent = other.tokens.find(t => t.id === 'tok-wiz');
+      independent.actorLink = false;
+      independent.actorDelta = {};
+      const battle = createCombat([{ tokenId: 'tok-wiz', actorId: 'actor-wiz' }, { tokenId: 'tok-gob', actorId: 'actor-gob' }]);
+      const combatSystem = turnIndex => ({ schemaVersion: 2, combat: { ...battle, state: 'active', turnIndex, round: 1 } });
+      other.combatSystem = combatSystem(0);
+      const split = { type: 'scene.party', payload: { action: 'assign', sceneId, groupId: 'c6-party',
+        name: '侦察队', userIds: [player.userId], tokenIds: [], targetSceneId: otherId } };
+      await deny('c6-party-forged', split, 'scene_party_gm_only');
+      await sendOp(gm, 'c6-split', [
+        { type: 'combat.replace', payload: { combatSystem: combatSystem(1) } },
+        { type: 'scene.upsert', payload: { scene: other } }, split,
+        { type: 'world.settings.patch', payload: { patch: { combatResolutionMode: 'gm-review', playerSheetEditMode: 'approval' } } },
+      ]);
+      const readBoth = async () => {
+        const { state } = await snapshot(gm);
+        const canonical = state.preferences.worldV2;
+        assert.equal(canonical.activeSceneId, sceneId);
+        assert.equal(state.preferences.combatSystem.combat.turnIndex, 1);
+        return [sceneId, otherId].map(id => canonical.scenes.find(s => s.id === id).tokens.find(t => t.id === 'tok-wiz'));
+      };
+      await deny('c6-wrong-scene', { ...quick, payload: { ...payload, resolutionId: 'cross' } }, 'scene_not_active');
+      const move = { type: 'token.move', payload: { sceneId: otherId, tokenId: 'tok-wiz', placement: 'map', x: 5, y: 5 } };
+      await sendOp(player, 'c6-local-move', [move]);
+      assert.deepEqual((await readBoth()).map(t => t.x), [4, 5]);
+
+      const legacy = async (ws, operationId, type, data) => {
+        const response = receive(ws, m => m.operationId === operationId && m.type.startsWith(type + '.'));
+        ws.send(JSON.stringify({ operationId, type, ...data }));
+        const reply = await response;
+        assert.equal(reply.type, type + '.ack', JSON.stringify(reply));
+        return reply;
+      };
+      const cast = await legacy(player, 'c6-party-spell', 'action.cast', { casterTokenId: 'tok-wiz', actionId: 'pf1e-shield' });
+      assert.equal(cast.status, 'pending');
+      assert.equal(cast.resolution.sceneId, otherId);
+      await legacy(gm, 'c6-party-resolve', 'action.resolve', { sceneId, resolutionId: cast.resolutionId, decision: 'apply' });
+      assert.ok((await readBoth())[1].actorDelta.effects.some(e => e.definitionId === 'pf1e-shield'));
+      await legacy(gm, 'c6-party-undo', 'action.undo', { sceneId, resolutionId: cast.resolutionId, refundResources: true });
+      assert.ok(!(await readBoth())[1].actorDelta.effects.some(e => e.definitionId === 'pf1e-shield'));
+
+      const requestEdit = suffix => legacy(player, 'c6-party-edit-' + suffix, 'actor.edit.request',
+        { actorId: 'actor-wiz', tokenId: 'tok-wiz', patch: { name: '小队法师' } });
+      const edit = await requestEdit('ok');
+      assert.equal(edit.status, 'pending');
+      await legacy(gm, 'c6-party-review', 'actor.edit.review', { requestId: edit.requestId, decision: 'approve' });
+      const [first, second] = await readBoth();
+      assert.notEqual(first.name, '小队法师');
+      assert.equal(second.name, '小队法师');
+      await sendOp(gm, 'c6-party-turn', [
+        { type: 'scene.activate', payload: { sceneId: otherId } },
+        { type: 'combat.advance', payload: {} },
+        { type: 'scene.activate', payload: { sceneId } },
+        { type: 'combat.replace', payload: { combatSystem: combatSystem(0) } },
+      ]);
+      await deny('c6-party-locked', move, 'combat_turn_locked');
+      const stale = await requestEdit('stale');
+      await sendOp(gm, 'c6-party-return', [{ type: 'scene.party', payload: { action: 'return', groupId: 'c6-party' } }]);
+      const denied = receive(gm, m => m.operationId === 'c6-stale-edit');
+      gm.send(JSON.stringify({ type: 'actor.edit.review', requestId: stale.requestId, decision: 'approve', operationId: 'c6-stale-edit' }));
+      assert.equal((await denied).code, 'actor_edit_forbidden');
     } finally {
       for (const s of sockets) s.close();
       await s2.stop();

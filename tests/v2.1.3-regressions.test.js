@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { sendChatDraft } from '../src/chat/controller.js';
 
 const appShell = readFileSync(new URL('../src/ui/app-shell-v2.js', import.meta.url), 'utf8');
 const chatController = readFileSync(new URL('../src/chat/controller.js', import.meta.url), 'utf8');
@@ -17,12 +18,37 @@ test('Select mode retains direct Feature inspection alongside the explicit workb
 });
 
 test('chat composer acknowledges successful sends and clears only after the transport accepted them', () => {
-  assert.match(chatController, /const result = appendAfterWorld\?\.\(\{ text, event, data \}\)/);
+  assert.match(chatController, /const result = appendAfterWorld\?\.\(\{ text, event, data, \.\.\.route \}\)/);
   assert.match(chatController, /if \(sent === false\) return;/);
   assert.match(chatController, /await Promise\.resolve\(sent\)/);
   assert.match(chatController, /input\.value = '';/);
   assert.match(chatController, /input\.focus\(\);/);
   assert.match(chatController, /消息发送失败/);
+});
+
+test('a rejected channel send retains its draft and a delayed acknowledgment preserves new text', async () => {
+  const submit = { disabled: false };
+  const busy = new Set();
+  const input = {
+    value: 'only my party',
+    form: { hasAttribute: key => busy.has(key), setAttribute: key => busy.add(key),
+      removeAttribute: key => busy.delete(key), querySelector: () => submit },
+  };
+  assert.equal(await sendChatDraft(input, async () => false), false);
+  assert.equal(input.value, 'only my party');
+  await assert.rejects(sendChatDraft(input, async () => { throw new Error('party_chat_denied'); }), /party_chat_denied/);
+  assert.equal(input.value, 'only my party');
+  assert.equal(submit.disabled, false);
+  const ack = Promise.withResolvers();
+  const pending = sendChatDraft(input, () => ack.promise);
+  assert.equal(submit.disabled, true);
+  assert.equal(input.value, 'only my party');
+  input.value = 'second draft';
+  ack.resolve(true);
+  assert.equal(await pending, true);
+  assert.equal(input.value, 'second draft');
+  assert.equal(await sendChatDraft(input, async () => true), true);
+  assert.equal(input.value, '');
 });
 
 test('Token-bound attack areas keep the live anchor but preview and damage use a resolved free snapshot', async () => {

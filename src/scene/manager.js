@@ -239,6 +239,11 @@ export function createSceneManagerSystem({
         list() { return clone(api.world.listScenes()); },
         active() { return clone(api.world.getActiveScene()); },
         availableMapPackages() { return clone(mapPackages.list()); },
+        async spawnPoints(reference) {
+          requireSceneManager(api);
+          const map = await mapPackages.load(reference);
+          return clone(map.spawnPoints || []);
+        },
         async create({ name = '', mapPackage } = {}) {
           requireSceneManager(api);
           const target = await mapPackages.load(mapPackage || { id: currentMapId(api), version: mapVersion(api.mapPackage) });

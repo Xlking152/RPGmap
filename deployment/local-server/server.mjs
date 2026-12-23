@@ -37,6 +37,7 @@ import {
 } from './access-control.mjs';
 import { createPortableStorage, ensurePortableStorage, migrateLegacyStorage } from './portable-storage.mjs';
 import { assertCurrentScene, assertSceneOrigin, resolveSceneContext } from '../../src/world/scene-context.js';
+import { partyOf } from '../../src/world/scene-parties.js';
 import { assertSafeJson, assertWorldState, createCanonicalWorldValidator, createWorldSnapshotSizeValidator, isSameChat } from './world-schema.mjs';
 import {
   STATUS_OPERATION_CACHE_LIMIT,
@@ -45,6 +46,8 @@ import {
   assertStatusOperationId,
 } from './status-operations.mjs';
 import {
+  activateStateScene,
+  stateForScene,
   applyWorldOperationsAsync,
   applyWorldOperationPatch,
   assertDocumentBatchMessage,
@@ -630,11 +633,16 @@ function endPortalRequest(message, code) {
   return request;
 }
 function cancelInactivePortal() {
-  if (pendingPortal && world.state?.preferences?.worldV2?.activeSceneId !== pendingPortal.sceneId) {
-    endPortalRequest('场景已切换，请重新申请', 'portal_scene_changed');
+  if (!pendingPortal) return;
+  if (!pendingPortal.groupId && !world.state?.preferences?.worldV2?.sceneRouting) {
+    if (world.state?.preferences?.worldV2?.activeSceneId !== pendingPortal.sceneId)
+      endPortalRequest('场景已切换，请重新申请', 'portal_scene_changed');
+    return;
   }
+  try { checkPortalRequest(pendingPortal); }
+  catch (error) { endPortalRequest('进出条件已变化，请重新申请', error.code || 'portal_scene_changed'); }
 }
-function checkPortalRequest({ socket, sceneId, portalId, tokenIds }) {
+function checkPortalRequest({ socket, sceneId, portalId, tokenIds, groupKey }) {
   const user = sessions.get(socket);
   if (!user || user.role !== 'player' || user.identityStatus !== 'active' || !user.userId || findUser(user.userId)?.disabled !== false) {
     operationDenied('portal_identity_required', '需要有效玩家身份');
@@ -644,6 +652,10 @@ function checkPortalRequest({ socket, sceneId, portalId, tokenIds }) {
   const scope = resolveSceneContext(current, user);
   const sourceScene = scope.scene;
   if (sourceScene.id !== sceneId) operationDenied('portal_scene_changed', '当前场景已切换');
+  const group = partyOf(current, user.userId);
+  if (current.sceneRouting && !group) operationDenied('portal_group_required', '请由 GM 将你加入分队，或结束分队后再申请进出');
+  const key = JSON.stringify(group ? [group.id, group.userIds, group.tokenIds] : null);
+  if (groupKey !== undefined && groupKey !== key) operationDenied('portal_scene_changed', '队伍已变更，请重新申请');
   if (sourceScene.settings?.partyMovementLocked === true) operationDenied('party_movement_locked', 'GM 已锁定队伍移动');
   const mapPackage = visionMapForScene(sourceScene);
   const portal = findScenePortal(portalId, { scene: sourceScene, mapPackage });
@@ -656,7 +668,21 @@ function checkPortalRequest({ socket, sceneId, portalId, tokenIds }) {
   const result = validatePortalUse({ portal, tokens: movers, scene: sourceScene, mapPackage,
     canControlToken: id => sessionControlsToken(user, id, scope), requireAllInRange: true });
   if (!result.valid) operationDenied(result.code, result.reason);
-  return { world: current, sourceScene, portal, mapPackage, movers };
+  if (group) {
+    const otherIds = new Set(current.sceneRouting.groups.filter(g => g !== group && g.sceneId === sceneId).flatMap(g => g.tokenIds));
+    if (movers.some(token => otherIds.has(token.id))) operationDenied('portal_permission_denied', '不能移动其他分队的棋子');
+    // A player can request entry only with their own controlled tokens.
+    // Additional group members are listed in the GM's approval prompt.
+    const rest = sourceScene.tokens.filter(t => group.tokenIds.includes(t.id) && !tokenIds.includes(t.id));
+    if (rest.some(t => t.locked)) operationDenied('party_token_unavailable', '同行棋子已锁定');
+    movers.push(...rest);
+    const together = validatePortalUse({ portal, tokens: movers, scene: sourceScene, mapPackage, isGm: true, requireAllInRange: true });
+    if (!together.valid) operationDenied(together.code, together.reason);
+    includePortalCompanions({ portal, movers, mapPackage,
+      sourceTokens: sourceScene.tokens.filter(t => !t.locked && !otherIds.has(t.id)),
+      actorsById: new Map(current.actors.map(a => [a.id, a])) });
+  }
+  return { world: current, sourceScene, portal, mapPackage, movers, group, groupKey: key };
 }
 const resumeHistory = [];
 const committedPatches = new WeakMap();
@@ -664,7 +690,7 @@ const RESUME_HISTORY_LIMIT = 256;
 const RESUME_HISTORY_MAX_AGE_MS = 5 * 60_000;
 let resumeBaseRevision = Number(world.revision) || 0;
 let resumeBaseState = world.state ? structuredClone(world.state) : null;
-function audienceFingerprint(session) {
+function audienceFingerprint(session, state) {
   // Unrelated users do not affect this recipient's projection. Hash the
   // complete current recipient record instead of the global access revision;
   // future recipient fields therefore still invalidate an old projection.
@@ -677,8 +703,15 @@ function audienceFingerprint(session) {
     userId: session.userId || null,
     identityStatus: session.identityStatus,
     visionSourceTokenId: session.visionSourceTokenId || null,
+    route: audienceRoute(state, session),
     user,
   })).digest('hex').slice(0, 24);
+}
+function audienceRoute(state, session) {
+  const route = state?.preferences?.worldV2?.sceneRouting;
+  if (!route || session.role === 'gm') return undefined;
+  const own = route.groups?.find(group => group.userIds?.includes(session.userId));
+  return JSON.stringify([own?.id || null, own?.sceneId || route.homeSceneId]);
 }
 function advanceResumeBase(entry) {
   if (!resumeBaseState || Number(entry.baseRevision) !== resumeBaseRevision) {
@@ -761,7 +794,7 @@ function canRebaseStatusOverBackgroundFog(baseRevision, operations, documentBatc
 }
 function resumableCommits(session, revision, fingerprint) {
   const requested = Number(revision);
-  const currentFingerprint = audienceFingerprint(session);
+  const currentFingerprint = audienceFingerprint(session, world.state);
   if (!Number.isSafeInteger(requested) || requested < 0 || requested > world.revision
     || String(fingerprint || '') !== currentFingerprint) return null;
   if (requested === world.revision) return [];
@@ -782,6 +815,10 @@ function resumableCommits(session, revision, fingerprint) {
       continue;
     }
     if (expected !== requested && !beforeProjection) return null;
+    // A disconnect can span an outward trip and return to the original
+    // group. Never replay the intermediate audience, even if both endpoints
+    // would have identical fingerprints.
+    if (audienceRoute(canonical, session) !== audienceRoute(nextCanonical, session)) return null;
     beforeProjection ||= audienceStateFor(session, canonical);
     const afterProjection = audienceStateFor(session, nextCanonical);
     const motion = projectMotionForSession(entry.results, beforeProjection, afterProjection, session);
@@ -804,6 +841,14 @@ function resumableCommits(session, revision, fingerprint) {
   return null;
 }
 function findUser(userId) { return access.users.find(user => user.id === String(userId || '')) || null; }
+function validatePartyRequest(payload) {
+  if (payload?.action !== 'assign') return;
+  const users = payload.userIds || world.state.preferences.worldV2.sceneRouting?.groups?.find(g => g.id === payload.groupId)?.userIds;
+  if (!Array.isArray(users) || !users.length || users.some(id => {
+    const user = findUser(id);
+    return !user || user.disabled || user.role === 'gm';
+  })) operationDenied('invalid_party_member', '请选择已获准加入的有效玩家');
+}
 function socketForSessionId(sessionId) {
   for (const [socket, session] of sessions) if (session.id === sessionId) return socket;
   return null;
@@ -868,6 +913,8 @@ function broadcastPresence() {
 function broadcastWorld(message, exceptSocket = null) {
   for (const [socket, session] of sessions) {
     if (socket === exceptSocket || (session.role !== 'gm' && session.identityStatus !== 'active')) continue;
+    if (message.state === undefined && world.state?.preferences?.worldV2?.sceneRouting
+      && !sameSceneAudience(session, world.state.preferences.worldV2.activeSceneId)) continue;
     const projected = message.state === undefined ? message : {
       ...message,
       state: audienceStateFor(session, message.state),
@@ -883,7 +930,14 @@ function audienceStateFor(session, state = world.state, projectionOptions = {}) 
     // Canonical state is validated at import/startup and before every commit.
     return state;
   }
-  const opaqueScope = JSON.stringify([session.role, session.userId || '', session.visionSourceTokenId || '']);
+  const route = audienceRoute(state, session);
+  if (route) {
+    if (!session.userId || session.identityStatus !== 'active') return null;
+    const canonical = state.preferences.worldV2;
+    const { sceneId } = resolveSceneContext(canonical, session);
+    if (canonical.activeSceneId !== sceneId) state = stateForScene(state, sceneId);
+  }
+  const opaqueScope = JSON.stringify([session.role, session.userId || '', session.visionSourceTokenId || '', route]);
   if (!session.audienceOpaqueIds || session.audienceOpaqueScope !== opaqueScope) {
     session.audienceOpaqueIds = new Map();
     session.audienceOpaqueScope = opaqueScope;
@@ -893,7 +947,7 @@ function audienceStateFor(session, state = world.state, projectionOptions = {}) 
     const cached = session.audienceOpaqueIds.get(key);
     if (cached) return cached;
     const opaque = createHash('sha256').update([
-      GM_SECRET, WORLD_ID, session.role, session.userId || '', session.visionSourceTokenId || '', key,
+      GM_SECRET, WORLD_ID, session.role, session.userId || '', session.visionSourceTokenId || '', route || '', key,
     ].join('|')).digest('base64url').slice(0, 24);
     if (session.audienceOpaqueIds.size >= 4096) session.audienceOpaqueIds.delete(session.audienceOpaqueIds.keys().next().value);
     const value = `audience-${String(kind)}-${opaque}`;
@@ -953,8 +1007,15 @@ function visibleResultIds(state) {
 function projectResultsForSession(results, projectedState, session) {
   if (session.role === 'gm') return structuredClone(results || []);
   const visible = visibleResultIds(projectedState);
+  const scoped = projectedState?.preferences?.worldV2;
   return (results || []).filter(result => {
-    if (result?.action === 'scene.trigger') return false;
+    if (result?.action === 'scene.trigger' || result?.action === 'scene.party') return false;
+    if (scoped?.sceneRouting) {
+      if ([result.sceneId, result.targetSceneId].some(id => id && id !== scoped.activeSceneId)) return false;
+      if (result.groupId && !scoped.sceneRouting.groups.some(g => g.id === result.groupId)) return false;
+      if (result.chatId && !projectedState.preferences.chatSystem?.messages?.some(m => m.id === result.chatId)) return false;
+      if ([...(result.tokenIds || []), ...(result.targetIds || [])].some(id => !visible.tokens.has(String(id)))) return false;
+    }
     if (result?.action === 'scene.spell.undo') return false;
     if (result?.action === 'scene.spell.cast' && !visible.tokens.has(result.casterTokenId)) return false;
     if (result?.partyId && String(result?.action || '').startsWith('scene.fog.')
@@ -1018,7 +1079,10 @@ function projectMotionForSession(results, beforeProjection, afterProjection, ses
   const scene = worldValue?.scenes?.find(item => String(item?.id ?? '') === String(worldValue?.activeSceneId ?? '')) || null;
   const vision = beforeProjection?.preferences?.audienceVision?.source || null;
   const mapPackage = visionMapForScene(scene);
-  return (results || []).flatMap(result => result?.motion || []).filter(motion =>
+  // Token IDs are unique within a Scene. Two groups can use the same ID
+  // without being entitled to receive each other's waypoints.
+  return (results || []).flatMap(result => worldValue?.sceneRouting && result?.sceneId !== scene?.id
+    ? [] : result?.motion || []).filter(motion =>
     visiblePreciseToken(beforeProjection, motion.tokenId)
       && visiblePreciseToken(afterProjection, motion.tokenId)
       && motionPathPreciselyVisible({ motion, vision, mapPackage, scene }))
@@ -1063,6 +1127,7 @@ function incrementalProjectionShell(beforeProjection, afterState) {
 
 function tryIncrementalAudienceProjection(session, beforeProjection, afterState, operations, results, beforeState = null) {
   if (!beforeProjection || session.role === 'gm' || !Array.isArray(operations) || !operations.length) return null;
+  if (beforeProjection.preferences?.worldV2?.sceneRouting || afterState?.preferences?.worldV2?.sceneRouting) return null;
   const types = new Set(operations.map(operation => String(operation?.type || '')));
   if ([...types].every(type => type === 'scene.fog.explore')) {
     const next = incrementalProjectionShell(beforeProjection, afterState);
@@ -1089,7 +1154,9 @@ function tryIncrementalAudienceProjection(session, beforeProjection, afterState,
       .filter(message => chatIds.has(String(message?.id || '')));
     // Player chat has no entity-bearing data. Protected GM event data still
     // uses the full projection so hidden Actor/Token references are filtered.
-    if (appended.length !== chatIds.size || appended.some(message => message?.data != null)) return null;
+    if (appended.length !== chatIds.size || appended.some(message => message?.data != null
+      || (message.channel && message.channel !== 'public')
+      || (message.sceneId && message.sceneId !== beforeProjection.preferences?.worldV2?.activeSceneId))) return null;
     const next = incrementalProjectionShell(beforeProjection, afterState);
     next.preferences.chatSystem = {
       ...(beforeProjection.preferences?.chatSystem || {}),
@@ -1226,6 +1293,29 @@ function broadcastOperationCommit({ beforeState, afterState, operationId, baseRe
   if (originIndex > 0) recipients.unshift(...recipients.splice(originIndex, 1));
   for (const [socket, session] of recipients) {
     if (session.role !== 'gm' && session.identityStatus !== 'active') continue;
+    const split = session.role !== 'gm' && (beforeState?.preferences?.worldV2?.sceneRouting || afterState?.preferences?.worldV2?.sceneRouting);
+    if (split && audienceRoute(beforeState, session) !== audienceRoute(afterState, session)) {
+      // One atomic handoff replaces the previous map and permissions.
+      // A document diff here could contain delete paths naming the old group.
+      const source = session.visionSourceTokenId;
+      if (source) {
+        // An assigned scout can travel with the player. A coincidentally
+        // identical ID attached to a different actor is never that scout.
+        const previous = resolveSceneContext(beforeState.preferences.worldV2, session).scene;
+        const next = resolveSceneContext(afterState.preferences.worldV2, session).scene;
+        const oldToken = previous.tokens.find(t => t.id === source);
+        const newToken = next.tokens.find(t => t.id === source);
+        if (!oldToken || !newToken || newToken.actorId !== oldToken.actorId || newToken.placement !== 'map'
+          || !sessionControlsToken(session, source)) {
+          session.visionSourceTokenId = null;
+          sendSocket(socket, { type:'vision.source.ack', tokenId:null, revision, audienceRevision:session.audienceRevision });
+        }
+      }
+      sendAudienceSnapshot(socket, session, 'scene.party');
+      sendAccessSnapshot(socket);
+      if (session.id === originSessionId) onOriginProjection?.(session.audienceProjection);
+      continue;
+    }
     const beforeProjection = session.audienceProjection || audienceStateFor(session, beforeState);
     // Movement uses the common projector directly. It already proves the
     // canonical predecessor and refreshes detection when the source moves;
@@ -1281,7 +1371,7 @@ function sendAudienceSnapshot(socket, session, reason = 'audience.changed') {
     updatedAt: world.updatedAt,
     state,
     reason,
-    audienceFingerprint: audienceFingerprint(session),
+    audienceFingerprint: audienceFingerprint(session, world.state),
   });
 }
 function sessionPermissions(session) {
@@ -1334,6 +1424,32 @@ function operationDenied(code, message) {
   error.code = code;
   throw error;
 }
+function sameSceneAudience(viewer, sceneId) {
+  if (viewer.role !== 'gm' && viewer.identityStatus !== 'active') return false;
+  return resolveSceneContext(world.state.preferences.worldV2, viewer).sceneId === sceneId;
+}
+function explorationSourcesForScene(sceneId) {
+  return [...sessions.values()].filter(viewer => viewer.visionSourceTokenId && sameSceneAudience(viewer, sceneId)
+    && sessionControlsToken(viewer, viewer.visionSourceTokenId)).map(viewer => viewer.visionSourceTokenId);
+}
+// Legacy actions still use the active Scene. Give the reducer its own view
+// and restore the GM's selection before validating or persisting its result.
+function sceneOperationState(sceneId) {
+  return sceneId === world.state.preferences.worldV2.activeSceneId ? world.state : stateForScene(world.state, sceneId);
+}
+function restoreSceneSelection(state) {
+  const primary = world.state.preferences.worldV2.activeSceneId;
+  if (state.preferences.worldV2.activeSceneId !== primary) activateStateScene(state, primary);
+}
+function reviewScene(session, message, recordedId) {
+  const canonical = world.state.preferences.worldV2;
+  const inUse = canonical.sceneRouting && (canonical.sceneRouting.homeSceneId === recordedId
+    || canonical.sceneRouting.groups.some(group => group.sceneId === recordedId));
+  if (session.role === 'gm' && inUse) return resolveSceneContext(canonical, session, { sceneId: recordedId });
+  const scope = resolveSceneContext(canonical, session, { sceneId: message.sceneId, activeOnly: true });
+  assertCurrentScene(scope, recordedId);
+  return scope;
+}
 function authorizeOperations(session, operations, scope) {
   if (worldTransitionPending || shuttingDown) operationDenied('world_transition_pending', 'World 正在切换，请等待重新连接');
   if (operations.some(operation => operation.type === 'scene.fog.explore')) {
@@ -1341,6 +1457,10 @@ function authorizeOperations(session, operations, scope) {
   }
   const shapesByScene = new Map();
   for (const operation of operations) {
+    if (operation.type === 'scene.party') {
+      if (session.role !== 'gm') operationDenied('scene_party_gm_only', '仅 GM 可调度分队');
+      validatePartyRequest(operation.payload);
+    }
     if (session.role !== 'gm' && operation.type !== 'scene.activate') {
       // Check every operation, including actor and token permissions, before
       // consulting any map. Token IDs can be reused in different scenes.
@@ -1376,6 +1496,8 @@ function authorizeOperations(session, operations, scope) {
   if (session.role === 'gm') return operations;
   const user = findUser(session.userId);
   if (!user || user.disabled) operationDenied('identity_required', '需要有效玩家身份');
+  const combat = (scope.sceneId === world.state.preferences.worldV2.activeSceneId
+    ? world.state.preferences : scope.scene).combatSystem?.combat;
   const grants = user.placementGrants || { actorTypes: [], actorIds: [], markerKinds: [] };
   const userPartyId = (() => {
     const actors = world.state?.preferences?.worldV2?.actors || [];
@@ -1406,7 +1528,6 @@ function authorizeOperations(session, operations, scope) {
   const authorizeMovedToken = (tokenId, denial = 'token_not_controlled') => {
     if (!tokenId) operationDenied('token_target_required', 'Player Token movement requires tokenId');
     if (!sessionControlsToken(session, tokenId, scope)) operationDenied(denial, 'Token is not controlled by this Player');
-    const combat = world.state?.preferences?.combatSystem?.combat;
     if (combat?.state === 'active' && Array.isArray(combat.combatants) && combat.combatants.length) {
       const current = combat.combatants[Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0))];
       if (String(current?.tokenId || '') !== String(tokenId)) operationDenied('combat_turn_locked', 'Only the active Combat Token may act');
@@ -1456,7 +1577,7 @@ function authorizeOperations(session, operations, scope) {
         const op = payload.operation;
         // A sheet may address an owned PC out of combat. In combat require
         // the actual Token so that the active-turn check below cannot be skipped.
-        if (!tokenId && world.state?.preferences?.combatSystem?.combat?.state === 'active') {
+        if (!tokenId && combat?.state === 'active') {
           operationDenied('token_target_required', 'Combat actions require a controlled Token');
         }
         const validId = id => typeof id === 'string' && id.trim().length && id.length <= 200;
@@ -1475,12 +1596,7 @@ function authorizeOperations(session, operations, scope) {
         }
       }
       if (tokenId) {
-        if (!sessionControlsToken(session, tokenId, scope)) operationDenied('token_not_controlled', 'Token is not controlled by this Player');
-        const combat = world.state?.preferences?.combatSystem?.combat;
-        if (combat?.state === 'active' && Array.isArray(combat.combatants) && combat.combatants.length) {
-          const current = combat.combatants[Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0))];
-          if (String(current?.tokenId || '') !== tokenId) operationDenied('combat_turn_locked', 'Only the active Combat Token may act');
-        }
+        authorizeMovedToken(tokenId);
         return value;
       }
       const actor = world.state?.preferences?.worldV2?.actors?.find(item => String(item?.id ?? '') === actorId);
@@ -1650,6 +1766,7 @@ function authorizeOperations(session, operations, scope) {
         operationDenied('chat_payload_forbidden', 'Chat identity, timestamp, and protected data are server-owned');
       }
       value.payload = { text };
+      for (const key of ['channel', 'groupId', 'sceneId']) if (payload[key] !== undefined) value.payload[key] = payload[key];
       return value;
     }
     if (value.type.startsWith('journal.')) {
@@ -1772,7 +1889,7 @@ function worldBootstrapInfo() {
 }
 function sendWelcome(socket, session, { includeWorld = true, pendingApproval = false } = {}) {
   session.contentToken ||= randomBytes(32).toString('hex');
-  const fingerprint = audienceFingerprint(session);
+  const fingerprint = audienceFingerprint(session, world.state);
   const resumed = includeWorld
     ? resumableCommits(session, session.resumeRevision, session.resumeAudienceFingerprint)
     : null;
@@ -2134,6 +2251,7 @@ const mcpHandler = createMcpHttpHandler({
       }
       const scope = resolveSceneContext(world.state.preferences?.worldV2, { role: 'gm', userId: 'mcp-agent' });
       assertSceneOrigin(world.worldId, scope, sceneOrigin);
+      for (const op of operations) if (op.type === 'scene.party') validatePartyRequest(op.payload);
       const pendingUpserts = new Map(
         operations
           .filter(op => op.type === 'scene.upsert' && op.payload?.scene?.id)
@@ -2146,8 +2264,7 @@ const mcpHandler = createMcpHttpHandler({
       }
       const now = new Date().toISOString();
       const explorationCapture = createExplorationOperationCapture({
-        sourceIds: [...sessions.values()].filter(viewer => viewer.visionSourceTokenId
-          && sessionControlsToken(viewer, viewer.visionSourceTokenId)).map(viewer => viewer.visionSourceTokenId),
+        sourceIds: explorationSourcesForScene(scope.sceneId),
         ruleset: serverRuleset, mapForScene: visionMapForScene, describeVision: describeServerVision,
       });
       const mapPackage = visionMapForScene(scope.scene);
@@ -2244,6 +2361,7 @@ const mcpHandler = createMcpHttpHandler({
         const ghostDiceHint = buildGhostDiceHint(payload.data, sourceLabel || 'AI 主持人 (MCP)');
         if (!ghostDiceHint.dice.length) continue;
         for (const [peerSocket, peerSession] of sessions) {
+          if (!sameSceneAudience(peerSession, scope.sceneId)) continue;
           if (peerSession.role === 'gm' || peerSession.identityStatus !== 'active') continue;
           sendSocket(peerSocket, {
             type: 'dice.ghost',
@@ -2652,7 +2770,9 @@ server.on('upgrade', (req, socket) => {
       const gm = [...sessions].find(([, client]) => client.role === 'gm')?.[0];
       const request = { socket, gm, sceneId: message.sceneId, portalId: message.portalId, tokenIds: message.tokenIds };
       try {
-        const { portal, movers, world: current } = checkPortalRequest(request);
+        const { portal, movers, world: current, group, groupKey } = checkPortalRequest(request);
+        request.groupKey = groupKey;
+        request.groupId = group?.id;
         if (!gm) return portalNotice(socket, '需要 GM 在线确认', 'portal_no_gm');
         if (pendingPortal) return portalNotice(socket, '已有进出申请待确认', 'portal_request_pending');
         request.id = randomUUID();
@@ -2660,8 +2780,9 @@ server.on('upgrade', (req, socket) => {
         request.timer = setTimeout(() => endPortalRequest('申请已过期，请重新申请', 'portal_expired'), 60000);
         pendingPortal = request;
         const names = movers.map(t => current.actors.find(a => a.id === t.actorId)?.name || t.id);
+        const change = group ? `仅切换「${group.name}」分队场景` : '切换全桌场景';
         sendSocket(gm, { type: 'portal.review', requestId: request.id,
-          message: `${session.name} 申请「${portal.label || portal.name || portal.id}」。移动 ${names.join('、')} 和随行伙伴，并切换全桌场景？` });
+          message: `${session.name} 申请「${portal.label || portal.name || portal.id}」。移动 ${names.join('、')} 和随行伙伴，并${change}？` });
         return portalNotice(socket, '已申请，等待 GM 确认');
       } catch (error) { return portalNotice(socket, error.message, error.code || 'portal_invalid'); }
     }
@@ -2675,9 +2796,24 @@ server.on('upgrade', (req, socket) => {
       const request = endPortalRequest();
       try {
         const context = checkPortalRequest(request);
-        includePortalCompanions({ ...context, sourceTokens: context.sourceScene.tokens,
+        if (!context.group) includePortalCompanions({ ...context, sourceTokens: context.sourceScene.tokens,
           actorsById: new Map(context.world.actors.map(a => [a.id, a])) });
-        const { ops } = await planScenePortalTransfer({ ...context, loadPortalMap: mapPackage => visionMapForScene({ mapPackage }) });
+        let { ops, result } = await planScenePortalTransfer({ ...context, loadPortalMap: mapPackage => visionMapForScene({ mapPackage }) });
+        if (!sessions.has(request.socket) || !sessions.has(socket) || Date.now() >= request.expires)
+          operationDenied('portal_expired', '进出申请已失效');
+        if (context.group) {
+          const { sourceSceneId: sceneId, targetSceneId, migratedTokens } = result;
+          const tokenIds = migratedTokens.map(t => t.tokenId);
+          const { activeSceneId, sceneRouting } = context.world;
+          const destination = context.world.scenes.find(s => s.id === targetSceneId);
+          if (migratedTokens.some(moved => !moved.reused && destination?.tokens.some(t => t.id === moved.tokenId)))
+            operationDenied('party_token_conflict', '目标场景存在同标识棋子，无法安全转移');
+          const retained = [activeSceneId, sceneRouting.homeSceneId, ...sceneRouting.groups.flatMap(g =>
+            g === context.group ? [g.homeSceneId] : [g.homeSceneId, g.sceneId])];
+          ops = ops.filter(op => op.type !== 'scene.delete' || !retained.includes(op.payload.sceneId))
+            .map(op => op.type !== 'scene.activate' ? op : { type: 'scene.party',
+              payload: { action: 'portal', groupId: context.group.id, sceneId, targetSceneId, tokenIds } });
+        }
         message = { type: 'world.operation', operationId: request.id, baseRevision: world.revision, operations: ops,
           _documentBatch: true, [portalOrigin]: request.socket };
       } catch (error) {
@@ -2871,7 +3007,8 @@ server.on('upgrade', (req, socket) => {
       const beforeState = world.state;
       const previousSource = session.visionSourceTokenId;
       session.visionSourceTokenId = tokenId || null;
-      const vision = tokenId ? describeVisionForToken(world.state, tokenId) : null;
+      const vision = tokenId ? describeVisionForToken(sceneOperationState(
+        resolveSceneContext(world.state.preferences.worldV2, session).sceneId), tokenId) : null;
       if (vision?.partyId) {
         const operationId = `vision-${randomUUID()}`;
         let nextWorld;
@@ -2990,7 +3127,7 @@ server.on('upgrade', (req, socket) => {
         const now = new Date().toISOString();
         applied = await applyWorldOperationsAsync(world.state, [{
           type: 'chat.append',
-          payload: { event: 'roll', text: chatText, data: chatData },
+          payload: { event: 'roll', text: chatText, data: chatData, channel: 'scene' },
         }], {
           now,
           seedSceneTriggers,
@@ -3051,8 +3188,10 @@ server.on('upgrade', (req, socket) => {
       });
       const ghostDiceHint = blind ? buildGhostDiceHint(rollResult, publicSession(session).name) : null;
       if (blind && ghostDiceHint && ghostDiceHint.dice.length) {
+        const sceneId = resolveSceneContext(world.state.preferences.worldV2, session).sceneId;
         for (const [peerSocket, peerSession] of sessions) {
           if (peerSession.role === 'gm' || peerSession.identityStatus !== 'active') continue;
+          if (!sameSceneAudience(peerSession, sceneId)) continue;
           sendSocket(peerSocket, {
             type: 'dice.ghost',
             operationId,
@@ -3084,6 +3223,8 @@ server.on('upgrade', (req, socket) => {
       const completed = completedStatusOperations.get(operationId);
       if (completed) {
         const record = completed.results?.[0] || {};
+        if (session.role !== 'gm' && (record.action !== 'action.cast' || !sameSceneAudience(session, record.sceneId)))
+          return denyCast('scene_not_active', '操作与当前场景不一致');
         return sendSocket(socket, {
           type: 'action.cast.ack',
           operationId,
@@ -3102,7 +3243,10 @@ server.on('upgrade', (req, socket) => {
       } catch (error) {
         return denyCast(error.code, error.message);
       }
-      const activeScene = scope.scene;
+      const castState = sceneOperationState(scope.sceneId);
+      const precise = session.role !== 'gm' && canonicalWorld.sceneRouting
+        ? spellContextForSession(session, message.casterTokenId).spellVisibleTokenIds : null;
+      const activeScene = precise ? { ...scope.scene, tokens: scope.scene.tokens.filter(token => precise.has(token.id)) } : scope.scene;
       const activeMap = visionMapForScene(activeScene) || { metersPerUnit: 1, features: [] };
       const actorsById = new Map((canonicalWorld.actors || []).map(actor => [String(actor.id), actor]));
 
@@ -3119,9 +3263,9 @@ server.on('upgrade', (req, socket) => {
         if (!casterToken || !sessionControlsToken(session, casterToken.id, scope)) {
           return denyCast('action_caster_forbidden', '你没有控制该施放者棋子的权限');
         }
-        const combat = world.state.preferences?.combatSystem?.combat;
+        const combat = castState.preferences?.combatSystem?.combat;
         if (combat?.state === 'active') {
-          const activeTurnTokenId = currentCombatTokenId(world.state);
+          const activeTurnTokenId = currentCombatTokenId(castState);
           if (activeTurnTokenId && String(activeTurnTokenId) !== String(casterToken.id)) {
             return denyCast('combat_turn_locked', '战斗中只能由当前回合的棋子施放技能');
           }
@@ -3165,6 +3309,7 @@ server.on('upgrade', (req, socket) => {
       const explicitTargetIds = Array.isArray(message.targetIds)
         ? message.targetIds.map(String).slice(0, 64)
         : (message.targetId ? [String(message.targetId)] : []);
+      if (precise && explicitTargetIds.some(id => !precise.has(id))) return denyCast('invalid_action_target', '请选择当前场景可见棋子');
       const validPoint = raw => (
         raw && typeof raw === 'object' && Number.isFinite(Number(raw.x)) && Number.isFinite(Number(raw.y))
           ? { x: Number(raw.x), y: Number(raw.y) }
@@ -3218,7 +3363,7 @@ server.on('upgrade', (req, socket) => {
       let summary = null;
       try {
         if (quickSpell) {
-          const applied = applySpellCastToState(world.state, {
+          const applied = applySpellCastToState(castState, {
             sceneId: scope.sceneId, casterTokenId, spellId: actionDef.id, resolutionId, targetIds: explicitTargetIds,
             targetPoint: castTargetPoint, headingDeg: castHeadingDeg,
             terrainEnabled: message.terrainEnabled === true, includeAllies: message.includeAllies,
@@ -3228,10 +3373,10 @@ server.on('upgrade', (req, socket) => {
           finalResolution = structuredClone(applied.resolution);
           summary = applied.summary;
         } else {
-          let baseState = world.state;
+          let baseState = castState;
           let resourceConsumed = null;
           if (consumeResource) {
-            const consumed = consumeCasterResourceInState(world.state, {
+            const consumed = consumeCasterResourceInState(castState, {
               casterTokenId: casterToken ? String(casterToken.id) : null,
               casterActorId: casterActor?.id ? String(casterActor.id) : null,
               action: actionDef,
@@ -3302,6 +3447,7 @@ server.on('upgrade', (req, socket) => {
           if (chatMessages.length > 500) chatMessages.splice(0, chatMessages.length - 500);
           finalState.preferences.chatSystem.messages = chatMessages;
         }
+        restoreSceneSelection(finalState);
         assertCanonicalWorldState(finalState);
       } catch (error) {
         return denyCast(error?.code || 'action_cast_failed', error?.message || '技能施放失败');
@@ -3423,10 +3569,10 @@ server.on('upgrade', (req, socket) => {
       let finalResolution;
       let summary = null;
       try {
-        const scope = resolveSceneContext(world.state.preferences?.worldV2, session, { sceneId: message.sceneId, activeOnly: true });
-        assertCurrentScene(scope, targetMessage.data.sceneId);
+        const scope = reviewScene(session, message, targetMessage.data.sceneId);
+        const reviewState = sceneOperationState(scope.sceneId);
         if (decision === 'dismiss') {
-          let baseState = structuredClone(world.state);
+          let baseState = structuredClone(reviewState);
           let refunded = false;
           const existingConsumed = targetMessage.data?.resourceConsumed;
           if (existingConsumed && !targetMessage.data?.resourcesRefunded) {
@@ -3447,7 +3593,7 @@ server.on('upgrade', (req, socket) => {
           msg.text = formatActionSummaryText(finalResolution);
         } else {
           const activeMap = visionMapForScene(scope.scene) || { metersPerUnit: 1, features: [] };
-          const appliedAction = applyActionResolutionToState(world.state, targetMessage.data, {
+          const appliedAction = applyActionResolutionToState(reviewState, targetMessage.data, {
             now,
             ruleset: serverRuleset,
             mapPackage: activeMap,
@@ -3465,12 +3611,13 @@ server.on('upgrade', (req, socket) => {
             msg.text = formatActionSummaryText(finalResolution);
           }
         }
+        restoreSceneSelection(finalState);
         assertCanonicalWorldState(finalState);
       } catch (error) {
         return denyResolve(error?.code || 'action_resolve_failed', error?.message || '审批结算失败');
       }
 
-      const opResults = [{ action: 'action.resolve', resolutionId, status: finalResolution.status, decision }];
+      const opResults = [{ action: 'action.resolve', sceneId: finalResolution.sceneId, resolutionId, status: finalResolution.status, decision }];
       const nextRevision = world.revision + 1;
       const nextWorld = {
         schemaVersion: 1,
@@ -3564,9 +3711,8 @@ server.on('upgrade', (req, socket) => {
       let finalResolution;
       let summary;
       try {
-        const scope = resolveSceneContext(world.state.preferences?.worldV2, session, { sceneId: message.sceneId, activeOnly: true });
-        assertCurrentScene(scope, targetMessage.data.sceneId ?? targetMessage.data.undoSnapshot?.areaSceneId);
-        const reverted = revertActionResolutionInState(world.state, targetMessage.data, {
+        const scope = reviewScene(session, message, targetMessage.data.sceneId ?? targetMessage.data.undoSnapshot?.areaSceneId);
+        const reverted = revertActionResolutionInState(sceneOperationState(scope.sceneId), targetMessage.data, {
           refundResources,
           now,
           ruleset: serverRuleset,
@@ -3590,16 +3736,18 @@ server.on('upgrade', (req, socket) => {
           text: `${gmInfo.name} 撤回了【${finalResolution.action?.name || '技能'}】${refundNote}`,
           createdAt: now,
           sender: gmInfo,
+          channel: 'scene', sceneId: scope.sceneId,
         });
         if (finalState.preferences.chatSystem.messages.length > 500) {
           finalState.preferences.chatSystem.messages.splice(0, finalState.preferences.chatSystem.messages.length - 500);
         }
+        restoreSceneSelection(finalState);
         assertCanonicalWorldState(finalState);
       } catch (error) {
         return denyUndo(error?.code || 'action_undo_failed', error?.message || '撤回失败');
       }
 
-      const opResults = [{ action: 'action.undo', resolutionId, status: finalResolution.status, refundResources: finalResolution.resourcesRefunded === true }];
+      const opResults = [{ action: 'action.undo', sceneId: finalResolution.sceneId, resolutionId, status: finalResolution.status, refundResources: finalResolution.resourcesRefunded === true }];
       const nextRevision = world.revision + 1;
       const nextWorld = {
         schemaVersion: 1,
@@ -3652,6 +3800,8 @@ server.on('upgrade', (req, socket) => {
       const completed = completedStatusOperations.get(operationId);
       if (completed) {
         const record = completed.results?.[0] || {};
+        if (session.role !== 'gm' && (record.action !== 'actor.edit.request' || !sameSceneAudience(session, record.sceneId)
+          || record.requesterId !== session.userId)) return denyEdit('scene_not_active', '操作与当前场景不一致');
         return sendSocket(socket, {
           type: 'actor.edit.request.ack',
           operationId,
@@ -3676,20 +3826,20 @@ server.on('upgrade', (req, socket) => {
       }
 
       const canonicalWorld = world.state.preferences?.worldV2;
+      let scope;
+      try {
+        scope = resolveSceneContext(canonicalWorld, session, { sceneId: message.sceneId });
+      } catch (error) { return denyEdit(error.code, error.message); }
       const user = session.role === 'gm' ? null : (access.users || []).find(item => String(item.id) === String(session.userId));
       if (session.role !== 'gm') {
         if (session.identityStatus !== 'active') {
           return denyEdit('identity_pending', '等待 GM 批准身份后才能修改角色卡');
         }
         if (rawTokenId) {
-          if (!sessionControlsToken(session, rawTokenId)) {
+          if (!sessionControlsToken(session, rawTokenId, scope)) {
             return denyEdit('actor_edit_forbidden', '无权修改未控制棋子的角色卡');
           }
-          let foundToken = null;
-          for (const scene of (canonicalWorld?.scenes || [])) {
-            const match = (scene?.tokens || []).find(item => String(item?.id) === rawTokenId);
-            if (match) { foundToken = match; break; }
-          }
+          const foundToken = scope.scene.tokens.find(item => item.id === rawTokenId);
           if (foundToken && rawActorId && String(foundToken.actorId || '') !== rawActorId) {
             return denyEdit('actor_token_mismatch', 'tokenId 与 actorId 不匹配');
           }
@@ -3713,6 +3863,7 @@ server.on('upgrade', (req, socket) => {
       let preview;
       try {
         preview = applyActorEditPatchToState(world.state, {
+          sceneId: scope.sceneId,
           actorId: rawActorId || null,
           tokenId: rawTokenId || null,
           patch,
@@ -3748,6 +3899,7 @@ server.on('upgrade', (req, socket) => {
             text: `${requester.name} 提交了【${preview.actorName}】的角色卡修改申请（待 GM 审批）`,
             data: {
               kind: 'actor-edit-request',
+              sceneId: scope.sceneId,
               requestId,
               status: 'pending',
               actorId: preview.actorId,
@@ -3769,6 +3921,8 @@ server.on('upgrade', (req, socket) => {
 
       const opResults = [{
         action: 'actor.edit.request',
+        sceneId: scope.sceneId,
+        requesterId: requester.id,
         status: finalStatus,
         ...(requestId ? { requestId } : {}),
         actorId: preview.actorId,
@@ -3873,7 +4027,16 @@ server.on('upgrade', (req, socket) => {
       let finalData;
       try {
         if (decision === 'approve') {
+          const { sceneId, requester, tokenId, actorId } = targetMessage.data;
+          if (sceneId && requester?.role === 'player') {
+            const viewer = { role: 'player', identityStatus: 'active', userId: requester.id };
+            const user = findUser(requester.id);
+            if (!user || user.disabled || !sameSceneAudience(viewer, sceneId)
+              || (tokenId ? !sessionControlsToken(viewer, tokenId) : user.ownership?.[actorId] !== OWNERSHIP.OWNER))
+              return denyReview('actor_edit_forbidden', '申请人的场景或角色权限已变化，请重新申请');
+          }
           const applied = applyActorEditPatchToState(world.state, {
+            sceneId,
             actorId: targetMessage.data.actorId,
             tokenId: targetMessage.data.tokenId || null,
             patch: targetMessage.data.patch,
@@ -3909,7 +4072,7 @@ server.on('upgrade', (req, socket) => {
         return denyReview(error?.code || 'actor_edit_review_failed', error?.message || '角色卡审批处理失败');
       }
 
-      const opResults = [{ action: 'actor.edit.review', requestId, decision, status: finalData.status }];
+      const opResults = [{ action: 'actor.edit.review', sceneId: finalData.sceneId, requestId, decision, status: finalData.status }];
       const nextRevision = world.revision + 1;
       const nextWorld = {
         schemaVersion: 1,
@@ -4023,8 +4186,7 @@ server.on('upgrade', (req, socket) => {
         }
         committedOperations = operations;
         const explorationCapture = createExplorationOperationCapture({
-          sourceIds: [...sessions.values()].filter(viewer => viewer.visionSourceTokenId
-            && sessionControlsToken(viewer, viewer.visionSourceTokenId)).map(viewer => viewer.visionSourceTokenId),
+          sourceIds: explorationSourcesForScene(scope.sceneId),
           ruleset: serverRuleset, mapForScene: visionMapForScene, describeVision: describeServerVision,
         });
         const mapPackage = visionMapForScene(scope.scene);
