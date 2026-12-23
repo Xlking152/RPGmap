@@ -1,0 +1,17 @@
+{
+  "id": "v4-l3-votive",
+  "purpose": "神殿·琉璃长明灯·破坏后",
+  "material": "fragile",
+  "materialTier": "fragile",
+  "blocksMovement": false,
+  "blocksVision": false,
+  "blockingHeightFt": 0,
+  "bridgeOverWater": false,
+  "pairingMode": "paired",
+  "gridSpan": [
+    1,
+    1
+  ],
+  "pixelsPerGrid": 128,
+  "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "v4-l4-capstan",
+  "purpose": "绞索铜盘",
+  "material": "wood",
+  "materialTier": "wood",
+  "blocksMovement": true,
+  "blocksVision": false,
+  "blockingHeightFt": 4,
+  "bridgeOverWater": false,
+  "pairingMode": "paired",
+  "ruinAssetId": "v4-l3-capstan",
+  "ruinRef": "v4-l3-capstan",
+  "gridSpan": [
+    2,
+    2
+  ],
+  "pixelsPerGrid": 128,
+  "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs"
+}

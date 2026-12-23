@@ -1,0 +1,17 @@
+{
+  "id": "v4-l2-dust",
+  "purpose": "风蚀地表积尘",
+  "material": "ground",
+  "materialTier": "ground",
+  "blocksMovement": false,
+  "blocksVision": false,
+  "blockingHeightFt": 0,
+  "seamlessTile": false,
+  "pairingMode": "none",
+  "gridSpan": [
+    5,
+    4
+  ],
+  "pixelsPerGrid": 128,
+  "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs"
+}

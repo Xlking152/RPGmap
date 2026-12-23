@@ -1,0 +1,172 @@
+{
+  "id": "harbor-warehouse",
+  "name": "港口仓库",
+  "version": "1.0.0",
+  "theme": "classic-fantasy",
+  "gridCols": 40,
+  "gridRows": 28,
+  "gridSizeMeters": 1.5,
+  "pixelsPerGrid": 128,
+  "initialView": [
+    0,
+    0,
+    60,
+    42
+  ],
+  "lighting": {
+    "ambientMode": "dim",
+    "defaultMaxVisionMeters": 24
+  },
+  "floors": [
+    {
+      "id": "L4-1",
+      "name": "盐港码头",
+      "floorIndex": 0,
+      "baseElevationMeters": 0
+    }
+  ],
+  "decals": {
+    "craterBase": "L0-crater-base-deep",
+    "fire": "L1-rim-fire-embers",
+    "bludgeoning": "L1-rim-bludgeoning-cracks",
+    "force": "L1-rim-force-rift",
+    "acid": "L1-rim-acid-scorch",
+    "cold": "L1-rim-cold-frost",
+    "rubbleStone": "L3-rubble-irregular-stone",
+    "rubbleWood": "L3-rubble-irregular-wood"
+  },
+  "L0": {
+    "assetId": "L0-01"
+  },
+  "L1": {
+    "assetId": "L1-02"
+  },
+  "L2": {
+    "assetId": "v4-l2-quay",
+    "patches": [
+      {"id":"upper-road","assetId":"L2-02","polygon":[[0,0],[37,0],[32,2],[22,3.5],[11,3],[8,12],[0,15]],"feather":true},
+      {"id":"trade-road","assetId":"L2-02","polygon":[[0,26],[6,27],[9,31],[21,31.5],[28,35],[40,33],[41,40],[26,38],[13,37],[0,40]],"feather":true},
+      {"id":"freight-floor","assetId":"cf-l4-wood-plank-floor","polygon":[[11,5],[34,5],[34,28],[11,28]],"feather":false},
+      {"id":"customs-paving","assetId":"se-l2-song-interior-brick-floor","polygon":[[1,30],[13.5,30],[13.5,41.5],[1,41.5]],"feather":false},
+      {"id":"counting-room","assetId":"v4-l2-basalt","polygon":[[11,5],[21,5],[21,13],[11,13]],"feather":false}
+    ],
+    "waterBodies": [
+      {"id":"tidal-basin","name":"盐港潮池","polygon":[[40.5,0],[60,0],[60,42],[40.5,42]],"assetId":"L2-04","isWater":true,"waterLevelMeters":0}
+    ],
+    "decorations": [
+      {"id":"detail-1","assetId":"v4-l2-wake","x":42,"y":12.7,"width":12,"height":4,"rotation":0,"opacity":0.96},
+      {"id":"detail-2","assetId":"v4-l2-wake","x":43,"y":15,"width":13,"height":4.3,"rotation":0,"opacity":0.96},
+      {"id":"detail-3","assetId":"v4-l2-wake","x":46,"y":21,"width":13,"height":4.3,"rotation":90,"opacity":0.96},
+      {"id":"detail-4","assetId":"v4-l2-wake","x":43,"y":31,"width":15,"height":5,"rotation":0,"opacity":0.96},
+      {"id":"detail-5","assetId":"v4-l2-wake","x":40.7,"y":35.2,"width":12,"height":4,"rotation":0,"opacity":0.96},
+      {"id":"detail-6","assetId":"v4-l2-wake","x":52,"y":8,"width":7,"height":2.4,"rotation":0,"opacity":0.96},
+      {"id":"detail-7","assetId":"v4-l2-kelp","x":40.75,"y":0.5,"width":9,"height":4,"rotation":0,"opacity":0.96},
+      {"id":"detail-8","assetId":"v4-l2-kelp","x":52,"y":1,"width":7,"height":3,"rotation":0,"opacity":0.96},
+      {"id":"detail-9","assetId":"v4-l2-kelp","x":41,"y":22.5,"width":7.5,"height":3,"rotation":0,"opacity":0.96},
+      {"id":"detail-10","assetId":"v4-l2-kelp","x":50,"y":18,"width":4,"height":2,"rotation":0,"opacity":0.96},
+      {"id":"detail-11","assetId":"v4-l2-kelp","x":49,"y":37.5,"width":10,"height":4,"rotation":0,"opacity":0.96},
+      {"id":"detail-12","assetId":"v4-l2-kelp","x":42.5,"y":37,"width":6,"height":3,"rotation":0,"opacity":0.96},
+      {"id":"detail-13","assetId":"v4-l2-rope","x":36.5,"y":6.5,"width":2,"height":2,"rotation":0,"opacity":0.96},
+      {"id":"detail-14","assetId":"v4-l2-rope","x":35.4,"y":26.5,"width":2.7,"height":2.7,"rotation":0,"opacity":0.96},
+      {"id":"detail-15","assetId":"v4-l2-rope","x":47.8,"y":7,"width":3,"height":3,"rotation":0,"opacity":0.96},
+      {"id":"detail-16","assetId":"v4-l2-rope","x":18,"y":37,"width":3.3,"height":3.3,"rotation":0,"opacity":0.96},
+      {"id":"detail-17","assetId":"v4-l2-rope","x":43,"y":27.5,"width":2.5,"height":2.5,"rotation":0,"opacity":0.96},
+      {"id":"detail-18","assetId":"v4-l2-dust","x":2,"y":7,"width":7,"height":5,"rotation":0,"opacity":0.96},
+      {"id":"detail-19","assetId":"v4-l2-dust","x":11,"y":31,"width":10,"height":8,"rotation":0,"opacity":0.96},
+      {"id":"detail-20","assetId":"v4-l2-dust","x":22,"y":19,"width":9,"height":7,"rotation":0,"opacity":0.96},
+      {"id":"detail-21","assetId":"v4-l2-dust","x":34,"y":12,"width":6,"height":4,"rotation":0,"opacity":0.96},
+      {"id":"detail-22","assetId":"v4-l2-dust","x":26,"y":31,"width":8,"height":7,"rotation":0,"opacity":0.96},
+      {"id":"detail-23","assetId":"v4-l2-dust","x":15,"y":11,"width":8,"height":6,"rotation":0,"opacity":0.96},
+      {"id":"detail-24","assetId":"v4-l2-dust","x":38,"y":25,"width":7,"height":6,"rotation":0,"opacity":0.96},
+      {"id":"detail-25","assetId":"v4-l2-threshold","x":10,"y":17,"width":3,"height":3.5,"rotation":0,"opacity":0.96},
+      {"id":"detail-26","assetId":"v4-l2-threshold","x":32,"y":17,"width":3,"height":3.5,"rotation":0,"opacity":0.96},
+      {"id":"detail-27","assetId":"v4-l2-threshold","x":22.5,"y":28.5,"width":4.5,"height":2.25,"rotation":0,"opacity":0.96},
+      {"id":"detail-28","assetId":"cf-l4-tavern-rug-crimson","x":13.1,"y":6.8,"width":6.4,"height":3.6,"rotation":0,"opacity":0.96}
+    ]
+  },
+  "L3": {
+    "assetId": "L3-02",
+    "variants": [
+      "L3-03",
+      "L3-04"
+    ]
+  },
+  "terrainElevationZones": [
+    {"id":"dry-slip","name":"旧船坞","kind":"depression","elevationMeters":-1.5,"polygon":[[34.8,36],[38,34.5],[40.4,35.2],[40.4,42],[34.5,42]]}
+  ],
+  "L4": [
+    {"id":"harbor-breakwater","name":"低矮拦潮堤","category":"wall","assetId":"L4-05A","material":"stone","floorId":"L4-1","x":39.5,"y":34.5,"width":1,"height":7.5,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":1.3},
+    {"id":"north-quay","name":"北岸系船石堤","category":"wall","assetId":"L4-05A","material":"stone","floorId":"L4-1","x":39.5,"y":0,"width":1,"height":6,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":1.2},
+    {"id":"sea-wall","name":"港池石堤","category":"wall","assetId":"L4-05A","material":"stone","floorId":"L4-1","x":39.5,"y":12,"width":1,"height":10.5,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":1.4},
+    {"id":"jetty-1","name":"木桩栈桥·1","category":"bridge","assetId":"v4-l4-wharf","material":"wood","floorId":"L4-1","x":39,"y":6,"width":15,"height":4.5,"blocksMovement":false,"blocksVision":false,"blockingHeightMeters":0,"bridgeOverWater":true},
+    {"id":"jetty-2","name":"木桩栈桥·2","category":"bridge","assetId":"v4-l4-wharf","material":"wood","floorId":"L4-1","x":39,"y":27,"width":15,"height":4.5,"blocksMovement":false,"blocksVision":false,"blockingHeightMeters":0,"bridgeOverWater":true},
+    {"id":"cutter-1","name":"泊船·1","category":"obstacle","assetId":"v4-l4-cutter","material":"wood","floorId":"L4-1","x":42,"y":10.5,"width":12,"height":4.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.8,"ruinAssetId":"v4-l3-cutter","ruinStyle":"v4-l3-cutter"},
+    {"id":"cutter-2","name":"泊船·2","category":"obstacle","assetId":"v4-l4-cutter","material":"wood","floorId":"L4-1","x":54.75,"y":15,"width":4.5,"height":12,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.8,"ruinAssetId":"v4-l3-cutter","ruinStyle":"v4-l3-cutter"},
+    {"id":"lighter-1","name":"载货驳船·1","category":"obstacle","assetId":"v4-l4-lighter","material":"wood","floorId":"L4-1","x":42,"y":32.25,"width":12,"height":4.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.8,"ruinAssetId":"v4-l3-lighter","ruinStyle":"v4-l3-lighter","rotation":180},
+    {"id":"bollard-1","name":"系缆绞盘·1","category":"prop","assetId":"v4-l4-capstan","material":"wood","floorId":"L4-1","x":35.25,"y":2.25,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-capstan","ruinStyle":"v4-l3-capstan"},
+    {"id":"bollard-2","name":"系缆绞盘·2","category":"prop","assetId":"v4-l4-capstan","material":"wood","floorId":"L4-1","x":35.25,"y":23.25,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-capstan","ruinStyle":"v4-l3-capstan"},
+    {"id":"bollard-3","name":"系缆绞盘·3","category":"prop","assetId":"v4-l4-capstan","material":"wood","floorId":"L4-1","x":20.25,"y":38.25,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-capstan","ruinStyle":"v4-l3-capstan"},
+    {"id":"warehouse-west","name":"仓房西墙","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":10.5,"y":4.5,"width":1.5,"height":12,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":3.6,"doors":[{"id":"harbor-west-gate","name":"称量间大门","assetId":"L4-05C","openAssetId":"L4-05D","x":10.5,"y":16.5,"width":1.5,"height":4.5,"floorId":"L4-1","open":false,"blockingHeightMeters":3}]},
+    {"id":"warehouse-west-end","name":"仓房西山墙","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":10.5,"y":21,"width":1.5,"height":7.5,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":3.6},
+    {"id":"warehouse-east","name":"仓房东墙","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":33,"y":4.5,"width":1.5,"height":12,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":3.6,"doors":[{"id":"harbor-east-gate","name":"临水货门","assetId":"L4-05C","openAssetId":"L4-05D","x":33,"y":16.5,"width":1.5,"height":4.5,"floorId":"L4-1","open":false,"blockingHeightMeters":3}]},
+    {"id":"warehouse-east-end","name":"仓房东山墙","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":33,"y":21,"width":1.5,"height":7.5,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":3.6},
+    {"id":"warehouse-north","name":"盐仓北墙","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":12,"y":4.5,"width":21,"height":1.5,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":3.6},
+    {"id":"warehouse-south","name":"盐仓南墙","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":12,"y":27,"width":10.5,"height":1.5,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":3.6,"doors":[{"id":"harbor-yard-gate","name":"卸货场侧门","assetId":"L4-05C","openAssetId":"L4-05D","x":22.5,"y":27,"width":4.5,"height":1.5,"floorId":"L4-1","open":false,"blockingHeightMeters":3}]},
+    {"id":"warehouse-south-end","name":"盐仓南墙东段","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":27,"y":27,"width":6,"height":1.5,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":3.6},
+    {"id":"office-return","name":"账房隔扇","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":20.25,"y":6,"width":0.85,"height":6,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":2.5},
+    {"id":"office-screen","name":"账房护栏","category":"wall","assetId":"L4-05B","material":"wood","floorId":"L4-1","x":12,"y":12,"width":4.5,"height":1,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":1.2},
+    {"id":"desk-1","name":"抄写台·1","category":"prop","assetId":"cf-l4-desk-alchemist","material":"wood","floorId":"L4-1","x":12.75,"y":6.45,"width":4,"height":2,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":0,"ruinAssetId":"L3-rubble-irregular-wood","ruinStyle":"L3-rubble-irregular-wood"},
+    {"id":"vault-1","name":"商会金库·1","category":"prop","assetId":"cf-l4-chest-ironbound","material":"wood","floorId":"L4-1","x":18,"y":6.75,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":0,"ruinAssetId":"L3-rubble-irregular-wood","ruinStyle":"L3-rubble-irregular-wood"},
+    {"id":"casks-1","name":"盐渍木桶·1","category":"prop","assetId":"L4-05F","material":"wood","floorId":"L4-1","x":12.3,"y":13.7,"width":2.5,"height":2.6,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.3},
+    {"id":"casks-2","name":"盐渍木桶·2","category":"prop","assetId":"L4-05F","material":"wood","floorId":"L4-1","x":16,"y":23,"width":2.6,"height":2.7,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.3},
+    {"id":"casks-3","name":"盐渍木桶·3","category":"prop","assetId":"L4-05F","material":"wood","floorId":"L4-1","x":29,"y":6.3,"width":2.8,"height":2.9,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.3},
+    {"id":"casks-4","name":"盐渍木桶·4","category":"prop","assetId":"L4-05F","material":"wood","floorId":"L4-1","x":29.5,"y":22.5,"width":3.1,"height":3.1,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.3},
+    {"id":"casks-5","name":"盐渍木桶·5","category":"prop","assetId":"L4-05F","material":"wood","floorId":"L4-1","x":1.2,"y":1,"width":3.9,"height":4,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.3},
+    {"id":"casks-6","name":"盐渍木桶·6","category":"prop","assetId":"L4-05F","material":"wood","floorId":"L4-1","x":30.7,"y":37.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.3},
+    {"id":"casks-7","name":"盐渍木桶·7","category":"prop","assetId":"L4-05F","material":"wood","floorId":"L4-1","x":1,"y":30.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.3},
+    {"id":"tarp-1","name":"蓝帆布货垛·1","category":"prop","assetId":"v4-l4-tarpaulin","material":"wood","floorId":"L4-1","x":22.5,"y":6.5,"width":4.5,"height":3,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":2.4,"ruinAssetId":"v4-l3-tarpaulin","ruinStyle":"v4-l3-tarpaulin"},
+    {"id":"tarp-2","name":"蓝帆布货垛·2","category":"prop","assetId":"v4-l4-tarpaulin","material":"wood","floorId":"L4-1","x":27,"y":12.75,"width":4.5,"height":3,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":2.4,"ruinAssetId":"v4-l3-tarpaulin","ruinStyle":"v4-l3-tarpaulin"},
+    {"id":"tarp-3","name":"蓝帆布货垛·3","category":"prop","assetId":"v4-l4-tarpaulin","material":"wood","floorId":"L4-1","x":13,"y":21,"width":4.5,"height":3,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":2.4,"ruinAssetId":"v4-l3-tarpaulin","ruinStyle":"v4-l3-tarpaulin"},
+    {"id":"tarp-4","name":"蓝帆布货垛·4","category":"prop","assetId":"v4-l4-tarpaulin","material":"wood","floorId":"L4-1","x":2.5,"y":36.5,"width":4.5,"height":3,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":2.4,"ruinAssetId":"v4-l3-tarpaulin","ruinStyle":"v4-l3-tarpaulin"},
+    {"id":"tarp-5","name":"蓝帆布货垛·5","category":"prop","assetId":"v4-l4-tarpaulin","material":"wood","floorId":"L4-1","x":25,"y":37.5,"width":4.5,"height":3,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":2.4,"ruinAssetId":"v4-l3-tarpaulin","ruinStyle":"v4-l3-tarpaulin"},
+    {"id":"tarp-6","name":"蓝帆布货垛·6","category":"prop","assetId":"v4-l4-tarpaulin","material":"wood","floorId":"L4-1","x":1,"y":6.5,"width":4.5,"height":3,"blocksMovement":true,"blocksVision":true,"blockingHeightMeters":2.4,"ruinAssetId":"v4-l3-tarpaulin","ruinStyle":"v4-l3-tarpaulin"},
+    {"id":"goods-1","name":"松木货箱·1","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":22.5,"y":12.75,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-2","name":"松木货箱·2","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":19.25,"y":22.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-3","name":"松木货箱·3","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":26.25,"y":21.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-4","name":"松木货箱·4","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":13.5,"y":36,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-5","name":"松木货箱·5","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":7.5,"y":37.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-6","name":"松木货箱·6","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":7,"y":3.75,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-7","name":"松木货箱·7","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":0.75,"y":24,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-8","name":"松木货箱·8","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":36,"y":11.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"goods-9","name":"松木货箱·9","category":"prop","assetId":"v4-l4-freight","material":"wood","floorId":"L4-1","x":50.25,"y":27.75,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.5,"ruinAssetId":"v4-l3-freight","ruinStyle":"v4-l3-freight"},
+    {"id":"spices-1","name":"香料货篮·1","category":"prop","assetId":"v4-l4-spices","material":"fragile","floorId":"L4-1","x":29.25,"y":31.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-spices","ruinStyle":"v4-l3-spices"},
+    {"id":"spices-2","name":"香料货篮·2","category":"prop","assetId":"v4-l4-spices","material":"fragile","floorId":"L4-1","x":6,"y":27.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-spices","ruinStyle":"v4-l3-spices"},
+    {"id":"spices-3","name":"香料货篮·3","category":"prop","assetId":"v4-l4-spices","material":"fragile","floorId":"L4-1","x":15.75,"y":13.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-spices","ruinStyle":"v4-l3-spices"},
+    {"id":"spices-4","name":"香料货篮·4","category":"prop","assetId":"v4-l4-spices","material":"fragile","floorId":"L4-1","x":7.5,"y":31.5,"width":3,"height":3,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-spices","ruinStyle":"v4-l3-spices"},
+    {"id":"brazier-1","name":"航标铜灯·1","category":"prop","assetId":"v4-l4-beacon","material":"stone","floorId":"L4-1","x":38,"y":5.25,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-beacon","ruinStyle":"v4-l3-beacon"},
+    {"id":"brazier-2","name":"航标铜灯·2","category":"prop","assetId":"v4-l4-beacon","material":"stone","floorId":"L4-1","x":38,"y":30.75,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-beacon","ruinStyle":"v4-l3-beacon"},
+    {"id":"brazier-3","name":"航标铜灯·3","category":"prop","assetId":"v4-l4-beacon","material":"stone","floorId":"L4-1","x":12.5,"y":25,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-beacon","ruinStyle":"v4-l3-beacon"},
+    {"id":"brazier-4","name":"航标铜灯·4","category":"prop","assetId":"v4-l4-beacon","material":"stone","floorId":"L4-1","x":21.75,"y":9.75,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-beacon","ruinStyle":"v4-l3-beacon"},
+    {"id":"brazier-5","name":"航标铜灯·5","category":"prop","assetId":"v4-l4-beacon","material":"stone","floorId":"L4-1","x":31,"y":16.5,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-beacon","ruinStyle":"v4-l3-beacon"},
+    {"id":"brazier-6","name":"航标铜灯·6","category":"prop","assetId":"v4-l4-beacon","material":"stone","floorId":"L4-1","x":5,"y":33.75,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-beacon","ruinStyle":"v4-l3-beacon"},
+    {"id":"brazier-7","name":"航标铜灯·7","category":"prop","assetId":"v4-l4-beacon","material":"stone","floorId":"L4-1","x":8.25,"y":13.5,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":1.2,"ruinAssetId":"v4-l3-beacon","ruinStyle":"v4-l3-beacon"},
+    {"id":"flame-1","name":"淬油台灯·1","category":"prop","assetId":"cf-l4-nightstand-candle","material":"wood","floorId":"L4-1","x":12.45,"y":9.75,"width":1.5,"height":1.5,"blocksMovement":true,"blocksVision":false,"blockingHeightMeters":0,"ruinAssetId":"L3-rubble-irregular-wood","ruinStyle":"L3-rubble-irregular-wood"}
+  ],
+  "viewpoints": [
+    {"id":"overview","name":"全图","bounds":[0,0,60,42]},
+    {"id":"warehouse","name":"盐仓账房","bounds":[9,2,36,30]},
+    {"id":"tidal-docks","name":"临水泊位","bounds":[32,2,60,39]}
+  ],
+  "spawnPoints": [
+    {"id":"spawn_quay_entry","name":"西门货车道","label":"西门货车道","floorId":"L4-1","x":5.25,"y":18.75,"elevationMeters":0,"facingDeg":90,"radiusMeters":4.5,"defaultFormation":"compact"},
+    {"id":"spawn_harbor_watch","name":"北堤巡逻道","label":"北堤巡逻道","floorId":"L4-1","x":27,"y":2.25,"elevationMeters":0,"facingDeg":180,"radiusMeters":4.5,"defaultFormation":"compact"},
+    {"id":"spawn_dock_yard","name":"南侧卸货场","label":"南侧卸货场","floorId":"L4-1","x":21,"y":33,"elevationMeters":0,"facingDeg":0,"radiusMeters":4.5,"defaultFormation":"compact"},
+    {"id":"spawn_night_landing","name":"北栈桥桥头","label":"北栈桥桥头","floorId":"L4-1","x":50.25,"y":8.25,"elevationMeters":0,"facingDeg":270,"radiusMeters":4.5,"defaultFormation":"compact"}
+  ],
+  "navigation": {
+    "bridgeFeatureIds": [
+      "jetty-1",
+      "jetty-2"
+    ]
+  }
+}
