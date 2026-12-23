@@ -167,7 +167,6 @@ const RAW_PRESETS = [
         cloneAction('pf1e-bless'),
         cloneAction('pf1e-protection-from-evil'),
         cloneAction('pf1e-hold-person'),
-        cloneAction('pf1e-barkskin'),
         cloneAction('pf1e-longsword', { id: 'pf1e-warhammer', name: '战锤', check: { critThreatMin: 20, critMultiplier: 3 }, effects: { damage: [{ formula: '1d8+@abilities.str.mod', damageType: '钝击', woundType: 'L', label: '战锤伤害' }] } }),
       ],
     },
@@ -456,7 +455,7 @@ export function createPf1eActorFromPreset(presetId, context = {}) {
   const entry = presetMap.get(String(presetId || ''));
   if (!entry) throw new Error(`Unknown PF1e preset: ${presetId}`);
   const base = createDefaultPf1eActor({
-    name: context.name || entry.name,
+    name: context.name || (entry.type === 'pc' ? entry.name.replace(/（\d+级）$/, '') : entry.name),
     img: entry.img,
     color: entry.system.tokenAppearance.color,
     diameterMeters: entry.system.tokenAppearance.diameterMeters,
@@ -466,8 +465,14 @@ export function createPf1eActorFromPreset(presetId, context = {}) {
   const source = base.system.spellcasting.sources?.[0];
   const daily = {
     wizard: ['magic-missile', 'shield', 'burning-hands', 'mage-armor', 'web', 'fireball', 'lightning-bolt'],
-    cleric: ['cure-light-wounds', 'bless', 'protection-from-evil'],
+    cleric: ['cure-light-wounds', 'bless', 'protection-from-evil', 'cure-moderate-wounds', 'hold-person'],
   };
+  // The preset's 3/2 regular slots are 2/1 base plus 1/1 for WIS 16.
+  // Reserve the two domain slots separately. A GM chooses the actual domain spells.
+  if (source?.id === 'cleric') castingOperation(base.system, {
+    type:'casting.pool', castingSourceId:source.id, poolId:'class-bonus', name:'领域位',
+    spellIds:[], maxByLevel:{ 1:1, 2:1 },
+  });
   for (const name of daily[source?.id] || []) {
     castingOperation(base.system, { type: 'casting.prepare', castingSourceId: source.id, spellId: 'pf1e-' + name });
   }
@@ -485,7 +490,7 @@ export function createPf1eActorFromPreset(presetId, context = {}) {
       color: entry.system.tokenAppearance.color,
       showName: true,
     },
-    organization: { tags: [...entry.tags], archived: false },
+    organization: { tags: entry.tags.filter(tag => entry.type !== 'pc' || !/^\d+级$/.test(tag)), archived: false },
     system: base.system,
     effects: [],
     notes: entry.system.notes || '',

@@ -992,13 +992,19 @@ function applyCanonicalOperation(state, operation, context = {}) {
       ? (tokenRecord ? String(tokenRecord.token.actorId) : '')
       : identifier(payload.actorId, 'actorId');
     if (!actorId) fail(`${type} requires actorId or tokenId`);
+    if (tokenRecord && String(tokenRecord.token.actorId) !== actorId) {
+      fail('Actor does not own this token', 'actor_token_mismatch');
+    }
 
     let targetContainer = null;
     if (syntheticToken) {
       const nextToken = clone(syntheticToken);
       nextToken.actorDelta = plainObject(nextToken.actorDelta) ? nextToken.actorDelta : {};
       nextToken.actorDelta.system = plainObject(nextToken.actorDelta.system) ? nextToken.actorDelta.system : {};
-      const list = Array.isArray(nextToken.actorDelta.system.actions) ? nextToken.actorDelta.system.actions.map(item => clone(item)) : [];
+      // The first instance edit forks the inherited action list. An explicit
+      // empty array means the instance has deliberately removed all actions.
+      const actions = nextToken.actorDelta.system.actions ?? actorById(world, actorId).actor.system?.actions;
+      const list = Array.isArray(actions) ? clone(actions) : [];
       targetContainer = {
         list,
         commit(updatedList) {

@@ -1733,12 +1733,28 @@ export function createEntityUiTool(options = {}) {
             mode: 'new',
             title: '新建角色（选择类型与阵营）',
             defaultType: category,
+            allowGuidedCreation: Boolean(api.ruleset?.progression?.characterBuilder),
           });
           if (!choice) return;
           const created = createActorFromImport({}, { ruleset: api.ruleset });
           if (choice.name) created.name = choice.name;
           const actor = classifyNewImportedActor(created, choice.actorType, choice.disposition);
           Object.assign(actor, importLocation(actor.type));
+          if (choice.guided && actor.type==='pc') {
+            const { openLevelUpWizard } = await import('../ui/level-up-wizard.js');
+            await openLevelUpWizard({
+              actor, ruleset:api.ruleset, documentNode, creation:true,
+              onCommit:async ({result})=>{
+                if (!requireStructure()) throw new Error('当前用户不能新建角色');
+                if (store.actor(actor.id)) throw new Error('该角色已经创建，请刷新角色目录');
+                if (!await persistActorAndRender(result.actor,{source:'entities:actor.create'})) {
+                  throw new Error('创建未成功，草稿已保留。');
+                }
+                openSheet(result.actor.id);
+              },
+            });
+            return;
+          }
           if (!await persistActorAndRender(actor, { source: 'entities:actor.create' })) return;
           openSheet(actor.id);
         } else if (action === 'open') api.entities.openActor(actorId);
@@ -2247,19 +2263,22 @@ export function createEntityUiTool(options = {}) {
           return;
         }
         if (event.target.closest('[data-sheet-level-up]')) {
+          const initialClassId = event.target.closest('[data-sheet-level-up]').dataset.sheetLevelUp;
           const { openLevelUpWizard } = await import('../ui/level-up-wizard.js');
           const { getActiveRuleset } = await import('../ruleset/index.js');
           const rs = getActiveRuleset();
           await openLevelUpWizard({
             documentNode,
             actor: previewActor,
+            initialClassId,
             ruleset: rs,
             onCommit: async ({ plan, context: wizardCtx }) => {
-              await stageOrApplyEdit(record, context, {
+              const saved=await stageOrApplyEdit(record, context, {
                 operation: { type: 'progression.applyLevelUp', plan, context: wizardCtx },
                 summaryLine: `角色升级：${previewActor.name}`,
                 source: 'entities:progression.applyLevelUp',
               });
+              if (!saved) throw new Error('升级未成功，请检查权限与连接。');
             },
           });
           return;

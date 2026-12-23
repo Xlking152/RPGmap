@@ -297,7 +297,8 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
   // Skill points (int mod uses updated score if int bumped)
   const nextIntScore = abilityBump === 'int' ? system.attributes.int + 1 : system.attributes.int;
   const intMod = abilityModifier(nextIntScore);
-  const skillRanksPerLevel = Math.max(1, nonNegInt(classDef.skillRanksPerLevel, 2) + intMod) + favoredSkill +
+  const humanTraining = system.identity.creation?.raceId === 'human';
+  const skillRanksPerLevel = Math.max(1, nonNegInt(classDef.skillRanksPerLevel, 2) + intMod) + favoredSkill + (humanTraining?1:0) +
     prevTotalLevel*(intMod-abilityModifier(system.attributes.int));
   const skillAllocations = plainObject(plan.skillAllocations);
   const allocations = new Set();
@@ -315,8 +316,9 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
   }
 
   // General feat slot on odd total levels (1, 3, 5, ..., 19)
-  const generalFeatSlots = nextTotalLevel % 2 === 1 ? 1 : 0;
+  const generalFeatSlots = nextTotalLevel===1 && humanTraining ? 2 : nextTotalLevel % 2 === 1 ? 1 : 0;
   const chosenFeats = normalizeChoiceList(plan.chosenFeats);
+  if (new Set(chosenFeats).size!==chosenFeats.length) errors.push('同一项专长不能重复选择');
   if (chosenFeats.length > generalFeatSlots && !plan.allowExtraFeats) {
     errors.push(`常规专长数量超出上限：最多可选 ${generalFeatSlots} 项，实际传入 ${chosenFeats.length} 项`);
   }

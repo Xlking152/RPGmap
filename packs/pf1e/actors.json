@@ -652,46 +652,175 @@
           "concentrationMisc": 0,
           "spellSlots": {
             "0": {
-              "current": 4,
-              "max": 4
+              "max": 4,
+              "current": 4
             },
             "1": {
-              "current": 4,
-              "max": 4
+              "max": 4,
+              "current": 4
             },
             "2": {
-              "current": 3,
-              "max": 3
+              "max": 3,
+              "current": 3
             },
             "3": {
-              "current": 2,
-              "max": 2
+              "max": 2,
+              "current": 2
             },
             "4": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "5": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "6": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "7": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "8": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "9": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             }
-          }
+          },
+          "sources": [
+            {
+              "id": "wizard",
+              "classId": "wizard",
+              "name": "法师",
+              "spellListKey": "法师",
+              "type": "prepared",
+              "tradition": "arcane",
+              "ability": "int",
+              "casterLevel": 5,
+              "progressionLevel": 5,
+              "concentrationMisc": 0,
+              "spellSlots": {
+                "0": {
+                  "max": 4,
+                  "current": 4,
+                  "maxOverride": null
+                },
+                "1": {
+                  "max": 4,
+                  "current": 4,
+                  "maxOverride": null
+                },
+                "2": {
+                  "max": 3,
+                  "current": 3,
+                  "maxOverride": null
+                },
+                "3": {
+                  "max": 2,
+                  "current": 2,
+                  "maxOverride": null
+                },
+                "4": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "5": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "6": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "7": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "8": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "9": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                }
+              },
+              "spellbook": [
+                "pf1e-fireball",
+                "pf1e-lightning-bolt",
+                "pf1e-haste",
+                "pf1e-magic-missile",
+                "pf1e-burning-hands",
+                "pf1e-grease",
+                "pf1e-web",
+                "pf1e-mage-armor",
+                "pf1e-shield"
+              ],
+              "knownSpellIds": [
+                "pf1e-fireball",
+                "pf1e-lightning-bolt",
+                "pf1e-haste",
+                "pf1e-magic-missile",
+                "pf1e-burning-hands",
+                "pf1e-grease",
+                "pf1e-web",
+                "pf1e-mage-armor",
+                "pf1e-shield"
+              ],
+              "preparedSlots": [
+                {
+                  "id": "prep-1",
+                  "spellId": "pf1e-magic-missile",
+                  "level": 1
+                },
+                {
+                  "id": "prep-2",
+                  "spellId": "pf1e-shield",
+                  "level": 1
+                },
+                {
+                  "id": "prep-3",
+                  "spellId": "pf1e-burning-hands",
+                  "level": 1
+                },
+                {
+                  "id": "prep-4",
+                  "spellId": "pf1e-mage-armor",
+                  "level": 1
+                },
+                {
+                  "id": "prep-5",
+                  "spellId": "pf1e-web",
+                  "level": 2
+                },
+                {
+                  "id": "prep-6",
+                  "spellId": "pf1e-fireball",
+                  "level": 3
+                },
+                {
+                  "id": "prep-7",
+                  "spellId": "pf1e-lightning-bolt",
+                  "level": 3
+                }
+              ],
+              "pools": [],
+              "period": 0,
+              "nextSlot": 7
+            }
+          ],
+          "primarySourceId": "wizard"
         },
         "resources": [
           {
@@ -1397,7 +1526,21 @@
           }
         ],
         "schemaVersion": 1,
-        "classes": [],
+        "classes": [
+          {
+            "id": "wizard",
+            "name": "法师",
+            "level": 5,
+            "hitDie": "d6",
+            "babBonus": 2,
+            "fortBonus": 1,
+            "refBonus": 1,
+            "willBonus": 4,
+            "notes": "",
+            "classPackId": "wizard",
+            "modifiers": []
+          }
+        ],
         "features": [],
         "inventory": [],
         "currency": {
@@ -1560,46 +1703,215 @@
           "concentrationMisc": 0,
           "spellSlots": {
             "0": {
-              "current": 4,
-              "max": 4
+              "max": 4,
+              "current": 4
             },
             "1": {
-              "current": 3,
-              "max": 3
+              "max": 3,
+              "current": 3
             },
             "2": {
-              "current": 2,
-              "max": 2
+              "max": 2,
+              "current": 2
             },
             "3": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "4": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "5": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "6": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "7": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "8": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             },
             "9": {
-              "current": 0,
-              "max": 0
+              "max": 0,
+              "current": 0
             }
-          }
+          },
+          "sources": [
+            {
+              "id": "cleric",
+              "classId": "cleric",
+              "name": "牧师",
+              "spellListKey": "牧师",
+              "type": "prepared",
+              "tradition": "divine",
+              "ability": "wis",
+              "casterLevel": 3,
+              "progressionLevel": 3,
+              "concentrationMisc": 0,
+              "spellSlots": {
+                "0": {
+                  "max": 4,
+                  "current": 4,
+                  "maxOverride": null
+                },
+                "1": {
+                  "max": 3,
+                  "current": 3,
+                  "maxOverride": null
+                },
+                "2": {
+                  "max": 2,
+                  "current": 2,
+                  "maxOverride": null
+                },
+                "3": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "4": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "5": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "6": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "7": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "8": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                },
+                "9": {
+                  "max": 0,
+                  "current": 0,
+                  "maxOverride": null
+                }
+              },
+              "spellbook": [
+                "pf1e-cure-light-wounds",
+                "pf1e-cure-moderate-wounds",
+                "pf1e-bless",
+                "pf1e-protection-from-evil",
+                "pf1e-hold-person"
+              ],
+              "knownSpellIds": [
+                "pf1e-cure-light-wounds",
+                "pf1e-cure-moderate-wounds",
+                "pf1e-bless",
+                "pf1e-protection-from-evil",
+                "pf1e-hold-person"
+              ],
+              "preparedSlots": [
+                {
+                  "id": "prep-1",
+                  "spellId": "pf1e-cure-light-wounds",
+                  "level": 1
+                },
+                {
+                  "id": "prep-2",
+                  "spellId": "pf1e-bless",
+                  "level": 1
+                },
+                {
+                  "id": "prep-3",
+                  "spellId": "pf1e-protection-from-evil",
+                  "level": 1
+                },
+                {
+                  "id": "prep-4",
+                  "spellId": "pf1e-cure-moderate-wounds",
+                  "level": 2
+                },
+                {
+                  "id": "prep-5",
+                  "spellId": "pf1e-hold-person",
+                  "level": 2
+                }
+              ],
+              "pools": [
+                {
+                  "id": "class-bonus",
+                  "spellSlots": {
+                    "0": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    },
+                    "1": {
+                      "max": 1,
+                      "current": 1,
+                      "maxOverride": null
+                    },
+                    "2": {
+                      "max": 1,
+                      "current": 1,
+                      "maxOverride": null
+                    },
+                    "3": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    },
+                    "4": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    },
+                    "5": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    },
+                    "6": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    },
+                    "7": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    },
+                    "8": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    },
+                    "9": {
+                      "max": 0,
+                      "current": 0,
+                      "maxOverride": null
+                    }
+                  },
+                  "spellIds": [],
+                  "name": "领域位"
+                }
+              ],
+              "period": 0,
+              "nextSlot": 5
+            }
+          ],
+          "primarySourceId": "cleric"
         },
         "resources": [
           {
@@ -1967,73 +2279,6 @@
             }
           },
           {
-            "id": "pf1e-barkskin",
-            "name": "树肤术（2环）",
-            "description": "使目标皮肤化为坚韧树皮，获得 +2 天生护甲 AC（高 CL 可递增）。",
-            "category": "spell",
-            "rangeMeters": 1.5,
-            "cost": {
-              "type": "spellSlot",
-              "spellLevel": 2,
-              "amount": 1,
-              "label": "2 环法术位"
-            },
-            "targeting": {
-              "mode": "single",
-              "sizeMeters": 1.5,
-              "widthMeters": 0,
-              "angleDeg": 60,
-              "includeAllies": true,
-              "includeSelf": true,
-              "maxTargets": null
-            },
-            "check": {
-              "kind": "none",
-              "attackType": null,
-              "bonusFormula": "",
-              "critThreatMin": 20,
-              "critMultiplier": 2,
-              "confirmCrit": true,
-              "defenseStat": "ac",
-              "saveAbility": null,
-              "dc": null,
-              "saveOutcome": "negates",
-              "partialMultiplier": 0.5,
-              "diceMode": null,
-              "target": null,
-              "threshold": 2,
-              "expression": ""
-            },
-            "effects": {
-              "damage": [],
-              "healing": null,
-              "conditionalEffects": [],
-              "applyStatuses": [
-                {
-                  "statusId": "pf1e-barkskin",
-                  "stacks": 1,
-                  "duration": {
-                    "unit": "rounds",
-                    "value": 10
-                  },
-                  "trigger": "always",
-                  "note": ""
-                }
-              ],
-              "removeStatuses": []
-            },
-            "terrain": {
-              "enabled": false,
-              "damageValue": 0,
-              "affectsDoors": false,
-              "affectsWalls": false,
-              "affectsDestructible": false,
-              "severeDamage": false,
-              "craterEnabled": false,
-              "categories": []
-            }
-          },
-          {
             "id": "pf1e-warhammer",
             "name": "战锤",
             "description": "标准单手军用武器（19–20/×2，挥砍）。",
@@ -2097,7 +2342,21 @@
           }
         ],
         "schemaVersion": 1,
-        "classes": [],
+        "classes": [
+          {
+            "id": "cleric",
+            "name": "牧师",
+            "level": 3,
+            "hitDie": "d8",
+            "babBonus": 2,
+            "fortBonus": 3,
+            "refBonus": 1,
+            "willBonus": 3,
+            "notes": "",
+            "classPackId": "cleric",
+            "modifiers": []
+          }
+        ],
         "features": [],
         "inventory": [],
         "currency": {

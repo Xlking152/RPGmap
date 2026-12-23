@@ -373,6 +373,13 @@ function advanceSource(system, source, def, nextLevel, created) {
   const effective = level => count(level + Number(def.spellcasting?.casterLevelOffset || 0));
   source.progressionLevel = nextLevel;
   source.casterLevel = count(source.casterLevel + effective(nextLevel) - effective(oldLevel));
+  // A separate pool can be reconstructed only when the old regular slots
+  // exactly match the class table and ability, without overrides or other pools.
+  // Ambiguous legacy totals may already include the domain slots.
+  const splitBonus = !bonusPool && !source.legacy && !source.pools.length &&
+    (oldLevel === 0 || (slots[oldLevel] && ranks.every(rank =>
+      source.spellSlots[rank].maxOverride == null &&
+      source.spellSlots[rank].max === capacity(source, slots[oldLevel], rank))));
   adjust(source, slots);
   if (def.spellsKnownByLevel?.[nextLevel]) source.knownLimit = table(def.spellsKnownByLevel[nextLevel]);
   if (def.spellsPreparedByLevel?.[nextLevel]) source.preparedLimit = table(def.spellsPreparedByLevel[nextLevel]);
@@ -380,7 +387,8 @@ function advanceSource(system, source, def, nextLevel, created) {
     const pool = bonusPool || { id: 'class-bonus', name: def.id === 'cleric' ? '领域位' : '职业奖励位',
       spellIds: [], spellSlots: slotTable() };
     if (!bonusPool) source.pools.push(pool);
-    adjust(pool, bonus);
+    if (splitBonus) changeMax(pool, bonus[nextLevel]);
+    else adjust(pool, bonus);
   }
   return history;
 }
@@ -420,7 +428,11 @@ export function advanceCasting(system, classDef, preview, plan = {}, context = {
     spellListKey: classDef.spellListKey }, system);
   if (!existing) sources.push(source);
   const history = advanceSource(system, source, classDef, source.progressionLevel + 1, !existing);
-  if (sources.length > 1) for (const item of sources) delete item.legacy;
+  if (sources.length > 1) {
+    const legacy = sources.filter(item => item.legacy).map(item => item.id);
+    if (legacy.length) history.legacyBefore = legacy;
+    for (const item of sources) delete item.legacy;
+  }
   syncCasting(system);
   return [history];
 }
@@ -446,6 +458,12 @@ export function revertCasting(system, history) {
     const source = choose(casting, entry.castingSourceId);
     if (entry.created) {
       casting.sources = casting.sources.filter(item => item.id !== source.id);
+      const remaining = casting.sources[0];
+      if (casting.sources.length === 1 && entry.legacyBefore?.includes(remaining.id)
+          && !remaining.preparedSlots.length) {
+        const known = remaining.type === 'spontaneous' ? remaining.knownSpellIds : remaining.spellbook;
+        if (JSON.stringify(known) === JSON.stringify(learnedIds(system, remaining))) remaining.legacy = true;
+      }
       if (!casting.sources.length) {
         delete casting.primarySourceId;
         casting.ability = null;

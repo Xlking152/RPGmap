@@ -1,5 +1,6 @@
 import { previewSpellCast } from '../../src/actions/spell-cast.js';
 import { careerContext, loadCareerCatalog } from '../../src/progression/career-catalog.js';
+import { buildProperties, buildNewPlayer } from './character-builder.mjs';
 import { revertPf1eLastLevelUp } from '../../src/rulesets/pf1e/progression.js';
 import { planEncounter, MAX_ENCOUNTER_SIZE } from '../../src/encounters/placement.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
@@ -93,6 +94,7 @@ export const READONLY_TOOLS = Object.freeze([
   'list_scene_portals',
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
+// Only tools compiled into World operations can participate in an atomic batch.
 const WRITE_TOOLS = [
   'combat_maneuver',
   'manage_party',
@@ -121,9 +123,6 @@ const WRITE_TOOLS = [
   'set_token_visibility',
   'add_marker',
   'remove_marker',
-  'play_audio',
-  'push_handout',
-  'ping_map',
   'set_actor_disposition',
   'transition_scene_tokens',
   'use_portal',
@@ -247,6 +246,45 @@ function findActor(worldV2, actorId, draftState = null) {
     ...(draftState?.spawnedActors || []),
   ];
   return allActors.find(item => String(item.id) === String(actorId)) || null;
+}
+
+// Resolve the same owner for reads, item lookups and writes. Detached tokens
+// share an actor ID but may have entirely different inventory and spell lists.
+function actorTarget(world, scene, args, draftState = null) {
+  const token = args.tokenId == null ? null
+    : findToken(scene, asString(args.tokenId, 'tokenId', { maxLength: 160 }), draftState);
+  const actorId = args.actorId == null && token ? String(token.actorId)
+    : asString(args.actorId, 'actorId', { maxLength: 160 });
+  if (token && String(token.actorId) !== actorId) {
+    throw fail('actorId 与棋子关联角色不符', 'actor_token_mismatch');
+  }
+  const base = findActor(world, actorId, draftState);
+  if (!base) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+  return {
+    actor: token?.actorLink === false ? mergeActorDelta(base, token.actorDelta) : base,
+    token,
+    target: { actorId, ...(token ? { sceneId: String(scene.id), tokenId: String(token.id) } : {}) },
+  };
+}
+
+const ACTOR_TARGET_PROPERTIES = {
+  actorId: { type: 'string', description: '角色 ID。与 tokenId 同传时必须匹配。' },
+  tokenId: { type: 'string', description: '棋子 ID。独立怪物、NPC、召唤物应指定此项以操作该实例。' },
+  sceneId: { type: 'string', description: '可选，棋子所在场景，默认当前活动场景。' },
+};
+const ACTOR_TARGET_REQUIRED = [{ required: ['actorId'] }, { required: ['tokenId'] }];
+
+// Preserve earlier consumption when a later step in the same transaction
+// needs to upsert the complete item (restore charges or change unlimited).
+function recordDraftConsumption(draftState, key, previous, amount) {
+  if (!draftState || !previous || previous.unlimited) return;
+  const item = structuredClone(previous);
+  if (item.charges?.max > 0) item.charges.current = Math.max(0, item.charges.current - amount);
+  else {
+    item.quantity = Math.max(0, item.quantity - amount);
+    if (!item.quantity && item.category !== 'ammo') item.equipped = false;
+  }
+  draftState.inventory.set(key, item);
 }
 
 function draftSceneAttackAreas(scene, draftState = null) {
@@ -735,17 +773,25 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
   const saves = [];
   if (derived?.saves && typeof derived.saves === 'object' && !Array.isArray(derived.saves)) {
     for (const [id, entry] of Object.entries(derived.saves)) {
+      if (id === 'details') continue;
+      const detail = typeof entry === 'number' ? derived.saves.details?.[id] : entry;
+      const total = typeof entry === 'number' ? entry : detail?.total ?? detail?.value ?? detail?.totalBonus;
+      if (total != null && Number.isFinite(Number(total))) {
+        saves.push({ id, name: detail?.label || detail?.name || id, total: Number(total) });
+      }
+    }
+  } else {
+    const forms = Array.isArray(system.forms) ? system.forms : [];
+    const form = forms.find(f => String(f?.id) === String(system.currentFormId)) || forms[0];
+    const rows = Array.isArray(derived?.checks?.saves) ? derived.checks.saves : form?.checks?.saves;
+    for (const entry of rows || []) {
       if (!entry || typeof entry !== 'object') continue;
-      saves.push({ id, name: entry.label || entry.name || id, total: Number(entry.total ?? entry.value ?? 0) });
-    }
-  } else if (Array.isArray(derived?.checks?.saves)) {
-    for (const entry of derived.checks.saves) {
-      saves.push({ id: String(entry.id || entry.name || ''), name: entry.name || String(entry.id || ''), total: Number(entry.total ?? entry.value ?? 0) });
-    }
-  } else if (Array.isArray(system.forms)) {
-    const form = system.forms.find(f => String(f?.id) === String(system.currentFormId)) || system.forms[0];
-    for (const entry of form?.checks?.saves || []) {
-      saves.push({ id: String(entry.id || entry.name || ''), name: entry.name || String(entry.id || ''), total: Number(entry.total ?? entry.value ?? 0) });
+      saves.push({
+        id: String(entry.id || entry.name || ''),
+        name: entry.name || String(entry.id || ''),
+        total: Number(entry.total ?? entry.value ?? entry.totalBonus ?? entry.bonus ?? 0),
+        ...(entry.checkValue != null ? { checkValue: entry.checkValue } : {}),
+      });
     }
   }
 
@@ -761,7 +807,7 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     skills.push({
       id: String(entry.id || entry.name || ''),
       name: entry.name || entry.label || String(entry.id || ''),
-      total: Number(entry.total ?? entry.value ?? entry.bonus ?? 0),
+      total: Number(entry.total ?? entry.value ?? entry.checkValue ?? entry.bonus ?? 0),
       ...(entry.ranks !== undefined ? { ranks: Number(entry.ranks) } : {}),
     });
   }
@@ -870,7 +916,8 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
   }));
 
   // Actions & Spells
-  const actions = (Array.isArray(actor?.actions) ? actor.actions : []).slice(0, 80).map(action => ({
+  const rawActions = Array.isArray(system.actions) ? system.actions : actor?.actions;
+  const actions = (Array.isArray(rawActions) ? rawActions : []).slice(0, 128).map(action => ({
     id: String(action.id || ''),
     name: action.name || String(action.id || '未命名动作'),
     ...(action.category || action.kind ? { category: action.category || action.kind } : {}),
@@ -878,7 +925,8 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
       ? { spellLevel: Number(action.cost.spellLevel) }
       : {}),
     ...(action.cost?.actionType ? { actionType: action.cost.actionType } : {}),
-    ...(action.targeting?.rangeMeters !== undefined ? { rangeMeters: Number(action.targeting.rangeMeters) } : {}),
+    ...((action.rangeMeters ?? action.targeting?.rangeMeters) != null
+      ? { rangeMeters: Number(action.rangeMeters ?? action.targeting.rangeMeters) } : {}),
   }));
 
   const actorEffects = token?.actorLink === false
@@ -1790,13 +1838,15 @@ export const MCP_TOOLS = [
         bestiaryKind: { type:'string', enum:['creature','companion'] },
         category: {
           type: 'string',
-          enum: ['all', 'spells', 'actions', 'items', 'features', 'statuses', 'actors', 'monsters', 'actors_monsters'],
-          description: '可选分类过滤：spells / actions / items / features / statuses / actors / monsters。',
+          enum: ['all', 'spells', 'actions', 'items', 'features', 'statuses', 'actors', 'monsters', 'actors_monsters', 'classes', 'archetypes', 'classes_archetypes'],
+          description: '可按法术、动作、物品、专长、状态、角色、怪物、职业或职业变体过滤。',
         },
         spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '可选，按法术环位（0–9）精准过滤。' },
         spellClass: { type: 'string', description: '职业中文名，与 spellLevel 一起指定该职业的实际环位。' },
         spellMode: { type: 'string', enum: ['automatic', 'assisted', 'manual'], description: '自动、辅助或手动裁定。' },
         school: { type: 'string', description: '法术学派前缀，如塑能。' },
+        element: { type: 'string', description: '匹配任一明确标注的元素，如火、寒冷、酸、电、音波、力场，支持英文名称。' },
+        book: { type: 'string', description: '规则书来源代码或书名，如 CRB、核心规则书、APG。限定合集包请使用 packId。' },
         offset: { type: 'integer', minimum: 0, description: '跳过已读取的条目数。' },
         packId: { type: 'string', description: '可选，限定在指定合集包 ID 内检索。' },
         rulesetId: { type: 'string', description: '可选，规则集 ID；省略时自动使用当前世界的规则集。' },
@@ -1824,12 +1874,12 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['actorId'],
+      anyOf: ACTOR_TARGET_REQUIRED,
       properties: {
-        actorId: { type: 'string', description: '目标角色 ID（可从 get_map_state 的 actors 列表获取）。' },
+        ...ACTOR_TARGET_PROPERTIES,
         itemId: { type: 'string', description: '要赋予的合集条目 ID（与 customItem 二选一）。' },
         packId: { type: 'string', description: '可选，条目所属合集包 ID。' },
-        rulesetId: { type: 'string', description: '可选，规则集 ID；省略时默认当前世界规则集。' },
+        rulesetId: { type: 'string', description: '可选，必须与当前世界的规则集相同。' },
         category: {
           type: 'string',
           enum: ['spells', 'actions', 'items', 'features'],
@@ -1863,11 +1913,8 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      properties: {
-        actorId: { type: 'string', description: '目标角色 ID（与 tokenId 二选一）。' },
-        tokenId: { type: 'string', description: '目标棋子 ID（与 actorId 二选一，自动解析其关联角色）。' },
-        sceneId: { type: 'string', description: '可选场景 ID，传 tokenId 时默认使用当前活动场景。' },
-      },
+      anyOf: ACTOR_TARGET_REQUIRED,
+      properties: { ...ACTOR_TARGET_PROPERTIES },
     },
   },
   {
@@ -1967,9 +2014,9 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['actorId'],
+      anyOf: ACTOR_TARGET_REQUIRED,
       properties: {
-        actorId: { type: 'string', description: '目标角色 ID。' },
+        ...ACTOR_TARGET_PROPERTIES,
         spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '要消耗或恢复的法术环位（0–9，与 resourceId/itemId 三选一）。' },
         castingSourceId: { type: 'string', description: '调整哪个职业的法术位，兼职必填。' },
         poolId: { type: 'string', description: '指定该职业的专属位。' },
@@ -2094,9 +2141,10 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['actorId', 'classId'],
+      required: ['classId'],
       properties: {
-        actorId: { type: 'string', description: '目标角色 ID。' },
+        ...buildProperties,
+        actorId: { type: 'string', description: '升级已有角色必填。一级建卡时省略。' },
         classId: { type: 'string', description: '目标职业 ID 或名称（如 fighter / wizard）。' },
         archetypeId: { type: 'string', description: '可选，变体（Archetype）ID。' },
         archetypeIds: { type:'array', items:{type:'string'}, uniqueItems:true, description:'本职业同时使用的变体 ID，需保留已有变体。' },
@@ -2120,9 +2168,10 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['actorId', 'classId'],
+      required: ['classId'],
       properties: {
-        actorId: { type: 'string', description: '目标角色 ID。' },
+        ...buildProperties,
+        actorId: { type: 'string', description: '升级已有角色必填。一级建卡时省略。' },
         classId: { type: 'string', description: '目标职业 ID 或名称（如 fighter / wizard）。' },
         archetypeId: { type: 'string', description: '可选，变体（Archetype）ID。' },
         archetypeIds: { type:'array', items:{type:'string'}, uniqueItems:true, description:'本职业同时使用的变体 ID，需保留已有变体。' },
@@ -3035,6 +3084,7 @@ export function createMcpRuntime({
             }
             : {
               health: { current: currentHp, max: maxHp },
+              ...(worldV2.ruleset.id === 'pf1e' ? { runtime: { health: { current: currentHp } } } : {}),
             },
           effects: [],
         };
@@ -4064,9 +4114,7 @@ export function createMcpRuntime({
 
     if (toolName === 'spend_resource') {
       const worldV2 = activeWorldV2(state);
-      const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
-      const actor = findActor(worldV2, actorId, draftState);
-      if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+      const { actor, target, token } = actorTarget(worldV2, scene, args, draftState);
       const delta = args.delta !== undefined && args.delta !== null
         ? Math.trunc(asFiniteNumber(Number(args.delta), 'delta', { min: -999, max: 999 }))
         : -1;
@@ -4094,11 +4142,14 @@ export function createMcpRuntime({
       let targetKey = null;
 
       if (hasSpell) {
+        if (resolveCompendiumRulesetId(null, state) === 'infinite-horror') {
+          throw fail('无限规则不使用法术位，请改用 resourceId 或 itemId', 'spell_ruleset');
+        }
         const level = Math.trunc(asFiniteNumber(Number(args.spellLevel), 'spellLevel', { min: 0, max: 9 }));
         ops.push({
           type: 'actor.runtime.perform',
           payload: {
-            actorId: String(actor.id),
+            ...target,
             operation: { type: 'spellSlot.step', level, amount: delta,
               ...(args.castingSourceId !== undefined ? { castingSourceId: asString(args.castingSourceId, 'castingSourceId', { maxLength: 160 }) } : {}),
               ...(args.poolId !== undefined ? { poolId: asString(args.poolId, 'poolId', { maxLength: 160 }) } : {}) },
@@ -4112,7 +4163,7 @@ export function createMcpRuntime({
         ops.push({
           type: 'actor.runtime.perform',
           payload: {
-            actorId: String(actor.id),
+            ...target,
             operation: { type: 'resource.step', resourceId, amount: delta },
           },
         });
@@ -4124,30 +4175,32 @@ export function createMcpRuntime({
       } else {
         const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
         const inv = Array.isArray(actor.system?.inventory) ? actor.system.inventory : [];
-        const foundItem = inv.find(entry => String(entry?.id) === itemId);
+        const key = JSON.stringify([target.actorId, token?.actorLink === false ? token.id : null, itemId]);
+        const foundItem = draftState?.inventory.get(key) ?? inv.find(entry => String(entry?.id) === itemId);
         if (args.use === true || args.equipped !== undefined) {
           if (!foundItem) throw fail('背包中找不到物品', 'item_not_found');
           const operation = args.use ? { type:'item.use', itemId } : { type:'item.toggle-equip', itemId, equipped:args.equipped };
-          ops.push({ type:'actor.runtime.perform', payload:{ actorId, operation } });
+          ops.push({ type:'actor.runtime.perform', payload:{ ...target, operation } });
+          if (args.use) recordDraftConsumption(draftState, key, foundItem, 1);
+          else draftState?.inventory.set(key, { ...foundItem, equipped: args.equipped });
           const verb = args.use ? '使用' : args.equipped ? '装备' : '卸下';
-          ops.push({ type:'chat.append', payload:{ event:'combat', data:{ actorId },
+          ops.push({ type:'chat.append', payload:{ event:'combat', data:{ ...target },
             text:args.narration ? asString(args.narration,'narration') : actorName + ' ' + verb + '「' + foundItem.name + '」' } });
-          return { ops, summary:{ tool:toolName, actorId, ...operation } };
+          return { ops, summary:{ tool:toolName, ...target, ...operation } };
         }
         if (args.unlimited !== undefined) {
           if (!foundItem) throw fail('背包中找不到物品', 'item_not_found');
           const item = { ...structuredClone(foundItem), unlimited: args.unlimited };
-          ops.push({ type: 'actor.runtime.perform', payload: { actorId, operation: { type: 'item.upsert', item } } });
-          if (draftState) draftState.unlimited.set(JSON.stringify([actorId, itemId]), args.unlimited);
-          return { ops, summary: { tool: toolName, actorId, itemId, unlimited: args.unlimited } };
+          ops.push({ type: 'actor.runtime.perform', payload: { ...target, operation: { type: 'item.upsert', item } } });
+          draftState?.inventory.set(key, item);
+          return { ops, summary: { tool: toolName, ...target, itemId, unlimited: args.unlimited } };
         }
-        const unlimited = draftState?.unlimited.get(JSON.stringify([actorId, itemId])) ?? foundItem?.unlimited === true;
-        if (delta < 0 && unlimited) {
+        if (delta < 0 && foundItem?.unlimited === true) {
           ops.push({ type: 'chat.append', payload: {
-            event: 'combat', data: { actorId },
+            event: 'combat', data: { ...target },
             text: args.narration ? asString(args.narration, 'narration') : `${actorName} 使用「${foundItem.name || itemId}」（免耗）`,
           } });
-          return { ops, summary: { tool: toolName, actorId, resourceKind: 'item', target: itemId, delta: 0, requestedDelta: delta, unlimited: true } };
+          return { ops, summary: { tool: toolName, ...target, resourceKind: 'item', target: itemId, delta: 0, requestedDelta: delta, unlimited: true } };
         }
         const bypassAmmo = Boolean(
           delta < 0
@@ -4165,7 +4218,7 @@ export function createMcpRuntime({
           });
           summary = {
             tool: 'spend_resource',
-            actorId: String(actor.id),
+            ...target,
             actorName,
             resourceKind: 'ammo',
             target: itemId,
@@ -4179,10 +4232,11 @@ export function createMcpRuntime({
           ops.push({
             type: 'actor.runtime.perform',
             payload: {
-              actorId: String(actor.id),
+              ...target,
               operation: { type: 'item.consume', itemId, amount: Math.abs(delta) },
             },
           });
+          recordDraftConsumption(draftState, key, foundItem, Math.abs(delta));
         } else {
           if (!foundItem) throw fail(`角色「${actorName}」背包中找不到物品：${itemId}`, 'item_not_found');
           const nextItem = structuredClone(foundItem);
@@ -4197,10 +4251,11 @@ export function createMcpRuntime({
           ops.push({
             type: 'actor.runtime.perform',
             payload: {
-              actorId: String(actor.id),
+              ...target,
               operation: { type: 'item.upsert', item: nextItem },
             },
           });
+          draftState?.inventory.set(key, nextItem);
         }
         resourceKind = 'item';
         targetKey = itemId;
@@ -4217,7 +4272,7 @@ export function createMcpRuntime({
       });
       summary = {
         tool: 'spend_resource',
-        actorId: String(actor.id),
+        ...target,
         actorName,
         resourceKind,
         target: targetKey,
@@ -4560,7 +4615,7 @@ export function createMcpRuntime({
       const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
       const store = resolveCompendiumStore();
       const offset = Math.floor(asFiniteNumber(args.offset ?? 0, 'offset', { min: 0 }));
-      const filters = Object.fromEntries(['spellClass', 'spellMode', 'school','cr','creatureType','bestiaryKind'].filter(key => args[key] != null)
+      const filters = Object.fromEntries(['spellClass', 'spellMode', 'school', 'element', 'book', 'cr', 'creatureType', 'bestiaryKind'].filter(key => args[key] != null)
         .map(key => [key, asString(args[key], key, { maxLength: 64 })]));
       const found = await store.search({ rulesetId, packId, category, spellLevel, q: query, limit, offset, ...filters });
       const compactItems = (found.items || []).slice(0, limit).map(entry => {
@@ -4574,6 +4629,8 @@ export function createMcpRuntime({
           name: entry.name,
           category: entry.category,
           ...entry.category === 'monsters' && { cr:entry.cr, creatureType:entry.creatureType, bestiaryKind:entry.bestiaryKind },
+          ...(entry.book ? { book: entry.book } : {}),
+          ...(entry.element ? { element: entry.element, elements: entry.elements } : {}),
           spellLevel: entry.spellLevel ?? null,
           ...entry.category === 'spells' && { spellLevels: entry.spellLevels, englishName: entry.englishName,
             school: entry.school, spellMode: entry.spellMode },
@@ -4615,23 +4672,11 @@ export function createMcpRuntime({
       const worldV2 = activeWorldV2(state);
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       const { byId } = resolveStatusCatalog(state);
-      let token = null;
-      let actor = null;
-      if (args.tokenId) {
-        const scene = findScene(state, args.sceneId);
-        token = findToken(scene, asString(args.tokenId, 'tokenId', { maxLength: 160 }));
-        actor = findActor(worldV2, token.actorId);
-        if (!actor) throw fail(`棋子 ${token.id} 关联的角色不存在`, 'actor_not_found');
-        if (token.actorLink === false) actor = mergeActorDelta(actor, token.actorDelta);
-      } else if (args.actorId) {
-        const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
-        actor = findActor(worldV2, actorId);
-        if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
-        const scene = findScene(state, args.sceneId);
-        token = (scene.tokens || []).find(t => String(t.actorId) === String(actor.id)) || null;
-      } else {
-        throw fail('请提供 actorId 或 tokenId');
-      }
+      const scene = findScene(state, args.sceneId);
+      const resolved = actorTarget(worldV2, scene, args);
+      const { actor } = resolved;
+      const token = resolved.token || (scene.tokens || []).find(t =>
+        t.actorLink !== false && String(t.actorId) === String(actor.id)) || null;
       const summary = buildActorSheetSummary(actor, token, activeRuleset, byId, {
         worldSettings: worldV2?.settings || null,
       });
@@ -4645,9 +4690,12 @@ export function createMcpRuntime({
     if (name === 'grant_compendium_item') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
-      const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
-      const actor = findActor(worldV2, actorId);
-      if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
+      const { actor, target } = actorTarget(worldV2, findScene(state, args.sceneId), args);
+      const rulesetId = resolveCompendiumRulesetId(null, state);
+      if (resolveCompendiumRulesetId(args.rulesetId, state) !== rulesetId) {
+        throw fail('只能赋予当前世界规则集的条目', 'compendium_ruleset_mismatch');
+      }
+      if (args.customItem != null && args.itemId != null) throw fail('请在 itemId 和 customItem 中选择一项');
 
       let resolvedCategory = '';
       let payloadItem = null;
@@ -4668,15 +4716,22 @@ export function createMcpRuntime({
           throw fail(`customItem 分类不支持：${catCandidate}（仅支持 spells / actions / items / features）`, 'unsupported_grant_category');
         }
         resolvedCategory = catCandidate;
+        // Collection categories use plurals. Action definitions have their own
+        // singular kind and inventory entries may carry a subtype such as ammo.
+        if (rawCustom.category === catCandidate) delete rawCustom.category;
+        if (catCandidate === 'spells') rawCustom.category = 'spell';
+        if (catCandidate === 'actions') rawCustom.category ??= 'ability';
         payloadItem = rawCustom;
       } else {
         const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
         const packId = args.packId !== undefined ? asString(args.packId, 'packId', { required: false, maxLength: 64 }) : '';
-        const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
         const store = resolveCompendiumStore();
         const found = await store.getItem({ rulesetId, packId, itemId });
         if (!found) {
           throw fail(`未找到合集条目：${packId ? `${packId}/` : ''}${itemId}（规则集 ${rulesetId}）`, 'compendium_item_not_found');
+        }
+        if (found.rulesetId && found.rulesetId !== rulesetId) {
+          throw fail('合集条目与当前世界规则集不符', 'compendium_ruleset_mismatch');
         }
         resolvedCategory = found.category;
         payloadItem = structuredClone(found.item);
@@ -4689,17 +4744,17 @@ export function createMcpRuntime({
       if (resolvedCategory === 'spells' || resolvedCategory === 'actions') {
         ops.push({
           type: 'actor.action.upsert',
-          payload: { actorId: String(actor.id), action: payloadItem },
+          payload: { ...target, action: payloadItem },
         });
       } else if (resolvedCategory === 'items') {
         ops.push({
           type: 'actor.runtime.perform',
-          payload: { actorId: String(actor.id), operation: { type: 'item.upsert', item: payloadItem, ...(resolvedPackId ? { grant: true } : {}) } },
+          payload: { ...target, operation: { type: 'item.upsert', item: payloadItem, ...(resolvedPackId ? { grant: true } : {}) } },
         });
       } else if (resolvedCategory === 'features') {
         ops.push({
           type: 'actor.runtime.perform',
-          payload: { actorId: String(actor.id), operation: { type: 'feature.upsert', feature: payloadItem } },
+          payload: { ...target, operation: { type: 'feature.upsert', feature: payloadItem } },
         });
       } else {
         throw fail(`合集分类「${resolvedCategory}」不支持直接赋予角色卡`, 'unsupported_grant_category');
@@ -4716,7 +4771,7 @@ export function createMcpRuntime({
         operationId: committed.operationId,
         revision: committed?.revision ?? null,
         tool: 'grant_compendium_item',
-        actorId: String(actor.id),
+        ...target,
         actorName: actor.name || String(actor.id),
         packId: resolvedPackId,
         itemId: resolvedItemId,
@@ -4822,6 +4877,9 @@ export function createMcpRuntime({
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       if (!activeRuleset?.progression?.supported) {
         throw fail('当前规则集尚未声明 XP 与升级成长契约', 'progression_not_supported');
+      }
+      if (args.createCharacter!==undefined) {
+        return toolJsonResult(await buildNewPlayer({name,args,ruleset:activeRuleset,store:resolveCompendiumStore(),commit,fail}));
       }
       const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
       const actor = findActor(worldV2, actorId);
@@ -5366,7 +5424,7 @@ export function createMcpRuntime({
         removedMarkerIdsByScene: new Map(),
         actorDispositions: new Map(),
         tokenDispositions: new Map(),
-        unlimited: new Map(),
+        inventory: new Map(),
       };
       const allOps = [];
       const summaries = [];
@@ -5374,6 +5432,7 @@ export function createMcpRuntime({
         const step = asObject(args.calls[i], `calls[${i}]`);
         const stepTool = asString(step.tool, `calls[${i}].tool`);
         try {
+          if (!WRITE_TOOLS.includes(stepTool)) throw fail(`此工具不支持批量执行：${stepTool}`);
           const compiled = compileSingleAction(state, stepTool, step.arguments, draftState);
           allOps.push(...compiled.ops);
           summaries.push(compiled.summary);

@@ -19,6 +19,10 @@ entry(null, 'shield', 1, W + ' 炼金术师 魔战士 召唤师');
 for (const name of ['侦测魔法', '光亮术']) entry(name, null, 0, W + ' ' + C + ' 吟游诗人 德鲁伊 审判者 魔战士 召唤师 女巫');
 entry('稳定伤势', null, 0, C + ' 德鲁伊 审判者 女巫');
 entry('治疗轻伤', 'cure-light-wounds', 1, C + ' 炼金术师 吟游诗人 德鲁伊 审判者 圣武士 女巫', { 游侠: 2 });
+// These two legacy preset aliases can be prepared before the packaged index loads.
+// The authoritative index supplies the complete class tables and the actual effects.
+entry(null, 'cure-moderate-wounds', 2, C);
+entry(null, 'hold-person', 2, C);
 entry('祝福术', 'bless', 1, C + ' 审判者 圣武士');
 entry('防护邪恶', 'protection-from-evil', 1, W + ' ' + C + ' 审判者 圣武士 召唤师');
 entry('灼热射线', 'scorching-ray', 2, W + ' 魔战士');

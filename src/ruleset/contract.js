@@ -369,6 +369,7 @@ function prepareProgression(raw = {}) {
   return Object.freeze({
     supported,
     tracks,
+    ...(typeof source.characterBuilder?.prepare === 'function' ? { characterBuilder:source.characterBuilder } : {}),
     resolveXpStatus: actorFunction(source.resolveXpStatus, actor => Object.freeze({
       xp: Math.max(0, Number(actor?.system?.progression?.xp) || 0),
       currentLevel: Math.max(0, Number(actor?.system?.identity?.level) || 0),
