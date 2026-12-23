@@ -99,7 +99,7 @@ export const LANZHOU_REGION = Object.freeze({
 
 export function releaseMapFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
-  if (['3.8.0', '3.8.1', '3.8.2', '4.0.0'].includes(baseVersion)) return LANZHOU_REGION;
+  if (['3.8.0', '3.8.1', '3.8.2', '4.0.0', '4.0.1'].includes(baseVersion)) return LANZHOU_REGION;
   const version = maps.get(baseVersion);
   if (!version) throw new Error('未登记此应用版本的正式地图');
   const { fingerprint, published } = resolveLanzhouExportPreset(version);
@@ -117,7 +117,7 @@ export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
   const extra = baseVersion === '3.7.0' ? historical370
-    : baseVersion === '4.0.0' && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? STANDARD_BUNDLED_MAPS
+    : ['4.0.0', '4.0.1'].includes(baseVersion) && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? STANDARD_BUNDLED_MAPS
       : primary.kind === 'region-bundle' ? originalScenarios : [];
   return [primary, ...extra.map(({ sourceDir, ...item }) => item)];
 }

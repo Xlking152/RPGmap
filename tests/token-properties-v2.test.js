@@ -88,6 +88,24 @@ test('Token property mutations use access operation for visibility and Token upd
   ]);
 });
 
+test('height changes explain missing flight capability and never bypass movement validation', async () => {
+  const api = runtime({ placement: 'map', x: 2, y: 3, elevationMeters: 0 });
+  api.movement = {
+    async moveTokenTo(id, destination, arrival, options) {
+      assert.equal(id, 'token-a');
+      assert.equal(destination.elevationMeters, 5);
+      assert.equal(options.movementMode, 'fly');
+      assert.equal(options.verticalAction, 'takeoff');
+      return { valid: false, code: 'movement_flight_forbidden', reason: 'movement_flight_forbidden' };
+    },
+  };
+  await assert.rejects(setTokenElevationMeters(api, 'token-a', 5), {
+    code: 'movement_flight_forbidden', message: /GM.*棋子设置.*高级.*移动能力.*飞行/,
+  });
+  assert.equal(api.tokens.get('token-a').elevationMeters, 0);
+  assert.deepEqual(api.calls, []);
+});
+
 test('Token rotation is normalized into [0, 360)', () => {
   assert.equal(normalizeTokenRotation(0), 0);
   assert.equal(normalizeTokenRotation(360), 0);

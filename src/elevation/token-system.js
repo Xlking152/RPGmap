@@ -122,7 +122,7 @@ export function createTokenElevationSystem() {
         try {
           await setTokenElevationMeters(api, token.id, elevationMeters, { render: true });
         } catch (error) {
-          setFeedback(shell, `Token 高度未获服务器确认：${error.message}`);
+          setFeedback(shell, `高度未更改：${error.message}`);
           return false;
         }
         api.movement?.cancelPending?.();
@@ -166,7 +166,11 @@ export function createTokenElevationSystem() {
         tokenHud = hud;
 
         const commit = async next => {
-          if (await setTokenElevation(token.id, next)) input.value = String(tokenElevationMeters(api.tokens.get(token.id)));
+          const previousInput = input.value;
+          await setTokenElevation(token.id, next);
+          if (tokenHud === hud && input.value === previousInput) {
+            input.value = String(tokenElevationMeters(api.tokens.get(token.id)));
+          }
         };
         down.addEventListener('click', event => { event.stopPropagation(); void commit(tokenElevationMeters(api.tokens.get(token.id)) - 5); });
         up.addEventListener('click', event => { event.stopPropagation(); void commit(tokenElevationMeters(api.tokens.get(token.id)) + 5); });
