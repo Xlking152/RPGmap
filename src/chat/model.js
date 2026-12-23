@@ -15,6 +15,16 @@ function safeData(value) {
   catch { return null; }
 }
 
+function channelFields(item) {
+  return {
+    ...(['public', 'scene', 'party'].includes(item.channel) ? { channel: item.channel } : {}),
+    ...(text(item.sceneId) ? { sceneId: text(item.sceneId) } : {}),
+    ...(item.channel === 'party' && text(item.groupId) ? { groupId: text(item.groupId) } : {}),
+    ...(item.channel === 'party' && Array.isArray(item.partyRecipients)
+      ? { partyRecipients: item.partyRecipients.filter(id => typeof id === 'string').slice(0, 64) } : {}),
+  };
+}
+
 export function createEmptyChatState() {
   return { schemaVersion: 1, messages: [] };
 }
@@ -30,11 +40,12 @@ export function normalizeChatState(raw) {
       id: String(item.sender.id || ''), name: text(item.sender.name), role: text(item.sender.role),
     } : null,
     data: safeData(item.data),
+    ...channelFields(item),
   })) : [];
   return { schemaVersion: 1, messages };
 }
 
-export function appendMessage(state, { type = 'system', text: message = '', sender = null, data = null } = {}) {
+export function appendMessage(state, { type = 'system', text: message = '', sender = null, data = null, ...route } = {}) {
   const item = {
     id: uid('message'),
     type: ['chat', 'system', 'combat', 'damage', 'healing', 'roll'].includes(type) ? type : 'system',
@@ -42,6 +53,7 @@ export function appendMessage(state, { type = 'system', text: message = '', send
     createdAt: new Date().toISOString(),
     sender: sender && typeof sender === 'object' ? { id: String(sender.id || ''), name: text(sender.name), role: text(sender.role) } : null,
     data: safeData(data),
+    ...channelFields(route),
   };
   state.messages ||= [];
   state.messages.push(item);

@@ -1,3 +1,4 @@
+import { previewSpellCast } from '../../src/actions/spell-cast.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
 import { CompendiumStore, COMPENDIUM_SUMMARY_MAX_LENGTH } from '../../deployment/local-server/compendium-store.mjs';
@@ -13,6 +14,9 @@ import {
   isInfiniteAmmoEnabled,
 } from '../../src/actor/weapon-ammo.js';
 import { isAlly } from '../../src/actions/targeting.js';
+import { resolveSceneContext } from '../../src/world/scene-context.js';
+import { groupCheck } from '../../src/dice/group-check.js';
+import { mergeActorDelta } from '../../src/token/actor.js';
 import { attackAreaToPolygon, pointInPolygon } from '../../src/engine/geometry.js';
 import { areaContainsToken, previewSceneArea } from '../../src/scene/area-resolution.js';
 import { allocateSpawnSlots } from '../../src/spatial/kernel.js';
@@ -87,6 +91,12 @@ export const READONLY_TOOLS = Object.freeze([
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
+  'manage_party',
+  'cast_spell',
+  'manage_trigger',
+  'set_party_movement_locked',
+  'undo_move',
+  'group_check',
   'move_token',
   'cast_area_attack',
   'clear_area_attacks',
@@ -175,13 +185,24 @@ function activeWorldV2(state) {
   return worldV2;
 }
 
-function findScene(state, sceneId = null, draftState = null) {
-  const worldV2 = activeWorldV2(state);
-  const targetId = sceneId || draftState?.activeSceneId || worldV2.activeSceneId || worldV2.scenes[0]?.id;
-  const scene = worldV2.scenes.find(item => String(item.id) === String(targetId));
-  if (!scene) throw fail(`找不到场景：${targetId}`, 'scene_not_found');
-  return scene;
+// The MCP endpoint is GM-authorized at the transport boundary. A caller may
+// select another scene, but cannot assign itself a different identity.
+const MCP_VIEWER = Object.freeze({ role: 'gm', userId: 'mcp-agent' });
+function findScene(state, sceneId = null, draftState = null, activeOnly = false) {
+  return resolveSceneContext(activeWorldV2(state), MCP_VIEWER, {
+    sceneId, activeOnly, draftSceneId: draftState?.activeSceneId,
+  }).scene;
 }
+
+// These reducers still operate on the current scene's turn order or status
+// collection. switch_scene first (including earlier in the same batch).
+const ACTIVE_SCENE_TOOLS = new Set([
+  'cast_spell',
+  'manage_trigger',
+  'set_party_movement_locked', 'undo_move', 'group_check',
+  'add_buff', 'update_buff', 'remove_buff', 'start_combat', 'next_turn', 'end_combat',
+  'cast_area_attack', 'clear_area_attacks',
+]);
 
 function sceneTokensWithDraft(scene, draftState = null) {
   const sid = String(scene.id);
@@ -800,6 +821,7 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     quantity: Number(item.quantity ?? 1),
     ...(Number(item.weight) > 0 ? { weight: Number(item.weight) } : {}),
     equipped: Boolean(item.equipped),
+    ...(item.unlimited === true ? { unlimited: true } : {}),
     ...(item.isPrimary === true ? { isPrimary: true } : {}),
     ...(item.charges && Number(item.charges.max) > 0
       ? { charges: { current: Number(item.charges.current ?? 0), max: Number(item.charges.max) } }
@@ -1338,6 +1360,22 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'cast_spell',
+    description: '按当前场景施法者已学法术结算，提供 spellId 和 casterTokenId。使用单体目标或模板坐标，自动检定、扣法术位并处理效果。preview 仅预览，undo 以 resolutionId 撤销并默认返还资源。请读取 gmNotes 裁定剩余部分，不再额外扣费。',
+    inputSchema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['cast', 'preview', 'undo'], default: 'cast' },
+        casterTokenId: { type: 'string' }, spellId: { type: 'string' }, sceneId: { type: 'string' },
+        targetIds: { type: 'array', items: { type: 'string' }, maxItems: 64, uniqueItems: true },
+        targetPoint: { type: 'object', required: ['x', 'y'], properties: { x: { type: 'number' }, y: { type: 'number' } } },
+        headingDeg: { type: 'number' }, areaId: { type: 'string' }, terrainEnabled: { type: 'boolean' },
+        resolutionId: { type: 'string', description: '可选的结算标识，重试请使用同一个。撤销时必填。' },
+        refundResources: { type: 'boolean', default: true },
+      },
+    },
+  },
+  {
     name: 'query_area_targets',
     description: '只读范围查询：按 RPGmap 几何规则（circle 圆形 / sector 扇形 / rect 矩形）预览某个范围攻击会覆盖哪些棋子，返回命中棋子列表、距离与当前血量状态，不修改世界状态。',
     inputSchema: {
@@ -1678,6 +1716,7 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       required: ['calls'],
       properties: {
+        sceneId: { type: 'string', description: '可选，批次开始时预期的活动场景。场景已变化时整批拒绝。批内可用 switch_scene 切换。' },
         name: { type: 'string', description: '可选，本次组合动作的名称。' },
         narration: { type: 'string', description: '可选，整批动作完成后发送到聊天栏的汇总战报。' },
         calls: {
@@ -1786,6 +1825,16 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'manage_party',
+    description: 'GM 管理联机分队。list 返回可用玩家、分组和目的场景。assign 指定 groupId、userIds 和 targetSceneId，可带上当前场景 tokenIds 与 spawnPointId。return 归队，disband 结束分组。操作在服务器重新验证身份及落点。',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['action'], properties: {
+      action: { type: 'string', enum: ['list','assign','return','disband'] },
+      groupId: { type: 'string' }, name: { type: 'string' }, sceneId: { type: 'string' }, targetSceneId: { type: 'string' },
+      userIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 64 },
+      tokenIds: { type: 'array', items: { type: 'string' }, maxItems: 64 }, spawnPointId: { type: 'string' },
+    } },
+  },
+  {
     name: 'post_narration',
     description: '向跑团聊天栏发送纯剧情旁白、NPC 台词或系统提示（支持指定发言人 speaker 与公开/仅 GM 可见性）。',
     inputSchema: {
@@ -1794,8 +1843,75 @@ export const MCP_TOOLS = [
       required: ['text'],
       properties: {
         text: { type: 'string', description: '旁白、台词或系统提示正文（最多 4000 字）。' },
+        channel: { type: 'string', enum: ['public','scene','party'], default: 'public' },
+        groupId: { type: 'string', description: '限定分队时必填' },
         speaker: { type: 'string', description: '可选，发言人或 NPC 名称（如「酒馆老板」「旁白」）。' },
         visibility: { type: 'string', enum: ['public', 'gm'], description: '可见性：public（全员可见，默认）或 gm（仅 GM 可见）。' },
+      },
+    },
+  },
+  {
+    name: 'manage_trigger',
+    description: 'GM 管理当前场景的矩形触发器。list/get 查询，upsert 新建或替换定义，reset 重置触发记录，delete 删除。查询只能单独调用。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['list', 'get', 'upsert', 'delete', 'reset'] },
+        sceneId: { type: 'string', description: '可选，预期的当前场景 ID。' },
+        triggerId: { type: 'string', description: 'get、delete、reset 的目标 ID。' },
+        trigger: {
+          type: 'object', additionalProperties: false,
+          required: ['id', 'name', 'rect', 'mode', 'effects'],
+          properties: {
+            id: { type: 'string', maxLength: 160 }, name: { type: 'string', maxLength: 60 }, enabled: { type: 'boolean' },
+            mode: { type: 'string', enum: ['once', 'token', 'party', 'repeat'] },
+            rect: {
+              type: 'object', additionalProperties: false, required: ['x1', 'y1', 'x2', 'y2'],
+              properties: { x1: { type: 'number' }, y1: { type: 'number' }, x2: { type: 'number' }, y2: { type: 'number' } },
+            },
+            effects: {
+              type: 'array', minItems: 1, maxItems: 8,
+              items: {
+                type: 'object', additionalProperties: false, required: ['type'],
+                properties: {
+                  type: { type: 'string', enum: ['damage', 'door', 'handout', 'sound', 'reveal'] },
+                  amount: { type: 'integer', minimum: 1, maximum: 999 }, save: { type: 'string', maxLength: 60 }, dc: { type: 'integer', minimum: 1, maximum: 99 },
+                  featureId: { type: 'string' }, open: { type: 'boolean' }, locked: { type: 'boolean' },
+                  text: { type: 'string', maxLength: 1000 }, cue: { type: 'string', enum: ['alarm', 'chime'] }, tokenId: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'set_party_movement_locked',
+    description: '锁定或解除当前场景玩家队伍的移动。GM 保留移动权限。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['locked'],
+      properties: { sceneId: { type: 'string' }, locked: { type: 'boolean' } },
+    },
+  },
+  {
+    name: 'undo_move',
+    description: '撤销本 MCP 会话最近一次有效的路线移动，凭据来自 get_map_state.undoMove。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['tokenId', 'moveId'],
+      properties: { sceneId: { type: 'string' }, tokenId: { type: 'string' }, moveId: { type: 'string' } },
+    },
+  },
+  {
+    name: 'group_check',
+    description: 'GM 对一组棋子分别检定并写入聊天。formula 公共骰式与 check 角色卡检定名二选一。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['tokenIds'],
+      oneOf: [{ required: ['check'] }, { required: ['formula'] }],
+      properties: {
+        sceneId: { type: 'string' }, formula: { type: 'string' }, check: { type: 'string' },
+        dc: { type: 'number' },
+        tokenIds: { type: 'array', minItems: 1, maxItems: 32, uniqueItems: true, items: { type: 'string' } },
       },
     },
   },
@@ -1811,6 +1927,7 @@ export const MCP_TOOLS = [
         spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '要消耗或恢复的法术环位（0–9，与 resourceId/itemId 三选一）。' },
         resourceId: { type: 'string', description: '要消耗或恢复的职业资源或自定义资源 ID（与 spellLevel/itemId 三选一）。' },
         itemId: { type: 'string', description: '要消耗或恢复充能/数量的背包物品 ID（与 spellLevel/resourceId 三选一）。' },
+        unlimited: { type: 'boolean', description: '仅与 itemId 同用。开关物品免耗，不能同时传 delta。' },
         delta: { type: 'integer', description: '变化量：负数表示消耗（默认 -1），正数表示恢复。' },
         narration: { type: 'string', description: '可选，自定义写入聊天栏的消耗/恢复说明。' },
       },
@@ -1818,19 +1935,20 @@ export const MCP_TOOLS = [
   },
   {
     name: 'rest_actor',
-    description: '对一个或多个角色执行长休恢复：复用现有长休逻辑回满生命值、清除非致命伤，并恢复法术位、职业资源与可充能物品。',
+    description: '按当前规则对一个或多个角色执行短休或长休。恢复项目由规则包决定。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       required: ['actorIds'],
       properties: {
+        kind: { type: 'string', enum: ['short', 'long'], default: 'long' },
         actorIds: {
           type: 'array',
           minItems: 1,
           items: { type: 'string' },
-          description: '要执行长休的角色 ID 数组。',
+          description: '要休息的角色 ID 数组。',
         },
-        narration: { type: 'string', description: '可选，写入聊天栏的长休剧情说明。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的休息剧情说明。' },
       },
     },
   },
@@ -1981,6 +2099,7 @@ export const MCP_TOOLS = [
       type: 'object',
       additionalProperties: false,
       properties: {
+        sceneId: { type: 'string', description: '可选，预期的活动场景。场景已变化则不播放。' },
         trackId: { type: 'string', description: '可选，外置音频包曲目 ID。' },
         trackUrl: { type: 'string', description: '可选，曲目 URL（如 /api/audio-packs/...）。' },
         ambienceId: { type: 'string', enum: ['rain', 'wind', 'fireplace', 'tavern', ''], description: '可选，内置程序化环境底噪 ID。' },
@@ -1998,6 +2117,7 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       required: ['title', 'content'],
       properties: {
+        sceneId: { type: 'string', description: '可选，预期的活动场景。场景已变化则不推送。' },
         id: { type: 'string', description: '可选，讲义 ID。' },
         title: { type: 'string', description: '讲义标题。' },
         content: { type: 'string', description: '讲义正文（支持纯文本或 Markdown）。' },
@@ -2157,8 +2277,33 @@ function toolJsonResult(data, isError = false) {
   };
 }
 
+function spellPayload(args, scene) {
+  const sceneId = scene.id;
+  const id = key => asString(args[key], key, { maxLength: 160 });
+  for (const key of ['terrainEnabled', 'refundResources']) {
+    if (args[key] !== undefined && typeof args[key] !== 'boolean') throw fail(key + ' 必须是布尔值');
+  }
+  if (args.action === 'undo') return { sceneId, resolutionId: id('resolutionId'), refundResources: args.refundResources !== false };
+  if (args.action !== undefined && !['cast', 'preview'].includes(args.action)) throw fail('无效的施法操作');
+  const payload = { sceneId, casterTokenId: id('casterTokenId'), spellId: id('spellId'),
+    resolutionId: args.resolutionId === undefined ? 'spell-' + randomUUID() : id('resolutionId') };
+  if (args.targetIds !== undefined) {
+    if (!Array.isArray(args.targetIds) || args.targetIds.length > 64) throw fail('目标应为最多 64 个棋子 ID');
+    payload.targetIds = [...new Set(args.targetIds.map(v => asString(v, 'targetId', { maxLength: 160 })))];
+  }
+  if (args.targetPoint !== undefined) {
+    const { x, y } = asObject(args.targetPoint, 'targetPoint');
+    payload.targetPoint = { x: asFiniteNumber(x, 'x'), y: asFiniteNumber(y, 'y') };
+  }
+  if (args.headingDeg !== undefined) payload.headingDeg = asFiniteNumber(args.headingDeg, 'headingDeg');
+  if (args.areaId !== undefined) payload.areaId = id('areaId');
+  if (args.terrainEnabled !== undefined) payload.terrainEnabled = args.terrainEnabled;
+  return payload;
+}
+
 function withDamageResult(summary, committed) {
   const result = summary.resolutionId && committed.results?.find(r => r.resolutionId === summary.resolutionId);
+  if (summary.tool === 'cast_spell') return { ...summary, ...result };
   return result ? { ...summary, damageAmount: result.amount,
     ...(result.targetIds.length ? { affectedTokenIds: result.targetIds } : {}),
     appliedStatuses: summary.appliedStatuses.filter(s => result.targetIds.includes(s.tokenId)),
@@ -2167,6 +2312,8 @@ function withDamageResult(summary, committed) {
 
 export function createMcpRuntime({
   getWorld,
+  getPartyUsers = () => [],
+  getUndoMove = () => null,
   getMapForScene,
   getMapById = null,
   commitOperations,
@@ -2203,11 +2350,95 @@ export function createMcpRuntime({
 
   function compileSingleAction(state, toolName, rawArgs, draftState = null) {
     const args = asObject(rawArgs || {}, `${toolName}.arguments`);
-    const scene = findScene(state, args.sceneId || null, draftState);
+    const scene = findScene(state, args.sceneId, draftState, ACTIVE_SCENE_TOOLS.has(toolName));
     const map = getMapForScene(scene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
     const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
     const ops = [];
     let summary = {};
+
+    if (toolName === 'cast_spell') {
+      if (args.action === 'preview') throw fail('预览须单独调用');
+      const payload = spellPayload(args, scene);
+      const type = args.action === 'undo' ? 'scene.spell.undo' : 'scene.spell.cast';
+      return { ops: [{ type, payload }], summary: { tool: toolName, sceneId: scene.id, resolutionId: payload.resolutionId, action: type } };
+    }
+    if (toolName === 'manage_party') {
+      const { action } = args;
+      if (!['assign','return','disband'].includes(action)) throw fail('list 应独立调用');
+      const payload = { action, sceneId: scene.id };
+      if (action !== 'disband') payload.groupId = asString(args.groupId, 'groupId', { maxLength: 160 });
+      if (action === 'assign') {
+        payload.targetSceneId = asString(args.targetSceneId, 'targetSceneId', { maxLength: 160 });
+        if (args.name) payload.name = asString(args.name, 'name', { maxLength: 60 });
+        if (args.spawnPointId) payload.spawnPointId = asString(args.spawnPointId, 'spawnPointId', { maxLength: 160 });
+        for (const key of ['userIds','tokenIds']) {
+          if (key === 'tokenIds' && args[key] == null) continue;
+          if (!Array.isArray(args[key]) || args[key].length > 64 || (key === 'userIds' && !args[key].length)) throw fail(key + ' 无效');
+          payload[key] = args[key].map(id => asString(id, key, { maxLength: 160 }));
+        }
+      }
+      return { ops: [{ type: 'scene.party', payload }], summary: { tool: toolName, ...payload } };
+    }
+    if (toolName === 'manage_trigger') {
+      const action = asString(args.action, 'action');
+      const sceneId = String(scene.id);
+      const payload = { sceneId, action };
+      if (action === 'upsert') {
+        const definition = asObject(args.trigger, 'trigger');
+        const id = asString(definition.id, 'trigger.id', { maxLength: 160 });
+        if (args.triggerId != null && args.triggerId !== id) throw fail('trigger.id 与 triggerId 不一致');
+        if (Object.hasOwn(definition, 'fired')) throw fail('触发记录由服务器维护，请使用 reset 重置');
+        const name = asString(definition.name, 'trigger.name', { maxLength: 60 });
+        const rect = asObject(definition.rect, 'trigger.rect');
+        for (const key of ['x1', 'y1', 'x2', 'y2']) asFiniteNumber(rect[key], 'trigger.rect.' + key);
+        if (!['once', 'token', 'party', 'repeat'].includes(definition.mode)) throw fail('无效的 trigger.mode');
+        if (definition.enabled !== undefined && typeof definition.enabled !== 'boolean') throw fail('trigger.enabled 必须是布尔值');
+        if (!Array.isArray(definition.effects) || !definition.effects.length || definition.effects.length > 8 || definition.effects.some(effect =>
+          !['damage', 'door', 'handout', 'sound', 'reveal'].includes(effect?.type))) throw fail('无效的 trigger.effects');
+        payload.trigger = { id, name, rect, mode: definition.mode, enabled: definition.enabled !== false, effects: definition.effects };
+      } else if (action === 'delete' || action === 'reset') {
+        payload.triggerId = asString(args.triggerId, 'triggerId', { maxLength: 160 });
+      } else throw fail('写入只支持 upsert、delete、reset，查询请单独调用 list 或 get');
+      ops.push({ type: 'scene.trigger', payload });
+      return { ops, summary: { tool: toolName, sceneId, action, triggerId: payload.triggerId ?? payload.trigger.id } };
+    }
+    if (toolName === 'set_party_movement_locked') {
+      if (typeof args.locked !== 'boolean') throw fail('locked 必须是布尔值');
+      const sceneId = String(scene.id);
+      ops.push({ type: 'scene.settings.patch', payload: { sceneId, patch: { partyMovementLocked: args.locked } } });
+      return { ops, summary: { tool: toolName, sceneId, locked: args.locked } };
+    }
+    if (toolName === 'undo_move') {
+      const tokenId = asString(args.tokenId, 'tokenId');
+      const moveId = asString(args.moveId, 'moveId');
+      const receipt = getUndoMove();
+      if (!receipt || receipt.sceneId !== scene.id || receipt.tokenId !== tokenId || receipt.moveId !== moveId) {
+        throw fail('本次路线不可撤销或已失效', 'move_undo_unavailable');
+      }
+      ops.push({ type: 'token.undoMove', payload: { sceneId: String(scene.id), tokenId, moveId } });
+      return { ops, summary: { tool: toolName, tokenId, moveId } };
+    }
+    if (toolName === 'group_check') {
+      const world = activeWorldV2(state);
+      if (!Array.isArray(args.tokenIds) || !args.tokenIds.length || args.tokenIds.length > 32) throw fail('需指定 1 至 32 个棋子');
+      const tokenIds = args.tokenIds.map(id => asString(id, 'tokenIds[]'));
+      if (new Set(tokenIds).size !== tokenIds.length) throw fail('棋子不能重复');
+      const participants = tokenIds.map(tokenId => {
+        const token = findToken(scene, tokenId, draftState);
+        const base = findActor(world, token.actorId, draftState);
+        if (!base) throw fail('找不到棋子角色', 'actor_not_found');
+        const actor = token.actorLink === false ? mergeActorDelta(base, token.actorDelta) : base;
+        return { tokenId, actor, name: token.name || actor.name || tokenId };
+      });
+      const formula = args.formula == null ? '' : asString(args.formula, 'formula', { maxLength: 256 });
+      const check = args.check == null ? '' : asString(args.check, 'check', { maxLength: 128 });
+      const dc = args.dc == null ? null : asFiniteNumber(args.dc, 'dc');
+      let rolled;
+      try { rolled = groupCheck(participants, getRuleset(), { formula, check, dc }); }
+      catch (error) { throw fail(error.message); }
+      ops.push({ type: 'chat.append', payload: { event: 'roll', text: rolled.text, data: { tokenIds } } });
+      return { ops, summary: { tool: toolName, ...rolled } };
+    }
 
     if (toolName === 'move_token') {
       const tokenId = asString(args.tokenId, 'tokenId');
@@ -2535,7 +2766,7 @@ export function createMcpRuntime({
         });
       }
       if (args.narration) {
-        ops.push({ type: 'chat.append', payload: { event: chatEvent, text: asString(args.narration, 'narration') } });
+        ops.push({ type: 'chat.append', payload: { event: chatEvent, text: asString(args.narration, 'narration'), data: { tokenIds: args.tokenIds } } });
       }
       summary = {
         tool: 'apply_hp_change',
@@ -3303,7 +3534,7 @@ export function createMcpRuntime({
         });
       }
 
-      if (activateTargetScene && String(worldV2.activeSceneId) !== String(targetScene.id)) {
+      if (activateTargetScene && String(draftState?.activeSceneId || worldV2.activeSceneId) !== String(targetScene.id)) {
         ops.push({ type: 'scene.activate', payload: { sceneId: String(targetScene.id) } });
         if (draftState) draftState.activeSceneId = String(targetScene.id);
       }
@@ -3614,20 +3845,18 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'set_window_shutter') {
-      const scene = findScene(state, args.sceneId || null, draftState);
       const featureId = asString(args.featureId, 'featureId', { maxLength: 160 });
-      const win = listSceneWindows(scene, getMapForScene(scene)).find(item => item.id === featureId);
+      const win = listSceneWindows(scene, map).find(item => item.id === featureId);
       if (!win || win.destroyed || typeof args.shuttered !== 'boolean') throw fail('窗户不存在、已损坏或窗板状态无效', 'invalid_argument');
       const payload = { sceneId: String(scene.id), featureId, shuttered: args.shuttered };
       return { ops: [{ type: 'scene.window.shutter', payload }], summary: { tool: toolName, ...payload } };
     }
 
     if (toolName === 'traverse_window') {
-      const scene = findScene(state, args.sceneId || null, draftState);
       const sceneId = String(scene.id);
       const featureId = asString(args.featureId, 'featureId', { maxLength: 160 });
       const tokenId = asString(args.tokenId, 'tokenId', { maxLength: 160 });
-      const mapPackage = getMapForScene(scene) || {};
+      const mapPackage = map;
       const token = findToken(scene, tokenId, draftState);
       const feature = (mapPackage.features || []).find(f => String(f?.id ?? '') === featureId) || null;
       const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: { role: 'gm' } });
@@ -3637,7 +3866,6 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'manage_lights') {
-      const scene = findScene(state, args.sceneId || null, draftState);
       const sceneId = String(scene.id);
       const action = asString(args.action, 'action').toLowerCase();
       if (action === 'place') {
@@ -3723,10 +3951,13 @@ export function createMcpRuntime({
         throw fail('visibility 必须为 public 或 gm', 'invalid_argument');
       }
       const displayText = speaker ? `【${speaker}】${text}` : text;
+      const channel = args.channel ?? 'public';
+      if (!['public','scene','party'].includes(channel)) throw fail('未知频道');
       ops.push({
         type: 'chat.append',
         payload: {
           event: 'narration',
+          channel, ...(channel === 'party' ? { groupId: asString(args.groupId, 'groupId', { maxLength: 160 }) } : {}),
           text: displayText,
           data: {
             kind: 'narration',
@@ -3757,6 +3988,9 @@ export function createMcpRuntime({
       const hasSpell = args.spellLevel !== undefined && args.spellLevel !== null;
       const hasResource = typeof args.resourceId === 'string' && args.resourceId.trim().length > 0;
       const hasItem = typeof args.itemId === 'string' && args.itemId.trim().length > 0;
+      if (args.unlimited !== undefined && (typeof args.unlimited !== 'boolean' || !hasItem || args.delta !== undefined)) {
+        throw fail('unlimited 只能与 itemId 配合使用且不能指定 delta');
+      }
       const targetKinds = [hasSpell, hasResource, hasItem].filter(Boolean).length;
       if (targetKinds !== 1) {
         throw fail('请在 spellLevel、resourceId、itemId 中恰好指定一项');
@@ -3797,6 +4031,21 @@ export function createMcpRuntime({
         const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
         const inv = Array.isArray(actor.system?.inventory) ? actor.system.inventory : [];
         const foundItem = inv.find(entry => String(entry?.id) === itemId);
+        if (args.unlimited !== undefined) {
+          if (!foundItem) throw fail('背包中找不到物品', 'item_not_found');
+          const item = { ...structuredClone(foundItem), unlimited: args.unlimited };
+          ops.push({ type: 'actor.runtime.perform', payload: { actorId, operation: { type: 'item.upsert', item } } });
+          if (draftState) draftState.unlimited.set(JSON.stringify([actorId, itemId]), args.unlimited);
+          return { ops, summary: { tool: toolName, actorId, itemId, unlimited: args.unlimited } };
+        }
+        const unlimited = draftState?.unlimited.get(JSON.stringify([actorId, itemId])) ?? foundItem?.unlimited === true;
+        if (delta < 0 && unlimited) {
+          ops.push({ type: 'chat.append', payload: {
+            event: 'combat', data: { actorId },
+            text: args.narration ? asString(args.narration, 'narration') : `${actorName} 使用「${foundItem.name || itemId}」（免耗）`,
+          } });
+          return { ops, summary: { tool: toolName, actorId, resourceKind: 'item', target: itemId, delta: 0, requestedDelta: delta, unlimited: true } };
+        }
         const bypassAmmo = Boolean(
           delta < 0
           && foundItem?.category === 'ammo'
@@ -3876,51 +4125,44 @@ export function createMcpRuntime({
 
     if (toolName === 'rest_actor') {
       const worldV2 = activeWorldV2(state);
+      const kind = args.kind ?? 'long';
+      if (!['short', 'long'].includes(kind)) throw fail('kind 必须为 short 或 long');
       const rawIds = Array.isArray(args.actorIds) && args.actorIds.length
         ? args.actorIds
         : (args.actorId ? [args.actorId] : []);
       if (!rawIds.length) throw fail('请提供至少一个 actorIds');
       const restedActors = [];
-      for (const rawId of rawIds) {
-        const actorId = asString(rawId, 'actorIds[]', { maxLength: 160 });
+      const alreadyRested = [];
+      const ruleset = getRuleset();
+      const ids = new Set(rawIds.map(id => asString(id, 'actorIds[]', { maxLength: 160 })));
+      for (const actorId of ids) {
         const actor = findActor(worldV2, actorId, draftState);
         if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
-        const usesFormHealth = Array.isArray(actor.system?.forms) && !actor.system?.spellcasting;
-        if (usesFormHealth) {
-          ops.push({
-            type: 'actor.runtime.perform',
-            payload: { actorId: String(actor.id), operation: { type: 'health.healing', amount: 9999, damageType: 'B' } },
-          });
-          ops.push({
-            type: 'actor.runtime.perform',
-            payload: { actorId: String(actor.id), operation: { type: 'health.healing', amount: 9999, damageType: 'L' } },
-          });
-          for (const res of actor.system?.runtime?.customResources || []) {
-            if (res?.id && Number(res.max) > 0) {
-              ops.push({
-                type: 'actor.runtime.perform',
-                payload: { actorId: String(actor.id), operation: { type: 'resource.set-current', resourceId: String(res.id), value: Number(res.max) } },
-              });
-            }
-          }
-        } else {
-          ops.push({
-            type: 'actor.runtime.perform',
-            payload: { actorId: String(actor.id), operation: { type: 'rest.long' } },
-          });
+        const operation = { type: `rest.${kind}` };
+        // A no-op actor would reject the entire atomic group. Only preflight
+        // stand-alone rests, since earlier batch operations may change HP.
+        if (!draftState && ids.size > 1 && ruleset?.actor?.applyRuntimeOperation
+          && ruleset.actor.applyRuntimeOperation(structuredClone(actor), operation, { ruleset }).blocked === 'already_rested') {
+          alreadyRested.push(actorId);
+          continue;
         }
+        ops.push({ type: 'actor.runtime.perform', payload: { actorId, operation } });
         restedActors.push({ actorId: String(actor.id), name: actor.name || String(actor.id) });
       }
+      if (!restedActors.length) throw fail('所选角色没有需要恢复的项目', 'already_rested');
       const namesText = restedActors.map(a => a.name).join('、');
       ops.push({
         type: 'chat.append',
         payload: {
           event: 'healing',
-          text: args.narration ? asString(args.narration, 'narration') : `${namesText} 完成了长休，生命值与资源已恢复。`,
+          data: { actorIds: restedActors.map(a => a.actorId) },
+          text: args.narration ? asString(args.narration, 'narration') : `${namesText} 完成了${kind === 'short' ? '短休' : '长休'}。`,
         },
       });
       summary = {
         tool: 'rest_actor',
+        kind,
+        alreadyRested,
         actorIds: restedActors.map(a => a.actorId),
         actors: restedActors,
       };
@@ -4051,6 +4293,17 @@ export function createMcpRuntime({
       throw fail(`当前 MCP 处于只读模式（RPGMAP_MCP_READONLY=1），拒绝执行写入工具：${name}`, 'mcp_readonly');
     }
 
+    // Capture the origin before any await. The server checks it again inside
+    // the serialized commit. A switch in the batch changes only its draft.
+    const worldSnapshot = name === 'roll_dice' && !rawArgs?.postToChat ? null : getWorld();
+    const state = worldSnapshot?.state;
+    const sceneOrigin = { worldId: worldSnapshot?.worldId, activeSceneId: state?.preferences?.worldV2?.activeSceneId };
+    const commit = async request => {
+      const operationId = `mcp-${randomUUID()}`;
+      const result = await commitOperations({ ...request, operationId, sceneOrigin });
+      return { ...result, operationId };
+    };
+
     if (name === 'roll_dice') {
       const args = asObject(rawArgs || {}, 'arguments');
       const postToChat = args.postToChat === true;
@@ -4111,7 +4364,7 @@ export function createMcpRuntime({
       const blind = args.blind === true || rawVisibility === 'gm' || rawVisibility === 'blind';
       const visibility = blind ? 'gm' : 'public';
 
-      let revision = null;
+      let receipt = null;
       if (postToChat) {
         const parts = results.map(r => formatRollSummary(r, { label: r.label || '', blind }));
         const chatText = `${label && results.length > 1 ? `${label}：` : ''}${parts.join('；')}${results.length > 1 ? `（总计 ${grandTotal}）` : ''}`;
@@ -4132,7 +4385,7 @@ export function createMcpRuntime({
             results,
             grandTotal,
           };
-        const committed = await commitOperations({
+        receipt = await commit({
           operations: [{
             type: 'chat.append',
             payload: {
@@ -4141,10 +4394,8 @@ export function createMcpRuntime({
               data: chatData,
             },
           }],
-          operationId: `mcp-${randomUUID()}`,
           sourceLabel: 'MCP:roll_dice',
         });
-        revision = committed?.revision ?? null;
       }
 
       return toolJsonResult({
@@ -4157,12 +4408,9 @@ export function createMcpRuntime({
         postedToChat: postToChat,
         blind,
         visibility,
-        ...(revision !== null ? { revision } : {}),
+        ...(receipt ? { revision: receipt.revision, operationId: receipt.operationId } : {}),
       });
     }
-
-    const worldSnapshot = getWorld();
-    const state = worldSnapshot?.state;
 
     if (name === 'search_compendium') {
       const args = asObject(rawArgs || {}, 'arguments');
@@ -4229,7 +4477,7 @@ export function createMcpRuntime({
       let token = null;
       let actor = null;
       if (args.tokenId) {
-        const scene = findScene(state, args.sceneId || null);
+        const scene = findScene(state, args.sceneId);
         token = findToken(scene, asString(args.tokenId, 'tokenId', { maxLength: 160 }));
         actor = findActor(worldV2, token.actorId);
         if (!actor) throw fail(`棋子 ${token.id} 关联的角色不存在`, 'actor_not_found');
@@ -4237,7 +4485,7 @@ export function createMcpRuntime({
         const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
         actor = findActor(worldV2, actorId);
         if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
-        const scene = findScene(state, args.sceneId || null);
+        const scene = findScene(state, args.sceneId);
         token = (scene.tokens || []).find(t => String(t.actorId) === String(actor.id)) || null;
       } else {
         throw fail('请提供 actorId 或 tokenId');
@@ -4317,13 +4565,13 @@ export function createMcpRuntime({
       if (args.narration) {
         ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
       }
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: 'MCP:grant_compendium_item',
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
         revision: committed?.revision ?? null,
         tool: 'grant_compendium_item',
         actorId: String(actor.id),
@@ -4410,13 +4658,13 @@ export function createMcpRuntime({
           data: { kind: 'xp-award', mode, amount, reason, results },
         },
       });
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: 'MCP:award_xp',
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
         revision: committed?.revision ?? null,
         tool: 'award_xp',
         mode,
@@ -4501,13 +4749,13 @@ export function createMcpRuntime({
           },
         },
       ];
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: 'MCP:apply_level_up',
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
         revision: committed?.revision ?? null,
         tool: 'apply_level_up',
         actorId: String(actor.id),
@@ -4538,7 +4786,7 @@ export function createMcpRuntime({
     if (name === 'play_audio') {
       const args = asObject(rawArgs || {}, 'arguments');
       const syncPayload = {
-        sceneId: String(findScene(state, null).id),
+        sceneId: String(findScene(state, args.sceneId, null, true).id),
         trackId: args.trackId ? String(args.trackId).trim() : null,
         trackUrl: args.trackUrl ? String(args.trackUrl).trim() : null,
         ambienceId: args.ambienceId ? String(args.ambienceId).trim() : null,
@@ -4558,7 +4806,7 @@ export function createMcpRuntime({
       const visibility = ['all', 'selected', 'gm'].includes(String(args.visibility || ''))
         ? String(args.visibility) : 'all';
       const handout = {
-        sceneId: String(findScene(state, null).id),
+        sceneId: String(findScene(state, args.sceneId, null, true).id),
         id: args.id ? String(args.id).trim() : `handout-${randomUUID().slice(0, 8)}`,
         title,
         content,
@@ -4576,7 +4824,7 @@ export function createMcpRuntime({
 
     if (name === 'ping_map') {
       const args = asObject(rawArgs || {}, 'arguments');
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
       const map = getMapForScene(scene) || {};
       let x = Number(args.x);
       let y = Number(args.y);
@@ -4603,10 +4851,36 @@ export function createMcpRuntime({
       return toolJsonResult({ status: 'ok', tool: 'ping_map', ping });
     }
 
+    if (name === 'cast_spell' && rawArgs?.action === 'preview') {
+      const scene = findScene(state, rawArgs.sceneId, null, true);
+      const payload = spellPayload(rawArgs, scene);
+      const { targetIds, area, gmNotes, resource, terrainEnabled, errors, mode } = previewSpellCast(state, payload, {
+        mapPackage: getMapForScene(scene), ruleset: getRuleset(), source: MCP_VIEWER,
+      });
+      return toolJsonResult({ status: 'preview', sceneId: scene.id, revision: worldSnapshot.revision, spellId: payload.spellId,
+        targetIds, area, resource, gmNotes, terrainEnabled, errors, mode });
+    }
+    if (name === 'manage_party' && rawArgs?.action === 'list') {
+      const world = activeWorldV2(state);
+      return toolJsonResult({ revision: worldSnapshot.revision, activeSceneId: world.activeSceneId,
+        routing: world.sceneRouting || null, users: getPartyUsers(),
+        scenes: world.scenes.map(scene => ({ id: scene.id, name: scene.name, mapPackage: scene.mapPackage })) });
+    }
+    if (name === 'manage_trigger' && ['list', 'get'].includes(rawArgs?.action)) {
+      const scene = findScene(state, rawArgs.sceneId, null, true);
+      const triggers = scene.triggers || [];
+      const scope = { sceneId: String(scene.id), revision: worldSnapshot.revision };
+      if (rawArgs.action === 'list') return toolJsonResult({ ...scope, triggers });
+      const id = asString(rawArgs.triggerId, 'triggerId', { maxLength: 160 });
+      const trigger = triggers.find(item => item.id === id);
+      if (!trigger) throw fail('找不到指定的场景触发器', 'trigger_not_found');
+      return toolJsonResult({ ...scope, trigger });
+    }
     if (name === 'get_map_state') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
+      const receipt = isReadOnly ? null : getUndoMove();
       const map = getMapForScene(scene) || {};
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       const { definitions, byId } = resolveStatusCatalog(state);
@@ -4641,7 +4915,10 @@ export function createMcpRuntime({
         worldName: worldV2.name || worldSnapshot.worldId,
         revision: worldSnapshot.revision,
         readOnly: isReadOnly,
+        sceneId: String(scene.id),
         activeSceneId: String(worldV2.activeSceneId || scene.id),
+        partyMovementLocked: scene.settings?.partyMovementLocked === true,
+        undoMove: receipt?.sceneId === scene.id ? receipt : null,
         scene: {
           id: String(scene.id),
           name: scene.name || scene.id,
@@ -4670,7 +4947,7 @@ export function createMcpRuntime({
           disposition: resolveActorDisposition(actor),
           health: extractHealthSummary(actor, null, activeRuleset),
         })),
-        combat: formatCombatSummary(state?.preferences?.combatSystem?.combat || null, scene, worldV2),
+        combat: formatCombatSummary(scene.id === worldV2.activeSceneId ? state?.preferences?.combatSystem?.combat : null, scene, worldV2),
         ambientMode: resolveSceneAmbientMode(scene),
         defaultMaxVisionMeters: resolveSceneDefaultMaxVisionMeters(scene),
         lights: resolveEffectiveSceneLights(scene, scene.sceneEvents).map(light => {
@@ -4736,7 +5013,7 @@ export function createMcpRuntime({
     if (name === 'preview_move_path') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
       const map = getMapForScene(scene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
       const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
       const tokenId = asString(args.tokenId, 'tokenId');
@@ -4850,7 +5127,7 @@ export function createMcpRuntime({
 
     if (name === 'query_area_targets') {
       const args = asObject(rawArgs || {}, 'arguments');
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
       const map = getMapForScene(scene) || { metersPerUnit: 1, features: [] };
       const { area, scale } = resolveAreaSpec(state, scene, map, args);
       const casterTokenId = args.casterTokenId || args.anchorTokenId || null;
@@ -4890,7 +5167,7 @@ export function createMcpRuntime({
 
     if (name === 'list_scene_portals') {
       const args = asObject(rawArgs || {}, 'arguments');
-      const scene = findScene(state, args.sceneId ? asString(args.sceneId, 'sceneId', { maxLength: 160 }) : null);
+      const scene = findScene(state, args.sceneId == null ? null : asString(args.sceneId, 'sceneId', { maxLength: 160 }));
       const map = getMapForScene(scene) || {};
       const floorFilter = args.floorId !== undefined && args.floorId !== null && String(args.floorId).trim() !== ''
         ? asString(args.floorId, 'floorId', { maxLength: 160 })
@@ -4923,7 +5200,7 @@ export function createMcpRuntime({
         throw fail('单次 execute_operations 最多包含 24 个子动作');
       }
       const worldV2 = activeWorldV2(state);
-      const activeScene = findScene(state, null);
+      const activeScene = findScene(state, args.sceneId, null, true);
       const draftState = {
         activeSceneId: String(worldV2.activeSceneId || activeScene.id),
         attackAreasByScene: new Map(),
@@ -4938,6 +5215,7 @@ export function createMcpRuntime({
         removedMarkerIdsByScene: new Map(),
         actorDispositions: new Map(),
         tokenDispositions: new Map(),
+        unlimited: new Map(),
       };
       const allOps = [];
       const summaries = [];
@@ -4955,14 +5233,15 @@ export function createMcpRuntime({
       if (args.narration) {
         allOps.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
       }
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: allOps,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: args.name ? `MCP:${args.name}` : 'MCP:execute_operations',
       });
       return toolJsonResult({
         status: 'committed',
         name: args.name || null,
+        operationId: committed.operationId,
+        sceneId: draftState.activeSceneId,
         revision: committed.revision,
         steps: summaries.map(summary => withDamageResult(summary, committed)),
       });
@@ -4970,13 +5249,15 @@ export function createMcpRuntime({
 
     if (WRITE_TOOLS.includes(name)) {
       const compiled = compileSingleAction(state, name, rawArgs);
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: compiled.ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: `MCP:${name}`,
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
+        sceneId: compiled.ops.findLast(op => op.type === 'scene.activate')?.payload.sceneId
+          ?? rawArgs?.sceneId?.trim() ?? sceneOrigin.activeSceneId,
         revision: committed.revision,
         ...withDamageResult(compiled.summary, committed),
       });
@@ -5016,8 +5297,8 @@ export function createMcpRuntime({
             version: appVersion,
           },
           instructions: isReadOnly
-            ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、get_actor_sheet、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
-            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；跨图迁团/分队优先使用 transition_scene_tokens（读取 get_map_state.spawnPoints）；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；施法或消耗道具后用 spend_resource 扣减法术位/资源/充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
+            ? `RPGmap 只读模式。当前开放 ${READONLY_TOOLS.join('、')}。roll_dice 只计算结果，不能写入聊天。`
+            : '先用 get_map_state 和 get_actor_sheet 确认场景、目标及角色。用 search_compendium、get_compendium_item 查资料，按需 grant_compendium_item。用 manage_party 查询玩家、分队或归队，跨图搬运棋子可用 transition_scene_tokens。用 manage_trigger 管理场景机关，post_narration 指定聊天频道。行动前用 preview_move_path 或 query_area_targets 预演。已学法术用 cast_spell 预览和结算，读取 gmNotes，避免重复扣费。只对未结算消耗使用 spend_resource。用 rest_actor 休息。关联写入可通过 execute_operations 原子提交。',
         },
       };
     }

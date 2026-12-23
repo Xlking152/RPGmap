@@ -37,7 +37,7 @@ const historical370 = [
   },
 ];
 
-export const STANDARD_BUNDLED_MAPS = Object.freeze([
+const originalScenarios = Object.freeze([
   Object.freeze({
     id: 'frontier-tavern-inn',
     version: '1.0.1',
@@ -72,6 +72,25 @@ export const STANDARD_BUNDLED_MAPS = Object.freeze([
   }),
 ]);
 
+export const STANDARD_BUNDLED_MAPS = Object.freeze([
+  ...originalScenarios,
+  Object.freeze({
+    id: 'harbor-warehouse', version: '1.0.0', sourceDir: 'maps/harbor-warehouse',
+    filename: 'HarborWarehouse-1.0.0.rpgmap', localized: '港口仓库-1.0.0.rpgmap',
+    fingerprint: '66afb08def911944ce27c778a27cb58353804bd71c86b9457a24c989ab0a7fc0',
+  }),
+  Object.freeze({
+    id: 'mountain-pass-fort', version: '1.0.0', sourceDir: 'maps/mountain-pass-fort',
+    filename: 'MountainPassFort-1.0.0.rpgmap', localized: '山隘哨堡-1.0.0.rpgmap',
+    fingerprint: '4ed3765f66c439bc1fa3511e821e6a6dd0f4e9f7e6483efd5f76cf3e8e1b75ad',
+  }),
+  Object.freeze({
+    id: 'underground-temple', version: '1.0.0', sourceDir: 'maps/underground-temple',
+    filename: 'UndergroundTemple-1.0.0.rpgmap', localized: '地下神殿-1.0.0.rpgmap',
+    fingerprint: '592e9a2f416f6b8b461042111aa16fdee22f90caa10bffee315c8a80b05866ea',
+  }),
+]);
+
 export const LANZHOU_REGION = Object.freeze({
   id: 'lanzhou-region', version: '1.3.0', kind: 'region-bundle',
   filename: 'Lanzhou-1.3.0.rpgmap', localized: '北宋兰州城-1.3.0.rpgmap',
@@ -80,7 +99,7 @@ export const LANZHOU_REGION = Object.freeze({
 
 export function releaseMapFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
-  if (['3.8.0', '3.8.1', '3.8.2'].includes(baseVersion)) return LANZHOU_REGION;
+  if (['3.8.0', '3.8.1', '3.8.2', '4.0.0'].includes(baseVersion)) return LANZHOU_REGION;
   const version = maps.get(baseVersion);
   if (!version) throw new Error('未登记此应用版本的正式地图');
   const { fingerprint, published } = resolveLanzhouExportPreset(version);
@@ -98,7 +117,8 @@ export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
   const extra = baseVersion === '3.7.0' ? historical370
-    : primary.kind === 'region-bundle' ? STANDARD_BUNDLED_MAPS : [];
+    : baseVersion === '4.0.0' && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? STANDARD_BUNDLED_MAPS
+      : primary.kind === 'region-bundle' ? originalScenarios : [];
   return [primary, ...extra.map(({ sourceDir, ...item }) => item)];
 }
 

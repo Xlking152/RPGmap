@@ -1,4 +1,6 @@
 import { mergeActorDelta } from '../token/actor.js';
+import { resolveActorDisposition } from '../actor/classification.js';
+import { resolveActorEffects } from '../status/model.js';
 import { normalizeFogState } from './fog.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import { canControlAffiliation, canPlaceActorTemplate } from '../permissions/model.js';
@@ -12,6 +14,7 @@ import {
   visionOccludersForSource,
 } from '../spatial/kernel.js';
 import { journalVisibleToAudience } from '../journal/model.js';
+import { partyOf, playerSceneId } from '../world/scene-parties.js';
 import {
   ambientModeToSceneLighting,
   resolveSceneAmbientMode,
@@ -325,7 +328,7 @@ function targetedMovementProjection(state, rawState, context, previousProjection
           selected = clone(token);
           if (policy.invisible && selected.audienceVisibility !== 'allied-invisible') selected = { ...selected, audienceVisibility: 'allied-invisible' };
         } else selected = restrictedToken(token, { level, vision, metersPerUnit,
-          opaqueIdFor: context.opaqueIdFor, actor: level === 'vague' ? null : actor, definitions });
+          opaqueIdFor: context.opaqueIdFor, actor: level === 'vague' ? null : actor, definitions, ruleset: context.ruleset });
       }
     }
     if (selectionKind(selected) !== record.kind || selected && (String(selected.id) !== record.id || String(selected.actorId) !== record.actorId)) return null;
@@ -710,11 +713,27 @@ function actorPlacementGranted(actor, context) {
   return canPlaceActorTemplate(actor, grants);
 }
 
+// Calculate the band on the authoritative document. No percentages, derived
+// attributes or wound counts cross the audience boundary.
+export function publicHealthBand(token, actor, ruleset, definitions = new Map()) {
+  if (!actor || resolveActorDisposition(actor, token) !== 'hostile' || !ruleset?.actor?.derive) return null;
+  try {
+    const subject = token.actorLink === false ? mergeActorDelta(actor, token.actorDelta) : actor;
+    const effects = subject.effects?.length ? resolveActorEffects(subject, [...definitions.values()]) : [];
+    const health = ruleset.actor.derive(subject, { ruleset, effects })?.health;
+    if (!(health?.max > 0) || !Number.isFinite(health.current)) return null;
+    if (health.dead || health.current <= 0) return '倒地';
+    const ratio = health.current / health.max;
+    return ratio > .75 ? '健康' : ratio > .5 ? '轻伤' : ratio > .25 ? '重伤' : '危急';
+  } catch { return null; }
+}
+
 function restrictedToken(token, {
   level = 'precise', vision = null, metersPerUnit = 1, opaqueIdFor = null,
-  actor = null, definitions = new Map(),
+  actor = null, definitions = new Map(), ruleset = null,
 } = {}) {
   const vague = level === 'vague';
+  const band = vague ? null : publicHealthBand(token, actor, ruleset, definitions);
   const opaque = typeof opaqueIdFor === 'function'
     ? opaqueIdFor
     : (kind, value) => `audience-${kind}-${String(value)}`;
@@ -750,6 +769,7 @@ function restrictedToken(token, {
     showName: vague ? false : token.showName !== false,
     effects: [],
     publicStatuses: vague || !actor ? [] : publicStatusesForToken(token, actor, definitions),
+    ...(band ? { publicHealthBand: band } : {}),
     controllerUserIds: [],
     visibility: { mode: 'public', userIds: [] },
     vision: {
@@ -811,6 +831,73 @@ function projectMarker(marker, context, parties) {
   return null;
 }
 
+// Restrict the shell *before* choosing observers, allies, override actors or
+// journal access. In particular, a shared partyId is not a grant to inspect
+// actors currently travelling with another group.
+function scopePartyScene(state, userId) {
+  const world = state.preferences.worldV2;
+  const member = partyOf(world, userId);
+  const id = playerSceneId(world, userId);
+  const scene = world.scenes.find(item => item.id === id);
+  if (!scene) throw Object.assign(new Error('分队场景不可用'), { code:'scene_not_found' });
+  const local = new Set(scene.tokens.map(t => t.actorId));
+  const elsewhere = new Set();
+  for (const other of world.scenes) {
+    if (other !== scene) for (const token of other.tokens) elsewhere.add(token.actorId);
+  }
+  world.actors = world.actors.filter(actor => local.has(actor.id) || !elsewhere.has(actor.id));
+  if (world.activeSceneId !== id) {
+    state.preferences.combatSystem = clone(scene.combatSystem || { schemaVersion:1, combat:null });
+  }
+  world.activeSceneId = id;
+  world.scenes = [scene];
+  world.sceneRouting = { groups:member ? [{ id:member.id, name:member.name, sceneId:id }] : [] };
+  if (scene.mapPackage) {
+    state.mapId = scene.mapPackage.id;
+    state.mapVersion = scene.mapPackage.version;
+  }
+  state.preferences.featureStates = clone(scene.featureStates || {});
+  state.preferences.gridVisible = scene.settings?.gridVisible !== false;
+  delete state.preferences.featureInteractions;
+  delete state.characters;
+  for (const key of ['parentSceneId','parentSceneKey','instanceKey','sourcePortalId','templateBaseline']) delete scene[key];
+  // Keep local activation areas so players can still request a portal. The
+  // server resolves the destination from the canonical portal on approval.
+  if (Array.isArray(scene.dynamicPortals)) {
+    scene.dynamicPortals = scene.dynamicPortals.map(portal => {
+      if (portal.kind !== 'scene') return portal;
+      const local = { label:portal.isReturnPortal ? '返回' : '入口' };
+      for (const key of ['id','kind','x','y','radiusMeters','floorId','isReturnPortal','dynamic']) {
+        if (Object.hasOwn(portal,key)) local[key] = portal[key];
+      }
+      return local;
+    });
+  }
+  return member;
+}
+
+function scopedMessages(messages, sceneId, routed, member, userId) {
+  return messages.flatMap(message => {
+    if (message?.channel === 'party') {
+      if (!member || message.groupId !== member.id) return [];
+      const { partyRecipients, ...visible } = message;
+      if (partyRecipients !== undefined && (!Array.isArray(partyRecipients) || !partyRecipients.includes(userId))) return [];
+      message = visible;
+    } else if (message?.channel === 'scene' || (!message?.channel && message?.sceneId)) {
+      if (message.sceneId !== sceneId) return [];
+    } else if (message?.channel !== 'public' && (message?.channel || (routed && message?.type !== 'chat'))) {
+      // Old combat entries predate scene bindings, so cannot be attributed
+      // safely while parties are split.
+      return [];
+    }
+    if (message?.sceneId && message.sceneId !== sceneId) {
+      const { sceneId:origin, ...copy } = message;
+      return [copy];
+    }
+    return [message];
+  });
+}
+
 export function projectStateForAudience(rawState, rawContext = {}) {
   const state = projectionShell(rawState);
   if (!state) return state;
@@ -833,6 +920,8 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   };
   const world = state?.preferences?.worldV2;
   if (!plainObject(world)) return state;
+  const routed = context.role !== 'gm' && Boolean(world.sceneRouting);
+  const member = routed ? scopePartyScene(state, context.userId) : null;
   const actors = actorMap(world, true, context);
   if (context.role === 'gm') {
     const vision = currentVision(world, context, actors);
@@ -848,8 +937,15 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     return state;
   }
   delete world.templateLibrary;
+  // Trigger geometry, effects and activation history are GM data. The shell
+  // owns each scene object, so remove them before any fast path can return.
+  for (const scene of world.scenes) {
+    delete scene.triggers;
+    delete scene.combatSystem;
+  }
   const stamp = audienceKey(context);
-  const requestedCache = context.movementCache;
+  const requestedCache = routed || context.movementCache?.beforeState?.preferences?.worldV2?.sceneRouting
+    ? null : context.movementCache;
   const requestedPolicies = requestedCache && projectionPolicies.get(requestedCache.previousProjection?.preferences?.audienceVision);
   const movementCache = requestedCache && permissionsCacheable(context.user)
     && projectionAudiences.get(requestedCache.previousProjection?.preferences?.audienceVision) === stamp
@@ -1071,7 +1167,7 @@ export function projectStateForAudience(rawState, rawContext = {}) {
         const priorVagueActor = movementCache ? projectedActors.get(String(token.actorId)) : null;
         vagueActors.push(vagueActorDocuments.has(priorVagueActor) ? priorVagueActor : vagueActor(rawToken, context.opaqueIdFor));
       } else {
-        token = unchanged && prior?.audienceRestricted === true && prior.audienceVisibility === 'precise' ? prior : restrictedToken(rawToken, { level, vision, metersPerUnit, actor, definitions });
+        token = unchanged && prior?.audienceRestricted === true && prior.audienceVisibility === 'precise' ? prior : restrictedToken(rawToken, { level, vision, metersPerUnit, actor, definitions, ruleset: context.ruleset });
         visibleTokenIds.add(String(token.id));
         sceneVisibleTokenIds.add(String(token.id));
         referencedActorIds.add(String(actor.id));
@@ -1082,6 +1178,16 @@ export function projectStateForAudience(rawState, rawContext = {}) {
       projectedSceneTokensNext.push(token);
     }
     scene.tokens = projectedSceneTokensNext;
+    if (Array.isArray(scene.triggerNotices)) {
+      // Only explicit public output survives. Never forward newly added
+      // definition fields or identify a hidden / vaguely perceived token.
+      scene.triggerNotices = scene.triggerNotices.filter(notice => typeof notice?.id === 'string').map(notice => ({
+        id: notice.id,
+        text: typeof notice.text === 'string' ? notice.text : '',
+        cue: ['alarm', 'chime'].includes(notice.cue) ? notice.cue : null,
+        tokenId: sceneVisibleTokenIds.has(notice.tokenId) ? notice.tokenId : null,
+      }));
+    }
     scene.markers = (scene.markers || []).flatMap(marker => projectMarker(marker, context, parties) || []);
     scene.attackAreas = (scene.attackAreas || []).filter(area => area?.anchor?.type !== 'token'
       || sceneVisibleTokenIds.has(String(area.anchor.tokenId)));
@@ -1140,16 +1246,24 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   };
   const combat = state.preferences?.combatSystem?.combat;
   if (plainObject(combat)) {
+    const current = combat.combatants?.[combat.turnIndex || 0];
     combat.combatants = (combat.combatants || []).filter(item => visibleTokenIds.has(String(item?.tokenId ?? '')));
     if (!combat.combatants.length) state.preferences.combatSystem.combat = null;
-    else combat.turnIndex = Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0));
+    else {
+      const index = combat.combatants.indexOf(current);
+      combat.turnIndex = Math.max(0, index);
+      if (index < 0) {
+        combat.turnHidden = true;
+        combat.turnOrigin = null;
+      }
+    }
   }
   const chat = state.preferences?.chatSystem;
   if (plainObject(chat)) {
     // Combat log text embeds names from an entire group. Reject the whole
     // entry if even one binding is private or has since disappeared.
     const known = { actors, tokens: visibleTokenIds };
-    chat.messages = (chat.messages || []).filter(message => (
+    chat.messages = scopedMessages(chat.messages || [], world.activeSceneId, routed, member, context.userId).filter(message => (
       !(message?.data?.visibility === 'gm' && context.role !== 'gm')
       && !referencesHiddenEntity(message.data, hiddenActorIds, hiddenTokenIds, known)
     ));
@@ -1187,6 +1301,7 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   }
   state.markers = clone(active?.markers || []);
   state.attackAreas = clone(active?.attackAreas || []);
+  if (routed || Object.hasOwn(state, 'sceneEvents')) state.sceneEvents = clone(active?.sceneEvents || []);
   state.audienceProjection = true;
   return state;
 }
@@ -1213,6 +1328,7 @@ export function matchesSourceFreeProjectionScope(previousProjection, rawContext 
 // Chat trimming, protected entity data and any non-chat mutation retain full
 // projection. The new audience key never changes the predecessor's metadata.
 export function advancePublicChatProjectionMetadata(previousProjection, projection, beforeState, afterState, rawContext = {}) {
+  if (beforeState?.preferences?.worldV2?.sceneRouting || afterState?.preferences?.worldV2?.sceneRouting) return null;
   const audience = projection?.preferences?.audienceVision;
   const previousAudience = previousProjection?.preferences?.audienceVision;
   const metadata = projectionPolicies.get(previousAudience);
@@ -1292,6 +1408,7 @@ export function advancePublicChatProjectionMetadata(previousProjection, projecti
 // Register the new recipient projection under a new key; never update the
 // predecessor's metadata or infer trust merely from a frozen object.
 export function advanceFogProjectionMetadata(previousProjection, projection, beforeState, afterState, rawContext = {}) {
+  if (beforeState?.preferences?.worldV2?.sceneRouting || afterState?.preferences?.worldV2?.sceneRouting) return null;
   const audience = projection?.preferences?.audienceVision;
   if (!audience) return projection;
   const next = { ...projection, preferences: { ...projection.preferences, audienceVision: { ...audience } } };
@@ -1362,7 +1479,8 @@ export function advanceFogProjectionMetadata(previousProjection, projection, bef
 
 export function canUserControlToken(state, tokenId, { user, userId } = {}) {
   const world = state?.preferences?.worldV2;
-  const scene = activeScene(world);
+  const scene = world?.sceneRouting
+    ? world.scenes.find(item => item.id === playerSceneId(world, userId)) : activeScene(world);
   const token = scene?.tokens?.find(item => String(item?.id ?? '') === String(tokenId));
   const actor = token ? actorMap(world).get(String(token.actorId)) : null;
   return Boolean(token && actor && tokenControlled(token, actor, { user, userId: String(userId ?? '') }));

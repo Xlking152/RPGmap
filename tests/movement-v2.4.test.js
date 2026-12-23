@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareRuleset } from '../src/ruleset/contract.js';
 import { createMovementAuthority } from '../src/movement/authority.js';
+import { createMovementHistory } from '../src/movement/history.js';
+import { movementRouteBands } from '../src/movement/distance.js';
+import { worldOperationsToDocumentWrites, documentWritesToWorldOperations } from '../src/documents/protocol.js';
 import { applyWorldOperations, markMovementAdjudicationRequired } from '../src/world/operations.js';
 
 function ruleset(capabilities = {}) {
@@ -54,6 +57,104 @@ function fixture({ budget = null } = {}) {
 }
 
 const status = { capabilities: { canMove: true, collisionBypassGroups: [] }, statusVersion: 'test' };
+
+test('multi-leg previews split at the ruleset speed and remaining turn budget using terrain costs', () => {
+  const value = fixture({ budget: 80 });
+  value.token.movement = { mode: 'swim', spentMeters: 10, turnKey: 'combat-a:1:0' };
+  const sourceMap = map();
+  const validate = createMovementAuthority(() => sourceMap);
+  const origin = { x: 10, y: 50 }, waypoints = [{ x: 20, y: 50 }, { x: 90, y: 50 }];
+  const inspection = validate({ ...value, origin, waypoints, movementMode: 'swim', status,
+    ruleset: ruleset({ speedMeters: 40 }), includeSegments: true });
+  assert.equal(inspection.code, 'movement_budget_exceeded');
+  const profile = movementRouteBands([origin, ...waypoints], inspection);
+  assert.deepEqual(profile.bands.map(b => b.kind), ['normal', 'extended', 'blocked']);
+  assert.equal(profile.segments[0].cost, 10);
+  assert.ok(profile.segments[1].cost > 70);
+  assert.equal(profile.cost, inspection.costMeters);
+  assert.equal(profile.distance, 80);
+  assert.equal(profile.remaining, 70);
+  assert.ok(profile.bands[0].points.at(-1).x < 40);
+  assert.deepEqual(profile.bands[1].points[0], profile.bands[0].points.at(-1));
+  assert.deepEqual(profile.bands[1].points.at(-1), profile.bands[2].points[0]);
+  assert.equal(movementRouteBands([origin, ...waypoints], {}, .5).distance, 40);
+});
+
+test('blocked routes retain safe segments and never report an invented cost for the blocked segment', () => {
+  const value = fixture(), sourceMap = map();
+  const origin = { x: 10, y: 50 }, waypoints = [{ x: 20, y: 50 }, { x: 90, y: 50 }];
+  const inspection = createMovementAuthority(() => sourceMap)({ ...value, origin, waypoints, status,
+    ruleset: ruleset(), includeSegments: true });
+  const profile = movementRouteBands([origin, ...waypoints], inspection);
+  assert.deepEqual(profile.bands.map(b => b.kind), ['normal', 'blocked']);
+  assert.deepEqual(profile.segments.map(s => s.cost), [10, null]);
+});
+
+function moveHistoryFixture() {
+  const { state, token, scene } = fixture({ budget: 14 });
+  token.movement = { ...token.movement, spentMeters: 4, turnKey: 'combat-a:1:0' };
+  scene.tokens.push({ ...structuredClone(token), id: 'token-b', y: 55 });
+  const sourceMap = map({ water: false });
+  const validate = createMovementAuthority(() => sourceMap);
+  const movementHistory = createMovementHistory();
+  const context = { movementHistory, source: { role: 'player', userId: 'alice' }, sessionId: 'session',
+    mapMetrics: sourceMap, validateTokenMovePath: args => validate({ ...args, ruleset: ruleset(), status }) };
+  const path = { type: 'token.movePath', payload: { sceneId: scene.id, tokenId: token.id, tokenIds: ['token-a', 'token-b'],
+    expectedOrigins: { 'token-a': { x: 10, y: 50 }, 'token-b': { x: 10, y: 55 } },
+    waypoints: [{ x: 15, y: 50 }, { x: 15, y: 55 }] } };
+  const moved = applyWorldOperations(state, [path], context);
+  const undo = { type: 'token.undoMove', payload: { sceneId: scene.id, tokenId: token.id, moveId: moved.results[0].moveId } };
+  return { state, context, moved, undo, path, commit: () => movementHistory.commit(state, moved, context.source, context.sessionId) };
+}
+
+test('group undo uses a private committed receipt, restores prior spend and round-trips the protocol', () => {
+  const { context, moved, undo, commit } = moveHistoryFixture();
+  const writes = worldOperationsToDocumentWrites([undo]);
+  assert.deepEqual(documentWritesToWorldOperations(writes), [undo]);
+  assert.throws(() => applyWorldOperations(moved.state, [undo], context), { code: 'movement_undo_stale' });
+  commit();
+  assert.equal(JSON.stringify(moved.state).includes(undo.payload.moveId), false);
+  assert.equal(moved.state.preferences.worldV2.scenes[0].tokens[1].movement.spentMeters, 14);
+  const restored = applyWorldOperations(moved.state, [undo], context);
+  assert.deepEqual(restored.state.preferences.worldV2.scenes[0].tokens.map(t => [t.x, t.y, t.movement.spentMeters]),
+    [[10, 50, 4], [10, 55, 4]]);
+  context.movementHistory.commit(moved.state, restored, context.source, context.sessionId);
+  assert.throws(() => applyWorldOperations(moved.state, [undo], context), { code: 'movement_undo_stale' });
+});
+
+test('changing session, turn, group member position or standability rejects undo without partial mutation', () => {
+  const { context, moved, undo, commit } = moveHistoryFixture();
+  commit();
+  const run = (state, options = {}) => applyWorldOperations(state, [undo], { ...context, ...options });
+  assert.throws(() => run(moved.state, { sessionId: 'other' }), { code: 'movement_undo_stale' });
+  const later = structuredClone(moved.state);
+  later.preferences.combatSystem.combat.round++;
+  assert.throws(() => run(later), { code: 'movement_undo_stale' });
+  const changed = structuredClone(moved.state);
+  changed.preferences.worldV2.scenes[0].tokens[1].x++;
+  assert.throws(() => run(changed), { code: 'movement_undo_stale' });
+  const denied = args => args.token.id === 'token-b' ? { valid: false, code: 'path_blocked' } : { valid: true };
+  assert.throws(() => run(moved.state, { validateTokenMovePath: denied }), { code: 'path_blocked' });
+  assert.equal(moved.state.preferences.worldV2.scenes[0].tokens[0].x, 15);
+  assert.throws(() => applyWorldOperations(moved.state, [{ ...undo, payload: { ...undo.payload, x: 1 } }], context),
+    { code: 'invalid_world_operation' });
+});
+
+test('party lock is GM-only and protects every player movement intent including undo', () => {
+  const { context, moved, undo, path, commit } = moveHistoryFixture();
+  commit();
+  const lock = { type: 'scene.settings.patch', payload: { sceneId: 'scene-a', patch: { partyMovementLocked: true } } };
+  assert.throws(() => applyWorldOperations(moved.state, [lock], context), { code: 'party_movement_gm_only' });
+  const gm = { ...context, source: { role: 'gm' } };
+  const locked = applyWorldOperations(moved.state, [lock], gm).state;
+  for (const type of ['token.movePath', 'token.move', 'token.slabDrop', 'window.traverse', 'token.undoMove']) {
+    assert.throws(() => applyWorldOperations(locked, [{ type, payload: type === 'token.undoMove' ? undo.payload : path.payload }],
+      context), { code: 'party_movement_locked' });
+  }
+  const next = applyWorldOperations(locked, [{ type: 'token.move', payload: { sceneId: 'scene-a',
+    tokenId: 'token-a', x: 15, y: 55 } }], gm);
+  assert.equal(next.state.preferences.worldV2.scenes[0].settings.partyMovementLocked, true);
+});
 
 test('walk cannot enter water while swim and water walk use terrain-specific costs', () => {
   const value = fixture();

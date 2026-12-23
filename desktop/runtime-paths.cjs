@@ -4,10 +4,14 @@ const path = require('node:path');
 const { readFile } = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 
-function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = process.env, electronUserData }) {
+function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = process.env, electronUserData, preview = false }) {
   const runtimeRoot = packaged ? resourcesPath : path.join(projectRoot, 'artifact', 'desktop-stage', 'resources');
   const localRoot = env.LOCALAPPDATA || path.dirname(electronUserData || path.join(env.USERPROFILE || projectRoot, 'AppData', 'Roaming', 'RPGmap'));
-  const dataRoot = path.resolve(env.RPGMAP_DATA_DIR || path.join(localRoot, 'RPGmap', 'UserData'));
+  const previewRoot = path.resolve(localRoot, 'RPGmap-Preview-4');
+  // A preview launched from a stable installation must not inherit its data directory.
+  const isolated = preview && env.NODE_ENV !== 'test';
+  const profileRoot = preview ? previewRoot : path.join(localRoot, 'RPGmap');
+  const dataRoot = path.resolve((!isolated && env.RPGMAP_DATA_DIR) || path.join(profileRoot, 'UserData'));
   const resolvedRuntime = path.resolve(runtimeRoot);
   const programRoot = packaged ? path.dirname(resolvedRuntime) : resolvedRuntime;
   if (dataRoot === programRoot || dataRoot.startsWith(`${programRoot}${path.sep}`)) {
@@ -22,6 +26,7 @@ function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = proce
     bundledCompendiumDir: path.join(resolvedRuntime, 'bundled-compendium'),
     bundledIconsDir: path.join(resolvedRuntime, 'bundled-icons'),
     dataRoot,
+    discoveryDir: preview ? (!isolated && env.RPGMAP_DISCOVERY_DIR) || previewRoot : env.RPGMAP_DISCOVERY_DIR,
     logsDir: path.join(dataRoot, 'logs'),
     configurationDir: path.join(dataRoot, 'config'),
   };

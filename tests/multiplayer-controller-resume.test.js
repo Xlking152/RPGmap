@@ -393,6 +393,21 @@ test('the chat composer sends only ordinary player text immediately and after wo
   assert.equal(client.api.multiplayer.getStatus().pendingOperationCount, 0);
 });
 
+test('routed chat carries only its selected destination and no protected message metadata', async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  for (const [index, route] of [
+    { channel: 'public' }, { channel: 'scene', sceneId: 'scene' }, { channel: 'party', groupId: 'squad' },
+  ].entries()) {
+    const result = client.api.multiplayer.appendChat({
+      text: 'Here', event: 'chat', data: null, sceneId: 'wrong', groupId: 'wrong', ...route,
+    });
+    const request = documentRequests(socket)[index];
+    assert.deepEqual(request.writes[0].data, { text: 'Here', ...route });
+    await confirmRequest(socket, client, request.operationId, 5 + index);
+    await result;
+  }
+});
+
 test('public chat waits for a confirmed conflict snapshot and retries the same intent with one confirmation timer', async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1), starts = [], ends = [], pending = new Map();
   let clock = 10, completed = false;

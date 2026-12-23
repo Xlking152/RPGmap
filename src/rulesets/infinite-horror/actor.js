@@ -371,6 +371,7 @@ function normalizeInfiniteHorrorInventory(raw) {
       valuePoints: Math.max(0, finite(item.valuePoints ?? item.valueGp, 0)),
       equipped: item.equipped === true,
       usable,
+      ...(item.unlimited === true ? { unlimited: true } : {}),
       charges,
       useEffect,
       description: typeof item.description === 'string' ? item.description : '',
@@ -1030,6 +1031,28 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
   if (['health.set-mode', 'health.runtime', 'health.damage', 'health.healing'].includes(type)) {
     return healthResult(actor, operation, context);
   }
+  if (type === 'rest.short' || type === 'rest.long') {
+    const long = type === 'rest.long';
+    const { health, resources } = deriveInfiniteHorrorActor(actor, context);
+    let healed = 0;
+    let resourcesRestored = 0;
+    // Preserve aggravated wounds. Simple mode has no bashing wounds to heal.
+    if (health && (long || health.mode === 'wound-track')) {
+      for (const damageType of long ? ['B', 'L'] : ['B']) {
+        healed += healthResult(actor, { type: 'health.healing', damageType, amount: health.max }, context).applied;
+      }
+    }
+    if (long) {
+      for (const resource of resources || []) {
+        if (resource.id !== 'hp' && resource.current < resource.max && setResourceCurrent(actor, resource.id, resource.max)) {
+          resourcesRestored += resource.max - resource.current;
+        }
+      }
+    }
+    return healed || resourcesRestored
+      ? { changed: true, value: { healed, resourcesRestored } }
+      : { changed: false, blocked: 'already_rested' };
+  }
   if (type === 'variant.add') {
     const form = formFromImport(operation.imported, {
       variantId: operation.variantId,
@@ -1298,6 +1321,8 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
     const item = list.find(entry => entry.id === id);
     if (!item) return { changed: false, blocked: 'item_not_found' };
     const amount = Math.max(1, Math.trunc(finite(operation.amount, 1)));
+    // A use is accepted by the runtime, but no inventory cost is charged.
+    if (item.unlimited === true) return { changed: true, value: clone(item), consumed: 0, mode: 'unlimited' };
     if (item.charges && item.charges.max > 0) {
       if (item.charges.current < amount) return { changed: false, blocked: 'insufficient_charges', value: clone(item) };
       item.charges.current = Math.max(0, item.charges.current - amount);
@@ -1396,6 +1421,13 @@ export function describeInfiniteHorrorActorSheet(actor, context = {}) {
     actorId: String(actor?.id || ''),
     avatarDataUrl: form?.avatarDataUrl || null,
     color: text(form?.tokenAppearance?.color, '#3d9b63'),
+    headerActions: [{
+      id: 'short-rest', label: '短休', operation: { type: 'rest.short' },
+      confirm: '短休并恢复冲击伤（B）？简单生命模式下短休不恢复生命。',
+    }, {
+      id: 'long-rest', label: '长休', operation: { type: 'rest.long' },
+      confirm: '长休并恢复冲击伤（B）、致命伤（L）和资源？恶性伤（A）保留。',
+    }],
     variants: (derived?.variants || []).map(item => ({ id: item.id, label: item.name })),
     currentVariantId: derived?.currentVariantId || null,
     tabs: [

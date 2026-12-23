@@ -22,6 +22,8 @@ function failure(code, reason, details = {}) {
   const messages = {
     path_blocked: '路径被建筑或其他障碍阻挡',
     token_locked: '此 Token 已锁定，无法移动',
+    party_movement_locked: 'GM 已锁定队伍移动',
+    movement_budget_exceeded: '移动消耗超过本回合剩余额度',
     status_movement_forbidden: '当前状态禁止移动',
     entity_conflict: 'Token 位置已更新，请重新拖动',
     world_state_stale: '地图状态已更新，请重新拖动',
@@ -49,22 +51,30 @@ export function createMovementFastPathSystem() {
       const isCurrent = context => context.generation === generation && context.identity === sceneIdentity()
         && api.world?.isSceneTransitionPending?.() !== true;
 
-      async function validateTokenMove(tokenId, destination, options = {}) {
+      function inspectTokenPath(tokenId, destinations, options = {}) {
         if (api.world?.isSceneTransitionPending?.()) return transitionFailure();
+        const destination = destinations.at(-1);
+        if (!destination || destinations.length > 64) return failure('invalid_move_path', '移动路径必须包含 1-64 个节点');
         const access = api.movement.inspectMovementAccess?.(tokenId, destination, options);
         if (!access?.valid) return access || failure('movement_access_denied', '当前 Token 无法移动');
-        const movementMode = normalizeMovementMode(options.movementMode, access.token.movement?.mode || 'walk');
-        const state = api.getState?.() || {};
-        const scene = api.world?.getActiveScene?.() || null;
+        const movementMode = normalizeMovementMode(options.movementMode,
+          api.movement?.getPreferredMode?.(tokenId) || access.token.movement?.mode || 'walk');
+        const state = readRuntimeState(api);
+        const world = state.preferences?.worldV2 || api.world.get();
+        const scene = world.scenes?.find(item => item.id === world.activeSceneId) || api.world?.getActiveScene?.();
         const authoritative = authoritativeValidate({
-          state, world: api.world.get(), scene, token: access.token,
+          state, world, scene, token: access.token, includeSegments: true,
           origin: { ...access.from, elevationMeters: access.from.elevationMeters ?? tokenElevationMeters(access.token) },
-          waypoints: [{ ...access.destination, elevationMeters: destination.elevationMeters ?? tokenElevationMeters(access.token) }],
+          waypoints: destinations.map(point => ({ ...point, elevationMeters: point.elevationMeters ?? tokenElevationMeters(access.token) })),
           ruleset: api.ruleset, movementMode, verticalAction: options.verticalAction,
         });
-        if (authoritative.valid) return clone({ valid: true, code: 'ok', points: [access.from, access.destination],
+        if (authoritative.valid) return clone({ valid: true, code: 'ok', points: [access.from, ...destinations],
           distance: authoritative.costMeters, destination: access.destination, ...authoritative });
         return failure(authoritative.code || 'path_blocked', authoritative.reason, authoritative);
+      }
+
+      async function validateTokenMove(tokenId, destination, options = {}) {
+        return inspectTokenPath(tokenId, [destination], options);
       }
 
       async function moveTokenTo(tokenId, destination) {
@@ -85,6 +95,7 @@ export function createMovementFastPathSystem() {
         if (!waypoints.length || waypoints.length > 64) return failure('invalid_move_path', '移动路径必须包含 1-64 个节点');
         const expectedOrigins = {};
         let distance = 0;
+        let costMeters = 0;
         try {
           for (const tokenId of tokenIds) {
             const token = api.tokens.get(tokenId);
@@ -100,13 +111,13 @@ export function createMovementFastPathSystem() {
               y: point.y + offset.y,
               elevationMeters: (point.elevationMeters ?? leaderOrigin.elevationMeters ?? 0) + offset.elevationMeters,
             }));
-            let from = origin;
-            for (const destination of route) {
-              const validation = await validateTokenMove(tokenId, destination, { from, movementMode, verticalAction });
-              if (!isCurrent(context)) return transitionFailure();
-              if (!validation?.valid) return validation;
-              distance += Number(validation.distance) || Math.hypot(destination.x - from.x, destination.y - from.y);
-              from = destination;
+            // Validate the whole path against one turn budget, including all bends.
+            const validation = await inspectTokenPath(tokenId, route, { from: origin, movementMode, verticalAction });
+            if (!isCurrent(context)) return transitionFailure();
+            if (!validation.valid) return validation;
+            if (tokenId === String(leaderId)) {
+              distance = validation.segments.reduce((sum, segment) => sum + segment.distanceMeters, 0);
+              costMeters = validation.costMeters;
             }
             expectedOrigins[tokenId] = origin;
           }
@@ -123,7 +134,8 @@ export function createMovementFastPathSystem() {
             precondition: { expectedOrigins },
           });
           api.movement.invalidateNavigation?.();
-          return { valid: true, code: 'ok', committed: true, distance, destination: waypoints.at(-1), result };
+          if (isCurrent(context)) api.emit?.('movement:committed', { results: result?.results || [] });
+          return { valid: true, code: 'ok', committed: true, distance, costMeters, destination: waypoints.at(-1), result };
         } catch (error) {
           api.emit?.('token:move-cancelled', {
             id: String(leaderId), tokenId: String(leaderId), tokenIds,
@@ -134,25 +146,11 @@ export function createMovementFastPathSystem() {
       }
 
       function inspectTokenMove(tokenId, destination, options = {}) {
-        if (api.world?.isSceneTransitionPending?.()) return transitionFailure();
-        const access = api.movement.inspectMovementAccess?.(tokenId, destination, options);
-        if (!access?.valid) return access || failure('movement_access_denied', '当前 Token 无法移动');
-        const movementMode = normalizeMovementMode(options.movementMode,
-          api.movement?.getPreferredMode?.(tokenId) || access.token.movement?.mode || 'walk');
-        const state = api.getState?.() || {};
-        const authoritative = authoritativeValidate({
-          state, world: api.world.get(), scene: api.world?.getActiveScene?.(), token: access.token,
-          origin: { ...access.from, elevationMeters: access.from.elevationMeters ?? tokenElevationMeters(access.token) },
-          waypoints: [{ ...access.destination,
-            elevationMeters: access.destination.elevationMeters ?? tokenElevationMeters(access.token) }],
-          ruleset: api.ruleset, movementMode, verticalAction: options.verticalAction,
-        });
-        return authoritative.valid
-          ? clone({ valid: true, code: 'ok', ...authoritative })
-          : failure(authoritative.code || 'path_blocked', authoritative.reason || '路径不可通行', authoritative);
+        return inspectTokenPath(tokenId, [destination], options);
       }
 
       api.movementFast = Object.freeze({
+        inspectTokenPath,
         validateTokenMove,
         inspectTokenMove,
         moveTokenTo,

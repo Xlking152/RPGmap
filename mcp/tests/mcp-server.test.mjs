@@ -67,11 +67,12 @@ function createFixtureWorld() {
   };
 }
 
-function createHarness({ readOnly = false, compendiumStore = null, rulesetId = 'pf1e', getRuleset = undefined } = {}) {
+function createHarness({ readOnly = false, compendiumStore = null, rulesetId = 'pf1e', getRuleset = undefined, getUndoMove } = {}) {
   const world = createFixtureWorld();
   world.state.preferences.worldV2.ruleset = { id: rulesetId, version: '1.0.0' };
   const commits = [];
   const runtime = createMcpRuntime({
+    getUndoMove,
     readOnly,
     compendiumStore,
     ...(typeof getRuleset === 'function' ? { getRuleset } : {}),
@@ -84,8 +85,8 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
         { id: 'door-north', name: '北城门', kind: 'door', center: [100, 40] },
       ],
     }),
-    async commitOperations({ operations, operationId, sourceLabel }) {
-      commits.push({ operations, operationId, sourceLabel });
+    async commitOperations({ operations, operationId, sourceLabel, sceneOrigin }) {
+      commits.push({ operations, operationId, sourceLabel, sceneOrigin });
       const worldV2 = world.state.preferences.worldV2;
       const getScene = sceneId => worldV2.scenes.find(s => s.id === (sceneId || worldV2.activeSceneId)) || worldV2.scenes[0];
       for (const op of operations) {
@@ -176,7 +177,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 43 native map control, story, compendium, progression, audio, handout, ping, disposition, and scene transition tools', async () => {
+test('MCP initialize and tools/list expose all 49 native map control and game tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -185,9 +186,10 @@ test('MCP initialize and tools/list expose all 43 native map control, story, com
   assert.match(init.result.instructions, /post_narration/);
   assert.match(init.result.instructions, /spend_resource/);
   assert.match(init.result.instructions, /rest_actor/);
+  for (const name of ['manage_party','manage_trigger','cast_spell']) assert.ok(init.result.instructions.includes(name));
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 43);
+  assert.equal(names.length, 49);
   assert.equal(READONLY_TOOLS.length, 10);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -196,6 +198,10 @@ test('MCP initialize and tools/list expose all 43 native map control, story, com
     'add_buff', 'update_buff', 'remove_buff', 'apply_hp_change',
     'start_combat', 'next_turn', 'end_combat', 'spawn_token', 'remove_token', 'use_door', 'switch_scene',
     'post_narration', 'spend_resource', 'rest_actor',
+    'set_party_movement_locked', 'undo_move', 'group_check',
+    'manage_trigger',
+    'manage_party',
+    'cast_spell',
     'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
     'award_xp', 'preview_level_up', 'apply_level_up',
@@ -429,6 +435,44 @@ test('spawn_token creates summon actor + token and remove_token deletes it', asy
   assert.equal(world.state.preferences.worldV2.scenes[0].tokens.length, 3);
 });
 
+test('MCP scene selection distinguishes current turn order, GM inspection, invalid references and draft activation', async () => {
+  const { runtime, world, commits } = createHarness();
+  const call = async (name, args) => {
+    const rpc = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 101, method: 'tools/call', params: { name, arguments: args } });
+    const response = JSON.parse(rpc.result.content[0].text);
+    assert.equal(Boolean(rpc.result.isError), response.status === 'error');
+    return response;
+  };
+  world.state.preferences.combatSystem.combat = { state: 'active', round: 1, turnIndex: 0, combatants: [{ id: 'hero', tokenId: 'tok-hero' }] };
+  const other = await call('get_map_state', { sceneId: 'scene-2' });
+  assert.equal(other.sceneId, 'scene-2');
+  assert.equal(other.activeSceneId, 'scene-1');
+  assert.equal(other.combat.active, false);
+  assert.equal((await call('get_map_state', {})).combat.active, true);
+  assert.equal((await call('get_map_state', { sceneId: ['scene-2'] })).code, 'invalid_scene_id');
+  assert.equal((await call('get_map_state', { sceneId: 'missing' })).code, 'scene_not_found');
+  assert.equal((await call('play_audio', { sceneId: 'scene-2', ambienceId: 'rain' })).code, 'scene_not_active');
+  assert.equal((await call('push_handout', { sceneId: 'scene-2', title: '密函', content: '正文' })).code, 'scene_not_active');
+  assert.equal((await call('execute_operations', { sceneId: 'scene-2', calls: [
+    { tool: 'clear_area_attacks', arguments: {} },
+  ] })).code, 'scene_not_active');
+  assert.equal((await call('execute_operations', { calls: [
+    { tool: 'switch_scene', arguments: { sceneId: 'scene-2' } },
+    { tool: 'clear_area_attacks', arguments: { sceneId: 'scene-1' } },
+  ] })).code, 'scene_not_active');
+  assert.equal(commits.length, 0);
+  assert.equal(world.state.preferences.worldV2.activeSceneId, 'scene-1');
+  const ok = await call('execute_operations', { sceneId: 'scene-1', calls: [
+    { tool: 'switch_scene', arguments: { sceneId: 'scene-2' } },
+    { tool: 'clear_area_attacks', arguments: {} },
+  ] });
+  assert.equal(ok.status, 'committed');
+  assert.equal(ok.sceneId, 'scene-2');
+  assert.equal(ok.operationId, commits[0].operationId);
+  assert.deepEqual(commits[0].sceneOrigin, { worldId: 'world-test', activeSceneId: 'scene-1' });
+  assert.equal(commits[0].operations[1].payload.sceneId, 'scene-2');
+});
+
 test('use_door and switch_scene commit authoritative door and scene operations', async () => {
   const { runtime, commits, world } = createHarness();
   const doorReply = await runtime.handleRpcMessage({
@@ -612,6 +656,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
     enabled: true,
     mcpSecret: 'top-secret',
     allowLoopback: false,
+    audioPackStore: { listPacks: async () => [{ packId: 'town-ambience' }] },
     getWorld: () => world,
     getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
     commitOperations: async () => ({ revision: world.revision + 1, results: [] }),
@@ -629,8 +674,17 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 43);
+  assert.equal(resGet.body.tools.length, 49);
   assert.equal(resGet.body.readOnly, false);
+
+  const audio = makeRes();
+  await handler.handleRequest({
+    method: 'POST', headers: { authorization: 'Bearer top-secret', 'content-type': 'application/json' },
+    socket: { remoteAddress: '10.0.0.5' },
+    rawBody: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_audio_playlists', arguments: {} } }),
+  }, audio, new URL('http://localhost/mcp'));
+  assert.equal(audio.status, 200);
+  assert.deepEqual(JSON.parse(audio.body.result.content[0].text).packs, [{ packId: 'town-ambience' }]);
 
   // Untrusted browser Origin is rejected on loopback without secret
   const loopbackHandler = createMcpHttpHandler({
@@ -1442,6 +1496,127 @@ test('get_actor_sheet exposes primaryWeapon, ammo, encumbrance and spend_resourc
   assert.equal(spend.infiniteAmmo, true);
   assert.equal(spend.delta, 0);
   assert.equal(commits.at(-1).operations.some(op => op.type === 'actor.runtime.perform'), false);
+});
+
+test('manage_party lists without writes, scopes transfers to the source and denies readonly changes', async () => {
+  const { runtime, commits } = createHarness();
+  const list = JSON.parse((await runtime.callTool('manage_party', { action: 'list' })).content[0].text);
+  assert.equal(list.activeSceneId, 'scene-1');
+  assert.equal(list.routing, null);
+  assert.deepEqual(list.users, []);
+  assert.ok(list.scenes.some(scene => scene.id === 'scene-1'));
+  assert.equal(commits.length, 0);
+  const args = { action:'assign', groupId:'blue', targetSceneId:'scene-2', userIds:['p1'], tokenIds:['tok-hero'] };
+  await runtime.callTool('manage_party', args);
+  assert.deepEqual(commits[0].operations, [{ type:'scene.party', payload:{ sceneId:'scene-1', ...args } }]);
+  const ro = createHarness({ readOnly:true });
+  const denial = await ro.runtime.handleRpcMessage({ jsonrpc:'2.0', id:90, method:'tools/call',
+    params:{ name:'manage_party', arguments:args } });
+  assert.equal(JSON.parse(denial.result.content[0].text).code,'mcp_readonly');
+  assert.equal(ro.commits.length,0);
+});
+
+test('cast_spell uses a learned ID, validates arguments, preserves retries and scopes undo', async () => {
+  const { runtime, commits } = createHarness();
+  const args = { spellId: 'pf1e-magic-missile', casterTokenId: 'tok-hero', targetIds: ['tok-e1'],
+    resolutionId: 'spell-test-1', terrainEnabled: false };
+  const call = data => runtime.callTool('cast_spell', data);
+  const result = JSON.parse((await call(args)).content[0].text);
+  assert.equal(result.resolutionId, args.resolutionId);
+  assert.deepEqual(commits[0].operations, [{ type: 'scene.spell.cast', payload: { ...args, sceneId: 'scene-1' } }]);
+  await call({ action: 'undo', resolutionId: result.resolutionId });
+  assert.deepEqual(commits[1].operations, [{ type: 'scene.spell.undo', payload: {
+    sceneId: 'scene-1', resolutionId: args.resolutionId, refundResources: true,
+  } }]);
+  await assert.rejects(call({ ...args, sceneId: 'another' }), { code: 'scene_not_active' });
+  await assert.rejects(call({ ...args, terrainEnabled: 'false' }));
+  await assert.rejects(call({ ...args, targetPoint: { x: NaN, y: 1 } }));
+  await assert.rejects(call({ action: 'undo' }));
+  await assert.rejects(call({ ...args, action: 'unknown' }));
+  assert.equal(commits.length, 2);
+  const { runtime: viewer } = createHarness({ readOnly: true });
+  await assert.rejects(viewer.callTool('cast_spell', args), { code: 'mcp_readonly' });
+});
+
+test('manage_trigger scopes GM reads and writes to the active scene and keeps history authoritative', async () => {
+  const { world, runtime, commits } = createHarness();
+  const trigger = { id: 'gate', name: '门铃', enabled: true, mode: 'token', rect: { x1: 1, y1: 2, x2: 3, y2: 4 },
+    effects: [{ type: 'sound', cue: 'chime' }, { type: 'handout', text: '来客' }] };
+  const stored = { ...trigger, fired: ['tok-hero'] };
+  world.state.preferences.worldV2.scenes[0].triggers = [stored];
+  const call = async args => JSON.parse((await runtime.callTool('manage_trigger', args)).content[0].text);
+  assert.deepEqual((await call({ action: 'list' })).triggers, [stored]);
+  assert.deepEqual((await call({ action: 'get', triggerId: 'gate' })).trigger, stored);
+  assert.equal(commits.length, 0);
+  assert.doesNotMatch((await runtime.callTool('get_map_state')).content[0].text, /门铃|来客/);
+  for (const args of [{ action: 'upsert', trigger }, { action: 'reset', triggerId: 'gate' }, { action: 'delete', triggerId: 'gate' }]) {
+    await call(args);
+    assert.deepEqual(commits.at(-1).operations, [{ type: 'scene.trigger', payload: { sceneId: 'scene-1', ...args } }]);
+  }
+  await assert.rejects(call({ action: 'list', sceneId: 'scene-2' }), { code: 'scene_not_active' });
+  await assert.rejects(call({ action: 'delete', sceneId: 'scene-2', triggerId: 'gate' }), { code: 'scene_not_active' });
+  await assert.rejects(call({ action: 'get', triggerId: 'none' }), { code: 'trigger_not_found' });
+  await assert.rejects(call({ action: 'upsert', trigger: stored }), /fired|触发记录/);
+  await assert.rejects(call({ action: 'upsert', trigger: { ...trigger, rect: {} } }), /rect/);
+  await assert.rejects(call({ action: 'reset' }), /triggerId/);
+  const ro = createHarness({ readOnly: true });
+  await assert.rejects(ro.runtime.callTool('manage_trigger', { action: 'list' }), { code: 'mcp_readonly' });
+  assert.equal(commits.length, 3);
+});
+
+test('MCP group rests skip full actors without applying recovery to the source snapshot', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  const { runtime, world, commits } = createHarness({ getRuleset: () => pf1eRuleset });
+  const actors = ['full', 'injured'].map(id => pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id }));
+  actors[1].system.runtime.health.nonlethal = 4;
+  world.state.preferences.worldV2.actors = actors;
+  const reply = await runtime.callTool('rest_actor', { actorIds: ['full', 'injured', 'injured'], kind: 'short' });
+  assert.ok(!reply.isError, reply.content[0].text);
+  const operations = commits.at(-1).operations;
+  assert.deepEqual(operations.map(op => op.type), ['actor.runtime.perform', 'chat.append']);
+  assert.equal(operations[0].payload.actorId, 'injured');
+  assert.equal(actors[1].system.runtime.health.nonlethal, 4);
+});
+
+test('MCP GM controls validate movement receipts, scene scope, group checks and item policies', async () => {
+  const receipt = { sceneId: 'scene-1', tokenId: 'tok-hero', moveId: 'move-1' };
+  const { runtime, world, commits } = createHarness({ getUndoMove: () => receipt });
+  const hero = world.state.preferences.worldV2.actors[0];
+  hero.system.inventory = [{ id: 'wand', name: '法杖', quantity: 2 }];
+  const call = async (name, args) => {
+    const result = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 22, method: 'tools/call', params: { name, arguments: args } });
+    assert.ok(!result.result.isError, result.result.content[0].text);
+    return JSON.parse(result.result.content[0].text);
+  };
+  assert.deepEqual((await call('get_map_state', {})).undoMove, receipt);
+  assert.equal((await call('get_map_state', { sceneId: 'scene-2' })).undoMove, null);
+  await call('undo_move', receipt);
+  assert.equal(commits.at(-1).operations[0].type, 'token.undoMove');
+  await call('set_party_movement_locked', { locked: true });
+  assert.deepEqual(commits.at(-1).operations[0].payload.patch, { partyMovementLocked: true });
+  await call('group_check', { tokenIds: ['tok-hero', 'tok-e1'], formula: '1d20+3', dc: 12 });
+  assert.equal(commits.at(-1).operations[0].payload.event, 'roll');
+  assert.deepEqual(commits.at(-1).operations[0].payload.data.tokenIds, ['tok-hero', 'tok-e1']);
+  await call('rest_actor', { actorIds: ['actor-hero'], kind: 'short' });
+  assert.equal(commits.at(-1).operations[0].payload.operation.type, 'rest.short');
+  const item = { actorId: hero.id, itemId: 'wand' };
+  await call('spend_resource', { ...item, unlimited: true });
+  assert.equal(commits.at(-1).operations[0].payload.operation.item.unlimited, true);
+  hero.system.inventory[0].unlimited = true;
+  await call('spend_resource', { ...item, delta: -2 });
+  assert.deepEqual(commits.at(-1).operations.map(op => op.type), ['chat.append']);
+  const count = commits.length;
+  for (const [name, args] of [
+    ['undo_move', { ...receipt, moveId: 'expired' }],
+    ['group_check', { tokenIds: ['tok-e1'], check: '隐匿', formula: '1d20' }],
+    ['set_party_movement_locked', { locked: true, sceneId: 'scene-2' }],
+    ['spend_resource', { ...item, unlimited: false, delta: -1 }],
+    ['rest_actor', { actorIds: [hero.id], kind: 'tiny' }],
+  ]) {
+    const result = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 22, method: 'tools/call', params: { name, arguments: args } });
+    assert.equal(result.result.isError, true, name);
+  }
+  assert.equal(count, commits.length);
 });
 
 test('area query and cast exclude tokens occupying the same coordinates on another floor', async () => {

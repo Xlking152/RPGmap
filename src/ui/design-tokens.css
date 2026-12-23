@@ -23,3 +23,21 @@
 
 .ui-icon { flex: 0 0 auto; vertical-align: middle; }
 [hidden] { display: none !important; }
+
+:root[data-high-contrast=true] {
+  --ui-ink: #07151d;
+  --ui-muted: #2b404b;
+  --ui-line: #7a8b93;
+  --ui-line-strong: #3b5361;
+  --ui-accent: #00555b;
+  --ui-accent-hover: #003d40;
+  --ui-accent-soft: #cfefef;
+  --ui-danger: #8b1018;
+  --ui-success: #075424;
+}
+[data-high-contrast=true] .tool-rail button.active { outline: 2px solid white; outline-offset: -2px; }
+[data-high-contrast=true] body .sidebar button:disabled { opacity: .75; }
+[data-reduce-motion=true] body {
+  & *, & *::before, & *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  & :is(button,summary,dialog,.sidebar *,.entity-sheet *) { transition-duration: .01ms !important; }
+}

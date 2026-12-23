@@ -333,6 +333,17 @@ test('dragging an anchored origin detaches only that area after authority confir
   value.api.emit('app:destroy');
 });
 
+test('unrelated fog patches preserve the active area editor and its input focus', () => {
+  const value = fixture({ connected: true });
+  value.api.sceneAreas.select('area');
+  const field = value.panel.children[0];
+  assert.ok(field);
+  value.api.emit('state:patch', { changeSet: { actors: { upsertIds: [], removeIds: [] },
+    tokens: [], scenes: { upsertIds: [] }, sceneContent: [], chat: { appendedIds: [] }, fog: [{ sceneId: 'scene' }] } });
+  assert.equal(value.panel.children[0], field);
+  value.api.emit('app:destroy');
+});
+
 test('authoritative AttackArea and Marker changes refresh active controls without unrelated redraws', async () => {
   const value = fixture({ connected: true });
   const layer = value.enableHandles();

@@ -169,7 +169,8 @@ export function createJournalView(api) {
   add.onclick = () => edit();
   const unsubscribe = api.on('state:commit', () => { if (dialog.open) renderIndex(); });
   return {
-    open() {
+    open(id) {
+      if (id) { selectedId = id; search.value = ''; }
       if (!dialog.open) dialog.showModal();
       renderIndex();
       const available = entries();

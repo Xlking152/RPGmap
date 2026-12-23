@@ -1,0 +1,17 @@
+{
+  "id": "v4-l3-mangonel",
+  "purpose": "山隘·重型弩床·破坏后",
+  "material": "wood",
+  "materialTier": "wood",
+  "blocksMovement": false,
+  "blocksVision": false,
+  "blockingHeightFt": 0,
+  "bridgeOverWater": false,
+  "pairingMode": "paired",
+  "gridSpan": [
+    3,
+    3
+  ],
+  "pixelsPerGrid": 128,
+  "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs"
+}

@@ -390,7 +390,8 @@ export function renderModernSheetHero({
       </div>
       <div class="sheet-hero-btn-group">
         ${sheetContext.canToggleMode ? `<button type="button" class="small-button entity-sheet-v3-mode-toggle${editable ? ' active' : ''}" data-sheet-mode-toggle>${editable ? '返回游玩' : '编辑角色'}</button>` : ''}
-        ${runtimeAllowed ? '<button type="button" class="small-button" data-sheet-action="long-rest" title="长休恢复生命与资源">长休恢复</button>' : ''}
+        ${runtimeAllowed ? (sheetDescription?.headerActions || []).filter(item => ['short-rest', 'long-rest'].includes(item.id)).map(item =>
+          `<button type="button" class="small-button" data-sheet-action="${item.id}" data-sheet-op-confirm="${escapeEntityHtml(item.confirm)}" title="${escapeEntityHtml(item.confirm)}">${escapeEntityHtml(item.label)}</button>`).join('') : ''}
         <button type="button" class="small-button" data-sheet-action="export-json" title="导出标准角色卡 JSON">导出 JSON</button>
         ${(editable || sheetContext.owner || isGm) ? '<button type="button" class="small-button" data-sheet-action="import-json" title="导入标准角色卡 JSON（按当前权限直改或提交审批）">导入 JSON</button>' : ''}
         ${canManageOwnership ? `<button type="button" class="small-button" data-actor-ownership-open="${escapeEntityHtml(token?.actorId || actor?.id || '')}" title="配置角色归属与可见权限">归属权限</button>` : ''}
@@ -873,6 +874,7 @@ export function renderModernInventoryTab({
       <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>绑定弹药条目<select name="weaponAmmoItemId"><option value="">无 / 按名称匹配</option>${ammoItems.map(a => `<option value="${escapeEntityHtml(a.id)}" ${editingWeapon.ammoItemId === a.id ? 'selected' : ''}>${escapeEntityHtml(a.name)}（余 ${Number(a.quantity) || 0}）</option>`).join('')}</select></label>
       <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>弹药名称匹配<input type="text" name="weaponAmmoName" value="${escapeEntityHtml(editingWeapon.ammoName || '')}" placeholder="如 箭矢 / 9mm 子弹"></label>
       <label data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}>每次消耗数量<input type="number" name="weaponAmmoPerShot" min="1" step="1" value="${editingWeapon.ammoPerShot ?? 1}"></label>
+      <label class="sheet-check-inline"><input type="checkbox" name="unlimited" ${editingItem.unlimited ? 'checked' : ''}>免消耗（数量、充能及武器弹药）</label>
       <label class="sheet-check-inline" data-sheet-item-weapon-extra ${editingIsWeapon ? '' : 'hidden'}><input type="checkbox" name="weaponInfiniteAmmo" ${editingWeapon.infiniteAmmo ? 'checked' : ''}>单武器无限弹药</label>
       <label class="sheet-check-inline"><input type="checkbox" name="usable" data-sheet-item-usable-toggle ${editingUsable ? 'checked' : ''}>可使用物品（显示“使用”按钮）</label>
       <label data-sheet-item-usable-extra ${editingUsable ? '' : 'hidden'}>最大充能/次数<input type="number" name="chargesMax" min="0" max="9999" value="${editingChargesMax}" placeholder="留空按数量消耗"></label>
@@ -905,14 +907,14 @@ export function renderModernInventoryTab({
     const hasCharges = Boolean(item.charges && Number(item.charges.max) > 0);
     const chargesCur = hasCharges ? Math.max(0, Number(item.charges.current ?? 0)) : 0;
     const chargesMax = hasCharges ? Math.max(1, Number(item.charges.max)) : 0;
-    const depleted = hasCharges ? chargesCur <= 0 : qty <= 0;
+    const depleted = !item.unlimited && (hasCharges ? chargesCur <= 0 : qty <= 0);
     const light = item.lighting || item.lightSource;
     return `<article class="sheet-item-card${item.equipped ? ' equipped' : ''}" data-item-id="${escapeEntityHtml(item.id)}">
       <div class="sheet-item-main">
         <div class="sheet-item-title-row">
           ${renderIconBadge({ ...item, category: item.category || 'item' }, { size: 28 })}
           <span class="sheet-cat-badge cat-${escapeEntityHtml(item.category || 'gear')}">${escapeEntityHtml(ITEM_CATEGORY_LABEL[item.category] || '普通')}</span>
-          <strong>${escapeEntityHtml(item.name || '未命名物品')}</strong>
+          <strong>${escapeEntityHtml(item.name || '未命名物品')}</strong>${item.unlimited ? ' · 免消耗' : ''}
           ${item.equipped ? '<span class="sheet-equipped-pill">已装备</span>' : ''}
           ${item.category === 'weapon' && item.isPrimary ? '<span class="sheet-equipped-pill">主武器</span>' : ''}
           ${hasCharges ? `<span class="sheet-charges-pill${chargesCur <= 0 ? ' empty' : ''}" data-item-charges="${escapeEntityHtml(item.id)}">充能 ${chargesCur} / ${chargesMax}</span>` : ''}

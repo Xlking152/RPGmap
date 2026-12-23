@@ -10,14 +10,37 @@ mcp/
 ├── index.mjs                 # 统一导出入口
 ├── README.md                 # 使用与维护说明
 ├── src/
-│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 43 个地图操控/查询工具
+│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 49 个地图操控/查询工具
 │   ├── http-handler.mjs      # Streamable HTTP (/mcp) 路由、Origin 校验与鉴权中间件
 │   └── stdio.mjs             # Stdio CLI 桥接器（适配 Claude / Cursor / Codex 等）
 └── tests/
     └── mcp-server.test.mjs   # 独立单元测试与真实规则集/服务端集成测试
 ```
 
-## 常用工具（完整的 43 项契约以 tools/list 为准）
+## 场景与操作回执
+
+- 先用 `get_map_state` 读取 `worldId`、`activeSceneId` 和 `sceneId`。主持人可以传 `sceneId` 查看其他地图，这不会改变活动场景。另一个场景的查询结果不会套用当前战斗的先攻表。
+- `execute_operations` 可传 `sceneId` 指明批次开始时预期的活动场景。批内的 `switch_scene` 只会影响后续步骤，任何一步失败都会取消整批变更。范围攻击、状态和回合操作必须在活动场景执行。`play_audio` 与 `push_handout` 也可传预期的活动场景，以免切图后误发。
+- 提交世界操作后，保存回执中的 `operationId` 和 `revision` 以便核对。撤销范围战报使用 `resolutionId`。如果调用超时，先检查最新状态，重复调用会产生新的操作。
+- 发生 `scene_not_active` 或 `world_changed` 时，重新读取当前地图并复核目标。遇到 `invalid_scene_id` 或 `scene_not_found` 时，请从场景列表选取有效 ID。`mcp_readonly` 表示当前连接无法提交写入。
+
+## 常用工具（完整的 49 项契约以 tools/list 为准）
+
+- `manage_party` 的 `list` 可查玩家、场景和组别。用 `assign` 建组并分配玩家，随行棋子需填写来源场景、目标场景和棋子列表。用 `return` 送回原场景，`disband` 回到共享视角。发旁白时 `channel` 可设为 public、scene 或 party，指定分队时填写 `groupId`。
+
+- `cast_spell` 使用当前场景棋子已学的 PF1e 法术。传入 `casterTokenId`、`spellId` 和单体 `targetIds` 或模板 `targetPoint`。先用 `action: "preview"` 查目标、资源、错误和待裁定内容。默认执行一次结算，自动扣费，请勿重复调用 `spend_resource`。保留返回的 `resolutionId`，需要撤销时传入它与 `action: "undo"`，默认退还资源。
+
+- `manage_trigger` 仅在 GM 写模式开放，限当前活动场景。用 `action: "list"` 查询，用 `"get"` 和 `triggerId` 读取单个定义。用 `"upsert"` 传入 `trigger` 创建或替换定义，`"reset"` 和 `"delete"` 按 `triggerId` 重置触发记录或删除定义。查询独立调用，写入可加入 `execute_operations`。触发记录 `fired` 由服务器管理。
+
+  ```json
+  { "action": "upsert", "trigger": { "id": "gate-chime", "name": "入口钟声", "mode": "once", "rect": { "x1": 12, "y1": 10, "x2": 18, "y2": 13 }, "effects": [{ "type": "sound", "cue": "chime" }] } }
+  ```
+
+- `set_party_movement_locked` 接受布尔值 `locked`，控制当前场景的玩家移动。
+- `get_map_state` 返回 `partyMovementLocked` 和可撤销路线的 `undoMove`。仅对本 MCP 身份最近一次仍有效的独立路线移动调用 `undo_move`，传入其中的 `sceneId`、`tokenId` 和 `moveId`。切换场景、重启或后续变更可能令凭据失效。
+- `group_check` 对 1 至 32 个 `tokenIds` 执行 `formula` 公共骰式或 `check` 角色卡检定，支持可选难度 `dc`，并将结果写入战报。
+- `rest_actor` 的 `kind` 可选 `short` 或 `long`（默认）。恢复内容取决于当前规则包。
+- `spend_resource` 使用 `itemId` 和布尔值 `unlimited` 设置物品免耗。设置时不能提供 `delta`。
 
 | 工具名 | 只读 | 说明 |
 | --- | --- | --- |

@@ -245,9 +245,9 @@ export const INFINITE_HORROR_UI_CONFIG = {
       },
     ],
     commandMenus: [
-      { id: 'moves', label: '招式与武器', icon: 'sem:weapon.blade', tone: 'combat', source: 'actions' },
+      { id: 'moves', label: '近战', icon: 'sem:weapon.blade', tone: 'combat', source: 'actions', filter: { splitWeapons: true } },
       { id: 'bloodline', label: '血统与强化', icon: 'sem:class.blood', tone: 'arcane', source: 'features' },
-      { id: 'items', label: '道具与消耗品', icon: 'sem:item.potion', tone: 'utility', source: 'items' },
+      { id: 'items', label: '消耗品', icon: 'sem:item.potion', tone: 'utility', source: 'items' },
     ],
     defaultUnarmedAction: {
       id: 'ih-unarmed-strike',

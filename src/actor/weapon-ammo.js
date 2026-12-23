@@ -121,10 +121,10 @@ export function buildWeaponSummary(item, actor, { worldSettings = null } = {}) {
     itemId: w.ammoItemId,
     itemName: w.ammoName,
     perShot: w.ammoPerShot ?? 1,
-    infinite: w.infiniteAmmo === true,
+    infinite: w.infiniteAmmo === true || item.unlimited === true,
   }, { allowEmpty: true }) : null;
   const matchedAmmo = ammoSpec ? findActorAmmoItem(actor, ammoSpec) : null;
-  const infinite = ammoSpec ? isInfiniteAmmoEnabled({ ammoSpec, worldSettings }) : false;
+  const infinite = ammoSpec ? matchedAmmo?.unlimited === true || isInfiniteAmmoEnabled({ ammoSpec, worldSettings }) : false;
   const remaining = matchedAmmo ? Math.max(0, Math.floor(Number(matchedAmmo.quantity) || 0)) : 0;
   return {
     id: String(item.id || ''),

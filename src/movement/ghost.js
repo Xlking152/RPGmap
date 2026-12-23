@@ -7,5 +7,6 @@ export function createTokenGhostDescriptor(tokenView, point, { blocked = false, 
   return Object.freeze({ tokenId: tokenView.id, name, initial: (name.trim()[0] || '?').toUpperCase(), avatarDataUrl, color: safeColor(tokenView.color), point: copyPoint(point), blocked: Boolean(blocked), sizePixels: Number(sizePixels) || 42 });
 }
 export function isMovementEndpointLayer(options = {}) {
-  return options.pane === 'measurePane' && Number(options.radius) === 9 && options.interactive === false;
+  return (options.pane === 'movementPreviewPane' || options.pane === 'measurePane')
+    && Number(options.radius) === 9 && options.interactive === false;
 }

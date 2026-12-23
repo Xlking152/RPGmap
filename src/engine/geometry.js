@@ -160,7 +160,7 @@ export class GeometryClipError extends Error {
 }
 
 function isSweepFailure(error) {
-  return /SweepEvent|Unable to pop\(|Unable to find segment|sweep line|sweep event/i.test(String(error?.message || ''));
+  return /SweepEvent|Unable to pop\(|Unable to find segment|Unable to complete output ring|sweep line|sweep event/i.test(String(error?.message || ''));
 }
 
 function validClipResult(result) {
@@ -559,7 +559,7 @@ export function pointInPolygon(point, polygon, includeBoundary = true) {
  * Return hit details for the requested categories.
  * - clip features hit on any positive-area intersection.
  * - center mode hits when the feature center lies in the attack polygon.
- * - object mode hits at minCoverage (25% by default), inclusively, or on center hit.
+ * - object mode distinguishes any positive overlap from a complete miss.
  */
 export function hitTestFeatures(areaOrPolygon, features, categories = null, options = {}) {
   if (!Array.isArray(features)) throw new TypeError('features must be an array');
@@ -567,6 +567,7 @@ export function hitTestFeatures(areaOrPolygon, features, categories = null, opti
     ? attackAreaToPolygon(areaOrPolygon)
     : closePolygonShape(shapeFromValue(areaOrPolygon));
   const allowedCategories = categoryFilter(categories);
+  const bounds = polygonBounds(attackPolygon);
   const hits = [];
 
   for (const feature of features) {
@@ -581,8 +582,14 @@ export function hitTestFeatures(areaOrPolygon, features, categories = null, opti
       continue;
     }
 
+    // Retain explicit center hits (which can lie outside the feature) and
+    // custom zero thresholds, but never run a boolean clip for distant pairs.
+    const mode = String(feature.mode ?? feature.damageMode ?? (category === 'clip' ? 'clip' : 'object')).toLowerCase();
+    const threshold = normalizeCoverageThreshold(feature.minCoverage);
+    const near = boundsOverlap(bounds, polygonBounds(polygon));
+    if (!near && threshold > EPSILON && !['center', 'centre', 'center-hit'].includes(mode)) continue;
     let overlapArea;
-    try { overlapArea = intersectionArea(polygon, attackPolygon, options); }
+    try { overlapArea = near ? intersectionArea(polygon, attackPolygon, options) : 0; }
     catch (error) {
       error.featureId = String(feature.id ?? feature.featureId ?? 'unknown');
       error.message = `破坏范围计算失败：对象 ${error.featureId}，${error.message}`;
@@ -591,9 +598,6 @@ export function hitTestFeatures(areaOrPolygon, features, categories = null, opti
     const targetArea = polygonArea(polygon);
     const coverage = targetArea <= EPSILON ? 0 : Math.min(1, Math.max(0, overlapArea / targetArea));
     const centerHit = feature.center ? pointInPolygon(feature.center, attackPolygon) : false;
-    const mode = String(feature.mode ?? feature.damageMode ?? (category === 'clip' ? 'clip' : 'object')).toLowerCase();
-    const threshold = normalizeCoverageThreshold(feature.minCoverage);
-
     let hit;
     if (category === 'clip' || ['clip', 'intersection', 'any', 'any-intersection'].includes(mode)) {
       hit = overlapArea > EPSILON;

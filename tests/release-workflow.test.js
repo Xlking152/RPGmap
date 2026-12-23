@@ -10,7 +10,9 @@ const workflows = readdirSync(new URL('../.github/workflows/', import.meta.url))
 const upgradeDriver = readFileSync(new URL('../scripts/desktop-release-acceptance.ps1', import.meta.url), 'utf8');
 
 test('main and pull requests build the Windows desktop candidate with the locked toolchain and existing gates', () => {
-  assert.match(candidate, /pull_request:\s*\n\s*branches: \[main\]/);
+  assert.match(candidate, /pull_request:\s*\n\s*branches: \[main, develop\/v4\.0\.0\]/);
+  assert.match(candidate, /Retain the isolated Windows preview\s+if: github.base_ref == 'develop\/v4\.0\.0'/);
+  assert.match(candidate, /windows-upgrade:\s+if: github.base_ref != 'develop\/v4\.0\.0'/);
   assert.match(candidate, /push:\s*\n\s*branches: \[main\]/);
   assert.match(candidate, /runs-on: windows-latest/);
   for (const workflow of [candidate, publish]) {
@@ -39,7 +41,7 @@ test('main and pull requests build the Windows desktop candidate with the locked
   assert.doesNotMatch(candidate, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
 });
 
-test('fresh Windows runners exercise all three upgrade paths against the exact frozen candidate', () => {
+test('fresh Windows runners exercise all four upgrade paths against the exact frozen candidate', () => {
   const upgrade = candidate.split('\n  windows-upgrade:')[1]?.split('\n  backend-gates:')[0];
   assert.ok(upgrade);
   for (const required of [
@@ -47,6 +49,8 @@ test('fresh Windows runners exercise all three upgrade paths against the exact f
     "previous: '3.7.0'", 'c4c71f27a9f3c764ac83071e61cc0a06ccda4342',
     "previous: '3.8.0'", 'c1313deb3b65835a11075a78fc25df5c0bb184e0',
     "previous: '3.8.1'", '54b53bb7a5ba4b7dd97869bac6cc8482a02f2732',
+    "previous: '3.8.2'", 'be2c7796240c5392a09785ba50c12daeeb143c85',
+    'ef63ceb2ab518771bb44c121c1bbc6c39936fc8fbb80d1ea5e60214eae659c6b',
     'actions/download-artifact@', 'name: RPGmap-desktop-${{ github.sha }}',
     'desktop-release.mjs verify', '--stage=candidate/desktop-stage',
     'ref: ${{ matrix.commit }}', 'working-directory: previous', 'RPGMAP_SOURCE_COMMIT: ${{ matrix.commit }}',
@@ -73,7 +77,7 @@ test('fresh Windows runners exercise all three upgrade paths against the exact f
 
 test('the Windows upgrade driver allows new maps only after startup and rejects changed or missing package bytes', t => {
   if (process.platform !== 'win32') {
-    t.diagnostic('The three Windows upgrade jobs execute the PowerShell assertions.');
+    t.diagnostic('The four Windows upgrade jobs execute the PowerShell assertions.');
     return;
   }
   // Exercise only these two pure checks, without invoking NSIS or accessing the registry.

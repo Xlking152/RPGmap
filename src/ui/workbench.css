@@ -1,8 +1,24 @@
 /* The map chrome stays separate from map/ruleset presentation. */
+.ui-table-tools { display: flex; align-items: center; gap: 3px; }
+.ui-table-tools > button { min-width: 32px; height: 34px; padding: 5px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-table-tools > button[aria-pressed=true] { background: var(--ui-danger); color: white; }
+.ui-table-dialog { color: var(--ui-ink); background: var(--ui-surface); border: 1px solid var(--ui-line-strong); border-radius: 12px; padding: 16px; width: min(440px, 92vw); max-height: 85dvh; box-shadow: var(--ui-shadow); }
+.ui-table-dialog::backdrop { background: #06102170; }
+.ui-table-dialog header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; }
+.ui-table-dialog div { display: grid; gap: 8px; min-width: 0; }
+.ui-table-dialog div div { max-height: 49dvh; overflow: auto; }
+.ui-table-dialog :is(select, input) { border-radius: var(--ui-radius); border: 1px solid var(--ui-line-strong); background: var(--ui-bg); font: inherit; font-size: 14px; color: var(--ui-ink); }
+.ui-table-dialog div :is(label, strong) { font-size: 14px; margin-top: 6px; }
+.ui-table-dialog div > small { color: var(--ui-muted); }
+.ui-table-dialog div > .small-button.primary { background: var(--ui-accent); color: white; justify-content: center; font-size: 14px; }
+.ui-table-dialog :is(select, input, .small-button) { text-align: left; justify-content: flex-start; min-width: 0; width: 100%; padding: 8px 10px; min-height: 36px; overflow-wrap: anywhere; }
+.ui-table-dialog output { display: block; color: var(--ui-muted); margin-top: 8px; }
+.ui-table-dialog [hidden], .ui-table-tools [hidden] { display: none !important; }
+@media (max-width: 800px) { .ui-table-tools { gap: 0; } .ui-table-tools > button { min-width: 28px; padding: 3px; max-width: 5em; } }
 body {
   --ink: var(--ui-ink); --muted: var(--ui-muted); --paper: var(--ui-bg);
   --paper-2: var(--ui-surface); --panel: var(--ui-surface);
-  --line: var(--ui-line); --line-strong: #c5cfd7;
+  --line: var(--ui-line); --line-strong: var(--ui-line-strong);
   --accent: var(--ui-accent); --accent-hover: var(--ui-accent-hover);
   --accent-2: var(--ui-accent); --accent-2-soft: var(--ui-accent-soft);
   --danger: var(--ui-danger); --success: var(--ui-success); --shadow: var(--ui-shadow);
@@ -15,14 +31,15 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .topbar, .brand, .toolbar-right, .ui-current-head { display: flex; align-items: center; }
 .app-shell.runtime-v2-shell .topbar { padding: 0 16px; gap: 18px; min-height: 0; position: relative; z-index: 1100; border-bottom: 1px solid var(--ui-line); background: var(--ui-surface); }
 .brand { min-width: 0; gap: 9px; flex-shrink: 0; }
-.brand-mark { display: grid; place-items: center; width: 28px; height: 30px; flex: 0 0 28px; color: var(--ui-ink); }
+.brand-mark { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 32px; color: white; background: var(--ui-accent); border-radius: 9px; }
+.brand-mark svg { width: 72%; height: 72%; }
 .app-shell.runtime-v2-shell .brand-copy h1 { margin: 0; line-height: 1.2; white-space: nowrap; font-size: 17px; font-weight: 700; color: var(--ui-ink); }
-.workspace-context { min-width: 0; padding-left: 16px; border-left: 1px solid var(--ui-line); font-size: 13px; font-weight: 600; color: var(--ui-ink); }
+.workspace-context { min-width: 0; padding-left: 16px; border-left: 1px solid var(--ui-line); font-size: 13px; font-weight: 500; color: var(--ui-muted); }
 .workspace-context > span { display: block; max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .app-shell.runtime-v2-shell .toolbar-right { flex: 1; min-width: 0; margin-left: auto; justify-content: flex-end; gap: 6px; }
 .app-shell.runtime-v2-shell .workspace { display: grid; grid-template-columns: 56px minmax(0, 1fr) 352px; overflow: hidden; min-height: 0; height: 100%; }
-.tool-rail { background: var(--ui-ink); z-index: 810; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #65727c transparent; }
-.app-shell.runtime-v2-shell .tool-rail .toolbar { display: flex; flex-direction: column; padding: 10px 6px; gap: 8px; }
+.tool-rail { background: #182c35; z-index: 810; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #65727c transparent; }
+.app-shell.runtime-v2-shell .tool-rail .toolbar { display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 4px; }
 .ui-primary-tool, .ui-sidebar-tab, .tool-rail button { cursor: pointer; }
 .ui-primary-tool { display: inline-flex; align-items: center; }
 .app-shell.runtime-v2-shell .tool-rail button { width: 44px; min-width: 44px; min-height: 44px; display: grid; place-items: center; padding: 8px; border-radius: 6px; border: 0; background: transparent; color: #dce3e8; box-shadow: none; }
@@ -33,8 +50,9 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .tool-rail .combat-top-controls { order: 2; flex-direction: inherit; }
 .tool-rail .combat-top-status { display: none; }
 .app-shell.runtime-v2-shell .tool-rail button > span { display: none; }
-.app-shell.runtime-v2-shell .tool-rail button:hover { background: #354149; color: white; }
-.app-shell.runtime-v2-shell .tool-rail button.active { background: var(--ui-accent); color: white; }
+.app-shell.runtime-v2-shell .tool-rail button:hover { background: #2b4753; color: white; }
+.app-shell.runtime-v2-shell .tool-rail button.active { background: var(--ui-accent); color: white; box-shadow: inset 3px 0 #8cfff1; }
+.tool-rail button:focus-visible { outline-color: white; outline-offset: -3px; }
 .app-shell.runtime-v2-shell .tool-rail .ui-icon { width: 21px; height: 21px; }
 .map-card { position: relative; overflow: hidden; min-height: 0; height: 100%; background: var(--panel); }
 #map { width: 100%; height: 100%; background: #e3e9e7; }
@@ -45,8 +63,9 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .app-shell.runtime-v2-shell .sidebar .tabbar:has(> button[hidden]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tabbar [data-ui-sidebar="chat"] { order: 1; }
 .app-shell.runtime-v2-shell .sidebar .tabbar button { min-width: 0; padding: 12px 6px; min-height: 44px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--ui-muted); background: transparent; font-size: 14px; font-weight: 550; box-shadow: none; }
-.app-shell.runtime-v2-shell .sidebar .tabbar button.active { color: var(--ui-accent); border-bottom-color: var(--ui-accent); background: transparent; }
-.panel-stack { flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 20px; min-width: 0; overscroll-behavior: contain; }
+.app-shell.runtime-v2-shell .sidebar .tabbar button:hover { background: var(--ui-surface-alt); color: var(--ui-ink); }
+.app-shell.runtime-v2-shell .sidebar .tabbar button.active { color: var(--ui-accent-hover); border-bottom-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.panel-stack { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 20px; min-width: 0; overscroll-behavior: contain; scrollbar-width: thin; }
 .app-shell.runtime-v2-shell .section h2 { color: var(--ui-ink); font-size: 14px; }
 .app-shell.runtime-v2-shell .section h3 { font-size: 12px; }
 .app-shell.runtime-v2-shell .ui-current-card { display: grid; padding: 24px 0 8px; gap: 20px; }
@@ -73,19 +92,22 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .ui-token-debug summary { cursor: pointer; }
 .ui-token-debug p { overflow-wrap: anywhere; margin: 8px 0 0; }
 .app-shell.runtime-v2-shell :is(.ui-primary-tool, .tool-button, .small-button) { border-radius: var(--ui-radius); font-weight: 550; }
-.app-shell.runtime-v2-shell .toolbar-right > button { min-width: 36px; min-height: 36px; padding: 0 10px; font-size: 13px; border: 0; border-radius: var(--ui-radius); }
+.app-shell.runtime-v2-shell .toolbar-right > button { min-width: 36px; min-height: 36px; padding: 0 10px; font-size: 13px; gap: 6px; border: 0; border-radius: var(--ui-radius); }
+.toolbar-right [data-compendium-browser-tool] { color: var(--ui-accent-hover); background: var(--ui-accent-soft); }
+.toolbar-right [data-compendium-browser-tool]:hover { color: white; background: var(--ui-accent-hover); }
 .ui-command-menu { position: relative; flex-shrink: 0; }
 .ui-command-menu > summary { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 8px; border-radius: var(--ui-radius); font-size: 13px; list-style: none; cursor: pointer; }
 [data-place]::before { content: attr(data-place); margin-right: 6px; max-width: 9em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ui-command-menu > summary::-webkit-details-marker { display: none; }
 .ui-command-menu[open] > summary, .ui-command-menu > summary:hover { color: var(--ui-accent); background: var(--ui-accent-soft); }
 .ui-command-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 2200; width: 220px; max-width: calc(100vw - 24px); padding: 6px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-surface); box-shadow: var(--ui-shadow); }
-.app-shell.runtime-v2-shell .ui-command-popover button { display: flex; justify-content: flex-start; width: 100%; min-height: 34px; border: 0; border-radius: var(--ui-radius-sm); background: none; gap: 10px; font-size: 12px; text-align: left; padding: 6px 8px; color: var(--ui-ink); }
+.app-shell.runtime-v2-shell .ui-command-popover button { display: flex; justify-content: flex-start; width: 100%; min-height: 34px; border: 0; border-radius: var(--ui-radius-sm); background: none; gap: 10px; font-size: 13px; text-align: left; padding: 6px 8px; color: var(--ui-ink); }
 .app-shell.runtime-v2-shell .ui-command-popover button:hover { background: var(--ui-surface-alt); }
 .app-shell.runtime-v2-shell .ui-command-popover .danger { color: var(--ui-danger); }
 [data-scene-manager] { display: flex; align-items: center; gap: 4px; min-width: 0; order: -2; margin-right: auto; }
 [data-scene-manager] > span { color: var(--ui-muted); }
-[data-scene-manager-select] { max-width: 260px; width: 100%; min-width: 0; font-size: 14px; color: inherit; text-overflow: ellipsis; padding: 8px; border: 0; background: transparent; opacity: 1; }
+[data-scene-manager-select] { max-width: 260px; width: 100%; min-width: 0; font-size: 14px; font-weight: 600; color: inherit; text-overflow: ellipsis; padding: 8px; border: 0; background: transparent; opacity: 1; }
+[data-scene-manager-select]:enabled:hover { background: var(--ui-surface-alt); }
 .ui-scene-create { padding: 12px; max-height: calc(100dvh - 74px); overflow: auto; }
 .ui-scene-create label { display: grid; gap: 6px; margin-bottom: 10px; color: var(--ui-muted); font-size: 12px; }
 .ui-scene-create select { width: 100%; min-width: 0; border: 1px solid var(--ui-line); border-radius: 6px; background: white; color: var(--ink); padding: 6px; font-size: 14px; }
@@ -128,7 +150,7 @@ body .marker-form input, body .marker-form select { max-width: 100%; }
   .desk-zoom a { width: 44px; height: 44px; }
   .app-shell.runtime-v2-shell .topbar { gap: 5px; padding: 0 6px; }
   .app-shell.runtime-v2-shell .brand-copy h1 { font-size: 15px; }
-  .app-shell.runtime-v2-shell .brand-mark { width: 23px; flex-basis: 23px; }
+  .app-shell.runtime-v2-shell .brand-mark { width: 26px; height: 26px; flex-basis: 26px; }
   .app-shell.runtime-v2-shell .toolbar-right { gap: 4px; }
   [data-scene-manager] > span, [data-place]::before, .tool-rail button::after { display: none; }
   [data-scene-manager-select] { font-size: 13px; padding: 0; height: 44px; }
@@ -163,4 +185,51 @@ body .marker-form input, body .marker-form select { max-width: 100%; }
 }
 @media (max-width: 380px) {
   [data-ui-selection-label] { display: none; }
+}
+
+/* Scale screen controls only. The map, tokens, cursor coordinates and ruler
+   remain in Leaflet's native CSS pixels at every interface scale. */
+.ui-splitter { display: none; }
+[data-world-commands] > .ui-command-popover {
+  width: 286px; padding: 8px; border-radius: var(--ui-radius-lg);
+  max-height: calc(100dvh / var(--ui-scale, 1) - 76px); overflow: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; accent-color: var(--ui-accent);
+}
+.ui-display { margin: 4px 0; padding: 4px 6px 8px; border: none; border-bottom: 1px solid var(--ui-line); }
+.ui-display legend { color: var(--ui-muted); font-size: 12px; font-weight: 600; }
+.ui-display label, [data-world-commands] .field { display: flex; flex-direction: row; gap: 8px; align-items: center; justify-content: space-between; color: var(--ui-ink); font-size: 13px; min-height: 32px; cursor: pointer; }
+[data-world-commands] select { border: 1px solid var(--ui-line-strong); background: var(--ui-surface); font-size: 13px; border-radius: var(--ui-radius); width: 130px; padding: 5px; color: var(--ui-ink); }
+[data-world-commands] input[type="checkbox"] { order: 1; flex: none; width: 16px; height: 16px; min-height: 16px; }
+[data-world-commands] .field + button, [data-world-commands] button:not(.danger) + .danger { margin-top: 6px; }
+[data-world-commands] button.danger:hover { background: #fff1f0; }
+body :is(.sidebar,.ui-command-menu,.entity-sheet) :is(input,textarea,select):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+
+@media (min-width: 761px) {
+  .app-shell.runtime-v2-shell {
+    grid-template-rows: calc(52px * var(--ui-scale, 1)) minmax(0,1fr) calc(30px * var(--ui-scale, 1));
+  }
+  .app-shell.runtime-v2-shell .workspace { grid-template-columns: calc(56px * var(--ui-scale,1)) minmax(0,1fr) var(--inspector-width,352px); }
+  .app-shell.runtime-v2-shell.is-inspector-collapsed .workspace { grid-template-columns: calc(56px * var(--ui-scale,1)) minmax(0,1fr); }
+  .runtime-v2-shell :is(.topbar,.tool-rail,.sidebar,.workspace-footer) { zoom: var(--ui-scale,1); }
+  .app-shell.runtime-v2-shell .tool-rail button { min-height: clamp(35px, calc(10dvh / var(--ui-scale,1) - 18px), 44px); padding-block: 6px; }
+  .app-shell.runtime-v2-shell .sidebar { position: relative; }
+  .ui-splitter { display: grid; place-items: center; position: absolute; z-index: 3; inset: 0 auto 0 0; width: 9px; cursor: ew-resize; touch-action: none; }
+  .ui-splitter::after { content: ''; height: 40px; background: var(--ui-line-strong); width: 3px; border-radius: 4px; }
+  .ui-splitter:is(:hover,:focus-visible,:active) { outline: none; box-shadow: inset 2px 0 var(--ui-accent); background: var(--ui-accent-soft); }
+  .ui-splitter:is(:hover,:focus-visible,:active)::after { background: var(--ui-accent); }
+  .tool-rail button[aria-label]:is(:hover,:focus-visible) { anchor-name: --active-tool; }
+  .tool-rail button[aria-label]:is(:hover,:focus-visible)::before {
+    content: attr(aria-label); position: fixed; left: 62px; pointer-events: none; white-space: nowrap; z-index: 1200;
+    color: white; background: #182c35; padding: 6px 10px; font-size: 13px; font-weight: 500; border-radius: 5px; box-shadow: var(--ui-shadow);
+    position-anchor: --active-tool; top: anchor(center); translate: 0 -50%;
+  }
+  .ui-scene-create { max-height: calc(100dvh / var(--ui-scale,1) - 76px); }
+}
+@media (max-width: 1100px) {
+  .toolbar-right [data-compendium-browser-tool] > span { display: none; }
+}
+@media (max-width:760px) {
+  .app-shell.runtime-v2-shell .toolbar-right > button { padding-inline: 5px; }
+  [data-world-commands] .ui-command-popover { position: fixed; right: 8px; top: 51px; }
+  .ui-display label:has([name=scale]) { display: none; }
 }

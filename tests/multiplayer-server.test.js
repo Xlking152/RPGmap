@@ -193,6 +193,132 @@ async function waitForExplorationDrained(runtime, timeout = 15_000) {
   throw new Error('Durable exploration queue did not drain');
 }
 
+test('split parties isolate snapshots, private chat, duplicate token IDs, motion and reconnect replay', async () => {
+  const runtime = await startServer({ RPGMAP_MCP_ENABLED:'1', RPGMAP_MCP_READONLY:'0', RPGMAP_MCP_SECRET:'test-party' });
+  const clients = [];
+  try {
+    const gm = await openAndHello(runtime.url, { name:'GM', requestedRole:'gm' });
+    clients.push(gm.ws);
+    const state = initialTokenVisionWorld();
+    const world = state.preferences.worldV2, home = world.scenes[0];
+    home.mapPackage = { ...home.mapPackage, width:300, height:300, metersPerUnit:1 };
+    home.tokens = [home.tokens[0]];
+    const awayActor = rulesetActor({ id:'actor-b', name:'Hidden courier', type:'pc', partyId:'party-a' });
+    world.actors[1] = awayActor;
+    world.scenes.push({ ...clone(home), id:'away-vault', name:'Hidden vault',
+      tokens:[accessToken({ id:'token-a', actor:awayActor, x:50, y:52 })] });
+    state.preferences.entitySystem.actors = clone(world.actors);
+    state.preferences.entitySystem.tokens = clone(home.tokens);
+    const init = waitForMessage(gm.ws, msg => msg.type === 'world.snapshot' || msg.type === 'error');
+    gm.ws.send(JSON.stringify({ type:'world.push', baseRevision:0, state, reason:'init' }));
+    assert.equal((await init).revision,1);
+    const claim = waitForMessage(gm.ws, msg => msg.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type:'access.user.create', name:'First', ownership:{ 'actor-a':'owner' } }));
+    const a = await openAndClaim(runtime.url, { name:'First', claimCode:(await claim).claimCode, visionSourceTokenId:'token-a' });
+    const b = await claimRosterPlayer(runtime, gm, 'Second', { ownership:{ 'actor-b':'owner' } });
+    clients.push(a.ws,b.ws);
+    const manage = async args => {
+      const response = await fetch(runtime.httpUrl+'/mcp', { method:'POST', headers:{
+        'Content-Type':'application/json', Authorization:'Bearer test-party' },
+        body:JSON.stringify({jsonrpc:'2.0', id:1, method:'tools/call', params:{name:'manage_party',arguments:args}}) });
+      const reply = await response.json();
+      assert.ok(response.ok && reply.result && !reply.result.isError, JSON.stringify(reply));
+      return JSON.parse(reply.result.content[0].text);
+    };
+    const list = await manage({action:'list'});
+    assert.deepEqual(list.users, [{id:a.bound.userId,name:'First',online:true},{id:b.bound.userId,name:'Second',online:true}]);
+    let revision = 1;
+    async function commit(sender, operations) {
+      const operationId = 'travel-' + revision;
+      const ack = waitForMessage(sender.ws, msg => msg.operationId === operationId && /\.(ack|denied)$/.test(msg.type));
+      sender.ws.send(JSON.stringify({ type:'world.operation', operationId, baseRevision:revision, operations }));
+      const result = await ack;
+      assert.equal(result.type,'world.operation.ack',JSON.stringify(result));
+      revision = result.revision;
+      return result;
+    }
+    const assign = (player, groupId, targetSceneId) => ({ type:'scene.party', payload:{
+      action:'assign', groupId, targetSceneId, name:groupId, userIds:[player.bound.userId], tokenIds:[],
+    } });
+    const snapshot = player => waitForMessage(player.ws, msg => msg.type === 'audience.snapshot');
+    const both = Promise.all([snapshot(a),snapshot(b)]);
+    await commit(gm, [assign(a,'home-team',home.id), assign(b,'away-team','away-vault')]);
+    const [first,second] = await both;
+    assert.equal((await manage({action:'list'})).routing.groups[1].sceneId, 'away-vault');
+    assert.equal(first.state.preferences.audienceVision.source.tokenId,'token-a');
+    const concealed = /away-vault|away-team|Hidden vault|Hidden courier|only-second/;
+    assert.doesNotMatch(JSON.stringify(first),concealed);
+    assert.deepEqual(first.state.preferences.worldV2.sceneRouting.groups, [{ id:'home-team', name:'home-team', sceneId:home.id }]);
+    assert.equal(second.state.preferences.worldV2.activeSceneId,'away-vault');
+    assert.deepEqual(second.state.preferences.worldV2.scenes.map(s => s.id),['away-vault']);
+    assert.equal(second.state.preferences.entitySystem.tokens[0].actorId,'actor-b');
+    const packets = [];
+    a.ws.addEventListener('message', e => packets.push(JSON.parse(e.data)));
+    const say = (channel,text) => ({ type:'chat.append', payload:{ sceneId:'away-vault', channel,text } });
+    await commit(b,[say('party','only-second-party'),say('scene','only-second-scene'),say('public','hello both')]);
+    const projected = await requestWorldSnapshot(a.ws);
+    assert.doesNotMatch(JSON.stringify([projected,packets]),concealed);
+    assert.deepEqual(projected.state.preferences.chatSystem.messages.map(m => m.text),['hello both']);
+    assert.equal((await requestWorldSnapshot(b.ws)).state.preferences.chatSystem.messages.length,3);
+    const moved = waitForMessage(a.ws, msg => msg.type === 'document.batch.committed');
+    const operationId = 'journey';
+    const result = waitForMessage(b.ws, msg => msg.operationId === operationId && /\.(ack|denied)$/.test(msg.type));
+    b.ws.send(JSON.stringify({ type:'document.batch', operationSchema:WORLD_OPERATION_SCHEMA_VERSION, operationId,
+      baseRevision:revision, writes:[{ action:'update', intent:'token.move', document:{ type:'Token', id:'token-a',
+        parent:{ type:'Scene', id:'away-vault' } }, data:{ sceneId:'away-vault', tokenId:'token-a', x:51, y:52, placement:'map' } }] }));
+    const reply = await result;
+    assert.equal(reply.type,'document.batch.ack',JSON.stringify(reply));
+    revision = reply.revision;
+    const change = await moved;
+    assert.equal(change.motion,undefined);
+    assert.doesNotMatch(JSON.stringify(change),concealed);
+    assert.equal((await requestWorldSnapshot(a.ws)).state.preferences.entitySystem.tokens[0].x,10);
+    const closed = new Promise(done => a.ws.addEventListener('close',done,{ once:true }));
+    a.ws.close();
+    await closed;
+    const reconnect = { type:'hello', capabilities:{ occlusion:1 }, requestedRole:'player', name:'First',
+      userId:a.bound.userId, authToken:a.bound.authToken, operationSchema:WORLD_OPERATION_SCHEMA_VERSION, visionSourceTokenId:'token-a',
+      statusSchema:STATUS_SCHEMA_VERSION, accessSchema:ACCESS_SCHEMA_VERSION, resumeRevision:first.revision,
+      audienceFingerprint:first.audienceFingerprint };
+    const resumed = await openSocket(runtime.url);
+    clients.push(resumed);
+    const updates = [];
+    resumed.addEventListener('message',e => updates.push(JSON.parse(e.data)));
+    const complete = waitForMessage(resumed, msg => msg.type === 'resume.complete' || (msg.type === 'welcome' && !msg.resumeAccepted));
+    resumed.send(JSON.stringify(reconnect));
+    assert.equal((await complete).type,'resume.complete');
+    assert.doesNotMatch(JSON.stringify(updates),concealed);
+    assert.match(JSON.stringify(updates),/hello both/);
+    assert.ok(!updates.some(update => update.motion));
+    // The group made a round trip while offline. Equal endpoint fingerprints
+    // cannot authorize either the intermediate Scene or its private messages.
+    const gone = new Promise(done => resumed.addEventListener('close',done,{ once:true }));
+    resumed.close();
+    await gone;
+    reconnect.resumeRevision = revision;
+    await commit(gm,[assign(a,'home-team','away-vault')]);
+    await commit(b,[say('scene','only-second-offline')]);
+    await commit(gm,[assign(a,'home-team',home.id)]);
+    const fresh = await openAndHello(runtime.url,reconnect);
+    clients.push(fresh.ws);
+    assert.equal(fresh.welcome.resumeAccepted,false);
+    assert.doesNotMatch(JSON.stringify(fresh.welcome.world.state),concealed);
+    assert.equal(fresh.welcome.world.revision,revision);
+    const cleared = waitForMessage(fresh.ws, msg => msg.type === 'vision.source.ack');
+    const switched = snapshot(fresh);
+    await manage(assign(a,'home-team','away-vault').payload);
+    assert.equal((await cleared).tokenId,null);
+    assert.equal((await switched).state.preferences.audienceVision.source,null);
+    await manage({action:'return',groupId:'home-team'});
+    assert.equal((await manage({action:'list'})).routing.groups.length,1);
+    await manage({action:'disband'});
+    assert.equal((await manage({action:'list'})).routing,null);
+  } finally {
+    for (const socket of clients) socket.close();
+    await stopServer(runtime);
+  }
+});
+
 test('old clients are refused before receiving an occlusion World', async () => {
   const runtime = await startServer();
   try {
@@ -282,6 +408,71 @@ test('an exploration Worker failure retains accepted jobs and does not block oth
     assert.equal(Object.keys(drained.exploration.contexts).length, 0);
     assert.equal(isFogCellExplored(drained.state.preferences.worldV2.scenes[0].fog, 'party-a', { x: 10, y: 10 }), true);
   } finally { gm?.ws.close(); await stopServer(runtime); }
+});
+
+test('LAN trigger definitions stay GM-only during edit, duplicate ACK, player movement and reconnect', async () => {
+  const runtime = await startServer({ RPGMAP_VERIFY_PROJECTIONS: '1', RPGMAP_TEST_PAUSE_EXPLORATION: '1' });
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'Trigger GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.mapPackage = { ...scene.mapPackage, width: 300, height: 300, metersPerUnit: 1 };
+    const initialized = waitForMessage(gm.ws, value => value.type === 'world.snapshot' && value.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await initialized;
+    const claim = waitForMessage(gm.ws, value => value.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Trigger Player', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+    player = await openAndClaim(runtime.url, { name: 'Trigger Player', claimCode: (await claim).claimCode });
+    const secret = /private-gate|GM 隐藏陷阱|triggers|private-token/;
+    const packets = [];
+    player.ws.addEventListener('message', event => packets.push(String(event.data)));
+    const trigger = { id: 'private-gate', name: 'GM 隐藏陷阱', enabled: true, mode: 'once',
+      rect: { x1: 12, y1: 8, x2: 16, y2: 12 }, effects: [
+        { type: 'handout', text: '密道开启' }, { type: 'sound', cue: 'chime' },
+      ] };
+    const message = { type: 'document.batch', operationSchema: WORLD_OPERATION_SCHEMA_VERSION, operationId: 'gm-zone-1', baseRevision: 1,
+      writes: [{ action: 'update', document: { type: 'Scene', id: scene.id }, intent: 'scene.trigger',
+        data: { sceneId: scene.id, action: 'upsert', trigger } }] };
+    const reply = waitForMessage(gm.ws, value => value.operationId === message.operationId && /\.(ack|denied)$/.test(value.type));
+    const change = waitForMessage(player.ws, value => value.operationId === message.operationId && value.type === 'document.batch.committed');
+    gm.ws.send(JSON.stringify(message));
+    const ack = await reply;
+    assert.equal(ack.type, 'document.batch.ack', JSON.stringify(ack));
+    assert.equal(ack.revision, 2);
+    assert.doesNotMatch(JSON.stringify(await change), secret);
+    const gmScene = (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.scenes[0];
+    assert.equal(gmScene.triggers[0].id, trigger.id);
+    const baseline = await requestWorldSnapshot(player.ws);
+    assert.equal(baseline.state.preferences.worldV2.scenes[0].triggers, undefined);
+    const forged = waitForMessage(player.ws, value => value.operationId === message.operationId && /\.(ack|denied)$/.test(value.type));
+    player.ws.send(JSON.stringify(message));
+    assert.equal((await forged).code, 'scene_trigger_gm_only');
+    const repeated = waitForMessage(player.ws, value => value.operationId === message.operationId && value.type === 'world.operation.ack');
+    player.ws.send(JSON.stringify({ type: 'world.operation', operationId: message.operationId, baseRevision: 2,
+      operations: [{ type: 'chat.append', payload: { text: 'retry' } }] }));
+    assert.deepEqual((await repeated).results, []);
+    const denied = waitForMessage(player.ws, value => value.operationId === 'player-zone-1' && /\.(ack|denied)$/.test(value.type));
+    player.ws.send(JSON.stringify({ type: 'world.operation', operationId: 'player-zone-1', baseRevision: 2,
+      operations: [{ type: 'scene.trigger', payload: { sceneId: scene.id, action: 'delete', triggerId: trigger.id } }] }));
+    assert.equal((await denied).code, 'scene_trigger_gm_only');
+    const moved = await sendWorldOperationsAndWait(player.ws, { type: 'world.operation', operationId: 'player-crossing', baseRevision: 2,
+      operations: [{ type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', placement: 'map', x: 14, y: 10 } }] });
+    assert.equal(moved.ack.results[0].triggered, true);
+    assert.equal(moved.ack.results[0].moveId, undefined);
+    const updated = applyDocumentChanges(baseline.state, moved.committed.changes);
+    const notices = updated.preferences.worldV2.scenes[0].triggerNotices;
+    assert.ok(notices.some(notice => notice.text.includes('密道开启')));
+    assert.ok(notices.some(notice => notice.cue === 'chime'));
+    assert.doesNotMatch(packets.join('\n'), secret);
+    const rejoin = waitForMessage(gm.ws, value => value.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Joining Player', ownership: {} }));
+    const newcomer = await openAndClaim(runtime.url, { name: 'Joining Player', claimCode: (await rejoin).claimCode });
+    try {
+      assert.doesNotMatch(JSON.stringify(newcomer.welcome), secret);
+      assert.doesNotMatch(JSON.stringify(await requestWorldSnapshot(newcomer.ws)), secret);
+    } finally { newcomer.ws.close(); }
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
 });
 
 test('occlusion editing is GM-only, validates shape and Feature references, and replays tags with their shapes', async () => {
@@ -989,6 +1180,54 @@ async function requestWorldSnapshot(ws, reason = 'request') {
   return snapshotPromise;
 }
 
+test('LAN party lock stops player paths, then session-bound undo returns the party and rejects replay', async () => {
+  const runtime = await startServer();
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'Movement GM', requestedRole: 'gm' });
+    const state = initialWorldV2();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.mapPackage = { id: BUILT_IN_LANZHOU_MAP.id, version: BUILT_IN_LANZHOU_MAP.version, width: 6000, height: 5000 };
+    state.mapId = BUILT_IN_LANZHOU_MAP.id;
+    scene.tokens.forEach((token, i) => { token.x = 3364 + i * 2; token.y = 1470; });
+    const initialized = waitForMessage(gm.ws, message => message.type === 'world.snapshot' && message.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await initialized;
+    const claimed = waitForMessage(gm.ws, message => message.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Mover', defaultActorId: 'actor-a',
+      ownership: { 'actor-a': 'owner', 'actor-b': 'owner' } }));
+    player = await openAndHello(runtime.url, { name: 'Mover', requestedRole: 'player', claimCode: (await claimed).claimCode });
+    const message = (operationId, baseRevision, type, payload) => ({ type: 'world.operation', operationId, baseRevision,
+      operations: [{ type, payload: { sceneId: scene.id, ...payload } }] });
+    async function denied(value, code) {
+      const pending = waitForMessage(player.ws, reply => reply.type === 'world.operation.denied' && reply.operationId === value.operationId);
+      player.ws.send(JSON.stringify(value));
+      const denial = await pending;
+      assert.equal(denial.code, code);
+      assert.equal(denial.revision, value.baseRevision);
+    }
+    const path = { tokenId: 'token-a', tokenIds: ['token-a', 'token-b'], method: 'drag',
+      waypoints: [{ x: 3364, y: 1475 }, { x: 3367, y: 1475 }],
+      expectedOrigins: { 'token-a': { x: 3364, y: 1470 }, 'token-b': { x: 3366, y: 1470 } } };
+    await sendWorldOperationsAndWait(gm.ws, message('party-lock', 1, 'scene.settings.patch', { patch: { partyMovementLocked: true } }));
+    assert.equal((await requestWorldSnapshot(player.ws)).state.preferences.worldV2.scenes[0].settings.partyMovementLocked, true);
+    await denied(message('blocked-path', 2, 'token.movePath', path), 'party_movement_locked');
+    await sendWorldOperationsAndWait(gm.ws, message('party-unlock', 2, 'scene.settings.patch', { patch: { partyMovementLocked: false } }));
+    const { ack } = await sendWorldOperationsAndWait(player.ws, message('group-path', 3, 'token.movePath', path));
+    const moveId = ack.results[0].moveId;
+    assert.ok(moveId);
+    const undo = { tokenId: 'token-a', moveId };
+    await denied(message('bad-undo', 4, 'token.undoMove', { ...undo, moveId: 'wrong' }), 'movement_undo_stale');
+    await sendWorldOperationsAndWait(player.ws, message('good-undo', 4, 'token.undoMove', undo));
+    const restored = await requestWorldSnapshot(gm.ws);
+    assert.deepEqual(restored.state.preferences.worldV2.scenes[0].tokens.map(token => [token.x, token.y]), [[3364, 1470], [3366, 1470]]);
+    await denied(message('replay-undo', 5, 'token.undoMove', undo), 'movement_undo_stale');
+  } finally {
+    gm?.ws.close(); player?.ws.close();
+    await stopServer(runtime);
+  }
+});
+
 test('LAN validates closed gates and rolls back an entire group when one route hits a separate wall', async () => {
   const runtime = await startServer();
   let gm, player;
@@ -1044,6 +1283,19 @@ test('LAN validates closed gates and rolls back an entire group when one route h
     const inactivePath = move('cross-scene-path', 1);
     inactivePath.operations[0].payload.sceneId = inactive.id;
     await reject(inactivePath, 'scene_not_active');
+    // Both scenes have token-a. Ownership in the active scene must not
+    // authorize an operation on its namesake or commit a partial batch.
+    await reject({ type: 'world.operation', operationId: 'mixed-scene-runtime', baseRevision: 1, operations: [
+      { type: 'chat.append', payload: { text: 'must roll back' } },
+      { type: 'actor.runtime.perform', payload: {
+        tokenId: 'token-a', sceneId: inactive.id, operation: { type: 'health.damage', amount: 1 },
+      } },
+    ] }, 'scene_not_active');
+    await reject({ type: 'world.operation', operationId: 'cross-scene-access', baseRevision: 1, operations: [
+      { type: 'token.access.patch', payload: {
+        tokenId: 'token-a', sceneId: inactive.id, patch: { vision: { preciseRangeOverrideMeters: 12 } },
+      } },
+    ] }, 'scene_not_active');
     await reject({ type: 'world.operation', operationId: 'forged-feature-entry', baseRevision: 1,
       operations: [{ type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', placement: 'feature', featureId: 'gate-north' } }] }, 'feature_transition_forbidden');
     await sendWorldOperationsAndWait(gm.ws, {
@@ -1917,6 +2169,68 @@ test('GM approves Player identity; controlled Token operations succeed while uno
     reconnected.ws.close();
     gm.ws.close();
   } finally {
+    await stopServer(runtime);
+  }
+});
+
+test('LAN HUD commands enforce owner and turn checks, inventory limits and resource bounds', async () => {
+  const runtime = await startServer();
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'HUD GM', requestedRole: 'gm' });
+    const initialized = waitForMessage(gm.ws, reply => reply.type === 'world.snapshot' && reply.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state: initialWorldV2(), reason: 'init' }));
+    await initialized;
+    player = await claimRosterPlayer(runtime, gm, 'HUD Player', { ownership: { 'actor-a': 'owner' } });
+    let revision = 1;
+    const action = (operation, tokenId = 'token-a') => ({
+      type: 'actor.runtime.perform', payload: { sceneId: 'scene-test', ...(tokenId ? { tokenId } : { actorId: 'actor-a' }), operation },
+    });
+    async function commit(peer, operations) {
+      const { committed } = await sendWorldOperationsAndWait(peer.ws, {
+        type: 'world.operation', operationId: 'hud-' + revision, baseRevision: revision, operations,
+      });
+      assert.equal(committed.revision, ++revision);
+    }
+    async function reject(operation, code) {
+      const operationId = 'hud-deny-' + code;
+      const pending = waitForMessage(player.ws, m => m.type === 'world.operation.denied' && m.operationId === operationId);
+      player.ws.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: revision, operations: [operation] }));
+      const reply = await pending;
+      assert.equal(reply.code, code);
+      assert.equal(reply.revision, revision);
+    }
+    await commit(gm, [
+      action({ type: 'resource.customUpsert', resourceId: 'ki', name: '气池', current: 2, max: 3 }),
+      action({ type: 'item.upsert', item: { id: 'potion', name: '药水', usable: true, quantity: 1 } }),
+    ]);
+    const pins = { type: 'hud.setPins', pins: ['item:potion', 'sword'] };
+    const consume = { type: 'item.consume', itemId: 'potion', amount: 1 };
+    const delta = amount => action({ type: 'resource.customDelta', resourceId: 'ki', amount });
+    await reject(action(pins, 'token-b'), 'token_not_controlled');
+    await reject(action({ ...consume, amount: -1 }), 'invalid_hud_operation');
+    await reject(action({ type: 'item.upsert', item: { id: 'potion', quantity: 5 } }), 'actor_runtime_operation_forbidden');
+    await commit(player, [action(pins), action({ type: 'hud.setMacros', macros: [{ type: 'roll', payload: '1d20' }] }), action(consume), delta(-10)]);
+    const inspect = async () => (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.actors.find(a => a.id === 'actor-a').system;
+    const after = await inspect();
+    assert.deepEqual(after.hudPins, pins.pins);
+    assert.equal(after.runtime.customResources[0].current, 0);
+    assert.equal(after.inventory[0].quantity, 0);
+    await reject(action(consume), 'insufficient_quantity');
+    await commit(player, [delta(10)]);
+    assert.equal((await inspect()).runtime.customResources[0].current, 3);
+    await commit(gm, [{ type: 'combat.replace', payload: { combatSystem: { schemaVersion: 1, combat: {
+      id: 'combat-hud', state: 'active', round: 1, turnIndex: 0,
+      combatants: [
+        { id: 'cb-b', tokenId: 'token-b', actorId: 'actor-b', initiative: 20, order: 0 },
+        { id: 'cb-a', tokenId: 'token-a', actorId: 'actor-a', initiative: 10, order: 1 },
+      ],
+    } } } }]);
+    await reject(delta(-1), 'combat_turn_locked');
+    await reject(action(consume, null), 'token_target_required');
+  } finally {
+    player?.ws.close();
+    gm?.ws.close();
     await stopServer(runtime);
   }
 });
@@ -3046,6 +3360,7 @@ test('LAN house requests require GM review, revalidate movers, and return to the
   let seq = 0;
   async function mutate(type, data) {
     const operationId = 'portal-test-' + (++seq);
+    await waitForExplorationDrained(runtime);
     const { revision } = await requestWorldSnapshot(gm.ws);
     const reply = waitForMessage(gm.ws, m => m.operationId === operationId && /\.(ack|denied)$/.test(m.type));
     gm.ws.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: revision,
@@ -3110,6 +3425,45 @@ test('LAN house requests require GM review, revalidate movers, and return to the
   const disk = (await durableWorld(dir)).state.preferences.worldV2;
   assert.ok(!disk.scenes.some(s => s.id === house.id));
   assert.equal(disk.scenes.flatMap(s => s.tokens).filter(t => t.id === scout.id).length, 1);
+
+  // With split routing the same approval changes only the requesting party.
+  const groupId = 'scouts';
+  await mutate('scene.party', { action: 'assign', name: '侦察队', groupId, userIds: [player.bound.userId],
+    tokenIds: [scout.id], targetSceneId: seed.id });
+  request.sceneId = seed.id;
+  request.portalId = portal.id;
+  const pending = await ask();
+  const cancelled = waitForMessage(player.ws, m => m.type === 'portal.result' && m.code === 'portal_out_of_range');
+  await move(portal.x - 5);
+  await cancelled;
+  await move(portal.x);
+  assert.equal((await result(gm, { ...review, requestId: pending })).code, 'portal_review_denied');
+  const separate = await approve();
+  assert.notEqual(separate.id, seed.id);
+  assert.equal((await active(gm)).id, seed.id);
+  assert.equal((await active(gm)).tokens.some(t => t.id === scout.id), false);
+  assert.equal(separate.tokens.some(t => t.id === scout.id), true);
+  const route = (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.sceneRouting;
+  assert.equal(route.groups.find(g => g.id === groupId).sceneId, separate.id);
+  const sourceInHouse = waitForMessage(player.ws, m => m.type === 'vision.source.ack');
+  player.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: scout.id }));
+  await sourceInHouse;
+  const explored = await waitForExplorationDrained(runtime);
+  const exploredHouse = explored.state.preferences.worldV2.scenes.find(s => s.id === separate.id);
+  assert.ok(exploredHouse.fog.exploredByParty['party-a']);
+  assert.equal(explored.state.preferences.worldV2.activeSceneId, seed.id);
+  request.sceneId = separate.id;
+  request.portalId = separate.dynamicPortals.find(p => p.isReturnPortal).id;
+  const reunited = await approve();
+  assert.equal(reunited.id, seed.id);
+  assert.equal((await active(gm)).id, seed.id);
+  assert.equal(reunited.tokens.filter(t => t.id === scout.id).length, 1);
+  await mutate('scene.party', { action: 'return', groupId });
+  request.sceneId = seed.id;
+  request.portalId = portal.id;
+  assert.equal((await result(player, request)).code, 'portal_group_required');
+  await mutate('scene.party', { action: 'disband' });
+  assert.equal((await active(player)).id, seed.id);
 });
 
 test('LAN creates canonical owned summons and orbs without generic template grants', async () => {

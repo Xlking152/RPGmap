@@ -374,10 +374,10 @@ export const PF1E_UI_CONFIG = {
       },
     ],
     commandMenus: [
-      { id: 'weapons', label: '近战与武器', icon: 'sem:weapon.sword', tone: 'combat', source: 'actions' },
-      { id: 'spells', label: '法术书', icon: 'sem:spell.arcane', tone: 'arcane', source: 'spells' },
-      { id: 'features', label: '战技与专长', icon: 'sem:class.fighter', tone: 'feat', source: 'features' },
-      { id: 'items', label: '背包消耗品', icon: 'sem:item.potion', tone: 'utility', source: 'items' },
+      { id: 'weapons', label: '近战', icon: 'sem:weapon.sword', tone: 'combat', source: 'actions', filter: { splitWeapons: true } },
+      { id: 'spells', label: '法术', icon: 'sem:spell.arcane', tone: 'arcane', source: 'spells', filter: { slots: 'spellcasting.spellSlots' } },
+      { id: 'features', label: '技能', icon: 'sem:class.fighter', tone: 'feat', source: 'features', filter: { skills: 'checks.skills', die: '1d20', resources: 'resources' } },
+      { id: 'items', label: '消耗品', icon: 'sem:item.potion', tone: 'utility', source: 'items' },
     ],
     defaultUnarmedAction: {
       id: 'pf1e-unarmed-strike',

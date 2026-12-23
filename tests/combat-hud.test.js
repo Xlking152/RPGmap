@@ -8,6 +8,8 @@ import { createDefaultInfiniteHorrorActor, applyInfiniteHorrorActorOperation } f
 import { isKeyboardShortcutBlocked } from '../src/ui/keyboard-guard.js';
 import {
   buildCombatHudSlots,
+  defaultExtractItemsBySource,
+  reorderHudPins,
   clampHudHeight,
   computeHudSnapPosition,
   evaluateSimpleDiceFormula,
@@ -16,6 +18,48 @@ import {
   resolveHudBadgeValue,
 } from '../src/ui/combat-hud.js';
 import { buildAimConfirmState } from '../src/actions/ui/aim-confirm-state.js';
+import { collectHudResources } from '../src/ui/combat-hud-resources.js';
+
+test('HUD categories use the active ruleset, prioritize spells over attack type and distinguish items from casts', () => {
+  const hud = pf1eRuleset.ui.hud;
+  const actor = { system: {
+    actions: [
+      { id: 'a', category: 'attack', check: { attackType: 'melee' } },
+      { id: 'b', category: 'attack', check: { attackType: 'ranged' } },
+      { id: 'c', category: 'spell', check: { kind: 'attack', attackType: 'ranged_touch' } },
+      { id: 'd', category: 'ability' },
+    ],
+    inventory: [{ id: 'b', usable: true }, { id: 'rope' }],
+    features: [{ id: 'passive' }],
+  } };
+  const derived = {
+    checks: { skills: [{ id: 's', name: '侦察', total: -1 }] },
+    spellcasting: { spellSlots: [{ level: 1, current: 0, max: 3 }, { level: 2, current: 0, max: 0 }] },
+    resources: [{ name: '气池', current: 1, max: 2 }, { name: '自订', custom: true, current: 1, max: 2 }],
+  };
+  const groups = defaultExtractItemsBySource(actor, derived, hud.commandMenus);
+  assert.deepEqual(groups.melee.map(a => a.id), ['a']);
+  assert.deepEqual(groups.ranged.map(a => a.id), ['b']);
+  assert.deepEqual(groups.spells.map(a => a.id), ['c']);
+  assert.deepEqual(groups.features.map(a => a.id), ['d', 'skill:s', 'feature:passive']);
+  assert.equal(groups.features[1].hudRoll, '1d20-1');
+  assert.deepEqual(groups.items.map(a => a.id), ['item:b']);
+  assert.deepEqual(collectHudResources(derived, hud), [{ label: '1环', current: 0, max: 3 }, { label: '气池', current: 1, max: 2 }]);
+  assert.deepEqual(collectHudResources(derived, infiniteHorrorRuleset.ui.hud), []);
+});
+
+test('pin, unpin, and drag sorting preserve order without duplicating entries or displacing the primary weapon', () => {
+  const itemsBySource = { actions: [{ id: 'sword' }, { id: 'bow' }, { id: 'spell' }] };
+  const pins = reorderHudPins(['spell'], 'bow');
+  assert.deepEqual(pins, ['bow', 'spell']);
+  assert.deepEqual(reorderHudPins(pins, 'spell'), ['bow']);
+  const sorted = reorderHudPins(pins, 'bow', 'spell');
+  assert.deepEqual(sorted, ['spell', 'bow']);
+  const model = buildCombatHudSlots({ itemsBySource, pinnedIds: sorted, primaryAction: itemsBySource.actions[0] });
+  assert.deepEqual(model.slots.slice(0, 3).map(s => s.id), ['sword', 'spell', 'bow']);
+  const favorites = buildCombatHudSlots({ itemsBySource, activeMenuId: '__pins', pinnedIds: ['missing', ...sorted] });
+  assert.deepEqual(favorites.slots.filter(s => s.kind === 'action').map(s => s.id), sorted);
+});
 
 test('ruleset.ui.hud normalizes safely with fallback defaults', () => {
   const emptyPrepared = prepareRuleset({ id: 'empty-test', title: 'Empty Test', version: '1.0.0', apiVersion: 1 });

@@ -213,6 +213,29 @@ async function call(runtime, name, args = {}) {
   };
 }
 
+test('manage_trigger commits a validated definition, fires on movement, resets history and removes it', async () => {
+  const { runtime, world } = createRealServerHarness();
+  const trigger = { id: 'entry', name: '入口', mode: 'once', enabled: true,
+    rect: { x1: 501, y1: 518, x2: 506, y2: 523 }, effects: [{ type: 'handout', text: '石门出现' }] };
+  const manage = async (action, args) => {
+    const result = await call(runtime, 'manage_trigger', { action, ...args });
+    assert.equal(result.isError, false, JSON.stringify(result.data));
+    return result.data;
+  };
+  await manage('upsert', { trigger });
+  assert.equal(world.revision, 2);
+  assert.equal((await manage('get', { triggerId: 'entry' })).trigger.name, '入口');
+  assert.equal(world.revision, 2);
+  const movement = await call(runtime, 'move_token', { tokenId: 'tok-pc', x: 504, y: 520 });
+  assert.equal(movement.isError, false, JSON.stringify(movement.data));
+  assert.equal((await manage('get', { triggerId: 'entry' })).trigger.fired.length, 1);
+  assert.ok(world.state.preferences.worldV2.scenes[0].triggerNotices.some(item => item.text.includes('石门出现')));
+  await manage('reset', { triggerId: 'entry' });
+  assert.deepEqual((await manage('get', { triggerId: 'entry' })).trigger.fired, []);
+  await manage('delete', { triggerId: 'entry' });
+  assert.deepEqual((await manage('list')).triggers, []);
+});
+
 test('real Infinite Horror integration: get_map_state, spawn_token, apply_hp_change (simple + wound-track)', async () => {
   const { runtime } = createRealServerHarness();
 

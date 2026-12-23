@@ -46,6 +46,7 @@ export function normalizeCombatState(raw) {
     state,
     round: state === 'active' ? Math.max(1, Number(source.round) || 1) : 0,
     turnIndex,
+    ...(source.turnHidden ? { turnHidden: true } : {}),
     combatants,
     turnOrigin: null,
   };
@@ -71,6 +72,7 @@ export function createCombat(tokenRefs = []) {
 }
 
 export function currentCombatant(combat) {
+  if (combat?.turnHidden) return null;
   if (!combat?.combatants?.length) return null;
   return combat.combatants[Math.max(0, Math.min(combat.combatants.length - 1, combat.turnIndex || 0))] || null;
 }

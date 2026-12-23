@@ -41,6 +41,7 @@ const INTENT_TO_OPERATION = new Map([
   ['token.updateActorDelta', 'token.actorDelta.replace'],
   ['token.delete', 'token.delete'],
   ['token.movePath', 'token.movePath'],
+  ['token.undoMove', 'token.undoMove'],
   ['token.move', 'token.move'],
   ['token.slabDrop', 'token.slabDrop'],
   ['token.reposition', 'token.reposition'],
@@ -52,6 +53,8 @@ const INTENT_TO_OPERATION = new Map([
   ['scene.delete', 'scene.delete'],
   ['scene.content.replace', 'scene.content.replace'],
   ['scene.area.resolve', 'scene.area.resolve'],
+  ['scene.spell.cast', 'scene.spell.cast'],
+  ['scene.spell.undo', 'scene.spell.undo'],
   ['scene.area.undo', 'scene.area.undo'],
   ['scene.reset', 'scene.reset'],
   ['scene.environment.reset', 'scene.environment.reset'],
@@ -65,6 +68,8 @@ const INTENT_TO_OPERATION = new Map([
   ['light.update', 'light.update'],
   ['light.remove', 'light.remove'],
   ['scene.featureState.patch', 'scene.featureState.patch'],
+  ['scene.trigger', 'scene.trigger'],
+  ['scene.party', 'scene.party'],
   ['scene.occlusionShape.upsert', 'scene.occlusionShape.upsert'],
   ['scene.occlusionShape.delete', 'scene.occlusionShape.delete'],
   ['scene.occlusion.configure', 'scene.occlusion.configure'],
@@ -265,7 +270,7 @@ export function worldOperationsToDocumentWrites(operations, { worldId, sceneId, 
     if (['Token', 'Marker', 'Fog'].includes(documentType)) parent = { type: 'Scene', id: String(data.sceneId ?? sceneId) };
     const action = type.endsWith('.delete') || type === 'chat.clear' ? 'delete'
       : type === 'chat.append' ? 'append'
-        : ['token.move', 'token.reposition', 'token.movePath', 'token.slabDrop', 'marker.move', 'window.traverse'].includes(type) ? 'move' : 'update';
+        : ['token.move', 'token.reposition', 'token.movePath', 'token.undoMove', 'token.slabDrop', 'marker.move', 'window.traverse'].includes(type) ? 'move' : 'update';
     if (type === 'actor.delete') data.deleteReferencedTokens = true;
     return normalizeDocumentWrite({ action, document: { type: documentType, id: String(id ?? ''), parent }, intent, data });
   });

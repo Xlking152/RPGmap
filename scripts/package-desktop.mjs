@@ -26,7 +26,7 @@ if (stageOnly) {
   // that package's exact, checksum-verified runtime after a fresh npm ci.
   execFileSync(process.execPath, [require.resolve('electron/install.js')], { cwd: root, stdio: 'inherit', windowsHide: true });
   const { build, Platform, Arch } = await import('electron-builder');
-  const directoryOnly = process.argv.includes('--dir');
+  const directoryOnly = process.argv.includes('--dir') || /^4\.\d+\.\d+-rc\./.test(stage.version.version);
   const built = await retryDesktopFileLock(() => build({
     projectDir: root,
     targets: Platform.WINDOWS.createTarget(directoryOnly ? 'dir' : 'nsis', Arch.x64),

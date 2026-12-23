@@ -9,7 +9,10 @@ import {
 } from './feature-states.js';
 import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight } from '../vision/token-vision.js';
 import { normalizeStatusDefinition, stableHash } from '../status/model.js';
+import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
+import { applyPartyRequest, playerSceneId, routeMessage, validateGroups } from './scene-parties.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
+import { applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import { itemLightDepleted } from '../actor/item-light.js';
@@ -50,6 +53,8 @@ import { normalizeLightweightMarker } from '../marker/model.js';
 import { advanceStatusDurations, STATUS_SCHEMA_VERSION } from '../status/model.js';
 import { DOCUMENT_OPERATION_SCHEMA_VERSION } from '../documents/protocol.js';
 import { movementCapabilityFailure, normalizeMovementBudget } from '../movement/model.js';
+export { createMovementHistory } from '../movement/history.js';
+import { setCombatTurnOrigin } from '../combat/model.js';
 import { validateDoorInteraction } from '../interaction/door-authority.js';
 import { resolveWindowTraversal, listSceneWindows, distanceTokenToWindowMeters, WINDOW_TRAVERSE_MAX_RANGE_METERS } from '../interaction/window-authority.js';
 import { normalizeJournalEntry } from '../journal/model.js';
@@ -131,6 +136,7 @@ const OPERATION_TYPES = new Set([
   'token.slabDrop',
   'token.reposition',
   'token.movePath',
+  'token.undoMove',
   'token.actorDelta.replace',
   'token.delete',
   'token.access.patch',
@@ -138,11 +144,15 @@ const OPERATION_TYPES = new Set([
   'marker.move',
   'marker.delete',
   'scene.upsert',
+  'scene.trigger',
+  'scene.party',
   'scene.activate',
   'scene.delete',
   'scene.content.replace',
   'scene.area.resolve',
   'scene.area.undo',
+  'scene.spell.cast',
+  'scene.spell.undo',
   'scene.reset',
   'scene.environment.reset',
   'scene.clear',
@@ -372,6 +382,10 @@ function privateSceneEventsInput(rawState, operations, context) {
 }
 
 function cloneOperationInput(rawState, operations, context, privateEvents = false) {
+  if (operations.some(op => op.type === 'scene.activate')) return clone(rawState);
+  // A crossing may also mutate a linked Actor, doors, other Tokens and notices.
+  if (operations.some(op => ['token.move', 'token.movePath'].includes(op.type))
+    && rawState?.preferences?.worldV2?.scenes?.some(scene => scene.triggers?.some(t => t.enabled))) return clone(rawState);
   if (!privateEvents && operations.some(operation => !COPY_ON_WRITE_TYPES.has(operation.type) && !STATUS_TYPES.has(operation.type))) return clone(rawState);
   const hasChat = operations.some(operation => CHAT_TYPES.has(operation.type));
   const chatOnly = hasChat && operations.every(operation => CHAT_TYPES.has(operation.type));
@@ -584,6 +598,31 @@ function applyStatusProjectionToWorld(state, operation) {
   }
 }
 
+// Only the active scene uses the legacy combat slot. Other scenes retain
+// their own combat records. Token IDs need only be unique within a scene.
+export function activateStateScene(state, sceneId) {
+  const world = worldFromState(state);
+  if (world.activeSceneId === sceneId) return state;
+  const oldScene = activeScene(world);
+  const nextScene = sceneById(world, sceneId);
+  // In shared legacy games a portal transfer may have moved combatants
+  // before scene.activate. Carry only movers, never a reused local token ID.
+  const system = state.preferences.combatSystem;
+  const moved = !world.sceneRouting && system?.combat?.combatants?.filter(c =>
+    !oldScene.tokens.some(t => t.id === c.tokenId) && nextScene.tokens.some(t => t.id === c.tokenId));
+  if (state.preferences.combatSystem?.combat) oldScene.combatSystem = state.preferences.combatSystem;
+  else delete oldScene.combatSystem;
+  state.preferences.combatSystem = nextScene.combatSystem || (moved?.length
+    ? { ...system, combat: { ...system.combat, combatants: moved } } : { schemaVersion: 1, combat: null });
+  delete nextScene.combatSystem;
+  world.activeSceneId = nextScene.id;
+  return projectWorldOperationState(state);
+}
+
+export function stateForScene(state, sceneId) {
+  return activateStateScene(clone(state), sceneId);
+}
+
 export function projectWorldOperationState(rawState) {
   const state = rawState;
   const world = worldFromState(state);
@@ -725,6 +764,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
   const world = worldFromState(state);
   const payload = operation.payload;
   const type = operation.type;
+  const player = context.source?.role === 'player';
+  if (player && ['token.move', 'token.movePath', 'token.slabDrop', 'token.undoMove', 'window.traverse'].includes(type)
+    && sceneById(world, payload.sceneId).settings?.partyMovementLocked === true) {
+    fail('GM 已锁定队伍移动', 'party_movement_locked');
+  }
 
   if (type === 'actor.itemLight') {
     const { actor } = actorById(world, payload.actorId);
@@ -884,6 +928,19 @@ function applyCanonicalOperation(state, operation, context = {}) {
       ...(typeof folder.sort === 'number' && Number.isFinite(folder.sort) ? { sort: Math.trunc(folder.sort) } : {}),
     };
     const index = list.findIndex(item => String(item?.id) === folderId);
+    if (index >= 0 && list[index].category !== category) fail('不能跨分类移动文件夹', 'invalid_folder');
+    const parentId = Object.hasOwn(folder, 'parentId') ? folder.parentId : list[index]?.parentId;
+    if (parentId) {
+      entry.parentId = identifier(parentId, 'folder.parentId');
+      const seen = new Set([folderId]);
+      for (let id = entry.parentId; id;) {
+        if (seen.has(id)) fail('不能将文件夹移到自身或下级目录', 'invalid_folder');
+        seen.add(id);
+        const parent = list.find(item => item.id === id);
+        if (!parent || parent.category !== category) fail('上级文件夹不存在或不在同一分类', 'invalid_folder');
+        id = parent.parentId;
+      }
+    }
     if (index < 0) {
       if (list.length >= 200) fail('World folders limit reached (200)', 'world_folder_limit');
       list.push(entry);
@@ -899,7 +956,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const list = Array.isArray(world.folders) ? world.folders.map(item => clone(item)) : [];
     const index = list.findIndex(item => String(item?.id) === folderId);
     if (index >= 0) {
-      list.splice(index, 1);
+      const [removed] = list.splice(index, 1);
+      for (const child of list) if (child?.parentId === folderId) {
+        if (removed.parentId) child.parentId = removed.parentId;
+        else delete child.parentId;
+      }
       world.folders = list;
     }
     // 清理引用该子文件夹的角色与共享技能归属，保留条目回到分类根目录
@@ -1314,7 +1375,34 @@ function applyCanonicalOperation(state, operation, context = {}) {
           costMeters: Number(record.validation?.costMeters) || 0,
         });
       }
-      return { action: type, sceneId: String(scene.id), tokenId: leaderId, tokenIds, motion };
+      const triggered = applyMovementTriggers(world, scene, motion, context);
+      return { action: type, sceneId: String(scene.id), tokenId: leaderId, tokenIds, motion,
+        ...(triggered ? { triggered: true } : context.movementHistory ? { moveId: context.movementHistory.nextId() } : {}) };
+    }
+    if (type === 'token.undoMove') {
+      if (Object.keys(payload).some(k => !['sceneId', 'tokenId', 'moveId'].includes(k))) {
+        fail('撤销移动只接受原移动标识', 'invalid_world_operation');
+      }
+      const members = context.movementHistory?.read(state, scene, payload, context.source, context.sessionId);
+      if (!members?.length || !context.validateTokenMovePath) fail('该移动已失效，请检查场景或回合变化', 'movement_undo_stale');
+      const motion = members.map(member => {
+        const { token, index } = tokenById(scene, member.id);
+        const from = { x: token.x, y: token.y, elevationMeters: token.elevationMeters ?? 0 };
+        const to = member.waypoints.at(-1);
+        // A reversal restores the prior spend. Recheck the reverse path for
+        // obstacles and capabilities without charging the movement budget twice.
+        const validation = context.validateTokenMovePath({ state, world, token, origin: from,
+          scene: { ...scene, settings: { ...scene.settings, movementBudgetMetersPerTurn: null } },
+          waypoints: member.waypoints, movementMode: member.movementMode });
+        if (!validation?.valid) fail(validation?.reason || '当前无法撤销移动', validation?.code || 'movement_undo_blocked');
+        const restored = { ...token, ...to };
+        if (member.previous === undefined) delete restored.movement;
+        else restored.movement = member.previous;
+        scene.tokens[index] = restored;
+        updateTokenAnchors(scene, member.id, to);
+        return { tokenId: member.id, from, waypoints: member.waypoints, to, method: 'undo', costMeters: 0 };
+      });
+      return { action: type, sceneId: scene.id, tokenId: payload.tokenId, tokenIds: members.map(m => m.id), motion };
     }
     const { index, token } = tokenById(scene, payload.tokenId);
     if (type === 'token.slabDrop') {
@@ -1371,6 +1459,10 @@ function applyCanonicalOperation(state, operation, context = {}) {
       if (validation?.movementState) next.movement = clone(validation.movementState);
       scene.tokens[index] = next;
       updateTokenAnchors(scene, String(token.id), validation?.anchorPoint || (next.placement === 'map' ? next : null));
+      if (type === 'token.move' && token.placement === 'map' && next.placement === 'map'
+        && applyMovementTriggers(world, scene, [{ tokenId: token.id, from: token, waypoints: [next] }], context)) {
+        return { action: type, sceneId: String(scene.id), tokenId: String(token.id), triggered: true };
+      }
       return { action: type, sceneId: String(scene.id), tokenId: String(token.id) };
     }
     if (type === 'token.actorDelta.replace') {
@@ -1420,18 +1512,33 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return { action: type, sceneId: String(scene.id), markerId };
   }
 
+  if (type === 'scene.party') {
+    if (!['gm', 'offline'].includes(context.source?.role)) fail('仅主持人可管理分队', 'permission_denied');
+    return applyPartyRequest(world, payload, scene => operationMapForScene(context, scene));
+  }
+
+  if (type === 'scene.trigger') {
+    if (!['gm', 'offline'].includes(context.source?.role)) fail('仅主持人可管理触发器', 'permission_denied');
+    const scene = sceneById(world, payload.sceneId);
+    if (scene.id !== world.activeSceneId) fail('请先切换到目标场景', 'scene_context_mismatch');
+    return changeTrigger(scene, payload, operationMapForScene(context, scene));
+  }
+
   if (type === 'scene.upsert') {
     const scene = clone(object(payload.scene, 'scene.upsert.scene'));
     const sceneId = identifier(scene.id, 'scene.id');
     const index = (world.scenes || []).findIndex(item => String(item?.id ?? '') === sceneId);
-    if (index < 0) world.scenes.push(scene);
+    if (index < 0) {
+      context.seedSceneTriggers?.(scene);
+      world.scenes.push(scene);
+    }
     else world.scenes[index] = scene;
     return { action: type, sceneId, created: index < 0 };
   }
 
   if (type === 'scene.activate') {
     const scene = sceneById(world, payload.sceneId);
-    world.activeSceneId = String(scene.id);
+    activateStateScene(state, scene.id);
     return { action: type, sceneId: String(scene.id) };
   }
 
@@ -1441,6 +1548,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const index = (world.scenes || []).findIndex(scene => String(scene?.id ?? '') === sceneId);
     if (index < 0) fail(`Unknown Scene: ${sceneId}`, 'scene_not_found');
     world.scenes.splice(index, 1);
+    validateGroups(world);
     return { action: type, sceneId };
   }
 
@@ -1493,6 +1601,16 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return { action: type, sceneId: String(scene.id), tokenIds,
       positionConflicts,
       resetScope: type === 'scene.clear' ? 'scene' : 'environment' };
+  }
+
+  if (type === 'scene.spell.cast' || type === 'scene.spell.undo') {
+    const mapPackage = operationMapForScene(context, activeScene(world));
+    const apply = type === 'scene.spell.cast' ? applySpellCastToState : undoSpellCast;
+    const applied = apply(state, payload, { ...context, mapPackage });
+    Object.assign(state, applied.state);
+    const featureIds = applied.resolution.terrain?.affectedFeatureIds;
+    if (featureIds?.length) validateSceneOcclusionGeometry(mapPackage, activeScene(worldFromState(state)), { featureIds });
+    return applied.result;
   }
 
   if (type === 'scene.area.resolve' || type === 'scene.area.undo') {
@@ -1553,13 +1671,18 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const scene = sceneById(world, payload.sceneId);
     const patch = object(payload.patch, 'scene.settings.patch.patch');
     const allowed = new Set([
-      'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn',
+      'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn', 'partyMovementLocked',
       'defaultDoorInteractionRangeMeters', 'distanceUnit', 'ambientMode', 'defaultMaxVisionMeters',
     ]);
     for (const key of Object.keys(patch)) {
       if (!allowed.has(key)) fail(`Unsupported Scene setting: ${key}`, 'scene_setting_forbidden');
     }
     const next = { ...(plainObject(scene.settings) ? scene.settings : {}) };
+    if (Object.hasOwn(patch, 'partyMovementLocked')) {
+      if (!['offline', 'gm'].includes(context.source?.role)) fail('只有 GM 可以锁定队伍移动', 'party_movement_gm_only');
+      if (typeof patch.partyMovementLocked !== 'boolean') fail('队伍锁必须为布尔值', 'scene_setting_invalid');
+      next.partyMovementLocked = patch.partyMovementLocked;
+    }
     if (Object.hasOwn(patch, 'gridVisible')) next.gridVisible = patch.gridVisible !== false;
     if (Object.hasOwn(patch, 'lineOfSightEnabled')) next.lineOfSightEnabled = patch.lineOfSightEnabled === true;
     if (Object.hasOwn(patch, 'movementBudgetMetersPerTurn')) {
@@ -1952,8 +2075,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
       combat.turnIndex = 0;
       combat.round = previousRound + 1;
     } else combat.round = previousRound;
-    combat.turnOrigin = null;
     const scene = activeScene(world);
+    const current = scene.tokens?.find(token => token.id === combat.combatants[combat.turnIndex]?.tokenId);
+    setCombatTurnOrigin(combat, current?.placement === 'map' && !current.hidden ? current : null);
     const advanced = advanceStatusDurations({
       schemaVersion: 4,
       actors: world.actors || [],
@@ -1965,7 +2089,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
       round: combat.round,
       turn: combat.turnIndex,
     });
-    world.actors = advanced.state.actors;
+    // A turn advances only effects on actors participating in this scene.
+    if (world.sceneRouting) {
+      const localActors = new Set(scene.tokens.filter(token => token.actorLink !== false).map(token => token.actorId));
+      const advancedActors = new Map(advanced.state.actors.map(actor => [actor.id, actor]));
+      world.actors = world.actors.map(actor => localActors.has(actor.id) ? advancedActors.get(actor.id) || actor : actor);
+    } else world.actors = advanced.state.actors;
     scene.tokens = advanced.state.tokens;
     world.statusDefinitions = advanced.state.statusDefinitions;
     return {
@@ -1995,6 +2124,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       data: plainObject(payload.data) ? clone(payload.data) : null,
     }), 'chat message');
     identifier(message.id, 'chat.id');
+    if (world.sceneRouting || payload.channel) routeMessage(world, message, payload, context.source);
     state.preferences.chatSystem = plainObject(state.preferences.chatSystem)
       ? state.preferences.chatSystem
       : { schemaVersion: 1, messages: [] };
@@ -2051,8 +2181,18 @@ export function prepareFogOperation(state, rawOperation, context = {}) {
 }
 
 function* worldOperationSteps(rawState, rawOperations, context = {}) {
+  const origin = rawState?.preferences?.worldV2;
+  const assigned = origin?.sceneRouting && context.source?.role === 'player'
+    ? playerSceneId(origin, context.source.userId) : null;
+  if (assigned && assigned !== origin.activeSceneId) rawState = stateForScene(rawState, assigned);
   const operations = array(rawOperations, 'operations').map((operation, index) =>
     normalizeWorldOperation(operation, `operations[${index}]`));
+  if (assigned && operations.some(op => op.type === 'scene.activate' || (op.payload?.sceneId && op.payload.sceneId !== assigned))) {
+    fail('当前操作不属于所在分队场景', 'scene_not_active');
+  }
+  if (operations.length !== 1 && operations.some(op => op.type === 'token.undoMove')) {
+    fail('撤销移动必须独立提交', 'invalid_world_operation');
+  }
   if (!operations.length || operations.length > WORLD_OPERATION_BATCH_LIMIT) {
     fail(`operations must contain 1-${WORLD_OPERATION_BATCH_LIMIT} items`, 'world_operation_limit');
   }
@@ -2110,7 +2250,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
         operationContext[immutableFogResetScopeKey] = immutableFogResetScope;
       }
       results.push(applyCanonicalOperation(state, operation, operationContext));
-      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.')
+      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.') || operation.type.startsWith('scene.spell.')
         || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear'].includes(operation.type)) {
         entityProjectionDirty = true;
       }
@@ -2132,6 +2272,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
     context.onOperationApplied?.({ state, operation, index, prepared, results: results.slice(resultOffset) });
   }
   const shouldRecheckMovement = operations.some(operation => operation.type.startsWith('actor.')
+    || operation.type.startsWith('scene.spell.')
     || operation.type.startsWith('status.')
     || ['token.actorDelta.replace', 'token.upsert', 'token.create'].includes(operation.type));
   const movementAdjudicationChanged = shouldRecheckMovement
@@ -2144,8 +2285,9 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
   const sharedPositionTokens = context.trustedOperationHooks === true
     && operations.every(operation => TOKEN_POSITION_TYPES.has(operation.type) || operation.type === 'token.movePath')
     && typeof context.isCanonicalData === 'function' && context.isCanonicalData(rawState) === true;
-  if (movementAdjudicationChanged) projectWorldOperationState(state);
+  if (movementAdjudicationChanged || results.some(result => result?.triggered)) projectWorldOperationState(state);
   else projectGranularOperationState(state, operations, privateEvents, sharedPositionTokens);
+  if (assigned && assigned !== origin.activeSceneId) activateStateScene(state, origin.activeSceneId);
   return {
     state,
     operations,
@@ -2202,6 +2344,7 @@ export function createWorldOperationPatch(beforeState, afterState, { trustedCano
     patch.world.activeSceneId = String(afterWorld.activeSceneId ?? '');
   }
   patch.world.updatedAt = String(afterWorld.updatedAt || new Date().toISOString());
+  if (!same(beforeWorld.sceneRouting, afterWorld.sceneRouting)) patch.world.sceneRouting = clone(afterWorld.sceneRouting || null);
   if (!same(beforeWorld.templateLibrary, afterWorld.templateLibrary)) {
     patch.world.templateLibrary = diffById(Object.values(beforeWorld.templateLibrary || {}), Object.values(afterWorld.templateLibrary || {}));
   }
@@ -2283,6 +2426,8 @@ export function applyWorldOperationPatch(rawState, rawPatch, { mutate = false, p
   if (worldPatch.name !== undefined) world.name = String(worldPatch.name);
   if (worldPatch.activeSceneId !== undefined) world.activeSceneId = String(worldPatch.activeSceneId);
   if (worldPatch.updatedAt !== undefined) world.updatedAt = String(worldPatch.updatedAt);
+  if (worldPatch.sceneRouting === null) delete world.sceneRouting;
+  else if (worldPatch.sceneRouting) world.sceneRouting = clone(worldPatch.sceneRouting);
   if (worldPatch.templateLibrary) {
     world.templateLibrary = Object.fromEntries(applyIdPatch(Object.values(world.templateLibrary || {}), worldPatch.templateLibrary).map(entry => [entry.id, entry]));
     assertTemplateLibrary(world.templateLibrary);

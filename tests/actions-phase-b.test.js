@@ -477,6 +477,11 @@ test('server Phase B: synthetic caster reads actorDelta, action.cast resolves ac
       assert.equal(pAck.type, 'action.cast.ack', JSON.stringify(pAck));
       assert.equal(pAck.resolution.action.name, '主角强化箭');
       assert.equal(pAck.resolution.targets[0].totalDamage, 7);
+      assert.equal(pAck.resolution.undoSnapshot, undefined);
+      assert.equal(pAck.resolution.targets[0].beforeHealth, undefined);
+      assert.equal(pAck.resolution.targets[0].afterHealth, undefined);
+      assert.equal(pAck.resolution.targets[0].appliedDamage, undefined);
+      assert.equal(pAck.summary.totalDamageApplied, undefined);
 
       // 7. GM 用非链接怪物实例施放 delta-smash（读取 actorDelta.system.actions + attributeAdjustments str=+3 -> 总 str=7 -> 7+2=9！主角 30 -> 21）
       const mCast = receive(gm, m => m.operationId === 'cast-delta-1' && m.type.startsWith('action.cast.'));

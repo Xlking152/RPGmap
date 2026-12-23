@@ -1,4 +1,9 @@
 import { renderUiIcon } from './icons.js';
+import { installWorkspaceDisplay } from './workspace-display.js';
+import { installTableTools } from './table-tools.js';
+import { createCombatEffects } from '../effects/combat-effects.js';
+import { installSceneTriggers } from './scene-triggers.js';
+import { installSceneParties } from './scene-parties.js';
 import { installInspectorDesk } from './inspector-desk.js';
 import { inspectorLocation } from './object-inspector.js';
 import { latLngToWorld } from '../engine/geometry.js';
@@ -112,6 +117,11 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
   setInspectorVisible(Boolean(api.selection.getPrimaryTokenId?.()));
   api.workbench = Object.freeze({ setInspectorVisible });
   installInspectorDesk(api, { shell, sidebar, documentNode, toggle });
+  const removeDisplay = commands && installWorkspaceDisplay(api, shell, sidebar, commands);
+  const effects = createCombatEffects({ api, doc: documentNode, commands });
+  const removeTableTools = installTableTools(api, shell, toolbarRight, documentNode);
+  const removeSceneTriggers = commands && installSceneTriggers(api, shell, commands);
+  const removeSceneParties = commands && installSceneParties(api, shell, commands);
   const removeReadout = installMapReadout(api, shell, documentNode);
 
   function syncTools() {
@@ -237,6 +247,11 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
     observer.disconnect();
     feedback.disconnect();
     removeReadout?.();
+    removeDisplay?.();
+    effects.destroy();
+    removeTableTools();
+    removeSceneTriggers?.();
+    removeSceneParties?.();
     documentNode.removeEventListener('pointerdown', closeMenus);
     documentNode.removeEventListener('keydown', closeMenus);
     off.splice(0).forEach(dispose => dispose?.());

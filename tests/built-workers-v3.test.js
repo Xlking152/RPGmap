@@ -64,6 +64,17 @@ test('hosted Worker uses pure modules, executes without DOM, and retains vision 
   await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', plugins: [inspectMovementBundle()], build: { outDir: output } });
   await verifyCityClient(output);
   const manifest = JSON.parse(await readFile(path.join(output, '.vite/manifest.json'), 'utf8'));
+  const sprite = Object.values(manifest).find(entry => entry.file.startsWith('assets/controls-'))?.file;
+  assert.ok(sprite, 'the built controls must share an SVG sprite');
+  const svg = await readFile(path.join(output, sprite), 'utf8');
+  assert.match(svg, /<symbol id="Eye"[^>]*><path/);
+  assert.match(svg, /<symbol id="CircleDot"/);
+  const shaders = Object.values(manifest).find(entry => entry.file.startsWith('assets/dice-shaders-'))?.file;
+  assert.ok(shaders);
+  const chunks = JSON.parse(await readFile(path.join(output, shaders), 'utf8'));
+  assert.ok(chunks.length > 100 && chunks.every(s => typeof s === 'string' && s.length));
+  const diceFile = Object.values(manifest).find(entry => entry.name === 'dice-3d-engine').file;
+  assert.ok((await readFile(path.join(output, diceFile), 'utf8')).includes(path.basename(shaders)));
   const common = Object.entries(manifest).find(([, entry]) => entry.name === 'worker-runtime-core');
   assert.ok(common, 'both realms must refer to one emitted pure runtime file');
   const staticRecords = (key, recordsManifest = manifest) => {

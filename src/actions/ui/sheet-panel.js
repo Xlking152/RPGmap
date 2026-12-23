@@ -70,6 +70,7 @@ export function renderActorActionsTab({
   unit = 'm',
   canEdit = false,
   canCast = false,
+  quickSpell,
   activeCategory = 'all',
 } = {}) {
   const actions = Array.isArray(actor?.system?.actions) ? actor.system.actions : [];
@@ -88,7 +89,8 @@ export function renderActorActionsTab({
   const cardsHtml = filtered.length
     ? filtered.map(item => {
       const summary = summarizeActionCard(item, unit);
-      const iconBadge = renderIconBadge(item, { size: 32, variant: 'action' });
+      const spell = quickSpell?.(item);
+      const iconBadge = renderIconBadge(item, { size: spell ? 36 : 32, variant: 'action' });
       return `<article class="rpg-action-card" data-action-card-id="${escapeHtml(item.id)}">
         <div class="rpg-action-card-head">
           <div class="rpg-action-card-title">
@@ -101,8 +103,9 @@ export function renderActorActionsTab({
         </div>
         <div class="rpg-action-card-meta">${escapeHtml(summary.checkLabel)} · ${escapeHtml(summary.effectSummary)}</div>
         ${item.description ? `<div class="rpg-action-card-meta">${escapeHtml(item.description)}</div>` : ''}
+        ${spell ? `<div class="spell-guide">${spell.mode === 'manual' ? '主持人裁定' : spell.mode === 'assisted' ? '辅助结算' : '自动结算'} · ${token ? '瞄准后按 Enter 释放，Esc 取消' : '从地图上的角色棋子施放'}</div>` : ''}
         <div class="rpg-action-card-ops">
-          ${canCast && token ? `<button type="button" class="small-button primary" data-actor-action-btn="cast" data-action-id="${escapeHtml(item.id)}">施放</button>` : ''}
+          ${canCast && token ? `<button type="button" class="small-button primary" data-actor-action-btn="cast" data-action-id="${escapeHtml(item.id)}">${spell ? '瞄准施放' : '施放'}</button>` : ''}
           ${canEdit ? `<button type="button" class="small-button" data-actor-action-btn="edit" data-action-id="${escapeHtml(item.id)}">编辑</button>
             <button type="button" class="small-button" data-actor-action-btn="duplicate" data-action-id="${escapeHtml(item.id)}">复制</button>
             <button type="button" class="small-button danger" data-actor-action-btn="delete" data-action-id="${escapeHtml(item.id)}">删除</button>` : ''}

@@ -1,4 +1,5 @@
-import { createActorFromImport, addFormToActor } from './model.js';
+import { createActorFromImport, createActorFromCompendium, addFormToActor } from './model.js';
+import { isKeyboardShortcutBlocked } from '../ui/keyboard-guard.js';
 import {
   describeActor,
   describeActorSheet as describeActorSheetDocument,
@@ -47,6 +48,7 @@ import { duplicateActionWithNewId, serializeActionsJson } from '../actions/ui/io
 import { deriveActorDocument } from '../actor/index.js';
 import {
   buildCampaignDirectoryModel,
+  classifyActorDirectoryCategory,
   buildCompendiumModel,
   installDirectoryStyles,
   normalizeWorldFolders,
@@ -189,6 +191,8 @@ export function createEntityUiTool(options = {}) {
       const importedCompendiumActions = [];
       const importedCompendiumItems = [];
       const importedCompendiumFeatures = [];
+      const allCompendiumItems = () => [...importedCompendiumItems, ...(api.ruleset?.ui?.itemPresets || [])];
+      const allCompendiumFeatures = () => [...importedCompendiumFeatures, ...(api.ruleset?.ui?.featPresets || [])];
 
       function downloadJsonFile(filename, data) {
         const text = JSON.stringify(data, null, 2);
@@ -670,7 +674,7 @@ export function createEntityUiTool(options = {}) {
         const canEditActor = capabilities().canEditActor?.(actor.id);
         const canPlaceActor = capabilities().canPlaceActor?.(actor.id);
         const isPc = String(actor.type || 'pc') === 'pc';
-        const folderSig = subfolders.map(item => `${item.id}:${item.name}`).join(',');
+        const folderSig = subfolders.map(item => `${item.id}:${item.path || item.name}`).join(',');
         const accessKey = `${canManageStructure}:${canEditActor}:${canPlaceActor}:${actor.folder || ''}:${actor.disposition || ''}:${folderSig}`;
         const cached = actorCardCache.get(actor.id);
         if (cached?.actor === actor && cached.count === count && cached.accessKey === accessKey) return cached.html;
@@ -685,7 +689,7 @@ export function createEntityUiTool(options = {}) {
           ? '公开摘要'
           : [presentation.variantLabel || (isPc ? '默认形态' : '独立模板'), dispLabel].filter(Boolean).join(' · ');
         const folderOptions = canManageStructure && subfolders.length
-          ? `<label class="directory-folder-select">分组<select data-actor-folder data-actor-id="${escapeEntityHtml(actor.id)}" aria-label="${escapeEntityHtml(actor.name)} 所属分组"><option value="">根目录</option>${subfolders.map(sf => `<option value="${escapeEntityHtml(sf.id)}"${String(actor.folder || '') === sf.id ? ' selected' : ''}>${escapeEntityHtml(sf.name)}</option>`).join('')}</select></label>`
+          ? `<label class="directory-folder-select">分组<select data-actor-folder data-actor-id="${escapeEntityHtml(actor.id)}" aria-label="${escapeEntityHtml(actor.name)} 所属分组"><option value="">根目录</option>${subfolders.map(sf => `<option value="${escapeEntityHtml(sf.id)}"${String(actor.folder || '') === sf.id ? ' selected' : ''}>${escapeEntityHtml(sf.path || sf.name)}</option>`).join('')}</select></label>`
           : '';
         const cardHtml = `<article class="entity-card directory-entry-row" data-actor-id="${escapeEntityHtml(actor.id)}" data-actor-type="${escapeEntityHtml(actor.type || 'pc')}" data-placement="${count ? 'placed' : 'unplaced'}" draggable="${canPlaceActor ? 'true' : 'false'}">
           <div class="entity-card-top">${entityAvatarHtml(actor, api.ruleset)}<div class="entity-card-copy">
@@ -750,8 +754,8 @@ export function createEntityUiTool(options = {}) {
         const compendiumModel = buildCompendiumModel({
           actorPresets,
           actionPresets,
-          itemPresets: importedCompendiumItems,
-          featurePresets: importedCompendiumFeatures,
+          itemPresets: allCompendiumItems(),
+          featurePresets: allCompendiumFeatures(),
           query: actorSearch,
         });
         const hasSelectedToken = Boolean(currentSelectedActorContext());
@@ -793,10 +797,11 @@ export function createEntityUiTool(options = {}) {
         }
         if (event.target.matches?.('[data-actor-folder]')) {
           if (!requireStructure('只有 GM 可以移动角色分组')) { renderPanelNow(); return; }
-          const actorId = event.target.dataset.actorId;
-          const actor = store.actor(actorId);
-          if (!actor) return;
-          const nextFolder = event.target.value || null;
+          await moveActorToFolder(store.actor(event.target.dataset.actorId), event.target.value || null);
+        }
+      }
+      async function moveActorToFolder(actor, nextFolder) {
+          if (!actor || (actor.folder || null) === nextFolder) return;
           const expectedFolder = actor.folder || null;
           try {
             await api.world.performOperations([{
@@ -814,7 +819,6 @@ export function createEntityUiTool(options = {}) {
           } finally {
             renderPanelNow();
           }
-        }
       }
       panel.addEventListener('change', handleDirectoryChange);
 
@@ -830,7 +834,19 @@ export function createEntityUiTool(options = {}) {
       }
       panel.addEventListener('toggle', handleDirectoryToggle, true);
 
+      let movingEntry = null;
+      const clearDrop = () => panel.querySelector('.directory-drop-target')?.classList.remove('directory-drop-target');
+      function endDirectoryDrag() { movingEntry = null; clearDrop(); }
       function handleDirectoryDragStart(event) {
+        const summary = event.target.closest?.('summary[draggable="true"]');
+        if (summary && event.dataTransfer) {
+          const folderId = summary.closest('[data-subfolder-id]')?.dataset.subfolderId;
+          if (!folderId || !capabilities().canManageStructure) return;
+          movingEntry = { folderId };
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('application/x-rpgmap-folder', folderId);
+          return;
+        }
         const card = event.target?.closest?.('[data-actor-id][draggable="true"]');
         if (!card || !panel.contains(card)) return;
         const actorId = card.dataset.actorId;
@@ -838,11 +854,49 @@ export function createEntityUiTool(options = {}) {
         if (!actor || !event.dataTransfer) return;
         const shareBox = card.querySelector('[data-entity-share]');
         const actorLink = String(actor.type || 'pc') === 'pc' ? (shareBox ? shareBox.checked !== false : true) : false;
-        event.dataTransfer.effectAllowed = 'copy';
+        if (capabilities().canManageStructure) movingEntry = { actorId };
+        event.dataTransfer.effectAllowed = movingEntry ? 'copyMove' : 'copy';
         event.dataTransfer.setData('application/x-rpgmap-actor', JSON.stringify({ actorId: actor.id, actorLink }));
         event.dataTransfer.setData('text/plain', actor.name || actor.id);
       }
       panel.addEventListener('dragstart', handleDirectoryDragStart);
+      async function handleDirectoryDrop(event) {
+        if (!movingEntry || !capabilities().canManageStructure) return;
+        const target = event.target.closest?.('[data-subfolder-id],[data-directory-folder]');
+        if (!target) { clearDrop(); return; }
+        event.preventDefault();
+        event.stopPropagation();
+        const { actorId, folderId } = movingEntry;
+        const parentId = target.dataset.subfolderId || null;
+        if (event.type === 'dragover') {
+          if (!target.classList.contains('directory-drop-target')) {
+            clearDrop();
+            target.classList.add('directory-drop-target');
+          }
+          return;
+        }
+        endDirectoryDrag();
+        const category = target.closest('[data-directory-folder]').dataset.directoryFolder;
+        const actor = actorId && store.actor(actorId);
+        const folder = folderId && normalizeWorldFolders(api.world.get().folders).find(item => item.id === folderId);
+        if ((actor ? classifyActorDirectoryCategory(actor) : folder?.category) !== category) {
+          setStatus('只能移动到同一分类下的文件夹');
+          return;
+        }
+        foldedDirectoryKeys.delete(parentId ? 'subfolder:' + parentId : 'world:' + category);
+        persistDirectoryFolds();
+        if (actor) return moveActorToFolder(actor, parentId);
+        if (folderId === parentId || (folder.parentId || null) === parentId) return;
+        try {
+          await api.world.performOperations([{
+            type: 'world.folder.upsert', payload: { folder: { ...folder, parentId } },
+          }], { source: 'directory:folder.move' });
+          renderPanelNow();
+        } catch (error) { setStatus(`移动文件夹失败：${error?.message || error}`); }
+      }
+      panel.addEventListener('dragover', handleDirectoryDrop);
+      panel.addEventListener('drop', handleDirectoryDrop);
+      panel.addEventListener('dragend', endDirectoryDrag);
 
       function handleMapDragOver(event) {
         const types = [...(event.dataTransfer?.types || [])];
@@ -947,6 +1001,7 @@ export function createEntityUiTool(options = {}) {
             unit,
             canEdit: canEditActions,
             canCast: canCastActions,
+            quickSpell: api.actions?.quickSpell,
             activeCategory: actionFilters.get(record.key) || 'all',
           })}`;
         }
@@ -1220,7 +1275,7 @@ export function createEntityUiTool(options = {}) {
         },
         placeActor(actorId, placementOptions = {}) { tokenController.beginPlacement(actorId, placementOptions); },
         importFile(file, context = {}) {
-          return parseImport(file, context.actorId || null, context.actorType || 'pc', context.disposition);
+          return parseImport(file, context.actorId || null, context.actorType || 'pc', context.disposition, context.folder);
         },
         removeActor(actorId) { return tokenController.removeActor(actorId); },
         canImportXlsx: rulesetCapabilities.canImportXlsx,
@@ -1230,7 +1285,7 @@ export function createEntityUiTool(options = {}) {
         listOpenSheets() { return sheetManager.list().map(record => ({ ...record })); },
       };
 
-      async function parseImport(file, actorId = null, actorType = 'pc', disposition = undefined) {
+      async function parseImport(file, actorId = null, actorType = 'pc', disposition = undefined, folder = null) {
         if (!requireStructure('只有 GM 可以导入角色卡或形态')) return;
         if (!file || importBusy) return;
         importBusy = true;
@@ -1260,6 +1315,7 @@ export function createEntityUiTool(options = {}) {
           } else {
             const resolvedDisp = disposition !== undefined ? normalizeDisposition(disposition, actorType) : defaultDispositionForActorType(actorType);
             actor = classifyNewImportedActor(createActorFromImport(imported, { ruleset: api.ruleset }), actorType, resolvedDisp);
+            if (folder) actor.folder = folder;
             if (!await persistActorAndRender(actor, { source: 'entities:actor.create' })) return;
             openSheet(actor.id);
             setStatus(`已创建角色“${actor.name}” · 可点击“放置棋子”放到地图`);
@@ -1331,6 +1387,7 @@ export function createEntityUiTool(options = {}) {
           event.stopPropagation();
           if (!requireStructure('只有 GM 可以创建子文件夹')) return;
           const category = folderCreateBtn.dataset.folderCreate;
+          const parentId = folderCreateBtn.closest('[data-subfolder-id]')?.dataset.subfolderId;
           const rawName = await openInputDialog(documentNode, {
             title: '新建子文件夹',
             message: '输入子文件夹名称：',
@@ -1343,9 +1400,10 @@ export function createEntityUiTool(options = {}) {
           try {
             await api.world.performOperations([{
               type: 'world.folder.upsert',
-              payload: { folder: { id: folderId, name, category } },
+              payload: { folder: { id: folderId, name, category, ...(parentId ? { parentId } : {}) } },
             }], { source: 'directory:folder.create' });
             foldedDirectoryKeys.delete(`world:${category}`);
+            if (parentId) foldedDirectoryKeys.delete('subfolder:' + parentId);
             persistDirectoryFolds();
             renderPanelNow();
             setStatus(`已创建子文件夹「${name}」`);
@@ -1453,7 +1511,7 @@ export function createEntityUiTool(options = {}) {
             if (builtInPreset) {
               actorId = await importPresetActor(presetId);
             } else if (customPreset) {
-              const created = classifyNewImportedActor(createActorFromImport(customPreset, { ruleset: api.ruleset }), customPreset.type || 'pc');
+              const created = classifyNewImportedActor(createActorFromCompendium(customPreset, { ruleset: api.ruleset }), customPreset.type || 'pc');
               if (await persistActorAndRender(created, { source: 'compendium:pack-actor.import' })) actorId = created.id;
             }
             if (!actorId) return;
@@ -1474,7 +1532,7 @@ export function createEntityUiTool(options = {}) {
             if (builtInPreset) {
               actorId = await importPresetActor(presetId);
             } else if (customPreset) {
-              const created = classifyNewImportedActor(createActorFromImport(customPreset, { ruleset: api.ruleset }), customPreset.type || 'pc');
+              const created = classifyNewImportedActor(createActorFromCompendium(customPreset, { ruleset: api.ruleset }), customPreset.type || 'pc');
               if (await persistActorAndRender(created, { source: 'compendium:pack-actor.place' })) actorId = created.id;
             }
             if (!actorId) return;
@@ -1527,15 +1585,15 @@ export function createEntityUiTool(options = {}) {
           const selected = currentSelectedActorContext();
           if (!selected) { setStatus('请先在地图上选中一个可控制的棋子'); return; }
           const itemId = grantItemBtn.dataset.compendiumGrantItem;
-          const item = importedCompendiumItems.find(entry => String(entry?.id || entry?.name) === String(itemId));
+          const item = allCompendiumItems().find(entry => String(entry?.id || entry?.name) === String(itemId));
           if (!item) return;
           try {
-            await performCanonicalRuntimeOperation({ type: 'inventory.upsert', item: structuredClone(item) }, {
+            if (!await performCanonicalRuntimeOperation({ type: 'item.upsert', item: structuredClone(item) }, {
               source: 'compendium:item.grant',
               actorId: selected.actorId,
               tokenId: selected.synthetic ? selected.token.id : null,
               sceneId: selected.sceneId,
-            });
+            })) return;
             setStatus(`已将物品「${item.name}」添加到选中角色`);
           } catch (error) { setStatus(`添加物品失败：${error?.message || error}`); }
           return;
@@ -1545,15 +1603,15 @@ export function createEntityUiTool(options = {}) {
           const selected = currentSelectedActorContext();
           if (!selected) { setStatus('请先在地图上选中一个可控制的棋子'); return; }
           const featId = grantFeatureBtn.dataset.compendiumGrantFeature;
-          const feature = importedCompendiumFeatures.find(entry => String(entry?.id || entry?.name) === String(featId));
+          const feature = allCompendiumFeatures().find(entry => String(entry?.id || entry?.name) === String(featId));
           if (!feature) return;
           try {
-            await performCanonicalRuntimeOperation({ type: 'feature.upsert', feature: structuredClone(feature) }, {
+            if (!await performCanonicalRuntimeOperation({ type: 'feature.upsert', feature: structuredClone(feature) }, {
               source: 'compendium:feature.grant',
               actorId: selected.actorId,
               tokenId: selected.synthetic ? selected.token.id : null,
               sceneId: selected.sceneId,
-            });
+            })) return;
             setStatus(`已将专长/特性「${feature.name}」添加到选中角色`);
           } catch (error) { setStatus(`添加专长/特性失败：${error?.message || error}`); }
           return;
@@ -1639,6 +1697,9 @@ export function createEntityUiTool(options = {}) {
         if (!button) return;
         const action = button.dataset.entityAction;
         const actorId = button.dataset.id;
+        const category = button.closest('[data-directory-folder]')?.dataset.directoryFolder || 'pc';
+        const targetFolder = button.closest('[data-subfolder-id]')?.dataset.subfolderId;
+        const importLocation = type => targetFolder && classifyActorDirectoryCategory({ type }) === category ? { folder: targetFolder } : {};
         if (action === 'markers') {
           api.emit?.('ui:marker-templates');
           api.setActivePanel('markers');
@@ -1649,17 +1710,17 @@ export function createEntityUiTool(options = {}) {
           void openActorClassificationDialog(documentNode, {
             mode: 'import',
             title: '导入角色卡（选择类型与阵营）',
-            defaultType: 'pc',
+            defaultType: category,
             allowXlsx: rulesetCapabilities.canImportXlsx,
             allowJson: true,
             onPickSource: ({ actorType, disposition, format }) => {
               if (format === 'json') {
                 pendingActorJsonSheetKey = null;
-                pendingNewActorJsonMeta = { actorType, disposition };
+                pendingNewActorJsonMeta = { actorType, disposition, ...importLocation(actorType) };
                 actorJsonInput.value = '';
                 actorJsonInput.click();
               } else {
-                api.entities.requestImport({ actorId: null, actorType, disposition });
+                api.entities.requestImport({ actorId: null, actorType, disposition, ...importLocation(actorType) });
               }
             },
           });
@@ -1669,12 +1730,13 @@ export function createEntityUiTool(options = {}) {
           const choice = await openActorClassificationDialog(documentNode, {
             mode: 'new',
             title: '新建角色（选择类型与阵营）',
-            defaultType: 'pc',
+            defaultType: category,
           });
           if (!choice) return;
           const created = createActorFromImport({}, { ruleset: api.ruleset });
           if (choice.name) created.name = choice.name;
           const actor = classifyNewImportedActor(created, choice.actorType, choice.disposition);
+          Object.assign(actor, importLocation(actor.type));
           if (!await persistActorAndRender(actor, { source: 'entities:actor.create' })) return;
           openSheet(actor.id);
         } else if (action === 'open') api.entities.openActor(actorId);
@@ -1852,6 +1914,10 @@ export function createEntityUiTool(options = {}) {
             const match = actorActions.find(item => String(item?.id) === targetActionId);
             if (!match) return;
             if (!targetToken) { setStatus('请从地图上的具体棋子角色卡施放技能'); return; }
+            if (api.actions?.quickSpell?.(match)) {
+              api.actions.beginCast({ action: match, casterTokenId: targetToken.id, casterActorId: actor.id });
+              return;
+            }
             const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
             openCastDialog({
               documentNode,
@@ -1966,23 +2032,24 @@ export function createEntityUiTool(options = {}) {
           tokenSettingsOpenMap.set(record.key, !tokenSettingsOpenMap.get(record.key));
           renderSheetRecord(record);
         }
-        else if (action === 'long-rest') {
+        else if (action === 'long-rest' || action === 'short-rest') {
           if (!requireRuntimeEdit(actor, record)) return;
-          const confirmMsg = actionNode.dataset.sheetOpConfirm || '执行长休恢复？将补满 HP、清零非致命伤害，并重置全部法术位与职业资源。';
+          const label = action === 'short-rest' ? '短休' : '长休';
+          const operation = { type: action === 'short-rest' ? 'rest.short' : 'rest.long' };
+          const confirmMsg = actionNode.dataset.sheetOpConfirm || `执行${label}？`;
           if (!windowNode.confirm?.(confirmMsg)) return;
-          const targetPayload = context.token
-            ? { sceneId: record.sceneId || activeSceneId(api), tokenId: context.token.id, operation: { type: 'rest.long' } }
-            : { sceneId: record.sceneId || activeSceneId(api), actorId: actor.id, operation: { type: 'rest.long' } };
+          const subject = context.token ? { tokenId: context.token.id } : { actorId: actor.id };
+          const targetPayload = { sceneId: record.sceneId || activeSceneId(api), ...subject, operation };
           try {
-            await api.world.performOperations([{ type: 'actor.runtime.perform', payload: targetPayload }], { source: 'entities:actor.rest.long' });
-            api.chat?.system?.(`${actor.name} 完成长休恢复（已补满 HP、清零非致命伤并重置全部法术位与资源）`);
-            indicator(`${actor.name} 长休恢复完成`);
-            setStatus(`${actor.name} 已完成长休恢复`);
+            await api.world.performOperations([{ type: 'actor.runtime.perform', payload: targetPayload }], { source: `entities:actor.${operation.type}` });
+            api.chat?.system?.(`${actor.name} 完成${label}`, subject);
+            indicator(`${actor.name} ${label}恢复完成`);
+            setStatus(`${actor.name} 已完成${label}`);
           } catch (error) {
             if (error?.code === 'already_rested') {
-              setStatus(`${actor.name} 当前生命与资源已满，无需长休`);
+              setStatus(`${actor.name} 没有可通过${label}恢复的项目`);
             } else {
-              setStatus(`长休恢复失败：${error?.message || error}`);
+              setStatus(`${label}恢复失败：${error?.message || error}`);
             }
           } finally {
             store.load({ migrateLegacy: false, dropMarkers: false });
@@ -2293,13 +2360,13 @@ export function createEntityUiTool(options = {}) {
           if (!match) return;
           if (!requireRuntimeEdit(actor, record)) return;
           const hasCharges = Boolean(match.charges && Number(match.charges.max) > 0);
-          if (hasCharges && Number(match.charges.current || 0) <= 0) {
+          if (!match.unlimited && hasCharges && Number(match.charges.current || 0) <= 0) {
             setStatus(`「${match.name}」充能已耗尽（可在编辑态或长休补充）`);
             return;
           }
-          await performCanonicalRuntimeOperation({ type: 'item.consume', itemId: match.id, amount: 1 }, { source: 'entities:item.consume', record });
+          if (!match.unlimited) await performCanonicalRuntimeOperation({ type: 'item.consume', itemId: match.id, amount: 1 }, { source: 'entities:item.consume', record });
           const effectText = match.useEffect || match.description || '';
-          const remainText = hasCharges
+          const remainText = match.unlimited ? '，免消耗' : hasCharges
             ? `，剩余充能 ${Math.max(0, Number(match.charges.current || 0) - 1)}/${match.charges.max}`
             : `，剩余数量 ${Math.max(0, Number(match.quantity || 0) - 1)}`;
           api.chat?.system?.(`${actor.name} 使用了「${match.name}」${effectText ? `（${effectText}）` : ''}${remainText}`);
@@ -2488,6 +2555,7 @@ export function createEntityUiTool(options = {}) {
             ...(weapon ? { weapon } : {}),
             ...(lighting ? { lighting } : {}),
             usable,
+            unlimited: fd.get('unlimited') === 'on',
             charges,
             useEffect,
             description: String(fd.get('description') || '').trim(),
@@ -2879,6 +2947,7 @@ export function createEntityUiTool(options = {}) {
             const targetType = newMeta.actorType || parsed.actor.type || 'pc';
             const targetDisp = newMeta.disposition || parsed.actor.disposition || defaultDispositionForActorType(targetType);
             const classified = classifyNewImportedActor(rawActor, targetType, targetDisp);
+            if (newMeta.folder) classified.folder = newMeta.folder;
             if (!await persistActorAndRender(classified, { source: 'entities:actor.json-create' })) return;
             openSheet(classified.id);
             setStatus(`已导入新角色「${classified.name}」（${ACTOR_DISPOSITION_LABELS[classified.disposition]}）`);
@@ -3022,8 +3091,8 @@ export function createEntityUiTool(options = {}) {
 
       documentNode.addEventListener('keydown', async event => {
         if (tokenController.handleKeydown(event)) return;
-        if (event.defaultPrevented || editableEntityTarget(event.target)
-          || event.key.toLowerCase() !== 'v' || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.repeat || editableEntityTarget(event.target)
+          || event.key.toLowerCase() !== 'v' || isKeyboardShortcutBlocked(event, documentNode)) return;
         if (!selectedTokenId) return;
         const token = api.tokens.get?.(selectedTokenId);
         const actor = token ? store.actor(token.actorId) : null;
@@ -3144,6 +3213,9 @@ export function createEntityUiTool(options = {}) {
         panel.removeEventListener('change', handleDirectoryChange);
         panel.removeEventListener('toggle', handleDirectoryToggle, true);
         panel.removeEventListener('dragstart', handleDirectoryDragStart);
+        panel.removeEventListener('dragover', handleDirectoryDrop);
+        panel.removeEventListener('drop', handleDirectoryDrop);
+        panel.removeEventListener('dragend', endDirectoryDrag);
         panelObserver?.disconnect();
       });
 
