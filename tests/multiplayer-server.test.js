@@ -284,6 +284,71 @@ test('an exploration Worker failure retains accepted jobs and does not block oth
   } finally { gm?.ws.close(); await stopServer(runtime); }
 });
 
+test('LAN trigger definitions stay GM-only during edit, duplicate ACK, player movement and reconnect', async () => {
+  const runtime = await startServer({ RPGMAP_VERIFY_PROJECTIONS: '1', RPGMAP_TEST_PAUSE_EXPLORATION: '1' });
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'Trigger GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.mapPackage = { ...scene.mapPackage, width: 300, height: 300, metersPerUnit: 1 };
+    const initialized = waitForMessage(gm.ws, value => value.type === 'world.snapshot' && value.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await initialized;
+    const claim = waitForMessage(gm.ws, value => value.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Trigger Player', defaultActorId: 'actor-a', ownership: { 'actor-a': 'owner' } }));
+    player = await openAndClaim(runtime.url, { name: 'Trigger Player', claimCode: (await claim).claimCode });
+    const secret = /private-gate|GM 隐藏陷阱|triggers|private-token/;
+    const packets = [];
+    player.ws.addEventListener('message', event => packets.push(String(event.data)));
+    const trigger = { id: 'private-gate', name: 'GM 隐藏陷阱', enabled: true, mode: 'once',
+      rect: { x1: 12, y1: 8, x2: 16, y2: 12 }, effects: [
+        { type: 'handout', text: '密道开启' }, { type: 'sound', cue: 'chime' },
+      ] };
+    const message = { type: 'document.batch', operationSchema: WORLD_OPERATION_SCHEMA_VERSION, operationId: 'gm-zone-1', baseRevision: 1,
+      writes: [{ action: 'update', document: { type: 'Scene', id: scene.id }, intent: 'scene.trigger',
+        data: { sceneId: scene.id, action: 'upsert', trigger } }] };
+    const reply = waitForMessage(gm.ws, value => value.operationId === message.operationId && /\.(ack|denied)$/.test(value.type));
+    const change = waitForMessage(player.ws, value => value.operationId === message.operationId && value.type === 'document.batch.committed');
+    gm.ws.send(JSON.stringify(message));
+    const ack = await reply;
+    assert.equal(ack.type, 'document.batch.ack', JSON.stringify(ack));
+    assert.equal(ack.revision, 2);
+    assert.doesNotMatch(JSON.stringify(await change), secret);
+    const gmScene = (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.scenes[0];
+    assert.equal(gmScene.triggers[0].id, trigger.id);
+    const baseline = await requestWorldSnapshot(player.ws);
+    assert.equal(baseline.state.preferences.worldV2.scenes[0].triggers, undefined);
+    const forged = waitForMessage(player.ws, value => value.operationId === message.operationId && /\.(ack|denied)$/.test(value.type));
+    player.ws.send(JSON.stringify(message));
+    assert.equal((await forged).code, 'scene_trigger_gm_only');
+    const repeated = waitForMessage(player.ws, value => value.operationId === message.operationId && value.type === 'world.operation.ack');
+    player.ws.send(JSON.stringify({ type: 'world.operation', operationId: message.operationId, baseRevision: 2,
+      operations: [{ type: 'chat.append', payload: { text: 'retry' } }] }));
+    assert.deepEqual((await repeated).results, []);
+    const denied = waitForMessage(player.ws, value => value.operationId === 'player-zone-1' && /\.(ack|denied)$/.test(value.type));
+    player.ws.send(JSON.stringify({ type: 'world.operation', operationId: 'player-zone-1', baseRevision: 2,
+      operations: [{ type: 'scene.trigger', payload: { sceneId: scene.id, action: 'delete', triggerId: trigger.id } }] }));
+    assert.equal((await denied).code, 'scene_trigger_gm_only');
+    const moved = await sendWorldOperationsAndWait(player.ws, { type: 'world.operation', operationId: 'player-crossing', baseRevision: 2,
+      operations: [{ type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', placement: 'map', x: 14, y: 10 } }] });
+    assert.equal(moved.ack.results[0].triggered, true);
+    assert.equal(moved.ack.results[0].moveId, undefined);
+    const updated = applyDocumentChanges(baseline.state, moved.committed.changes);
+    const notices = updated.preferences.worldV2.scenes[0].triggerNotices;
+    assert.ok(notices.some(notice => notice.text.includes('密道开启')));
+    assert.ok(notices.some(notice => notice.cue === 'chime'));
+    assert.doesNotMatch(packets.join('\n'), secret);
+    const rejoin = waitForMessage(gm.ws, value => value.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Joining Player', ownership: {} }));
+    const newcomer = await openAndClaim(runtime.url, { name: 'Joining Player', claimCode: (await rejoin).claimCode });
+    try {
+      assert.doesNotMatch(JSON.stringify(newcomer.welcome), secret);
+      assert.doesNotMatch(JSON.stringify(await requestWorldSnapshot(newcomer.ws)), secret);
+    } finally { newcomer.ws.close(); }
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+});
+
 test('occlusion editing is GM-only, validates shape and Feature references, and replays tags with their shapes', async () => {
   let runtime = await startServer();
   const mapDir = runtime.mapDir;

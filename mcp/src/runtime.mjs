@@ -90,6 +90,7 @@ export const READONLY_TOOLS = Object.freeze([
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
+  'manage_trigger',
   'set_party_movement_locked',
   'undo_move',
   'group_check',
@@ -193,6 +194,7 @@ function findScene(state, sceneId = null, draftState = null, activeOnly = false)
 // These reducers still operate on the current scene's turn order or status
 // collection. switch_scene first (including earlier in the same batch).
 const ACTIVE_SCENE_TOOLS = new Set([
+  'manage_trigger',
   'set_party_movement_locked', 'undo_move', 'group_check',
   'add_buff', 'update_buff', 'remove_buff', 'start_combat', 'next_turn', 'end_combat',
   'cast_area_attack', 'clear_area_attacks',
@@ -1817,6 +1819,42 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'manage_trigger',
+    description: 'GM 管理当前场景的矩形触发器。list/get 查询，upsert 新建或替换定义，reset 重置触发记录，delete 删除。查询只能单独调用。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['list', 'get', 'upsert', 'delete', 'reset'] },
+        sceneId: { type: 'string', description: '可选，预期的当前场景 ID。' },
+        triggerId: { type: 'string', description: 'get、delete、reset 的目标 ID。' },
+        trigger: {
+          type: 'object', additionalProperties: false,
+          required: ['id', 'name', 'rect', 'mode', 'effects'],
+          properties: {
+            id: { type: 'string', maxLength: 160 }, name: { type: 'string', maxLength: 60 }, enabled: { type: 'boolean' },
+            mode: { type: 'string', enum: ['once', 'token', 'party', 'repeat'] },
+            rect: {
+              type: 'object', additionalProperties: false, required: ['x1', 'y1', 'x2', 'y2'],
+              properties: { x1: { type: 'number' }, y1: { type: 'number' }, x2: { type: 'number' }, y2: { type: 'number' } },
+            },
+            effects: {
+              type: 'array', minItems: 1, maxItems: 8,
+              items: {
+                type: 'object', additionalProperties: false, required: ['type'],
+                properties: {
+                  type: { type: 'string', enum: ['damage', 'door', 'handout', 'sound', 'reveal'] },
+                  amount: { type: 'integer', minimum: 1, maximum: 999 }, save: { type: 'string', maxLength: 60 }, dc: { type: 'integer', minimum: 1, maximum: 99 },
+                  featureId: { type: 'string' }, open: { type: 'boolean' }, locked: { type: 'boolean' },
+                  text: { type: 'string', maxLength: 1000 }, cue: { type: 'string', enum: ['alarm', 'chime'] }, tokenId: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
     name: 'set_party_movement_locked',
     description: '锁定或解除当前场景玩家队伍的移动。GM 保留移动权限。',
     inputSchema: {
@@ -2260,6 +2298,29 @@ export function createMcpRuntime({
     const ops = [];
     let summary = {};
 
+    if (toolName === 'manage_trigger') {
+      const action = asString(args.action, 'action');
+      const sceneId = String(scene.id);
+      const payload = { sceneId, action };
+      if (action === 'upsert') {
+        const definition = asObject(args.trigger, 'trigger');
+        const id = asString(definition.id, 'trigger.id', { maxLength: 160 });
+        if (args.triggerId != null && args.triggerId !== id) throw fail('trigger.id 与 triggerId 不一致');
+        if (Object.hasOwn(definition, 'fired')) throw fail('触发记录由服务器维护，请使用 reset 重置');
+        const name = asString(definition.name, 'trigger.name', { maxLength: 60 });
+        const rect = asObject(definition.rect, 'trigger.rect');
+        for (const key of ['x1', 'y1', 'x2', 'y2']) asFiniteNumber(rect[key], 'trigger.rect.' + key);
+        if (!['once', 'token', 'party', 'repeat'].includes(definition.mode)) throw fail('无效的 trigger.mode');
+        if (definition.enabled !== undefined && typeof definition.enabled !== 'boolean') throw fail('trigger.enabled 必须是布尔值');
+        if (!Array.isArray(definition.effects) || !definition.effects.length || definition.effects.length > 8 || definition.effects.some(effect =>
+          !['damage', 'door', 'handout', 'sound', 'reveal'].includes(effect?.type))) throw fail('无效的 trigger.effects');
+        payload.trigger = { id, name, rect, mode: definition.mode, enabled: definition.enabled !== false, effects: definition.effects };
+      } else if (action === 'delete' || action === 'reset') {
+        payload.triggerId = asString(args.triggerId, 'triggerId', { maxLength: 160 });
+      } else throw fail('写入只支持 upsert、delete、reset，查询请单独调用 list 或 get');
+      ops.push({ type: 'scene.trigger', payload });
+      return { ops, summary: { tool: toolName, sceneId, action, triggerId: payload.triggerId ?? payload.trigger.id } };
+    }
     if (toolName === 'set_party_movement_locked') {
       if (typeof args.locked !== 'boolean') throw fail('locked 必须是布尔值');
       const sceneId = String(scene.id);
@@ -4706,6 +4767,16 @@ export function createMcpRuntime({
       return toolJsonResult({ status: 'ok', tool: 'ping_map', ping });
     }
 
+    if (name === 'manage_trigger' && ['list', 'get'].includes(rawArgs?.action)) {
+      const scene = findScene(state, rawArgs.sceneId, null, true);
+      const triggers = scene.triggers || [];
+      const scope = { sceneId: String(scene.id), revision: worldSnapshot.revision };
+      if (rawArgs.action === 'list') return toolJsonResult({ ...scope, triggers });
+      const id = asString(rawArgs.triggerId, 'triggerId', { maxLength: 160 });
+      const trigger = triggers.find(item => item.id === id);
+      if (!trigger) throw fail('找不到指定的场景触发器', 'trigger_not_found');
+      return toolJsonResult({ ...scope, trigger });
+    }
     if (name === 'get_map_state') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
