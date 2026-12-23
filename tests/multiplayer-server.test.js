@@ -194,7 +194,7 @@ async function waitForExplorationDrained(runtime, timeout = 15_000) {
 }
 
 test('split parties isolate snapshots, private chat, duplicate token IDs, motion and reconnect replay', async () => {
-  const runtime = await startServer();
+  const runtime = await startServer({ RPGMAP_MCP_ENABLED:'1', RPGMAP_MCP_READONLY:'0', RPGMAP_MCP_SECRET:'test-party' });
   const clients = [];
   try {
     const gm = await openAndHello(runtime.url, { name:'GM', requestedRole:'gm' });
@@ -217,6 +217,16 @@ test('split parties isolate snapshots, private chat, duplicate token IDs, motion
     const a = await openAndClaim(runtime.url, { name:'First', claimCode:(await claim).claimCode, visionSourceTokenId:'token-a' });
     const b = await claimRosterPlayer(runtime, gm, 'Second', { ownership:{ 'actor-b':'owner' } });
     clients.push(a.ws,b.ws);
+    const manage = async args => {
+      const response = await fetch(runtime.httpUrl+'/mcp', { method:'POST', headers:{
+        'Content-Type':'application/json', Authorization:'Bearer test-party' },
+        body:JSON.stringify({jsonrpc:'2.0', id:1, method:'tools/call', params:{name:'manage_party',arguments:args}}) });
+      const reply = await response.json();
+      assert.ok(response.ok && reply.result && !reply.result.isError, JSON.stringify(reply));
+      return JSON.parse(reply.result.content[0].text);
+    };
+    const list = await manage({action:'list'});
+    assert.deepEqual(list.users, [{id:a.bound.userId,name:'First',online:true},{id:b.bound.userId,name:'Second',online:true}]);
     let revision = 1;
     async function commit(sender, operations) {
       const operationId = 'travel-' + revision;
@@ -234,6 +244,7 @@ test('split parties isolate snapshots, private chat, duplicate token IDs, motion
     const both = Promise.all([snapshot(a),snapshot(b)]);
     await commit(gm, [assign(a,'home-team',home.id), assign(b,'away-team','away-vault')]);
     const [first,second] = await both;
+    assert.equal((await manage({action:'list'})).routing.groups[1].sceneId, 'away-vault');
     assert.equal(first.state.preferences.audienceVision.source.tokenId,'token-a');
     const concealed = /away-vault|away-team|Hidden vault|Hidden courier|only-second/;
     assert.doesNotMatch(JSON.stringify(first),concealed);
@@ -295,9 +306,13 @@ test('split parties isolate snapshots, private chat, duplicate token IDs, motion
     assert.equal(fresh.welcome.world.revision,revision);
     const cleared = waitForMessage(fresh.ws, msg => msg.type === 'vision.source.ack');
     const switched = snapshot(fresh);
-    await commit(gm,[assign(a,'home-team','away-vault')]);
+    await manage(assign(a,'home-team','away-vault').payload);
     assert.equal((await cleared).tokenId,null);
     assert.equal((await switched).state.preferences.audienceVision.source,null);
+    await manage({action:'return',groupId:'home-team'});
+    assert.equal((await manage({action:'list'})).routing.groups.length,1);
+    await manage({action:'disband'});
+    assert.equal((await manage({action:'list'})).routing,null);
   } finally {
     for (const socket of clients) socket.close();
     await stopServer(runtime);

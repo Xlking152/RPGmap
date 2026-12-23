@@ -186,6 +186,7 @@ test('MCP initialize and tools/list expose all 49 native map control and game to
   assert.match(init.result.instructions, /post_narration/);
   assert.match(init.result.instructions, /spend_resource/);
   assert.match(init.result.instructions, /rest_actor/);
+  for (const name of ['manage_party','manage_trigger','cast_spell']) assert.ok(init.result.instructions.includes(name));
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
   assert.equal(names.length, 49);

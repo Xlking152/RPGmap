@@ -5297,8 +5297,8 @@ export function createMcpRuntime({
             version: appVersion,
           },
           instructions: isReadOnly
-            ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、get_actor_sheet、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
-            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；跨图迁团/分队优先使用 transition_scene_tokens（读取 get_map_state.spawnPoints）；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；已学 PF1e 法术用 cast_spell 一键施法和自动扣费，读取 gmNotes 处理待裁定内容，勿重复扣减。仅对未结算消耗用 spend_resource 扣减资源或充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
+            ? `RPGmap 只读模式。当前开放 ${READONLY_TOOLS.join('、')}。roll_dice 只计算结果，不能写入聊天。`
+            : '先用 get_map_state 和 get_actor_sheet 确认场景、目标及角色。用 search_compendium、get_compendium_item 查资料，按需 grant_compendium_item。用 manage_party 查询玩家、分队或归队，跨图搬运棋子可用 transition_scene_tokens。用 manage_trigger 管理场景机关，post_narration 指定聊天频道。行动前用 preview_move_path 或 query_area_targets 预演。已学法术用 cast_spell 预览和结算，读取 gmNotes，避免重复扣费。只对未结算消耗使用 spend_resource。用 rest_actor 休息。关联写入可通过 execute_operations 原子提交。',
         },
       };
     }
