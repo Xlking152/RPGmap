@@ -110,6 +110,15 @@ export function extractSpellLevel(item) {
   return num;
 }
 
+const familiarIds = new Set(['蝙蝠', '蓝环章鱼', '猫头鹰', '渡鸦', '蝮蛇'].map(n => 'chm-monster-' + n));
+function monsterStats(item) {
+  const tags = Array.isArray(item.tags) ? item.tags : [];
+  const creatureType = cleanString(item.creatureType) ||
+    tags.find(tag => ['类人生物', '动物', '植物', '虫类', '构装体', '亡灵', '不死生物', '魔法兽', '龙类'].includes(tag))
+    || (familiarIds.has(item.id) ? '动物' : '');
+  return { cr: String(item.system?.identity?.cr ?? '').trim() || 'unrated', creatureType, bestiaryKind:item.bestiaryKind || 'creature' };
+}
+
 export function buildItemSummary(item, maxLength = COMPENDIUM_SUMMARY_MAX_LENGTH) {
   if (!isPlainObject(item)) return '';
   const candidates = [
@@ -177,6 +186,7 @@ function normalizePackEntries(pack, { source, readonly }) {
       delete item.spellMode;
       delete item.automation;
     }
+    const stats = category === 'monsters' ? monsterStats(item) : null;
     const spellLevel = extractSpellLevel(item);
     if (spellLevel !== null) hasSpellLevels = true;
     const summary = buildItemSummary(item, COMPENDIUM_SUMMARY_MAX_LENGTH);
@@ -198,6 +208,8 @@ function normalizePackEntries(pack, { source, readonly }) {
       cleanString(item.baseClassId),
       cleanString(item.baseClassName),
       cleanString(item.archetypeId),
+      stats?.creatureType || '',
+      ...(stats && Array.isArray(item.system?.actions) ? item.system.actions.map(action => cleanString(action?.name)) : []),
       ...(Array.isArray(item.tags) ? item.tags.map(t => String(t || '')) : []),
       ...(Array.isArray(item.effects?.damage) ? item.effects.damage.map(d => `${d?.formula || ''} ${d?.damageType || ''}`) : []),
     ].join(' ').toLocaleLowerCase();
@@ -213,6 +225,7 @@ function normalizePackEntries(pack, { source, readonly }) {
       spellLevel,
       summary,
       searchTokens,
+      stats,
       item,
     });
   }
@@ -396,6 +409,9 @@ export class CompendiumStore {
 
   async search({
     rulesetId,
+    cr = '',
+    creatureType = '',
+    bestiaryKind = '',
     packId = '',
     category = '',
     spellLevel = null,
@@ -446,6 +462,9 @@ export class CompendiumStore {
           seenItemIds.add(entry.id);
         }
         if (entry.spellLevel !== null) hasSpellLevels = true;
+        if (cr && entry.stats?.cr !== String(cr)) continue;
+        if (creatureType && entry.stats?.creatureType !== creatureType) continue;
+        if (bestiaryKind && entry.stats?.bestiaryKind !== bestiaryKind) continue;
         if (mappedCat) {
           if (mappedCat === 'actors_monsters') {
             if (entry.category !== 'actors' && entry.category !== 'monsters') continue;
@@ -470,6 +489,7 @@ export class CompendiumStore {
           source: entry.source,
           id: entry.id,
           name: entry.name,
+          ...entry.stats,
           category: entry.category,
           spellLevel: targetSpellLevel ?? level,
           ...entry.category === 'spells' && { spellLevels: structuredClone(spellLevels), englishName, school: itemSchool, spellMode: itemMode },
@@ -695,6 +715,9 @@ export function createCompendiumStore({
         const rulesetId = resolveRulesetId(url);
         const result = await store.search({
           rulesetId,
+          cr: url.searchParams.get('cr') || '',
+          creatureType: url.searchParams.get('creatureType') || '',
+          bestiaryKind: url.searchParams.get('bestiaryKind') || '',
           packId: url.searchParams.get('packId') || '',
           category: url.searchParams.get('category') || '',
           spellLevel: url.searchParams.get('spellLevel'),

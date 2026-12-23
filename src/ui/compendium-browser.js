@@ -5,6 +5,7 @@ import { exportCompendiumPackJson, parseCompendiumPackJson } from '../content/ex
 import { openCastDialog } from '../actions/ui/cast-dialog.js';
 import { resolveActiveDistanceUnit, formatDistance } from '../measurement/units.js';
 import { createActorFromCompendium } from '../entities/model.js';
+import { encounterFiltersHtml, mountEncounterEditor } from './encounter-editor.js';
 
 const STYLE_ID = 'rpgmap-compendium-browser-style';
 const PAGE_SIZE = 50;
@@ -246,6 +247,17 @@ function installCompendiumBrowserStyles(documentNode) {
     }
     .rpg-cb-spell-pills[hidden] { display: none !important; }
     .rpg-cb-spell-pills .rpg-cb-select { flex: 0 1 auto; max-width: 130px; min-width: 0; padding: 4px 6px; }
+    [data-encounter-filters] select, [data-encounter-panel] select {
+      flex: 0 1 auto; min-width: 0; max-width: 145px; padding: 5px 7px;
+    }
+    [data-encounter-panel] {
+      border-top: 1px solid var(--ui-line, #dce3e8); background: var(--ui-surface-alt, #f5f7f9);
+      padding: 9px 14px; max-height: 42%; overflow: auto; font-size: 12px;
+    }
+    [data-encounter-panel] .rpg-cb-actions-group { gap: 5px; }
+    [data-encounter-list] { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-bottom: 8px; }
+    [data-encounter-list] .rpg-cb-btn { padding: 2px 7px; }
+    [data-encounter-add][hidden], [data-encounter-panel] [hidden] { display:none !important; }
     .rpg-cb-spell-label {
       font-size: 11px;
       font-weight: 700;
@@ -635,6 +647,15 @@ function renderItemDetailsHtml(record, { unit, spell }) {
     : '<span class="rpg-cb-badge">内置基线</span>';
 
   const stats = [];
+  if (record.category === 'monsters') {
+    const system = item.system || {};
+    const identity = system.identity || {};
+    stats.push({ label:'挑战等级', value:identity.cr || '未评级' });
+    if (item.creatureType) stats.push({ label:'生物类型', value:item.creatureType });
+    if (system.health?.max) stats.push({ label:'生命上限', value:String(system.health.max) });
+    const ac = item.summary?.match?.(/\bAC\s*(\d+)/)?.[1];
+    if (ac) stats.push({ label:'防御等级', value:ac });
+  }
   if (record.category === 'spells') {
     for (const [key, label] of [['school','学派'], ['castingTime','施法时间'], ['rangeText','射程'], ['targetText','目标'], ['areaText','区域'],
       ['duration','持续时间'], ['saveText','豁免'], ['spellResistance','法术抗力'], ['components','成分']]) {
@@ -692,6 +713,16 @@ function renderItemDetailsHtml(record, { unit, spell }) {
   }
 
   const effectLines = [];
+  if (record.category === 'monsters' && Array.isArray(item.system?.actions)) {
+    for (const action of item.system.actions) {
+      const parts = [action.name];
+      if (action.check?.kind === 'attack' && action.check.bonusFormula != null) parts.push('攻击 ' + action.check.bonusFormula);
+      if (action.check?.kind === 'save') parts.push('豁免 DC ' + action.check.dc);
+      if (Array.isArray(action.effects?.damage)) for (const damage of action.effects.damage) parts.push('伤害 ' + damage.formula);
+      if (action.description) parts.push(action.description);
+      effectLines.push(parts.join(' · '));
+    }
+  }
   if (Array.isArray(item.effects?.damage)) {
     for (const dmg of item.effects.damage) {
       if (!dmg) continue;
@@ -812,6 +843,7 @@ export function createCompendiumBrowser(api) {
           ${CATEGORY_TABS.map(tab => `<button type="button" role="tab" class="rpg-cb-pill${tab.id === 'all' ? ' active' : ''}" data-cb-category="${tab.id}" aria-selected="${tab.id === 'all'}">${escapeHtml(tab.label)}</button>`).join('')}
         </div>
       </div>
+      ${encounterFiltersHtml()}
       <div class="rpg-cb-spell-pills" data-cb-spell-levels hidden>
         ${spellFilters ? `
           <select class="rpg-cb-select" data-cb-filter="spellClass" aria-label="施法职业">
@@ -845,6 +877,7 @@ export function createCompendiumBrowser(api) {
         <div class="rpg-cb-detail-scroll" data-cb-detail>
           <div class="rpg-cb-detail-empty">从左侧选择一个条目查看完整效果与判定公式</div>
         </div>
+        <div data-encounter-panel hidden></div>
         <div class="rpg-cb-actions-bar" data-cb-actions hidden>
           <div class="rpg-cb-actions-group">
             <button type="button" class="rpg-cb-btn primary" data-cb-grant>复制到选中角色</button>
@@ -852,6 +885,7 @@ export function createCompendiumBrowser(api) {
           </div>
           <div class="rpg-cb-actions-group">
             <button type="button" class="rpg-cb-btn" data-cb-import-world hidden>导入至当前世界</button>
+            <button type="button" class="rpg-cb-btn primary" data-encounter-add hidden>加入遭遇</button>
             <button type="button" class="rpg-cb-btn primary" data-cb-cast-now hidden>直接施放</button>
           </div>
         </div>
@@ -895,6 +929,9 @@ export function createCompendiumBrowser(api) {
   let searchQuery = '';
   let selectedKey = '';
   let activeDetail = null;
+  const encounterFilters = root.querySelector('[data-encounter-filters]');
+  const encounter = mountEncounterEditor({ api, root, getRecord:() => activeDetail, isGm:() => isUserGm(api), setStatus });
+  encounterFilters.addEventListener('change', () => void loadSearch({ resetOffset:true }));
   let searchTimer = null;
   let searchGeneration = 0;
   let offlineFallback = false;
@@ -957,6 +994,7 @@ export function createCompendiumBrowser(api) {
   }
 
   function syncActionButtons() {
+    encounter.render();
     if (!activeDetail) {
       actionsBar.hidden = true;
       return;
@@ -1095,6 +1133,7 @@ export function createCompendiumBrowser(api) {
   }
 
   async function loadSearch({ resetOffset = false } = {}) {
+    encounterFilters.hidden = selectedCategory !== 'monsters' || offlineFallback;
     const generation = ++searchGeneration;
     selectedKey = '';
     activeDetail = null;
@@ -1128,6 +1167,11 @@ export function createCompendiumBrowser(api) {
       offset: String(offset),
     });
     if (selectedPackId) params.set('packId', selectedPackId);
+    if (!encounterFilters.hidden) {
+      for (const select of encounterFilters.querySelectorAll('[data-encounter-filter]')) {
+        if (select.value) params.set(select.dataset.encounterFilter, select.value);
+      }
+    }
     if (selectedCategory && selectedCategory !== 'all') params.set('category', selectedCategory);
     if (selectedSpellLevel !== '') params.set('spellLevel', selectedSpellLevel);
     for (const filter of spellLevelsBar.querySelectorAll('[data-cb-filter]')) {
@@ -1529,6 +1573,7 @@ export function createCompendiumBrowser(api) {
   }
 
   function destroy() {
+    encounter.destroy();
     if (searchTimer) windowNode.clearTimeout(searchTimer);
     documentNode.removeEventListener('pointermove', onPointerMove);
     documentNode.removeEventListener('pointerup', onPointerUp);

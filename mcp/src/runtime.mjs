@@ -1,6 +1,7 @@
 import { previewSpellCast } from '../../src/actions/spell-cast.js';
 import { careerContext, loadCareerCatalog } from '../../src/progression/career-catalog.js';
 import { revertPf1eLastLevelUp } from '../../src/rulesets/pf1e/progression.js';
+import { planEncounter, MAX_ENCOUNTER_SIZE } from '../../src/encounters/placement.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
 import { CompendiumStore, COMPENDIUM_SUMMARY_MAX_LENGTH } from '../../deployment/local-server/compendium-store.mjs';
@@ -1670,7 +1671,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'spawn_token',
-    description: '在地图指定坐标 (x, y) 召唤或放置一个新棋子（如召唤物、援军、怪物或 NPC）。可复用已有 actorId，也可省略 actorId 自动创建新角色模板并立即落盘上阵。',
+    description: '在地图指定坐标放置新棋子。可用 actorId 复用角色，或提供 encounter 从图鉴批量布置独立生物。批量模式单独调用，默认仅主持人可见。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -1678,6 +1679,17 @@ export const MCP_TOOLS = [
       properties: {
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
         tokenId: { type: 'string', description: '可选，自定义新棋子 ID；省略时自动生成。' },
+        encounter: { type:'array', minItems:1, maxItems:MAX_ENCOUNTER_SIZE,
+          description: '先通过 search_compendium 查怪物分类。每组给出 itemId 和数量，总数最多 16。',
+          items:{ type:'object', additionalProperties:false, required:['itemId'],
+            properties:{ itemId:{ type:'string' }, packId:{ type:'string' }, count:{ type:'integer', minimum:1, maximum:MAX_ENCOUNTER_SIZE } } } },
+        floorId: { type:'string', description:'批量布置的地图楼层。' },
+        formation: { type:'string', enum:['compact','spread'] },
+        visibility: { type:'string', enum:['gm','public'] },
+        affiliationType: { type:'string', enum:['companion','summon'], description:'批量布置为伙伴或召唤物时另传 ownerTokenId。' },
+        ownerTokenId: { type:'string' },
+        controllerPlayerId: { type:'string', description:'限主人角色的所有者，分配给玩家时需选 public。' },
+        preview: { type:'boolean', description:'只预览图鉴遭遇落点，不修改场景。' },
         actorId: { type: 'string', description: '可选，关联已有角色 ID；若该角色不存在则按 name/actorType/maxHp 自动创建。' },
         name: { type: 'string', description: '棋子与新角色名称（创建新角色时推荐填写，如「火元素」「伏兵」）。' },
         actorType: { type: 'string', enum: ACTOR_TYPES, description: '新角色类型：pc / npc / monster / summon / other，默认 summon。' },
@@ -1773,6 +1785,9 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       properties: {
         query: { type: 'string', description: '可选，按名称、ID、效果描述或伤害类型匹配的关键词。' },
+        cr: { type:'string', description:'精确匹配挑战等级，例如 1/3、5，未评级用 unrated。' },
+        creatureType: { type:'string', description:'生物类型，如动物、虫类、类人生物。' },
+        bestiaryKind: { type:'string', enum:['creature','companion'] },
         category: {
           type: 'string',
           enum: ['all', 'spells', 'actions', 'items', 'features', 'statuses', 'actors', 'monsters', 'actors_monsters'],
@@ -2356,6 +2371,7 @@ function withDamageResult(summary, committed) {
 
 export function createMcpRuntime({
   getWorld,
+  getEncounterUsers = () => [],
   getPartyUsers = () => [],
   getUndoMove = () => null,
   getMapForScene,
@@ -2943,6 +2959,9 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'spawn_token') {
+      if (args.encounter !== undefined || args.preview !== undefined || args.ownerTokenId || args.affiliationType || args.controllerPlayerId) {
+        throw fail('图鉴批量放置请单独调用 spawn_token 并提供 encounter 数组');
+      }
       const worldV2 = activeWorldV2(state);
       const x = asFiniteNumber(Number(args.x), 'x');
       const y = asFiniteNumber(Number(args.y), 'y');
@@ -4496,6 +4515,37 @@ export function createMcpRuntime({
       });
     }
 
+    if (name === 'spawn_token' && rawArgs?.encounter !== undefined) {
+      const args = asObject(rawArgs, 'arguments');
+      const scene = findScene(state, args.sceneId, null, true);
+      if (!Array.isArray(args.encounter) || !args.encounter.length || args.encounter.length > MAX_ENCOUNTER_SIZE) {
+        throw fail('请选择 1 至 16 组图鉴条目');
+      }
+      if (args.preview !== undefined && typeof args.preview !== 'boolean') throw fail('preview 应为布尔值');
+      const rulesetId = resolveCompendiumRulesetId(null, state);
+      const store = resolveCompendiumStore();
+      const groups = [];
+      for (const group of args.encounter) {
+        const itemId = asString(group?.itemId, 'itemId', { maxLength:160 });
+        const packId = group?.packId === undefined ? '' : asString(group.packId, 'packId', { maxLength:64 });
+        const found = await store.getItem({ rulesetId, packId, itemId });
+        if (found?.category !== 'monsters') throw fail('图鉴中找不到指定生物', 'monster_not_found');
+        groups.push({ item:found.item, count:group.count ?? 1 });
+      }
+      const { operations, tokens } = planEncounter({
+        world: activeWorldV2(state), map:getMapForScene(scene), ruleset:getRuleset(), role:'gm', sceneId:scene.id, groups,
+        x:args.x, y:args.y, floorId:args.floorId, formation:args.formation, ownerTokenId:args.ownerTokenId,
+        affiliationType:args.affiliationType, controllerPlayerId:args.controllerPlayerId,
+        users:getEncounterUsers(), visibility:args.visibility,
+      });
+      const placements = tokens.map(t => ({ name:t.name, x:t.x, y:t.y, floorId:t.floorId, visibility:t.visibility.mode,
+        ...!args.preview && { tokenId:t.id, actorId:t.actorId }, ...t.affiliationType && { affiliationType:t.affiliationType, ownerActorId:t.ownerActorId } }));
+      if (args.preview) return toolJsonResult({ status:'preview', sceneId:scene.id, placements });
+      if (args.narration) operations.push({ type:'chat.append', payload:{ event:'combat', text:asString(args.narration, 'narration') } });
+      const receipt = await commit({ operations, sourceLabel:'MCP:spawn_token' });
+      return toolJsonResult({ status:'committed', sceneId:scene.id, operationId:receipt.operationId, revision:receipt.revision, placements });
+    }
+
     if (name === 'search_compendium') {
       const args = asObject(rawArgs || {}, 'arguments');
       const query = args.query !== undefined ? asString(args.query, 'query', { required: false, maxLength: 200 }) : '';
@@ -4510,7 +4560,7 @@ export function createMcpRuntime({
       const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
       const store = resolveCompendiumStore();
       const offset = Math.floor(asFiniteNumber(args.offset ?? 0, 'offset', { min: 0 }));
-      const filters = Object.fromEntries(['spellClass', 'spellMode', 'school'].filter(key => args[key] != null)
+      const filters = Object.fromEntries(['spellClass', 'spellMode', 'school','cr','creatureType','bestiaryKind'].filter(key => args[key] != null)
         .map(key => [key, asString(args[key], key, { maxLength: 64 })]));
       const found = await store.search({ rulesetId, packId, category, spellLevel, q: query, limit, offset, ...filters });
       const compactItems = (found.items || []).slice(0, limit).map(entry => {
@@ -4523,6 +4573,7 @@ export function createMcpRuntime({
           id: entry.id,
           name: entry.name,
           category: entry.category,
+          ...entry.category === 'monsters' && { cr:entry.cr, creatureType:entry.creatureType, bestiaryKind:entry.bestiaryKind },
           spellLevel: entry.spellLevel ?? null,
           ...entry.category === 'spells' && { spellLevels: entry.spellLevels, englishName: entry.englishName,
             school: entry.school, spellMode: entry.spellMode },

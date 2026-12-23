@@ -11,6 +11,7 @@ import { inferSemanticIconKey } from '../src/ui/icon-catalog.js';
 import { scanBook, CHM_SHA256 } from './pf1e-source.mjs';
 import { parseCareers } from './pf1e-careers.mjs';
 import { parseGear } from './pf1e-gear.mjs';
+import { parseBestiary } from './pf1e-bestiary.mjs';
 import { auditBook } from './pf1e-audit.mjs';
 import { createHash } from 'node:crypto';
 import { isMainThread } from 'node:worker_threads';
@@ -1755,20 +1756,7 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
     const {spells} = scan;
     const gear=await parseGear(workDir);
     const {feats,traits,actions,items}=gear;
-    const monsters=[], seenMonsterNames=new Set(), usedMonsterIds=new Set();
-    for (const full of htmlFiles) {
-      const rel = path.relative(workDir, full).replace(/\\/g, '/');
-      const html = await readFileIfExists(full);
-      if (!html) continue;
-      if (!/(?:CR|挑战等级)/i.test(html) || !/AC/i.test(html)) continue;
-      for (const mon of parseChmMonstersPage(html, { filePath: rel })) {
-        if (seenMonsterNames.has(mon.name)) continue;
-        seenMonsterNames.add(mon.name);
-        mon.id = uniqueId(mon.id, usedMonsterIds);
-        monsters.push(mon);
-      }
-    }
-
+    const {monsters,report:bestiary}=await parseBestiary(workDir);
     const built = buildChmCompendiumPacks({
       spells,
       feats,
@@ -1791,7 +1779,7 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
     const validation = {};
     const audit = auditBook(scan,{spells,feats,traits,actions,items,monsters,
       classes:careers?.classes||[],archetypes:careers?.archetypes||[],mythic:careers?.mythic||[]},
-      {careers:careers?.report,gear:gear.report});
+      {careers:careers?.report,gear:gear.report,bestiary});
     if (careers) {
       for (const [key,category,title] of [['classes','classes','职业与进阶职业'],['archetypes','archetypes','职业变体'],['mythic','classes','神话道途']]) {
         const items=careers[key];
