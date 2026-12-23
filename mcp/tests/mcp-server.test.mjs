@@ -177,7 +177,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 46 native map control and game tools', async () => {
+test('MCP initialize and tools/list expose all 47 native map control and game tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -188,7 +188,7 @@ test('MCP initialize and tools/list expose all 46 native map control and game to
   assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 46);
+  assert.equal(names.length, 47);
   assert.equal(READONLY_TOOLS.length, 10);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -198,6 +198,7 @@ test('MCP initialize and tools/list expose all 46 native map control and game to
     'start_combat', 'next_turn', 'end_combat', 'spawn_token', 'remove_token', 'use_door', 'switch_scene',
     'post_narration', 'spend_resource', 'rest_actor',
     'set_party_movement_locked', 'undo_move', 'group_check',
+    'manage_trigger',
     'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
     'award_xp', 'preview_level_up', 'apply_level_up',
@@ -670,7 +671,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 46);
+  assert.equal(resGet.body.tools.length, 47);
   assert.equal(resGet.body.readOnly, false);
 
   const audio = makeRes();
@@ -1492,6 +1493,32 @@ test('get_actor_sheet exposes primaryWeapon, ammo, encumbrance and spend_resourc
   assert.equal(spend.infiniteAmmo, true);
   assert.equal(spend.delta, 0);
   assert.equal(commits.at(-1).operations.some(op => op.type === 'actor.runtime.perform'), false);
+});
+
+test('manage_trigger scopes GM reads and writes to the active scene and keeps history authoritative', async () => {
+  const { world, runtime, commits } = createHarness();
+  const trigger = { id: 'gate', name: '门铃', enabled: true, mode: 'token', rect: { x1: 1, y1: 2, x2: 3, y2: 4 },
+    effects: [{ type: 'sound', cue: 'chime' }, { type: 'handout', text: '来客' }] };
+  const stored = { ...trigger, fired: ['tok-hero'] };
+  world.state.preferences.worldV2.scenes[0].triggers = [stored];
+  const call = async args => JSON.parse((await runtime.callTool('manage_trigger', args)).content[0].text);
+  assert.deepEqual((await call({ action: 'list' })).triggers, [stored]);
+  assert.deepEqual((await call({ action: 'get', triggerId: 'gate' })).trigger, stored);
+  assert.equal(commits.length, 0);
+  assert.doesNotMatch((await runtime.callTool('get_map_state')).content[0].text, /门铃|来客/);
+  for (const args of [{ action: 'upsert', trigger }, { action: 'reset', triggerId: 'gate' }, { action: 'delete', triggerId: 'gate' }]) {
+    await call(args);
+    assert.deepEqual(commits.at(-1).operations, [{ type: 'scene.trigger', payload: { sceneId: 'scene-1', ...args } }]);
+  }
+  await assert.rejects(call({ action: 'list', sceneId: 'scene-2' }), { code: 'scene_not_active' });
+  await assert.rejects(call({ action: 'delete', sceneId: 'scene-2', triggerId: 'gate' }), { code: 'scene_not_active' });
+  await assert.rejects(call({ action: 'get', triggerId: 'none' }), { code: 'trigger_not_found' });
+  await assert.rejects(call({ action: 'upsert', trigger: stored }), /fired|触发记录/);
+  await assert.rejects(call({ action: 'upsert', trigger: { ...trigger, rect: {} } }), /rect/);
+  await assert.rejects(call({ action: 'reset' }), /triggerId/);
+  const ro = createHarness({ readOnly: true });
+  await assert.rejects(ro.runtime.callTool('manage_trigger', { action: 'list' }), { code: 'mcp_readonly' });
+  assert.equal(commits.length, 3);
 });
 
 test('MCP group rests skip full actors without applying recovery to the source snapshot', async () => {

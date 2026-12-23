@@ -2,6 +2,7 @@ import 'leaflet/dist/leaflet.css';
 import '../styles.css';
 import '../ui/design-tokens.css';
 import '../ui/workbench.css';
+import '../ui/scene-triggers.css';
 import '../ui/inspector-desk.css';
 import '../ui/panels.css';
 import '../ui/vision-panel.css';

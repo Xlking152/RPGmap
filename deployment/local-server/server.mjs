@@ -5,6 +5,7 @@ import { Worker } from 'node:worker_threads';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { MapPackageStore } from './package-store.mjs';
+import { seedSceneTriggers } from './trigger-presets.mjs';
 import { createBundledMapManager } from './bundled-maps.mjs';
 import { RulesetPackageStore } from './ruleset-store.mjs';
 import { ManagedWorldStore, writeManagedJson, ensureManagedDirectory } from './managed-worlds.mjs';
@@ -952,6 +953,7 @@ function projectResultsForSession(results, projectedState, session) {
   if (session.role === 'gm') return structuredClone(results || []);
   const visible = visibleResultIds(projectedState);
   return (results || []).filter(result => {
+    if (result?.action === 'scene.trigger') return false;
     if (result?.partyId && String(result?.action || '').startsWith('scene.fog.')
       && !(projectedState?.preferences?.audienceVision?.partyIds || []).includes(String(result.partyId))) return false;
     if (result?.tokenId && !visible.tokens.has(String(result.tokenId))) return false;
@@ -1200,7 +1202,7 @@ function broadcastOperationCommit({ beforeState, afterState, operationId, baseRe
   // Keep them private to this broadcast; each audience still prepares its own
   // mask, incremental eligibility, motion and Document changes.
   const pureMovement = operations.length && operations.every(operation => ['token.move', 'token.movePath', 'token.reposition'].includes(operation.type))
-    && results.every(result => ['token.move', 'token.movePath', 'token.reposition'].includes(result.action));
+    && results.every(result => !result.triggered && ['token.move', 'token.movePath', 'token.reposition'].includes(result.action));
   const tokenIds = pureMovement ? new Set(results.flatMap(result => result.tokenIds || [result.tokenId]).map(String)) : null;
   const ordinaryStatus = operations.length && operations.every(operation => ['status.apply', 'status.remove'].includes(operation.type));
   const fogRefresh = operations.length && operations.every(operation => ['scene.fog.reset', 'scene.fog.hide'].includes(operation.type));
@@ -2129,6 +2131,7 @@ const mcpHandler = createMcpHttpHandler({
       const mapPackage = visionMapForScene(scope.scene);
       const applied = await applyWorldOperationsAsync(world.state, operations, {
         now,
+        seedSceneTriggers,
         isCanonicalData: assertCanonicalWorldState.isImmutableData,
         trustedOperationHooks: true,
         prepareMovementAdjudicationActor,
@@ -2968,6 +2971,7 @@ server.on('upgrade', (req, socket) => {
           payload: { event: 'roll', text: chatText, data: chatData },
         }], {
           now,
+          seedSceneTriggers,
           isCanonicalData: assertCanonicalWorldState.isImmutableData,
           trustedOperationHooks: true,
           ruleset: serverRuleset,
@@ -3930,6 +3934,11 @@ server.on('upgrade', (req, socket) => {
         );
       }
 
+      // Check before duplicate ACK lookup, including translated document writes.
+      if (session.role !== 'gm' && envelope.operations.some(operation => operation.type === 'scene.trigger')) {
+        return sendWorldOperationDenied(socket, message, 'scene_trigger_gm_only', '仅 GM 可编辑场景触发器');
+      }
+
       const completed = completedStatusOperations.get(envelope.operationId);
       if (completed) {
         return sendSocket(socket, {
@@ -3986,6 +3995,7 @@ server.on('upgrade', (req, socket) => {
         const mapPackage = visionMapForScene(scope.scene);
         applied = await applyWorldOperationsAsync(world.state, operations, {
           now,
+          seedSceneTriggers,
           isCanonicalData: assertCanonicalWorldState.isImmutableData,
           trustedOperationHooks: true,
           prepareMovementAdjudicationActor,
@@ -4092,7 +4102,7 @@ server.on('upgrade', (req, socket) => {
       // Mixed operations or perception-only targets still use the fresh view.
       const pureMovement = committedOperations.length && committedOperations.every(operation =>
         ['token.move', 'token.movePath', 'token.reposition'].includes(operation.type))
-        && applied.results.every(result => ['token.move', 'token.movePath', 'token.reposition'].includes(result.action));
+        && applied.results.every(result => !result.triggered && ['token.move', 'token.movePath', 'token.reposition'].includes(result.action));
       const priorAudience = session.audienceProjection;
       if (pureMovement && (session.role === 'gm' || (priorAudience && applied.results.every(result =>
         (result.tokenIds || [result.tokenId]).every(tokenId => visiblePreciseToken(priorAudience, tokenId)

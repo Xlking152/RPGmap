@@ -69,7 +69,7 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
   const state = scene.featureStates?.[String(feature.id)] || {};
   const derived = deriveSceneState(scene.sceneEvents || []);
   if ((derived.destroyedObjectIds || []).map(String).includes(String(feature.id))) return failure('door_destroyed');
-  if (!isGm && (state.locked === true || feature.interaction?.locked === true)) return failure('door_locked');
+  if (!isGm && (state.locked === true || (state.locked !== false && feature.interaction?.locked === true))) return failure('door_locked');
   if (!isGm) {
     const visibility = feature.visibility || {};
     if (feature.hidden === true || visibility.mode === 'gm') return failure('door_not_visible');

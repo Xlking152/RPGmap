@@ -1,3 +1,4 @@
+import { assertSceneTriggers } from '../scene/triggers.js';
 import { WORLD_SCHEMA_VERSION } from './constants.js';
 import { assertFeatureStatePatch, isPlainObject } from './feature-states.js';
 import { normalizeOcclusionShapes } from '../vision/occlusion-model.js';
@@ -164,6 +165,7 @@ export function assertPersistedWorldV2(rawWorld, { acceptedSchemaVersions = [2, 
     if (typeof mapPackage.version !== 'string' || !mapPackage.version.trim()) {
       fail(`worldV2.scenes[${sceneIndex}].mapPackage.version is required`);
     }
+    assertSceneTriggers(scene);
     if (scene.featureStates !== undefined) {
       if (!isPlainObject(scene.featureStates)) fail(`worldV2.scenes[${sceneIndex}].featureStates must be an object`);
       for (const [featureId, state] of Object.entries(scene.featureStates)) {

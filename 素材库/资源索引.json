@@ -3830,6 +3830,1500 @@
       "purpose": "宋代素雅圆形编织草席地毯",
       "source": "nano-banana",
       "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-banner",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-banner.webp",
+      "width": 256,
+      "height": 640,
+      "bytes": 67356,
+      "sha256": "987077688cf506fcc40ccf7111e1ef589b80e0a6349c9bb0d7b318f088bf0023",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        5
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        5
+      ],
+      "purpose": "织金绛红长毯",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-basalt",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-basalt.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 93304,
+      "sha256": "18913969582b45986bf0689337b85e87a8b0da62b6af4db69f4aea8881bf4a87",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        4
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": true,
+      "gridSpan": [
+        4,
+        4
+      ],
+      "purpose": "神殿·暗青石板",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-dust",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-dust.webp",
+      "width": 640,
+      "height": 512,
+      "bytes": 159020,
+      "sha256": "5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        5,
+        4
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        5,
+        4
+      ],
+      "purpose": "风蚀地表积尘",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-grass",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-grass.webp",
+      "width": 512,
+      "height": 128,
+      "bytes": 34222,
+      "sha256": "53732e7e1f918ca5dc71114722b47036b453f0cb8ee68697396d9afbf72daf4a",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        1
+      ],
+      "purpose": "道旁枯草与落叶",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-kelp",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-kelp.webp",
+      "width": 512,
+      "height": 256,
+      "bytes": 27318,
+      "sha256": "d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        2
+      ],
+      "purpose": "浅水浮萍与涟漪",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-procession",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-procession.webp",
+      "width": 512,
+      "height": 128,
+      "bytes": 26936,
+      "sha256": "1e472634e9a547f6c1632273984dd9b83b92649999cecc65a671956d978320ea",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        1
+      ],
+      "purpose": "镶铜引道",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-quay",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-quay.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 101314,
+      "sha256": "e2a74f21ed8f6693f2f4dc68fe0b57114567db56f6e030dd42ce0feec9bd6673",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        4
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": true,
+      "gridSpan": [
+        4,
+        4
+      ],
+      "purpose": "码头·湿石岸路",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-rope",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-rope.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 15376,
+      "sha256": "90987a9d049290724918977b5f5e72a6e59e2eeb6c7449180aae952ca9b5ca08",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "码头·旧缆绳",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-scree",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-scree.webp",
+      "width": 512,
+      "height": 384,
+      "bytes": 43174,
+      "sha256": "735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        3
+      ],
+      "purpose": "山隘·砾石草簇",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-shore",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-shore.webp",
+      "width": 512,
+      "height": 128,
+      "bytes": 37500,
+      "sha256": "ab7e7ee73990984336b46a2ba5773636a3a55da42b69cbbd9445e0fbc0be4ff2",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        1
+      ],
+      "purpose": "碎石河岸与浅浪",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-threshold",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-threshold.webp",
+      "width": 512,
+      "height": 256,
+      "bytes": 47674,
+      "sha256": "84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        2
+      ],
+      "purpose": "磨蚀阶石",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l2-wake",
+      "file": "素材库/classic-fantasy/L2/tactical/v4-l2-wake.webp",
+      "width": 768,
+      "height": 256,
+      "bytes": 50004,
+      "sha256": "00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "theme": "classic-fantasy",
+      "layer": "L2",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "ground",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": null,
+      "seamlessTile": false,
+      "gridSpan": [
+        6,
+        2
+      ],
+      "purpose": "水面细浪与倒影",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-beacon",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-beacon.webp",
+      "width": 128,
+      "height": 128,
+      "bytes": 11062,
+      "sha256": "87f3c25c990d23ebe82326d7739b9ac165ad262166d776ff5e2b56dc7a1ca435",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        1
+      ],
+      "purpose": "山隘·铜火盆·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-capstan",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-capstan.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 45986,
+      "sha256": "fba06f6ccd7c8207d065246e7aeacb2569ca2ba6f17685ae8406055644f6f6fe",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "绞索铜盘·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-cutter",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-cutter.webp",
+      "width": 1024,
+      "height": 384,
+      "bytes": 251836,
+      "sha256": "a44c9d9977dca17933221df75811756743ac5d0da3cc58e0f6dfb3a04540dbd2",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        8,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        8,
+        3
+      ],
+      "purpose": "码头·红舷单桅艇·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-freight",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-freight.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 45758,
+      "sha256": "5a6c5d0b35b57124f77b36e9de6417f8686c150d0b94ed388195c57b4a344544",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "码头·橡木货箱·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-lighter",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-lighter.webp",
+      "width": 1024,
+      "height": 384,
+      "bytes": 253330,
+      "sha256": "4035d6b418836ca37ed718b19d4b5b13094fedb58cc7541921133c909c7090f7",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        8,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        8,
+        3
+      ],
+      "purpose": "码头·青舷驳船·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-lotus",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-lotus.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 41446,
+      "sha256": "6649634ef57db4c3b385cf14a4074993b4c8d678dd5c928e86cccbbeb6431e5c",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "神殿·青玉莲柱·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-mangonel",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-mangonel.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 95630,
+      "sha256": "0d1b28be3276a8c54eb01ea1836f9e524c547a948acea44d3ce81875eae7826f",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        3,
+        3
+      ],
+      "purpose": "山隘·重型弩床·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-parapet",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-parapet.webp",
+      "width": 512,
+      "height": 128,
+      "bytes": 41236,
+      "sha256": "b5f3c1f4f096157d30ccafc634c9ac432c8715ee44d4fc5320dd9598db9f8ce8",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        1
+      ],
+      "purpose": "山隘·花岗石垛墙·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-rosette",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-rosette.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 41804,
+      "sha256": "2bcb324f6d82311c257a398056b2a187dc16c887ae1f78271c8919848cd3ded1",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "神殿·赤铜嵌石·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-spices",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-spices.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 41104,
+      "sha256": "472dc86cb6c9d2a7dfb8e6a31e5d084ce2d6095f761ede8db9360f0b9f5b86e3",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "码头·香料货篮·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-sunwheel",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-sunwheel.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 350762,
+      "sha256": "90875b0d4d3c744fafbb6f635e1a5be4d91ea90a047aba86d51c120332aa8911",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        6,
+        6
+      ],
+      "purpose": "神殿·日轮星盘·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-tarpaulin",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-tarpaulin.webp",
+      "width": 384,
+      "height": 256,
+      "bytes": 66886,
+      "sha256": "7d63b9ae9e6384953541d6cbb5410ff892c5964ed59e913f6e85f2224cee49a7",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        3,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        3,
+        2
+      ],
+      "purpose": "码头·蓝帆布货垛·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l3-votive",
+      "file": "素材库/classic-fantasy/L3/tactical/v4-l3-votive.webp",
+      "width": 128,
+      "height": 128,
+      "bytes": 11204,
+      "sha256": "bb22c26e9ae914a0320db1dbab2ffa3cb3738a6ed0a136cbc472be55082ddb69",
+      "theme": "classic-fantasy",
+      "layer": "L3",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        1
+      ],
+      "purpose": "神殿·琉璃长明灯·破坏后",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-beacon",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-beacon.webp",
+      "width": 128,
+      "height": 128,
+      "bytes": 7772,
+      "sha256": "475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 4,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-beacon",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        1
+      ],
+      "defaultLight": {
+        "color": "#ff9843",
+        "preset": "normal",
+        "brightCells": 4,
+        "dimCells": 8
+      },
+      "purpose": "山隘·铜火盆",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-capstan",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-capstan.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 18336,
+      "sha256": "342eb839af370beb54964e1787fce79d84b4a1712ad143a70ff72fa5b48d2489",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 4,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-capstan",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "绞索铜盘",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-cutter",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-cutter.webp",
+      "width": 1024,
+      "height": 384,
+      "bytes": 123956,
+      "sha256": "41b68e43c3b73eff7620d8433fb283f202440b74e8407eb8d4e277f262b631b1",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        8,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 6,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-cutter",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        8,
+        3
+      ],
+      "purpose": "码头·红舷单桅艇",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-freight",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-freight.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 30800,
+      "sha256": "b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 5,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-freight",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "码头·橡木货箱",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-lighter",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-lighter.webp",
+      "width": 1024,
+      "height": 384,
+      "bytes": 128398,
+      "sha256": "6c599a08f52d4541b07bda92dc5b93d418eb1b9f10a8f95527089e1d14db36f5",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        8,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 6,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-lighter",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        8,
+        3
+      ],
+      "purpose": "码头·青舷驳船",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-lotus",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-lotus.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 29372,
+      "sha256": "714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": true,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 16,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-lotus",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "神殿·青玉莲柱",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-mangonel",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-mangonel.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 38918,
+      "sha256": "7cf11503c99cab1d80f0438e9776e87cefd0f27239a6ba4420017974f4c55219",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 6,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-mangonel",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        3,
+        3
+      ],
+      "purpose": "山隘·重型弩床",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-parapet",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-parapet.webp",
+      "width": 512,
+      "height": 128,
+      "bytes": 25046,
+      "sha256": "0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        4,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": true,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 12,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-parapet",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        4,
+        1
+      ],
+      "purpose": "山隘·花岗石垛墙",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-rosette",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-rosette.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 31862,
+      "sha256": "0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-rosette",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "神殿·赤铜嵌石",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-spices",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-spices.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 33322,
+      "sha256": "95c496d0a15ead9a30aa288c66881aebf2e7ac5b2231d5cc3a4c62bd5a241e70",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        2,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 4,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-spices",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        2,
+        2
+      ],
+      "purpose": "码头·香料货篮",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-sunwheel",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-sunwheel.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 188668,
+      "sha256": "de0dd77b5f95fef5f53f8d8f496b16646cd013212bdc7b8b43ac012b7398860c",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        6,
+        6
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "stone",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-sunwheel",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        6,
+        6
+      ],
+      "purpose": "神殿·日轮星盘",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-tarpaulin",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-tarpaulin.webp",
+      "width": 384,
+      "height": 256,
+      "bytes": 43658,
+      "sha256": "9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        3,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": true,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 8,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-tarpaulin",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        3,
+        2
+      ],
+      "purpose": "码头·蓝帆布货垛",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-votive",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-votive.webp",
+      "width": 128,
+      "height": 128,
+      "bytes": 8312,
+      "sha256": "98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": true,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 3,
+      "material": "fragile",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": false,
+      "pairingMode": "paired",
+      "ruinAssetId": "v4-l3-votive",
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        1,
+        1
+      ],
+      "defaultLight": {
+        "color": "#88efd7",
+        "preset": "weak",
+        "brightCells": 2,
+        "dimCells": 4
+      },
+      "purpose": "神殿·琉璃长明灯",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
+    },
+    {
+      "id": "v4-l4-wharf",
+      "file": "素材库/classic-fantasy/L4/tactical/v4-l4-wharf.webp",
+      "width": 1280,
+      "height": 384,
+      "bytes": 201774,
+      "sha256": "157d77015451f69fd80291a1f542284f0a5df7141abc8a4f9b0cb9ed5a764bfa",
+      "theme": "classic-fantasy",
+      "layer": "L4",
+      "pixelsPerGrid": 128,
+      "gridSize": [
+        10,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "blocksMovement": false,
+      "blocksVision": false,
+      "defaultElevationFt": 0,
+      "blockingHeightFt": 0,
+      "material": "wood",
+      "isWater": false,
+      "defaultWaterLevelFt": null,
+      "bridgeOverWater": true,
+      "pairingMode": "none",
+      "ruinAssetId": null,
+      "ruinTerrainTag": "rubble",
+      "seamlessTile": false,
+      "gridSpan": [
+        10,
+        3
+      ],
+      "purpose": "码头·桩木引桥",
+      "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs",
+      "ruinBinding": null
     }
   ]
 }

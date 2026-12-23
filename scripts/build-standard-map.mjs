@@ -1349,6 +1349,16 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     ],
     features,
     liquidBodies,
+    // The navigation raster uses explicit surface IDs. Older published maps
+    // have no such declaration and must retain their frozen data and hashes.
+    ...(Array.isArray(source.navigation?.bridgeFeatureIds) ? {
+      navigation: { bridgeFeatureIds: [...new Set(source.navigation.bridgeFeatureIds)].map(id => {
+        if (!features.some(feature => feature.id === id && feature.bridgeOverWater)) {
+          throw new Error('Unknown bridge surface ' + id);
+        }
+        return id;
+      }) },
+    } : {}),
     ...(terrainElevationZones.length ? { terrainElevationZones } : {}),
     artAssets,
     destructionRules: {

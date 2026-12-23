@@ -1,0 +1,17 @@
+{
+  "id": "v4-l4-wharf",
+  "purpose": "码头·桩木引桥",
+  "material": "wood",
+  "materialTier": "wood",
+  "blocksMovement": false,
+  "blocksVision": false,
+  "blockingHeightFt": 0,
+  "bridgeOverWater": true,
+  "pairingMode": "none",
+  "gridSpan": [
+    10,
+    3
+  ],
+  "pixelsPerGrid": 128,
+  "source": "RPGmap · 原创俯视战术素材 · scripts/generate-v4-tactical-assets.mjs"
+}

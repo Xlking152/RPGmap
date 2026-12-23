@@ -9,6 +9,7 @@ import {
 } from './feature-states.js';
 import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight } from '../vision/token-vision.js';
 import { normalizeStatusDefinition, stableHash } from '../status/model.js';
+import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
@@ -141,6 +142,7 @@ const OPERATION_TYPES = new Set([
   'marker.move',
   'marker.delete',
   'scene.upsert',
+  'scene.trigger',
   'scene.activate',
   'scene.delete',
   'scene.content.replace',
@@ -375,6 +377,9 @@ function privateSceneEventsInput(rawState, operations, context) {
 }
 
 function cloneOperationInput(rawState, operations, context, privateEvents = false) {
+  // A crossing may also mutate a linked Actor, doors, other Tokens and notices.
+  if (operations.some(op => ['token.move', 'token.movePath'].includes(op.type))
+    && rawState?.preferences?.worldV2?.scenes?.some(scene => scene.triggers?.some(t => t.enabled))) return clone(rawState);
   if (!privateEvents && operations.some(operation => !COPY_ON_WRITE_TYPES.has(operation.type) && !STATUS_TYPES.has(operation.type))) return clone(rawState);
   const hasChat = operations.some(operation => CHAT_TYPES.has(operation.type));
   const chatOnly = hasChat && operations.every(operation => CHAT_TYPES.has(operation.type));
@@ -1339,8 +1344,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
           costMeters: Number(record.validation?.costMeters) || 0,
         });
       }
+      const triggered = applyMovementTriggers(world, scene, motion, context);
       return { action: type, sceneId: String(scene.id), tokenId: leaderId, tokenIds, motion,
-        ...(context.movementHistory ? { moveId: context.movementHistory.nextId() } : {}) };
+        ...(triggered ? { triggered: true } : context.movementHistory ? { moveId: context.movementHistory.nextId() } : {}) };
     }
     if (type === 'token.undoMove') {
       if (Object.keys(payload).some(k => !['sceneId', 'tokenId', 'moveId'].includes(k))) {
@@ -1422,6 +1428,10 @@ function applyCanonicalOperation(state, operation, context = {}) {
       if (validation?.movementState) next.movement = clone(validation.movementState);
       scene.tokens[index] = next;
       updateTokenAnchors(scene, String(token.id), validation?.anchorPoint || (next.placement === 'map' ? next : null));
+      if (type === 'token.move' && token.placement === 'map' && next.placement === 'map'
+        && applyMovementTriggers(world, scene, [{ tokenId: token.id, from: token, waypoints: [next] }], context)) {
+        return { action: type, sceneId: String(scene.id), tokenId: String(token.id), triggered: true };
+      }
       return { action: type, sceneId: String(scene.id), tokenId: String(token.id) };
     }
     if (type === 'token.actorDelta.replace') {
@@ -1471,11 +1481,21 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return { action: type, sceneId: String(scene.id), markerId };
   }
 
+  if (type === 'scene.trigger') {
+    if (!['gm', 'offline'].includes(context.source?.role)) fail('仅主持人可管理触发器', 'permission_denied');
+    const scene = sceneById(world, payload.sceneId);
+    if (scene.id !== world.activeSceneId) fail('请先切换到目标场景', 'scene_context_mismatch');
+    return changeTrigger(scene, payload, operationMapForScene(context, scene));
+  }
+
   if (type === 'scene.upsert') {
     const scene = clone(object(payload.scene, 'scene.upsert.scene'));
     const sceneId = identifier(scene.id, 'scene.id');
     const index = (world.scenes || []).findIndex(item => String(item?.id ?? '') === sceneId);
-    if (index < 0) world.scenes.push(scene);
+    if (index < 0) {
+      context.seedSceneTriggers?.(scene);
+      world.scenes.push(scene);
+    }
     else world.scenes[index] = scene;
     return { action: type, sceneId, created: index < 0 };
   }
@@ -2204,7 +2224,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
   const sharedPositionTokens = context.trustedOperationHooks === true
     && operations.every(operation => TOKEN_POSITION_TYPES.has(operation.type) || operation.type === 'token.movePath')
     && typeof context.isCanonicalData === 'function' && context.isCanonicalData(rawState) === true;
-  if (movementAdjudicationChanged) projectWorldOperationState(state);
+  if (movementAdjudicationChanged || results.some(result => result?.triggered)) projectWorldOperationState(state);
   else projectGranularOperationState(state, operations, privateEvents, sharedPositionTokens);
   return {
     state,

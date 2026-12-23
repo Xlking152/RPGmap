@@ -867,6 +867,9 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     return state;
   }
   delete world.templateLibrary;
+  // Trigger geometry, effects and activation history are GM data. The shell
+  // owns each scene object, so remove them before any fast path can return.
+  for (const scene of world.scenes) delete scene.triggers;
   const stamp = audienceKey(context);
   const requestedCache = context.movementCache;
   const requestedPolicies = requestedCache && projectionPolicies.get(requestedCache.previousProjection?.preferences?.audienceVision);
@@ -1101,6 +1104,16 @@ export function projectStateForAudience(rawState, rawContext = {}) {
       projectedSceneTokensNext.push(token);
     }
     scene.tokens = projectedSceneTokensNext;
+    if (Array.isArray(scene.triggerNotices)) {
+      // Only explicit public output survives. Never forward newly added
+      // definition fields or identify a hidden / vaguely perceived token.
+      scene.triggerNotices = scene.triggerNotices.filter(notice => typeof notice?.id === 'string').map(notice => ({
+        id: notice.id,
+        text: typeof notice.text === 'string' ? notice.text : '',
+        cue: ['alarm', 'chime'].includes(notice.cue) ? notice.cue : null,
+        tokenId: sceneVisibleTokenIds.has(notice.tokenId) ? notice.tokenId : null,
+      }));
+    }
     scene.markers = (scene.markers || []).flatMap(marker => projectMarker(marker, context, parties) || []);
     scene.attackAreas = (scene.attackAreas || []).filter(area => area?.anchor?.type !== 'token'
       || sceneVisibleTokenIds.has(String(area.anchor.tokenId)));

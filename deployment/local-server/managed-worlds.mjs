@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile, rename, readdir, open, lstat, realpath, rm 
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 import { createInitialState } from '../../src/engine/state.js';
+import { seedSceneTriggers } from './trigger-presets.mjs';
 import { createWorldV2FromRuntimeState, projectWorldV2ToRuntimeState } from '../../src/world/model.js';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
 import { collectContentReferences } from '../../src/content/references.js';
@@ -144,6 +145,7 @@ export class ManagedWorldStore {
     const id = `world-${randomUUID()}`, now = new Date().toISOString();
     let state = createInitialState(map);
     const world = createWorldV2FromRuntimeState(state, { mapPackage: map, ruleset: rule, worldId: id, worldName: String(name || '新 World').slice(0, 160) });
+    for (const scene of world.scenes) seedSceneTriggers(scene);
     state = projectWorldV2ToRuntimeState(state, this.maps.completeRegionWorld?.(world) ?? world, { mapPackage: map, ruleset: rule });
     await this.validateDependencies(state);
     const envelope = { schemaVersion: 1, worldId: id, revision: 0, updatedAt: now, state, recentStatusOperations: [] };
