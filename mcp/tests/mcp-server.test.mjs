@@ -177,7 +177,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 47 native map control and game tools', async () => {
+test('MCP initialize and tools/list expose all 48 native map control and game tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -188,7 +188,7 @@ test('MCP initialize and tools/list expose all 47 native map control and game to
   assert.match(init.result.instructions, /rest_actor/);
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 47);
+  assert.equal(names.length, 48);
   assert.equal(READONLY_TOOLS.length, 10);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -199,6 +199,7 @@ test('MCP initialize and tools/list expose all 47 native map control and game to
     'post_narration', 'spend_resource', 'rest_actor',
     'set_party_movement_locked', 'undo_move', 'group_check',
     'manage_trigger',
+    'cast_spell',
     'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
     'award_xp', 'preview_level_up', 'apply_level_up',
@@ -671,7 +672,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 47);
+  assert.equal(resGet.body.tools.length, 48);
   assert.equal(resGet.body.readOnly, false);
 
   const audio = makeRes();
@@ -1493,6 +1494,28 @@ test('get_actor_sheet exposes primaryWeapon, ammo, encumbrance and spend_resourc
   assert.equal(spend.infiniteAmmo, true);
   assert.equal(spend.delta, 0);
   assert.equal(commits.at(-1).operations.some(op => op.type === 'actor.runtime.perform'), false);
+});
+
+test('cast_spell uses a learned ID, validates arguments, preserves retries and scopes undo', async () => {
+  const { runtime, commits } = createHarness();
+  const args = { spellId: 'pf1e-magic-missile', casterTokenId: 'tok-hero', targetIds: ['tok-e1'],
+    resolutionId: 'spell-test-1', terrainEnabled: false };
+  const call = data => runtime.callTool('cast_spell', data);
+  const result = JSON.parse((await call(args)).content[0].text);
+  assert.equal(result.resolutionId, args.resolutionId);
+  assert.deepEqual(commits[0].operations, [{ type: 'scene.spell.cast', payload: { ...args, sceneId: 'scene-1' } }]);
+  await call({ action: 'undo', resolutionId: result.resolutionId });
+  assert.deepEqual(commits[1].operations, [{ type: 'scene.spell.undo', payload: {
+    sceneId: 'scene-1', resolutionId: args.resolutionId, refundResources: true,
+  } }]);
+  await assert.rejects(call({ ...args, sceneId: 'another' }), { code: 'scene_not_active' });
+  await assert.rejects(call({ ...args, terrainEnabled: 'false' }));
+  await assert.rejects(call({ ...args, targetPoint: { x: NaN, y: 1 } }));
+  await assert.rejects(call({ action: 'undo' }));
+  await assert.rejects(call({ ...args, action: 'unknown' }));
+  assert.equal(commits.length, 2);
+  const { runtime: viewer } = createHarness({ readOnly: true });
+  await assert.rejects(viewer.callTool('cast_spell', args), { code: 'mcp_readonly' });
 });
 
 test('manage_trigger scopes GM reads and writes to the active scene and keeps history authoritative', async () => {

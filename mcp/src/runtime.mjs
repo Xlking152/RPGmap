@@ -1,3 +1,4 @@
+import { previewSpellCast } from '../../src/actions/spell-cast.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
 import { CompendiumStore, COMPENDIUM_SUMMARY_MAX_LENGTH } from '../../deployment/local-server/compendium-store.mjs';
@@ -90,6 +91,7 @@ export const READONLY_TOOLS = Object.freeze([
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
+  'cast_spell',
   'manage_trigger',
   'set_party_movement_locked',
   'undo_move',
@@ -194,6 +196,7 @@ function findScene(state, sceneId = null, draftState = null, activeOnly = false)
 // These reducers still operate on the current scene's turn order or status
 // collection. switch_scene first (including earlier in the same batch).
 const ACTIVE_SCENE_TOOLS = new Set([
+  'cast_spell',
   'manage_trigger',
   'set_party_movement_locked', 'undo_move', 'group_check',
   'add_buff', 'update_buff', 'remove_buff', 'start_combat', 'next_turn', 'end_combat',
@@ -1356,6 +1359,22 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'cast_spell',
+    description: '按当前场景施法者已学法术结算，提供 spellId 和 casterTokenId。使用单体目标或模板坐标，自动检定、扣法术位并处理效果。preview 仅预览，undo 以 resolutionId 撤销并默认返还资源。请读取 gmNotes 裁定剩余部分，不再额外扣费。',
+    inputSchema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['cast', 'preview', 'undo'], default: 'cast' },
+        casterTokenId: { type: 'string' }, spellId: { type: 'string' }, sceneId: { type: 'string' },
+        targetIds: { type: 'array', items: { type: 'string' }, maxItems: 64, uniqueItems: true },
+        targetPoint: { type: 'object', required: ['x', 'y'], properties: { x: { type: 'number' }, y: { type: 'number' } } },
+        headingDeg: { type: 'number' }, areaId: { type: 'string' }, terrainEnabled: { type: 'boolean' },
+        resolutionId: { type: 'string', description: '可选的结算标识，重试请使用同一个。撤销时必填。' },
+        refundResources: { type: 'boolean', default: true },
+      },
+    },
+  },
+  {
     name: 'query_area_targets',
     description: '只读范围查询：按 RPGmap 几何规则（circle 圆形 / sector 扇形 / rect 矩形）预览某个范围攻击会覆盖哪些棋子，返回命中棋子列表、距离与当前血量状态，不修改世界状态。',
     inputSchema: {
@@ -2245,8 +2264,33 @@ function toolJsonResult(data, isError = false) {
   };
 }
 
+function spellPayload(args, scene) {
+  const sceneId = scene.id;
+  const id = key => asString(args[key], key, { maxLength: 160 });
+  for (const key of ['terrainEnabled', 'refundResources']) {
+    if (args[key] !== undefined && typeof args[key] !== 'boolean') throw fail(key + ' 必须是布尔值');
+  }
+  if (args.action === 'undo') return { sceneId, resolutionId: id('resolutionId'), refundResources: args.refundResources !== false };
+  if (args.action !== undefined && !['cast', 'preview'].includes(args.action)) throw fail('无效的施法操作');
+  const payload = { sceneId, casterTokenId: id('casterTokenId'), spellId: id('spellId'),
+    resolutionId: args.resolutionId === undefined ? 'spell-' + randomUUID() : id('resolutionId') };
+  if (args.targetIds !== undefined) {
+    if (!Array.isArray(args.targetIds) || args.targetIds.length > 64) throw fail('目标应为最多 64 个棋子 ID');
+    payload.targetIds = [...new Set(args.targetIds.map(v => asString(v, 'targetId', { maxLength: 160 })))];
+  }
+  if (args.targetPoint !== undefined) {
+    const { x, y } = asObject(args.targetPoint, 'targetPoint');
+    payload.targetPoint = { x: asFiniteNumber(x, 'x'), y: asFiniteNumber(y, 'y') };
+  }
+  if (args.headingDeg !== undefined) payload.headingDeg = asFiniteNumber(args.headingDeg, 'headingDeg');
+  if (args.areaId !== undefined) payload.areaId = id('areaId');
+  if (args.terrainEnabled !== undefined) payload.terrainEnabled = args.terrainEnabled;
+  return payload;
+}
+
 function withDamageResult(summary, committed) {
   const result = summary.resolutionId && committed.results?.find(r => r.resolutionId === summary.resolutionId);
+  if (summary.tool === 'cast_spell') return { ...summary, ...result };
   return result ? { ...summary, damageAmount: result.amount,
     ...(result.targetIds.length ? { affectedTokenIds: result.targetIds } : {}),
     appliedStatuses: summary.appliedStatuses.filter(s => result.targetIds.includes(s.tokenId)),
@@ -2298,6 +2342,12 @@ export function createMcpRuntime({
     const ops = [];
     let summary = {};
 
+    if (toolName === 'cast_spell') {
+      if (args.action === 'preview') throw fail('预览须单独调用');
+      const payload = spellPayload(args, scene);
+      const type = args.action === 'undo' ? 'scene.spell.undo' : 'scene.spell.cast';
+      return { ops: [{ type, payload }], summary: { tool: toolName, sceneId: scene.id, resolutionId: payload.resolutionId, action: type } };
+    }
     if (toolName === 'manage_trigger') {
       const action = asString(args.action, 'action');
       const sceneId = String(scene.id);
@@ -4767,6 +4817,15 @@ export function createMcpRuntime({
       return toolJsonResult({ status: 'ok', tool: 'ping_map', ping });
     }
 
+    if (name === 'cast_spell' && rawArgs?.action === 'preview') {
+      const scene = findScene(state, rawArgs.sceneId, null, true);
+      const payload = spellPayload(rawArgs, scene);
+      const { targetIds, area, gmNotes, resource, terrainEnabled, errors, mode } = previewSpellCast(state, payload, {
+        mapPackage: getMapForScene(scene), ruleset: getRuleset(), source: MCP_VIEWER,
+      });
+      return toolJsonResult({ status: 'preview', sceneId: scene.id, revision: worldSnapshot.revision, spellId: payload.spellId,
+        targetIds, area, resource, gmNotes, terrainEnabled, errors, mode });
+    }
     if (name === 'manage_trigger' && ['list', 'get'].includes(rawArgs?.action)) {
       const scene = findScene(state, rawArgs.sceneId, null, true);
       const triggers = scene.triggers || [];
@@ -5199,7 +5258,7 @@ export function createMcpRuntime({
           },
           instructions: isReadOnly
             ? 'RPGmap 原生跑团地图 MCP 服务（当前为只读模式 RPGMAP_MCP_READONLY=1）。仅开放只读工具：get_map_state、get_actor_sheet、query_area_targets、preview_move_path、roll_dice（仅纯计算，不可写入聊天栏）、search_compendium、get_compendium_item。'
-            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；跨图迁团/分队优先使用 transition_scene_tokens（读取 get_map_state.spawnPoints）；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；施法或消耗道具后用 spend_resource 扣减法术位/资源/充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
+            : 'RPGmap 原生跑团地图 MCP 服务。推荐跑团闭环：先 get_map_state / get_actor_sheet 掌握战场与角色卡；先 search_compendium 再 get_compendium_item 按需查技能/法术/物品，用 grant_compendium_item 赋予角色合集条目或自定义剧情道具；过剧情用 post_narration、add_marker/remove_marker、set_token_visibility；跨图迁团/分队优先使用 transition_scene_tokens（读取 get_map_state.spawnPoints）；战斗中用 preview_move_path/query_area_targets 预演，roll_dice 掷骰，move_token、cast_area_attack、add_buff/update_buff/remove_buff、apply_hp_change（支持伤害/治疗/临时生命/非致命伤）、start_combat/next_turn/end_combat、spawn_token/remove_token、use_door、switch_scene；已学 PF1e 法术用 cast_spell 一键施法和自动扣费，读取 gmNotes 处理待裁定内容，勿重复扣减。仅对未结算消耗用 spend_resource 扣减资源或充能，战后用 rest_actor 长休恢复，复杂联动可用 execute_operations 原子批处理。',
         },
       };
     }

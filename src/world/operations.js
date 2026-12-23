@@ -11,6 +11,7 @@ import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight 
 import { normalizeStatusDefinition, stableHash } from '../status/model.js';
 import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
+import { applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import { itemLightDepleted } from '../actor/item-light.js';
@@ -148,6 +149,8 @@ const OPERATION_TYPES = new Set([
   'scene.content.replace',
   'scene.area.resolve',
   'scene.area.undo',
+  'scene.spell.cast',
+  'scene.spell.undo',
   'scene.reset',
   'scene.environment.reset',
   'scene.clear',
@@ -1566,6 +1569,16 @@ function applyCanonicalOperation(state, operation, context = {}) {
       resetScope: type === 'scene.clear' ? 'scene' : 'environment' };
   }
 
+  if (type === 'scene.spell.cast' || type === 'scene.spell.undo') {
+    const mapPackage = operationMapForScene(context, activeScene(world));
+    const apply = type === 'scene.spell.cast' ? applySpellCastToState : undoSpellCast;
+    const applied = apply(state, payload, { ...context, mapPackage });
+    Object.assign(state, applied.state);
+    const featureIds = applied.resolution.terrain?.affectedFeatureIds;
+    if (featureIds?.length) validateSceneOcclusionGeometry(mapPackage, activeScene(worldFromState(state)), { featureIds });
+    return applied.result;
+  }
+
   if (type === 'scene.area.resolve' || type === 'scene.area.undo') {
     if (!['gm', 'offline'].includes(context.source?.role)) fail('只有 GM 可以结算范围', 'area_gm_only');
     const scene = activeScene(world);
@@ -2190,7 +2203,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
         operationContext[immutableFogResetScopeKey] = immutableFogResetScope;
       }
       results.push(applyCanonicalOperation(state, operation, operationContext));
-      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.')
+      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.') || operation.type.startsWith('scene.spell.')
         || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear'].includes(operation.type)) {
         entityProjectionDirty = true;
       }
@@ -2212,6 +2225,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
     context.onOperationApplied?.({ state, operation, index, prepared, results: results.slice(resultOffset) });
   }
   const shouldRecheckMovement = operations.some(operation => operation.type.startsWith('actor.')
+    || operation.type.startsWith('scene.spell.')
     || operation.type.startsWith('status.')
     || ['token.actorDelta.replace', 'token.upsert', 'token.create'].includes(operation.type));
   const movementAdjudicationChanged = shouldRecheckMovement

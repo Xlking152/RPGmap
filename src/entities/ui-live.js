@@ -1001,6 +1001,7 @@ export function createEntityUiTool(options = {}) {
             unit,
             canEdit: canEditActions,
             canCast: canCastActions,
+            quickSpell: api.actions?.quickSpell,
             activeCategory: actionFilters.get(record.key) || 'all',
           })}`;
         }
@@ -1913,6 +1914,10 @@ export function createEntityUiTool(options = {}) {
             const match = actorActions.find(item => String(item?.id) === targetActionId);
             if (!match) return;
             if (!targetToken) { setStatus('请从地图上的具体棋子角色卡施放技能'); return; }
+            if (api.actions?.quickSpell?.(match)) {
+              api.actions.beginCast({ action: match, casterTokenId: targetToken.id, casterActorId: actor.id });
+              return;
+            }
             const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
             openCastDialog({
               documentNode,

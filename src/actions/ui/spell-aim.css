@@ -1,0 +1,76 @@
+/* Casting replaces the command bar until the player casts or cancels.
+ * Keep the original position, collapse setting and pinned slots intact. */
+body:has(> .rpg-aim-hud.is-spell) [data-combat-hud] { visibility: hidden; }
+
+.rpg-slot .spell-glyph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  flex: none;
+  overflow: visible;
+}
+
+.spell-guide {
+  color: var(--ui-accent, #087e85);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.rpg-aim-hud.rpg-aim-confirm-bar.is-spell {
+  width: min(94vw, 550px);
+  max-height: min(42vh, 300px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 10px 13px;
+  border-color: #6fa8b6;
+  background: linear-gradient(110deg, #102638f7, #0b1220fa);
+  box-shadow: 0 8px 24px #02061788;
+  overflow-wrap: anywhere;
+}
+
+.spell-aim-main,
+.spell-aim-info,
+.spell-aim-choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spell-aim-main > div {
+  flex: 1 1 125px;
+  min-width: 0;
+  display: grid;
+  line-height: 1.5;
+}
+
+.spell-aim-main strong { font-size: 15px; }
+.spell-aim-main small, .spell-aim-stats { color: #cce3f8; font-size: 12px; }
+.spell-aim-info { border-top: 1px solid #43566c; padding-top: 7px; }
+.spell-aim-info > span { margin-right: auto; }
+.spell-aim-info select,
+.spell-aim-info button,
+.spell-aim-choices button {
+  min-height: 28px;
+  max-width: 100%;
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 8px;
+  border: 1px solid #536678;
+  border-radius: 7px;
+  background: #19283a;
+  color: #f1f5f9;
+  cursor: pointer;
+}
+.spell-aim-info select { max-width: min(100%, 150px); }
+.spell-aim-info button[aria-pressed=true] { background: #743322; border-color: #f2a769; }
+.spell-aim-choices button[aria-pressed=true] { background: #13444d; border-color: #61c5c1; }
+.spell-aim-choices button[aria-pressed=true]::before { content: '✓ '; }
+.spell-aim-choices button[aria-pressed=false] { color: #bfd1e3; text-decoration: line-through; }
+.is-spell :is(select,button):focus-visible { outline: 2px solid #92e1e6; outline-offset: 1px; }
+.spell-aim-note, .spell-aim-warning { font-size: 12px; color: #ffe2a5; line-height: 1.5; }
+.spell-aim-warning { color: #ffbdb4; }

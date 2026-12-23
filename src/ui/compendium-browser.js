@@ -621,7 +621,7 @@ function buildFallbackLocalItems(api) {
   return items;
 }
 
-function renderItemDetailsHtml(record, { unit }) {
+function renderItemDetailsHtml(record, { unit, spell }) {
   const item = record.item || {};
   const categoryLabel = CATEGORY_LABELS[record.category] || record.category || '条目';
   const spellTag = record.spellLevel !== null && record.spellLevel !== undefined
@@ -635,7 +635,7 @@ function renderItemDetailsHtml(record, { unit }) {
   if (item.cost && typeof item.cost === 'object') {
     const costText = [
       item.cost.label,
-      item.cost.spellLevel !== undefined && item.cost.spellLevel !== null ? `${item.cost.spellLevel} 环法术位` : '',
+      !item.cost.label && item.cost.spellLevel != null ? `${item.cost.spellLevel} 环法术位` : '',
       item.cost.amount ? `消耗 ${item.cost.amount}` : '',
     ].filter(Boolean).join(' · ') || item.cost.type || '无';
     stats.push({ label: '消耗', value: costText });
@@ -645,14 +645,15 @@ function renderItemDetailsHtml(record, { unit }) {
   }
   if (item.targeting && typeof item.targeting === 'object') {
     const mode = TARGETING_MODE_LABELS[item.targeting.mode] || item.targeting.mode || '单体';
-    const size = Number(item.targeting.sizeMeters) > 0 ? ` ${formatDistance(Number(item.targeting.sizeMeters), unit)}` : '';
+    const size = !['self','single','multi'].includes(item.targeting.mode) && Number(item.targeting.sizeMeters) > 0
+      ? ` ${formatDistance(Number(item.targeting.sizeMeters), unit)}` : '';
     const width = Number(item.targeting.widthMeters) > 0 ? ` × 宽 ${formatDistance(Number(item.targeting.widthMeters), unit)}` : '';
     const angle = item.targeting.mode === 'cone' || item.targeting.mode === 'sector'
       ? (Number(item.targeting.angleDeg) > 0 ? ` (${item.targeting.angleDeg}°)` : '')
       : '';
     stats.push({ label: '目标 / 范围', value: `${mode}${size}${width}${angle}` });
   }
-  if (item.check && typeof item.check === 'object' && item.check.kind) {
+  if (item.check && typeof item.check === 'object' && item.check.kind && item.check.kind !== 'none') {
     const parts = [];
     if (item.check.attackType) parts.push(`攻击：${item.check.attackType}`);
     if (item.check.bonusFormula) parts.push(`加值 ${item.check.bonusFormula}`);
@@ -721,6 +722,7 @@ function renderItemDetailsHtml(record, { unit }) {
         </div>
       </div>
     </div>
+    ${spell ? `<div class="spell-guide">${spell.mode === 'manual' ? '主持人裁定' : spell.mode === 'assisted' ? '辅助结算' : '自动结算'} · 选中施法者，瞄准时按角色等级计算实际效果。</div>` : ''}
     ${stats.length ? `
       <div class="rpg-cb-stats-grid">
         ${stats.map(s => `<div class="rpg-cb-stat-card"><div class="rpg-cb-stat-label">${escapeHtml(s.label)}</div><div class="rpg-cb-stat-val">${escapeHtml(s.value)}</div></div>`).join('')}
@@ -938,7 +940,12 @@ export function createCompendiumBrowser(api) {
 
     grantBtn.hidden = !isGrantable;
     importWorldBtn.hidden = !(gm && (isActionLike || isActorLike));
-    castNowBtn.hidden = !(gm && isActionLike);
+    const spell = isActionLike && api.actions?.quickSpell?.(activeDetail.item);
+    const target = spell && resolveSelectedActorContext(api);
+    const learned = target?.actor?.system?.actions?.some(a => a.id === activeDetail.item.id);
+    castNowBtn.hidden = !(gm && isActionLike || spell && api.multiplayer?.canControlToken?.(target?.token?.id));
+    castNowBtn.textContent = !spell ? '直接施放' : learned ? '瞄准施放'
+      : gm || api.world.get().settings?.playerSheetEditMode === 'direct' ? '学习并瞄准' : '申请学习';
   }
 
   function renderPackOptions() {
@@ -980,6 +987,7 @@ export function createCompendiumBrowser(api) {
         ? `<span class="rpg-cb-badge spell">${entry.spellLevel}环</span>`
         : '';
       const badge = renderIconBadge({
+        id: entry.id,
         icon: entry.icon || '',
         iconTone: entry.iconTone || '',
         name: entry.name,
@@ -1012,7 +1020,9 @@ export function createCompendiumBrowser(api) {
       syncActionButtons();
       return;
     }
-    detailEl.innerHTML = renderItemDetailsHtml(activeDetail, { unit: resolveActiveDistanceUnit(api) });
+    detailEl.innerHTML = renderItemDetailsHtml(activeDetail, {
+      unit: resolveActiveDistanceUnit(api), spell: api.actions?.quickSpell?.(activeDetail.item),
+    });
     syncActionButtons();
   }
 
@@ -1169,7 +1179,8 @@ export function createCompendiumBrowser(api) {
         await api.world.performOperations([{ type: 'actor.action.upsert', payload }], { source: 'compendium-browser:grant-action' });
         setStatus(`已将「${activeDetail.name}」复制到选中角色`);
         api.showToast?.(`已复制「${activeDetail.name}」到选中角色`, 'success');
-        return;
+        syncActionButtons();
+        return true;
       }
 
       const op = cat === 'items'
@@ -1251,9 +1262,10 @@ export function createCompendiumBrowser(api) {
     }
   }
 
-  function handleCastNow() {
+  async function handleCastNow() {
     if (!activeDetail?.item) return;
-    if (!isUserGm(api)) {
+    const spell = api.actions?.quickSpell?.(activeDetail.item);
+    if (!isUserGm(api) && !spell) {
       setStatus('仅 GM 可从合集直接施放');
       return;
     }
@@ -1264,6 +1276,16 @@ export function createCompendiumBrowser(api) {
       return;
     }
     const action = structuredClone(activeDetail.item);
+    if (spell) {
+      if (!isUserGm(api) && !api.multiplayer?.canControlToken?.(target.token.id)) return;
+      castNowBtn.disabled = true;
+      try {
+        if (!target.actor.system?.actions?.some(a => a.id === action.id) && !await handleGrantToSelectedActor()) return;
+        if (activeDetail?.item?.id !== action.id || root.hidden) return;
+        if (api.actions.beginCast({ action, casterTokenId: target.token.id, casterActorId: target.actor.id })) close();
+      } finally { castNowBtn.disabled = false; }
+      return;
+    }
     const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
     openCastDialog({
       documentNode,

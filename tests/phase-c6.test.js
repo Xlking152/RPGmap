@@ -876,6 +876,32 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
         { type: 'actor.runtime.perform', payload: { sceneId, actorId: 'actor-wiz', operation: { type: 'rest.long' } } },
       ]);
       assert.equal((await snapshot(gm)).state.preferences.worldV2.actors.find(a => a.id === 'actor-wiz').system.runtime.spellSlots['3'].current, 1);
+
+      // Quick spell operations use the same authoritative payer and review system.
+      await sendOp(gm, 'c6-mode-auto', [{ type: 'world.settings.patch', payload: { patch: { combatResolutionMode: 'auto' } } }]);
+      const payload = { sceneId, resolutionId: 'c6-spell-1', casterTokenId: 'tok-wiz', spellId: 'pf1e-shield' };
+      const quick = { type: 'scene.spell.cast', payload };
+      const cancel = { type: 'scene.spell.undo', payload: { sceneId, resolutionId: payload.resolutionId } };
+      const deny = async (operationId, operation, code) => {
+        const snap = await snapshot(player);
+        const result = receive(player, m => m.operationId === operationId && m.type.startsWith('world.operation.'));
+        player.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: snap.revision, operations: [operation] }));
+        const denial = await result;
+        assert.equal(denial.type, 'world.operation.denied');
+        assert.equal(denial.code, code);
+      };
+      await deny('c6-caster', { ...quick, payload: { ...payload, casterTokenId: 'tok-gob' } }, 'action_caster_forbidden');
+      await deny('c6-terrain', { ...quick, payload: { ...payload, terrainEnabled: true } }, 'spell_gm_only');
+      const quickAck = await sendOp(player, 'c6-quick', [quick]);
+      const result = quickAck.results[0];
+      assert.equal(result.status, 'applied');
+      assert.equal(result.resourceConsumed, undefined);
+      assert.equal(result.summary, undefined);
+      assert.equal(result.targetIds, undefined);
+      await deny('c6-retry', quick, 'duplicate_resolution');
+      await deny('c6-player-undo', cancel, 'action_undo_gm_only');
+      const restored = await sendOp(gm, 'c6-gm-undo', [cancel]);
+      assert.equal(restored.results[0].summary.refundAmount, 1);
     } finally {
       for (const s of sockets) s.close();
       await s2.stop();

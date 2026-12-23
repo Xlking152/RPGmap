@@ -1,4 +1,5 @@
 import { escapeHtml } from '../ui/html.js';
+import { renderIconBadge } from '../ui/icon-badge.js';
 import { ChatStore } from './store.js';
 import { activateSidebarPanel } from '../ui/sidebar-navigation.js';
 import { describeHealth, healthOperationPresentation, healthTypeLabel } from '../health/model.js';
@@ -674,8 +675,9 @@ export function actionCardHtml(data, { isGm = false } = {}) {
     reviewFooter = `<div class="chat-action-meta">结算者：${escapeHtml(data.resolvedBy.name)}</div>`;
   }
 
-  return `<details class="chat-action-card is-${escapeHtml(status)}" data-resolution-id="${resolutionId}" open>
+  return `<details class="chat-action-card is-${escapeHtml(status)}" data-resolution-id="${resolutionId}"${data.quickSpell ? ' data-quick-spell' : ''} open>
     <summary class="chat-action-summary">
+      ${data.quickSpell ? renderIconBadge(data.action, { size: 26 }) : ''}
       <span class="chat-action-badge is-${escapeHtml(status)}">${escapeHtml(statusLabel)}</span>
       <span class="chat-action-badge">${escapeHtml(categoryLabel)}</span>
       ${resource ? `<span class="chat-action-badge is-cost">${escapeHtml(resource.label || '资源')}×${escapeHtml(String(resource.amount || 1))}</span>` : ''}
@@ -685,6 +687,7 @@ export function actionCardHtml(data, { isGm = false } = {}) {
     <div class="chat-action-body">
       ${data.action?.description ? `<div class="chat-action-meta">${escapeHtml(data.action.description)}</div>` : ''}
       ${resourceLine}
+      ${data.quickSpell && isGm && Array.isArray(data.gmNotes) && data.gmNotes.length ? `<div class="spell-guide">主持人裁定 · ${escapeHtml(data.gmNotes.join(' '))}</div>` : ''}
       ${targetHtml || '<div class="chat-action-meta">无命中目标</div>'}
       ${terrainHtml}
       ${reviewFooter}
@@ -1064,8 +1067,14 @@ export function createChatController({ selection } = {}) {
           const refundResources = refundBox ? refundBox.checked === true : true;
           undoConfirm.disabled = true;
           const multiplayer = api.multiplayer?.getStatus?.();
-          if (multiplayer?.connected && typeof api.multiplayer?.undoAction === 'function') {
-            void api.multiplayer.undoAction({ resolutionId, refundResources })
+          const quick = card.hasAttribute('data-quick-spell');
+          if (quick || (multiplayer?.connected && typeof api.multiplayer?.undoAction === 'function')) {
+            const request = quick
+              ? api.world.performOperations([{ type: 'scene.spell.undo', payload: {
+                sceneId: api.tokens.getActiveSceneId(), resolutionId, refundResources,
+              } }], { source: 'spell:undo' })
+              : api.multiplayer.undoAction({ resolutionId, refundResources });
+            void request
               .then(() => { status('已撤回战斗行为'); })
               .catch(error => {
                 undoConfirm.disabled = false;

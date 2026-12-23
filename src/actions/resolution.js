@@ -134,6 +134,7 @@ export function buildActionResolutionData(pipelineResult, {
       targetName: String(target.targetName || target.targetId),
       actorLink: target.actorLink !== false,
       check: compactCheck(target.check),
+      ...(target.spellChecks ? { spellChecks: target.spellChecks.map(compactCheck) } : {}),
       damageSegments: (target.damageSegments || []).map(seg => ({
         label: String(seg.label || '伤害'),
         formula: String(seg.formula || ''),
@@ -467,6 +468,8 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   const token = resourceConsumed.casterTokenId
     ? (scene.tokens || []).find(item => String(item?.id) === String(resourceConsumed.casterTokenId)) || null
     : null;
+  if (resourceConsumed.quickSpell && (!token || token.actorId !== resourceConsumed.casterActorId
+    || (token.actorLink !== false) !== resourceConsumed.actorLink)) throw new Error('施法者已变化，无法返还法术位');
   let actor = null;
   if (token) {
     try {
@@ -629,6 +632,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   const scene = world.scenes[activeSceneIndex];
   const resolution = clone(rawResolution);
   const overrides = normalizeTargetOverrides(targetOverrides);
+  if (resolution.quickSpell && resolution.sceneId !== scene.id) throw new Error('请返回施法场景后再结算');
   const statusDefs = getStatusDefinitions({ statusDefinitions: world.statusDefinitions || [] });
   const defById = new Map(statusDefs.map(def => [String(def.id), def]));
 
@@ -669,6 +673,8 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       continue;
     }
     const token = scene.tokens[tokenIndex];
+    if (resolution.quickSpell && (token.actorId !== targetEntry.actorId || (token.actorLink !== false) !== targetEntry.actorLink))
+      throw new Error('法术目标已变化，请重新施放');
     let resolved;
     try {
       resolved = resolveTokenActor({ ...world, activeSceneId: scene.id }, token.id, { ruleset });
@@ -845,6 +851,10 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         world.actors = entityState.actors;
         scene.tokens = entityState.tokens;
         const afterEffect = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
+        if (resolution.quickSpell && existingBefore && afterEffect) {
+          if (duration && duration.remaining >= (afterEffect.duration?.remaining || 0)) afterEffect.duration = duration;
+          afterEffect.source = { ...source, actionId: resolution.action.id, resolutionId: resolution.resolutionId };
+        }
         const stacksAfter = afterEffect ? Math.max(1, Math.floor(Number(afterEffect.stacks) || 1)) : stacksBefore;
         undoAppliedStatusIds.push({
           scope: targetSpec.scope,
@@ -853,6 +863,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
           effectId: afterEffect?.id ? String(afterEffect.id) : null,
           resolutionId: resolution.resolutionId || null,
           createdNew: !existingBefore,
+          ...(resolution.quickSpell && existingBefore ? { previous: clone(existingBefore) } : {}),
           stackedDelta: Math.max(0, stacksAfter - stacksBefore),
           stacksBefore,
           ...(durationBefore ? { durationBefore } : {}),
@@ -958,6 +969,12 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     resolution.terrain.applied = false;
   }
 
+  if (resolution.quickSpell) {
+    if (resolution.targets.some(t => t.statusWarnings?.length)) throw new Error('法术目标或状态已变化，无法完整结算');
+    if (!resolution.targets.length && resolution.automation !== 'manual' && !summary.terrainApplied) throw new Error('范围内没有可破坏的地形');
+    undoSnapshot.spellSceneId = scene.id;
+    if (undoSnapshot.terrainEventId) undoSnapshot.terrainCreatedAt = scene.sceneEvents.at(-1)?.createdAt;
+  }
   // 同步 runtime mirror
   syncEntitySystemMirror(state, world, scene);
 
@@ -998,9 +1015,9 @@ export function revertActionResolutionInState(rawState, rawResolution, {
 
   const resolution = clone(rawResolution);
   const undo = plainObject(resolution.undoSnapshot) ? resolution.undoSnapshot : {};
-  if (undo.areaSceneId) {
+  if (undo.areaSceneId || undo.spellSceneId) {
     const last = scene.sceneEvents?.at(-1);
-    if (scene.id !== undo.areaSceneId || (undo.terrainEventId &&
+    if (scene.id !== (undo.areaSceneId || undo.spellSceneId) || (undo.terrainEventId &&
         (last?.id !== undo.terrainEventId || last?.createdAt !== undo.terrainCreatedAt))) {
       throw new Error('场景或破坏历史已改变，请先返回原场景并撤销后续破坏');
     }
@@ -1116,9 +1133,13 @@ export function revertActionResolutionInState(rawState, rawResolution, {
       }
       if (idx < 0 && appliedFx.effectId) {
         idx = effects.findIndex(fx => String(fx?.id || '') === String(appliedFx.effectId));
+        if (idx >= 0 && undo.spellSceneId) throw new Error('同一状态已重新施放，请先撤销后续法术');
       }
       if (idx < 0) continue;
-      if (appliedFx.createdNew !== false) {
+      if (appliedFx.previous) {
+        effects[idx] = clone(appliedFx.previous);
+        summary.statusesRestored += 1;
+      } else if (appliedFx.createdNew !== false) {
         effects.splice(idx, 1);
         summary.statusesRemoved += 1;
       } else if (appliedFx.stackedDelta > 0) {
