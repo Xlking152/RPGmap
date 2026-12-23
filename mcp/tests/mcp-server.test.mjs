@@ -1631,3 +1631,30 @@ test('area query and cast exclude tokens occupying the same coordinates on anoth
     assert.ok(!data.hitTargets.some(hit => hit.tokenId === 'tok-e1'));
   }
 });
+test('casting sources from a resolved actor sheet identify the same prepared slot for preview, cast and spend', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  const { runtime, world, commits } = createHarness({ getRuleset: () => pf1eRuleset });
+  const canonical = world.state.preferences.worldV2;
+  const actor = pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'actor-hero' });
+  canonical.actors[0] = actor;
+  const token = canonical.scenes[0].tokens[0];
+  token.actorLink = false;
+  token.actorDelta = { system: { runtime: { spellSlots: { 1: { current: 2, maxOverride: null } } } } };
+  const call = async (tool, args) => JSON.parse((await runtime.callTool(tool, args)).content[0].text);
+  const { castingSources: [source] } = await call('get_actor_sheet', { tokenId: token.id });
+  assert.equal(source.castingSourceId, 'wizard');
+  assert.equal(source.spellSlots[1].current, 2);
+  const spellId = 'pf1e-shield';
+  const preparedSlotId = source.preparedSlots.find(s => s.spellId === spellId).preparedSlotId;
+  const args = { casterTokenId: token.id, spellId, castingSourceId: source.castingSourceId, preparedSlotId };
+  const preview = await call('cast_spell', { ...args, action: 'preview' });
+  assert.equal(preview.spellLevel, 1);
+  assert.equal(preview.preparedSlotId, preparedSlotId);
+  assert.equal(preview.resource.current, 2);
+  await call('cast_spell', args);
+  assert.equal(commits[0].operations[0].payload.preparedSlotId, preparedSlotId);
+  await call('cast_spell', { ...args, action: 'unprepare' });
+  assert.deepEqual(commits[1].operations[0].payload.operation, { type: 'casting.unprepare', preparedSlotId, castingSourceId: 'wizard' });
+  await call('spend_resource', { actorId: actor.id, castingSourceId: 'wizard', spellLevel: 1, delta: -1 });
+  assert.equal(commits[2].operations[0].payload.operation.castingSourceId, 'wizard');
+});

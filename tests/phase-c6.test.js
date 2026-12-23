@@ -893,6 +893,15 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
       };
       await deny('c6-caster', { ...quick, payload: { ...payload, casterTokenId: 'tok-gob' } }, 'action_caster_forbidden');
       await deny('c6-terrain', { ...quick, payload: { ...payload, terrainEnabled: true } }, 'spell_gm_only');
+      for (const type of ['casting.migrate','casting.configure','casting.pool','casting.spend','casting.refund']) {
+        await deny('c6-forbidden-' + type, { type: 'actor.runtime.perform', payload: {
+          sceneId, actorId: 'actor-wiz', operation: { type, castingSourceId: 'wizard' },
+        } }, 'actor_runtime_operation_forbidden');
+      }
+      const forged = (await snapshot(gm)).state.preferences.worldV2.actors.find(a => a.id === 'actor-wiz');
+      forged.system.spellcasting.sources[0].legacy = true;
+      await deny('c6-casting-forged', { type: 'actor.upsert', payload: { actor: forged } }, 'actor_casting_gm_only');
+      await deny('c6-casting-source', { ...quick, payload: { ...payload, castingSourceId: 'cleric' } }, 'casting_source_invalid');
       const quickAck = await sendOp(player, 'c6-quick', [quick]);
       const result = quickAck.results[0];
       assert.equal(result.status, 'applied');

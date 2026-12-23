@@ -1,3 +1,4 @@
+import { castingOperation, derivedCasting, normalizeCasting, restCasting } from './casting.js';
 import { feetToMeters } from '../../measurement/units.js';
 import { normalizeWeaponSpec } from '../../actor/weapon-ammo.js';
 import {
@@ -617,7 +618,7 @@ export function normalizePf1eSystem(rawSystem = {}) {
     diameterMeters: Math.max(0.5, finite(source.tokenAppearance?.diameterMeters, PF1E_SIZES[size].diameterMeters)),
   };
 
-  return {
+  return normalizeCasting({
     ...source,
     schemaVersion: PF1E_ACTOR_SYSTEM_VERSION,
     identity,
@@ -665,7 +666,7 @@ export function normalizePf1eSystem(rawSystem = {}) {
         current: healthBaseMax,
       }),
     },
-  };
+  }, rawSpell);
 }
 
 function runtimeSpellSlots(rawRuntimeSlots, baseSlots) {
@@ -789,6 +790,7 @@ export function copyPf1eTemplateSystem(actor) {
     const max = prior.maxOverride ?? baseMax;
     system.runtime.spellSlots[key] = { current: max, maxOverride: prior.maxOverride ?? null };
   }
+  restCasting(system);
   return system;
 }
 
@@ -1336,6 +1338,7 @@ export function derivePf1eActor(actor, context = {}) {
       concentration: system.spellcasting.casterLevel + spellAbilityMod + system.spellcasting.concentrationMisc,
       spellSlots,
       dc: spellDc,
+      ...derivedCasting(system, abilities),
     },
     resources,
     classes: clone(system.classes),
@@ -1544,6 +1547,10 @@ function healthResult(actor, operation, context = {}) {
 
 function fieldOperationValue(actor, operation) {
   const runtime = actor.system.runtime;
+  if (operation.type === 'casting.configure') {
+    const source = actor.system.spellcasting.sources?.find(s => s.id === operation.castingSourceId);
+    return source?.[operation.field];
+  }
   if (operation.type === 'attribute.set-adjustment') return runtime.attributeAdjustments[operation.attributeId] || 0;
   if (['resource.set-current', 'resource.set-max'].includes(operation.type)) {
     const field = operation.type === 'resource.set-current' ? 'current' : 'max';
@@ -1551,6 +1558,12 @@ function fieldOperationValue(actor, operation) {
   }
   if (['spellSlot.set-current', 'spellSlot.set-max'].includes(operation.type)) {
     const key = String(operation.level);
+    if (operation.castingSourceId) {
+      const source = actor.system.spellcasting.sources?.find(s => s.id === operation.castingSourceId);
+      const pool = operation.poolId ? source?.pools.find(p => p.id === operation.poolId) : source;
+      const row = pool?.spellSlots[key];
+      return operation.type === 'spellSlot.set-current' ? row?.current : (row?.maxOverride ?? row?.max);
+    }
     const baseMax = actor.system.spellcasting.spellSlots[key]?.max ?? 0;
     const slot = runtime.spellSlots[key] || { current: baseMax, maxOverride: null };
     return operation.type === 'spellSlot.set-current' ? slot.current : (slot.maxOverride ?? baseMax);
@@ -1572,6 +1585,10 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     if (String(current ?? '') !== String(operation.expectedValue ?? '')) {
       return { changed: false, blocked: 'document_field_conflict' };
     }
+  }
+  if (type.startsWith('casting.') || type.startsWith('spellSlot.') && (actor.system.spellcasting.sources?.length
+    || actor.system.spellcasting.migrationRequired || operation.castingSourceId)) {
+    return castingOperation(actor.system, operation, context);
   }
   if (type === 'health.resolve') return { changed: false, value: derivePf1eActor(actor, context).health };
   if (['health.set-mode', 'health.runtime', 'health.damage', 'health.healing'].includes(type)) {
@@ -1707,7 +1724,11 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
       nonlethal: 0,
     };
     let slotsRestored = 0;
-    for (let level = 0; level <= 9; level += 1) {
+    if (actor.system.spellcasting.sources?.length) {
+      changed ||= actor.system.spellcasting.sources.some(s => s.preparedSlots.some(slot => slot.spent));
+      slotsRestored = restCasting(actor.system);
+      changed ||= slotsRestored > 0;
+    } else if (!actor.system.spellcasting.migrationRequired) for (let level = 0; level <= 9; level += 1) {
       const key = String(level);
       const baseMax = actor.system.spellcasting.spellSlots[key]?.max ?? 0;
       actor.system.runtime.spellSlots[key] ||= { current: baseMax, maxOverride: null };
@@ -1845,6 +1866,9 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     }
     if (patch.spellcasting && typeof patch.spellcasting === 'object') {
       const sp = patch.spellcasting;
+      if (actor.system.spellcasting.migrationRequired || actor.system.spellcasting.sources?.length > 1) {
+        return { changed: false, blocked: 'casting_source_required' };
+      }
       if (Object.hasOwn(sp, 'ability')) {
         actor.system.spellcasting.ability = PF1E_ABILITY_IDS.includes(String(sp.ability)) ? String(sp.ability) : null;
       }

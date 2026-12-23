@@ -1513,6 +1513,7 @@ function authorizeOperations(session, operations, scope) {
     'variant.set', 'variant.cycle', 'resource.set-current', 'resource.step',
     'resource.set-max', 'resource.add-custom', 'resource.remove-custom',
     'spellSlot.set-current', 'spellSlot.step', 'rest.short', 'rest.long',
+    'casting.learn', 'casting.prepare', 'casting.unprepare',
     'attribute.set-adjustment', 'bad-status.set-current',
   ]);
   const authorizeStatusTarget = target => {
@@ -1753,6 +1754,15 @@ function authorizeOperations(session, operations, scope) {
       }
       if (JSON.stringify(payload.actor.organization ?? null) !== JSON.stringify(current.organization ?? null)) {
         operationDenied('actor_organization_gm_only', 'Only the GM can organize templates');
+      }
+      if (serverRuleset.id === 'pf1e') {
+        const castingState = actor => {
+          const system = serverRuleset.actor.normalizeSystem(actor?.system);
+          return JSON.stringify([system.spellcasting, system.runtime.spellSlots]);
+        };
+        if (castingState(payload.actor) !== castingState(current)) {
+          operationDenied('actor_casting_gm_only', '请通过角色卡施法操作调整法术位，职业迁移由 GM 确认');
+        }
       }
       return value;
     }
@@ -3367,6 +3377,7 @@ server.on('upgrade', (req, socket) => {
         if (quickSpell) {
           const applied = applySpellCastToState(castState, {
             sceneId: scope.sceneId, casterTokenId, spellId: actionDef.id, resolutionId, targetIds: explicitTargetIds,
+            castingSourceId: message.castingSourceId, preparedSlotId: message.preparedSlotId,
             targetPoint: castTargetPoint, headingDeg: castHeadingDeg,
             terrainEnabled: message.terrainEnabled === true, includeAllies: message.includeAllies,
           }, { ruleset: serverRuleset, mapPackage: activeMap, now, spellModifiers: situationalModifiers,

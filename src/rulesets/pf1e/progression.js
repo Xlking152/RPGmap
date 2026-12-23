@@ -1,3 +1,4 @@
+import { advanceCasting, previewCasting, revertCasting } from './casting.js';
 import { abilityModifier, derivePf1eActor, normalizePf1eSystem, PF1E_ABILITY_IDS } from './actor.js';
 import { MAX_LEVEL_HISTORY } from '../../progression/level-up-engine.js';
 
@@ -208,32 +209,6 @@ function normalizeChoiceList(raw) {
   return raw.map(item => (typeof item === 'string' ? item.trim() : cleanText(item?.id || item?.name))).filter(Boolean);
 }
 
-// Class-specific level records, used by prestige selection independently of
-// aggregate legacy spell slots. Per-day casting uses these same source ids.
-function castingRecords(system,def,preview,context) {
-  const sources = clone(system.spellcasting.sources||[]);
-  const targets = preview.castingSourceIds.length ? preview.castingSourceIds : def.spellcasting?.ability ? [def.id] : [];
-  const delta = {}, changes=[];
-  for (const id of targets) {
-    const index=sources.findIndex(s=>s.id===id);
-    const old=sources[index];
-    const target=id===def.id?def:context.classes?.find(c=>c.id===(old?.classId||id));
-    if (!target?.spellcasting?.ability) continue;
-    const rule=target.spellcasting;
-    const level=old?.effectiveLevel??(id===def.id ? preview.prevClassLevel : old?.casterLevel||0);
-    const next=level+1;
-    const slots=target.spellSlotsByLevel?.[next]||{};
-    const diff=computeSpellSlotsDelta(target,level,next);
-    for (const [key,value] of Object.entries(diff)) delta[key]=(delta[key]||0)+value;
-    const source={...old,id,classId:target.id,name:target.name,spellListKey:target.spellListKey||target.name,
-      ability:rule.ability,tradition:rule.tradition,type:rule.type,effectiveLevel:next,
-      casterLevel:Math.max(0,next+(rule.casterLevelOffset||0)),
-      spellSlots:Object.fromEntries(Object.entries(slots).map(([key,max])=>[key,{max,current:Math.min(max,(old?.spellSlots?.[key]?.current??0)+(diff[key]||0))}]))};
-    if (index===-1) sources.push(source); else sources[index]=source;
-    changes.push({id,name:target.name,before:level,after:next});
-  }
-  return {sources,delta,changes};
-}
 
 export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
   const errors = [];
@@ -358,9 +333,16 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
   const pool = careerPool(classDef,nextClassLevel,archetypes,nextScores);
 
   // Spell slots delta
-  const records=castingRecords(system,classDef,{castingSourceIds:advancement.selected,prevClassLevel},context);
-  const spellSlotsDelta = records.changes.length?records.delta:computeSpellSlotsDelta(classDef, prevClassLevel, nextClassLevel);
-  const isSpellcaster = Boolean(records.changes.length || classDef.spellcasting?.ability || Object.keys(spellSlotsDelta).length);
+  let spellSlotsDelta = computeSpellSlotsDelta(classDef, prevClassLevel, nextClassLevel);
+  let castingChanges = [];
+  try {
+    castingChanges = previewCasting(system, classDef, { classId, className, nextClassLevel, abilityBump,
+      delta: { casterLevel: Object.keys(spellSlotsDelta).length ? 1 : 0 } }, plan, context);
+    if (castingChanges.length === 1) spellSlotsDelta = castingChanges[0].spellSlotsDelta;
+  } catch (error) {
+    errors.push(error.message);
+  }
+  const sourceChange = castingChanges[0];
 
   if (abilityBumpAllowed && !abilityBump) {
     warnings.push(`Lv.${nextTotalLevel} 可获得 +1 属性点，尚未选择`);
@@ -376,7 +358,7 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     fort: beforeDerived.saves.fort,
     ref: beforeDerived.saves.ref,
     will: beforeDerived.saves.will,
-    casterLevel: beforeDerived.spellcasting.casterLevel,
+    casterLevel: sourceChange?.before ?? beforeDerived.spellcasting.casterLevel,
   };
   const after = {
     totalLevel: nextTotalLevel,
@@ -385,7 +367,7 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     fort: beforeDerived.saves.fort + fortDelta + (abilityBump === 'con' ? abilityModifier(nextConScore) - beforeDerived.abilities.con.mod : 0),
     ref: beforeDerived.saves.ref + refDelta + (abilityBump === 'dex' ? abilityModifier(system.attributes.dex + 1) - beforeDerived.abilities.dex.mod : 0),
     will: beforeDerived.saves.will + willDelta + (abilityBump === 'wis' ? abilityModifier(system.attributes.wis + 1) - beforeDerived.abilities.wis.mod : 0),
-    casterLevel: beforeDerived.spellcasting.casterLevel + (isSpellcaster ? 1 : 0),
+    casterLevel: sourceChange?.after ?? beforeDerived.spellcasting.casterLevel,
   };
 
   return {
@@ -404,7 +386,6 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     alteredFeatures:archetypes.alters,
     castingChoices:advancement.choices,
     castingSourceIds:advancement.selected,
-    castingChanges:records.changes,
     classSkills,
     canFavor,
     pool,
@@ -430,14 +411,15 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     chosenFeatures,
     replacedFeatureIds,
     spellSlotsDelta,
-    spellcastingAbility: cleanText(classDef.spellcasting?.ability) || null,
+    castingChanges,
+    spellcastingAbility: sourceChange?.ability || cleanText(classDef.spellcasting?.ability) || null,
     delta: {
       bab: babDelta,
       fort: fortDelta,
       ref: refDelta,
       will: willDelta,
       hp: hpGain,
-      casterLevel: isSpellcaster ? 1 : 0,
+      casterLevel: after.casterLevel - before.casterLevel,
     },
     before,
     after,
@@ -599,27 +581,11 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
   }
 
   // 6. Spell slots & caster level
-  // Multiclass casting hook: advanceCasting(sys, classDef, preview, plan, context)
-  // Preserve the legacy pool for packs that have no per-class casting table.
-  const priorSources=sys.spellcasting.sources;
-  if (preview.castingChanges.length) sys.spellcasting.sources=castingRecords(sys,classDef,preview,context).sources;
-  if (preview.delta.casterLevel > 0) {
-    sys.spellcasting.casterLevel += preview.delta.casterLevel;
-    if (!sys.spellcasting.ability && preview.spellcastingAbility && PF1E_ABILITY_IDS.includes(preview.spellcastingAbility)) {
-      sys.spellcasting.ability = preview.spellcastingAbility;
-    }
-  }
-  for (const [lvlKey, diff] of Object.entries(preview.spellSlotsDelta)) {
-    const slot = sys.spellcasting.spellSlots[lvlKey];
-    if (!slot) continue;
-    slot.max = Math.max(0, slot.max + diff);
-    slot.current = Math.max(0, Math.min(slot.max, slot.current + diff));
-    if (sys.runtime.spellSlots[lvlKey]) {
-      sys.runtime.spellSlots[lvlKey].current = Math.max(
-        0,
-        Math.min(slot.max, sys.runtime.spellSlots[lvlKey].current + diff),
-      );
-    }
+  let castingHistory;
+  try {
+    castingHistory = advanceCasting(sys, findClassDef(plan, context), preview, plan, context);
+  } catch (error) {
+    return { changed: false, blocked: error.code || 'casting_invalid', errors: [error.message], preview };
   }
 
   // 7. Audit record in system.progression.levelHistory
@@ -638,14 +604,14 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
     spellSlotsDelta: { ...preview.spellSlotsDelta },
     timestamp: new Date().toISOString(),
     meta: {
+      castingHistory,
       addedClass,
       addedFeatureIds,
       addedSkillIds,
-      ...(preview.castingChanges.length?{priorSources:priorSources||null}:{}),
       promotedSkillIds,
       previousClass,
       previousIdentity,
-      migratedClassId:preview.migratedClass?.id,
+      ...(preview.migratedClass?.id ? {migratedClassId:preview.migratedClass.id} : {}),
       poolHistory,
       archetypeIds:preview.archetypeIds,
       castingSourceIds:preview.castingSourceIds,
@@ -749,23 +715,26 @@ export function revertPf1eLastLevelUp(actor, options={}) {
     sys.features = sys.features.filter(item => !addedFeatSet.has(item.id));
   }
 
-  // Restore spellcasting & spell slots. Multiclass hook: revertCasting(sys, meta.castingHistory)
-  if (meta.priorSources) sys.spellcasting.sources=clone(meta.priorSources);
-  else if (meta.priorSources===null) delete sys.spellcasting.sources;
-  const clDelta = intOr(meta.casterLevelDelta, 0);
-  if (clDelta > 0) {
-    sys.spellcasting.casterLevel = Math.max(0, sys.spellcasting.casterLevel - clDelta);
-    if (Object.hasOwn(meta, 'prevSpellAbility')) {
-      sys.spellcasting.ability = meta.prevSpellAbility || null;
+  // Restore spellcasting & spell slots
+  if (Array.isArray(meta.castingHistory)) revertCasting(sys, meta.castingHistory);
+  else {
+    if (meta.priorSources) sys.spellcasting.sources=clone(meta.priorSources);
+    else if (meta.priorSources===null) delete sys.spellcasting.sources;
+    const clDelta = intOr(meta.casterLevelDelta, 0);
+    if (clDelta > 0) {
+      sys.spellcasting.casterLevel = Math.max(0, sys.spellcasting.casterLevel - clDelta);
+      if (Object.hasOwn(meta, 'prevSpellAbility')) {
+        sys.spellcasting.ability = meta.prevSpellAbility || null;
+      }
     }
-  }
-  for (const [lvlKey, diff] of Object.entries(plainObject(last.spellSlotsDelta))) {
-    const slot = sys.spellcasting.spellSlots[lvlKey];
-    if (!slot) continue;
-    slot.max = Math.max(0, slot.max - intOr(diff, 0));
-    slot.current = Math.min(slot.max, slot.current);
-    if (sys.runtime.spellSlots[lvlKey]) {
-      sys.runtime.spellSlots[lvlKey].current = Math.min(slot.max, sys.runtime.spellSlots[lvlKey].current);
+    for (const [lvlKey, diff] of Object.entries(plainObject(last.spellSlotsDelta))) {
+      const slot = sys.spellcasting.spellSlots[lvlKey];
+      if (!slot) continue;
+      slot.max = Math.max(0, slot.max - intOr(diff, 0));
+      slot.current = Math.min(slot.max, slot.current);
+      if (sys.runtime.spellSlots[lvlKey]) {
+        sys.runtime.spellSlots[lvlKey].current = Math.min(slot.max, sys.runtime.spellSlots[lvlKey].current);
+      }
     }
   }
 

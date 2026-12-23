@@ -3,6 +3,7 @@ import { resolveTokenFloorId } from '../engine/floors.js';
 import { resolveAreaGeometry } from '../scene/area-resolution.js';
 import { normalizeStatusDefinition } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
+import { resolveCasting } from '../rulesets/pf1e/casting.js';
 import { pf1eSpellProfile, isSupportedSpell, spellAutomation } from '../rulesets/pf1e/spells.js';
 import { normalizeActionDefinition } from './model.js';
 import { executeActionPipeline } from './pipeline.js';
@@ -35,14 +36,18 @@ function planSpell(state, payload, context) {
   const casterActor = resolveTokenActor(world, casterToken.id, { ruleset })?.actor;
   const learned = casterActor?.system?.actions?.find(a => a.id === payload.spellId && a.category === 'spell');
   if (!learned) fail('spell_not_learned', '施法者未学习该法术');
-  const profile = pf1eSpellProfile(learned.id, ruleset.actor.derive(casterActor).spellcasting);
+  if (!isSupportedSpell(learned, ruleset)) fail('spell_unsupported', '当前法术尚未配置结算规则');
+  const { source: caster, level, selection, blocked, choices } = resolveCasting(
+    ruleset.actor.derive(casterActor).spellcasting, payload);
+  const profile = pf1eSpellProfile(learned.id, caster, { spellLevel: level });
   if (!profile) fail('spell_unsupported', '当前法术尚未配置结算规则');
   const action = normalizeActionDefinition(profile.action);
-  const resource = inspectActionResourceCost(action, casterActor, { ruleset });
+  const resource = inspectActionResourceCost(action, casterActor, { ruleset, casting: selection });
   const errors = [];
   let code;
   const issue = (key, message) => { code ||= key; errors.push(message); };
   if (resource && !resource.sufficient) issue('insufficient_resource', resource.label + '不足');
+  if (blocked) issue('spell_not_prepared', '请在角色卡中为所选职业准备该法术，或选择可用的准备位');
   const { mode } = action.targeting;
   const areaSpell = ['circle', 'cone', 'line', 'rect'].includes(mode);
   const origin = { x: casterToken.x, y: casterToken.y };
@@ -101,6 +106,8 @@ function planSpell(state, payload, context) {
   if (!targets.length && !terrainEnabled && !(area && profile.mode === 'manual')) issue('spell_target_required', '请选择有效目标');
   const targetIds = targets.map(t => t.id);
   const preview = { action, area, resource, errors, targetIds, terrainEnabled, mode: profile.mode, gmNotes: profile.gmNotes,
+    selection, ...selection, choices, spellLevel: level, sourceName: caster.name,
+    dc: caster.dc[level], casterLevel: caster.casterLevel,
     centered: Boolean(profile.centered), alliesOnly: Boolean(profile.alliesOnly) };
   return { preview, code, profile, pipeline: {
     action, casterToken, casterActor, actorsById, scene, mapPackage: map, ruleset, terrainEnabled, rng: context.rng,
@@ -177,7 +184,9 @@ export function applySpellCastToState(state, payload, context) {
   const { preview, profile, code, pipeline } = planSpell(state, payload, context);
   if (code) fail(code, preview.errors[0]);
   const { action, resource, targetIds, gmNotes } = preview;
-  const paid = consumeCasterResourceInState(state, { casterTokenId, action, ruleset });
+  const paid = consumeCasterResourceInState(state, { casterTokenId, action, ruleset, casting: preview.selection });
+  const castingInfo = { ...preview.selection, spellLevel: preview.spellLevel, sourceName: preview.sourceName,
+    dc: preview.dc, casterLevel: preview.casterLevel };
   const { resourceConsumed } = paid;
   if (resourceConsumed) resourceConsumed.quickSpell = true;
   if (resource && resourceConsumed?.beforeCurrent - resourceConsumed?.afterCurrent !== resource.amount)
@@ -187,7 +196,7 @@ export function applySpellCastToState(state, payload, context) {
   const data = buildActionResolutionData(rollSpell(pipeline, profile), {
     resolutionId, mode, status: mode === 'auto' ? 'applied' : 'pending',
   });
-  Object.assign(data, { sceneId: scene.id, quickSpell: true, gmNotes, automation: profile.mode, resourceConsumed });
+  Object.assign(data, { ...castingInfo, sceneId: scene.id, quickSpell: true, gmNotes, automation: profile.mode, resourceConsumed });
   const sender = context.spellSender || { id: context.userId || 'offline', role: source.role === 'player' ? 'player' : 'gm',
     name: source.label || pipeline.casterActor.name || '施法者' };
   const applied = mode === 'auto'
@@ -201,7 +210,7 @@ export function applySpellCastToState(state, payload, context) {
     text: formatActionSummaryText(resolution), createdAt: now, sender, data: resolution });
   if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
   return { ...applied, result: { action: 'scene.spell.cast', sceneId: scene.id, resolutionId, status: resolution.status,
-    casterTokenId, spellId, targetIds, resourceConsumed, gmNotes, summary } };
+    casterTokenId, spellId, targetIds, resourceConsumed, gmNotes, summary, ...castingInfo } };
 }
 
 export function undoSpellCast(state, payload, context) {
