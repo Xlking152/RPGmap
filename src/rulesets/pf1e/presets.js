@@ -1,3 +1,4 @@
+import { castingOperation } from './casting.js';
 import { normalizeActionDefinition } from '../../actions/model.js';
 import { createDefaultPf1eActor } from './actor.js';
 import { PF1E_ACTION_PRESETS } from './actions.js';
@@ -80,6 +81,8 @@ const RAW_PRESETS = [
     badge: { bg: '#4c1d95', accent: '#c4b5fd', glyph: '法' },
     system: {
       identity: { race: '精灵', className: '法师', level: 5, alignment: '中立善良', size: 'medium', subtitle: '精灵法师' },
+      classes: [{ id: 'wizard', classPackId: 'wizard', name: '法师', level: 5, hitDie: 'd6',
+        babBonus: 2, fortBonus: 1, refBonus: 1, willBonus: 4 }],
       attributes: { str: 8, dex: 14, con: 12, int: 18, wis: 12, cha: 10 },
       health: { max: 22 },
       defense: {},
@@ -131,6 +134,8 @@ const RAW_PRESETS = [
     badge: { bg: '#0f766e', accent: '#5eead4', glyph: '牧' },
     system: {
       identity: { race: '矮人', className: '牧师', level: 3, alignment: '守序善良', size: 'medium', subtitle: '矮人牧师' },
+      classes: [{ id: 'cleric', classPackId: 'cleric', name: '牧师', level: 3, hitDie: 'd8',
+        babBonus: 2, fortBonus: 3, refBonus: 1, willBonus: 3 }],
       attributes: { str: 14, dex: 10, con: 14, int: 10, wis: 16, cha: 12 },
       health: { max: 24 },
       defense: { armorBonus: 6, shieldBonus: 2 },
@@ -458,6 +463,14 @@ export function createPf1eActorFromPreset(presetId, context = {}) {
     size: entry.system.identity.size,
     system: structuredClone(entry.system),
   });
+  const source = base.system.spellcasting.sources?.[0];
+  const daily = {
+    wizard: ['magic-missile', 'shield', 'burning-hands', 'mage-armor', 'web', 'fireball', 'lightning-bolt'],
+    cleric: ['cure-light-wounds', 'bless', 'protection-from-evil'],
+  };
+  for (const name of daily[source?.id] || []) {
+    castingOperation(base.system, { type: 'casting.prepare', castingSourceId: source.id, spellId: 'pf1e-' + name });
+  }
   const id = context.id || `actor-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
   return {
     id,

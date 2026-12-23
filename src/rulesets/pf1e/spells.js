@@ -67,12 +67,13 @@ export function spellAutomation(id) {
   return { mode: spell.manual ? 'manual' : spell.note ? 'assisted' : 'automatic', gmNotes: spell.note ? [spell.note] : [] };
 }
 
-export function pf1eSpellProfile(id, casting) {
+export function pf1eSpellProfile(id, casting, { spellLevel } = {}) {
   const spell = catalog.get(id);
   if (!spell) return null;
   const cl = Math.max(1, Math.floor(casting?.casterLevel || 1));
   const value = item => typeof item === 'function' ? item(cl) : item;
-  const { level, mode = 'single', status, name, size, boost, save, attack } = spell;
+  const level = spellLevel ?? spell.level;
+  const { mode = 'single', status, name, size, boost, save, attack } = spell;
   const dc = 10 + level + (casting?.abilityMod || 0);
   const rounds = value(spell.rounds);
   const statusId = 'pf1e-' + status;

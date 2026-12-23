@@ -22,7 +22,7 @@ import { isKeyboardShortcutBlocked } from '../../ui/keyboard-guard.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
 import { buildAimConfirmState } from './aim-confirm-state.js';
 import { isSupportedSpell, spellAutomation } from '../spell-cast.js';
-import { commitSpell, spellPreview, spellControls } from './spell-aim.js';
+import { castingOptions, commitSpell, spellPreview, spellControls } from './spell-aim.js';
 
 export { buildAimConfirmState };
 
@@ -165,7 +165,20 @@ export function createActionAimingSystem() {
           hud.setAttribute('aria-label', '技能施放确认栏');
           documentNode.body.append(hud);
           hud.addEventListener('change', event => {
-            if (!session?.spell || session.submitting || !event.target.matches('[data-spell-area]')) return;
+            if (!session?.spell || session.submitting) return;
+            if (event.target.matches('[data-spell-source], [data-spell-slot]')) {
+              if (event.target.matches('[data-spell-source]')) {
+                session.spell.castingSourceId = event.target.value;
+                session.spell.chooseSource = false;
+                delete session.spell.preparedSlotId;
+              } else session.spell.preparedSlotId = event.target.value;
+              const next = spellPreview(api, session);
+              if (next.action) session.action = next.action;
+              session.spell.excluded = null;
+              renderOverlays();
+              return;
+            }
+            if (!event.target.matches('[data-spell-area]')) return;
             session.spell.areaId = event.target.value;
             session.spell.excluded = null;
             session.locked = Boolean(event.target.value);
@@ -565,6 +578,7 @@ export function createActionAimingSystem() {
       } = {}) => {
         if (!rawAction) return false;
         const action = normalizeActionDefinition(rawAction);
+        if (quickSpell(action)) return beginCast({ action, casterTokenId, casterActorId });
         const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
         const origin = tokenPoint(casterToken) || {
@@ -638,6 +652,13 @@ export function createActionAimingSystem() {
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
         const spell = quickSpell(action) ? { sceneId: api.tokens.getActiveSceneId() } : null;
         if (spell) {
+          Object.assign(spell, castingOptions(api, casterActor, action.id));
+          if (spell.options && !spell.options.length) {
+            const message = '请在角色卡的动作页将该法术登记到可用的施法职业';
+            status(message);
+            api.showToast?.(message, 'warning');
+            return false;
+          }
           const first = spellPreview(api, { spell, action, casterToken, selectedTargetIds: [] });
           if (!first.action) {
             const error = first.errors[0];

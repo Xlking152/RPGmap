@@ -29,6 +29,7 @@ mcp/
 - `manage_party` 的 `list` 可查玩家、场景和组别。用 `assign` 建组并分配玩家，随行棋子需填写来源场景、目标场景和棋子列表。用 `return` 送回原场景，`disband` 回到共享视角。发旁白时 `channel` 可设为 public、scene 或 party，指定分队时填写 `groupId`。
 
 - `cast_spell` 使用当前场景棋子已学的 PF1e 法术。传入 `casterTokenId`、`spellId` 和单体 `targetIds` 或模板 `targetPoint`。先用 `action: "preview"` 查目标、资源、错误和待裁定内容。默认执行一次结算，自动扣费，请勿重复调用 `spend_resource`。保留返回的 `resolutionId`，需要撤销时传入它与 `action: "undo"`，默认退还资源。
+- 多职业卡先用 `get_actor_sheet` 读取 `castingSources`，用 `castingSourceId` 指定职业，准备型还可用 `preparedSlotId` 选定准备位。旧卡出现 `castingMigrationRequired` 时须先由 GM 核对分配。已学动作可用 `cast_spell` 的 `learn` 登记到职业，`prepare` 每次准备一份，`unprepare` 取消一个未使用的准备位。专属位准备时传 `poolId`。确认结算前先预览环位、施法等级和 DC。
 
 - `manage_trigger` 仅在 GM 写模式开放，限当前活动场景。用 `action: "list"` 查询，用 `"get"` 和 `triggerId` 读取单个定义。用 `"upsert"` 传入 `trigger` 创建或替换定义，`"reset"` 和 `"delete"` 按 `triggerId` 重置触发记录或删除定义。查询独立调用，写入可加入 `execute_operations`。触发记录 `fired` 由服务器管理。
 

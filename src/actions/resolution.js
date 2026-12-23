@@ -204,14 +204,23 @@ export function formatActionSummaryText(resolutionData) {
   return `${casterName}${targetPart} · 施放【${actionName}】${statusText}`.trim();
 }
 
-function readSpellSlotCurrentMax(actor, level, ruleset) {
+function readSpellSlotCurrentMax(actor, level, ruleset, casting = null) {
   const key = String(level);
   if (typeof ruleset?.actor?.derive === 'function') {
     try {
-      const slot = ruleset.actor.derive(actor, { effects: actor?.effects || [] })?.spellcasting?.spellSlots?.[level];
+      const info = ruleset.actor.derive(actor, { effects: actor?.effects || [] })?.spellcasting;
+      if (info?.migrationRequired || !casting && info?.sources?.length > 1) return { current: 0, max: 0, unavailable: true };
+      if (casting) {
+        const source = info?.sources?.find(s => s.id === casting.castingSourceId);
+        const pool = casting.poolId ? source?.pools.find(p => p.id === casting.poolId) : source;
+        if (!pool || source.period !== casting.period) return { current: 0, max: 0, unavailable: true };
+        return pool.spellSlots[level];
+      }
+      const slot = info?.spellSlots?.[level];
       if (slot) return { current: finiteNonNegativeInt(slot.current, 0), max: finiteNonNegativeInt(slot.max, 0) };
     } catch { /* fallback to raw */ }
   }
+  if (casting) return { current: 0, max: 0, unavailable: true };
   const baseMax = finiteNonNegativeInt(actor?.system?.spellcasting?.spellSlots?.[key]?.max, 0);
   const rt = actor?.system?.runtime?.spellSlots?.[key];
   const max = rt?.maxOverride != null ? finiteNonNegativeInt(rt.maxOverride, baseMax) : baseMax;
@@ -256,6 +265,7 @@ export function resolveActionAmmoSpec(action) {
 
 export function inspectActionResourceCost(action, casterActor = null, {
   ruleset = null,
+  casting = null,
   worldSettings = null,
   perShotOverride = null,
   forceInfiniteAmmo = false,
@@ -291,9 +301,10 @@ export function inspectActionResourceCost(action, casterActor = null, {
     const spellLevel = Number(cost.spellLevel);
     if (!Number.isInteger(spellLevel) || spellLevel < 1 || spellLevel > 9) return null;
     const amount = Math.max(1, Math.floor(Number(cost.amount ?? 1) || 1));
-    const slot = casterActor ? readSpellSlotCurrentMax(casterActor, spellLevel, ruleset) : { current: 0, max: 0 };
+    const slot = casterActor ? readSpellSlotCurrentMax(casterActor, spellLevel, ruleset, casting) : { current: 0, max: 0 };
     return {
       type: 'spellSlot',
+      ...(casting || {}),
       spellLevel,
       resourceId: null,
       amount,
@@ -333,6 +344,7 @@ function syncEntitySystemMirror(state, world, scene) {
 }
 
 export function consumeCasterResourceInState(rawState, {
+  casting = null,
   casterTokenId = null,
   casterActorId = null,
   action = null,
@@ -369,6 +381,7 @@ export function consumeCasterResourceInState(rawState, {
 
   const check = inspectActionResourceCost(action, actor, {
     ruleset,
+    casting,
     worldSettings: world.settings || null,
     perShotOverride,
     forceInfiniteAmmo,
@@ -410,7 +423,8 @@ export function consumeCasterResourceInState(rawState, {
       }
     } else {
       const op = check.type === 'spellSlot'
-        ? { type: 'spellSlot.step', level: check.spellLevel, amount: -deductAmount }
+        ? casting ? { ...casting, type: 'casting.spend', spellId: action.id, level: check.spellLevel }
+          : { type: 'spellSlot.step', level: check.spellLevel, amount: -deductAmount }
         : { type: 'resource.step', resourceId: check.resourceId, amount: -deductAmount };
       const result = performActorOperation(actor, op, { ruleset });
       if (result?.changed) {
@@ -432,6 +446,7 @@ export function consumeCasterResourceInState(rawState, {
     actorLink,
     type: check.type,
     ...(check.type === 'spellSlot' ? { spellLevel: check.spellLevel } : {}),
+    ...(casting && check.type === 'spellSlot' ? { ...casting, spellId: action.id } : {}),
     ...(check.type === 'resource' ? { resourceId: check.resourceId } : {}),
     ...(check.type === 'ammo' ? {
       itemId: check.itemId,
@@ -504,7 +519,9 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   let beforeCurrent = 0;
   let effectiveMax = 0;
   if (resourceConsumed.type === 'spellSlot') {
-    const info = readSpellSlotCurrentMax(actor, resourceConsumed.spellLevel, ruleset);
+    const info = readSpellSlotCurrentMax(actor, resourceConsumed.spellLevel, ruleset,
+      resourceConsumed.castingSourceId ? resourceConsumed : null);
+    if (info.unavailable) return { state, refunded: false, refundAmount: 0 };
     beforeCurrent = info.current;
     effectiveMax = info.max;
   } else if (resourceConsumed.type === 'resource' && resourceConsumed.resourceId) {
@@ -519,9 +536,12 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   const refundAmount = effectiveMax > 0 ? Math.max(0, Math.min(requested, effectiveMax - beforeCurrent)) : requested;
   if (refundAmount > 0) {
     const op = resourceConsumed.type === 'spellSlot'
-      ? { type: 'spellSlot.step', level: resourceConsumed.spellLevel, amount: refundAmount }
+      ? resourceConsumed.castingSourceId
+        ? { ...resourceConsumed, type: 'casting.refund', level: resourceConsumed.spellLevel }
+        : { type: 'spellSlot.step', level: resourceConsumed.spellLevel, amount: refundAmount }
       : { type: 'resource.step', resourceId: resourceConsumed.resourceId, amount: refundAmount };
     const result = performActorOperation(actor, op, { ruleset });
+    if (!result?.changed) return { state, refunded: false, refundAmount: 0 };
     if (result?.changed) {
       if (token) {
         writeResolvedActorBack({ world, scene, token, actor, ruleset });

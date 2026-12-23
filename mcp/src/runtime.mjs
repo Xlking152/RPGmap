@@ -764,6 +764,10 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
   }
 
   // Spell Slots
+  const castingSources = (derived?.spellcasting?.sources || []).map(source => ({
+    ...source, castingSourceId: source.id,
+    preparedSlots: source.preparedSlots.map(slot => ({ ...slot, preparedSlotId: slot.id })),
+  }));
   const spellSlots = [];
   const rawSlots = derived?.spellcasting?.spellSlots || system.spellcasting?.spellSlots || null;
   if (rawSlots && typeof rawSlots === 'object') {
@@ -891,7 +895,10 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     attributes,
     saves,
     skills,
-    spellSlots,
+    spellSlots: castingSources.length > 1 ? [] : spellSlots,
+    ...(castingSources.length ? { castingSources } : {}),
+    ...(derived?.spellcasting?.migrationRequired ? { castingMigrationRequired: true,
+      castingCandidates: derived.spellcasting.candidates } : {}),
     resources,
     inventory,
     primaryWeapon,
@@ -1367,7 +1374,10 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
-        action: { type: 'string', enum: ['cast', 'preview', 'undo'], default: 'cast' },
+        action: { type: 'string', enum: ['cast', 'preview', 'undo', 'learn', 'prepare', 'unprepare'], default: 'cast' },
+        castingSourceId: { type: 'string', description: '取自 get_actor_sheet 的 castingSources，兼职必填。learn 将已学动作登记到所选法术表。' },
+        preparedSlotId: { type: 'string', description: '选用或取消准备位，取自该职业的 preparedSlots。' },
+        poolId: { type: 'string', description: '准备专属法术时才指定，如领域位。' },
         casterTokenId: { type: 'string' }, spellId: { type: 'string' }, sceneId: { type: 'string' },
         targetIds: { type: 'array', items: { type: 'string' }, maxItems: 64, uniqueItems: true },
         targetPoint: { type: 'object', required: ['x', 'y'], properties: { x: { type: 'number' }, y: { type: 'number' } } },
@@ -1927,6 +1937,8 @@ export const MCP_TOOLS = [
       properties: {
         actorId: { type: 'string', description: '目标角色 ID。' },
         spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '要消耗或恢复的法术环位（0–9，与 resourceId/itemId 三选一）。' },
+        castingSourceId: { type: 'string', description: '调整哪个职业的法术位，兼职必填。' },
+        poolId: { type: 'string', description: '指定该职业的专属位。' },
         resourceId: { type: 'string', description: '要消耗或恢复的职业资源或自定义资源 ID（与 spellLevel/itemId 三选一）。' },
         itemId: { type: 'string', description: '要消耗或恢复充能/数量的背包物品 ID（与 spellLevel/resourceId 三选一）。' },
         unlimited: { type: 'boolean', description: '仅与 itemId 同用。开关物品免耗，不能同时传 delta。' },
@@ -2297,6 +2309,7 @@ function spellPayload(args, scene) {
   if (args.action !== undefined && !['cast', 'preview'].includes(args.action)) throw fail('无效的施法操作');
   const payload = { sceneId, casterTokenId: id('casterTokenId'), spellId: id('spellId'),
     resolutionId: args.resolutionId === undefined ? 'spell-' + randomUUID() : id('resolutionId') };
+  for (const key of ['castingSourceId', 'preparedSlotId']) if (args[key] !== undefined) payload[key] = id(key);
   if (args.targetIds !== undefined) {
     if (!Array.isArray(args.targetIds) || args.targetIds.length > 64) throw fail('目标应为最多 64 个棋子 ID');
     payload.targetIds = [...new Set(args.targetIds.map(v => asString(v, 'targetId', { maxLength: 160 })))];
@@ -2368,6 +2381,16 @@ export function createMcpRuntime({
 
     if (toolName === 'cast_spell') {
       if (args.action === 'preview') throw fail('预览须单独调用');
+      if (['learn','prepare','unprepare'].includes(args.action)) {
+        const id = key => asString(args[key], key, { maxLength: 160 });
+        const operation = { type: 'casting.' + args.action, castingSourceId: id('castingSourceId') };
+        if (args.action === 'unprepare') operation.preparedSlotId = id('preparedSlotId');
+        else operation.spellId = id('spellId');
+        if (args.action === 'prepare' && args.poolId !== undefined) operation.poolId = id('poolId');
+        const payload = { sceneId: scene.id, tokenId: id('casterTokenId'), operation };
+        return { ops: [{ type: 'actor.runtime.perform', payload }],
+          summary: { tool: toolName, sceneId: scene.id, tokenId: payload.tokenId, action: operation.type } };
+      }
       const payload = spellPayload(args, scene);
       const type = args.action === 'undo' ? 'scene.spell.undo' : 'scene.spell.cast';
       return { ops: [{ type, payload }], summary: { tool: toolName, sceneId: scene.id, resolutionId: payload.resolutionId, action: type } };
@@ -4017,7 +4040,9 @@ export function createMcpRuntime({
           type: 'actor.runtime.perform',
           payload: {
             actorId: String(actor.id),
-            operation: { type: 'spellSlot.step', level, amount: delta },
+            operation: { type: 'spellSlot.step', level, amount: delta,
+              ...(args.castingSourceId !== undefined ? { castingSourceId: asString(args.castingSourceId, 'castingSourceId', { maxLength: 160 }) } : {}),
+              ...(args.poolId !== undefined ? { poolId: asString(args.poolId, 'poolId', { maxLength: 160 }) } : {}) },
           },
         });
         resourceKind = 'spellSlot';
@@ -4491,6 +4516,7 @@ export function createMcpRuntime({
         token = findToken(scene, asString(args.tokenId, 'tokenId', { maxLength: 160 }));
         actor = findActor(worldV2, token.actorId);
         if (!actor) throw fail(`棋子 ${token.id} 关联的角色不存在`, 'actor_not_found');
+        if (token.actorLink === false) actor = mergeActorDelta(actor, token.actorDelta);
       } else if (args.actorId) {
         const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
         actor = findActor(worldV2, actorId);
@@ -4871,11 +4897,13 @@ export function createMcpRuntime({
     if (name === 'cast_spell' && rawArgs?.action === 'preview') {
       const scene = findScene(state, rawArgs.sceneId, null, true);
       const payload = spellPayload(rawArgs, scene);
-      const { targetIds, area, gmNotes, resource, terrainEnabled, errors, mode } = previewSpellCast(state, payload, {
+      const { targetIds, area, gmNotes, resource, terrainEnabled, errors, mode,
+        selection, spellLevel, casterLevel, sourceName, dc, choices } = previewSpellCast(state, payload, {
         mapPackage: getMapForScene(scene), ruleset: getRuleset(), source: MCP_VIEWER,
       });
       return toolJsonResult({ status: 'preview', sceneId: scene.id, revision: worldSnapshot.revision, spellId: payload.spellId,
-        targetIds, area, resource, gmNotes, terrainEnabled, errors, mode });
+        targetIds, area, resource, gmNotes, terrainEnabled, errors, mode,
+        ...selection, spellLevel, casterLevel, sourceName, dc, choices });
     }
     if (name === 'manage_party' && rawArgs?.action === 'list') {
       const world = activeWorldV2(state);

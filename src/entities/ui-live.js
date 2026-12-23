@@ -1,3 +1,4 @@
+import { castingAllocations } from './sheet/casting.js';
 import { createActorFromImport, createActorFromCompendium, addFormToActor } from './model.js';
 import { isKeyboardShortcutBlocked } from '../ui/keyboard-guard.js';
 import {
@@ -990,6 +991,7 @@ export function createEntityUiTool(options = {}) {
           const canCastActions = Boolean(token) && canEditActions;
           const spellStrip = renderSpellSlotsStrip({
             actor: previewActor,
+            canManage: capabilities().canManageStructure,
             derived,
             rulesetId: api.ruleset?.id || actor.rulesetId || '',
             editable: actorSheet.context.editable,
@@ -1849,8 +1851,21 @@ export function createEntityUiTool(options = {}) {
           return;
         }
 
+        const allocate = event.target.closest('[data-casting-allocate]');
+        const savePool = event.target.closest('[data-casting-save]');
+        if (allocate || savePool) {
+          if (!capabilities().canManageStructure || !requireRuntimeEdit(actor, record)) return;
+          const pool = savePool?.closest('[data-casting-pool]');
+          const operation = allocate
+            ? { type: 'casting.migrate', allocations: castingAllocations(allocate.closest('[data-casting-migration]')) }
+            : { type: 'casting.pool', castingSourceId: pool.closest('[data-casting-source]').dataset.castingSource,
+              name: savePool.dataset.castingSave, poolId: pool.dataset.castingPool,
+              spellIds: Array.from(pool.querySelectorAll('input:checked'), input => input.value) };
+          await performCanonicalRuntimeOperation(operation, { source: 'entities:actor.operation', record });
+          return;
+        }
         const operationNode = event.target.closest('[data-actor-operation]');
-        if (operationNode && operationNode.tagName !== 'INPUT') {
+        if (operationNode && !['INPUT','SELECT'].includes(operationNode.tagName)) {
           if (!requireRuntimeEdit(actor, record)) return;
           const operation = decodeEntityData(operationNode.dataset.actorOperation);
           if (!operation) return;

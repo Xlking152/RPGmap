@@ -1,5 +1,7 @@
 import { escapeHtml } from './html.js';
 import { inspectActionResourceCost } from '../actions/resolution.js';
+import { isSupportedSpell } from '../actions/spell-cast.js';
+import { spellLevelFor } from '../rulesets/pf1e/casting.js';
 import { openCastDialog } from '../actions/ui/cast-dialog.js';
 import { openActionEditorModal } from '../actions/ui/editor-modal.js';
 import { installActionUiStyles } from '../actions/ui/sheet-panel.js';
@@ -75,7 +77,11 @@ export function resolveHotbarSlots(actor, { ruleset = null, limit = 9 } = {}) {
       slots.push({ index: i + 1, action: null, costBadge: null });
       continue;
     }
-    const costInfo = inspectActionResourceCost(action, actor, { ruleset });
+    const sources = actor.system?.spellcasting?.sources;
+    const spell = action.category === 'spell' && isSupportedSpell(action, ruleset);
+    const rank = spell && sources?.length === 1 ? spellLevelFor(sources[0], action.id) : null;
+    const costInfo = spell && sources?.length > 1 ? null :
+      inspectActionResourceCost(rank != null ? { ...action, cost: { type: 'spellSlot', spellLevel: rank } } : action, actor, { ruleset });
     const costBadge = costInfo
       ? {
         text: costInfo.infinite ? '∞' : `${costInfo.current}/${costInfo.max}`,
@@ -154,6 +160,10 @@ export function createActionHotbarSystem() {
 
       const triggerCast = (ctx, action) => {
         if (!ctx || !action) return;
+        if (api.actions?.quickSpell?.(action)) {
+          api.actions.beginCast({ action, casterTokenId: ctx.token.id, casterActorId: ctx.actor.id });
+          return;
+        }
         const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
         openCastDialog({
           documentNode,

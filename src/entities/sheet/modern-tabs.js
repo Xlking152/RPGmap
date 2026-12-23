@@ -7,6 +7,7 @@ import { getActiveRuleset, rulesetRegistry } from '../../ruleset/index.js';
 import { getActorProgressionSummary } from '../../progression/level-up-engine.js';
 import { ACTOR_DISPOSITION_LABELS, resolveActorDisposition } from '../../actor/classification.js';
 import { itemLightDepleted } from '../../actor/item-light.js';
+import { renderCastingList } from './casting.js';
 
 const DEFAULT_BONUS_TYPE_OPTIONS = [
   ['untyped', '无类型（可叠加）'],
@@ -764,6 +765,7 @@ export function renderModernChecksTab({
 
 export function renderSpellSlotsStrip({
   actor,
+  canManage = false,
   derived = {},
   rulesetId = '',
   editable = false,
@@ -772,6 +774,7 @@ export function renderSpellSlotsStrip({
   const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
   if (!ui.showSpellSlots) return '';
   const sc = derived?.spellcasting || {};
+  if (sc.migrationRequired || sc.sources?.length) return renderCastingList(actor, sc, { editable, runtimeInteractive, canManage });
   const rawSc = actor?.system?.spellcasting || {};
   const slots = Array.isArray(sc.spellSlots) ? sc.spellSlots : [];
   const visibleSlots = editable ? Array.from({ length: 10 }, (_, lvl) => {

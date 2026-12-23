@@ -29,6 +29,16 @@ function fixture(spellId = 'chm-spell-火球术') {
   const base = createInitialState(mapPackage);
   const wizard = ruleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'actor-wiz' });
   wizard.partyId = 'friends';
+  // The starter pack spans multiple class lists. Exercise the 4.0 migration
+  // path using a legitimate single-class caster for each entry.
+  delete wizard.system.spellcasting.sources;
+  delete wizard.system.spellcasting.primarySourceId;
+  wizard.system.classes = [];
+  if (['chm-spell-稳定伤势','chm-spell-治疗轻伤','chm-spell-祝福术','chm-spell-树肤术'].includes(spellId)) {
+    wizard.system.identity.className = spellId === 'chm-spell-树肤术' ? '德鲁伊' : '牧师';
+    wizard.system.spellcasting.ability = 'wis';
+    wizard.system.attributes.wis = structuredClone(wizard.system.attributes.int);
+  }
   wizard.system.actions = structuredClone(items);
   for (let level = 1; level <= 9; level++) {
     wizard.system.spellcasting.spellSlots[level] = { current: 2, max: 2 };
@@ -61,6 +71,9 @@ test('the 35 starter spells have closed, ruleset-specific identities', () => {
 for (const spell of items) test('starter spell and refund / ' + spell.id, () => {
   const { state, payload } = fixture(spell.id);
   const { action } = previewSpellCast(state, payload, context);
+  const wizardLevels = { 加速术: 3, 任意门: 4, 高等隐形术: 4, 石肤术: 4, 传送术: 5, 高等传送术: 7 };
+  const expected = wizardLevels[spell.id.replace('chm-spell-', '')];
+  if (expected) assert.equal(action.cost.spellLevel, expected, '法师环级必须按职业计算');
   if (['multi', 'single'].includes(action.targeting.mode)) payload.targetIds = ['victim'];
   else if (action.targeting.mode !== 'self') payload.targetPoint = { x: 10, y: 10 };
   const preview = previewSpellCast(state, payload, context);
