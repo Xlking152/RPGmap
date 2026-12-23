@@ -1,0 +1,59 @@
+{
+  "rulesetId": "cloudport-demo",
+  "packId": "cp-core",
+  "name": "云港小队 · 演示",
+  "version": "1.0.0",
+  "generatedAt": "2026-01-01T00:00:00Z",
+  "categories": {
+    "classes": [
+      {
+        "id": "cp-stargazer",
+        "name": "观星人",
+        "spellListKey": "观星人",
+        "spellSlotsByLevel": {
+          "1": {
+            "1": 1
+          }
+        },
+        "sourceFile": "demo.md",
+        "sourceAnchor": "观星人",
+        "support": "reference"
+      }
+    ],
+    "archetypes": [
+      {
+        "id": "cp-watch",
+        "name": "守夜人",
+        "baseClassId": "cp-stargazer",
+        "sourceFile": "demo.md",
+        "sourceAnchor": "守夜人",
+        "support": "reference"
+      }
+    ],
+    "spells": [
+      {
+        "id": "cp-glow",
+        "name": "微光",
+        "category": "spell",
+        "spellLevel": 1,
+        "spellLevels": {
+          "观星人": 1
+        },
+        "description": "令一枚石子发出微光。持续时间由主持人裁定。",
+        "sourceFile": "demo.md",
+        "sourceAnchor": "微光",
+        "automation": "manual"
+      }
+    ],
+    "features": [
+      {
+        "id": "cp-wayfind",
+        "name": "夜行",
+        "description": "在星空下辨认方向时，可以请求主持人给予一次额外尝试。",
+        "sourceFile": "demo.md",
+        "sourceAnchor": "夜行",
+        "support": "reference"
+      }
+    ]
+  }
+}

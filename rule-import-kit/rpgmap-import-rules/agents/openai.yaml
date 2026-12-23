@@ -1,0 +1,4 @@
+interface:
+  display_name: "RPGmap 规则书导入"
+  short_description: "扫描规则书变更，转换并核对独立规则集的资料包、职业法表和来源"
+  default_prompt: "请用 $rpgmap-import-rules 盘点这份规则书，根据目标规则集生成可验证的本地合集包，并列出还需要人工核对的内容。"
