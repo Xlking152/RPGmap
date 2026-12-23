@@ -2222,6 +2222,7 @@ const mcpHandler = createMcpHttpHandler({
   getWorldInfo: () => ({ worldId: WORLD_ID }),
   getPartyUsers: () => access.users.filter(user => !user.disabled && user.role === 'player')
     .map(({ id, name }) => ({ id, name, online: onlineForUser(id) })),
+  getEncounterUsers: () => access.users.filter(user => !user.disabled && user.role === 'player'),
   getUndoMove: () => movementHistory.latest('gm', 'mcp-agent'),
   getRuleset: () => serverRuleset,
   compendiumStore,

@@ -178,6 +178,13 @@
       "category": "items",
       "name": "PF1e 装备和补给",
       "count": 157
+    },
+    {
+      "file": "monsters-extended.json",
+      "packId": "pf1e-bestiary-extended",
+      "category": "monsters",
+      "name": "PF1e 生物与伙伴图鉴",
+      "count": 150
     }
   ]
 }
