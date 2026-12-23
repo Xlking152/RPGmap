@@ -20,11 +20,15 @@
         "德鲁伊": 6,
         "术士": 7,
         "法师": 7,
-        "奥能师": 7
+        "奥能师": 7,
+        "猎人": 6
       },
       "spellLevel": 6,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "猎人": "page_103.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "10尺",
       "components": "语言、姿势、材料",
@@ -77,11 +81,15 @@
         "德鲁伊": 5,
         "术士": 6,
         "法师": 6,
-        "奥能师": 6
+        "奥能师": 6,
+        "猎人": 5
       },
       "spellLevel": 5,
       "school": "变化系",
       "element": "",
+      "listSources": {
+        "猎人": "page_103.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "近距(25尺+5尺/等级)",
       "components": "语言、姿势、材料、法器",
@@ -140,11 +148,19 @@
         "奥能师": 1,
         "先知": 1,
         "战斗祭司": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1,
+        "猎人": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "猎人": "page_103.html",
+        "财运先知": "page_782.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "120尺",
       "components": "语言、姿势",
@@ -203,11 +219,15 @@
         "奥能师": 3,
         "先知": 3,
         "战斗祭司": 3,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 3
       },
       "spellLevel": 3,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "中距(100尺+10尺/等级)",
       "components": "语言、姿势",
@@ -266,11 +286,15 @@
         "奥能师": 6,
         "先知": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "description": "防护系",
       "spellMode": "manual",
       "spellNotes": [
@@ -386,11 +410,17 @@
         "女巫": 3,
         "奥能师": 3,
         "先知": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "猎人": 4
       },
       "spellLevel": 3,
       "school": "咒法系[创造]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "猎人": "page_103.html"
+      },
       "castingTime": "1个标准动作",
       "duration": "立即",
       "effectText": "特殊(见下文)",
@@ -449,11 +479,15 @@
         "法师": 4,
         "奥能师": 4,
         "先知": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4
       },
       "spellLevel": 4,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势、材料、法器",
@@ -508,11 +542,17 @@
         "法师": 4,
         "奥能师": 4,
         "先知": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "变化系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "10尺",
       "components": "语言、姿势",
@@ -625,11 +665,15 @@
         "法师": 2,
         "奥能师": 2,
         "先知": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2
       },
       "spellLevel": 2,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势、材料",
@@ -682,11 +726,15 @@
         "德鲁伊": 4,
         "术士": 4,
         "法师": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "猎人": 4
       },
       "spellLevel": 4,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "猎人": "page_103.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "中距(100尺+10尺/等级)",
       "components": "语言、姿势、材料、法器",
@@ -744,11 +792,17 @@
         "奥能师": 3,
         "先知": 3,
         "战斗祭司": 3,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势、材料",
@@ -807,11 +861,19 @@
         "女巫": 4,
         "先知": 4,
         "战斗祭司": 4,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4,
+        "猎人": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "咒法系(医疗)",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "猎人": "page_103.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势",
@@ -919,11 +981,15 @@
         "术士": 1,
         "法师": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "财运先知": "page_782.html"
+      },
       "castingTime": "1个标准动作",
       "rangeText": "60尺",
       "components": "语言、姿势、材料",

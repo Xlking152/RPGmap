@@ -256,6 +256,7 @@ export function applySpellCastToState(state, payload, context) {
   const chat = applied.state.preferences.chatSystem ||= { schemaVersion: 1, messages: [] };
   chat.messages ||= [];
   chat.messages.push({ id: context.randomId?.() || globalThis.crypto.randomUUID(), type: 'combat',
+    sceneId: scene.id, channel: 'scene',
     text: formatActionSummaryText(resolution), createdAt: now, sender, data: resolution });
   if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
   return { ...applied, result: { action: 'scene.spell.cast', sceneId: scene.id, resolutionId, status: resolution.status,

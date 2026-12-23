@@ -107,3 +107,16 @@ test('point controls and confirmation preview escape names and reflect the racia
   assert.match(html,/体质 16/);
   assert.equal((html.match(/data-build-stat=/g)||[]).length,12);
 });
+
+test('preview includes selected feat modifiers while the audit keeps only the base save increase',()=>{
+  const draft=config.prepare(seed,config.defaults('青弦',20,2));
+  const plan={classId:'wizard',hpMode:'max',enforceChoices:true,chosenFeatures:['sch-evocation'],chosenFeats:['preset-iron-will']};
+  const result=applyActorLevelUp(draft.actor,plan,ruleset,{...context,feats:data('features.json').items});
+  assert.ok(result.ok,result.errors?.join(' '));
+  assert.equal(result.preview.before.will,1);
+  assert.equal(result.preview.after.will,5);
+  assert.equal(result.preview.after.will,ruleset.actor.derive(result.actor).saves.will);
+  assert.equal(result.audit.meta.willDelta,2);
+  assert.equal(result.actor.system.saves.baseWill,2);
+  assert.equal(draft.actor.system.features.length,0);
+});

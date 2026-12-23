@@ -72,6 +72,14 @@ async function fixture(version = '3.8.1', mapContent = mapBytes) {
       extraBundledBytes.get(entry.filename),
     ])),
   };
+  if (vMaj >= 4) {
+    sources['resources/server/pf1e-local.mjs'] = 'export const worker = true;';
+    sources['resources/server/PF1E-NOTICE.json'] = await readFile(path.join(root,'desktop/PF1E-NOTICE.json'));
+    const reviewed = JSON.parse(await readFile(path.join(root,'packs/pf1e/manifest.json'),'utf8'));
+    for (const {file} of reviewed.packs) {
+      sources['resources/bundled-compendium/pf1e/' + file] = await readFile(path.join(root,'packs/pf1e',file));
+    }
+  }
   const files = {};
   for (const [name, content] of Object.entries(sources).sort()) {
     const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);

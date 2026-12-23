@@ -81,6 +81,9 @@ for (const spell of items) test('starter spell and refund / ' + spell.id, () => 
   assert.deepEqual(preview.errors, []);
   const { state: done, results: [result] } = cast(state, payload);
   const data = report(done);
+  const message = done.preferences.chatSystem.messages.at(-1);
+  assert.equal(message.channel, 'scene');
+  assert.equal(message.sceneId, payload.sceneId);
   assert.equal(data.quickSpell, true);
   assert.equal(data.automation, spellAutomation(spell.id).mode);
   assert.deepEqual(result.targetIds, preview.targetIds);

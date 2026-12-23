@@ -75,4 +75,25 @@ test('PF1e import revisions remain private, searchable and reversible',async t=>
   await changeBook({userDir,op:'rollback'});
   assert.equal(await count(true),0);
   await assert.rejects(changeBook({userDir,op:'rollback'}));
+  await changeBook({userDir,op:'apply',revision});
+  const another=async()=>{
+    const id=randomUUID(), folder=path.join(userDir,'.reference',id);
+    await mkdir(path.join(folder,'pf1e'),{recursive:true});
+    await writeFile(path.join(folder,'preview.json'),JSON.stringify({revision:id,base:revision}));
+    for (const name of ['preview.json','manifest.json']) {
+      await writeFile(path.join(folder,'pf1e',name),await readFile(path.join(output,name)));
+    }
+    return id;
+  };
+  const canceled=await another();
+  await changeBook({userDir,op:'cancel',revision:canceled});
+  await assert.rejects(changeBook({userDir,op:'apply',revision:canceled}));
+  const newer=await another();
+  const stale=await another();
+  assert.deepEqual(await changeBook({userDir,op:'apply',revision:newer}),{current:newer,previous:revision});
+  await assert.rejects(changeBook({userDir,op:'apply',revision:stale}),/重新预览/);
+  assert.equal(await count(false),0);
+  assert.deepEqual(await changeBook({userDir,op:'rollback'}),{current:revision});
+  assert.equal(await count(true),1);
+  await assert.rejects(changeBook({userDir,op:'rollback'}));
 });

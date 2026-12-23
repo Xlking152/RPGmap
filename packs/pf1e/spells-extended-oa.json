@@ -146,11 +146,19 @@
         "法师": 2,
         "女巫": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "预言系[影响心灵]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
       "targetText": "一个生物",
@@ -213,11 +221,15 @@
         "法师": 3,
         "召唤师": 3,
         "女巫": 3,
-        "奥能师": 3
+        "奥能师": 3,
+        "猎人": 3
       },
       "spellLevel": 3,
       "school": "咒法系(传送)",
       "element": "",
+      "listSources": {
+        "猎人": "page_103.html"
+      },
       "targetText": "一个接触到的动物,其体形为超小型或更小",
       "saveText": "意志,通过则无效",
       "spellResistance": "可",
@@ -275,11 +287,15 @@
         "术士": 2,
         "法师": 2,
         "女巫": 2,
-        "奥能师": 2
+        "奥能师": 2,
+        "猎人": 2
       },
       "spellLevel": 2,
       "school": "咒法系(传送)",
       "element": "",
+      "listSources": {
+        "猎人": "page_103.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即 或 1小时/等级",
       "targetText": "一个接触到的物体,该物体至多重1磅、大小不超过1立方尺",
@@ -404,11 +420,17 @@
         "法师": 3,
         "女巫": 3,
         "奥能师": 3,
-        "歌者": 2
+        "歌者": 2,
+        "猎人": 3,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "附魔系(胁迫)[影响心灵]",
       "element": "",
+      "listSources": {
+        "猎人": "page_103.html",
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "1天/等级",
       "targetText": "一个生物",
@@ -535,11 +557,15 @@
         "法师": 3,
         "女巫": 3,
         "奥能师": 3,
-        "歌者": 2
+        "歌者": 2,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "附魔系(胁迫)[影响心灵]",
       "element": "",
+      "listSources": {
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
       "targetText": "一个生物",
@@ -780,11 +806,15 @@
         "萨满": 5,
         "唤魂师": 5,
         "先知": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 3,
       "school": "咒法系(呼唤)",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "10分钟",
       "duration": "专注",
       "effectText": "呼唤单个已死类人生物(humanoid creature)的魂魄",
@@ -843,11 +873,15 @@
         "萨满": 2,
         "唤魂师": 2,
         "先知": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2
       },
       "spellLevel": 1,
       "school": "死灵系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "1分钟 或 1轮/等级",
       "targetText": "一个虚体不死生物或作祟(haunt)",
@@ -915,11 +949,15 @@
         "先知": 3,
         "战斗祭司": 3,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 3
       },
       "spellLevel": 2,
       "school": "死灵系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "1小时/等级(可解消)",
       "targetText": "接触到的自愿生物",
@@ -1169,11 +1207,19 @@
         "奥能师": 3,
         "先知": 3,
         "战斗祭司": 3,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 3,
+        "吸血鬼猎人": 3,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "附魔系(胁迫)[情绪,影响心灵]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
       "targetText": "一个生物",
@@ -1357,11 +1403,15 @@
         "术士": 1,
         "法师": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "幻术系(五官幻觉)",
       "element": "",
+      "listSources": {
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "标准动作",
       "duration": "1天/等级",
       "targetText": "一个物体,其体积不超过每等级10立方尺",
@@ -1421,11 +1471,15 @@
         "术士": 1,
         "法师": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "附魔系(胁迫)[影响心灵]",
       "element": "",
+      "listSources": {
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "2轮",
       "targetText": "一个生物",
@@ -1489,11 +1543,19 @@
         "法师": 2,
         "女巫": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "财运先知": 2
       },
       "spellLevel": 1,
       "school": "附魔系(胁迫)[影响心灵]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即 或 1轮",
       "targetText": "一个生物",
@@ -1552,11 +1614,15 @@
         "异能者": 2,
         "术士": 3,
         "法师": 3,
-        "奥能师": 3
+        "奥能师": 3,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "专注,至多1分钟/等级(可解消)",
       "areaText": "锥形发散区域",
@@ -2429,11 +2495,19 @@
         "萨满": 2,
         "女巫": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "猎人": 3,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "防护系[影响心灵]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "猎人": "page_103.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "10分钟/等级(可解消)",
       "targetText": "自己",
@@ -2909,11 +2983,15 @@
         "审判者": 5,
         "催眠师": 5,
         "异能者": 6,
-        "唤魂师": 5
+        "唤魂师": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "附魔系(胁迫)[情绪]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "1小时/等级(可解消)",
       "targetText": "任意数量的活物,任意两者之间的距离不超过30尺",
@@ -2978,11 +3056,17 @@
         "女巫": 2,
         "奥能师": 2,
         "先知": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "塑能系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "pfsNote": "协会规则另有限制或待审核，普通团请由 GM 核对。",
       "castingTime": "标准动作",
       "duration": "1轮/等级(可解消)",
@@ -3103,11 +3187,15 @@
         "法师": 4,
         "奥能师": 4,
         "调查员": 3,
-        "歌者": 3
+        "歌者": 3,
+        "财运先知": 4
       },
       "spellLevel": 2,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "见后文",
       "targetText": "自己",
@@ -3502,11 +3590,19 @@
         "法师": 3,
         "唤魂师": 2,
         "女巫": 3,
-        "奥能师": 3
+        "奥能师": 3,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "附魔系[影响心灵,痛苦]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
       "targetText": "一个生物",
@@ -3570,11 +3666,15 @@
         "法师": 7,
         "唤魂师": 5,
         "女巫": 7,
-        "奥能师": 7
+        "奥能师": 7,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "附魔系[影响心灵,痛苦]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "targetText": "每等级一个生物,任意两者之间的距离不超过30尺",
       "description": "附魔系[影响心灵,痛苦] · 每等级一个生物,任意两者之间的距离不超过30尺",
       "spellMode": "manual",
@@ -4804,11 +4904,15 @@
         "异能者": 3,
         "术士": 4,
         "法师": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 3,
       "school": "幻术系(魅影幻觉)[影响心灵]",
       "element": "",
+      "listSources": {
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
       "effectText": "一道幻象门(illusory portal)",
@@ -4869,11 +4973,15 @@
         "术士": 4,
         "法师": 4,
         "唤魂师": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "财运先知": 4
       },
       "spellLevel": 4,
       "school": "附魔系(胁迫)[影响心灵]",
       "element": "",
+      "listSources": {
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "targetText": "一个生物",
@@ -5245,11 +5353,15 @@
         "术士": 3,
         "法师": 3,
         "奥能师": 3,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 3
       },
       "spellLevel": 1,
       "school": "幻术系(魅影幻觉)[影响心灵]",
       "element": "",
+      "listSources": {
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级(可解消)",
       "targetText": "一个活物",
@@ -5371,11 +5483,15 @@
         "法师": 2,
         "女巫": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 1,
       "school": "幻术系(魅影幻觉)[影响心灵]",
       "element": "",
+      "listSources": {
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级(可解消)",
       "targetText": "一个生物",
@@ -5686,11 +5802,15 @@
         "催眠师": 5,
         "异能者": 6,
         "萨满": 6,
-        "女巫": 7
+        "女巫": 7,
+        "猎人": 6
       },
       "spellLevel": 5,
       "school": "附魔系(胁迫)[影响心灵]",
       "element": "",
+      "listSources": {
+        "猎人": "page_103.html"
+      },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
       "targetText": "每2个等级一个生物,任意两者之间的距离不超过30尺",
@@ -6136,11 +6256,19 @@
         "法师": 2,
         "唤魂师": 1,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "财运先知": 2
       },
       "spellLevel": 1,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮",
       "targetText": "一个类人生物",
@@ -6326,11 +6454,15 @@
         "术士": 1,
         "法师": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "幻术系(五官幻觉)",
       "element": "",
+      "listSources": {
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "标准动作",
       "duration": "10分钟/等级(可解消)",
       "targetText": "接触到的生物或物体",
@@ -6757,11 +6889,17 @@
         "唤魂师": 3,
         "女巫": 5,
         "先知": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 2,
       "school": "死灵系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级(可解消)",
       "targetText": "一个生物或物体(见后文)",
@@ -7354,11 +7492,15 @@
         "术士": 4,
         "法师": 4,
         "唤魂师": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
+      "listSources": {
+        "双刃杀手": "page_292.html"
+      },
       "castingTime": "标准动作",
       "duration": "专注(至多为1轮/等级)",
       "targetText": "一个生物",
@@ -7658,11 +7800,17 @@
         "召唤师": 4,
         "奥能师": 4,
         "先知": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 3,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "components": "语言、姿势、材料、法器",
       "description": "防护系",
       "spellMode": "manual",
@@ -8372,11 +8520,15 @@
         "审判者": 6,
         "异能者": 7,
         "唤魂师": 6,
-        "歌者": 5
+        "歌者": 5,
+        "导魂者": 6
       },
       "spellLevel": 5,
       "school": "附魔系(胁迫)[情绪,影响心灵]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
       "targetText": "接触到的生物",
@@ -8437,11 +8589,15 @@
         "唤魂师": 5,
         "奥能师": 5,
         "先知": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "塑能系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
       "effectText": "灵质构成的不透明薄片,大小至多为每等级10平方尺或半径至多为每等级1尺的球形或半球形",

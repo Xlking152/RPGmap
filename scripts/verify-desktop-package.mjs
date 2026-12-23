@@ -13,6 +13,9 @@ const fail = message => { throw new Error(`桌面包校验失败：${message}`);
 
 export function assertDesktopPayloadPath(relative) {
   const normalized = relative.replaceAll('\\', '/');
+  if (/(?:^|\/)(?:\.reference|source-audit\.json|preview\.json|[^/]+\.(?:chm|hhc|hhk))(?:\/|$)/i.test(normalized)) {
+    fail(`程序包混入私人资料：${relative}`);
+  }
   if (/(?:^|[\/._-])(?:tests?|test-results|screenshots?|capture-phase\d*|capture-release|benchmark|performance-log|test-room|fixtures?|temp|output)(?:[-._/]|$)/i.test(normalized)) {
     fail(`程序包混入开发检验文件：${relative}`);
   }
@@ -87,6 +90,19 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
       'resources/bundled-compendium/pf1e/monsters.json',
       'resources/bundled-compendium/infinite-horror/actions.json',
     );
+  }
+  if (verMajor >= 4) {
+    requiredFiles.push('resources/server/pf1e-local.mjs', 'resources/server/PF1E-NOTICE.json');
+    const prefix = 'resources/bundled-compendium/pf1e/';
+    const reviewed = JSON.parse(await readFile(path.join(root, 'packs/pf1e/manifest.json'), 'utf8'));
+    const allowed = new Set(reviewed.packs.map(p => prefix + p.file));
+    if (allowed.size !== reviewed.packs.length || present.some(file => file.startsWith(prefix) && !allowed.has(file))) {
+      fail('PF1e 内置资料超出发行清单或文件重复。');
+    }
+    for (const relative of allowed) {
+      const original = await readFile(path.join(root, 'packs/pf1e', path.basename(relative)));
+      if (manifest.files[relative]?.sha256 !== sha256(original)) fail('PF1e 内置资料与发行清单不符 ' + relative);
+    }
   }
   for (const required of requiredFiles) {
     if (!manifest.files[required]) fail(`缺少 ${required}`);

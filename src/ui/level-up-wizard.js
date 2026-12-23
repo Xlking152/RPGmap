@@ -515,6 +515,8 @@ export async function openLevelUpWizard({
     } else {
       const b = strictPreview.before || {};
       const a = strictPreview.after || {};
+      const signedValue = n => n < 0 ? String(n) : `+${n || 0}`;
+      const change = key => signedValue((a[key] || 0) - (b[key] || 0));
       const slotChanges = Object.entries(strictPreview.spellSlotsDelta || {})
         .map(([lvl, d]) => `${lvl} 环 ${d > 0 ? `+${d}` : d}`)
         .join('、');
@@ -525,10 +527,10 @@ export async function openLevelUpWizard({
           <tbody>
             <tr><td>总等级</td><td>Lv.${b.totalLevel ?? 0}</td><td>Lv.${a.totalLevel ?? 0}</td><td class="rpg-lu-diff-pos">${preview.mythic?'不变':'+1'}</td></tr>
             <tr><td>职业</td><td colspan="3"><strong>${escapeHtml(strictPreview.className || '')} ${preview.mythic?'第':'Lv.'}${strictPreview.nextClassLevel ?? 1}${preview.mythic?'阶':''}</strong>${strictPreview.archetypeName ? `（${escapeHtml(strictPreview.archetypeName)}）` : ''}</td></tr>
-            <tr><td>最大 HP</td><td>${b.hpMax ?? 0}</td><td>${a.hpMax ?? 0}</td><td class="rpg-lu-diff-pos">+${strictPreview.hpGain ?? 0}</td></tr>
+            <tr><td>最大 HP</td><td>${b.hpMax ?? 0}</td><td>${a.hpMax ?? 0}</td><td class="rpg-lu-diff-pos">${change('hpMax')}</td></tr>
             ${preview.mythic?`<tr><td>神话之力</td><td colspan="3">${preview.power} 次 · d${preview.surgeDie}</td></tr>`:`
-            <tr><td>BAB</td><td>+${b.bab ?? 0}</td><td>+${a.bab ?? 0}</td><td class="rpg-lu-diff-pos">+${strictPreview.delta?.bab ?? 0}</td></tr>
-            <tr><td>强韧 / 反射 / 意志</td><td>+${b.fort ?? 0} / +${b.ref ?? 0} / +${b.will ?? 0}</td><td>+${a.fort ?? 0} / +${a.ref ?? 0} / +${a.will ?? 0}</td><td class="rpg-lu-diff-pos">+${strictPreview.delta?.fort ?? 0} / +${strictPreview.delta?.ref ?? 0} / +${strictPreview.delta?.will ?? 0}</td></tr>
+            <tr><td>BAB</td><td>${signedValue(b.bab)}</td><td>${signedValue(a.bab)}</td><td class="rpg-lu-diff-pos">${change('bab')}</td></tr>
+            <tr><td>强韧 / 反射 / 意志</td><td>${signedValue(b.fort)} / ${signedValue(b.ref)} / ${signedValue(b.will)}</td><td>${signedValue(a.fort)} / ${signedValue(a.ref)} / ${signedValue(a.will)}</td><td class="rpg-lu-diff-pos">${change('fort')} / ${change('ref')} / ${change('will')}</td></tr>
             `}
             ${preview.pool?`<tr><td>职业资源</td><td colspan="3">${escapeHtml(preview.pool.name)} · 上限 ${preview.pool.max}</td></tr>`:''}
             ${slotChanges ? `<tr><td>法术位变化</td><td colspan="3" class="rpg-lu-diff-pos">${escapeHtml(slotChanges)}</td></tr>` : ''}

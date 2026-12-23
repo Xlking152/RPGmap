@@ -165,8 +165,11 @@
         "唤魂师": 2,
         "萨满": 2,
         "通灵者": 2,
+        "导师": 2,
         "战斗祭司": 2,
-        "调查员": 2
+        "调查员": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -174,7 +177,10 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "通灵者": "page_264.html"
+        "通灵者": "page_264.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -236,14 +242,16 @@
         "猎人": 4,
         "秘学士": 4,
         "战斗祭司": 4,
-        "调查员": 4
+        "调查员": 4,
+        "导魂者": 4
       },
       "spellLevel": 4,
       "school": "变化系 [气]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
-        "秘学士": "page_1232.html"
+        "猎人": "page_103.html",
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -319,16 +327,20 @@
         "秘学士": 1,
         "解放召唤师": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "2小时/等级 (可解消)",
@@ -388,11 +400,17 @@
         "牧师": 2,
         "先知": 2,
         "审判者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "变化系 [见后文]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
       "targetText": "接触到的武器或50发弹药 (在施法时所有弹药都必须相互碰触)",
@@ -460,7 +478,8 @@
         "异能者": 2,
         "奥能师": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系 (变形)",
@@ -470,7 +489,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -608,7 +628,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -677,7 +697,7 @@
       "school": "惑控系 (胁迫) [影响心灵]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "催眠师": "page_304.html",
         "异能者": "page_309.html"
@@ -802,15 +822,17 @@
         "猎人": 2,
         "催眠师": 2,
         "异能者": 2,
+        "导师": 2,
         "歌者": 2
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [影响心灵,音波]",
       "element": "音波",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html"
       },
       "castingTime": "标准动作",
       "duration": "专注",
@@ -873,8 +895,10 @@
         "唤魂师": 3,
         "萨满": 3,
         "秘学士": 3,
+        "导师": 3,
         "奥能师": 4,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 3,
       "school": "死灵系 [邪恶]",
@@ -882,7 +906,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -944,14 +970,16 @@
         "秘学士": 6,
         "异能者": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "变化系",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -1074,14 +1102,16 @@
         "催眠师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
       "element": "",
       "listSources": {
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -1141,15 +1171,17 @@
         "猎人": 6,
         "萨满": 6,
         "异能者": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "防护系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "1轮",
       "duration": "1分钟/等级 (可解消)",
@@ -1352,7 +1384,7 @@
       "school": "防护系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -1417,7 +1449,8 @@
         "催眠师": 4,
         "异能者": 4,
         "奥能师": 4,
-        "调查员": 4
+        "调查员": 4,
+        "财运先知": 4
       },
       "spellLevel": 4,
       "school": "预言系 (探知)",
@@ -1425,7 +1458,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "10分钟",
       "duration": "1分钟/等级 (可解消)",
@@ -1483,13 +1517,18 @@
         "术士": 2,
         "法师": 2,
         "秘学士": 2,
-        "奥能师": 2
+        "奥能师": 2,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "防护系",
       "element": "",
       "listSources": {
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 6
       },
       "castingTime": "标准动作",
       "duration": "永久",
@@ -1623,14 +1662,20 @@
         "秘学士": 3,
         "异能者": 3,
         "奥能师": 3,
-        "调查员": 3
+        "调查员": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3,
+        "财运先知": 3
       },
       "spellLevel": 3,
       "school": "预言系",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -1813,13 +1858,15 @@
         "德鲁伊": 5,
         "审判者": 5,
         "猎人": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "防护系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "1小时",
       "duration": "立即",
@@ -1882,7 +1929,9 @@
         "秘学士": 2,
         "通灵者": 2,
         "异能者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "预言系",
@@ -1892,7 +1941,12 @@
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 4
       },
       "castingTime": "1分钟",
       "duration": "立即",
@@ -1953,7 +2007,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "24小时",
@@ -2018,15 +2072,17 @@
         "猎人": 5,
         "萨满": 5,
         "解放召唤师": 5,
+        "导师": 5,
         "奥能师": 5
       },
       "spellLevel": 4,
       "school": "变化系 (变形)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "导师": "page_862.html"
       },
       "castingTime": "标准动作",
       "duration": "永久",
@@ -2087,14 +2143,18 @@
         "审判者": 1,
         "萨满": 1,
         "催眠师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "惑控系 (胁迫) [情绪, 恐惧, 影响心灵]",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -2162,7 +2222,8 @@
         "解放召唤师": 6,
         "异能者": 7,
         "奥能师": 7,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "防护系",
@@ -2171,7 +2232,8 @@
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -2241,20 +2303,26 @@
         "解放召唤师": 2,
         "通灵者": 2,
         "异能者": 2,
+        "导师": 2,
         "奥能师": 2,
         "战斗祭司": 2,
-        "调查员": 2
+        "调查员": 2,
+        "导魂者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -2331,16 +2399,18 @@
         "解放召唤师": 6,
         "异能者": 6,
         "奥能师": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 4,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "targetText": "每级1个生物,任意两者之间的距离不超过30尺",
       "rangeText": "近距",
@@ -2408,13 +2478,15 @@
         "法师": 3,
         "血脉狂怒者": 3,
         "奥能师": 3,
-        "调查员": 3
+        "调查员": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系 (变形)",
       "element": "",
       "listSources": {
-        "血脉狂怒者": "page_100.html"
+        "血脉狂怒者": "page_100.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -2473,13 +2545,15 @@
         "法师": 4,
         "血脉狂怒者": 4,
         "奥能师": 4,
-        "调查员": 4
+        "调查员": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "变化系 (变形)",
       "element": "",
       "listSources": {
-        "血脉狂怒者": "page_100.html"
+        "血脉狂怒者": "page_100.html",
+        "双刃杀手": "page_292.html"
       },
       "description": "变化系 (变形)",
       "spellMode": "manual",
@@ -2651,8 +2725,10 @@
         "秘学士": 3,
         "通灵者": 2,
         "催眠师": 3,
+        "导师": 3,
         "奥能师": 4,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 2,
       "school": "死灵系 [诅咒]",
@@ -2663,7 +2739,9 @@
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "永久",
@@ -2863,14 +2941,16 @@
         "审判者": 6,
         "秘学士": 6,
         "异能者": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "塑能系 [力场]",
       "element": "力场",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "effectText": "旋转刀刃的墙壁,至多每等级20尺长,或者是半径至多为每2个等级5尺",
@@ -2924,11 +3004,15 @@
       "spellLevels": {
         "牧师": 7,
         "先知": 7,
-        "审判者": 6
+        "审判者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "塑能系 [邪恶, 音波]",
       "element": "音波",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "areaText": "以你为中心, 半径40尺扩散区域内的非邪恶生物",
@@ -2997,7 +3081,8 @@
         "催眠师": 0,
         "异能者": 0,
         "奥能师": 0,
-        "战斗祭司": 0
+        "战斗祭司": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "死灵系",
@@ -3008,7 +3093,8 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -3066,11 +3152,17 @@
         "先知": 1,
         "审判者": 1,
         "圣武士": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "变化系 [善良]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "1分钟",
       "duration": "立即",
       "targetText": "接触到的一扁瓶水",
@@ -3194,7 +3286,7 @@
       "school": "死灵系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -3259,11 +3351,15 @@
         "女巫": 2,
         "奥能师": 2,
         "战斗祭司": 3,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 3
       },
       "spellLevel": 2,
       "school": "死灵系 [诅咒]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "永久 (可解消)",
       "targetText": "一个活物",
@@ -3323,13 +3419,15 @@
         "法师": 3,
         "异能者": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级 (可解消)",
@@ -3396,7 +3494,8 @@
         "异能者": 2,
         "奥能师": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "幻术系 (五官幻觉)",
@@ -3407,7 +3506,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -3486,9 +3586,11 @@
         "通灵者": 4,
         "催眠师": 4,
         "异能者": 4,
+        "导师": 5,
         "奥能师": 5,
         "战斗祭司": 5,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "防护系",
@@ -3499,7 +3601,9 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "1分钟",
       "duration": "立即",
@@ -3558,14 +3662,16 @@
         "先知": 5,
         "唤魂师": 5,
         "萨满": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -3636,20 +3742,26 @@
         "解放召唤师": 2,
         "通灵者": 2,
         "异能者": 2,
+        "导师": 2,
         "奥能师": 2,
         "战斗祭司": 2,
-        "调查员": 2
+        "调查员": 2,
+        "导魂者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -3726,16 +3838,18 @@
         "解放召唤师": 6,
         "异能者": 6,
         "奥能师": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 4,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "targetText": "每等级一个生物, 任意两者之间的距离不超过30尺",
       "rangeText": "近距",
@@ -3806,7 +3920,7 @@
       "school": "塑能系 [电]",
       "element": "电",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html"
       },
@@ -3872,7 +3986,7 @@
       "school": "塑能系 [电]",
       "element": "电",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html"
       },
@@ -3933,7 +4047,7 @@
       "school": "惑控系 (胁迫) [情绪, 影响心灵]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "异能者": "page_309.html"
       },
@@ -3999,7 +4113,9 @@
         "催眠师": 2,
         "异能者": 2,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [情绪, 影响心灵]",
@@ -4008,7 +4124,9 @@
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "专注, 至多1轮/等级 (可解消)",
@@ -4079,20 +4197,24 @@
         "通灵者": 2,
         "催眠师": 2,
         "异能者": 2,
+        "导师": 2,
         "奥能师": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -4173,7 +4295,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "解放召唤师": "page_248.html",
         "异能者": "page_309.html"
       },
@@ -4252,9 +4374,12 @@
         "通灵者": 1,
         "催眠师": 1,
         "异能者": 1,
+        "导师": 1,
         "奥能师": 1,
         "战斗祭司": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "死灵系 [情绪, 恐惧,影响心灵]",
@@ -4266,7 +4391,10 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1d4轮 或 1轮",
@@ -4458,11 +4586,17 @@
         "牧师": 4,
         "先知": 4,
         "审判者": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "塑能系 [混乱]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即 (1d6轮)",
       "areaText": "半径20尺爆发区域",
@@ -4528,7 +4662,7 @@
       "school": "惑控系 (魅惑) [影响心灵]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "异能者": "page_309.html"
       },
@@ -4589,7 +4723,8 @@
         "催眠师": 3,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 3
+        "歌者": 3,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "惑控系 (魅惑) [影响心灵]",
@@ -4598,7 +4733,8 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "duration": "1天/等级",
       "targetText": "一个活物",
@@ -4725,7 +4861,8 @@
         "催眠师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "惑控系 (魅惑) [影响心灵]",
@@ -4734,7 +4871,8 @@
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -4798,7 +4936,7 @@
       "school": "变化系 [寒冷]",
       "element": "寒冷",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
         "异能者": "page_309.html"
       },
@@ -4926,13 +5064,15 @@
         "术士": 6,
         "法师": 6,
         "唤魂师": 6,
-        "奥能师": 6
+        "奥能师": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "死灵系 [死亡]",
       "element": "死亡",
       "listSources": {
-        "唤魂师": "page_1037.html"
+        "唤魂师": "page_1037.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -4994,11 +5134,20 @@
         "法师": 3,
         "女巫": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3,
+        "财运先知": 3
       },
       "spellLevel": 3,
       "school": "预言术 (探知)",
       "element": "",
+      "listSources": {
+        "双刃杀手": "page_292.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 8
+      },
       "castingTime": "10分钟",
       "duration": "1分钟/等级 (可解消)",
       "effectText": "魔法感受器",
@@ -5304,7 +5453,8 @@
         "血脉狂怒者": 1,
         "催眠师": 1,
         "异能者": 1,
-        "奥能师": 1
+        "奥能师": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "幻术系 (心灵幻觉) [影响心灵]",
@@ -5312,7 +5462,8 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -5377,7 +5528,10 @@
         "通灵者": 1,
         "催眠师": 1,
         "异能者": 1,
-        "战斗祭司": 1
+        "导师": 1,
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "惑控系 (胁迫) [依赖语言, 影响心灵]",
@@ -5386,7 +5540,10 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮",
@@ -5450,7 +5607,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -5573,7 +5730,8 @@
         "通灵者": 4,
         "催眠师": 4,
         "异能者": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "惑控系 (胁迫) [依赖语言, 影响心灵]",
@@ -5582,7 +5740,8 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "duration": "1轮/等级",
       "targetText": "每等级一个生物, 任意两者之间的距离不超过30尺",
@@ -5637,14 +5796,18 @@
         "审判者": 5,
         "萨满": 5,
         "秘学士": 5,
-        "战斗祭司": 5
+        "导师": 5,
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "预言系",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "10分钟",
       "duration": "1轮/等级",
@@ -5707,7 +5870,7 @@
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "异能者": "page_309.html"
       },
@@ -5784,10 +5947,14 @@
         "通灵者": 1,
         "催眠师": 1,
         "异能者": 1,
+        "导师": 1,
         "奥能师": 1,
         "战斗祭司": 1,
         "调查员": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "预言系",
@@ -5798,7 +5965,11 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -5872,7 +6043,8 @@
         "催眠师": 3,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 3
+        "歌者": 3,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -5882,7 +6054,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -6007,11 +6180,17 @@
         "牧师": 2,
         "先知": 2,
         "审判者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "塑能系 [善良]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "2小时/等级",
       "areaText": "半径20尺发散区域",
@@ -6147,15 +6326,19 @@
         "法师": 4,
         "血脉狂怒者": 4,
         "猎人": 3,
+        "导师": 3,
         "奥能师": 4,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 3,
       "school": "死灵系 [疾病, 邪恶]",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html"
+        "猎人": "page_103.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -6281,15 +6464,21 @@
         "法师": 2,
         "秘学士": 2,
         "异能者": 3,
+        "导师": 3,
         "奥能师": 2,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 2,
       "school": "塑能系 [光亮]",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "永久",
@@ -6471,14 +6660,16 @@
         "猎人": 4,
         "萨满": 4,
         "奥能师": 6,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4
       },
       "spellLevel": 4,
       "school": "变化系 [水]",
       "element": "水",
       "listSources": {
-        "猎人": "page_105.html",
-        "萨满": "page_114.html"
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
@@ -6609,7 +6800,7 @@
       "school": "变化系 [气]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html"
       },
@@ -6670,14 +6861,16 @@
         "先知": 3,
         "萨满": 3,
         "秘学士": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 3,
       "school": "咒法系 (创造)",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "10分钟",
       "duration": "24小时",
@@ -6798,14 +6991,16 @@
         "唤魂师": 6,
         "萨满": 6,
         "奥能师": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "死灵系 [邪恶]",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "1小时",
       "components": "语言、姿势、材料",
@@ -6863,15 +7058,19 @@
         "猎人": 0,
         "萨满": 0,
         "秘学士": 0,
-        "战斗祭司": 0
+        "导师": 0,
+        "战斗祭司": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "咒法系 (创造) [水]",
       "element": "水",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -6999,7 +7198,8 @@
         "催眠师": 3,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 3
+        "歌者": 3,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "惑控系 (胁迫) [情绪, 影响心灵]",
@@ -7008,7 +7208,8 @@
         "血脉狂怒者": "page_100.html",
         "唤魂师": "page_1037.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -7132,18 +7333,24 @@
         "猎人": 5,
         "萨满": 4,
         "秘学士": 4,
+        "导师": 4,
         "战斗祭司": 4,
         "调查员": 4,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "description": "咒法系 (医疗)",
       "spellMode": "assisted",
@@ -7263,15 +7470,17 @@
         "萨满": 5,
         "秘学士": 5,
         "战斗祭司": 5,
-        "歌者": 5
+        "歌者": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -7342,18 +7551,24 @@
         "猎人": 3,
         "萨满": 2,
         "秘学士": 2,
+        "导师": 2,
         "战斗祭司": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "description": "咒法系 (医疗)",
       "spellMode": "assisted",
@@ -7411,14 +7626,16 @@
         "萨满": 6,
         "秘学士": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "description": "咒法系 (医疗)",
       "spellMode": "assisted",
@@ -7482,18 +7699,24 @@
         "猎人": 4,
         "萨满": 3,
         "秘学士": 3,
+        "导师": 3,
         "战斗祭司": 3,
         "调查员": 3,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "description": "咒法系 (医疗)",
       "spellMode": "assisted",
@@ -7607,11 +7830,17 @@
         "牧师": 1,
         "先知": 1,
         "审判者": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "死灵系 [邪恶]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "1分钟",
       "duration": "立即",
       "targetText": "接触到的一瓶水",
@@ -7750,16 +7979,27 @@
         "法师": 2,
         "萨满": 2,
         "秘学士": 2,
+        "导师": 2,
         "奥能师": 2,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "塑能系 [黑暗]",
       "element": "黑暗",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 4
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -7824,16 +8064,18 @@
         "通灵者": 2,
         "异能者": 2,
         "奥能师": 2,
-        "调查员": 2
+        "调查员": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -7900,17 +8142,23 @@
         "猎人": 3,
         "萨满": 3,
         "秘学士": 3,
+        "导师": 3,
         "奥能师": 3,
         "战斗祭司": 3,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "塑能系 [光亮]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
@@ -7977,7 +8225,8 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "财运先知": 2
       },
       "spellLevel": 1,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -7988,7 +8237,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "targetText": "一个HD为6或更少的活物",
       "rangeText": "中距",
@@ -8044,13 +8294,17 @@
         "审判者": 2,
         "女巫": 2,
         "唤魂师": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 1,
       "school": "死灵系 [死亡, 邪恶]",
       "element": "死亡",
       "listSources": {
-        "唤魂师": "page_1037.html"
+        "唤魂师": "page_1037.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "立即/受术者的每个HD持续10分钟",
@@ -8117,16 +8371,20 @@
         "秘学士": 4,
         "通灵者": 4,
         "战斗祭司": 4,
-        "调查员": 4
+        "调查员": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "死灵系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
-        "通灵者": "page_264.html"
+        "通灵者": "page_264.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -8195,14 +8453,16 @@
         "先知": 1,
         "唤魂师": 1,
         "通灵者": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1
       },
       "spellLevel": 1,
       "school": "死灵系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "通灵者": "page_264.html"
+        "通灵者": "page_264.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -8267,7 +8527,8 @@
         "催眠师": 3,
         "异能者": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "财运先知": 3
       },
       "spellLevel": 3,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -8276,7 +8537,8 @@
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "rangeText": "近距",
       "description": "惑控系 (胁迫) [影响心灵] · 近距",
@@ -8331,14 +8593,20 @@
         "审判者": 3,
         "萨满": 3,
         "秘学士": 3,
-        "战斗祭司": 3
+        "导师": 3,
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "塑能系 [黑暗]",
       "element": "黑暗",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "duration": "10分钟/等级 (可解消)",
       "description": "塑能系 [黑暗] · 10分钟/等级 (可解消)",
@@ -8400,18 +8668,24 @@
         "萨满": 2,
         "秘学士": 2,
         "催眠师": 2,
+        "导师": 2,
         "战斗祭司": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 1,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "levelNotes": [
         {
@@ -8614,11 +8888,17 @@
         "牧师": 2,
         "先知": 2,
         "审判者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "塑能系 [邪恶]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "components": "语言、姿势、材料",
       "description": "塑能系 [邪恶] · 标准动作",
@@ -8752,7 +9032,7 @@
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "异能者": "page_309.html"
       },
@@ -8812,11 +9092,19 @@
         "牧师": 1,
         "先知": 1,
         "审判者": 1,
-        "战斗祭司": 1
+        "导师": 1,
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "预言系",
       "spellMode": "manual",
       "spellNotes": [
@@ -8866,11 +9154,19 @@
         "牧师": 1,
         "先知": 1,
         "审判者": 1,
-        "战斗祭司": 1
+        "导师": 1,
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "专注, 至多每等级10分钟 (可解消)",
       "areaText": "锥形发散区域",
@@ -8928,11 +9224,19 @@
         "牧师": 1,
         "先知": 1,
         "审判者": 1,
-        "战斗祭司": 1
+        "导师": 1,
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "预言系",
       "spellMode": "manual",
       "spellNotes": [
@@ -8982,11 +9286,19 @@
         "牧师": 1,
         "先知": 1,
         "审判者": 1,
-        "战斗祭司": 1
+        "导师": 1,
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "预言系",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "预言系",
       "spellMode": "manual",
       "spellNotes": [
@@ -9049,17 +9361,19 @@
         "催眠师": 0,
         "异能者": 0,
         "奥能师": 0,
-        "战斗祭司": 0
+        "战斗祭司": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -9125,7 +9439,10 @@
         "催眠师": 4,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "预言系",
@@ -9136,7 +9453,10 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "24小时",
@@ -9203,7 +9523,8 @@
         "异能者": 1,
         "奥能师": 1,
         "调查员": 1,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "预言系",
@@ -9211,7 +9532,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "专注, 至多每等级1分钟 (可解消)",
@@ -9276,7 +9598,7 @@
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "标准动作",
@@ -9347,7 +9669,10 @@
         "异能者": 1,
         "奥能师": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "财运先知": 2
       },
       "spellLevel": 1,
       "school": "预言系 [影响心灵]",
@@ -9357,7 +9682,10 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "专注, 至多每等级1分钟 (可解消)",
@@ -9427,7 +9755,10 @@
         "异能者": 1,
         "奥能师": 1,
         "战斗祭司": 1,
-        "调查员": 1
+        "调查员": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "预言系",
@@ -9437,7 +9768,10 @@
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "专注, 至多每等级1分钟 (可解消)",
@@ -9495,11 +9829,15 @@
       "spellLevels": {
         "牧师": 7,
         "先知": 7,
-        "审判者": 6
+        "审判者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "塑能系 [秩序,音波]",
       "element": "音波",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "areaText": "以你为中心, 半径40尺扩散区域内的非秩序生物",
@@ -9567,7 +9905,9 @@
         "通灵者": 3,
         "异能者": 4,
         "奥能师": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "防护系",
@@ -9577,7 +9917,9 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -9709,7 +10051,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -9773,14 +10115,23 @@
         "通灵者": 3,
         "异能者": 4,
         "战斗祭司": 4,
-        "调查员": 4
+        "调查员": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "预言系",
       "element": "",
       "listSources": {
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 10
       },
       "castingTime": "标准动作",
       "duration": "专注, 至多每等级1轮",
@@ -9917,7 +10268,10 @@
         "异能者": 1,
         "奥能师": 1,
         "调查员": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "幻术系 (五官幻觉)",
@@ -9926,7 +10280,10 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
@@ -9992,7 +10349,9 @@
         "通灵者": 4,
         "异能者": 5,
         "奥能师": 5,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "防护系",
@@ -10003,7 +10362,9 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -10062,11 +10423,15 @@
         "先知": 5,
         "审判者": 5,
         "圣武士": 4,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "防护系 [秩序]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "description": "防护系 [秩序]",
       "spellMode": "manual",
       "spellNotes": [
@@ -10117,11 +10482,15 @@
         "先知": 5,
         "审判者": 5,
         "圣武士": 4,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "防护系 [善良]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "targetText": "自己和一个接触到的来自其他位面的邪恶生物 或",
       "rangeText": "接触",
@@ -10176,11 +10545,15 @@
         "牧师": 5,
         "先知": 5,
         "审判者": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "防护系 [邪恶]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "description": "防护系 [邪恶]",
       "spellMode": "manual",
       "spellNotes": [
@@ -10231,11 +10604,15 @@
         "牧师": 5,
         "先知": 5,
         "审判者": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "防护系 [混乱]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "description": "防护系 [混乱]",
       "spellMode": "manual",
       "spellNotes": [
@@ -10300,18 +10677,20 @@
         "异能者": 6,
         "奥能师": 6,
         "战斗祭司": 6,
-        "歌者": 5
+        "歌者": 5,
+        "导魂者": 6
       },
       "spellLevel": 5,
       "school": "防护系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "targetText": "或区域 一个施法者, 生物或物体",
       "description": "防护系 · 或区域 一个施法者, 生物或物体",
@@ -10374,7 +10753,8 @@
         "异能者": 3,
         "奥能师": 3,
         "调查员": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "幻术系 (五官幻觉)",
@@ -10385,7 +10765,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级 (可解消)",
@@ -10454,11 +10835,15 @@
         "魔战士": 0,
         "术士": 0,
         "法师": 0,
-        "奥能师": 0
+        "奥能师": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "死灵系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "effectText": "射线",
@@ -10525,13 +10910,15 @@
         "先知": 5,
         "审判者": 5,
         "唤魂师": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "唤魂师": "page_1037.html"
+        "唤魂师": "page_1037.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -10594,7 +10981,10 @@
         "萨满": 4,
         "通灵者": 3,
         "异能者": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "预言系",
@@ -10603,7 +10993,13 @@
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 10
       },
       "castingTime": "10分钟",
       "duration": "立即",
@@ -10660,11 +11056,22 @@
         "先知": 1,
         "审判者": 1,
         "圣武士": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "塑能系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 2
+      },
       "castingTime": "标准动作",
       "duration": "1分钟",
       "targetText": "自己",
@@ -10731,13 +11138,17 @@
         "先知": 4,
         "审判者": 4,
         "萨满": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "塑能系",
       "element": "",
       "listSources": {
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -10811,7 +11222,7 @@
       "school": "惑控系 (胁迫) [影响心灵]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "催眠师": "page_304.html",
         "异能者": "page_309.html"
@@ -11011,7 +11422,9 @@
         "唤魂师": 1,
         "萨满": 1,
         "催眠师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "死灵系 [情绪, 恐惧, 影响心灵]",
@@ -11019,7 +11432,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -11166,7 +11581,9 @@
         "奥能师": 2,
         "战斗祭司": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
@@ -11177,7 +11594,9 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -11253,7 +11672,8 @@
         "异能者": 6,
         "奥能师": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 6
       },
       "spellLevel": 4,
       "school": "变化系",
@@ -11261,7 +11681,8 @@
       "listSources": {
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "targetText": "每等级一个生物, 任意两者之间的距离不超过30尺",
       "rangeText": "近距",
@@ -11397,13 +11818,15 @@
         "法师": 4,
         "血脉狂怒者": 4,
         "奥能师": 4,
-        "调查员": 4
+        "调查员": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "变化系 (变形)",
       "element": "",
       "listSources": {
-        "血脉狂怒者": "page_100.html"
+        "血脉狂怒者": "page_100.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -11699,9 +12122,11 @@
         "萨满": 1,
         "解放召唤师": 1,
         "异能者": 1,
+        "导师": 1,
         "奥能师": 1,
         "战斗祭司": 1,
-        "调查员": 1
+        "调查员": 1,
+        "导魂者": 1
       },
       "spellLevel": 1,
       "school": "防护系",
@@ -11709,10 +12134,12 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "24小时",
@@ -11908,7 +12335,8 @@
         "通灵者": 1,
         "异能者": 1,
         "奥能师": 1,
-        "调查员": 1
+        "调查员": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
@@ -11918,7 +12346,8 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "1轮",
       "duration": "1分钟/等级 (可解消)",
@@ -11980,7 +12409,8 @@
         "血脉狂怒者": 4,
         "解放召唤师": 4,
         "异能者": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 3,
       "school": "变化系",
@@ -11988,7 +12418,8 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "targetText": "每等级一个类人生物, 任意两者之间的距离不超过30尺",
       "description": "变化系 · 每等级一个类人生物, 任意两者之间的距离不超过30尺",
@@ -12046,7 +12477,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -12127,7 +12558,9 @@
         "催眠师": 2,
         "异能者": 2,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "惑控系 (魅惑) [依赖语言, 影响心灵, 音波]",
@@ -12135,7 +12568,9 @@
       "listSources": {
         "萨满": "page_114.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "1轮",
       "duration": "1小时 或 更短",
@@ -12193,13 +12628,15 @@
         "牧师": 1,
         "先知": 1,
         "异能者": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1
       },
       "spellLevel": 1,
       "school": "防护系",
       "element": "",
       "listSources": {
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -12258,14 +12695,16 @@
         "秘学士": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -12468,7 +12907,10 @@
         "异能者": 1,
         "奥能师": 1,
         "调查员": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
@@ -12480,7 +12922,10 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -12753,7 +13198,7 @@
       "school": "塑能系 [光亮]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "催眠师": "page_304.html"
       },
       "castingTime": "标准动作",
@@ -12988,7 +13433,9 @@
         "催眠师": 3,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 3,
       "school": "死灵系 [情绪, 恐惧,影响心灵]",
@@ -12999,7 +13446,9 @@
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级 或 1轮",
@@ -13066,7 +13515,8 @@
         "解放召唤师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
@@ -13076,7 +13526,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "直觉动作",
       "duration": "直至落地 或 1轮/等级",
@@ -13209,7 +13660,9 @@
         "秘学士": 2,
         "通灵者": 2,
         "异能者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "预言系",
@@ -13217,7 +13670,9 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -13282,17 +13737,19 @@
         "秘学士": 6,
         "异能者": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "预言系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "3轮",
       "duration": "10分钟/等级",
@@ -13431,7 +13888,7 @@
       "school": "咒法系 (创造) [火]",
       "element": "火",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -13632,7 +14089,7 @@
       "school": "防护系 [火]",
       "element": "火",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "10分钟",
@@ -13693,14 +14150,16 @@
         "法师": 3,
         "血脉狂怒者": 3,
         "秘学士": 3,
-        "奥能师": 3
+        "奥能师": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系 [火]",
       "element": "火",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -13763,7 +14222,7 @@
       "school": "塑能系 [火]",
       "element": "火",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -13825,14 +14284,16 @@
         "审判者": 5,
         "猎人": 4,
         "萨满": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "塑能系 [火]",
       "element": "火",
       "listSources": {
-        "猎人": "page_105.html",
-        "萨满": "page_114.html"
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -13922,7 +14383,7 @@
       "element": "火",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "标准动作",
@@ -13995,7 +14456,7 @@
       "school": "塑能系 [光亮]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
@@ -14124,14 +14585,19 @@
         "法师": 1,
         "秘学士": 1,
         "异能者": 1,
-        "奥能师": 1
+        "奥能师": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "塑能系 [力场]",
       "element": "力场",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 2
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -14194,15 +14660,20 @@
         "猎人": 2,
         "萨满": 2,
         "解放召唤师": 2,
-        "奥能师": 2
+        "奥能师": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "咒法系 (创造)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "双刃杀手": "page_292.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 6
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -14261,13 +14732,15 @@
         "先知": 6,
         "审判者": 6,
         "秘学士": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "防护系",
       "element": "",
       "listSources": {
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "6轮",
       "duration": "永久",
@@ -14693,7 +15166,8 @@
         "异能者": 2,
         "奥能师": 2,
         "调查员": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
@@ -14701,7 +15175,8 @@
       "listSources": {
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -14921,18 +15396,22 @@
         "异能者": 4,
         "战斗祭司": 4,
         "调查员": 4,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "防护系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -15073,7 +15552,8 @@
         "异能者": 3,
         "奥能师": 3,
         "调查员": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系",
@@ -15082,7 +15562,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "2分钟/等级 (可解消)",
@@ -15211,14 +15692,20 @@
         "催眠师": 3,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 4,
+        "吸血鬼猎人": 4,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "惑控系 (胁迫) [诅咒, 依赖语言, 影响心灵]",
       "element": "",
       "listSources": {
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "1轮",
       "duration": "1天/等级 或 直至能量发散 (可解消)",
@@ -15282,11 +15769,15 @@
         "女巫": 6,
         "奥能师": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "惑控系 (胁迫) [诅咒, 依赖语言, 影响心灵]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "10分钟",
       "targetText": "一个活物",
       "saveText": "无",
@@ -15347,7 +15838,8 @@
         "秘学士": 3,
         "通灵者": 2,
         "奥能师": 3,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2
       },
       "spellLevel": 2,
       "school": "死灵系",
@@ -15356,7 +15848,8 @@
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "通灵者": "page_264.html"
+        "通灵者": "page_264.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1天/等级",
@@ -15419,6 +15912,7 @@
         "通灵者": 0,
         "催眠师": 0,
         "异能者": 0,
+        "导师": 0,
         "奥能师": 0,
         "歌者": 0
       },
@@ -15429,7 +15923,8 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级 (可解消)",
@@ -15667,14 +16162,16 @@
         "德鲁伊": 4,
         "猎人": 4,
         "萨满": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4
       },
       "spellLevel": 4,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
-        "萨满": "page_114.html"
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -15731,13 +16228,18 @@
       "spellLevels": {
         "吟游诗人": 3,
         "催眠师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "财运先知": 3
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 8
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
@@ -16012,11 +16514,17 @@
         "先知": 3,
         "审判者": 3,
         "女巫": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "10分钟",
       "duration": "永久 直至能量发散 (可解消)",
       "targetText": "或区域 接触到的物体 或 至多每等级5平方尺的区域",
@@ -16073,11 +16581,15 @@
         "牧师": 6,
         "先知": 6,
         "审判者": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "description": "防护系",
       "spellMode": "manual",
       "spellNotes": [
@@ -16203,7 +16715,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -16389,18 +16901,22 @@
         "秘学士": 0,
         "解放召唤师": 0,
         "通灵者": 0,
-        "战斗祭司": 0
+        "导师": 0,
+        "战斗祭司": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "预言系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "通灵者": "page_264.html"
+        "通灵者": "page_264.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟 或 直至能量发散",
@@ -16468,7 +16984,7 @@
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "标准动作",
@@ -16529,13 +17045,15 @@
         "德鲁伊": 5,
         "审判者": 5,
         "猎人": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "塑能系 [善良]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "24小时",
       "duration": "立即",
@@ -16598,14 +17116,16 @@
         "催眠师": 4,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 4
+        "歌者": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "幻术系 (五官幻觉)",
       "element": "",
       "listSources": {
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "10分钟",
       "duration": "2小时/等级 (可解消)",
@@ -16663,11 +17183,17 @@
         "审判者": 3,
         "术士": 3,
         "法师": 3,
-        "奥能师": 3
+        "奥能师": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "死灵系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
       "targetText": "至多三个不死生物, 任意两者之间的距离不超过30尺",
@@ -16728,7 +17254,8 @@
         "唤魂师": 6,
         "萨满": 7,
         "秘学士": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "死灵系",
@@ -16736,7 +17263,8 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -16800,16 +17328,20 @@
         "唤魂师": 6,
         "萨满": 7,
         "秘学士": 6,
+        "导师": 5,
         "战斗祭司": 6,
-        "调查员": 6
+        "调查员": 6,
+        "导魂者": 6
       },
-      "spellLevel": 6,
+      "spellLevel": 5,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -16835,7 +17367,7 @@
       "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
-        "spellLevel": 6,
+        "spellLevel": 5,
         "amount": 1
       },
       "targeting": {
@@ -17030,7 +17562,7 @@
       "school": "变化系 [火]",
       "element": "火",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
         "异能者": "page_309.html"
       },
@@ -17089,7 +17621,8 @@
         "唤魂师": 3,
         "通灵者": 2,
         "异能者": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 2,
       "school": "塑能系",
@@ -17097,7 +17630,8 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -17157,11 +17691,15 @@
         "先知": 6,
         "审判者": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "咒法系 (创造)",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "10分钟",
       "duration": "1小时 加 12小时",
       "effectText": "为每等级1个生物准备的餐宴",
@@ -17229,7 +17767,10 @@
         "异能者": 3,
         "奥能师": 3,
         "调查员": 3,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 3,
+        "吸血鬼猎人": 3,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -17239,7 +17780,10 @@
         "唤魂师": "page_1037.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -17389,7 +17933,7 @@
       "school": "防护系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -17448,11 +17992,17 @@
         "牧师": 1,
         "先知": 1,
         "审判者": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
       "targetText": "每等级一个接触到的生物",
@@ -17513,7 +18063,8 @@
         "催眠师": 1,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 2
       },
       "spellLevel": 1,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -17521,7 +18072,8 @@
       "listSources": {
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -17586,7 +18138,7 @@
       "school": "惑控系 (胁迫) [影响心灵]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "催眠师": "page_304.html",
         "异能者": "page_309.html"
       },
@@ -17650,7 +18202,9 @@
         "催眠师": 4,
         "异能者": 5,
         "奥能师": 5,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -17660,7 +18214,9 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "targetText": "一个活物",
       "components": "语言、姿势、材料、法器",
@@ -17812,7 +18368,11 @@
         "异能者": 2,
         "奥能师": 3,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "双刃杀手": 3,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -17823,7 +18383,14 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 8
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级 (可解消)",
@@ -18094,11 +18661,17 @@
         "牧师": 4,
         "先知": 4,
         "审判者": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "塑能系 [善良]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即 (1轮)",
       "areaText": "半径20尺爆发区域",
@@ -18214,11 +18787,15 @@
       "spellLevels": {
         "牧师": 7,
         "先知": 7,
-        "审判者": 6
+        "审判者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "塑能系 [善良,音波]",
       "element": "音波",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "areaText": "以你为中心, 半径40尺扩散区域内的非善良生物",
@@ -18345,14 +18922,16 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "幻术系 (心灵幻觉) [影响心灵]",
       "element": "",
       "listSources": {
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "专注 + 2轮",
@@ -18415,7 +18994,8 @@
         "催眠师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -18423,7 +19003,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "1轮",
       "duration": "2d4轮 (可解消)",
@@ -18494,7 +19075,7 @@
       "element": "寒冷",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html"
       },
@@ -18586,7 +19167,8 @@
         "异能者": 1,
         "奥能师": 1,
         "调查员": 1,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "预言系",
@@ -18596,7 +19178,8 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "3轮/等级 (可解消)",
@@ -18659,7 +19242,8 @@
         "催眠师": 3,
         "异能者": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "幻术系 (魅影幻觉) [影响心灵]",
@@ -18667,7 +19251,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "每页1分钟",
       "duration": "1天/等级 (可解消)",
@@ -18727,7 +19312,8 @@
         "秘学士": 4,
         "催眠师": 4,
         "异能者": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "幻术系 (虚假幻觉)",
@@ -18735,7 +19321,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "永久",
@@ -18794,14 +19381,16 @@
         "先知": 4,
         "唤魂师": 4,
         "萨满": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4
       },
       "spellLevel": 4,
       "school": "塑能系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "10分钟",
       "duration": "永久,直至能量发散 (可解消)",
@@ -19053,7 +19642,9 @@
         "唤魂师": 4,
         "萨满": 4,
         "秘学士": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "死灵系",
@@ -19061,7 +19652,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "description": "死灵系",
       "spellMode": "assisted",
@@ -19199,7 +19792,9 @@
         "唤魂师": 1,
         "萨满": 1,
         "秘学士": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "死灵系",
@@ -19207,7 +19802,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -19280,14 +19877,16 @@
         "女巫": 6,
         "萨满": 5,
         "秘学士": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "死灵系",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -19363,7 +19962,9 @@
         "唤魂师": 2,
         "萨满": 2,
         "秘学士": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "死灵系",
@@ -19371,7 +19972,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "description": "死灵系",
       "spellMode": "assisted",
@@ -19437,14 +20040,16 @@
         "女巫": 7,
         "萨满": 6,
         "秘学士": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "死灵系",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "description": "死灵系",
       "spellMode": "assisted",
@@ -19513,7 +20118,9 @@
         "唤魂师": 3,
         "萨满": 3,
         "秘学士": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "死灵系",
@@ -19521,7 +20128,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "description": "死灵系",
       "spellMode": "assisted",
@@ -19725,15 +20334,17 @@
         "猎人": 5,
         "萨满": 5,
         "解放召唤师": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "咒法系 (召唤)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "1轮",
       "duration": "1分钟/等级",
@@ -19925,14 +20536,18 @@
         "审判者": 3,
         "唤魂师": 3,
         "秘学士": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "塑能系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -20004,7 +20619,8 @@
         "催眠师": 3,
         "异能者": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "幻术系 (五官幻觉)",
@@ -20013,7 +20629,8 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "areaText": "生物周围半径10尺发散区域",
       "components": "语言、姿势、材料",
@@ -20197,7 +20814,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "每创造1磅需要1分钟",
@@ -20336,16 +20953,18 @@
         "解放召唤师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "调查员": 1
+        "调查员": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -20406,14 +21025,20 @@
         "法师": 3,
         "血脉狂怒者": 3,
         "秘学士": 3,
-        "奥能师": 3
+        "奥能师": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -20475,7 +21100,10 @@
         "通灵者": 2,
         "催眠师": 2,
         "异能者": 2,
-        "奥能师": 2
+        "奥能师": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
@@ -20484,7 +21112,10 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -20551,7 +21182,7 @@
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "异能者": "page_309.html"
@@ -20616,7 +21247,8 @@
         "通灵者": 4,
         "异能者": 6,
         "奥能师": 6,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 6
       },
       "spellLevel": 4,
       "school": "预言系",
@@ -20625,7 +21257,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "见后文",
       "duration": "见后文",
@@ -20692,7 +21325,8 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 2,
-        "调查员": 2
+        "调查员": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
@@ -20704,7 +21338,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -20831,7 +21466,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "10分钟",
@@ -20899,7 +21534,8 @@
         "催眠师": 4,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 4
+        "歌者": 4,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "预言系",
@@ -20910,7 +21546,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "duration": "10分钟/等级",
       "components": "语言、姿势、材料",
@@ -20974,7 +21611,10 @@
         "异能者": 2,
         "奥能师": 2,
         "战斗祭司": 3,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 3,
+        "吸血鬼猎人": 3,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "预言系",
@@ -20984,7 +21624,10 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "levelNotes": [
         {
@@ -21054,7 +21697,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级 (可解消)",
@@ -21658,7 +22301,8 @@
         "催眠师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "幻术系 (五官幻觉)",
@@ -21666,7 +22310,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1天/等级 (可解消)",
@@ -21729,11 +22374,17 @@
         "法师": 3,
         "召唤师": 3,
         "奥能师": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "防护系 [秩序]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "防护系 [秩序]",
       "spellMode": "manual",
       "spellNotes": [
@@ -21788,11 +22439,17 @@
         "法师": 3,
         "召唤师": 3,
         "奥能师": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "防护系 [善良]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
       "areaText": "接触到的生物周围半径10尺发散区域",
@@ -21856,11 +22513,17 @@
         "法师": 3,
         "召唤师": 3,
         "奥能师": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "防护系 [邪恶]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "防护系 [邪恶]",
       "spellMode": "manual",
       "spellNotes": [
@@ -21915,11 +22578,17 @@
         "法师": 3,
         "召唤师": 3,
         "奥能师": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "防护系 [混乱]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "防护系 [混乱]",
       "spellMode": "manual",
       "spellNotes": [
@@ -21978,7 +22647,7 @@
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "解放召唤师": "page_248.html"
       },
       "castingTime": "标准动作",
@@ -22046,7 +22715,7 @@
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "解放召唤师": "page_248.html"
       },
       "duration": "1小时/等级",
@@ -22176,7 +22845,8 @@
         "催眠师": 1,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 2
       },
       "spellLevel": 1,
       "school": "幻术系 (五官幻觉)",
@@ -22186,7 +22856,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "永久,直至能量耗散",
@@ -22246,14 +22917,16 @@
         "德鲁伊": 1,
         "猎人": 1,
         "萨满": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1
       },
       "spellLevel": 1,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
-        "萨满": "page_114.html"
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "30分钟 或 直至能量耗散",
@@ -22313,14 +22986,18 @@
         "审判者": 3,
         "萨满": 3,
         "秘学士": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -22387,7 +23064,10 @@
         "萨满": 1,
         "秘学士": 1,
         "奥能师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
@@ -22395,7 +23075,10 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -22462,7 +23145,10 @@
         "萨满": 4,
         "秘学士": 3,
         "奥能师": 3,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 3,
+        "吸血鬼猎人": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系",
@@ -22470,7 +23156,10 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -22532,6 +23221,7 @@
         "秘学士": 4,
         "解放召唤师": 4,
         "异能者": 5,
+        "导师": 5,
         "奥能师": 5
       },
       "spellLevel": 4,
@@ -22540,7 +23230,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html"
       },
       "castingTime": "10分钟",
       "duration": "见后文",
@@ -22600,7 +23291,8 @@
         "催眠师": 3,
         "异能者": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "幻术系 (虚假幻觉)",
@@ -22609,7 +23301,8 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "duration": "专注 + 3轮",
       "description": "幻术系 (虚假幻觉) · 专注 + 3轮",
@@ -22665,14 +23358,23 @@
         "秘学士": 2,
         "异能者": 2,
         "奥能师": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "双刃杀手": 2,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 6
       },
       "targetText": "体积至多为每等级10立方尺的一个物体,或者任意体型的一个构装生物",
       "rangeText": "近距",
@@ -22727,11 +23429,15 @@
         "审判者": 5,
         "圣武士": 4,
         "女巫": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "死灵系 [诅咒]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "10分钟",
       "duration": "永久",
       "targetText": "接触到的生物",
@@ -22856,14 +23562,16 @@
         "德鲁伊": 3,
         "猎人": 3,
         "异能者": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 3,
       "school": "变化系 [土]",
       "element": "土",
       "listSources": {
-        "猎人": "page_105.html",
-        "异能者": "page_309.html"
+        "猎人": "page_103.html",
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -22930,20 +23638,24 @@
         "秘学士": 0,
         "解放召唤师": 0,
         "异能者": 0,
+        "导师": 0,
         "奥能师": 0,
         "战斗祭司": 0,
-        "歌者": 0
+        "歌者": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "变化系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "10分钟",
       "duration": "立即",
@@ -23217,6 +23929,7 @@
         "秘学士": 3,
         "解放召唤师": 3,
         "异能者": 4,
+        "导师": 4,
         "奥能师": 4
       },
       "spellLevel": 3,
@@ -23226,7 +23939,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html"
       },
       "castingTime": "1分钟",
       "duration": "1小时/等级 (可解消)",
@@ -23290,7 +24004,8 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "幻术系 (虚假幻觉)",
@@ -23299,7 +24014,8 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "duration": "专注 + 2轮",
       "description": "幻术系 (虚假幻觉) · 专注 + 2轮",
@@ -23483,7 +24199,8 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "幻术系 (五官幻觉)",
@@ -23494,7 +24211,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -23625,13 +24343,15 @@
       "spellLevels": {
         "法师": 4,
         "术士": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "术士": "page_65.html"
+        "术士": "page_65.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "10分钟",
       "duration": "立即",
@@ -23688,7 +24408,8 @@
         "通灵者": 4,
         "催眠师": 4,
         "异能者": 5,
-        "歌者": 4
+        "歌者": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -23696,7 +24417,11 @@
       "listSources": {
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 10
       },
       "castingTime": "1轮",
       "duration": "永久",
@@ -23895,7 +24620,7 @@
       "school": "变化系 [土]",
       "element": "土",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "见后文",
       "duration": "立即",
@@ -23962,17 +24687,23 @@
         "唤魂师": 4,
         "猎人": 3,
         "萨满": 4,
+        "导师": 3,
         "战斗祭司": 4,
         "调查员": 4,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 3,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
-        "萨满": "page_114.html"
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "立即 或 10分钟/等级",
@@ -24116,19 +24847,23 @@
         "催眠师": 3,
         "异能者": 3,
         "奥能师": 3,
-        "调查员": 3
+        "调查员": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 2,
       "school": "防护系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -24205,7 +24940,10 @@
         "异能者": 2,
         "奥能师": 2,
         "战斗祭司": 3,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 3,
+        "吸血鬼猎人": 3,
+        "财运先知": 2
       },
       "spellLevel": 1,
       "school": "防护系",
@@ -24214,7 +24952,13 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 8
       },
       "castingTime": "标准动作",
       "duration": "8小时 (可解消)",
@@ -24281,18 +25025,27 @@
         "萨满": 1,
         "解放召唤师": 1,
         "催眠师": 1,
+        "导师": 1,
         "奥能师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "咒法系 (创造)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 2
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -24413,11 +25166,17 @@
         "牧师": 4,
         "先知": 4,
         "审判者": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "塑能系 [秩序]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即 (1轮)",
       "areaText": "边长30尺的立方形爆发区域内的所有非秩序生物",
@@ -24561,17 +25320,21 @@
         "异能者": 2,
         "奥能师": 2,
         "战斗祭司": 2,
-        "调查员": 2
+        "调查员": 2,
+        "导魂者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -24647,16 +25410,18 @@
         "解放召唤师": 6,
         "异能者": 6,
         "奥能师": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 4,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "targetText": "每等级一个生物, 任意两者之间的距离不超过30尺",
       "rangeText": "近距",
@@ -24728,7 +25493,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html"
       },
@@ -25054,7 +25819,8 @@
         "通灵者": 3,
         "催眠师": 4,
         "异能者": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 3,
       "school": "幻术系 (魅影幻觉) [情绪, 恐惧, 影响心灵]",
@@ -25064,7 +25830,8 @@
         "唤魂师": "page_1037.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -25207,7 +25974,8 @@
         "秘学士": 2,
         "催眠师": 2,
         "异能者": 2,
-        "奥能师": 2
+        "奥能师": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "幻术系 (五官幻觉)",
@@ -25216,7 +25984,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "永久 (可解消)",
@@ -25339,14 +26108,16 @@
         "先知": 6,
         "萨满": 6,
         "异能者": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "咒法系 (呼唤) [见次等异界盟友的描述]",
       "element": "",
       "listSources": {
         "萨满": "page_114.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "effectText": "呼唤一个或两个异界生物, 总HD不超过12, 出现时任意两者之间的距离不超过30尺",
       "components": "语言、姿势、材料、法器",
@@ -25461,7 +26232,8 @@
         "萨满": 4,
         "通灵者": 3,
         "异能者": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4
       },
       "spellLevel": 3,
       "school": "咒法系 (呼唤) [见后文]",
@@ -25469,7 +26241,8 @@
       "listSources": {
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "10分钟",
       "duration": "立即",
@@ -25731,7 +26504,8 @@
         "通灵者": 4,
         "异能者": 5,
         "奥能师": 7,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "咒法系 (传送)",
@@ -25741,7 +26515,8 @@
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -25804,7 +26579,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -26036,16 +26811,18 @@
         "萨满": 4,
         "秘学士": 4,
         "催眠师": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4
       },
       "spellLevel": 3,
       "school": "死灵系 [毒素]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -26174,12 +26951,16 @@
         "炼金术师": 5,
         "术士": 5,
         "法师": 5,
+        "导师": 4,
         "奥能师": 5,
         "调查员": 5
       },
-      "spellLevel": 5,
+      "spellLevel": 4,
       "school": "变化系 (变形)",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html"
+      },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
       "targetText": "接触到的活物",
@@ -26203,7 +26984,7 @@
       "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
-        "spellLevel": 5,
+        "spellLevel": 4,
         "amount": 1
       },
       "targeting": {
@@ -26482,11 +27263,17 @@
         "先知": 3,
         "审判者": 3,
         "圣武士": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "惑控系 (胁迫) [影响心灵]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
       "areaText": "以你为中心,40尺半径爆发范围内的所有盟友与敌人",
@@ -26740,7 +27527,7 @@
       "school": "塑能系 [火]",
       "element": "火",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -27010,12 +27797,20 @@
         "术士": 1,
         "法师": 1,
         "召唤师": 1,
+        "导师": 1,
         "奥能师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系 [秩序]",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "防护系 [秩序]",
       "spellMode": "manual",
       "spellNotes": [
@@ -27080,7 +27875,9 @@
         "异能者": 3,
         "奥能师": 3,
         "战斗祭司": 3,
-        "调查员": 3
+        "调查员": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 2,
       "school": "防护系",
@@ -27088,11 +27885,13 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 或 直至耗散",
@@ -27164,12 +27963,20 @@
         "术士": 1,
         "法师": 1,
         "召唤师": 1,
+        "导师": 1,
         "奥能师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系 [邪恶]",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "防护系 [邪恶]",
       "spellMode": "manual",
       "spellNotes": [
@@ -27223,12 +28030,20 @@
         "术士": 1,
         "法师": 1,
         "召唤师": 1,
+        "导师": 1,
         "奥能师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系 [混乱]",
       "element": "",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "description": "防护系 [混乱]",
       "spellMode": "manual",
       "spellNotes": [
@@ -27475,15 +28290,19 @@
         "猎人": 0,
         "萨满": 0,
         "秘学士": 0,
-        "战斗祭司": 0
+        "导师": 0,
+        "战斗祭司": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -27545,7 +28364,8 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
@@ -27553,7 +28373,8 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1d4+1轮,或生物离开烟雾后1d4+1轮",
@@ -27615,7 +28436,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -27682,7 +28503,8 @@
         "异能者": 3,
         "奥能师": 3,
         "调查员": 3,
-        "歌者": 2
+        "歌者": 2,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [情绪, 影响心灵]",
@@ -27691,7 +28513,8 @@
         "血脉狂怒者": "page_100.html",
         "解放召唤师": "page_248.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "专注 + 1轮/等级 (可解消)",
@@ -27751,13 +28574,15 @@
         "法师": 4,
         "异能者": 4,
         "奥能师": 4,
-        "歌者": 4
+        "歌者": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "幻术系 (心灵幻觉) [影响心灵]",
       "element": "",
       "listSources": {
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "专注 + 1轮/等级 (可解消)",
@@ -27817,14 +28642,18 @@
         "女巫": 6,
         "唤魂师": 5,
         "萨满": 6,
-        "战斗祭司": 5
+        "导师": 5,
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "1分钟",
       "duration": "立即",
@@ -28037,17 +28866,19 @@
         "游侠": 1,
         "术士": 0,
         "法师": 0,
+        "导师": 0,
         "女巫": 0,
         "奥能师": 0,
         "战斗祭司": 0,
-        "歌者": 0
+        "歌者": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "预言系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
@@ -28059,7 +28890,9 @@
         "游侠": "page_60.html",
         "术士": "page_65.html",
         "法师": "page_65.html",
-        "女巫": "page_93.html"
+        "导师": "page_862.html",
+        "女巫": "page_93.html",
+        "导魂者": "page_1376.html"
       },
       "description": "预言系",
       "spellMode": "manual",
@@ -28114,7 +28947,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "levelNotes": [
         {
@@ -28189,7 +29022,8 @@
         "通灵者": 1,
         "异能者": 1,
         "奥能师": 1,
-        "调查员": 1
+        "调查员": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "变化系",
@@ -28199,7 +29033,8 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "1轮",
       "duration": "1分钟/等级 (可解消)",
@@ -28261,7 +29096,8 @@
         "血脉狂怒者": 4,
         "解放召唤师": 4,
         "异能者": 4,
-        "奥能师": 4
+        "奥能师": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 3,
       "school": "变化系",
@@ -28269,7 +29105,8 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "targetText": "每等级1个类人生物, 任意两者之间的距离不超过30尺",
       "description": "变化系 · 每等级1个类人生物, 任意两者之间的距离不超过30尺",
@@ -28460,7 +29297,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "通灵者": "page_264.html"
       },
@@ -28523,11 +29360,15 @@
         "圣武士": 3,
         "女巫": 3,
         "战斗祭司": 3,
-        "调查员": 3
+        "调查员": 3,
+        "导魂者": 3
       },
       "spellLevel": 3,
       "school": "咒法系 (医疗)",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "targetText": "接触到的生物",
@@ -28598,10 +29439,13 @@
         "萨满": 3,
         "通灵者": 3,
         "催眠师": 3,
+        "导师": 3,
         "奥能师": 4,
         "战斗祭司": 3,
         "调查员": 3,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "防护系",
@@ -28610,7 +29454,10 @@
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "levelNotes": [
         {
@@ -28683,16 +29530,22 @@
         "唤魂师": 3,
         "猎人": 3,
         "萨满": 3,
+        "导师": 3,
         "战斗祭司": 3,
-        "调查员": 3
+        "调查员": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
-        "萨满": "page_114.html"
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -28757,7 +29610,9 @@
         "催眠师": 1,
         "异能者": 1,
         "战斗祭司": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系",
@@ -28767,7 +29622,9 @@
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟",
@@ -28828,14 +29685,18 @@
         "圣武士": 2,
         "唤魂师": 2,
         "萨满": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -28961,14 +29822,16 @@
         "猎人": 3,
         "萨满": 4,
         "战斗祭司": 4,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4
       },
       "spellLevel": 3,
       "school": "防护系 [痛苦]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
-        "萨满": "page_114.html"
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "levelNotes": [
         {
@@ -29040,7 +29903,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -29106,7 +29969,8 @@
         "秘学士": 6,
         "解放召唤师": 6,
         "异能者": 7,
-        "奥能师": 6
+        "奥能师": 6,
+        "导魂者": 6
       },
       "spellLevel": 5,
       "school": "防护系",
@@ -29115,7 +29979,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级 (可解消)",
@@ -29253,9 +30118,12 @@
         "秘学士": 2,
         "解放召唤师": 2,
         "异能者": 2,
+        "导师": 2,
         "奥能师": 2,
         "战斗祭司": 2,
-        "调查员": 2
+        "调查员": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 1,
       "school": "防护系",
@@ -29263,11 +30131,14 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -29351,19 +30222,21 @@
         "异能者": 0,
         "奥能师": 0,
         "战斗祭司": 0,
-        "歌者": 0
+        "歌者": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "防护系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟",
@@ -29435,8 +30308,11 @@
         "唤魂师": 4,
         "萨满": 4,
         "催眠师": 4,
+        "导师": 4,
         "战斗祭司": 4,
-        "调查员": 4
+        "调查员": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "咒法系 (医疗)",
@@ -29444,7 +30320,10 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "3轮",
       "duration": "立即",
@@ -29567,16 +30446,20 @@
         "萨满": 2,
         "催眠师": 2,
         "战斗祭司": 2,
-        "调查员": 2
+        "调查员": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 1,
       "school": "咒法系 (医疗)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "3轮",
       "duration": "立即",
@@ -29757,11 +30640,15 @@
         "牧师": 5,
         "先知": 5,
         "审判者": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "变化系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "1轮/等级 (可解消)",
       "targetText": "自己",
@@ -29829,7 +30716,8 @@
         "秘学士": 2,
         "通灵者": 2,
         "异能者": 2,
-        "奥能师": 2
+        "奥能师": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
@@ -29837,7 +30725,8 @@
       "listSources": {
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级 (可解消)",
@@ -29900,7 +30789,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "标准动作",
@@ -29959,13 +30848,17 @@
         "先知": 1,
         "审判者": 1,
         "唤魂师": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系",
       "element": "",
       "listSources": {
-        "唤魂师": "page_1037.html"
+        "唤魂师": "page_1037.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -30242,19 +31135,23 @@
         "异能者": 4,
         "奥能师": 4,
         "战斗祭司": 5,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 5,
+        "财运先知": 4
       },
       "spellLevel": 3,
       "school": "预言系 (探知)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "1小时",
       "duration": "1分钟/等级",
@@ -30443,11 +31340,17 @@
         "牧师": 3,
         "先知": 3,
         "审判者": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 3,
       "school": "塑能系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "effectText": "射线",
@@ -30590,14 +31493,16 @@
         "秘学士": 3,
         "催眠师": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "10分钟",
       "duration": "永久",
@@ -30728,9 +31633,14 @@
         "解放召唤师": 2,
         "催眠师": 3,
         "异能者": 2,
+        "导师": 2,
         "奥能师": 2,
         "调查员": 2,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "双刃杀手": 2,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "预言系",
@@ -30741,7 +31651,15 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 6
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
@@ -30893,7 +31811,9 @@
         "异能者": 4,
         "奥能师": 5,
         "战斗祭司": 4,
-        "调查员": 5
+        "调查员": 5,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 3,
       "school": "塑能系",
@@ -30905,7 +31825,9 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "10分钟",
       "duration": "1轮",
@@ -31153,14 +32075,16 @@
         "唤魂师": 4,
         "催眠师": 4,
         "奥能师": 4,
-        "歌者": 4
+        "歌者": 4,
+        "双刃杀手": 4
       },
       "spellLevel": 4,
       "school": "幻术系 (幽影幻觉) [阴影]",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "见后文",
@@ -31595,7 +32519,8 @@
         "异能者": 2,
         "奥能师": 2,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2
       },
       "spellLevel": 2,
       "school": "塑能系 [音波]",
@@ -31603,7 +32528,8 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -31665,13 +32591,17 @@
         "审判者": 2,
         "圣武士": 2,
         "异能者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "防护系",
       "element": "",
       "listSources": {
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级 (可解消)",
@@ -31729,11 +32659,17 @@
         "牧师": 1,
         "先知": 1,
         "审判者": 1,
-        "战斗祭司": 1
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
       },
       "spellLevel": 1,
       "school": "防护系",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
       "targetText": "接触到的生物",
@@ -31853,7 +32789,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -32172,14 +33108,16 @@
         "法师": 3,
         "秘学士": 3,
         "异能者": 3,
-        "奥能师": 3
+        "奥能师": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1日/等级",
@@ -32242,14 +33180,18 @@
         "催眠师": 2,
         "异能者": 2,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "幻术系 (五官幻觉)",
       "element": "",
       "listSources": {
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "1轮",
       "duration": "1轮/等级 (可解消)",
@@ -32313,7 +33255,8 @@
         "催眠师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "幻术系 (虚假幻觉)",
@@ -32322,7 +33265,8 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "专注",
@@ -32448,14 +33392,16 @@
         "女巫": 6,
         "唤魂师": 5,
         "萨满": 6,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "死灵系 [死亡]",
       "element": "死亡",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -32530,8 +33476,10 @@
         "秘学士": 1,
         "催眠师": 1,
         "异能者": 1,
+        "导师": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -32540,7 +33488,9 @@
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "1轮",
       "duration": "1分钟/等级",
@@ -32610,7 +33560,7 @@
       "element": "寒冷",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -32679,7 +33629,8 @@
         "通灵者": 2,
         "异能者": 3,
         "奥能师": 3,
-        "歌者": 3
+        "歌者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 2,
       "school": "变化系",
@@ -32689,7 +33640,8 @@
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -32752,7 +33704,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "3轮",
       "duration": "直至触发 或 损毁",
@@ -32814,7 +33766,7 @@
       "school": "变化系 [土]",
       "element": "土",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -33076,13 +34028,15 @@
         "先知": 2,
         "秘学士": 2,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2
       },
       "spellLevel": 2,
       "school": "塑能系 [音波]",
       "element": "音波",
       "listSources": {
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -33174,7 +34128,7 @@
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "异能者": "page_309.html"
       },
       "castingTime": "标准动作",
@@ -33236,7 +34190,9 @@
         "萨满": 3,
         "通灵者": 2,
         "异能者": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
       },
       "spellLevel": 2,
       "school": "死灵系 [依赖语言]",
@@ -33245,7 +34201,9 @@
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "10分钟",
       "duration": "1分钟/等级",
@@ -33310,7 +34268,7 @@
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -33442,7 +34400,9 @@
         "秘学士": 4,
         "异能者": 4,
         "战斗祭司": 4,
-        "调查员": 4
+        "调查员": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "防护系",
@@ -33450,7 +34410,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -33569,7 +34531,8 @@
         "秘学士": 5,
         "异能者": 5,
         "战斗祭司": 5,
-        "调查员": 5
+        "调查员": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "防护系",
@@ -33577,7 +34540,8 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -33714,7 +34678,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "10分钟",
       "duration": "永久,直至能量散发 (可解消)",
@@ -33782,18 +34746,20 @@
         "通灵者": 2,
         "异能者": 2,
         "奥能师": 2,
-        "调查员": 2
+        "调查员": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -33866,7 +34832,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级 (可解消)",
@@ -33929,7 +34895,7 @@
       "school": "变化系 [土]",
       "element": "土",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -33991,7 +34957,9 @@
         "唤魂师": 2,
         "萨满": 2,
         "通灵者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 2,
       "school": "塑能系 [力场]",
@@ -33999,7 +34967,9 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "萨满": "page_114.html",
-        "通灵者": "page_264.html"
+        "通灵者": "page_264.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级 (可解消)",
@@ -34127,7 +35097,8 @@
         "秘学士": 2,
         "通灵者": 2,
         "异能者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2
       },
       "spellLevel": 2,
       "school": "预言系",
@@ -34136,7 +35107,8 @@
         "唤魂师": "page_1037.html",
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级",
@@ -34270,15 +35242,19 @@
         "萨满": 3,
         "秘学士": 3,
         "奥能师": 4,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3,
+        "双刃杀手": 4
       },
       "spellLevel": 3,
       "school": "变化系 [土]",
       "element": "土",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -34342,7 +35318,7 @@
       "school": "预言系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "异能者": "page_309.html"
       },
@@ -34537,7 +35513,8 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 3,
-        "歌者": 2
+        "歌者": 2,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [依赖语言, 影响心灵]",
@@ -34546,7 +35523,8 @@
         "秘学士": "page_1232.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级 或 直至完成",
@@ -34739,7 +35717,8 @@
         "异能者": 1,
         "奥能师": 1,
         "战斗祭司": 1,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 1
       },
       "spellLevel": 1,
       "school": "咒法系 (召唤) [见后文]",
@@ -34748,7 +35727,8 @@
         "唤魂师": "page_1037.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "1轮",
       "duration": "1轮/等级 (可解消)",
@@ -34817,7 +35797,8 @@
         "异能者": 2,
         "奥能师": 2,
         "战斗祭司": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2
       },
       "spellLevel": 2,
       "school": "咒法系 (召唤)",
@@ -34826,7 +35807,8 @@
         "唤魂师": "page_1037.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "description": "咒法系 (召唤)",
       "spellMode": "manual",
@@ -34885,14 +35867,16 @@
         "异能者": 3,
         "奥能师": 3,
         "战斗祭司": 3,
-        "歌者": 3
+        "歌者": 3,
+        "导魂者": 3
       },
       "spellLevel": 3,
       "school": "咒法系 (召唤)",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "description": "咒法系 (召唤)",
       "spellMode": "manual",
@@ -34954,7 +35938,8 @@
         "异能者": 4,
         "奥能师": 4,
         "战斗祭司": 4,
-        "歌者": 4
+        "歌者": 4,
+        "导魂者": 4
       },
       "spellLevel": 3,
       "school": "咒法系 (召唤)",
@@ -34963,7 +35948,8 @@
         "唤魂师": "page_1037.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "description": "咒法系 (召唤)",
       "spellMode": "manual",
@@ -35024,7 +36010,8 @@
         "异能者": 5,
         "奥能师": 5,
         "战斗祭司": 5,
-        "歌者": 5
+        "歌者": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "咒法系 (召唤)",
@@ -35033,7 +36020,8 @@
         "唤魂师": "page_1037.html",
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "description": "咒法系 (召唤)",
       "spellMode": "manual",
@@ -35092,7 +36080,8 @@
         "异能者": 6,
         "奥能师": 6,
         "战斗祭司": 6,
-        "歌者": 6
+        "歌者": 6,
+        "导魂者": 6
       },
       "spellLevel": 5,
       "school": "咒法系 (召唤)",
@@ -35100,7 +36089,8 @@
       "listSources": {
         "唤魂师": "page_1037.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "description": "咒法系 (召唤)",
       "spellMode": "manual",
@@ -35341,7 +36331,7 @@
       "school": "咒法系 (召唤)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "1轮",
@@ -35406,7 +36396,7 @@
       "school": "咒法系 (召唤)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "description": "咒法系 (召唤)",
@@ -35464,7 +36454,7 @@
       "school": "咒法系 (召唤) [可变]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "description": "咒法系 (召唤) [可变]",
@@ -35522,7 +36512,7 @@
       "school": "咒法系 (召唤) [可变]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "description": "咒法系 (召唤) [可变]",
@@ -35579,7 +36569,7 @@
       "school": "咒法系 (召唤) [可变]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "description": "咒法系 (召唤) [可变]",
@@ -35636,7 +36626,7 @@
       "school": "咒法系 (召唤) [可变]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "description": "咒法系 (召唤) [可变]",
@@ -35860,15 +36850,20 @@
         "萨满": 2,
         "解放召唤师": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "咒法系 (召唤)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "双刃杀手": "page_292.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 4
       },
       "castingTime": "1轮",
       "duration": "专注 + 2轮",
@@ -36060,13 +37055,15 @@
         "女巫": 6,
         "秘学士": 4,
         "奥能师": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 4,
       "school": "死灵系 [情绪, 恐惧, 影响心灵]",
       "element": "",
       "listSources": {
-        "秘学士": "page_1232.html"
+        "秘学士": "page_1232.html",
+        "导魂者": "page_1376.html"
       },
       "saveText": "意志, 通过则无效",
       "components": "语言、姿势、材料",
@@ -36186,14 +37183,16 @@
         "秘学士": 4,
         "催眠师": 5,
         "奥能师": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "死灵系 [邪恶,痛苦]",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导魂者": "page_1376.html"
       },
       "components": "语言、姿势、材料",
       "description": "死灵系 [邪恶,痛苦]",
@@ -36250,14 +37249,16 @@
         "秘学士": 4,
         "催眠师": 6,
         "奥能师": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 4,
       "school": "惑控系 (魅惑) [影响心灵]",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导魂者": "page_1376.html"
       },
       "saveText": "意志, 通过则无效",
       "components": "语言、姿势、材料",
@@ -36315,14 +37316,16 @@
         "秘学士": 4,
         "催眠师": 5,
         "奥能师": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "惑控系 (胁迫) [影响心灵]",
       "element": "",
       "listSources": {
         "秘学士": "page_1232.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导魂者": "page_1376.html"
       },
       "saveText": "意志, 通过则无效",
       "components": "语言、姿势、材料",
@@ -36764,7 +37767,8 @@
         "通灵者": 4,
         "催眠师": 4,
         "异能者": 4,
-        "奥能师": 5
+        "奥能师": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "预言系",
@@ -36773,7 +37777,8 @@
         "唤魂师": "page_1037.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
@@ -37163,10 +38168,14 @@
         "通灵者": 2,
         "催眠师": 2,
         "异能者": 3,
+        "导师": 3,
         "奥能师": 3,
         "战斗祭司": 4,
         "调查员": 3,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "财运先知": 3
       },
       "spellLevel": 2,
       "school": "预言系",
@@ -37177,7 +38186,11 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -37238,6 +38251,7 @@
         "萨满": 0,
         "秘学士": 0,
         "催眠师": 0,
+        "导师": 0,
         "奥能师": 0
       },
       "spellLevel": 0,
@@ -37246,7 +38260,8 @@
       "listSources": {
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "催眠师": "page_304.html"
+        "催眠师": "page_304.html",
+        "导师": "page_862.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -37308,7 +38323,8 @@
         "通灵者": 2,
         "催眠师": 2,
         "异能者": 2,
-        "奥能师": 2
+        "奥能师": 2,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [影响心灵]",
@@ -37318,7 +38334,8 @@
         "唤魂师": "page_1037.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "财运先知": "page_782.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级",
@@ -37514,7 +38531,7 @@
       "school": "变化系 [土]",
       "element": "土",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "标准动作",
@@ -37581,7 +38598,7 @@
       "school": "变化系 [土]",
       "element": "土",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "秘学士": "page_1232.html"
       },
       "castingTime": "标准动作",
@@ -37645,7 +38662,7 @@
       "school": "咒法系 (传送)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -37775,7 +38792,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -37837,7 +38854,7 @@
       "school": "咒法系 (传送)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html"
       },
       "levelNotes": [
         {
@@ -37969,9 +38986,11 @@
         "通灵者": 4,
         "催眠师": 6,
         "异能者": 5,
+        "导师": 5,
         "奥能师": 6,
         "战斗祭司": 5,
-        "调查员": 6
+        "调查员": 6,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "预言系",
@@ -37983,7 +39002,9 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",
@@ -38057,7 +39078,11 @@
         "通灵者": 1,
         "异能者": 1,
         "奥能师": 1,
-        "调查员": 1
+        "调查员": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1,
+        "双刃杀手": 1,
+        "财运先知": 1
       },
       "spellLevel": 1,
       "school": "预言系",
@@ -38065,7 +39090,14 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "双刃杀手": 2
       },
       "castingTime": "标准动作",
       "duration": "见后文",
@@ -38125,13 +39157,15 @@
         "法师": 6,
         "唤魂师": 6,
         "奥能师": 6,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "死灵系",
       "element": "",
       "listSources": {
-        "唤魂师": "page_1037.html"
+        "唤魂师": "page_1037.html",
+        "导魂者": "page_1376.html"
       },
       "areaText": "半径40尺爆发范围内的不死生物",
       "saveText": "意志, 通过则无效",
@@ -38193,14 +39227,18 @@
         "异能者": 2,
         "战斗祭司": 2,
         "调查员": 2,
-        "歌者": 1
+        "歌者": 1,
+        "导魂者": 2,
+        "吸血鬼猎人": 2
       },
       "spellLevel": 1,
       "school": "防护系",
       "element": "",
       "listSources": {
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
       },
       "castingTime": "标准动作",
       "duration": "24小时",
@@ -38260,13 +39298,15 @@
         "德鲁伊": 5,
         "审判者": 5,
         "猎人": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 5,
       "school": "塑能系 [邪恶]",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html"
+        "猎人": "page_103.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "24小时",
       "components": "语言、姿势、材料",
@@ -38378,11 +39418,17 @@
         "牧师": 4,
         "先知": 4,
         "审判者": 4,
-        "战斗祭司": 4
+        "战斗祭司": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
       },
       "spellLevel": 4,
       "school": "塑能系 [邪恶]",
       "element": "",
+      "listSources": {
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即 (1d4轮)",
       "areaText": "半径20尺扩散区域",
@@ -38670,7 +39716,8 @@
         "催眠师": 1,
         "异能者": 1,
         "奥能师": 1,
-        "歌者": 1
+        "歌者": 1,
+        "双刃杀手": 1
       },
       "spellLevel": 1,
       "school": "幻术系 (虚假幻觉)",
@@ -38680,7 +39727,8 @@
         "解放召唤师": "page_248.html",
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级 (可解消)",
@@ -38745,17 +39793,19 @@
         "萨满": 0,
         "通灵者": 0,
         "异能者": 0,
-        "战斗祭司": 0
+        "战斗祭司": 0,
+        "导魂者": 0
       },
       "spellLevel": 0,
       "school": "变化系",
       "element": "",
       "listSources": {
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1分钟",
@@ -38947,6 +39997,7 @@
         "萨满": 5,
         "秘学士": 4,
         "解放召唤师": 4,
+        "导师": 4,
         "奥能师": 4
       },
       "spellLevel": 3,
@@ -38954,10 +40005,11 @@
       "element": "火",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "导师": "page_862.html"
       },
       "castingTime": "标准动作",
       "effectText": "至多每等级20尺长的不透明火墙, 或者半径至多为每两个等级5尺半径的",
@@ -39225,17 +40277,21 @@
         "萨满": 6,
         "秘学士": 5,
         "解放召唤师": 5,
+        "导师": 5,
         "奥能师": 5,
-        "战斗祭司": 5
+        "战斗祭司": 5,
+        "导魂者": 5
       },
       "spellLevel": 4,
       "school": "咒法系 (创造)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -39298,7 +40354,7 @@
       "school": "咒法系 (创造)",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html"
       },
       "castingTime": "标准动作",
@@ -39363,7 +40419,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html"
       },
@@ -39435,17 +40491,21 @@
         "异能者": 3,
         "奥能师": 3,
         "战斗祭司": 3,
-        "调查员": 3
+        "调查员": 3,
+        "导魂者": 3,
+        "双刃杀手": 3
       },
       "spellLevel": 3,
       "school": "变化系",
       "element": "",
       "listSources": {
         "血脉狂怒者": "page_100.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "解放召唤师": "page_248.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "2小时/等级",
@@ -39508,16 +40568,18 @@
         "萨满": 3,
         "通灵者": 2,
         "异能者": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 2,
       "school": "变化系 [水]",
       "element": "水",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "10分钟/等级 (可解消)",
@@ -39849,7 +40911,10 @@
         "催眠师": 2,
         "异能者": 2,
         "奥能师": 2,
-        "歌者": 2
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "双刃杀手": 2
       },
       "spellLevel": 2,
       "school": "变化系 [气]",
@@ -39857,7 +40922,10 @@
       "listSources": {
         "通灵者": "page_264.html",
         "催眠师": "page_304.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
       },
       "castingTime": "标准动作",
       "duration": "不超过1小时/等级或者直至能量发散 (持续时间结束)",
@@ -39918,13 +40986,15 @@
         "德鲁伊": 7,
         "萨满": 7,
         "战斗祭司": 6,
-        "调查员": 6
+        "调查员": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "变化系 [气]",
       "element": "",
       "listSources": {
-        "萨满": "page_114.html"
+        "萨满": "page_114.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1小时/等级 (可解消)",
@@ -39994,7 +41064,8 @@
         "秘学士": 3,
         "解放召唤师": 3,
         "奥能师": 3,
-        "战斗祭司": 3
+        "战斗祭司": 3,
+        "导魂者": 3
       },
       "spellLevel": 2,
       "school": "塑能系 [气]",
@@ -40002,10 +41073,11 @@
       "listSources": {
         "血脉狂怒者": "page_100.html",
         "唤魂师": "page_1037.html",
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html",
-        "解放召唤师": "page_248.html"
+        "解放召唤师": "page_248.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "1轮/等级",
@@ -40133,7 +41205,7 @@
       "school": "变化系",
       "element": "",
       "listSources": {
-        "猎人": "page_105.html",
+        "猎人": "page_103.html",
         "萨满": "page_114.html",
         "秘学士": "page_1232.html"
       },
@@ -40192,11 +41264,15 @@
       "spellLevels": {
         "牧师": 7,
         "先知": 7,
-        "审判者": 6
+        "审判者": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "塑能系 [混乱, 音波]",
       "element": "音波",
+      "listSources": {
+        "导魂者": "page_1376.html"
+      },
       "castingTime": "标准动作",
       "duration": "立即",
       "areaText": "以你为中心, 半径40尺扩散区域内的非混乱生物",
@@ -40256,13 +41332,15 @@
         "先知": 6,
         "德鲁伊": 8,
         "异能者": 7,
-        "战斗祭司": 6
+        "战斗祭司": 6,
+        "导魂者": 6
       },
       "spellLevel": 6,
       "school": "咒法系 (传送)",
       "element": "",
       "listSources": {
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
       },
       "castingTime": "标准动作",
       "duration": "立即",
@@ -40385,14 +41463,23 @@
         "女巫": 2,
         "通灵者": 2,
         "异能者": 2,
-        "战斗祭司": 2
+        "战斗祭司": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "财运先知": 2
       },
       "spellLevel": 2,
       "school": "惑控系 (胁迫) [影响心灵]",
       "element": "",
       "listSources": {
         "通灵者": "page_264.html",
-        "异能者": "page_309.html"
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "财运先知": "page_782.html"
+      },
+      "minClassLevels": {
+        "财运先知": 4
       },
       "castingTime": "标准动作",
       "duration": "1分钟/等级",

@@ -486,6 +486,7 @@ export function createActionAimingSystem() {
             {
               id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
               type: 'combat',
+              sceneId: scene.id, channel: 'scene',
               text: formatActionSummaryText(applied.resolution),
               createdAt: now,
               sender: { id: 'offline', name: '本地 GM', role: 'gm' },
@@ -503,6 +504,7 @@ export function createActionAimingSystem() {
             {
               id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
               type: 'combat',
+              sceneId: scene.id, channel: 'scene',
               text: formatActionSummaryText(pendingData),
               createdAt: now,
               sender: { id: 'offline', name: '本地 GM', role: 'gm' },
