@@ -98,11 +98,12 @@ test('preload exposes bounded launcher operations without filesystem or raw IPC 
     },
   });
   assert.equal(Object.isFrozen(exposed), true);
-  assert.deepEqual(Object.keys(exposed).sort(), ['exit', 'importLegacyDirectory', 'importPackage', 'importWorld', 'installUpdate', 'launchWorld', 'openDataDirectory', 'openGameInBrowser', 'setPort', 'showSetup'].sort());
+  assert.deepEqual(Object.keys(exposed).sort(), ['exit', 'importLegacyDirectory', 'importPackage', 'importWorld', 'installUpdate', 'launchWorld', 'openDataDirectory', 'openGameInBrowser', 'pf1eBook', 'setPort', 'showSetup'].sort());
   await exposed.launchWorld('world-test');
   await exposed.importPackage('map');
   await exposed.importLegacyDirectory('C:/private-do-not-read');
-  assert.deepEqual(invoked, [['rpgmap:launch-world', 'world-test'], ['rpgmap:import-package', 'map'], ['rpgmap:import-legacy-directory']]);
+  await exposed.pf1eBook('import', 'C:/private-do-not-read');
+  assert.deepEqual(invoked, [['rpgmap:launch-world', 'world-test'], ['rpgmap:import-package', 'map'], ['rpgmap:import-legacy-directory'], ['rpgmap:pf1e-book', 'import']]);
   for (const forbidden of ['readFile', 'writeFile', 'exec', 'spawn', 'ipcRenderer', 'send', 'invoke', 'require']) assert.equal(exposed[forbidden], undefined);
 });
 
@@ -235,6 +236,10 @@ test('desktop package allowlist excludes campaign data, raw maps and source maps
     'resources/app/assets/phase6-screenshot-3.png',
     'resources/app/assets/test-room.js',
     'resources/server/benchmark-log.mjs',
+      'resources/server/source-audit.json',
+      'resources/bundled-compendium/pf1e/preview.json',
+      'resources/bundled-compendium/pf1e/source-audit.json',
+      'resources/server/private.chm',
     'resources/app/assets/runtime.svg',
     'resources/app/assets/lanzhou-123.json',
     'resources/app/Lanzhou-1.1.5.rpgmap',

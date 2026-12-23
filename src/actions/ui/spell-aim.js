@@ -4,6 +4,7 @@ import { readConnectionState } from '../../multiplayer/connection-state.js';
 import { escapeHtml } from '../../ui/html.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
 import { previewSpellCast } from '../spell-cast.js';
+import { spellLevelFor } from '../../rulesets/pf1e/casting.js';
 import { summarizeActionCard } from './io.js';
 
 function role(api) {
@@ -12,10 +13,24 @@ function role(api) {
   return readRuntimeState(api).audienceProjection ? 'player' : 'offline';
 }
 
+export function castingOptions(api, casterActor, spellId) {
+  if (!casterActor) return {};
+  const sources = api.ruleset.actor.derive(casterActor).spellcasting?.sources;
+  if (!sources?.length) return {};
+  const options = sources.map(source => ({
+    id: source.id, name: source.name, level: spellLevelFor(source, spellId), pools: source.pools,
+    known: (source.type === 'spontaneous' ? source.knownSpellIds : source.spellbook).includes(spellId),
+  })).filter(s => s.known && s.level != null);
+  return { options, castingSourceId: options[0]?.id, chooseSource: sources.length > 1 };
+}
+
 export function spellPayload(session, isGm, confirm = false) {
   const { spell, action, casterToken, selectedTargetIds, targetPoint, headingDeg } = session;
   if (!casterToken) throw new Error('请先选中地图上的施法者');
   const payload = { sceneId: spell.sceneId, casterTokenId: casterToken.id, spellId: action.id };
+  if (confirm && spell.chooseSource) throw new Error('请先选择施法职业');
+  if (spell.castingSourceId) payload.castingSourceId = spell.castingSourceId;
+  if (spell.preparedSlotId) payload.preparedSlotId = spell.preparedSlotId;
   if (['single', 'multi'].includes(action.targeting.mode)) payload.targetIds = [...selectedTargetIds];
   else if (action.targeting.mode !== 'self') {
     if (isGm && spell.areaId) payload.areaId = spell.areaId;
@@ -39,6 +54,8 @@ export function spellPreview(api, session) {
   const { spell } = session;
   try {
     const result = previewSpellCast(state, spellPayload(session, gm), { mapPackage: api.mapPackage, ruleset: api.ruleset, source });
+    spell.preparedSlotId ||= result.preparedSlotId;
+    if (spell.chooseSource) result.errors.unshift('请选择施法职业');
     const scene = state.preferences?.worldV2?.scenes?.find(s => s.id === spell.sceneId);
     spell.hits = result.targetIds || [];
     const hitTokens = spell.hits.map(id => api.tokens.get(id)).filter(Boolean);
@@ -56,6 +73,7 @@ export function spellControls(api, session, preview, state, allies, unit) {
   const { gm, hitTokens, templates, resource, errors = [], gmNotes = [] } = preview;
   const controllable = gm && area && !preview.centered;
   const hints = [];
+  if (preview.sourceName && !spell.chooseSource) hints.push(`${preview.sourceName} CL ${preview.casterLevel} · DC ${preview.dc}`);
   const modeLabel = { automatic: '自动结算', assisted: '辅助结算', manual: '主持人裁定' }[preview.mode];
   if (modeLabel) hints.push(modeLabel);
   if (resource) hints.push(`${resource.spellLevel}环 ${resource.current}/${resource.max} · 消耗 ${resource.amount}`);
@@ -73,7 +91,7 @@ export function spellControls(api, session, preview, state, allies, unit) {
     return `<button type="button" data-spell-target="${escapeHtml(token.id)}" aria-pressed="${!spell.excluded?.has(token.id)}">${escapeHtml(name)}</button>`;
   }).join('') : '';
   const selected = hitTokens.filter(t => !spell.excluded?.has(t.id));
-  const allowed = !session.submitting && state.canConfirm && !errors.length && (!area || locked)
+  const allowed = !session.submitting && !spell.chooseSource && state.canConfirm && !errors.length && (!area || locked)
     && (!spell.excluded?.size || selected.length) && resource?.sufficient !== false;
   const note = gm ? gmNotes.join(' · ') : preview.mode && preview.mode !== 'automatic' ? '部分效果需要主持人裁定' : '';
   const warning = errors.filter(msg => msg !== '请选择有效目标' || locked).join(' · ') || (resource?.sufficient === false ? '剩余环位不足' : '');
@@ -88,6 +106,13 @@ export function spellControls(api, session, preview, state, allies, unit) {
     </div>
     ${details.length ? `<small class="spell-aim-stats">${escapeHtml(details.join(' · '))}</small>` : ''}
     <div class="spell-aim-info">
+      ${spell.chooseSource || spell.options?.length > 1 ? `<select data-spell-source aria-label="施法职业">
+        ${spell.chooseSource ? '<option value="" disabled selected>选择施法职业</option>' : ''}
+        ${spell.options.map(o => `<option value="${escapeHtml(o.id)}"${!spell.chooseSource && o.id === spell.castingSourceId ? ' selected' : ''}>${escapeHtml(o.name)} · ${o.level} 环</option>`).join('')}
+      </select>` : ''}
+      ${!spell.chooseSource && preview.choices?.length ? `<select data-spell-slot aria-label="准备位">
+        ${preview.choices.map((s, i) => `<option value="${escapeHtml(s.id)}"${s.id === spell.preparedSlotId ? ' selected' : ''}>${escapeHtml(spell.options?.find(o => o.id === spell.castingSourceId)?.pools.find(p => p.id === s.poolId)?.name || '准备位')} · ${i + 1}</option>`).join('')}
+      </select>` : ''}
       <span>${escapeHtml(selection)}</span>
       ${controllable && templates.length ? `<select data-spell-area aria-label="选用已保存模板"><option value="">地图瞄准</option>${templates.map(t => `<option value="${escapeHtml(t.id)}"${t.id === spell.areaId ? ' selected' : ''}>${escapeHtml(t.name || t.id)}</option>`).join('')}</select>` : ''}
       ${controllable && !preview.alliesOnly ? allies : ''}

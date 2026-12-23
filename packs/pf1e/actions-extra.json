@@ -1,0 +1,7153 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "actions",
+  "packId": "pf1e-extra-actions",
+  "name": "PF1e 武器攻击和战技",
+  "version": "1.0.0",
+  "exportedAt": "2026-12-20T10:09:48.152Z",
+  "items": [
+    {
+      "id": "chm-combat-bull-rush",
+      "name": "战技：冲撞",
+      "description": "成功沿直线推开目标 5 尺。每超过 CMD 5 点，再增加 5 尺。遇障碍停止。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": 1
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "chm-combat-sunder",
+      "name": "战技：击破武器",
+      "description": "成功后由 GM 选择物品并核算硬度、物品生命和伤害。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": 1
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "chm-combat-overrun",
+      "name": "战技：闯越",
+      "description": "超过 CMD 至少 5 点使目标倒地。移动路线和避让由 GM 确认。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": 1
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "chm-combat-dirty-trick",
+      "name": "战技：阴招",
+      "description": "默认采用目盲。持续 1 轮，每超过 CMD 5 点额外持续 1 轮。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": 1
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "chm-combat-drag",
+      "name": "战技：拖拽",
+      "description": "成功后拉向自己。由 GM 核对自身后退路径和目标移动距离。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": 1
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "chm-combat-reposition",
+      "name": "战技：移位",
+      "description": "成功后 GM 在触及范围内选择落点并核对危险地形。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": 1
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "chm-combat-steal",
+      "name": "战技：盗取",
+      "description": "由 GM 裁定指定物品可否取走及固定方式带来的调整。",
+      "category": "ability",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 0,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": 1
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.cmb",
+        "critThreatMin": 20,
+        "critMultiplier": 1,
+        "confirmCrit": false,
+        "defenseStat": "cmd",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": null,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      }
+    },
+    {
+      "id": "chm-weapon-黄铜指虎",
+      "name": "黄铜指虎",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "黄铜指虎伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-拳套",
+      "name": "拳套",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "钝击或穿刺",
+            "woundType": "L",
+            "label": "拳套伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-铁手套",
+      "name": "铁手套",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "铁手套伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-轻型硬头锤",
+      "name": "轻型硬头锤",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "轻型硬头锤伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-拳刃",
+      "name": "拳刃",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "拳刃伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-镰刀",
+      "name": "镰刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "镰刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-带刺铁手套",
+      "name": "带刺铁手套",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "带刺铁手套伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-木桩",
+      "name": "木桩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "木桩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-木棒",
+      "name": "木棒",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "木棒伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-重型硬头锤",
+      "name": "重型硬头锤",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "重型硬头锤伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-钉头锤",
+      "name": "钉头锤",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "钝击和穿刺",
+            "woundType": "L",
+            "label": "钉头锤伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-短矛",
+      "name": "短矛",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "短矛伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-刺刀",
+      "name": "刺刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "刺刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-猎猪矛",
+      "name": "猎猪矛",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "猎猪矛伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-长矛",
+      "name": "长矛",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "长矛伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-木棍",
+      "name": "木棍",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "木棍伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-spear-矛",
+      "name": "矛",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "Spear 矛伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-吹箭",
+      "name": "吹箭",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d2",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "吹箭伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-飞镖",
+      "name": "飞镖",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "飞镖伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-重弩",
+      "name": "重弩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bolts",
+        "itemName": "弩矢",
+        "perShot": 1
+      },
+      "rangeMeters": 36,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 36,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "重弩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-轻弩",
+      "name": "轻弩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bolts",
+        "itemName": "弩矢",
+        "perShot": 1
+      },
+      "rangeMeters": 24,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 24,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "轻弩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-投石索",
+      "name": "投石索",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-sling",
+        "itemName": "投石索弹丸",
+        "perShot": 1
+      },
+      "rangeMeters": 15,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 15,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "投石索伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-蝴蝶双刀",
+      "name": "蝴蝶双刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "蝴蝶双刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-宽短剑",
+      "name": "宽短剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺或挥砍",
+            "woundType": "L",
+            "label": "宽短剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-手斧",
+      "name": "手斧",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "手斧伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-反曲刀",
+      "name": "反曲刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "反曲刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-轻锤",
+      "name": "轻锤",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "轻锤伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-轻型镐",
+      "name": "轻型镐",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "轻型镐伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-闷棍",
+      "name": "闷棍",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击/非致命",
+            "woundType": "B",
+            "label": "闷棍伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-双钩",
+      "name": "双钩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "双钩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-甲刺",
+      "name": "甲刺",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "甲刺伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-飞斧",
+      "name": "飞斧",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "飞斧伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-旋棍",
+      "name": "旋棍",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "旋棍伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-重型镐",
+      "name": "重型镐",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "重型镐伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-轻型链枷",
+      "name": "轻型链枷",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "轻型链枷伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-九环大刀",
+      "name": "九环大刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "九环大刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-细剑",
+      "name": "细剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "细剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-弯刀",
+      "name": "弯刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "弯刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-倒钩矛",
+      "name": "倒钩矛",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺或挥砍",
+            "woundType": "L",
+            "label": "倒钩矛伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-杖剑",
+      "name": "杖剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "杖剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-三叉戟",
+      "name": "三叉戟",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "三叉戟伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-战锤",
+      "name": "战锤",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "战锤伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-新月战斧",
+      "name": "新月战斧",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "新月战斧伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-巨木棒",
+      "name": "巨木棒",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "巨木棒伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-halberd-戟",
+      "name": "戟",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "穿刺或挥砍",
+            "woundType": "L",
+            "label": "Halberd 戟伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-重型链枷",
+      "name": "重型链枷",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "重型链枷伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-钩镰枪",
+      "name": "钩镰枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "钩镰枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-斩马刀",
+      "name": "斩马刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "穿刺或挥砍",
+            "woundType": "L",
+            "label": "斩马刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-长枪",
+      "name": "长枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "长枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-鹤嘴锄",
+      "name": "鹤嘴锄",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "鹤嘴锄伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-禅杖",
+      "name": "禅杖",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击，穿刺 或挥砍",
+            "woundType": "L",
+            "label": "禅杖伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-薙刀",
+      "name": "薙刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "薙刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-野太刀",
+      "name": "野太刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "穿刺或挥砍",
+            "woundType": "L",
+            "label": "野太刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-刺叉",
+      "name": "刺叉",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "刺叉伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-三节棍",
+      "name": "三节棍",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "三节棍伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-巨镰",
+      "name": "巨镰",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d4+@abilities.str.mod",
+            "damageType": "穿刺或挥砍",
+            "woundType": "L",
+            "label": "巨镰伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-三股叉",
+      "name": "三股叉",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "三股叉伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-飞轮",
+      "name": "飞轮",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "飞轮伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-复合长弓",
+      "name": "复合长弓",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-arrows",
+        "itemName": "箭矢",
+        "perShot": 1
+      },
+      "rangeMeters": 33,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 33,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "复合长弓伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-复合短弓",
+      "name": "复合短弓",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-arrows",
+        "itemName": "箭矢",
+        "perShot": 1
+      },
+      "rangeMeters": 21,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 21,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "复合短弓伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-重标枪",
+      "name": "重标枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "重标枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-短弓",
+      "name": "短弓",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-arrows",
+        "itemName": "箭矢",
+        "perShot": 1
+      },
+      "rangeMeters": 18,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 18,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "短弓伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-袖箭",
+      "name": "袖箭",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 12,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 12,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "袖箭伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-短棒",
+      "name": "短棒",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "短棒伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-峨眉刺",
+      "name": "峨眉刺",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "峨眉刺伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-铁骨扇",
+      "name": "铁骨扇",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "铁骨扇伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-单镰",
+      "name": "单镰",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "单镰伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-双节棍",
+      "name": "双节棍",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "双节棍伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-拳剑",
+      "name": "拳剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "拳剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-钩刀",
+      "name": "钩刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "钩刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-折剑匕首",
+      "name": "折剑匕首",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "折剑匕首伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-手甲钩",
+      "name": "手甲钩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "手甲钩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-胁差",
+      "name": "胁差",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "穿刺或挥砍",
+            "woundType": "L",
+            "label": "胁差伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-重剑",
+      "name": "重剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "重剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-反曲剑",
+      "name": "反曲剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "反曲剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-武士刀",
+      "name": "武士刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "武士刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-九节鞭",
+      "name": "九节鞭",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "九节鞭伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-钩剑",
+      "name": "钩剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "钩剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-软剑",
+      "name": "软剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "软剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-长鞭",
+      "name": "长鞭",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "挥砍/非致命",
+            "woundType": "B",
+            "label": "长鞭伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-长棒",
+      "name": "长棒",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "长棒伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-双头链枷",
+      "name": "双头链枷",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "双头链枷伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-手杖刀",
+      "name": "手杖刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "手杖刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-双镰",
+      "name": "双镰",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "双镰伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-鱼叉",
+      "name": "鱼叉",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "鱼叉伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-锁镰",
+      "name": "锁镰",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d3+@abilities.str.mod",
+            "damageType": "钝击或挥砍",
+            "woundType": "L",
+            "label": "锁镰伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-流星锤",
+      "name": "流星锤",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "流星锤伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-刺链",
+      "name": "刺链",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d4+@abilities.str.mod",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "刺链伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-双刃剑",
+      "name": "双刃剑",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "双刃剑伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-回力镖",
+      "name": "回力镖",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 9,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "钝击",
+            "woundType": "L",
+            "label": "回力镖伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-双发弩",
+      "name": "双发弩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bolts",
+        "itemName": "弩矢",
+        "perShot": 1
+      },
+      "rangeMeters": 24,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 24,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "双发弩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-手弩",
+      "name": "手弩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bolts",
+        "itemName": "弩矢",
+        "perShot": 1
+      },
+      "rangeMeters": 9,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "手弩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-连发手弩",
+      "name": "连发手弩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bolts",
+        "itemName": "弩矢",
+        "perShot": 1
+      },
+      "rangeMeters": 9,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 9,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "连发手弩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-连发重弩",
+      "name": "连发重弩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bolts",
+        "itemName": "弩矢",
+        "perShot": 1
+      },
+      "rangeMeters": 36,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 36,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "连发重弩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-连发轻弩",
+      "name": "连发轻弩",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bolts",
+        "itemName": "弩矢",
+        "perShot": 1
+      },
+      "rangeMeters": 24,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 24,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 19,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "连发轻弩伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-绳镖",
+      "name": "绳镖",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4",
+            "damageType": "穿刺",
+            "woundType": "L",
+            "label": "绳镖伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-登舰斧",
+      "name": "登舰斧",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 3,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍或穿刺",
+            "woundType": "L",
+            "label": "登舰斧伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-水兵刀",
+      "name": "水兵刀",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "水兵刀伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-飞爪",
+      "name": "飞爪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d4+@abilities.str.mod",
+            "damageType": "挥砍或穿刺",
+            "woundType": "L",
+            "label": "飞爪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-斩矛",
+      "name": "斩矛",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 1.5,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "bonusFormula": "@combat.meleeAttack",
+        "critThreatMin": 18,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L",
+            "label": "斩矛伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-双管手枪",
+      "name": "双管手枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bullets",
+        "itemName": "火器子弹",
+        "perShot": 1
+      },
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "钝击和穿刺",
+            "woundType": "L",
+            "label": "双管手枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-手枪",
+      "name": "手枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bullets",
+        "itemName": "火器子弹",
+        "perShot": 1
+      },
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "钝击和穿刺",
+            "woundType": "L",
+            "label": "手枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-滑膛枪",
+      "name": "滑膛枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bullets",
+        "itemName": "火器子弹",
+        "perShot": 1
+      },
+      "rangeMeters": 12,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 12,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d12",
+            "damageType": "钝击和穿刺",
+            "woundType": "L",
+            "label": "滑膛枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-左轮手枪",
+      "name": "左轮手枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bullets",
+        "itemName": "火器子弹",
+        "perShot": 1
+      },
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "钝击和穿刺",
+            "woundType": "L",
+            "label": "左轮手枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-步枪",
+      "name": "步枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bullets",
+        "itemName": "火器子弹",
+        "perShot": 1
+      },
+      "rangeMeters": 24,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 24,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 4,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d10",
+            "damageType": "钝击和穿刺",
+            "woundType": "L",
+            "label": "步枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "chm-weapon-霰弹枪",
+      "name": "霰弹枪",
+      "description": "按中型武器结算。请 GM 核对熟练、持握方式和特殊效果。",
+      "category": "attack",
+      "ammo": {
+        "itemId": "gear-ammo-bullets",
+        "itemName": "火器子弹",
+        "perShot": 1
+      },
+      "rangeMeters": 6,
+      "cost": {
+        "type": "action",
+        "label": "标准动作"
+      },
+      "targeting": {
+        "mode": "single",
+        "sizeMeters": 6,
+        "widthMeters": 0,
+        "angleDeg": 60,
+        "includeAllies": false,
+        "includeSelf": false,
+        "maxTargets": null
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged",
+        "bonusFormula": "@combat.rangedAttack",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "confirmCrit": true,
+        "defenseStat": "ac",
+        "saveAbility": null,
+        "dc": null,
+        "saveOutcome": "negates",
+        "partialMultiplier": 0.5,
+        "diceMode": null,
+        "target": null,
+        "threshold": 2,
+        "expression": ""
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8",
+            "damageType": "钝击和穿刺",
+            "woundType": "L",
+            "label": "霰弹枪伤害",
+            "multiplyOnCrit": true
+          }
+        ],
+        "healing": null,
+        "conditionalEffects": [],
+        "applyStatuses": [],
+        "removeStatuses": []
+      },
+      "terrain": {
+        "enabled": false,
+        "damageValue": 0,
+        "affectsDoors": false,
+        "affectsWalls": false,
+        "affectsDestructible": false,
+        "severeDamage": false,
+        "craterEnabled": false,
+        "categories": []
+      },
+      "automation": "assisted"
+    }
+  ]
+}

@@ -46,6 +46,18 @@ import { createPerformanceDiagnosticsSystem } from '../diagnostics/runtime.js';
 import { createTemplateLibrarySystem } from '../library/runtime.js';
 import { createJournalSystem } from '../journal/runtime.js';
 import { resolveRulesetReference, setActiveRuleset } from '../ruleset/index.js';
+import { registerPf1eSpells } from '../rulesets/pf1e/spell-index.js';
+
+async function loadSpellIndex() {
+  try {
+    const response = await fetch('/api/compendiums/pf1e-spell-index', { cache: 'no-cache' });
+    if (!response.ok) throw new Error(String(response.status));
+    registerPf1eSpells((await response.json()).spells);
+  } catch (error) {
+    registerPf1eSpells([]);
+    console.warn('未载入 PF1e 扩展法术索引，仅可使用基础法术', error);
+  }
+}
 
 export async function startMapRuntimeBase({
   appContainer,
@@ -68,7 +80,8 @@ export async function startMapRuntimeBase({
 } = {}) {
   const ruleset = resolveRulesetReference(rulesetReference);
   setActiveRuleset({ id: ruleset.id, version: ruleset.version });
-  const mapPackage = await mapPackageRegistry.load(mapReference);
+  const [mapPackage] = await Promise.all([mapPackageRegistry.load(mapReference),
+    ruleset.id === 'pf1e' && serverRuntime && loadSpellIndex()]);
   const initialLoad = await runtimeAdapters.prepare({ worldId, worldName, mapPackage, ruleset, storageAdapter,
     indexedDB: appContainer.ownerDocument.defaultView.indexedDB, raw: serverRuntime ? null : raw });
 

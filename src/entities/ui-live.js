@@ -1,3 +1,4 @@
+import { castingAllocations } from './sheet/casting.js';
 import { createActorFromImport, createActorFromCompendium, addFormToActor } from './model.js';
 import { isKeyboardShortcutBlocked } from '../ui/keyboard-guard.js';
 import {
@@ -990,6 +991,7 @@ export function createEntityUiTool(options = {}) {
           const canCastActions = Boolean(token) && canEditActions;
           const spellStrip = renderSpellSlotsStrip({
             actor: previewActor,
+            canManage: capabilities().canManageStructure,
             derived,
             rulesetId: api.ruleset?.id || actor.rulesetId || '',
             editable: actorSheet.context.editable,
@@ -1588,7 +1590,7 @@ export function createEntityUiTool(options = {}) {
           const item = allCompendiumItems().find(entry => String(entry?.id || entry?.name) === String(itemId));
           if (!item) return;
           try {
-            if (!await performCanonicalRuntimeOperation({ type: 'item.upsert', item: structuredClone(item) }, {
+            if (!await performCanonicalRuntimeOperation({ type: 'item.upsert', item: structuredClone(item), grant: true }, {
               source: 'compendium:item.grant',
               actorId: selected.actorId,
               tokenId: selected.synthetic ? selected.token.id : null,
@@ -1731,12 +1733,28 @@ export function createEntityUiTool(options = {}) {
             mode: 'new',
             title: '新建角色（选择类型与阵营）',
             defaultType: category,
+            allowGuidedCreation: Boolean(api.ruleset?.progression?.characterBuilder),
           });
           if (!choice) return;
           const created = createActorFromImport({}, { ruleset: api.ruleset });
           if (choice.name) created.name = choice.name;
           const actor = classifyNewImportedActor(created, choice.actorType, choice.disposition);
           Object.assign(actor, importLocation(actor.type));
+          if (choice.guided && actor.type==='pc') {
+            const { openLevelUpWizard } = await import('../ui/level-up-wizard.js');
+            await openLevelUpWizard({
+              actor, ruleset:api.ruleset, documentNode, creation:true,
+              onCommit:async ({result})=>{
+                if (!requireStructure()) throw new Error('当前用户不能新建角色');
+                if (store.actor(actor.id)) throw new Error('该角色已经创建，请刷新角色目录');
+                if (!await persistActorAndRender(result.actor,{source:'entities:actor.create'})) {
+                  throw new Error('创建未成功，草稿已保留。');
+                }
+                openSheet(result.actor.id);
+              },
+            });
+            return;
+          }
           if (!await persistActorAndRender(actor, { source: 'entities:actor.create' })) return;
           openSheet(actor.id);
         } else if (action === 'open') api.entities.openActor(actorId);
@@ -1849,8 +1867,21 @@ export function createEntityUiTool(options = {}) {
           return;
         }
 
+        const allocate = event.target.closest('[data-casting-allocate]');
+        const savePool = event.target.closest('[data-casting-save]');
+        if (allocate || savePool) {
+          if (!capabilities().canManageStructure || !requireRuntimeEdit(actor, record)) return;
+          const pool = savePool?.closest('[data-casting-pool]');
+          const operation = allocate
+            ? { type: 'casting.migrate', allocations: castingAllocations(allocate.closest('[data-casting-migration]')) }
+            : { type: 'casting.pool', castingSourceId: pool.closest('[data-casting-source]').dataset.castingSource,
+              name: savePool.dataset.castingSave, poolId: pool.dataset.castingPool,
+              spellIds: Array.from(pool.querySelectorAll('input:checked'), input => input.value) };
+          await performCanonicalRuntimeOperation(operation, { source: 'entities:actor.operation', record });
+          return;
+        }
         const operationNode = event.target.closest('[data-actor-operation]');
-        if (operationNode && operationNode.tagName !== 'INPUT') {
+        if (operationNode && !['INPUT','SELECT'].includes(operationNode.tagName)) {
           if (!requireRuntimeEdit(actor, record)) return;
           const operation = decodeEntityData(operationNode.dataset.actorOperation);
           if (!operation) return;
@@ -2232,30 +2263,34 @@ export function createEntityUiTool(options = {}) {
           return;
         }
         if (event.target.closest('[data-sheet-level-up]')) {
+          const initialClassId = event.target.closest('[data-sheet-level-up]').dataset.sheetLevelUp;
           const { openLevelUpWizard } = await import('../ui/level-up-wizard.js');
           const { getActiveRuleset } = await import('../ruleset/index.js');
           const rs = getActiveRuleset();
           await openLevelUpWizard({
             documentNode,
             actor: previewActor,
+            initialClassId,
             ruleset: rs,
             onCommit: async ({ plan, context: wizardCtx }) => {
-              await stageOrApplyEdit(record, context, {
+              const saved=await stageOrApplyEdit(record, context, {
                 operation: { type: 'progression.applyLevelUp', plan, context: wizardCtx },
                 summaryLine: `角色升级：${previewActor.name}`,
                 source: 'entities:progression.applyLevelUp',
               });
+              if (!saved) throw new Error('升级未成功，请检查权限与连接。');
             },
           });
           return;
         }
         if (event.target.closest('[data-sheet-level-revert]')) {
+          const mythic = event.target.closest('[data-sheet-level-revert]').dataset.sheetLevelRevert === 'mythic';
           const ok = typeof window?.confirm === 'function'
-            ? window.confirm(`确认撤销「${previewActor.name}」的最近一次升级？`)
+            ? window.confirm(`确认撤销「${previewActor.name}」的最近一次${mythic?'神话升阶':'升级'}？`)
             : true;
           if (!ok) return;
           await stageOrApplyEdit(record, context, {
-            operation: { type: 'progression.revertLastLevelUp' },
+            operation: { type: 'progression.revertLastLevelUp', mythic },
             summaryLine: `撤销升级：${previewActor.name}`,
             source: 'entities:progression.revertLastLevelUp',
           });
@@ -2361,10 +2396,12 @@ export function createEntityUiTool(options = {}) {
           if (!requireRuntimeEdit(actor, record)) return;
           const hasCharges = Boolean(match.charges && Number(match.charges.max) > 0);
           if (!match.unlimited && hasCharges && Number(match.charges.current || 0) <= 0) {
-            setStatus(`「${match.name}」充能已耗尽（可在编辑态或长休补充）`);
+            setStatus(`「${match.name}」充能已耗尽，请核对该物品的恢复条件`);
             return;
           }
-          if (!match.unlimited) await performCanonicalRuntimeOperation({ type: 'item.consume', itemId: match.id, amount: 1 }, { source: 'entities:item.consume', record });
+          const use = match.usable && api.ruleset?.actor?.itemUseOperation;
+          if ((use || !match.unlimited) && !await performCanonicalRuntimeOperation(
+            { type: use || 'item.consume', itemId: match.id, amount: 1 }, { source: 'entities:item.consume', record })) return;
           const effectText = match.useEffect || match.description || '';
           const remainText = match.unlimited ? '，免消耗' : hasCharges
             ? `，剩余充能 ${Math.max(0, Number(match.charges.current || 0) - 1)}/${match.charges.max}`

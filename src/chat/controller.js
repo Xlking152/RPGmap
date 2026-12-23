@@ -567,6 +567,13 @@ export function actionCardHtml(data, { isGm = false } = {}) {
 
     const conditionalLines = (Array.isArray(target.conditionalTriggers) ? target.conditionalTriggers : [])
       .map(item => `联动：${item.label || '触发'}（命中状态：${item.matchedStatusLabel || item.matchedStatusId}）`);
+    if (target.srCheck) {
+      const { natural, total, passed } = target.srCheck;
+      conditionalLines.push(`法术抗力检定 · d20 掷出 ${natural}，合计 ${total}，${passed ? '突破' : '被抵抗'}`);
+    }
+    for (const segment of segments) {
+      if (segment.resisted) conditionalLines.push(segment.damageType + '抗力抵消 ' + segment.resisted);
+    }
 
     const applyList = status === 'applied' ? (target.appliedStatuses || []) : (target.applyStatuses || []);
     const removeList = status === 'applied' ? (target.removedStatuses || []) : (target.removeStatuses || []);
@@ -587,9 +594,11 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       : '';
     const skipTag = target.skipped ? '<span class="chat-action-badge is-dismissed">已跳过</span>' : '';
     let outcomeBadge = '';
-    if (check.isCrit) {
+    if (data.quickSpell && check.kind === 'none') {
+      outcomeBadge = '';
+    } else if (check.isCrit) {
       outcomeBadge = `<span class="chat-action-outcome-badge is-crit" data-action-outcome="crit">重击 ×${escapeHtml(String(check.critMultiplier || 2))}</span>`;
-    } else if (check.kind === 'attack' || typeof check.hit === 'boolean') {
+    } else if (check.kind === 'attack' || check.kind !== 'save' && typeof check.hit === 'boolean') {
       outcomeBadge = check.hit
         ? '<span class="chat-action-outcome-badge is-hit" data-action-outcome="hit">命中</span>'
         : '<span class="chat-action-outcome-badge is-miss" data-action-outcome="miss">未命中</span>';
@@ -615,7 +624,9 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       ? `<div class="chat-action-meta">${escapeHtml(target.statusWarnings.join(' · '))}</div>`
       : '';
 
-    const checkRollHtml = renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml);
+    const checkRollHtml = renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml)
+      + (Array.isArray(target.spellChecks) ? target.spellChecks.slice(1).map(roll =>
+        renderFvttCheckRollHtml(roll, formatCheckFormulaLines(roll), formatCheckBreakdownHtml(roll))).join('') : '');
     const hasDetailLines = Boolean(checkRollHtml) || Boolean(damageHtml);
     const detailsBox = hasDetailLines ? `<div class="chat-action-details-box">
       ${checkRollHtml}

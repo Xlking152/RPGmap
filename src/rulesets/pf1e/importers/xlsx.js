@@ -1,3 +1,4 @@
+import { castingDefinition } from '../casting-lists.js';
 import { readXlsxCachedWorkbook } from '../../../entities/xlsx-lite.js';
 import { normalizeActionDefinition } from '../../../actions/model.js';
 
@@ -250,6 +251,10 @@ function parseMainStatsSheet(sheet) {
   }
 
   const classes = parseClassesFromMainStats(grid);
+  for (const cls of classes) {
+    const canonical = castingDefinition(cls);
+    if (canonical) cls.classPackId = canonical.id;
+  }
   const totalLevel = classes.reduce((sum, c) => sum + (c.level || 0), 0)
     || Math.max(1, parseIntOr(findLabeledValue(grid, ['总等级', '等级', '角色等级']), 1));
   const className = classes.map(c => `${c.name} ${c.level}`).join(' / ')
@@ -658,8 +663,10 @@ export function parsePf1eDnnActorSheets({
 
   const fallbackName = String(fileName || '').replace(/\.xlsx$/i, '').trim() || '未命名 PF1e 角色';
   const name = charData.identity.name || fallbackName;
+  const casters = mainData.classes.map(castingDefinition).filter(Boolean);
   const casterLevel = spellData.casterLevel || (
-    Object.values(spellData.spellSlots).some(s => s.max > 0) ? mainData.level : 0
+    Object.values(spellData.spellSlots).some(s => s.max > 0) && casters.length <= 1
+      ? mainData.classes.find(castingDefinition)?.level || mainData.level : 0
   );
 
   const system = {
@@ -686,7 +693,7 @@ export function parsePf1eDnnActorSheets({
     actions: [...itemData.weaponActions, ...spellData.spellActions],
     spellcasting: {
       casterLevel,
-      ability: 'int',
+      ability: casters.length === 1 ? casters[0].ability : null,
       spellSlots: spellData.spellSlots,
     },
     notes: charData.notes,

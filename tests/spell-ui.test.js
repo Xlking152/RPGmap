@@ -12,7 +12,9 @@ import { spellControls, spellPayload } from '../src/actions/ui/spell-aim.js';
 test('every bundled spell has an accessible, distinct glyph at both sheet and hotbar sizes', () => {
   const source = readFileSync(new URL('../src/ui/spell-glyphs.svg', import.meta.url), 'utf8');
   const symbols = [...source.matchAll(/<symbol id="(spell-\d+)"[^>]*>([\s\S]*?)<\/symbol>/g)];
-  assert.equal(symbols.length, 35);
+  assert.equal(symbols.length, 51);
+  assert.equal(new Set(symbols.map(row => row[1])).size, 51);
+  assert.equal(new Set(symbols.map(row => row[2].match(/<g[^>]*>([\s\S]+)<\/g>/)[1])).size, 51);
   const paths = new Set();
   const ids = new Set();
   for (const item of spells.items) {

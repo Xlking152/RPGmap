@@ -1,8 +1,10 @@
 import { attackAreaToPolygon, pointInPolygon } from '../engine/geometry.js';
+import { rollDice } from '../dice/evaluator.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 import { resolveAreaGeometry } from '../scene/area-resolution.js';
-import { normalizeStatusDefinition } from '../status/model.js';
+import { normalizeStatusDefinition, resolveStatuses } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
+import { resolveCasting } from '../rulesets/pf1e/casting.js';
 import { pf1eSpellProfile, isSupportedSpell, spellAutomation } from '../rulesets/pf1e/spells.js';
 import { normalizeActionDefinition } from './model.js';
 import { executeActionPipeline } from './pipeline.js';
@@ -35,14 +37,21 @@ function planSpell(state, payload, context) {
   const casterActor = resolveTokenActor(world, casterToken.id, { ruleset })?.actor;
   const learned = casterActor?.system?.actions?.find(a => a.id === payload.spellId && a.category === 'spell');
   if (!learned) fail('spell_not_learned', '施法者未学习该法术');
-  const profile = pf1eSpellProfile(learned.id, ruleset.actor.derive(casterActor).spellcasting);
+  if (!isSupportedSpell(learned, ruleset)) fail('spell_unsupported', '当前法术尚未配置结算规则');
+  const { statuses: effects } = resolveStatuses({
+    schemaVersion: 4, statusDefinitions: world.statusDefinitions || [], actors: [casterActor], tokens: [casterToken],
+  }, { actor: casterActor, token: casterToken, ruleset });
+  const { source: caster, level, selection, blocked, choices } = resolveCasting(
+    ruleset.actor.derive(casterActor, { effects }).spellcasting, payload);
+  const profile = pf1eSpellProfile(learned.id, caster, { spellLevel: level });
   if (!profile) fail('spell_unsupported', '当前法术尚未配置结算规则');
   const action = normalizeActionDefinition(profile.action);
-  const resource = inspectActionResourceCost(action, casterActor, { ruleset });
+  const resource = inspectActionResourceCost(action, casterActor, { ruleset, casting: selection });
   const errors = [];
   let code;
   const issue = (key, message) => { code ||= key; errors.push(message); };
   if (resource && !resource.sufficient) issue('insufficient_resource', resource.label + '不足');
+  if (blocked) issue('spell_not_prepared', '请在角色卡中为所选职业准备该法术，或选择可用的准备位');
   const { mode } = action.targeting;
   const areaSpell = ['circle', 'cone', 'line', 'rect'].includes(mode);
   const origin = { x: casterToken.x, y: casterToken.y };
@@ -98,11 +107,18 @@ function planSpell(state, payload, context) {
   const linked = new Set();
   targets = targets.filter(t => t.actorLink === false || !linked.has(t.actorId) && linked.add(t.actorId));
   if (targets.length > 64) issue('spell_target_limit', '受影响目标超过 64 个');
-  if (!targets.length && !terrainEnabled && !(area && profile.mode === 'manual')) issue('spell_target_required', '请选择有效目标');
+  if (profile.spread && targets.some((origin, i) => targets.slice(i + 1).some(targetPoint =>
+    !isTargetInActionRange({ origin, targetPoint, rangeMeters: profile.spread, mapPackage: map }).inRange))) {
+    issue('spell_targets_apart', '任意两个目标的距离不能超过 ' + profile.spread + ' 米');
+  }
+  if (!targets.length && !terrainEnabled && !(area && !action.effects.damage.length && !action.effects.applyStatuses.length)) issue('spell_target_required', '请选择有效目标');
   const targetIds = targets.map(t => t.id);
   const preview = { action, area, resource, errors, targetIds, terrainEnabled, mode: profile.mode, gmNotes: profile.gmNotes,
+    selection, ...selection, choices, spellLevel: level, sourceName: caster.name,
+    dc: caster.dc[level], casterLevel: caster.casterLevel,
     centered: Boolean(profile.centered), alliesOnly: Boolean(profile.alliesOnly) };
   return { preview, code, profile, pipeline: {
+    defenseFor: token => resolveTokenActor(world, token.id, { ruleset })?.actor?.system?.defense || {},
     action, casterToken, casterActor, actorsById, scene, mapPackage: map, ruleset, terrainEnabled, rng: context.rng,
     statusDefinitions: world.statusDefinitions || [], situationalModifiers: context.spellModifiers,
     resolvedTargets: { ...stage, areaSnapshot: area, targets, targetIds }, sharedAreaDamage: Boolean(area),
@@ -113,12 +129,27 @@ export function previewSpellCast(state, payload, context) {
   return planSpell(state, payload, context).preview;
 }
 
-// Multiple rays require separate attack rolls but share one cost and one
-// target delta, so undo never heals the same attack twice.
+// SR is checked once per target, before any hits or saves. Multiple rays
+// roll separately but share one cost and one reversible target delta.
 function rollSpell(pipeline, profile) {
+  const original = pipeline.resolvedTargets;
+  const defenses = new Map();
+  const targets = original.targets.filter(token => {
+    const { sr, resistances } = pipeline.defenseFor(token);
+    const entry = { resistances };
+    defenses.set(token.id, entry);
+    if (profile.checkSr && sr > 0 && token.id !== pipeline.casterToken.id) {
+      const natural = rollDice('1d20', { rng: pipeline.rng }).total;
+      const total = natural + profile.casterLevel;
+      entry.srCheck = { natural, total, passed: total >= sr };
+      return entry.srCheck.passed;
+    }
+    return true;
+  });
+  pipeline = { ...pipeline, resolvedTargets: { ...original, targets } };
   const result = executeActionPipeline(pipeline);
   const first = result.targets[0];
-  if (profile.rays > 1) {
+  if (first && profile.rays > 1) {
     first.spellChecks = [first.check];
     for (let i = 1; i < profile.rays; i++) {
       const ray = executeActionPipeline(pipeline).targets[0];
@@ -126,26 +157,51 @@ function rollSpell(pipeline, profile) {
       first.damageSegments.push(...ray.damageSegments);
       first.totalDamage += ray.totalDamage;
     }
-    first.woundBreakdown.L = first.totalDamage;
   }
-  if (profile.disintegrate && first?.check.hit) {
+  if ((profile.disintegrate || profile.afterAttack) && first?.check.hit) {
     const save = executeActionPipeline({ ...pipeline, action: {
-      ...pipeline.action, check: { kind: 'save', saveAbility: 'fort', dc: profile.dc, saveOutcome: 'negates' },
+      ...pipeline.action, check: { kind: 'save', saveAbility: profile.afterAttack || 'fort', dc: profile.dc,
+        saveOutcome: profile.afterAttack === 'will' ? 'half' : 'partial' },
       effects: {},
     } }).targets[0].check;
     first.spellChecks = [first.check, save];
-    if (save.saveSucceeded) {
-      const reduced = executeActionPipeline({ ...pipeline, action: {
-        ...pipeline.action, check: { kind: 'none' }, effects: { damage: [{ ...pipeline.action.effects.damage[0], formula: '5d6' }] },
-      } }).targets[0];
-      first.damageSegments = reduced.damageSegments;
-      first.totalDamage = reduced.totalDamage;
-      first.woundBreakdown = reduced.woundBreakdown;
+    if (save.saveSucceeded && !profile.fullDamage && !profile.disintegrate && !profile.savedDice) {
+      for (const seg of first.damageSegments) {
+        seg.saveMultiplier = .5;
+        seg.amount = Math.floor(seg.amount / 2);
+      }
     }
   }
+  const savedDice = profile.disintegrate ? '5d6' : profile.savedDice;
+  if (savedDice && (first?.spellChecks?.at(-1) || first?.check)?.saveSucceeded) {
+    first.damageSegments = executeActionPipeline({ ...pipeline, action: {
+      ...pipeline.action, check: { kind: 'none' }, effects: { damage: [{ ...pipeline.action.effects.damage[0], formula: savedDice }] },
+    } }).targets[0].damageSegments;
+  }
+  if (first?.check.isCrit && profile.critRounds) {
+    for (const op of first.applyStatuses) op.duration = { unit: 'rounds', value: profile.critRounds };
+  }
+  const resolved = new Map(result.targets.map(entry => [entry.tokenId, entry]));
+  result.targets = original.targets.map(token => {
+    const { srCheck, resistances } = defenses.get(token.id);
+    const target = resolved.get(token.id);
+    if (!target) return { targetId: token.id, tokenId: token.id, actorId: token.actorId, targetName: token.name,
+      actorLink: token.actorLink, check: { kind: 'none' }, srCheck, skipped: true };
+    if (srCheck) target.srCheck = srCheck;
+    for (const seg of target.damageSegments) {
+      const key = energyType[seg.damageType];
+      const resisted = Math.min(resistances?.[key] || 0, profile.divineHalf ? Math.floor(seg.amount / 2) : seg.amount);
+      if (resisted) { seg.resisted = resisted; seg.amount -= resisted; }
+    }
+    target.totalDamage = target.damageSegments.reduce((total, seg) => total + seg.amount, 0);
+    target.woundBreakdown.L = target.totalDamage;
+    return target;
+  });
   if (result.terrain.error) fail('spell_terrain_failed', result.terrain.error);
   return result;
 }
+
+const energyType = { 火焰: 'fire', 强酸: 'acid', 电击: 'electricity', 闪电: 'electricity', 寒冷: 'cold', 音波: 'sonic' };
 
 function ensureSpellStatuses(state, profile, action, ruleset) {
   const world = state.preferences.worldV2;
@@ -177,7 +233,9 @@ export function applySpellCastToState(state, payload, context) {
   const { preview, profile, code, pipeline } = planSpell(state, payload, context);
   if (code) fail(code, preview.errors[0]);
   const { action, resource, targetIds, gmNotes } = preview;
-  const paid = consumeCasterResourceInState(state, { casterTokenId, action, ruleset });
+  const paid = consumeCasterResourceInState(state, { casterTokenId, action, ruleset, casting: preview.selection });
+  const castingInfo = { ...preview.selection, spellLevel: preview.spellLevel, sourceName: preview.sourceName,
+    dc: preview.dc, casterLevel: preview.casterLevel };
   const { resourceConsumed } = paid;
   if (resourceConsumed) resourceConsumed.quickSpell = true;
   if (resource && resourceConsumed?.beforeCurrent - resourceConsumed?.afterCurrent !== resource.amount)
@@ -187,7 +245,7 @@ export function applySpellCastToState(state, payload, context) {
   const data = buildActionResolutionData(rollSpell(pipeline, profile), {
     resolutionId, mode, status: mode === 'auto' ? 'applied' : 'pending',
   });
-  Object.assign(data, { sceneId: scene.id, quickSpell: true, gmNotes, automation: profile.mode, resourceConsumed });
+  Object.assign(data, { ...castingInfo, sceneId: scene.id, quickSpell: true, gmNotes, automation: profile.mode, resourceConsumed });
   const sender = context.spellSender || { id: context.userId || 'offline', role: source.role === 'player' ? 'player' : 'gm',
     name: source.label || pipeline.casterActor.name || '施法者' };
   const applied = mode === 'auto'
@@ -198,10 +256,11 @@ export function applySpellCastToState(state, payload, context) {
   const chat = applied.state.preferences.chatSystem ||= { schemaVersion: 1, messages: [] };
   chat.messages ||= [];
   chat.messages.push({ id: context.randomId?.() || globalThis.crypto.randomUUID(), type: 'combat',
+    sceneId: scene.id, channel: 'scene',
     text: formatActionSummaryText(resolution), createdAt: now, sender, data: resolution });
   if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
   return { ...applied, result: { action: 'scene.spell.cast', sceneId: scene.id, resolutionId, status: resolution.status,
-    casterTokenId, spellId, targetIds, resourceConsumed, gmNotes, summary } };
+    casterTokenId, spellId, targetIds, resourceConsumed, gmNotes, automation: profile.mode, summary, ...castingInfo } };
 }
 
 export function undoSpellCast(state, payload, context) {

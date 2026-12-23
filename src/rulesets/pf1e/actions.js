@@ -1,4 +1,5 @@
 import { normalizeActionDefinition } from '../../actions/model.js';
+import { hasFeat } from './gear.js';
 import { rollDice } from '../../dice/evaluator.js';
 import { derivePf1eActor } from './actor.js';
 
@@ -666,7 +667,7 @@ export function evaluatePf1eActionCheck(request = {}) {
     });
     if (targetDerived) {
       if (defenseStat === 'cmd') {
-        targetDefense = targetDerived.combat.cmd;
+        targetDefense = targetDerived.combat.cmd + (request.defenseBonus || 0);
         effectiveDefenseLabel = 'CMD';
       } else if (defenseStat === 'touchAc' || attackType === 'touch' || attackType === 'ranged_touch') {
         targetDefense = targetDerived.defense.touchAc;
@@ -699,7 +700,7 @@ export function evaluatePf1eActionCheck(request = {}) {
   let isCrit = false;
   if (hit && critThreat) {
     if (confirmCrit) {
-      const confirm = rollD20WithModifier(modifier, { rng: request.rng });
+      const confirm = rollD20WithModifier(modifier + (hasFeat(request.casterActor, '解剖师') ? 1 : 0), { rng: request.rng });
       confirmRoll = confirm.roll;
       confirmNatural = confirm.natural;
       confirmTotal = confirm.total;

@@ -91,18 +91,24 @@ test('Phase D Module 1: compendium-pack JSON export, parse, mixed bucketing, and
 
   // Verify generated standard packs under packs/pf1e and packs/infinite-horror
   for (const [rulesetId, files] of [
-    ['pf1e', ['actors.json', 'monsters.json', 'actions.json', 'spells.json', 'items.json', 'features.json', 'classes.json', 'archetypes.json']],
+    ['pf1e', ['actors.json', 'monsters.json', 'actions.json', 'spells.json', 'items.json', 'features.json', 'classes.json', 'archetypes.json',
+      'classes-extended.json', 'classes-prestige.json', 'classes-mythic.json', 'archetypes-extended.json',
+      'features-extra.json', 'actions-extra.json', 'items-extra.json',
+      'monsters-extended.json',
+      ...['acg','apg','arg','crb','oa','sup','tg','uc','ui','um'].map(book=>'spells-extended-'+book+'.json')]],
     ['infinite-horror', ['actors.json', 'monsters.json', 'actions.json', 'items.json', 'features.json']],
   ]) {
     const manifestRaw = await readFile(path.join(repoRoot, 'packs', rulesetId, 'manifest.json'), 'utf8');
     const manifest = JSON.parse(manifestRaw);
     assert.equal(manifest.rulesetId, rulesetId);
-    assert.equal(manifest.packs.length, files.length);
+    assert.deepEqual(manifest.packs.map(p=>p.file).sort(),[...files].sort());
     for (const file of files) {
       const raw = await readFile(path.join(repoRoot, 'packs', rulesetId, file), 'utf8');
       const res = parseCompendiumPackJson(raw, rulesetId);
       assert.equal(res.ok, true, `${rulesetId}/${file} should be valid compendium-pack`);
       assert.ok(res.items.length > 0, `${rulesetId}/${file} should contain items`);
+      assert.equal(manifest.packs.find(p=>p.file===file).count,res.items.length);
+      assert.ok(Buffer.byteLength(raw)<=8*1024*1024);
     }
   }
 });

@@ -70,7 +70,41 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.acid.splash"
+      "icon": "sem:spell.acid.splash",
+      "englishName": "Acid Splash",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-acid-splash",
+      "spellLevels": {
+        "审判者": 0,
+        "魔战士": 0,
+        "术士": 0,
+        "法师": 0,
+        "召唤师": 0,
+        "解放召唤师": 0,
+        "奥能师": 0,
+        "导魂者": 0
+      },
+      "spellLevel": 0,
+      "school": "咒法系 (创造) [酸]",
+      "element": "酸",
+      "listSources": {
+        "解放召唤师": "page_248.html",
+        "导魂者": "page_1376.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "effectText": "一发酸液飞弹",
+      "rangeText": "近距",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势",
+      "aliases": [
+        "酸液飞溅"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "pf1e-ray-of-frost",
@@ -134,7 +168,33 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.frost.ray"
+      "icon": "sem:spell.frost.ray",
+      "englishName": "Ray of Frost",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-ray-of-frost",
+      "spellLevels": {
+        "魔战士": 0,
+        "术士": 0,
+        "法师": 0,
+        "奥能师": 0
+      },
+      "spellLevel": 0,
+      "school": "塑能系 [寒冷]",
+      "element": "寒冷",
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "effectText": "射线",
+      "rangeText": "近距",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "aliases": [
+        "冰冻射线"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "pf1e-daze",
@@ -201,7 +261,58 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.arcane.*"
+      "icon": "sem:spell.arcane.*",
+      "englishName": "Daze",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-daze",
+      "spellLevels": {
+        "吟游诗人": 0,
+        "审判者": 0,
+        "魔战士": 0,
+        "术士": 0,
+        "法师": 0,
+        "召唤师": 0,
+        "女巫": 0,
+        "唤魂师": 0,
+        "萨满": 0,
+        "秘学士": 0,
+        "解放召唤师": 0,
+        "通灵者": 0,
+        "催眠师": 0,
+        "异能者": 0,
+        "奥能师": 0,
+        "歌者": 0,
+        "导魂者": 0
+      },
+      "spellLevel": 0,
+      "school": "惑控系 (胁迫) [影响心灵]",
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮",
+      "targetText": "一个HD为4或更少的类人生物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料",
+      "aliases": [
+        "晕眩术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "请确认目标种类、生命骰与重复生效限制。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "pf1e-magic-missile",
@@ -266,7 +377,41 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.force.missile"
+      "icon": "sem:spell.force.missile",
+      "englishName": "Magic Missile",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-magic-missile",
+      "spellLevels": {
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "血脉狂怒者": 1,
+        "异能者": 1,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "塑能系 [力场]",
+      "element": "力场",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "targetText": "至多5个生物,任意两者之间的距离不超过15尺",
+      "rangeText": "中距",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "aliases": [
+        "魔法飞弹"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "飞弹集中命中一名目标。分配给其他目标或护盾术阻挡由 GM 裁定。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "pf1e-burning-hands",
@@ -331,7 +476,44 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.fire.*"
+      "icon": "sem:spell.fire.*",
+      "englishName": "Burning Hands",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-burning-hands",
+      "spellLevels": {
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "血脉狂怒者": 1,
+        "萨满": 1,
+        "秘学士": 1,
+        "导师": 1,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "塑能系 [火]",
+      "element": "火",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "areaText": "锥形爆发区域",
+      "rangeText": "15尺",
+      "saveText": "反射, 通过则减半",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "aliases": [
+        "燃烧之手"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "pf1e-grease",
@@ -396,7 +578,44 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.arcane.*"
+      "icon": "sem:spell.arcane.*",
+      "englishName": "Grease",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-grease",
+      "spellLevels": {
+        "吟游诗人": 1,
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "召唤师": 1,
+        "解放召唤师": 1,
+        "催眠师": 1,
+        "奥能师": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "咒法系 (创造)",
+      "element": "",
+      "listSources": {
+        "解放召唤师": "page_248.html",
+        "催眠师": "page_304.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级 (可解消)",
+      "targetText": "一个物体 或 边长10尺的方形表面",
+      "rangeText": "近距",
+      "saveText": "见后文",
+      "spellResistance": "否",
+      "components": "语言、姿势、材料",
+      "aliases": [
+        "油腻术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "后续移入油腻区域的检定和物品脱手由 GM 处理。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "pf1e-mage-armor",
@@ -461,7 +680,46 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "englishName": "Mage Armor",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-mage-armor",
+      "spellLevels": {
+        "术士": 1,
+        "法师": 1,
+        "召唤师": 1,
+        "女巫": 1,
+        "血脉狂怒者": 1,
+        "唤魂师": 1,
+        "秘学士": 1,
+        "解放召唤师": 1,
+        "异能者": 1,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "咒法系 (创造) [力场]",
+      "element": "力场",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1小时/等级 (可解消)",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "否",
+      "components": "语言、姿势、器材",
+      "aliases": [
+        "法师护甲"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "pf1e-shield",
@@ -529,7 +787,46 @@
         "craterEnabled": false,
         "categories": []
       },
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "englishName": "Shield",
+      "source": "CRB",
+      "sourceFile": "Spell CRB.html",
+      "sourceAnchor": "spell-shield",
+      "spellLevels": {
+        "炼金术师": 1,
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "召唤师": 1,
+        "血脉狂怒者": 1,
+        "唤魂师": 1,
+        "秘学士": 1,
+        "解放召唤师": 1,
+        "异能者": 1,
+        "奥能师": 1,
+        "调查员": 1
+      },
+      "spellLevel": 1,
+      "school": "防护系 [力场]",
+      "element": "力场",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "aliases": [
+        "护盾术"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "chm-spell-侦测魔法",
@@ -591,15 +888,62 @@
       "school": "预言系",
       "classLevels": "吟游诗人 0, 牧师/先知 0, 德鲁伊 0, 审判者 0, 魔战士 0, 术士/法师 0, 召唤师 0, 女巫 0",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
-      "rangeText": "60 尺",
+      "components": "语言、姿势",
+      "rangeText": "60尺",
       "areaText": "锥形发散区域",
       "duration": "专注, 至多每等级1分钟 (可解消)",
       "saveText": "无",
       "spellResistance": "否",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.divination.detect"
+      "icon": "sem:spell.divination.detect",
+      "sourceAnchor": "spell-detect-magic",
+      "spellLevels": {
+        "吟游诗人": 0,
+        "牧师": 0,
+        "先知": 0,
+        "德鲁伊": 0,
+        "审判者": 0,
+        "魔战士": 0,
+        "术士": 0,
+        "法师": 0,
+        "召唤师": 0,
+        "女巫": 0,
+        "唤魂师": 0,
+        "猎人": 0,
+        "萨满": 0,
+        "秘学士": 0,
+        "解放召唤师": 0,
+        "通灵者": 0,
+        "催眠师": 0,
+        "异能者": 0,
+        "导师": 0,
+        "奥能师": 0,
+        "战斗祭司": 0,
+        "歌者": 0,
+        "导魂者": 0
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
+      },
+      "aliases": [
+        "侦测魔法"
+      ],
+      "spellMode": "manual",
+      "spellNotes": [
+        "由 GM 按专注轮数、遮挡物和灵光强度揭示结果。"
+      ],
+      "automation": "manual"
     },
     {
       "id": "chm-spell-光亮术",
@@ -661,15 +1005,63 @@
       "school": "塑能系 [光亮]",
       "classLevels": "吟游诗人 0, 牧师/先知 0, 德鲁伊 0, 审判者 0, 魔战士 0, 术士/法师 0, 召唤师 0, 女巫 0",
       "castingTime": "标准动作",
-      "components": "语言, 材料/法器 (萤火虫)",
+      "components": "语言、材料、法器",
       "rangeText": "接触",
       "areaText": "接触到的物体",
-      "duration": "10 分钟/等级",
+      "duration": "10分钟/等级",
       "saveText": "无",
       "spellResistance": "否",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.fire.*"
+      "icon": "sem:spell.fire.*",
+      "sourceAnchor": "spell-light",
+      "spellLevels": {
+        "吟游诗人": 0,
+        "牧师": 0,
+        "先知": 0,
+        "德鲁伊": 0,
+        "审判者": 0,
+        "魔战士": 0,
+        "术士": 0,
+        "法师": 0,
+        "召唤师": 0,
+        "女巫": 0,
+        "唤魂师": 0,
+        "猎人": 0,
+        "萨满": 0,
+        "秘学士": 0,
+        "解放召唤师": 0,
+        "通灵者": 0,
+        "催眠师": 0,
+        "异能者": 0,
+        "导师": 0,
+        "奥能师": 0,
+        "战斗祭司": 0,
+        "歌者": 0,
+        "导魂者": 0
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
+      },
+      "targetText": "接触到的物体",
+      "aliases": [
+        "光亮术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "记录发光状态。物品附着、实际照明和光暗抵消由 GM 处理。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-稳定伤势",
@@ -731,15 +1123,52 @@
       "school": "咒法系 (医疗)",
       "classLevels": "牧师/先知 0, 德鲁伊 0, 审判者 0, 女巫 0",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
+      "components": "语言、姿势",
       "rangeText": "近距",
       "areaText": "一个活物",
       "duration": "立即",
       "saveText": "意志, 通过则无效 (无害)",
       "spellResistance": "可 (无害)",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.holy.heal"
+      "icon": "sem:spell.holy.heal",
+      "sourceAnchor": "spell-stabilize",
+      "spellLevels": {
+        "牧师": 0,
+        "先知": 0,
+        "德鲁伊": 0,
+        "审判者": 0,
+        "女巫": 0,
+        "唤魂师": 0,
+        "猎人": 0,
+        "萨满": 0,
+        "秘学士": 0,
+        "通灵者": 0,
+        "异能者": 0,
+        "导师": 0,
+        "战斗祭司": 0,
+        "导魂者": 0
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "通灵者": "page_264.html",
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html"
+      },
+      "targetText": "一个活物",
+      "aliases": [
+        "稳定伤势"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "请确认目标正在濒死，并在其伤势变化后移除稳定标记。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-治疗轻伤",
@@ -801,15 +1230,56 @@
       "school": "咒法系 (医疗)",
       "classLevels": "炼金术师 1, 吟游诗人 1, 牧师/先知 1, 德鲁伊 1, 审判者 1, 圣武士 1, 游侠 2, 女巫 1",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
+      "components": "语言、姿势",
       "rangeText": "接触",
       "areaText": "接触到的生物",
       "duration": "立即",
-      "saveText": "意志, 通过则减半 (无害); 见后文",
-      "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "saveText": "意志, 通过则减半 (无害)",
+      "spellResistance": "可 (无害)",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.holy.heal"
+      "icon": "sem:spell.holy.heal",
+      "sourceAnchor": "spell-cure-light-wounds",
+      "spellLevels": {
+        "炼金术师": 1,
+        "吟游诗人": 1,
+        "牧师": 1,
+        "先知": 1,
+        "德鲁伊": 1,
+        "审判者": 1,
+        "圣武士": 1,
+        "游侠": 2,
+        "女巫": 1,
+        "唤魂师": 1,
+        "猎人": 1,
+        "萨满": 1,
+        "秘学士": 1,
+        "导师": 1,
+        "战斗祭司": 1,
+        "调查员": 1,
+        "歌者": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
+      "targetText": "接触到的生物",
+      "aliases": [
+        "治疗轻伤"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "默认治疗活物。对不死生物的反转效果由 GM 裁定。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-祝福术",
@@ -879,15 +1349,40 @@
       "school": "惑控系 (胁迫) [影响心灵]",
       "classLevels": "牧师/先知 1, 审判者 1, 圣武士 1",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 法器",
-      "rangeText": "50 尺",
-      "areaText": "施法者，以及以施法者为中心半径50尺爆发区域内的所有盟友",
-      "duration": "1 分钟/等级",
+      "components": "语言、姿势、法器",
+      "rangeText": "50尺",
+      "areaText": "施法者,以及以施法者为中心半径50尺爆发区域内的所有盟友",
+      "duration": "1分钟/等级",
       "saveText": "无",
       "spellResistance": "可 (无害)",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.holy.bless"
+      "icon": "sem:spell.holy.bless",
+      "sourceAnchor": "spell-bless",
+      "spellLevels": {
+        "牧师": 1,
+        "先知": 1,
+        "审判者": 1,
+        "圣武士": 1,
+        "萨满": 1,
+        "导师": 1,
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
+      },
+      "element": "",
+      "listSources": {
+        "萨满": "page_114.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
+      "aliases": [
+        "祝福术"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "chm-spell-防护邪恶",
@@ -957,15 +1452,45 @@
       "school": "防护系 [善良]",
       "classLevels": "牧师/先知 1, 审判者 1, 圣武士 1, 术士/法师 1, 召唤师 1",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料/法器",
+      "components": "语言、姿势、材料、法器",
       "rangeText": "接触",
       "areaText": "接触到的生物",
-      "duration": "1 分钟/等级 (可解消)",
+      "duration": "1分钟/等级 (可解消)",
       "saveText": "意志, 通过则无效 (无害)",
-      "spellResistance": "否;",
-      "source": "CRB-核心规则书",
+      "spellResistance": "否",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "sourceAnchor": "spell-protection-from-evil",
+      "spellLevels": {
+        "牧师": 1,
+        "先知": 1,
+        "审判者": 1,
+        "圣武士": 1,
+        "术士": 1,
+        "法师": 1,
+        "召唤师": 1,
+        "导师": 1,
+        "奥能师": 1,
+        "战斗祭司": 1,
+        "导魂者": 1,
+        "吸血鬼猎人": 1
+      },
+      "element": "",
+      "targetText": "接触到的生物",
+      "aliases": [
+        "防护邪恶"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "请核对阵营与精神控制、召唤生物的限制。"
+      ],
+      "automation": "assisted",
+      "listSources": {
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      }
     },
     {
       "id": "chm-spell-灼热射线",
@@ -1035,15 +1560,38 @@
       "school": "塑能系 [火]",
       "classLevels": "魔战士 2, 术士/法师 2",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
+      "components": "语言、姿势",
       "rangeText": "近距",
       "areaText": "一条或多条射线",
       "duration": "立即",
       "saveText": "无",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.fire.ray"
+      "icon": "sem:spell.fire.ray",
+      "sourceAnchor": "spell-scorching-ray",
+      "spellLevels": {
+        "魔战士": 2,
+        "术士": 2,
+        "法师": 2,
+        "血脉狂怒者": 2,
+        "导师": 2,
+        "奥能师": 2
+      },
+      "element": "火",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "导师": "page_862.html"
+      },
+      "effectText": "一条或多条射线",
+      "aliases": [
+        "灼热射线"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "各条射线分别进行远程接触攻击，默认集中在同一目标。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-隐形术",
@@ -1113,15 +1661,61 @@
       "school": "幻术系 (五官幻觉)",
       "classLevels": "炼金术师 2, 反圣武士 2, 吟游诗人 2, 审判者 2, 魔战士 2, 术士/法师 2, 召唤师 2",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料/法器 (包裹在透明胶内的睫毛)",
+      "components": "语言、姿势、材料、法器",
       "rangeText": "个人 或 接触",
       "areaText": "自己 或 一个生物 或 重量不超过每等级100磅的一个物体",
-      "duration": "1 分钟/等级 (可解消)",
+      "duration": "1分钟/等级 (可解消)",
       "saveText": "意志, 通过则无效 (无害) 或 意志, 通过则无效 (无害, 物体)",
-      "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "spellResistance": "可 (无害) 或 可 (无害, 物体)",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.illusion.invis"
+      "icon": "sem:spell.illusion.invis",
+      "sourceAnchor": "",
+      "spellLevels": {
+        "炼金术师": 2,
+        "反圣武士": 2,
+        "吟游诗人": 2,
+        "审判者": 2,
+        "魔战士": 2,
+        "术士": 2,
+        "法师": 2,
+        "召唤师": 2,
+        "唤魂师": 2,
+        "秘学士": 2,
+        "解放召唤师": 2,
+        "通灵者": 2,
+        "催眠师": 2,
+        "异能者": 2,
+        "导师": 2,
+        "奥能师": 2,
+        "调查员": 2,
+        "歌者": 2,
+        "导魂者": 2,
+        "吸血鬼猎人": 2,
+        "双刃杀手": 2
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
+      },
+      "targetText": "自己 或 一个生物 或 重量不超过每等级100磅的一个物体",
+      "aliases": [
+        "隐形术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "攻击导致隐形提前结束时请移除状态。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-镜影术",
@@ -1183,15 +1777,50 @@
       "school": "幻术系 (虚假幻觉)",
       "classLevels": "吟游诗人 2, 魔战士 2, 术士/法师 2",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
+      "components": "语言、姿势",
       "rangeText": "个人",
       "areaText": "自己",
-      "duration": "1 分钟/等级 该法术会在你所占据的空间内创造出数个你的镜像分身。这些分身会使得敌人难以对你进行攻击和判断你的位置。 当镜影术被施放之后，总共会创造出1d4加每三个CL 1个镜像 攻击者必须能够看到镜像才会被这个法术所愚弄。若你是隐身的或者攻击者目盲，则法术不会有任何效果 (尽管正常的失手率仍旧适用)。",
+      "duration": "1分钟/等级",
       "saveText": "",
       "spellResistance": "",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.illusion.*"
+      "icon": "sem:spell.illusion.*",
+      "sourceAnchor": "spell-mirror-image",
+      "spellLevels": {
+        "吟游诗人": 2,
+        "魔战士": 2,
+        "术士": 2,
+        "法师": 2,
+        "血脉狂怒者": 2,
+        "秘学士": 2,
+        "通灵者": 2,
+        "催眠师": 2,
+        "异能者": 2,
+        "导师": 2,
+        "奥能师": 2,
+        "歌者": 2,
+        "双刃杀手": 2
+      },
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "秘学士": "page_1232.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "双刃杀手": "page_292.html"
+      },
+      "targetText": "自己",
+      "aliases": [
+        "镜影术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "记录持续时间，镜像数量、击中与消散由 GM 裁定。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-蛛网术",
@@ -1261,15 +1890,37 @@
       "school": "咒法系 (创造)",
       "classLevels": "魔战士 2, 术士/法师 2, 女巫 2",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料 (蜘蛛网)",
+      "components": "语言、姿势、材料",
       "rangeText": "中距",
       "areaText": "半径20尺扩散范围的蜘蛛网",
-      "duration": "10 分钟/等级 (可解消)",
-      "saveText": "反射, 通过则无效; 见后文",
+      "duration": "10分钟/等级 (可解消)",
+      "saveText": "反射, 通过则无效",
       "spellResistance": "否",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.fire.*"
+      "icon": "sem:spell.fire.*",
+      "sourceAnchor": "spell-web",
+      "spellLevels": {
+        "魔战士": 2,
+        "术士": 2,
+        "法师": 2,
+        "女巫": 2,
+        "导师": 2,
+        "奥能师": 2
+      },
+      "element": "",
+      "effectText": "半径20尺扩散范围的蜘蛛网",
+      "aliases": [
+        "蛛网术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "首次反射失败附加纠缠。后续脱困、移动和燃烧由 GM 处理。"
+      ],
+      "automation": "assisted",
+      "listSources": {
+        "导师": "page_862.html"
+      }
     },
     {
       "id": "chm-spell-树肤术",
@@ -1339,15 +1990,41 @@
       "school": "变化系",
       "classLevels": "炼金术师 2, 德鲁伊 2, 游侠 2, 召唤师 2",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 法器",
+      "components": "语言、姿势、法器",
       "rangeText": "接触",
       "areaText": "接触到的活物",
-      "duration": "10 分钟/等级",
+      "duration": "10分钟/等级",
       "saveText": "无",
       "spellResistance": "可 (无害)",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.nature.entangle"
+      "icon": "sem:spell.nature.entangle",
+      "sourceAnchor": "spell-barkskin",
+      "spellLevels": {
+        "炼金术师": 2,
+        "德鲁伊": 2,
+        "游侠": 2,
+        "召唤师": 2,
+        "猎人": 2,
+        "萨满": 2,
+        "解放召唤师": 2,
+        "调查员": 2
+      },
+      "element": "",
+      "listSources": {
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "解放召唤师": "page_248.html"
+      },
+      "targetText": "接触到的活物",
+      "aliases": [
+        "树肤术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "使用规则包树肤状态，请核对高施法者等级的额外加值。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-火球术",
@@ -1417,15 +2094,35 @@
       "school": "塑能系 [火]",
       "classLevels": "魔战士 3, 术士/法师 3",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料 (蝙蝠粪便和硫磺小球)",
+      "components": "语言、姿势、材料",
       "rangeText": "远距",
       "areaText": "半径20尺扩散区域",
       "duration": "立即",
       "saveText": "反射, 通过则减半",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.fire.ball"
+      "icon": "sem:spell.fire.ball",
+      "sourceAnchor": "spell-fireball",
+      "spellLevels": {
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "血脉狂怒者": 3,
+        "秘学士": 3,
+        "奥能师": 3
+      },
+      "element": "火",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "秘学士": "page_1232.html"
+      },
+      "aliases": [
+        "火球术"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "chm-spell-闪电束",
@@ -1495,15 +2192,38 @@
       "school": "塑能系 [电]",
       "classLevels": "魔战士 3, 术士/法师 3, 女巫 3",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料 (毛皮与玻璃棒)",
-      "rangeText": "120 尺",
-      "areaText": "120 尺线形区域",
+      "components": "语言、姿势、材料",
+      "rangeText": "120尺",
+      "areaText": "120尺线形区域",
       "duration": "立即",
       "saveText": "反射, 通过则减半",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.lightning.bolt"
+      "icon": "sem:spell.lightning.bolt",
+      "sourceAnchor": "spell-lightning-bolt",
+      "spellLevels": {
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "血脉狂怒者": 3,
+        "秘学士": 3,
+        "导师": 3,
+        "奥能师": 3
+      },
+      "element": "电",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "秘学士": "page_1232.html",
+        "导师": "page_862.html"
+      },
+      "aliases": [
+        "闪电束"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "chm-spell-加速术",
@@ -1573,15 +2293,53 @@
       "school": "变化系",
       "classLevels": "炼金术师 3, 吟游诗人 3, 魔战士 3, 术士/法师 3, 召唤师 2",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料 (甘草的根)",
+      "components": "语言、姿势、材料",
       "rangeText": "近距",
       "areaText": "每等级一个生物, 任意两者之间的距离不超过30尺",
-      "duration": "1 轮/等级",
+      "duration": "1轮/等级",
       "saveText": "强韧, 通过则无效 (无害)",
       "spellResistance": "可 (无害)",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.transmutation.haste"
+      "icon": "sem:spell.transmutation.haste",
+      "sourceAnchor": "spell-haste",
+      "spellLevels": {
+        "炼金术师": 3,
+        "吟游诗人": 3,
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "召唤师": 2,
+        "血脉狂怒者": 3,
+        "唤魂师": 3,
+        "秘学士": 3,
+        "解放召唤师": 3,
+        "通灵者": 2,
+        "异能者": 3,
+        "奥能师": 3,
+        "调查员": 3,
+        "歌者": 3,
+        "双刃杀手": 3
+      },
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
+      },
+      "targetText": "每等级一个生物, 任意两者之间的距离不超过30尺",
+      "aliases": [
+        "加速术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "目标数受施法者等级限制，额外攻击由 GM 确认。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-飞行术",
@@ -1651,15 +2409,54 @@
       "school": "变化系",
       "classLevels": "炼金术师 3, 魔战士 3, 术士/法师 3, 召唤师 3, 女巫 3",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 器材 (翅膀羽毛)",
+      "components": "语言、姿势、器材",
       "rangeText": "接触",
       "areaText": "接触到的生物",
-      "duration": "1 分钟/等级",
+      "duration": "1分钟/等级",
       "saveText": "意志, 通过则无效 (无害)",
       "spellResistance": "可 (无害)",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.transmutation.fly"
+      "icon": "sem:spell.transmutation.fly",
+      "sourceAnchor": "spell-fly",
+      "spellLevels": {
+        "炼金术师": 3,
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "召唤师": 3,
+        "女巫": 3,
+        "血脉狂怒者": 3,
+        "唤魂师": 3,
+        "萨满": 3,
+        "秘学士": 3,
+        "解放召唤师": 3,
+        "通灵者": 3,
+        "异能者": 3,
+        "奥能师": 3,
+        "调查员": 3,
+        "双刃杀手": 3
+      },
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "唤魂师": "page_1037.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
+      },
+      "targetText": "接触到的生物",
+      "aliases": [
+        "飞行术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "记录飞行状态。高度、飞行速度和法术结束后的下降由 GM 处理。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-解除魔法",
@@ -1726,9 +2523,63 @@
       "duration": "立即",
       "saveText": "无",
       "spellResistance": "否",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.abjuration.dispel"
+      "icon": "sem:spell.abjuration.dispel",
+      "sourceAnchor": "spell-dispel-magic",
+      "spellLevels": {
+        "反圣武士": 3,
+        "吟游诗人": 3,
+        "牧师": 3,
+        "先知": 3,
+        "德鲁伊": 4,
+        "审判者": 3,
+        "魔战士": 3,
+        "唤魂师": 3,
+        "猎人": 4,
+        "萨满": 3,
+        "秘学士": 3,
+        "解放召唤师": 3,
+        "通灵者": 3,
+        "催眠师": 3,
+        "异能者": 3,
+        "召唤师": 3,
+        "圣武士": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "奥能师": 3,
+        "战斗祭司": 3,
+        "歌者": 3,
+        "导魂者": 3,
+        "吸血鬼猎人": 3
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "召唤师": "page_412.html",
+        "圣武士": "page_56.html",
+        "术士": "page_65.html",
+        "法师": "page_65.html",
+        "女巫": "page_93.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
+      "aliases": [
+        "解除魔法"
+      ],
+      "spellMode": "manual",
+      "spellNotes": [
+        "请由 GM 逐项核对解除检定、目标效果与施法者等级。"
+      ],
+      "automation": "manual"
     },
     {
       "id": "chm-spell-任意门",
@@ -1803,10 +2654,50 @@
       "areaText": "你和接触到的物体或其他接触到的自愿生物",
       "duration": "立即",
       "saveText": "无 或 意志, 通过则无效 (物体)",
-      "spellResistance": "否",
-      "source": "CRB-核心规则书",
+      "spellResistance": "否 或 可 (物体)",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.conjuration.teleport"
+      "icon": "sem:spell.conjuration.teleport",
+      "sourceAnchor": "spell-dimension-door",
+      "spellLevels": {
+        "吟游诗人": 4,
+        "魔战士": 4,
+        "术士": 4,
+        "法师": 4,
+        "召唤师": 3,
+        "女巫": 4,
+        "唤魂师": 4,
+        "秘学士": 4,
+        "解放召唤师": 4,
+        "通灵者": 3,
+        "催眠师": 4,
+        "异能者": 4,
+        "奥能师": 4,
+        "歌者": 4,
+        "双刃杀手": 4
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "双刃杀手": "page_292.html"
+      },
+      "targetText": "你和接触到的物体或其他接触到的自愿生物",
+      "aliases": [
+        "任意门"
+      ],
+      "spellMode": "manual",
+      "spellNotes": [
+        "请由 GM 核对终点和同行者，再移动棋子并裁定落点异常。"
+      ],
+      "automation": "manual",
+      "minClassLevels": {
+        "双刃杀手": 10
+      }
     },
     {
       "id": "chm-spell-高等隐形术",
@@ -1876,15 +2767,59 @@
       "school": "幻术系 (五官幻觉)",
       "classLevels": "炼金术师 4, 反圣武士 4, 吟游诗人 4, 审判者 4, 魔战士 4, 术士/法师 4, 召唤师 3",
       "castingTime": "1 标准动作",
-      "components": "语言, 姿势",
+      "components": "语言、姿势",
       "rangeText": "",
       "areaText": "自己 或 接触到的生物",
-      "duration": "1 轮/等级 (可解消)",
-      "saveText": "意志, 通过则无效 (无害) 该法术的功能如同‘隐形术 (invisibility)’一般，不过它并不会在受术者攻击时结束。",
+      "duration": "1轮/等级 (可解消)",
+      "saveText": "意志, 通过则无效 (无害)",
       "spellResistance": "",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.illusion.invis"
+      "icon": "sem:spell.illusion.invis",
+      "sourceAnchor": "spell-invisibility-greater",
+      "spellLevels": {
+        "炼金术师": 4,
+        "反圣武士": 4,
+        "吟游诗人": 4,
+        "审判者": 4,
+        "魔战士": 4,
+        "术士": 4,
+        "法师": 4,
+        "召唤师": 3,
+        "唤魂师": 4,
+        "秘学士": 4,
+        "解放召唤师": 4,
+        "通灵者": 3,
+        "催眠师": 4,
+        "异能者": 4,
+        "奥能师": 4,
+        "调查员": 4,
+        "歌者": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4,
+        "双刃杀手": 4
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html",
+        "双刃杀手": "page_292.html"
+      },
+      "targetText": "自己 或 接触到的生物",
+      "aliases": [
+        "高等隐形术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "攻击不会解除此隐形状态。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-石肤术",
@@ -1946,15 +2881,57 @@
       "school": "防护系",
       "classLevels": "炼金术师 4, 德鲁伊 5, 审判者 4, 魔战士 4, 术士/法师 4, 召唤师 3",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料 (价值250gp的花岗岩与钻石粉末)",
+      "components": "语言、姿势、材料",
       "rangeText": "接触",
       "areaText": "接触到的生物",
-      "duration": "10 分钟/等级 或 直至能量散发",
+      "duration": "10分钟/等级 或 直至能量散发",
       "saveText": "意志, 通过则无效 (无害)",
       "spellResistance": "可 (无害)",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "sourceAnchor": "spell-stoneskin",
+      "spellLevels": {
+        "炼金术师": 4,
+        "德鲁伊": 5,
+        "审判者": 4,
+        "魔战士": 4,
+        "术士": 4,
+        "法师": 4,
+        "召唤师": 3,
+        "血脉狂怒者": 4,
+        "猎人": 5,
+        "萨满": 5,
+        "秘学士": 4,
+        "解放召唤师": 4,
+        "异能者": 4,
+        "导师": 4,
+        "奥能师": 4,
+        "调查员": 4,
+        "导魂者": 4,
+        "吸血鬼猎人": 4
+      },
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "猎人": "page_103.html",
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "异能者": "page_309.html",
+        "导师": "page_862.html",
+        "导魂者": "page_1376.html",
+        "吸血鬼猎人": "page_1209.html"
+      },
+      "targetText": "接触到的生物",
+      "aliases": [
+        "石肤术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "请由 GM 跟踪减伤总量、精金穿透与材料消耗。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-传送术",
@@ -2029,10 +3006,41 @@
       "areaText": "自己和接触到的物品或其它接触到的自愿生物",
       "duration": "立即",
       "saveText": "无 和 意志, 通过则无效 (物体)",
-      "spellResistance": "否",
-      "source": "CRB-核心规则书",
+      "spellResistance": "否 和 可 (物体)",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.conjuration.teleport"
+      "icon": "sem:spell.conjuration.teleport",
+      "sourceAnchor": "",
+      "spellLevels": {
+        "魔战士": 5,
+        "术士": 5,
+        "法师": 5,
+        "召唤师": 4,
+        "女巫": 5,
+        "唤魂师": 5,
+        "秘学士": 5,
+        "解放召唤师": 5,
+        "通灵者": 4,
+        "异能者": 5,
+        "奥能师": 5
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "解放召唤师": "page_248.html",
+        "通灵者": "page_264.html",
+        "异能者": "page_309.html"
+      },
+      "targetText": "自己和接触到的物品或其它接触到的自愿生物",
+      "aliases": [
+        "传送术"
+      ],
+      "spellMode": "manual",
+      "spellNotes": [
+        "请由 GM 核对目的地熟悉度并裁定偏移、同行者与跨图移动。"
+      ],
+      "automation": "manual"
     },
     {
       "id": "chm-spell-寒冰锥",
@@ -2102,15 +3110,36 @@
       "school": "塑能系 [寒冷]",
       "classLevels": "魔战士 5, 术士/法师 5, 女巫 6",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料 (小块锥形水晶或玻璃)",
-      "rangeText": "60 尺",
+      "components": "语言、姿势、材料",
+      "rangeText": "60尺",
       "areaText": "锥形爆发区域",
       "duration": "立即",
       "saveText": "反射, 通过则减半",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.frost.cone"
+      "icon": "sem:spell.frost.cone",
+      "sourceAnchor": "spell-cone-of-cold",
+      "spellLevels": {
+        "魔战士": 5,
+        "术士": 5,
+        "法师": 5,
+        "女巫": 6,
+        "萨满": 6,
+        "秘学士": 5,
+        "奥能师": 5
+      },
+      "element": "寒冷",
+      "listSources": {
+        "萨满": "page_114.html",
+        "秘学士": "page_1232.html"
+      },
+      "aliases": [
+        "寒冰锥"
+      ],
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "chm-spell-解离术",
@@ -2180,15 +3209,40 @@
       "school": "变化系",
       "classLevels": "魔战士 6, 术士/法师 6",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料/法器 (天然磁石与一撮灰尘)",
+      "components": "语言、姿势、材料、法器",
       "rangeText": "中距",
       "areaText": "射线",
       "duration": "立即",
       "saveText": "强韧, 通过则部分生效 (物体)",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.force.shield"
+      "icon": "sem:spell.force.shield",
+      "sourceAnchor": "spell-disintegrate",
+      "spellLevels": {
+        "魔战士": 6,
+        "术士": 6,
+        "法师": 6,
+        "唤魂师": 6,
+        "秘学士": 6,
+        "异能者": 6,
+        "奥能师": 6
+      },
+      "element": "",
+      "listSources": {
+        "唤魂师": "page_1037.html",
+        "秘学士": "page_1232.html",
+        "异能者": "page_309.html"
+      },
+      "effectText": "射线",
+      "aliases": [
+        "解离术"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "远程接触命中后进行强韧豁免。物体和化灰后果由 GM 裁定。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-高等传送术",
@@ -2253,9 +3307,32 @@
       "rangeText": "",
       "saveText": "",
       "spellResistance": "",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.conjuration.teleport"
+      "icon": "sem:spell.conjuration.teleport",
+      "sourceAnchor": "spell-teleport-greater",
+      "spellLevels": {
+        "术士": 7,
+        "法师": 7,
+        "召唤师": 5,
+        "女巫": 7,
+        "解放召唤师": 6,
+        "异能者": 7,
+        "奥能师": 7
+      },
+      "element": "",
+      "listSources": {
+        "解放召唤师": "page_248.html",
+        "异能者": "page_309.html"
+      },
+      "aliases": [
+        "高等传送术"
+      ],
+      "spellMode": "manual",
+      "spellNotes": [
+        "请由 GM 确认目的地描述、同行者与跨图移动。"
+      ],
+      "automation": "manual"
     },
     {
       "id": "chm-spell-虹光喷射",
@@ -2325,15 +3402,30 @@
       "school": "塑能系",
       "classLevels": "术士/法师 7",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
-      "rangeText": "60 尺",
+      "components": "语言、姿势",
+      "rangeText": "60尺",
       "areaText": "锥形爆发区域",
       "duration": "立即",
       "saveText": "见后文",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.fire.*"
+      "icon": "sem:spell.fire.*",
+      "sourceAnchor": "spell-prismatic-spray",
+      "spellLevels": {
+        "术士": 7,
+        "法师": 7,
+        "奥能师": 7
+      },
+      "element": "",
+      "aliases": [
+        "虹光喷射"
+      ],
+      "spellMode": "manual",
+      "spellNotes": [
+        "请由 GM 逐个掷骰决定光线颜色、豁免及附加效果。"
+      ],
+      "automation": "manual"
     },
     {
       "id": "chm-spell-阳炎爆",
@@ -2411,15 +3503,35 @@
       "school": "塑能系 [光亮]",
       "classLevels": "德鲁伊 8, 术士/法师 8",
       "castingTime": "标准动作",
-      "components": "语言, 姿势, 材料/法器 (日长石与火源)",
+      "components": "语言、姿势、材料、法器",
       "rangeText": "远距",
-      "areaText": "80 半径爆发区域",
+      "areaText": "80半径爆发区域",
       "duration": "立即",
-      "saveText": "反射, 通过则部分生效; 见后文",
+      "saveText": "反射, 通过则部分生效",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.fire.*"
+      "icon": "sem:spell.fire.*",
+      "sourceAnchor": "spell-sunburst",
+      "spellLevels": {
+        "德鲁伊": 8,
+        "术士": 8,
+        "法师": 8,
+        "萨满": 8,
+        "奥能师": 8
+      },
+      "element": "",
+      "listSources": {
+        "萨满": "page_114.html"
+      },
+      "aliases": [
+        "阳炎爆"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "特殊生物、光敏及不死生物的额外效果由 GM 裁定。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-心灵屏障",
@@ -2481,15 +3593,36 @@
       "school": "防护系",
       "classLevels": "术士/法师 8, 女巫 8",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
+      "components": "语言、姿势",
       "rangeText": "近距",
       "areaText": "一个生物",
-      "duration": "24 小时",
+      "duration": "24小时",
       "saveText": "意志, 通过则无效 (无害)",
       "spellResistance": "可 (无害)",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "sourceAnchor": "spell-mind-blank",
+      "spellLevels": {
+        "术士": 8,
+        "法师": 8,
+        "女巫": 8,
+        "异能者": 7,
+        "奥能师": 8
+      },
+      "element": "",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "targetText": "一个生物",
+      "aliases": [
+        "心灵屏障"
+      ],
+      "spellMode": "assisted",
+      "spellNotes": [
+        "记录 24 小时持续时间，侦测与心灵防护由 GM 裁定。"
+      ],
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-真言术-死",
@@ -2548,7 +3681,7 @@
       },
       "englishName": "Power Word Kill",
       "spellLevel": 9,
-      "school": "惑控系 (胁迫) [死亡，影响心灵]",
+      "school": "惑控系 (胁迫) [死亡,影响心灵]",
       "classLevels": "术士/法师 9, 女巫 9",
       "castingTime": "标准动作",
       "components": "语言",
@@ -2557,9 +3690,30 @@
       "duration": "立即",
       "saveText": "无",
       "spellResistance": "可",
-      "source": "CRB-核心规则书",
+      "source": "CRB",
       "sourceFile": "Spell CRB.html",
-      "icon": "sem:spell.arcane.*"
+      "icon": "sem:spell.arcane.*",
+      "sourceAnchor": "spell-power-word-kill",
+      "spellLevels": {
+        "术士": 9,
+        "法师": 9,
+        "女巫": 9,
+        "异能者": 9,
+        "奥能师": 9
+      },
+      "element": "死亡",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "targetText": "一个HP为100或更低的活物",
+      "aliases": [
+        "真言术:死"
+      ],
+      "spellMode": "manual",
+      "spellNotes": [
+        "请由 GM 核对目标是否为生命值不超过 100 的活物及是否免疫，再裁定死亡。"
+      ],
+      "automation": "manual"
     }
   ]
 }

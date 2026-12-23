@@ -1,0 +1,4071 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "classes",
+  "packId": "pf1e-classes-mythic",
+  "name": "PF1e 神话道途",
+  "version": "1.0.0",
+  "description": "职业数值与成长记录。特殊条件、选项和能力的具体效果由主持人核定。",
+  "items": [
+    {
+      "id": "mythic-archmage",
+      "name": "大法师",
+      "kind": "mythic",
+      "category": "classes",
+      "icon": "sem:class.arcane",
+      "maxRank": 10,
+      "hpPerRank": 3,
+      "ranks": [
+        {
+          "rank": 1,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 5,
+          "surgeDie": 6,
+          "features": [
+            "勇者不亡",
+            "神话之力",
+            "神力涌动+1d6",
+            "大法师奥秘"
+          ]
+        },
+        {
+          "rank": 2,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 7,
+          "surgeDie": 6,
+          "features": [
+            "神奇先攻"
+          ]
+        },
+        {
+          "rank": 3,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 9,
+          "surgeDie": 6,
+          "features": [
+            "恢复力"
+          ]
+        },
+        {
+          "rank": 4,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 11,
+          "surgeDie": 8,
+          "features": [
+            "神力涌动+1d8"
+          ]
+        },
+        {
+          "rank": 5,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 13,
+          "surgeDie": 8,
+          "features": [
+            "神话豁免"
+          ]
+        },
+        {
+          "rank": 6,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 15,
+          "surgeDie": 8,
+          "features": [
+            "意志之力"
+          ]
+        },
+        {
+          "rank": 7,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 17,
+          "surgeDie": 10,
+          "features": [
+            "神力涌动+1d10"
+          ]
+        },
+        {
+          "rank": 8,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 19,
+          "surgeDie": 10,
+          "features": [
+            "无人可挡"
+          ]
+        },
+        {
+          "rank": 9,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 21,
+          "surgeDie": 10,
+          "features": [
+            "不朽"
+          ]
+        },
+        {
+          "rank": 10,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 23,
+          "surgeDie": 12,
+          "features": [
+            "传奇英雄",
+            "神力涌动+1d12",
+            "究极大法师"
+          ]
+        }
+      ],
+      "choices": [
+        {
+          "name": "连锁施法",
+          "id": "path-561-0",
+          "minTier": 1
+        },
+        {
+          "name": "持久奥术",
+          "id": "path-561-1",
+          "minTier": 1
+        },
+        {
+          "name": "深化血统",
+          "id": "path-561-2",
+          "minTier": 1
+        },
+        {
+          "name": "从容术者",
+          "id": "path-561-3",
+          "minTier": 1
+        },
+        {
+          "name": "奥能结合",
+          "id": "path-561-4",
+          "minTier": 1
+        },
+        {
+          "name": "精通造物",
+          "id": "path-561-5",
+          "minTier": 1
+        },
+        {
+          "name": "深刻理解力",
+          "id": "path-561-6",
+          "minTier": 1
+        },
+        {
+          "name": "冲击魔障",
+          "id": "path-561-7",
+          "minTier": 1
+        },
+        {
+          "name": "元素联结",
+          "id": "path-561-8",
+          "minTier": 1
+        },
+        {
+          "name": "不朽铠甲",
+          "id": "path-561-9",
+          "minTier": 1
+        },
+        {
+          "name": "能量转换",
+          "id": "path-561-10",
+          "minTier": 1
+        },
+        {
+          "name": "物品增能",
+          "id": "path-561-11",
+          "minTier": 1
+        },
+        {
+          "name": "全知回闪",
+          "id": "path-561-12",
+          "minTier": 1
+        },
+        {
+          "name": "灵活制法",
+          "id": "path-561-13",
+          "minTier": 1
+        },
+        {
+          "name": "多变学派",
+          "id": "path-561-14",
+          "minTier": 1
+        },
+        {
+          "name": "高等魔宠链接",
+          "id": "path-561-15",
+          "minTier": 1
+        },
+        {
+          "name": "协调法师",
+          "id": "path-561-16",
+          "minTier": 1
+        },
+        {
+          "name": "神话血统",
+          "id": "path-561-17",
+          "minTier": 1
+        },
+        {
+          "name": "神话巫术",
+          "id": "path-561-18",
+          "minTier": 1
+        },
+        {
+          "name": "神话学派",
+          "id": "path-561-19",
+          "minTier": 1
+        },
+        {
+          "name": "熟练备法",
+          "id": "path-561-20",
+          "minTier": 1
+        },
+        {
+          "name": "快速备法",
+          "id": "path-561-21",
+          "minTier": 1
+        },
+        {
+          "name": "弹性奥术",
+          "id": "path-561-22",
+          "minTier": 1
+        },
+        {
+          "name": "感官链接",
+          "id": "path-561-23",
+          "minTier": 1
+        },
+        {
+          "name": "移形换貌",
+          "id": "path-561-24",
+          "minTier": 1
+        },
+        {
+          "name": "道途能力 26",
+          "id": "path-561-25",
+          "minTier": 1
+        },
+        {
+          "name": "遥感大师",
+          "id": "path-561-26",
+          "minTier": 1
+        },
+        {
+          "name": "投掷法术",
+          "id": "path-561-27",
+          "minTier": 1
+        },
+        {
+          "name": "奥术超魔熟稔",
+          "id": "path-561-28",
+          "minTier": 3
+        },
+        {
+          "name": "奥术潜能",
+          "id": "path-561-29",
+          "minTier": 3
+        },
+        {
+          "name": "血统免疫力",
+          "id": "path-561-30",
+          "minTier": 3
+        },
+        {
+          "name": "成分自主",
+          "id": "path-561-31",
+          "minTier": 3
+        },
+        {
+          "name": "奇异飞行",
+          "id": "path-561-32",
+          "minTier": 3
+        },
+        {
+          "name": "千变万化",
+          "id": "path-561-33",
+          "minTier": 3
+        },
+        {
+          "name": "镜像瞬身",
+          "id": "path-561-34",
+          "minTier": 3
+        },
+        {
+          "name": "神话法能",
+          "id": "path-561-35",
+          "minTier": 3
+        },
+        {
+          "name": "反向探知",
+          "id": "path-561-36",
+          "minTier": 3
+        },
+        {
+          "name": "高速召唤",
+          "id": "path-561-37",
+          "minTier": 3
+        },
+        {
+          "name": "奥术滤网",
+          "id": "path-561-38",
+          "minTier": 3
+        },
+        {
+          "name": "实体幻术",
+          "id": "path-561-39",
+          "minTier": 3
+        },
+        {
+          "name": "导能",
+          "id": "path-561-40",
+          "minTier": 6
+        },
+        {
+          "name": "神圣学识",
+          "id": "path-561-41",
+          "minTier": 6
+        },
+        {
+          "name": "离奇交换",
+          "id": "path-561-42",
+          "minTier": 6
+        },
+        {
+          "name": "密室",
+          "id": "path-561-43",
+          "minTier": 6
+        },
+        {
+          "name": "奥术之力",
+          "id": "path-561-44",
+          "minTier": 6
+        },
+        {
+          "name": "防御性施法者",
+          "id": "path-561-45",
+          "minTier": 6
+        },
+        {
+          "name": "知识主宰",
+          "id": "path-561-46",
+          "minTier": 6
+        },
+        {
+          "name": "备法大法师",
+          "id": "path-561-47",
+          "minTier": 6
+        },
+        {
+          "name": "自发大法师",
+          "id": "path-561-48",
+          "minTier": 6
+        },
+        {
+          "name": "死灵术大师",
+          "id": "path-561-49",
+          "minTier": 6
+        },
+        {
+          "name": "反应结界",
+          "id": "path-561-50",
+          "minTier": 6
+        },
+        {
+          "name": "重调者",
+          "id": "path-561-51",
+          "minTier": 1
+        },
+        {
+          "name": "变形大师",
+          "id": "path-561-52",
+          "minTier": 1
+        },
+        {
+          "name": "变化魔宠",
+          "id": "path-561-53",
+          "minTier": 1
+        },
+        {
+          "name": "传染性法术",
+          "id": "path-561-54",
+          "minTier": 3
+        },
+        {
+          "name": "传送大师",
+          "id": "path-561-55",
+          "minTier": 3
+        },
+        {
+          "name": "异界生物支配者",
+          "id": "path-561-56",
+          "minTier": 6
+        },
+        {
+          "name": "星旅者",
+          "id": "path-561-57",
+          "minTier": 6
+        },
+        {
+          "name": "问道本源",
+          "id": "path-common-0",
+          "minTier": 1
+        },
+        {
+          "name": "魅力显现",
+          "id": "path-common-1",
+          "minTier": 1
+        },
+        {
+          "name": "体质显现",
+          "id": "path-common-2",
+          "minTier": 1
+        },
+        {
+          "name": "敏捷显现",
+          "id": "path-common-3",
+          "minTier": 1
+        },
+        {
+          "name": "智力显现",
+          "id": "path-common-4",
+          "minTier": 1
+        },
+        {
+          "name": "力量显现",
+          "id": "path-common-5",
+          "minTier": 1
+        },
+        {
+          "name": "感知显现",
+          "id": "path-common-6",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话专长",
+          "id": "path-common-7",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话之力",
+          "id": "path-common-8",
+          "minTier": 1
+        },
+        {
+          "name": "传说物品",
+          "id": "path-common-9",
+          "minTier": 1
+        },
+        {
+          "name": "永生",
+          "id": "path-common-10",
+          "minTier": 1
+        },
+        {
+          "name": "神工巧匠",
+          "id": "path-common-11",
+          "minTier": 1
+        },
+        {
+          "name": "神话施法能力",
+          "id": "path-common-12",
+          "minTier": 1
+        },
+        {
+          "name": "神力供养",
+          "id": "path-common-13",
+          "minTier": 1
+        },
+        {
+          "name": "看透黑暗",
+          "id": "path-common-14",
+          "minTier": 1
+        },
+        {
+          "name": "超越阵营",
+          "id": "path-common-15",
+          "minTier": 3
+        },
+        {
+          "name": "神力之源",
+          "id": "path-common-16",
+          "minTier": 3
+        },
+        {
+          "name": "增强属性",
+          "id": "path-common-17",
+          "minTier": 3
+        },
+        {
+          "name": "无畏",
+          "id": "path-common-18",
+          "minTier": 3
+        },
+        {
+          "name": "纯洁之躯",
+          "id": "path-common-19",
+          "minTier": 3
+        },
+        {
+          "name": "纯粹命运",
+          "id": "path-common-20",
+          "minTier": 3
+        },
+        {
+          "name": "纯净感官",
+          "id": "path-common-21",
+          "minTier": 3
+        },
+        {
+          "name": "无眠",
+          "id": "path-common-22",
+          "minTier": 3
+        },
+        {
+          "name": "才华横溢",
+          "id": "path-common-23",
+          "minTier": 3
+        },
+        {
+          "name": "不可改变",
+          "id": "path-common-24",
+          "minTier": 3
+        },
+        {
+          "name": "神行",
+          "id": "path-common-25",
+          "minTier": 6
+        },
+        {
+          "name": "神威",
+          "id": "path-common-26",
+          "minTier": 6
+        },
+        {
+          "name": "神眼",
+          "id": "path-common-27",
+          "minTier": 6
+        },
+        {
+          "name": "神言",
+          "id": "path-common-28",
+          "minTier": 6
+        },
+        {
+          "name": "约束仪式",
+          "id": "path-common-29",
+          "minTier": 6
+        },
+        {
+          "name": "诸界声望",
+          "id": "path-common-30",
+          "minTier": 6
+        },
+        {
+          "name": "回力烧瓶",
+          "id": "path-common-31",
+          "minTier": 6
+        },
+        {
+          "name": "飞溅",
+          "id": "path-common-32",
+          "minTier": 6
+        },
+        {
+          "name": "暂借神力",
+          "id": "path-common-33",
+          "minTier": 6
+        },
+        {
+          "name": "神话超载",
+          "id": "path-common-34",
+          "minTier": 6
+        },
+        {
+          "name": "神话联络人",
+          "id": "path-common-35",
+          "minTier": 6
+        },
+        {
+          "name": "异能掌握",
+          "id": "path-common-36",
+          "minTier": 6
+        },
+        {
+          "name": "魅影附体",
+          "id": "path-common-37",
+          "minTier": 6
+        },
+        {
+          "name": "正如预言",
+          "id": "path-common-38",
+          "minTier": 6
+        },
+        {
+          "name": "权能所在地",
+          "id": "path-common-39",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 99",
+          "id": "path-common-40",
+          "minTier": 6
+        },
+        {
+          "name": "弱化法术",
+          "id": "path-common-41",
+          "minTier": 6
+        },
+        {
+          "name": "深潜之触",
+          "id": "path-common-42",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 108",
+          "id": "path-common-43",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 109",
+          "id": "path-common-44",
+          "minTier": 6
+        },
+        {
+          "name": "死亦何惧",
+          "id": "path-common-45",
+          "minTier": 6
+        },
+        {
+          "name": "心灵链接",
+          "id": "path-common-46",
+          "minTier": 6
+        },
+        {
+          "name": "冥思之水",
+          "id": "path-common-47",
+          "minTier": 6
+        },
+        {
+          "name": "法力之痕",
+          "id": "path-common-48",
+          "minTier": 6
+        }
+      ],
+      "support": "assisted",
+      "missing": [],
+      "tags": [
+        "mythic"
+      ],
+      "summary": "独立神话道途，最高十阶。每阶额外生命值 3，不占用职业等级。"
+    },
+    {
+      "id": "mythic-champion",
+      "name": "斗士",
+      "kind": "mythic",
+      "category": "classes",
+      "icon": "sem:class.arcane",
+      "maxRank": 10,
+      "hpPerRank": 5,
+      "ranks": [
+        {
+          "rank": 1,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 5,
+          "surgeDie": 6,
+          "features": [
+            "勇者不亡",
+            "神话之力",
+            "神力涌动+1d6",
+            "斗士之击"
+          ]
+        },
+        {
+          "rank": 2,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 7,
+          "surgeDie": 6,
+          "features": [
+            "神奇先攻"
+          ]
+        },
+        {
+          "rank": 3,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 9,
+          "surgeDie": 6,
+          "features": [
+            "恢复力"
+          ]
+        },
+        {
+          "rank": 4,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 11,
+          "surgeDie": 8,
+          "features": [
+            "神力涌动+1d8"
+          ]
+        },
+        {
+          "rank": 5,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 13,
+          "surgeDie": 8,
+          "features": [
+            "神话豁免"
+          ]
+        },
+        {
+          "rank": 6,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 15,
+          "surgeDie": 8,
+          "features": [
+            "意志之力"
+          ]
+        },
+        {
+          "rank": 7,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 17,
+          "surgeDie": 10,
+          "features": [
+            "神力涌动+1d10"
+          ]
+        },
+        {
+          "rank": 8,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 19,
+          "surgeDie": 10,
+          "features": [
+            "无人可挡"
+          ]
+        },
+        {
+          "rank": 9,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 21,
+          "surgeDie": 10,
+          "features": [
+            "不朽"
+          ]
+        },
+        {
+          "rank": 10,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 23,
+          "surgeDie": 12,
+          "features": [
+            "传奇英雄",
+            "神力涌动+1d12",
+            "传说斗士"
+          ]
+        }
+      ],
+      "choices": [
+        {
+          "name": "飞跃突袭",
+          "id": "path-562-0",
+          "minTier": 1
+        },
+        {
+          "name": "一线生机",
+          "id": "path-562-1",
+          "minTier": 1
+        },
+        {
+          "name": "万物皆兵",
+          "id": "path-562-2",
+          "minTier": 1
+        },
+        {
+          "name": "护具宗师",
+          "id": "path-562-3",
+          "minTier": 1
+        },
+        {
+          "name": "反冲",
+          "id": "path-562-4",
+          "minTier": 1
+        },
+        {
+          "name": "震退击",
+          "id": "path-562-5",
+          "minTier": 1
+        },
+        {
+          "name": "爆发冲锋",
+          "id": "path-562-6",
+          "minTier": 1
+        },
+        {
+          "name": "沥血",
+          "id": "path-562-7",
+          "minTier": 1
+        },
+        {
+          "name": "攀爬宗师",
+          "id": "path-562-8",
+          "minTier": 1
+        },
+        {
+          "name": "领袖",
+          "id": "path-562-9",
+          "minTier": 1
+        },
+        {
+          "name": "毁灭粉碎击",
+          "id": "path-562-10",
+          "minTier": 1
+        },
+        {
+          "name": "无尽恨意",
+          "id": "path-562-11",
+          "minTier": 1
+        },
+        {
+          "name": "时刻备战",
+          "id": "path-562-12",
+          "minTier": 1
+        },
+        {
+          "name": "心头怒火",
+          "id": "path-562-13",
+          "minTier": 1
+        },
+        {
+          "name": "神速力",
+          "id": "path-562-14",
+          "minTier": 1
+        },
+        {
+          "name": "铭印之触",
+          "id": "path-562-15",
+          "minTier": 1
+        },
+        {
+          "name": "吸取教训",
+          "id": "path-562-16",
+          "minTier": 1
+        },
+        {
+          "name": "无穷射距",
+          "id": "path-562-17",
+          "minTier": 1
+        },
+        {
+          "name": "肉盾",
+          "id": "path-562-18",
+          "minTier": 1
+        },
+        {
+          "name": "狂骑",
+          "id": "path-562-19",
+          "minTier": 1
+        },
+        {
+          "name": "神话气池",
+          "id": "path-562-20",
+          "minTier": 1
+        },
+        {
+          "name": "神话狂暴",
+          "id": "path-562-21",
+          "minTier": 1
+        },
+        {
+          "name": "神话制裁",
+          "id": "path-562-22",
+          "minTier": 1
+        },
+        {
+          "name": "神话武器训练",
+          "id": "path-562-23",
+          "minTier": 1
+        },
+        {
+          "name": "惩击",
+          "id": "path-562-24",
+          "minTier": 1
+        },
+        {
+          "name": "击破风暴",
+          "id": "path-562-25",
+          "minTier": 1
+        },
+        {
+          "name": "游泳健将",
+          "id": "path-562-26",
+          "minTier": 1
+        },
+        {
+          "name": "破甲",
+          "id": "path-562-27",
+          "minTier": 1
+        },
+        {
+          "name": "道途能力 29",
+          "id": "path-562-28",
+          "minTier": 1
+        },
+        {
+          "name": "粗野擒抱",
+          "id": "path-562-29",
+          "minTier": 1
+        },
+        {
+          "name": "破墙猛击",
+          "id": "path-562-30",
+          "minTier": 1
+        },
+        {
+          "name": "破坏者",
+          "id": "path-562-31",
+          "minTier": 3
+        },
+        {
+          "name": "元素狂怒",
+          "id": "path-562-32",
+          "minTier": 3
+        },
+        {
+          "name": "飞掠战士",
+          "id": "path-562-33",
+          "minTier": 3
+        },
+        {
+          "name": "道途能力 35",
+          "id": "path-562-34",
+          "minTier": 3
+        },
+        {
+          "name": "战技专家",
+          "id": "path-562-35",
+          "minTier": 3
+        },
+        {
+          "name": "极效重击",
+          "id": "path-562-36",
+          "minTier": 3
+        },
+        {
+          "name": "灌透伤害",
+          "id": "path-562-37",
+          "minTier": 3
+        },
+        {
+          "name": "精准",
+          "id": "path-562-38",
+          "minTier": 3
+        },
+        {
+          "name": "道途能力 40",
+          "id": "path-562-39",
+          "minTier": 3
+        },
+        {
+          "name": "至死方休",
+          "id": "path-562-40",
+          "minTier": 3
+        },
+        {
+          "name": "射不可挡",
+          "id": "path-562-41",
+          "minTier": 3
+        },
+        {
+          "name": "重击宗师",
+          "id": "path-562-42",
+          "minTier": 6
+        },
+        {
+          "name": "飞匕刀阵",
+          "id": "path-562-43",
+          "minTier": 6
+        },
+        {
+          "name": "完美打击",
+          "id": "path-562-44",
+          "minTier": 6
+        },
+        {
+          "name": "碎法击",
+          "id": "path-562-45",
+          "minTier": 6
+        },
+        {
+          "name": "扫荡打击",
+          "id": "path-562-46",
+          "minTier": 6
+        },
+        {
+          "name": "装甲战士",
+          "id": "path-562-47",
+          "minTier": 6
+        },
+        {
+          "name": "死亡交易者",
+          "id": "path-562-48",
+          "minTier": 6
+        },
+        {
+          "name": "狂怒战将",
+          "id": "path-562-49",
+          "minTier": 6
+        },
+        {
+          "name": "战技冠军",
+          "id": "path-562-50",
+          "minTier": 6
+        },
+        {
+          "name": "灵巧武者",
+          "id": "path-562-51",
+          "minTier": 6
+        },
+        {
+          "name": "粉碎者",
+          "id": "path-562-52",
+          "minTier": 6
+        },
+        {
+          "name": "势不可挡",
+          "id": "path-562-53",
+          "minTier": 1
+        },
+        {
+          "name": "骡之健壮",
+          "id": "path-562-54",
+          "minTier": 1
+        },
+        {
+          "name": "狙手反击",
+          "id": "path-562-55",
+          "minTier": 1
+        },
+        {
+          "name": "致残打击",
+          "id": "path-562-56",
+          "minTier": 3
+        },
+        {
+          "name": "震地者",
+          "id": "path-562-57",
+          "minTier": 3
+        },
+        {
+          "name": "擒抱大师",
+          "id": "path-562-58",
+          "minTier": 3
+        },
+        {
+          "name": "巨石投者",
+          "id": "path-562-59",
+          "minTier": 3
+        },
+        {
+          "name": "道途能力 61",
+          "id": "path-562-60",
+          "minTier": 6
+        },
+        {
+          "name": "问道本源",
+          "id": "path-common-0",
+          "minTier": 1
+        },
+        {
+          "name": "魅力显现",
+          "id": "path-common-1",
+          "minTier": 1
+        },
+        {
+          "name": "体质显现",
+          "id": "path-common-2",
+          "minTier": 1
+        },
+        {
+          "name": "敏捷显现",
+          "id": "path-common-3",
+          "minTier": 1
+        },
+        {
+          "name": "智力显现",
+          "id": "path-common-4",
+          "minTier": 1
+        },
+        {
+          "name": "力量显现",
+          "id": "path-common-5",
+          "minTier": 1
+        },
+        {
+          "name": "感知显现",
+          "id": "path-common-6",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话专长",
+          "id": "path-common-7",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话之力",
+          "id": "path-common-8",
+          "minTier": 1
+        },
+        {
+          "name": "传说物品",
+          "id": "path-common-9",
+          "minTier": 1
+        },
+        {
+          "name": "永生",
+          "id": "path-common-10",
+          "minTier": 1
+        },
+        {
+          "name": "神工巧匠",
+          "id": "path-common-11",
+          "minTier": 1
+        },
+        {
+          "name": "神话施法能力",
+          "id": "path-common-12",
+          "minTier": 1
+        },
+        {
+          "name": "神力供养",
+          "id": "path-common-13",
+          "minTier": 1
+        },
+        {
+          "name": "看透黑暗",
+          "id": "path-common-14",
+          "minTier": 1
+        },
+        {
+          "name": "超越阵营",
+          "id": "path-common-15",
+          "minTier": 3
+        },
+        {
+          "name": "神力之源",
+          "id": "path-common-16",
+          "minTier": 3
+        },
+        {
+          "name": "增强属性",
+          "id": "path-common-17",
+          "minTier": 3
+        },
+        {
+          "name": "无畏",
+          "id": "path-common-18",
+          "minTier": 3
+        },
+        {
+          "name": "纯洁之躯",
+          "id": "path-common-19",
+          "minTier": 3
+        },
+        {
+          "name": "纯粹命运",
+          "id": "path-common-20",
+          "minTier": 3
+        },
+        {
+          "name": "纯净感官",
+          "id": "path-common-21",
+          "minTier": 3
+        },
+        {
+          "name": "无眠",
+          "id": "path-common-22",
+          "minTier": 3
+        },
+        {
+          "name": "才华横溢",
+          "id": "path-common-23",
+          "minTier": 3
+        },
+        {
+          "name": "不可改变",
+          "id": "path-common-24",
+          "minTier": 3
+        },
+        {
+          "name": "神行",
+          "id": "path-common-25",
+          "minTier": 6
+        },
+        {
+          "name": "神威",
+          "id": "path-common-26",
+          "minTier": 6
+        },
+        {
+          "name": "神眼",
+          "id": "path-common-27",
+          "minTier": 6
+        },
+        {
+          "name": "神言",
+          "id": "path-common-28",
+          "minTier": 6
+        },
+        {
+          "name": "约束仪式",
+          "id": "path-common-29",
+          "minTier": 6
+        },
+        {
+          "name": "诸界声望",
+          "id": "path-common-30",
+          "minTier": 6
+        },
+        {
+          "name": "回力烧瓶",
+          "id": "path-common-31",
+          "minTier": 6
+        },
+        {
+          "name": "飞溅",
+          "id": "path-common-32",
+          "minTier": 6
+        },
+        {
+          "name": "暂借神力",
+          "id": "path-common-33",
+          "minTier": 6
+        },
+        {
+          "name": "神话超载",
+          "id": "path-common-34",
+          "minTier": 6
+        },
+        {
+          "name": "神话联络人",
+          "id": "path-common-35",
+          "minTier": 6
+        },
+        {
+          "name": "异能掌握",
+          "id": "path-common-36",
+          "minTier": 6
+        },
+        {
+          "name": "魅影附体",
+          "id": "path-common-37",
+          "minTier": 6
+        },
+        {
+          "name": "正如预言",
+          "id": "path-common-38",
+          "minTier": 6
+        },
+        {
+          "name": "权能所在地",
+          "id": "path-common-39",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 99",
+          "id": "path-common-40",
+          "minTier": 6
+        },
+        {
+          "name": "弱化法术",
+          "id": "path-common-41",
+          "minTier": 6
+        },
+        {
+          "name": "深潜之触",
+          "id": "path-common-42",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 108",
+          "id": "path-common-43",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 109",
+          "id": "path-common-44",
+          "minTier": 6
+        },
+        {
+          "name": "死亦何惧",
+          "id": "path-common-45",
+          "minTier": 6
+        },
+        {
+          "name": "心灵链接",
+          "id": "path-common-46",
+          "minTier": 6
+        },
+        {
+          "name": "冥思之水",
+          "id": "path-common-47",
+          "minTier": 6
+        },
+        {
+          "name": "法力之痕",
+          "id": "path-common-48",
+          "minTier": 6
+        }
+      ],
+      "support": "assisted",
+      "missing": [],
+      "tags": [
+        "mythic"
+      ],
+      "summary": "独立神话道途，最高十阶。每阶额外生命值 5，不占用职业等级。"
+    },
+    {
+      "id": "mythic-guardian",
+      "name": "守护者",
+      "kind": "mythic",
+      "category": "classes",
+      "icon": "sem:class.arcane",
+      "maxRank": 10,
+      "hpPerRank": 5,
+      "ranks": [
+        {
+          "rank": 1,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 5,
+          "surgeDie": 6,
+          "features": [
+            "勇者不亡",
+            "神话之力",
+            "神力涌动+1d6",
+            "守护呼声"
+          ]
+        },
+        {
+          "rank": 2,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 7,
+          "surgeDie": 6,
+          "features": [
+            "神奇先攻"
+          ]
+        },
+        {
+          "rank": 3,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 9,
+          "surgeDie": 6,
+          "features": [
+            "恢复力"
+          ]
+        },
+        {
+          "rank": 4,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 11,
+          "surgeDie": 8,
+          "features": [
+            "神力涌动+1d8"
+          ]
+        },
+        {
+          "rank": 5,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 13,
+          "surgeDie": 8,
+          "features": [
+            "神话豁免"
+          ]
+        },
+        {
+          "rank": 6,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 15,
+          "surgeDie": 8,
+          "features": [
+            "意志之力"
+          ]
+        },
+        {
+          "rank": 7,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 17,
+          "surgeDie": 10,
+          "features": [
+            "神力涌动+1d10"
+          ]
+        },
+        {
+          "rank": 8,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 19,
+          "surgeDie": 10,
+          "features": [
+            "无人可挡"
+          ]
+        },
+        {
+          "rank": 9,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 21,
+          "surgeDie": 10,
+          "features": [
+            "不朽"
+          ]
+        },
+        {
+          "rank": 10,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 23,
+          "surgeDie": 12,
+          "features": [
+            "传奇英雄",
+            "神力涌动+1d12",
+            "完美防御"
+          ]
+        }
+      ],
+      "choices": [
+        {
+          "name": "心志坚定",
+          "id": "path-563-0",
+          "minTier": 1
+        },
+        {
+          "name": "额外呼唤",
+          "id": "path-563-1",
+          "minTier": 1
+        },
+        {
+          "name": "护具宗师",
+          "id": "path-563-2",
+          "minTier": 1
+        },
+        {
+          "name": "装甲之力",
+          "id": "path-563-3",
+          "minTier": 1
+        },
+        {
+          "name": "复仇战技",
+          "id": "path-563-4",
+          "minTier": 1
+        },
+        {
+          "name": "元素借力",
+          "id": "path-563-5",
+          "minTier": 1
+        },
+        {
+          "name": "爆发冲锋",
+          "id": "path-563-6",
+          "minTier": 1
+        },
+        {
+          "name": "集火",
+          "id": "path-563-7",
+          "minTier": 1
+        },
+        {
+          "name": "转移疗法",
+          "id": "path-563-8",
+          "minTier": 1
+        },
+        {
+          "name": "时刻备战",
+          "id": "path-563-9",
+          "minTier": 1
+        },
+        {
+          "name": "快速治疗",
+          "id": "path-563-10",
+          "minTier": 1
+        },
+        {
+          "name": "守护者之吼",
+          "id": "path-563-11",
+          "minTier": 1
+        },
+        {
+          "name": "不可撼动",
+          "id": "path-563-12",
+          "minTier": 1
+        },
+        {
+          "name": "铭印之触",
+          "id": "path-563-13",
+          "minTier": 1
+        },
+        {
+          "name": "博学守护者",
+          "id": "path-563-14",
+          "minTier": 1
+        },
+        {
+          "name": "吸取教训",
+          "id": "path-563-15",
+          "minTier": 1
+        },
+        {
+          "name": "神话伙伴",
+          "id": "path-563-16",
+          "minTier": 1
+        },
+        {
+          "name": "神话恩惠",
+          "id": "path-563-17",
+          "minTier": 1
+        },
+        {
+          "name": "群体自然变身",
+          "id": "path-563-18",
+          "minTier": 1
+        },
+        {
+          "name": "局部变身",
+          "id": "path-563-19",
+          "minTier": 1
+        },
+        {
+          "name": "迅速复原",
+          "id": "path-563-20",
+          "minTier": 1
+        },
+        {
+          "name": "动物复生术",
+          "id": "path-563-21",
+          "minTier": 1
+        },
+        {
+          "name": "远距缴械",
+          "id": "path-563-22",
+          "minTier": 1
+        },
+        {
+          "name": "不懈治疗",
+          "id": "path-563-23",
+          "minTier": 1
+        },
+        {
+          "name": "延伸之罚",
+          "id": "path-563-24",
+          "minTier": 1
+        },
+        {
+          "name": "替死盾",
+          "id": "path-563-25",
+          "minTier": 1
+        },
+        {
+          "name": "终极追击者",
+          "id": "path-563-26",
+          "minTier": 1
+        },
+        {
+          "name": "瓮中捉鳖",
+          "id": "path-563-27",
+          "minTier": 3
+        },
+        {
+          "name": "次元擒技",
+          "id": "path-563-28",
+          "minTier": 3
+        },
+        {
+          "name": "轰退",
+          "id": "path-563-29",
+          "minTier": 3
+        },
+        {
+          "name": "大地之护",
+          "id": "path-563-30",
+          "minTier": 3
+        },
+        {
+          "name": "不灭神躯",
+          "id": "path-563-31",
+          "minTier": 3
+        },
+        {
+          "name": "不灭友伴",
+          "id": "path-563-32",
+          "minTier": 3
+        },
+        {
+          "name": "道途能力 34",
+          "id": "path-563-33",
+          "minTier": 3
+        },
+        {
+          "name": "回避咒语",
+          "id": "path-563-34",
+          "minTier": 3
+        },
+        {
+          "name": "一心同体",
+          "id": "path-563-35",
+          "minTier": 3
+        },
+        {
+          "name": "置之度外",
+          "id": "path-563-36",
+          "minTier": 3
+        },
+        {
+          "name": "至死方休",
+          "id": "path-563-37",
+          "minTier": 3
+        },
+        {
+          "name": "反守为攻",
+          "id": "path-563-38",
+          "minTier": 3
+        },
+        {
+          "name": "抗拒死亡",
+          "id": "path-563-39",
+          "minTier": 6
+        },
+        {
+          "name": "神力友伴",
+          "id": "path-563-40",
+          "minTier": 6
+        },
+        {
+          "name": "不屈不挠",
+          "id": "path-563-41",
+          "minTier": 6
+        },
+        {
+          "name": "屹立不倒",
+          "id": "path-563-42",
+          "minTier": 6
+        },
+        {
+          "name": "神话决意",
+          "id": "path-563-43",
+          "minTier": 6
+        },
+        {
+          "name": "承受打击",
+          "id": "path-563-44",
+          "minTier": 6
+        },
+        {
+          "name": "危险搭档",
+          "id": "path-563-45",
+          "minTier": 6
+        },
+        {
+          "name": "护卫",
+          "id": "path-563-46",
+          "minTier": 6
+        },
+        {
+          "name": "不屈勇士",
+          "id": "path-563-47",
+          "minTier": 6
+        },
+        {
+          "name": "无敌守护者",
+          "id": "path-563-48",
+          "minTier": 6
+        },
+        {
+          "name": "自然保护者",
+          "id": "path-563-49",
+          "minTier": 6
+        },
+        {
+          "name": "世界之心",
+          "id": "path-563-50",
+          "minTier": 6
+        },
+        {
+          "name": "阴影之拥",
+          "id": "path-563-51",
+          "minTier": 6
+        },
+        {
+          "name": "苦痛抗力",
+          "id": "path-563-52",
+          "minTier": 1
+        },
+        {
+          "name": "不倦旅者",
+          "id": "path-563-53",
+          "minTier": 1
+        },
+        {
+          "name": "不屈之魂",
+          "id": "path-563-54",
+          "minTier": 1
+        },
+        {
+          "name": "骡之健壮",
+          "id": "path-563-55",
+          "minTier": 1
+        },
+        {
+          "name": "巨石投者",
+          "id": "path-563-56",
+          "minTier": 3
+        },
+        {
+          "name": "离奇适应",
+          "id": "path-563-57",
+          "minTier": 3
+        },
+        {
+          "name": "不可逾越",
+          "id": "path-563-58",
+          "minTier": 6
+        },
+        {
+          "name": "烈士之盾",
+          "id": "path-563-59",
+          "minTier": 6
+        },
+        {
+          "name": "静滞",
+          "id": "path-563-60",
+          "minTier": 6
+        },
+        {
+          "name": "究极抗性",
+          "id": "path-563-61",
+          "minTier": 6
+        },
+        {
+          "name": "问道本源",
+          "id": "path-common-0",
+          "minTier": 1
+        },
+        {
+          "name": "魅力显现",
+          "id": "path-common-1",
+          "minTier": 1
+        },
+        {
+          "name": "体质显现",
+          "id": "path-common-2",
+          "minTier": 1
+        },
+        {
+          "name": "敏捷显现",
+          "id": "path-common-3",
+          "minTier": 1
+        },
+        {
+          "name": "智力显现",
+          "id": "path-common-4",
+          "minTier": 1
+        },
+        {
+          "name": "力量显现",
+          "id": "path-common-5",
+          "minTier": 1
+        },
+        {
+          "name": "感知显现",
+          "id": "path-common-6",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话专长",
+          "id": "path-common-7",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话之力",
+          "id": "path-common-8",
+          "minTier": 1
+        },
+        {
+          "name": "传说物品",
+          "id": "path-common-9",
+          "minTier": 1
+        },
+        {
+          "name": "永生",
+          "id": "path-common-10",
+          "minTier": 1
+        },
+        {
+          "name": "神工巧匠",
+          "id": "path-common-11",
+          "minTier": 1
+        },
+        {
+          "name": "神话施法能力",
+          "id": "path-common-12",
+          "minTier": 1
+        },
+        {
+          "name": "神力供养",
+          "id": "path-common-13",
+          "minTier": 1
+        },
+        {
+          "name": "看透黑暗",
+          "id": "path-common-14",
+          "minTier": 1
+        },
+        {
+          "name": "超越阵营",
+          "id": "path-common-15",
+          "minTier": 3
+        },
+        {
+          "name": "神力之源",
+          "id": "path-common-16",
+          "minTier": 3
+        },
+        {
+          "name": "增强属性",
+          "id": "path-common-17",
+          "minTier": 3
+        },
+        {
+          "name": "无畏",
+          "id": "path-common-18",
+          "minTier": 3
+        },
+        {
+          "name": "纯洁之躯",
+          "id": "path-common-19",
+          "minTier": 3
+        },
+        {
+          "name": "纯粹命运",
+          "id": "path-common-20",
+          "minTier": 3
+        },
+        {
+          "name": "纯净感官",
+          "id": "path-common-21",
+          "minTier": 3
+        },
+        {
+          "name": "无眠",
+          "id": "path-common-22",
+          "minTier": 3
+        },
+        {
+          "name": "才华横溢",
+          "id": "path-common-23",
+          "minTier": 3
+        },
+        {
+          "name": "不可改变",
+          "id": "path-common-24",
+          "minTier": 3
+        },
+        {
+          "name": "神行",
+          "id": "path-common-25",
+          "minTier": 6
+        },
+        {
+          "name": "神威",
+          "id": "path-common-26",
+          "minTier": 6
+        },
+        {
+          "name": "神眼",
+          "id": "path-common-27",
+          "minTier": 6
+        },
+        {
+          "name": "神言",
+          "id": "path-common-28",
+          "minTier": 6
+        },
+        {
+          "name": "约束仪式",
+          "id": "path-common-29",
+          "minTier": 6
+        },
+        {
+          "name": "诸界声望",
+          "id": "path-common-30",
+          "minTier": 6
+        },
+        {
+          "name": "回力烧瓶",
+          "id": "path-common-31",
+          "minTier": 6
+        },
+        {
+          "name": "飞溅",
+          "id": "path-common-32",
+          "minTier": 6
+        },
+        {
+          "name": "暂借神力",
+          "id": "path-common-33",
+          "minTier": 6
+        },
+        {
+          "name": "神话超载",
+          "id": "path-common-34",
+          "minTier": 6
+        },
+        {
+          "name": "神话联络人",
+          "id": "path-common-35",
+          "minTier": 6
+        },
+        {
+          "name": "异能掌握",
+          "id": "path-common-36",
+          "minTier": 6
+        },
+        {
+          "name": "魅影附体",
+          "id": "path-common-37",
+          "minTier": 6
+        },
+        {
+          "name": "正如预言",
+          "id": "path-common-38",
+          "minTier": 6
+        },
+        {
+          "name": "权能所在地",
+          "id": "path-common-39",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 99",
+          "id": "path-common-40",
+          "minTier": 6
+        },
+        {
+          "name": "弱化法术",
+          "id": "path-common-41",
+          "minTier": 6
+        },
+        {
+          "name": "深潜之触",
+          "id": "path-common-42",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 108",
+          "id": "path-common-43",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 109",
+          "id": "path-common-44",
+          "minTier": 6
+        },
+        {
+          "name": "死亦何惧",
+          "id": "path-common-45",
+          "minTier": 6
+        },
+        {
+          "name": "心灵链接",
+          "id": "path-common-46",
+          "minTier": 6
+        },
+        {
+          "name": "冥思之水",
+          "id": "path-common-47",
+          "minTier": 6
+        },
+        {
+          "name": "法力之痕",
+          "id": "path-common-48",
+          "minTier": 6
+        }
+      ],
+      "support": "assisted",
+      "missing": [],
+      "tags": [
+        "mythic"
+      ],
+      "summary": "独立神话道途，最高十阶。每阶额外生命值 5，不占用职业等级。"
+    },
+    {
+      "id": "mythic-hierophant",
+      "name": "圣者",
+      "kind": "mythic",
+      "category": "classes",
+      "icon": "sem:class.arcane",
+      "maxRank": 10,
+      "hpPerRank": 4,
+      "ranks": [
+        {
+          "rank": 1,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 5,
+          "surgeDie": 6,
+          "features": [
+            "勇者不亡",
+            "神话之力",
+            "神力涌动+1d6",
+            "神力澎湃"
+          ]
+        },
+        {
+          "rank": 2,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 7,
+          "surgeDie": 6,
+          "features": [
+            "神奇先攻"
+          ]
+        },
+        {
+          "rank": 3,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 9,
+          "surgeDie": 6,
+          "features": [
+            "恢复力"
+          ]
+        },
+        {
+          "rank": 4,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 11,
+          "surgeDie": 8,
+          "features": [
+            "神力涌动+1d8"
+          ]
+        },
+        {
+          "rank": 5,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 13,
+          "surgeDie": 8,
+          "features": [
+            "神话豁免"
+          ]
+        },
+        {
+          "rank": 6,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 15,
+          "surgeDie": 8,
+          "features": [
+            "意志之力"
+          ]
+        },
+        {
+          "rank": 7,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 17,
+          "surgeDie": 10,
+          "features": [
+            "神力涌动+1d10"
+          ]
+        },
+        {
+          "rank": 8,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 19,
+          "surgeDie": 10,
+          "features": [
+            "无人可挡"
+          ]
+        },
+        {
+          "rank": 9,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 21,
+          "surgeDie": 10,
+          "features": [
+            "不朽"
+          ]
+        },
+        {
+          "rank": 10,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 23,
+          "surgeDie": 12,
+          "features": [
+            "传奇英雄",
+            "神力涌动+1d12",
+            "神性化身"
+          ]
+        }
+      ],
+      "choices": [
+        {
+          "name": "逆转导能",
+          "id": "path-564-0",
+          "minTier": 1
+        },
+        {
+          "name": "圣殇",
+          "id": "path-564-1",
+          "minTier": 1
+        },
+        {
+          "name": "导能冲击",
+          "id": "path-564-2",
+          "minTier": 1
+        },
+        {
+          "name": "触发式导能",
+          "id": "path-564-3",
+          "minTier": 1
+        },
+        {
+          "name": "圣容",
+          "id": "path-564-4",
+          "minTier": 1
+        },
+        {
+          "name": "神能守卫",
+          "id": "path-564-5",
+          "minTier": 1
+        },
+        {
+          "name": "冲击魔障",
+          "id": "path-564-6",
+          "minTier": 1
+        },
+        {
+          "name": "转移疗法",
+          "id": "path-564-7",
+          "minTier": 1
+        },
+        {
+          "name": "物品增能",
+          "id": "path-564-8",
+          "minTier": 1
+        },
+        {
+          "name": "信念所至",
+          "id": "path-564-9",
+          "minTier": 1
+        },
+        {
+          "name": "灵活制法",
+          "id": "path-564-10",
+          "minTier": 1
+        },
+        {
+          "name": "异教裁灭者",
+          "id": "path-564-11",
+          "minTier": 1
+        },
+        {
+          "name": "信仰之器",
+          "id": "path-564-12",
+          "minTier": 1
+        },
+        {
+          "name": "逆向自发施法",
+          "id": "path-564-13",
+          "minTier": 1
+        },
+        {
+          "name": "神效召唤术",
+          "id": "path-564-14",
+          "minTier": 1
+        },
+        {
+          "name": "神话伙伴",
+          "id": "path-564-15",
+          "minTier": 1
+        },
+        {
+          "name": "神话之域",
+          "id": "path-564-16",
+          "minTier": 1
+        },
+        {
+          "name": "神话自然变身",
+          "id": "path-564-17",
+          "minTier": 1
+        },
+        {
+          "name": "满溢之恩惠",
+          "id": "path-564-18",
+          "minTier": 1
+        },
+        {
+          "name": "群体自然变身",
+          "id": "path-564-19",
+          "minTier": 1
+        },
+        {
+          "name": "万物之绿",
+          "id": "path-564-20",
+          "minTier": 1
+        },
+        {
+          "name": "不懈治疗",
+          "id": "path-564-21",
+          "minTier": 1
+        },
+        {
+          "name": "虔心滋养",
+          "id": "path-564-22",
+          "minTier": 1
+        },
+        {
+          "name": "圣印",
+          "id": "path-564-23",
+          "minTier": 1
+        },
+        {
+          "name": "自然之语",
+          "id": "path-564-24",
+          "minTier": 1
+        },
+        {
+          "name": "生命之水",
+          "id": "path-564-25",
+          "minTier": 1
+        },
+        {
+          "name": "治疗满溢",
+          "id": "path-564-26",
+          "minTier": 3
+        },
+        {
+          "name": "洞察阵营",
+          "id": "path-564-27",
+          "minTier": 3
+        },
+        {
+          "name": "动物之友",
+          "id": "path-564-28",
+          "minTier": 3
+        },
+        {
+          "name": "祝福伙伴",
+          "id": "path-564-29",
+          "minTier": 3
+        },
+        {
+          "name": "神术超魔熟稔",
+          "id": "path-564-30",
+          "minTier": 3
+        },
+        {
+          "name": "神术潜能",
+          "id": "path-564-31",
+          "minTier": 3
+        },
+        {
+          "name": "领域免疫力",
+          "id": "path-564-32",
+          "minTier": 3
+        },
+        {
+          "name": "永恒祝福",
+          "id": "path-564-33",
+          "minTier": 3
+        },
+        {
+          "name": "仁慈之手",
+          "id": "path-564-34",
+          "minTier": 3
+        },
+        {
+          "name": "报复投掷",
+          "id": "path-564-35",
+          "minTier": 3
+        },
+        {
+          "name": "生命轮转",
+          "id": "path-564-36",
+          "minTier": 3
+        },
+        {
+          "name": "奥术学识",
+          "id": "path-564-37",
+          "minTier": 6
+        },
+        {
+          "name": "神意代理人",
+          "id": "path-564-38",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 40",
+          "id": "path-564-39",
+          "minTier": 6
+        },
+        {
+          "name": "平衡侍者",
+          "id": "path-564-40",
+          "minTier": 6
+        },
+        {
+          "name": "不朽医者",
+          "id": "path-564-41",
+          "minTier": 6
+        },
+        {
+          "name": "治愈者",
+          "id": "path-564-42",
+          "minTier": 6
+        },
+        {
+          "name": "圣战士",
+          "id": "path-564-43",
+          "minTier": 6
+        },
+        {
+          "name": "自然从者",
+          "id": "path-564-44",
+          "minTier": 6
+        },
+        {
+          "name": "神圣代行者",
+          "id": "path-564-45",
+          "minTier": 6
+        },
+        {
+          "name": "神圣庇佑者",
+          "id": "path-564-46",
+          "minTier": 6
+        },
+        {
+          "name": "抹去心智",
+          "id": "path-564-47",
+          "minTier": 6
+        },
+        {
+          "name": "无尽馈赠",
+          "id": "path-564-48",
+          "minTier": 1
+        },
+        {
+          "name": "完美直感",
+          "id": "path-564-49",
+          "minTier": 1
+        },
+        {
+          "name": "洞悉交互",
+          "id": "path-564-50",
+          "minTier": 1
+        },
+        {
+          "name": "足下生花",
+          "id": "path-564-51",
+          "minTier": 3
+        },
+        {
+          "name": "聆听训诫",
+          "id": "path-564-52",
+          "minTier": 3
+        },
+        {
+          "name": "大浪朝圣者",
+          "id": "path-564-53",
+          "minTier": 3
+        },
+        {
+          "name": "变化引导",
+          "id": "path-564-54",
+          "minTier": 3
+        },
+        {
+          "name": "操偶大师",
+          "id": "path-564-55",
+          "minTier": 6
+        },
+        {
+          "name": "天空朝圣者",
+          "id": "path-564-56",
+          "minTier": 6
+        },
+        {
+          "name": "问道本源",
+          "id": "path-common-0",
+          "minTier": 1
+        },
+        {
+          "name": "魅力显现",
+          "id": "path-common-1",
+          "minTier": 1
+        },
+        {
+          "name": "体质显现",
+          "id": "path-common-2",
+          "minTier": 1
+        },
+        {
+          "name": "敏捷显现",
+          "id": "path-common-3",
+          "minTier": 1
+        },
+        {
+          "name": "智力显现",
+          "id": "path-common-4",
+          "minTier": 1
+        },
+        {
+          "name": "力量显现",
+          "id": "path-common-5",
+          "minTier": 1
+        },
+        {
+          "name": "感知显现",
+          "id": "path-common-6",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话专长",
+          "id": "path-common-7",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话之力",
+          "id": "path-common-8",
+          "minTier": 1
+        },
+        {
+          "name": "传说物品",
+          "id": "path-common-9",
+          "minTier": 1
+        },
+        {
+          "name": "永生",
+          "id": "path-common-10",
+          "minTier": 1
+        },
+        {
+          "name": "神工巧匠",
+          "id": "path-common-11",
+          "minTier": 1
+        },
+        {
+          "name": "神话施法能力",
+          "id": "path-common-12",
+          "minTier": 1
+        },
+        {
+          "name": "神力供养",
+          "id": "path-common-13",
+          "minTier": 1
+        },
+        {
+          "name": "看透黑暗",
+          "id": "path-common-14",
+          "minTier": 1
+        },
+        {
+          "name": "超越阵营",
+          "id": "path-common-15",
+          "minTier": 3
+        },
+        {
+          "name": "神力之源",
+          "id": "path-common-16",
+          "minTier": 3
+        },
+        {
+          "name": "增强属性",
+          "id": "path-common-17",
+          "minTier": 3
+        },
+        {
+          "name": "无畏",
+          "id": "path-common-18",
+          "minTier": 3
+        },
+        {
+          "name": "纯洁之躯",
+          "id": "path-common-19",
+          "minTier": 3
+        },
+        {
+          "name": "纯粹命运",
+          "id": "path-common-20",
+          "minTier": 3
+        },
+        {
+          "name": "纯净感官",
+          "id": "path-common-21",
+          "minTier": 3
+        },
+        {
+          "name": "无眠",
+          "id": "path-common-22",
+          "minTier": 3
+        },
+        {
+          "name": "才华横溢",
+          "id": "path-common-23",
+          "minTier": 3
+        },
+        {
+          "name": "不可改变",
+          "id": "path-common-24",
+          "minTier": 3
+        },
+        {
+          "name": "神行",
+          "id": "path-common-25",
+          "minTier": 6
+        },
+        {
+          "name": "神威",
+          "id": "path-common-26",
+          "minTier": 6
+        },
+        {
+          "name": "神眼",
+          "id": "path-common-27",
+          "minTier": 6
+        },
+        {
+          "name": "神言",
+          "id": "path-common-28",
+          "minTier": 6
+        },
+        {
+          "name": "约束仪式",
+          "id": "path-common-29",
+          "minTier": 6
+        },
+        {
+          "name": "诸界声望",
+          "id": "path-common-30",
+          "minTier": 6
+        },
+        {
+          "name": "回力烧瓶",
+          "id": "path-common-31",
+          "minTier": 6
+        },
+        {
+          "name": "飞溅",
+          "id": "path-common-32",
+          "minTier": 6
+        },
+        {
+          "name": "暂借神力",
+          "id": "path-common-33",
+          "minTier": 6
+        },
+        {
+          "name": "神话超载",
+          "id": "path-common-34",
+          "minTier": 6
+        },
+        {
+          "name": "神话联络人",
+          "id": "path-common-35",
+          "minTier": 6
+        },
+        {
+          "name": "异能掌握",
+          "id": "path-common-36",
+          "minTier": 6
+        },
+        {
+          "name": "魅影附体",
+          "id": "path-common-37",
+          "minTier": 6
+        },
+        {
+          "name": "正如预言",
+          "id": "path-common-38",
+          "minTier": 6
+        },
+        {
+          "name": "权能所在地",
+          "id": "path-common-39",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 99",
+          "id": "path-common-40",
+          "minTier": 6
+        },
+        {
+          "name": "弱化法术",
+          "id": "path-common-41",
+          "minTier": 6
+        },
+        {
+          "name": "深潜之触",
+          "id": "path-common-42",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 108",
+          "id": "path-common-43",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 109",
+          "id": "path-common-44",
+          "minTier": 6
+        },
+        {
+          "name": "死亦何惧",
+          "id": "path-common-45",
+          "minTier": 6
+        },
+        {
+          "name": "心灵链接",
+          "id": "path-common-46",
+          "minTier": 6
+        },
+        {
+          "name": "冥思之水",
+          "id": "path-common-47",
+          "minTier": 6
+        },
+        {
+          "name": "法力之痕",
+          "id": "path-common-48",
+          "minTier": 6
+        }
+      ],
+      "support": "assisted",
+      "missing": [],
+      "tags": [
+        "mythic"
+      ],
+      "summary": "独立神话道途，最高十阶。每阶额外生命值 4，不占用职业等级。"
+    },
+    {
+      "id": "mythic-marshal",
+      "name": "统帅",
+      "kind": "mythic",
+      "category": "classes",
+      "icon": "sem:class.arcane",
+      "maxRank": 10,
+      "hpPerRank": 4,
+      "ranks": [
+        {
+          "rank": 1,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 5,
+          "surgeDie": 6,
+          "features": [
+            "勇者不亡",
+            "神话之力",
+            "神力涌动+1d6",
+            "统帅之令"
+          ]
+        },
+        {
+          "rank": 2,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 7,
+          "surgeDie": 6,
+          "features": [
+            "神奇先攻"
+          ]
+        },
+        {
+          "rank": 3,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 9,
+          "surgeDie": 6,
+          "features": [
+            "恢复力"
+          ]
+        },
+        {
+          "rank": 4,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 11,
+          "surgeDie": 8,
+          "features": [
+            "神力涌动+1d8"
+          ]
+        },
+        {
+          "rank": 5,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 13,
+          "surgeDie": 8,
+          "features": [
+            "神话豁免"
+          ]
+        },
+        {
+          "rank": 6,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 15,
+          "surgeDie": 8,
+          "features": [
+            "意志之力"
+          ]
+        },
+        {
+          "rank": 7,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 17,
+          "surgeDie": 10,
+          "features": [
+            "神力涌动+1d10"
+          ]
+        },
+        {
+          "rank": 8,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 19,
+          "surgeDie": 10,
+          "features": [
+            "无人可挡"
+          ]
+        },
+        {
+          "rank": 9,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 21,
+          "surgeDie": 10,
+          "features": [
+            "不朽"
+          ]
+        },
+        {
+          "rank": 10,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 23,
+          "surgeDie": 12,
+          "features": [
+            "传奇英雄",
+            "神力涌动+1d12",
+            "远见指挥官"
+          ]
+        }
+      ],
+      "choices": [
+        {
+          "name": "统帅御令",
+          "id": "path-565-0",
+          "minTier": 1
+        },
+        {
+          "name": "可靠技能",
+          "id": "path-565-1",
+          "minTier": 1
+        },
+        {
+          "name": "进击号角",
+          "id": "path-565-2",
+          "minTier": 1
+        },
+        {
+          "name": "致命指引",
+          "id": "path-565-3",
+          "minTier": 1
+        },
+        {
+          "name": "强袭指挥",
+          "id": "path-565-4",
+          "minTier": 1
+        },
+        {
+          "name": "扰乱攻击",
+          "id": "path-565-5",
+          "minTier": 1
+        },
+        {
+          "name": "集中力",
+          "id": "path-565-6",
+          "minTier": 1
+        },
+        {
+          "name": "团队穿林",
+          "id": "path-565-7",
+          "minTier": 1
+        },
+        {
+          "name": "神力强涌",
+          "id": "path-565-8",
+          "minTier": 1
+        },
+        {
+          "name": "逆耳忠言",
+          "id": "path-565-9",
+          "minTier": 1
+        },
+        {
+          "name": "挺身而出",
+          "id": "path-565-10",
+          "minTier": 1
+        },
+        {
+          "name": "激励手下",
+          "id": "path-565-11",
+          "minTier": 1
+        },
+        {
+          "name": "激发守备心",
+          "id": "path-565-12",
+          "minTier": 1
+        },
+        {
+          "name": "鼓舞涌能",
+          "id": "path-565-13",
+          "minTier": 1
+        },
+        {
+          "name": "道途能力 15",
+          "id": "path-565-14",
+          "minTier": 1
+        },
+        {
+          "name": "即刻开演",
+          "id": "path-565-15",
+          "minTier": 1
+        },
+        {
+          "name": "忠心耿耿",
+          "id": "path-565-16",
+          "minTier": 1
+        },
+        {
+          "name": "威慑力",
+          "id": "path-565-17",
+          "minTier": 1
+        },
+        {
+          "name": "神乐迷魂曲",
+          "id": "path-565-18",
+          "minTier": 1
+        },
+        {
+          "name": "苦肉计",
+          "id": "path-565-19",
+          "minTier": 1
+        },
+        {
+          "name": "完美救助",
+          "id": "path-565-20",
+          "minTier": 1
+        },
+        {
+          "name": "面善",
+          "id": "path-565-21",
+          "minTier": 1
+        },
+        {
+          "name": "榨取优势",
+          "id": "path-565-22",
+          "minTier": 1
+        },
+        {
+          "name": "复苏之言",
+          "id": "path-565-23",
+          "minTier": 1
+        },
+        {
+          "name": "起义",
+          "id": "path-565-24",
+          "minTier": 1
+        },
+        {
+          "name": "抗争之呐喊",
+          "id": "path-565-25",
+          "minTier": 1
+        },
+        {
+          "name": "制裁灵氲",
+          "id": "path-565-26",
+          "minTier": 1
+        },
+        {
+          "name": "屹立不倒",
+          "id": "path-565-27",
+          "minTier": 1
+        },
+        {
+          "name": "战术天才",
+          "id": "path-565-28",
+          "minTier": 1
+        },
+        {
+          "name": "稳固技能",
+          "id": "path-565-29",
+          "minTier": 1
+        },
+        {
+          "name": "坚毅灵氲",
+          "id": "path-565-30",
+          "minTier": 3
+        },
+        {
+          "name": "术者之友",
+          "id": "path-565-31",
+          "minTier": 3
+        },
+        {
+          "name": "统御者风采",
+          "id": "path-565-32",
+          "minTier": 3
+        },
+        {
+          "name": "自信",
+          "id": "path-565-33",
+          "minTier": 3
+        },
+        {
+          "name": "煽动者",
+          "id": "path-565-34",
+          "minTier": 3
+        },
+        {
+          "name": "消除恐惧",
+          "id": "path-565-35",
+          "minTier": 3
+        },
+        {
+          "name": "尊荣",
+          "id": "path-565-36",
+          "minTier": 3
+        },
+        {
+          "name": "辉煌冲锋",
+          "id": "path-565-37",
+          "minTier": 3
+        },
+        {
+          "name": "仁慈之主",
+          "id": "path-565-38",
+          "minTier": 3
+        },
+        {
+          "name": "阴影之主",
+          "id": "path-565-39",
+          "minTier": 3
+        },
+        {
+          "name": "神话羁绊",
+          "id": "path-565-40",
+          "minTier": 3
+        },
+        {
+          "name": "警觉性共有",
+          "id": "path-565-41",
+          "minTier": 3
+        },
+        {
+          "name": "粉碎韧性",
+          "id": "path-565-42",
+          "minTier": 3
+        },
+        {
+          "name": "希望之言",
+          "id": "path-565-43",
+          "minTier": 3
+        },
+        {
+          "name": "希望信标",
+          "id": "path-565-44",
+          "minTier": 6
+        },
+        {
+          "name": "惩言",
+          "id": "path-565-45",
+          "minTier": 6
+        },
+        {
+          "name": "不屈",
+          "id": "path-565-46",
+          "minTier": 6
+        },
+        {
+          "name": "鼓舞侵攻",
+          "id": "path-565-47",
+          "minTier": 6
+        },
+        {
+          "name": "启迪涌能",
+          "id": "path-565-48",
+          "minTier": 6
+        },
+        {
+          "name": "忠贞不渝",
+          "id": "path-565-49",
+          "minTier": 6
+        },
+        {
+          "name": "勇猛之言",
+          "id": "path-565-50",
+          "minTier": 6
+        },
+        {
+          "name": "指挥者",
+          "id": "path-565-51",
+          "minTier": 6
+        },
+        {
+          "name": "支援者",
+          "id": "path-565-52",
+          "minTier": 6
+        },
+        {
+          "name": "战术家",
+          "id": "path-565-53",
+          "minTier": 6
+        },
+        {
+          "name": "暴君",
+          "id": "path-565-54",
+          "minTier": 6
+        },
+        {
+          "name": "战帅",
+          "id": "path-565-55",
+          "minTier": 6
+        },
+        {
+          "name": "余光",
+          "id": "path-565-56",
+          "minTier": 6
+        },
+        {
+          "name": "指挥端口",
+          "id": "path-565-57",
+          "minTier": 1
+        },
+        {
+          "name": "马上统帅",
+          "id": "path-565-58",
+          "minTier": 1
+        },
+        {
+          "name": "对症讯息",
+          "id": "path-565-59",
+          "minTier": 1
+        },
+        {
+          "name": "转移注意",
+          "id": "path-565-60",
+          "minTier": 1
+        },
+        {
+          "name": "道途能力 62",
+          "id": "path-565-61",
+          "minTier": 3
+        },
+        {
+          "name": "别惹怒我",
+          "id": "path-565-62",
+          "minTier": 3
+        },
+        {
+          "name": "殉道使命",
+          "id": "path-565-63",
+          "minTier": 3
+        },
+        {
+          "name": "暴民支配者",
+          "id": "path-565-64",
+          "minTier": 3
+        },
+        {
+          "name": "快速交友",
+          "id": "path-565-65",
+          "minTier": 6
+        },
+        {
+          "name": "顽石为之泣",
+          "id": "path-565-66",
+          "minTier": 6
+        },
+        {
+          "name": "问道本源",
+          "id": "path-common-0",
+          "minTier": 1
+        },
+        {
+          "name": "魅力显现",
+          "id": "path-common-1",
+          "minTier": 1
+        },
+        {
+          "name": "体质显现",
+          "id": "path-common-2",
+          "minTier": 1
+        },
+        {
+          "name": "敏捷显现",
+          "id": "path-common-3",
+          "minTier": 1
+        },
+        {
+          "name": "智力显现",
+          "id": "path-common-4",
+          "minTier": 1
+        },
+        {
+          "name": "力量显现",
+          "id": "path-common-5",
+          "minTier": 1
+        },
+        {
+          "name": "感知显现",
+          "id": "path-common-6",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话专长",
+          "id": "path-common-7",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话之力",
+          "id": "path-common-8",
+          "minTier": 1
+        },
+        {
+          "name": "传说物品",
+          "id": "path-common-9",
+          "minTier": 1
+        },
+        {
+          "name": "永生",
+          "id": "path-common-10",
+          "minTier": 1
+        },
+        {
+          "name": "神工巧匠",
+          "id": "path-common-11",
+          "minTier": 1
+        },
+        {
+          "name": "神话施法能力",
+          "id": "path-common-12",
+          "minTier": 1
+        },
+        {
+          "name": "神力供养",
+          "id": "path-common-13",
+          "minTier": 1
+        },
+        {
+          "name": "看透黑暗",
+          "id": "path-common-14",
+          "minTier": 1
+        },
+        {
+          "name": "超越阵营",
+          "id": "path-common-15",
+          "minTier": 3
+        },
+        {
+          "name": "神力之源",
+          "id": "path-common-16",
+          "minTier": 3
+        },
+        {
+          "name": "增强属性",
+          "id": "path-common-17",
+          "minTier": 3
+        },
+        {
+          "name": "无畏",
+          "id": "path-common-18",
+          "minTier": 3
+        },
+        {
+          "name": "纯洁之躯",
+          "id": "path-common-19",
+          "minTier": 3
+        },
+        {
+          "name": "纯粹命运",
+          "id": "path-common-20",
+          "minTier": 3
+        },
+        {
+          "name": "纯净感官",
+          "id": "path-common-21",
+          "minTier": 3
+        },
+        {
+          "name": "无眠",
+          "id": "path-common-22",
+          "minTier": 3
+        },
+        {
+          "name": "才华横溢",
+          "id": "path-common-23",
+          "minTier": 3
+        },
+        {
+          "name": "不可改变",
+          "id": "path-common-24",
+          "minTier": 3
+        },
+        {
+          "name": "神行",
+          "id": "path-common-25",
+          "minTier": 6
+        },
+        {
+          "name": "神威",
+          "id": "path-common-26",
+          "minTier": 6
+        },
+        {
+          "name": "神眼",
+          "id": "path-common-27",
+          "minTier": 6
+        },
+        {
+          "name": "神言",
+          "id": "path-common-28",
+          "minTier": 6
+        },
+        {
+          "name": "约束仪式",
+          "id": "path-common-29",
+          "minTier": 6
+        },
+        {
+          "name": "诸界声望",
+          "id": "path-common-30",
+          "minTier": 6
+        },
+        {
+          "name": "回力烧瓶",
+          "id": "path-common-31",
+          "minTier": 6
+        },
+        {
+          "name": "飞溅",
+          "id": "path-common-32",
+          "minTier": 6
+        },
+        {
+          "name": "暂借神力",
+          "id": "path-common-33",
+          "minTier": 6
+        },
+        {
+          "name": "神话超载",
+          "id": "path-common-34",
+          "minTier": 6
+        },
+        {
+          "name": "神话联络人",
+          "id": "path-common-35",
+          "minTier": 6
+        },
+        {
+          "name": "异能掌握",
+          "id": "path-common-36",
+          "minTier": 6
+        },
+        {
+          "name": "魅影附体",
+          "id": "path-common-37",
+          "minTier": 6
+        },
+        {
+          "name": "正如预言",
+          "id": "path-common-38",
+          "minTier": 6
+        },
+        {
+          "name": "权能所在地",
+          "id": "path-common-39",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 99",
+          "id": "path-common-40",
+          "minTier": 6
+        },
+        {
+          "name": "弱化法术",
+          "id": "path-common-41",
+          "minTier": 6
+        },
+        {
+          "name": "深潜之触",
+          "id": "path-common-42",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 108",
+          "id": "path-common-43",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 109",
+          "id": "path-common-44",
+          "minTier": 6
+        },
+        {
+          "name": "死亦何惧",
+          "id": "path-common-45",
+          "minTier": 6
+        },
+        {
+          "name": "心灵链接",
+          "id": "path-common-46",
+          "minTier": 6
+        },
+        {
+          "name": "冥思之水",
+          "id": "path-common-47",
+          "minTier": 6
+        },
+        {
+          "name": "法力之痕",
+          "id": "path-common-48",
+          "minTier": 6
+        }
+      ],
+      "support": "assisted",
+      "missing": [],
+      "tags": [
+        "mythic"
+      ],
+      "summary": "独立神话道途，最高十阶。每阶额外生命值 4，不占用职业等级。"
+    },
+    {
+      "id": "mythic-trickster",
+      "name": "诡术大师",
+      "kind": "mythic",
+      "category": "classes",
+      "icon": "sem:class.arcane",
+      "maxRank": 10,
+      "hpPerRank": 4,
+      "ranks": [
+        {
+          "rank": 1,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 5,
+          "surgeDie": 6,
+          "features": [
+            "勇者不亡",
+            "神话之力",
+            "神力涌动+1d6",
+            "奇袭"
+          ]
+        },
+        {
+          "rank": 2,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 7,
+          "surgeDie": 6,
+          "features": [
+            "神奇先攻"
+          ]
+        },
+        {
+          "rank": 3,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 9,
+          "surgeDie": 6,
+          "features": [
+            "恢复力"
+          ]
+        },
+        {
+          "rank": 4,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 11,
+          "surgeDie": 8,
+          "features": [
+            "神力涌动+1d8"
+          ]
+        },
+        {
+          "rank": 5,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 13,
+          "surgeDie": 8,
+          "features": [
+            "神话豁免"
+          ]
+        },
+        {
+          "rank": 6,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 15,
+          "surgeDie": 8,
+          "features": [
+            "意志之力"
+          ]
+        },
+        {
+          "rank": 7,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 17,
+          "surgeDie": 10,
+          "features": [
+            "神力涌动+1d10"
+          ]
+        },
+        {
+          "rank": 8,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 19,
+          "surgeDie": 10,
+          "features": [
+            "无人可挡"
+          ]
+        },
+        {
+          "rank": 9,
+          "abilityPoints": 0,
+          "featSlots": 1,
+          "power": 21,
+          "surgeDie": 10,
+          "features": [
+            "不朽"
+          ]
+        },
+        {
+          "rank": 10,
+          "abilityPoints": 2,
+          "featSlots": 0,
+          "power": 23,
+          "surgeDie": 12,
+          "features": [
+            "传奇英雄",
+            "神力涌动+1d12",
+            "至高诡术师"
+          ]
+        }
+      ],
+      "choices": [
+        {
+          "name": "奇袭策略",
+          "id": "path-566-0",
+          "minTier": 1
+        },
+        {
+          "name": "潇洒饮者",
+          "id": "path-566-1",
+          "minTier": 1
+        },
+        {
+          "name": "可靠技能",
+          "id": "path-566-2",
+          "minTier": 1
+        },
+        {
+          "name": "惊人拆解",
+          "id": "path-566-3",
+          "minTier": 1
+        },
+        {
+          "name": "丑角",
+          "id": "path-566-4",
+          "minTier": 1
+        },
+        {
+          "name": "战斗诡计",
+          "id": "path-566-5",
+          "minTier": 1
+        },
+        {
+          "name": "无心智控心术",
+          "id": "path-566-6",
+          "minTier": 1
+        },
+        {
+          "name": "妙手空空",
+          "id": "path-566-7",
+          "minTier": 1
+        },
+        {
+          "name": "诡步",
+          "id": "path-566-8",
+          "minTier": 1
+        },
+        {
+          "name": "防御式移动",
+          "id": "path-566-9",
+          "minTier": 1
+        },
+        {
+          "name": "物品增能",
+          "id": "path-566-10",
+          "minTier": 1
+        },
+        {
+          "name": "鬼魅之音",
+          "id": "path-566-11",
+          "minTier": 1
+        },
+        {
+          "name": "完美平衡",
+          "id": "path-566-12",
+          "minTier": 1
+        },
+        {
+          "name": "奇异戏法",
+          "id": "path-566-13",
+          "minTier": 1
+        },
+        {
+          "name": "激励手下",
+          "id": "path-566-14",
+          "minTier": 1
+        },
+        {
+          "name": "宗师级门外汉",
+          "id": "path-566-15",
+          "minTier": 1
+        },
+        {
+          "name": "逃脱大师",
+          "id": "path-566-16",
+          "minTier": 1
+        },
+        {
+          "name": "灵动滑翔术",
+          "id": "path-566-17",
+          "minTier": 1
+        },
+        {
+          "name": "飘渺无踪",
+          "id": "path-566-18",
+          "minTier": 1
+        },
+        {
+          "name": "面善",
+          "id": "path-566-19",
+          "minTier": 1
+        },
+        {
+          "name": "远距解除装置",
+          "id": "path-566-20",
+          "minTier": 1
+        },
+        {
+          "name": "跳弹",
+          "id": "path-566-21",
+          "minTier": 1
+        },
+        {
+          "name": "潜影术",
+          "id": "path-566-22",
+          "minTier": 1
+        },
+        {
+          "name": "狡诈术法",
+          "id": "path-566-23",
+          "minTier": 1
+        },
+        {
+          "name": "卓越潜行术",
+          "id": "path-566-24",
+          "minTier": 1
+        },
+        {
+          "name": "这可能会有效",
+          "id": "path-566-25",
+          "minTier": 1
+        },
+        {
+          "name": "渗透",
+          "id": "path-566-26",
+          "minTier": 1
+        },
+        {
+          "name": "道途能力 28",
+          "id": "path-566-27",
+          "minTier": 1
+        },
+        {
+          "name": "窃法",
+          "id": "path-566-28",
+          "minTier": 1
+        },
+        {
+          "name": "陷阱捕获者",
+          "id": "path-566-29",
+          "minTier": 1
+        },
+        {
+          "name": "奸诈重击",
+          "id": "path-566-30",
+          "minTier": 1
+        },
+        {
+          "name": "稳固技能",
+          "id": "path-566-31",
+          "minTier": 1
+        },
+        {
+          "name": "飞檐走壁",
+          "id": "path-566-32",
+          "minTier": 1
+        },
+        {
+          "name": "装备破坏者",
+          "id": "path-566-33",
+          "minTier": 3
+        },
+        {
+          "name": "技能重击",
+          "id": "path-566-34",
+          "minTier": 3
+        },
+        {
+          "name": "无常击",
+          "id": "path-566-35",
+          "minTier": 3
+        },
+        {
+          "name": "恶毒耳语",
+          "id": "path-566-36",
+          "minTier": 3
+        },
+        {
+          "name": "镜像瞬身",
+          "id": "path-566-37",
+          "minTier": 3
+        },
+        {
+          "name": "完美谎言",
+          "id": "path-566-38",
+          "minTier": 3
+        },
+        {
+          "name": "完美模仿",
+          "id": "path-566-39",
+          "minTier": 3
+        },
+        {
+          "name": "冷语的智慧",
+          "id": "path-566-40",
+          "minTier": 3
+        },
+        {
+          "name": "行走无踪",
+          "id": "path-566-41",
+          "minTier": 3
+        },
+        {
+          "name": "不灭灵药",
+          "id": "path-566-42",
+          "minTier": 6
+        },
+        {
+          "name": "精准重击",
+          "id": "path-566-43",
+          "minTier": 6
+        },
+        {
+          "name": "杀戮飓风",
+          "id": "path-566-44",
+          "minTier": 6
+        },
+        {
+          "name": "盗取神能",
+          "id": "path-566-45",
+          "minTier": 6
+        },
+        {
+          "name": "无穷演奏",
+          "id": "path-566-46",
+          "minTier": 6
+        },
+        {
+          "name": "炼金骗术师",
+          "id": "path-566-47",
+          "minTier": 6
+        },
+        {
+          "name": "无赖斗士",
+          "id": "path-566-48",
+          "minTier": 6
+        },
+        {
+          "name": "愚者",
+          "id": "path-566-49",
+          "minTier": 6
+        },
+        {
+          "name": "演奏大师",
+          "id": "path-566-50",
+          "minTier": 6
+        },
+        {
+          "name": "盗圣",
+          "id": "path-566-51",
+          "minTier": 6
+        },
+        {
+          "name": "无形之刃",
+          "id": "path-566-52",
+          "minTier": 6
+        },
+        {
+          "name": "瞄准其眼",
+          "id": "path-566-53",
+          "minTier": 1
+        },
+        {
+          "name": "强迫虚招",
+          "id": "path-566-54",
+          "minTier": 1
+        },
+        {
+          "name": "道途能力 56",
+          "id": "path-566-55",
+          "minTier": 1
+        },
+        {
+          "name": "速逾肉眼",
+          "id": "path-566-56",
+          "minTier": 1
+        },
+        {
+          "name": "绳艺专家",
+          "id": "path-566-57",
+          "minTier": 1
+        },
+        {
+          "name": "转移注意",
+          "id": "path-566-58",
+          "minTier": 1
+        },
+        {
+          "name": "狙手反击",
+          "id": "path-566-59",
+          "minTier": 1
+        },
+        {
+          "name": "无痕连招",
+          "id": "path-566-60",
+          "minTier": 1
+        },
+        {
+          "name": "灵界陷阱大师",
+          "id": "path-566-61",
+          "minTier": 3
+        },
+        {
+          "name": "轻羽步",
+          "id": "path-566-62",
+          "minTier": 3
+        },
+        {
+          "name": "血腥连击",
+          "id": "path-566-63",
+          "minTier": 6
+        },
+        {
+          "name": "问道本源",
+          "id": "path-common-0",
+          "minTier": 1
+        },
+        {
+          "name": "魅力显现",
+          "id": "path-common-1",
+          "minTier": 1
+        },
+        {
+          "name": "体质显现",
+          "id": "path-common-2",
+          "minTier": 1
+        },
+        {
+          "name": "敏捷显现",
+          "id": "path-common-3",
+          "minTier": 1
+        },
+        {
+          "name": "智力显现",
+          "id": "path-common-4",
+          "minTier": 1
+        },
+        {
+          "name": "力量显现",
+          "id": "path-common-5",
+          "minTier": 1
+        },
+        {
+          "name": "感知显现",
+          "id": "path-common-6",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话专长",
+          "id": "path-common-7",
+          "minTier": 1
+        },
+        {
+          "name": "额外神话之力",
+          "id": "path-common-8",
+          "minTier": 1
+        },
+        {
+          "name": "传说物品",
+          "id": "path-common-9",
+          "minTier": 1
+        },
+        {
+          "name": "永生",
+          "id": "path-common-10",
+          "minTier": 1
+        },
+        {
+          "name": "神工巧匠",
+          "id": "path-common-11",
+          "minTier": 1
+        },
+        {
+          "name": "神话施法能力",
+          "id": "path-common-12",
+          "minTier": 1
+        },
+        {
+          "name": "神力供养",
+          "id": "path-common-13",
+          "minTier": 1
+        },
+        {
+          "name": "看透黑暗",
+          "id": "path-common-14",
+          "minTier": 1
+        },
+        {
+          "name": "超越阵营",
+          "id": "path-common-15",
+          "minTier": 3
+        },
+        {
+          "name": "神力之源",
+          "id": "path-common-16",
+          "minTier": 3
+        },
+        {
+          "name": "增强属性",
+          "id": "path-common-17",
+          "minTier": 3
+        },
+        {
+          "name": "无畏",
+          "id": "path-common-18",
+          "minTier": 3
+        },
+        {
+          "name": "纯洁之躯",
+          "id": "path-common-19",
+          "minTier": 3
+        },
+        {
+          "name": "纯粹命运",
+          "id": "path-common-20",
+          "minTier": 3
+        },
+        {
+          "name": "纯净感官",
+          "id": "path-common-21",
+          "minTier": 3
+        },
+        {
+          "name": "无眠",
+          "id": "path-common-22",
+          "minTier": 3
+        },
+        {
+          "name": "才华横溢",
+          "id": "path-common-23",
+          "minTier": 3
+        },
+        {
+          "name": "不可改变",
+          "id": "path-common-24",
+          "minTier": 3
+        },
+        {
+          "name": "神行",
+          "id": "path-common-25",
+          "minTier": 6
+        },
+        {
+          "name": "神威",
+          "id": "path-common-26",
+          "minTier": 6
+        },
+        {
+          "name": "神眼",
+          "id": "path-common-27",
+          "minTier": 6
+        },
+        {
+          "name": "神言",
+          "id": "path-common-28",
+          "minTier": 6
+        },
+        {
+          "name": "约束仪式",
+          "id": "path-common-29",
+          "minTier": 6
+        },
+        {
+          "name": "诸界声望",
+          "id": "path-common-30",
+          "minTier": 6
+        },
+        {
+          "name": "回力烧瓶",
+          "id": "path-common-31",
+          "minTier": 6
+        },
+        {
+          "name": "飞溅",
+          "id": "path-common-32",
+          "minTier": 6
+        },
+        {
+          "name": "暂借神力",
+          "id": "path-common-33",
+          "minTier": 6
+        },
+        {
+          "name": "神话超载",
+          "id": "path-common-34",
+          "minTier": 6
+        },
+        {
+          "name": "神话联络人",
+          "id": "path-common-35",
+          "minTier": 6
+        },
+        {
+          "name": "异能掌握",
+          "id": "path-common-36",
+          "minTier": 6
+        },
+        {
+          "name": "魅影附体",
+          "id": "path-common-37",
+          "minTier": 6
+        },
+        {
+          "name": "正如预言",
+          "id": "path-common-38",
+          "minTier": 6
+        },
+        {
+          "name": "权能所在地",
+          "id": "path-common-39",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 99",
+          "id": "path-common-40",
+          "minTier": 6
+        },
+        {
+          "name": "弱化法术",
+          "id": "path-common-41",
+          "minTier": 6
+        },
+        {
+          "name": "深潜之触",
+          "id": "path-common-42",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 108",
+          "id": "path-common-43",
+          "minTier": 6
+        },
+        {
+          "name": "道途能力 109",
+          "id": "path-common-44",
+          "minTier": 6
+        },
+        {
+          "name": "死亦何惧",
+          "id": "path-common-45",
+          "minTier": 6
+        },
+        {
+          "name": "心灵链接",
+          "id": "path-common-46",
+          "minTier": 6
+        },
+        {
+          "name": "冥思之水",
+          "id": "path-common-47",
+          "minTier": 6
+        },
+        {
+          "name": "法力之痕",
+          "id": "path-common-48",
+          "minTier": 6
+        }
+      ],
+      "support": "assisted",
+      "missing": [],
+      "tags": [
+        "mythic"
+      ],
+      "summary": "独立神话道途，最高十阶。每阶额外生命值 4，不占用职业等级。"
+    }
+  ]
+}

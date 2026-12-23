@@ -1,5 +1,10 @@
+import { advanceCasting, previewCasting, revertCasting } from './casting.js';
 import { abilityModifier, derivePf1eActor, normalizePf1eSystem, PF1E_ABILITY_IDS } from './actor.js';
 import { MAX_LEVEL_HISTORY } from '../../progression/level-up-engine.js';
+
+import { careerPool, careerSkill, checkCareer, checkChoices, findSkill, grantPool, legacyClass, promoteClassSkills,
+  resolveAdvancement, resolveArchetypes, restorePool } from './careers.js';
+import { previewMythic, applyMythic, revertMythic } from './mythic.js';
 
 const clone = structuredClone;
 
@@ -142,86 +147,36 @@ function findClassDef(plan, context = {}) {
   if (plainObject(plan.classDef).id || plainObject(plan.classDef).name) {
     return plan.classDef;
   }
-  const targetId = cleanText(plan.classId);
+  const targetId = cleanText(plan.mythicPathId || plan.classId);
   const catalog = Array.isArray(context.classes) ? context.classes : [];
   return catalog.find(item => String(item?.id) === targetId || String(item?.name) === targetId) || null;
 }
 
-function findArchetypeDef(plan, context = {}) {
-  if (plainObject(plan.archetypeDef).id || plainObject(plan.archetypeDef).name) {
-    return plan.archetypeDef;
-  }
-  const targetId = cleanText(plan.archetypeId);
-  if (!targetId) return null;
-  const catalog = Array.isArray(context.archetypes) ? context.archetypes : [];
-  return catalog.find(item => String(item?.id) === targetId || String(item?.name) === targetId) || null;
-}
-
-function resolveFeaturesForLevel(classDef, archetypeDef, classLevel) {
+function resolveFeaturesForLevel(classDef, archetypes, classLevel) {
   const autoFeatures = [];
   const choices = [];
-  const replacedIds = new Set();
-
-  if (archetypeDef) {
-    for (const rep of Array.isArray(archetypeDef.replaces) ? archetypeDef.replaces : []) {
-      const repLevel = rep?.level === undefined || rep?.level === null ? null : nonNegInt(rep.level, 0);
-      if (repLevel === null || repLevel === classLevel) {
-        const ref = typeof rep === 'string' ? rep : cleanText(rep?.id || rep?.featureId || rep?.name);
-        if (ref) replacedIds.add(ref);
+  const replaced = archetypes.replaces.filter(r=>r?.level==null || Number(r.level)===classLevel);
+  const replacedIds = new Set(replaced.map(r=>typeof r==='string'?r:r.id||r.featureId||r.name));
+  const base = (classDef.classFeatures||[]).filter(f=>!replacedIds.has(f.id) && !replacedIds.has(f.name));
+  for (const feat of [...base,...archetypes.grants]) {
+    if (Number(feat.level)!==classLevel) continue;
+    const id = cleanText(feat.id || feat.name);
+    const name = cleanText(feat.name,id);
+    const group = feat.choiceGroup;
+    const chooseCount = nonNegInt(group?.chooseCount??feat.chooseCount);
+    if (chooseCount>0) {
+      const options = [];
+      const dynamic = feat.choiceRef ? classDef.optionGroups?.[feat.choiceRef] : [];
+      for (const opt of [...(group?.options||[]),...(dynamic||[])]) {
+        if (!options.some(item=>item.name===opt.name || item.id===opt.id)) options.push(clone(opt));
       }
-    }
-  }
-
-  for (const feat of Array.isArray(classDef?.classFeatures) ? classDef.classFeatures : []) {
-    if (nonNegInt(feat?.level, 0) !== classLevel) continue;
-    const featId = cleanText(feat?.id || feat?.name);
-    if (replacedIds.has(featId) || replacedIds.has(cleanText(feat?.name))) continue;
-    if (feat?.choiceGroup && nonNegInt(feat.choiceGroup.chooseCount, 0) > 0) {
-      choices.push({
-        id: featId,
-        name: cleanText(feat.name, featId),
-        chooseCount: nonNegInt(feat.choiceGroup.chooseCount, 1),
-        options: Array.isArray(feat.choiceGroup.options) ? clone(feat.choiceGroup.options) : [],
-        kind: cleanText(feat.choiceGroup.kind, 'feature'),
-      });
+      choices.push({id,name,chooseCount,options,kind:group?.kind||feat.choiceRef||'feature',optional:feat.optional===true});
     } else {
-      autoFeatures.push({
-        id: featId,
-        category: 'classFeature',
-        name: cleanText(feat.name, featId),
-        description: cleanText(feat.description),
-        enabled: true,
-        modifiers: Array.isArray(feat.modifiers) ? clone(feat.modifiers) : [],
-      });
+      autoFeatures.push({ id,name,category:'classFeature',description:cleanText(feat.description),
+        enabled:true,modifiers:Array.isArray(feat.modifiers)?clone(feat.modifiers):[] });
     }
   }
-
-  if (archetypeDef) {
-    for (const grant of Array.isArray(archetypeDef.grants) ? archetypeDef.grants : []) {
-      if (nonNegInt(grant?.level, 0) !== classLevel) continue;
-      const grantId = cleanText(grant?.id || grant?.name);
-      if (grant?.choiceGroup && nonNegInt(grant.choiceGroup.chooseCount, 0) > 0) {
-        choices.push({
-          id: grantId,
-          name: cleanText(grant.name, grantId),
-          chooseCount: nonNegInt(grant.choiceGroup.chooseCount, 1),
-          options: Array.isArray(grant.choiceGroup.options) ? clone(grant.choiceGroup.options) : [],
-          kind: cleanText(grant.choiceGroup.kind, 'feature'),
-        });
-      } else {
-        autoFeatures.push({
-          id: grantId,
-          category: 'classFeature',
-          name: cleanText(grant.name, grantId),
-          description: cleanText(grant.description),
-          enabled: true,
-          modifiers: Array.isArray(grant.modifiers) ? clone(grant.modifiers) : [],
-        });
-      }
-    }
-  }
-
-  return { autoFeatures, choices, replacedFeatureIds: [...replacedIds] };
+  return {autoFeatures,choices,replacedFeatureIds:[...replacedIds]};
 }
 
 function spellSlotsAtClassLevel(classDef, classLevel) {
@@ -254,6 +209,7 @@ function normalizeChoiceList(raw) {
   return raw.map(item => (typeof item === 'string' ? item.trim() : cleanText(item?.id || item?.name))).filter(Boolean);
 }
 
+
 export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
   const errors = [];
   const warnings = [];
@@ -269,6 +225,9 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     };
   }
 
+  if (classDef.kind==='mythic') return previewMythic(system,classDef,plan);
+  const migratedClass = legacyClass(system,context,classDef);
+  if (migratedClass) system.classes.push(migratedClass);
   const classId = cleanText(classDef.id);
   const className = cleanText(classDef.name, classId);
   const existingClass = system.classes.find(item => item.id === classId || item.classPackId === classId);
@@ -281,18 +240,10 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     errors.push('PF1e 基础等级上限为 20 级');
   }
 
-  const archetypeId = cleanText(plan.archetypeId) || cleanText(existingClass?.archetypeId) || null;
-  let archetypeDef = null;
-  if (archetypeId) {
-    archetypeDef = findArchetypeDef({ ...plan, archetypeId }, context);
-    if (!archetypeDef) {
-      errors.push(`未找到变体定义：${archetypeId}`);
-    } else if (cleanText(archetypeDef.baseClassId) && cleanText(archetypeDef.baseClassId) !== classId) {
-      errors.push(`变体「${archetypeDef.name || archetypeId}」与主职业「${className}」不匹配`);
-    } else if (existingClass?.archetypeId && existingClass.archetypeId !== archetypeId) {
-      errors.push(`该职业已绑定变体「${existingClass.archetypeName || existingClass.archetypeId}」，无法中途替换`);
-    }
-  }
+  checkCareer(classDef,system,nextClassLevel,plan,errors,warnings);
+  const archetypes = resolveArchetypes(classDef,existingClass,plan,context.archetypes,errors,warnings);
+  const archetypeId = archetypes.ids[0] || null;
+  const advancement = resolveAdvancement(classDef,nextClassLevel,system,plan,errors);
 
   // BAB & Saves delta from class progression
   const babProg = cleanText(classDef.babProgression, 'medium');
@@ -301,10 +252,14 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
   const refProg = cleanText(saveProgs.ref, 'poor');
   const willProg = cleanText(saveProgs.will, 'poor');
 
-  const babDelta = babAtLevel(babProg, nextClassLevel) - babAtLevel(babProg, prevClassLevel);
-  const fortDelta = saveAtLevel(fortProg, nextClassLevel) - saveAtLevel(fortProg, prevClassLevel);
-  const refDelta = saveAtLevel(refProg, nextClassLevel) - saveAtLevel(refProg, prevClassLevel);
-  const willDelta = saveAtLevel(willProg, nextClassLevel) - saveAtLevel(willProg, prevClassLevel);
+  // Prestige progressions use their own tables, including nonstandard saves.
+  const row = level=>classDef.levelTable?.[level-1];
+  const gain = (key,fn,style)=>(row(nextClassLevel)?.[key]??fn(style,nextClassLevel)) -
+    (row(prevClassLevel)?.[key]??fn(style,prevClassLevel));
+  const babDelta = gain('bab',babAtLevel,babProg);
+  const fortDelta = gain('fort',saveAtLevel,fortProg);
+  const refDelta = gain('ref',saveAtLevel,refProg);
+  const willDelta = gain('will',saveAtLevel,willProg);
 
   // Hit Die & HP gain
   const hitDie = normalizeHitDie(classDef.hitDie);
@@ -331,42 +286,65 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
 
   const nextConScore = abilityBump === 'con' ? system.attributes.con + 1 : system.attributes.con;
   const conMod = abilityModifier(nextConScore);
-  const favoredBonus = cleanText(plan.favoredBonus, 'hp'); // 'hp' | 'skill' | 'none'
+  const canFavor = classDef.kind!=='prestige' && (!system.classes.some(c=>c.favoredClass) || existingClass?.favoredClass);
+  const favoredBonus = cleanText(plan.favoredBonus,canFavor?'hp':'none');
+  if (!['none','skill','hp'].includes(favoredBonus) || (!canFavor && favoredBonus!=='none')) errors.push('此职业不可获得偏爱职业奖励');
   const favoredHp = favoredBonus === 'hp' ? 1 : 0;
   const favoredSkill = favoredBonus === 'skill' ? 1 : 0;
-  const hpGain = Math.max(1, rawDieHp + conMod) + favoredHp;
+  const retroactiveHp = prevTotalLevel*(conMod-abilityModifier(system.attributes.con));
+  const hpGain = Math.max(1, rawDieHp + conMod) + favoredHp + retroactiveHp;
 
   // Skill points (int mod uses updated score if int bumped)
   const nextIntScore = abilityBump === 'int' ? system.attributes.int + 1 : system.attributes.int;
   const intMod = abilityModifier(nextIntScore);
-  const skillRanksPerLevel = Math.max(1, nonNegInt(classDef.skillRanksPerLevel, 2) + intMod) + favoredSkill;
+  const humanTraining = system.identity.creation?.raceId === 'human';
+  const skillRanksPerLevel = Math.max(1, nonNegInt(classDef.skillRanksPerLevel, 2) + intMod) + favoredSkill + (humanTraining?1:0) +
+    prevTotalLevel*(intMod-abilityModifier(system.attributes.int));
   const skillAllocations = plainObject(plan.skillAllocations);
+  const allocations = new Set();
+  for (const [id,value] of Object.entries(skillAllocations)) {
+    const skill = findSkill(system.skills,id);
+    const key = skill?.id||careerSkill(id).name;
+    if (!id.trim() || !Number.isInteger(value) || value<0 || ['__proto__','prototype','constructor'].includes(id)) errors.push('无效的技能点分配');
+    if (allocations.has(key)) errors.push('同一技能只能分配一次');
+    allocations.add(key);
+    if ((skill?.ranks||0)+value>nextTotalLevel) errors.push('技能等级不能超过人物等级 '+nextTotalLevel);
+  }
   const allocatedSkillRanks = Object.values(skillAllocations).reduce((sum, v) => sum + nonNegInt(v, 0), 0);
   if (allocatedSkillRanks > skillRanksPerLevel) {
     errors.push(`技能点分配超出上限：已分配 ${allocatedSkillRanks}，可用 ${skillRanksPerLevel}`);
   }
 
   // General feat slot on odd total levels (1, 3, 5, ..., 19)
-  const generalFeatSlots = nextTotalLevel % 2 === 1 ? 1 : 0;
+  const generalFeatSlots = nextTotalLevel===1 && humanTraining ? 2 : nextTotalLevel % 2 === 1 ? 1 : 0;
   const chosenFeats = normalizeChoiceList(plan.chosenFeats);
+  if (new Set(chosenFeats).size!==chosenFeats.length) errors.push('同一项专长不能重复选择');
   if (chosenFeats.length > generalFeatSlots && !plan.allowExtraFeats) {
     errors.push(`常规专长数量超出上限：最多可选 ${generalFeatSlots} 项，实际传入 ${chosenFeats.length} 项`);
   }
 
   // Class features & archetype replacements
-  const { autoFeatures, choices, replacedFeatureIds } = resolveFeaturesForLevel(classDef, archetypeDef, nextClassLevel);
-  const requiredFeatureChoices = choices.reduce((sum, ch) => sum + ch.chooseCount, 0);
+  const { autoFeatures, choices, replacedFeatureIds } = resolveFeaturesForLevel(classDef,archetypes,nextClassLevel);
+  const requiredFeatureChoices = choices.reduce((sum,ch)=>sum+(ch.optional?0:ch.chooseCount),0);
   const chosenFeatures = normalizeChoiceList(plan.chosenFeatures);
-  if (plan.enforceChoices && requiredFeatureChoices > 0 && chosenFeatures.length < requiredFeatureChoices) {
-    errors.push(`还有 ${requiredFeatureChoices - chosenFeatures.length} 项职业特性（N 选 K）尚未选择`);
-  }
-  if (requiredFeatureChoices > 0 && chosenFeatures.length > requiredFeatureChoices && !plan.allowExtraFeatures) {
-    errors.push(`可选职业特性数量超出上限：最多可选 ${requiredFeatureChoices} 项，实际传入 ${chosenFeatures.length} 项`);
-  }
+  checkChoices(choices,chosenFeatures,plan.enforceChoices,errors,plan.allowExtraFeatures);
+  const selectedSkills = choices.filter(ch=>ch.kind==='skills').flatMap(ch=>ch.options.filter(o=>ch.selected.includes(o.id)).map(o=>o.name));
+  const classSkills = [...new Set([...(existingClass?.classSkills||[]),...(classDef.classSkills||[]),...selectedSkills])];
+  const nextScores = {...system.attributes};
+  if (abilityBump && PF1E_ABILITY_IDS.includes(abilityBump)) nextScores[abilityBump]++;
+  const pool = careerPool(classDef,nextClassLevel,archetypes,nextScores);
 
   // Spell slots delta
-  const spellSlotsDelta = computeSpellSlotsDelta(classDef, prevClassLevel, nextClassLevel);
-  const isSpellcaster = Boolean(classDef.spellcasting?.ability || Object.keys(spellSlotsDelta).length);
+  let spellSlotsDelta = computeSpellSlotsDelta(classDef, prevClassLevel, nextClassLevel);
+  let castingChanges = [];
+  try {
+    castingChanges = previewCasting(system, classDef, { classId, className, nextClassLevel, abilityBump,
+      delta: { casterLevel: Object.keys(spellSlotsDelta).length ? 1 : 0 } }, plan, context);
+    if (castingChanges.length === 1) spellSlotsDelta = castingChanges[0].spellSlotsDelta;
+  } catch (error) {
+    errors.push(error.message);
+  }
+  const sourceChange = castingChanges[0];
 
   if (abilityBumpAllowed && !abilityBump) {
     warnings.push(`Lv.${nextTotalLevel} 可获得 +1 属性点，尚未选择`);
@@ -382,7 +360,7 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     fort: beforeDerived.saves.fort,
     ref: beforeDerived.saves.ref,
     will: beforeDerived.saves.will,
-    casterLevel: beforeDerived.spellcasting.casterLevel,
+    casterLevel: sourceChange?.before ?? beforeDerived.spellcasting.casterLevel,
   };
   const after = {
     totalLevel: nextTotalLevel,
@@ -391,10 +369,10 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     fort: beforeDerived.saves.fort + fortDelta + (abilityBump === 'con' ? abilityModifier(nextConScore) - beforeDerived.abilities.con.mod : 0),
     ref: beforeDerived.saves.ref + refDelta + (abilityBump === 'dex' ? abilityModifier(system.attributes.dex + 1) - beforeDerived.abilities.dex.mod : 0),
     will: beforeDerived.saves.will + willDelta + (abilityBump === 'wis' ? abilityModifier(system.attributes.wis + 1) - beforeDerived.abilities.wis.mod : 0),
-    casterLevel: beforeDerived.spellcasting.casterLevel + (isSpellcaster ? 1 : 0),
+    casterLevel: sourceChange?.after ?? beforeDerived.spellcasting.casterLevel,
   };
 
-  return {
+  const preview = {
     ok: errors.length === 0,
     errors,
     warnings,
@@ -405,7 +383,17 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     prevClassLevel,
     nextClassLevel,
     archetypeId,
-    archetypeName: cleanText(archetypeDef?.name) || null,
+    archetypeName: archetypes.name||null,
+    archetypeIds:archetypes.ids,
+    alteredFeatures:archetypes.alters,
+    castingChoices:advancement.choices,
+    castingSourceIds:advancement.selected,
+    classSkills,
+    canFavor,
+    pool,
+    support:classDef.support||'assisted',
+    prerequisites:nextClassLevel===1?classDef.prerequisites:null,
+    migratedClass,
     hitDie,
     hpMode,
     rawDieHp,
@@ -425,34 +413,34 @@ export function previewPf1eLevelUp(actor, plan = {}, context = {}) {
     chosenFeatures,
     replacedFeatureIds,
     spellSlotsDelta,
-    spellcastingAbility: cleanText(classDef.spellcasting?.ability) || null,
+    castingChanges,
+    spellcastingAbility: sourceChange?.ability || cleanText(classDef.spellcasting?.ability) || null,
     delta: {
       bab: babDelta,
       fort: fortDelta,
       ref: refDelta,
       will: willDelta,
       hp: hpGain,
-      casterLevel: isSpellcaster ? 1 : 0,
+      casterLevel: after.casterLevel - before.casterLevel,
     },
     before,
     after,
   };
+  // The saved base deltas must exclude feat modifiers. Only the displayed
+  // totals include the selected features and their stacking rules.
+  if (preview.ok && (chosenFeats.length || chosenFeatures.length || autoFeatures.some(f=>f.modifiers?.length))) {
+    const projected = normalizePf1eSystem(actor?.system);
+    grantLevelGrowth(projected, preview, context);
+    const totals = derivePf1eActor({ ...actor, system:projected });
+    Object.assign(after, { hpMax:totals.health.max, bab:totals.combat.bab,
+      fort:totals.saves.fort, ref:totals.saves.ref, will:totals.saves.will });
+  }
+  return preview;
 }
 
-export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
-  const preview = previewPf1eLevelUp(actor, plan, context);
-  if (!preview.ok) {
-    return {
-      ok: false,
-      changed: false,
-      blocked: preview.blocked || 'level_up_invalid',
-      errors: preview.errors,
-      preview,
-    };
-  }
-
-  const nextActor = clone(actor);
-  const sys = normalizePf1eSystem(nextActor.system);
+function grantLevelGrowth(sys, preview, context) {
+  const previousIdentity = {level:sys.identity.level,className:sys.identity.className};
+  if (preview.migratedClass) sys.classes.push(clone(preview.migratedClass));
   const addedFeatureIds = [];
   const addedSkillIds = [];
   let addedClass = false;
@@ -461,6 +449,7 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
 
   // 1. Update or append class entry
   const existingIdx = sys.classes.findIndex(item => item.id === preview.classId || item.classPackId === preview.classId);
+  const previousClass = existingIdx>=0 ? clone(sys.classes[existingIdx]) : null;
   if (existingIdx >= 0) {
     const cls = sys.classes[existingIdx];
     cls.level = preview.nextClassLevel;
@@ -493,9 +482,18 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
     });
   }
 
+  const entry = existingIdx>=0 ? sys.classes[existingIdx] : sys.classes.at(-1);
+  if (preview.archetypeIds.length) entry.archetypeIds = preview.archetypeIds;
+  if (preview.favoredBonus!=='none') entry.favoredClass=true;
+  entry.classSkills = preview.classSkills;
+  entry.careerChoices = [...(entry.careerChoices||[]),...preview.choices.filter(g=>g.selected.length)
+    .map(g=>({level:entry.level,featureId:g.id,optionIds:g.selected}))];
+
   // 2. Identity & core combat/saves/hp
   sys.identity.level = preview.after.totalLevel;
-  sys.identity.className = sys.classes.map(c => c.name).join(' / ');
+  const names = sys.classes.map(c=>c.name);
+  if (!preview.migratedClass && addedClass && sys.classes.length===1 && previousIdentity.level && previousIdentity.className) names.unshift(previousIdentity.className);
+  sys.identity.className = names.join(' / ');
   sys.health.max = Math.max(1, sys.health.max + preview.hpGain);
   sys.runtime.health.current = Math.min(sys.health.max, sys.runtime.health.current + preview.hpGain);
   sys.combat.bab += preview.delta.bab;
@@ -514,14 +512,12 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
     const delta = nonNegInt(rawDelta, 0);
     if (delta <= 0) continue;
     skillRanksDelta[skillId] = delta;
-    const found = sys.skills.find(item => item.id === skillId || item.name === skillId);
+    const found = findSkill(sys.skills,skillId);
     if (found) {
       found.ranks += delta;
     } else {
       sys.skills.push({
-        id: skillId,
-        name: skillId,
-        ability: 'int',
+        ...careerSkill(skillId),
         ranks: delta,
         classSkill: false,
         misc: 0,
@@ -529,6 +525,9 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
       addedSkillIds.push(skillId);
     }
   }
+
+  const promotedSkillIds = promoteClassSkills(sys,sys.classes.flatMap(c=>c.classSkills||[]));
+  const poolHistory = grantPool(sys,preview.pool);
 
   // 5. Auto features, chosen features & chosen feats
   const pushFeature = (feat) => {
@@ -578,24 +577,34 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
     });
   }
 
-  // 6. Spell slots & caster level
-  if (preview.delta.casterLevel > 0) {
-    sys.spellcasting.casterLevel += preview.delta.casterLevel;
-    if (!sys.spellcasting.ability && preview.spellcastingAbility && PF1E_ABILITY_IDS.includes(preview.spellcastingAbility)) {
-      sys.spellcasting.ability = preview.spellcastingAbility;
-    }
+  return { previousIdentity, addedFeatureIds, addedSkillIds, addedClass, prevSpellAbility, prevCasterLevel,
+    previousClass, skillRanksDelta, promotedSkillIds, poolHistory };
+}
+
+export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
+  const preview = previewPf1eLevelUp(actor, plan, context);
+  if (!preview.ok) {
+    return {
+      ok: false,
+      changed: false,
+      blocked: preview.blocked || 'level_up_invalid',
+      errors: preview.errors,
+      preview,
+    };
   }
-  for (const [lvlKey, diff] of Object.entries(preview.spellSlotsDelta)) {
-    const slot = sys.spellcasting.spellSlots[lvlKey];
-    if (!slot) continue;
-    slot.max = Math.max(0, slot.max + diff);
-    slot.current = Math.max(0, Math.min(slot.max, slot.current + diff));
-    if (sys.runtime.spellSlots[lvlKey]) {
-      sys.runtime.spellSlots[lvlKey].current = Math.max(
-        0,
-        Math.min(slot.max, sys.runtime.spellSlots[lvlKey].current + diff),
-      );
-    }
+
+  const nextActor = clone(actor);
+  const sys = normalizePf1eSystem(nextActor.system);
+  if (preview.mythic) return applyMythic(nextActor,sys,preview);
+  const { previousIdentity, addedFeatureIds, addedSkillIds, addedClass, prevSpellAbility, prevCasterLevel,
+    previousClass, skillRanksDelta, promotedSkillIds, poolHistory } = grantLevelGrowth(sys, preview, context);
+
+  // 6. Spell slots & caster level
+  let castingHistory;
+  try {
+    castingHistory = advanceCasting(sys, findClassDef(plan, context), preview, plan, context);
+  } catch (error) {
+    return { changed: false, blocked: error.code || 'casting_invalid', errors: [error.message], preview };
   }
 
   // 7. Audit record in system.progression.levelHistory
@@ -614,9 +623,19 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
     spellSlotsDelta: { ...preview.spellSlotsDelta },
     timestamp: new Date().toISOString(),
     meta: {
+      castingHistory,
       addedClass,
       addedFeatureIds,
       addedSkillIds,
+      promotedSkillIds,
+      previousClass,
+      previousIdentity,
+      ...(preview.migratedClass?.id ? {migratedClassId:preview.migratedClass.id} : {}),
+      poolHistory,
+      archetypeIds:preview.archetypeIds,
+      castingSourceIds:preview.castingSourceIds,
+      prerequisitesConfirmed:plan.prerequisitesConfirmed===true,
+      usedMilestone:sys.progression?.track==='milestone' && sys.progression?.milestoneLevels>0,
       babDelta: preview.delta.bab,
       fortDelta: preview.delta.fort,
       refDelta: preview.delta.ref,
@@ -650,9 +669,10 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
   };
 }
 
-export function revertPf1eLastLevelUp(actor) {
+export function revertPf1eLastLevelUp(actor, options={}) {
   const nextActor = clone(actor);
   const sys = normalizePf1eSystem(nextActor.system);
+  if (options.mythic) return revertMythic(nextActor,sys);
   const history = Array.isArray(sys.progression?.levelHistory) ? [...sys.progression.levelHistory] : [];
   if (!history.length) {
     return { ok: false, changed: false, blocked: 'no_level_history', errors: ['没有可撤销的升级记录'] };
@@ -665,7 +685,9 @@ export function revertPf1eLastLevelUp(actor) {
   const clsIdx = sys.classes.findIndex(item => item.id === last.classId || item.classPackId === last.classId);
   if (clsIdx >= 0) {
     const cls = sys.classes[clsIdx];
-    if (meta.addedClass || cls.level <= 1) {
+    if (meta.previousClass) {
+      sys.classes[clsIdx]=meta.previousClass;
+    } else if (meta.addedClass || cls.level <= 1) {
       sys.classes.splice(clsIdx, 1);
     } else {
       cls.level = Math.max(1, cls.level - 1);
@@ -676,10 +698,12 @@ export function revertPf1eLastLevelUp(actor) {
     }
   }
 
+  if (meta.migratedClassId) sys.classes = sys.classes.filter(c=>c.id!==meta.migratedClassId);
+  restorePool(sys,meta.poolHistory);
   // Restore identity, HP, BAB, saves
-  sys.identity.level = Math.max(0, nonNegInt(sys.identity.level, 0) - 1);
-  sys.identity.className = sys.classes.map(c => c.name).join(' / ');
-  sys.health.max = Math.max(1, sys.health.max - intOr(last.hpGain, 0));
+  sys.identity.level = meta.previousIdentity?.level ?? Math.max(0, nonNegInt(sys.identity.level, 0) - 1);
+  sys.identity.className = meta.previousIdentity?.className ?? sys.classes.map(c => c.name).join(' / ');
+  sys.health.max = Math.max(0, sys.health.max - intOr(last.hpGain, 0));
   sys.runtime.health.current = Math.min(sys.health.max, Math.max(0, sys.runtime.health.current - intOr(last.hpGain, 0)));
   sys.combat.bab -= intOr(meta.babDelta, 0);
   sys.saves.baseFort -= intOr(meta.fortDelta, 0);
@@ -694,13 +718,15 @@ export function revertPf1eLastLevelUp(actor) {
   // Restore skill ranks
   const addedSkillSet = new Set(Array.isArray(meta.addedSkillIds) ? meta.addedSkillIds : []);
   for (const [skillId, delta] of Object.entries(plainObject(last.skillRanksDelta))) {
-    const idx = sys.skills.findIndex(item => item.id === skillId || item.name === skillId);
+    const idx = sys.skills.indexOf(findSkill(sys.skills,skillId));
     if (idx < 0) continue;
     sys.skills[idx].ranks = Math.max(0, sys.skills[idx].ranks - nonNegInt(delta, 0));
     if (addedSkillSet.has(skillId) && sys.skills[idx].ranks === 0) {
       sys.skills.splice(idx, 1);
     }
   }
+
+  for (const skill of sys.skills) if (meta.promotedSkillIds?.includes(skill.id)) skill.classSkill=false;
 
   // Remove features added by this level
   const addedFeatSet = new Set(Array.isArray(meta.addedFeatureIds) ? meta.addedFeatureIds : []);
@@ -709,25 +735,30 @@ export function revertPf1eLastLevelUp(actor) {
   }
 
   // Restore spellcasting & spell slots
-  const clDelta = intOr(meta.casterLevelDelta, 0);
-  if (clDelta > 0) {
-    sys.spellcasting.casterLevel = Math.max(0, sys.spellcasting.casterLevel - clDelta);
-    if (Object.hasOwn(meta, 'prevSpellAbility')) {
-      sys.spellcasting.ability = meta.prevSpellAbility || null;
+  if (Array.isArray(meta.castingHistory)) revertCasting(sys, meta.castingHistory);
+  else {
+    if (meta.priorSources) sys.spellcasting.sources=clone(meta.priorSources);
+    else if (meta.priorSources===null) delete sys.spellcasting.sources;
+    const clDelta = intOr(meta.casterLevelDelta, 0);
+    if (clDelta > 0) {
+      sys.spellcasting.casterLevel = Math.max(0, sys.spellcasting.casterLevel - clDelta);
+      if (Object.hasOwn(meta, 'prevSpellAbility')) {
+        sys.spellcasting.ability = meta.prevSpellAbility || null;
+      }
     }
-  }
-  for (const [lvlKey, diff] of Object.entries(plainObject(last.spellSlotsDelta))) {
-    const slot = sys.spellcasting.spellSlots[lvlKey];
-    if (!slot) continue;
-    slot.max = Math.max(0, slot.max - intOr(diff, 0));
-    slot.current = Math.min(slot.max, slot.current);
-    if (sys.runtime.spellSlots[lvlKey]) {
-      sys.runtime.spellSlots[lvlKey].current = Math.min(slot.max, sys.runtime.spellSlots[lvlKey].current);
+    for (const [lvlKey, diff] of Object.entries(plainObject(last.spellSlotsDelta))) {
+      const slot = sys.spellcasting.spellSlots[lvlKey];
+      if (!slot) continue;
+      slot.max = Math.max(0, slot.max - intOr(diff, 0));
+      slot.current = Math.min(slot.max, slot.current);
+      if (sys.runtime.spellSlots[lvlKey]) {
+        sys.runtime.spellSlots[lvlKey].current = Math.min(slot.max, sys.runtime.spellSlots[lvlKey].current);
+      }
     }
   }
 
   // Restore milestone pool if milestone track
-  const nextMilestone = sys.progression.track === 'milestone'
+  const nextMilestone = sys.progression.track === 'milestone' && meta.usedMilestone!==false
     ? nonNegInt(sys.progression.milestoneLevels, 0) + 1
     : nonNegInt(sys.progression.milestoneLevels, 0);
   sys.progression = {

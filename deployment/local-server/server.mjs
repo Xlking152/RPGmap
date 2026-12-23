@@ -107,6 +107,7 @@ import { createAuraPackStore, resolveDefaultAuraPacksDir } from './aura-pack-sto
 import { createAudioPackStore, resolveDefaultAudioPacksDir } from './audio-pack-store.mjs';
 import { createSmtcBridge } from './smtc-bridge.mjs';
 import { createCompendiumStore, resolveDefaultBuiltinCompendiumsDir, resolveDefaultCompendiumsDir } from './compendium-store.mjs';
+import { registerPf1eSpells } from '../../src/rulesets/pf1e/spell-index.js';
 import { clearRuntimeEndpoint, writeRuntimeEndpoint } from './runtime-discovery.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
@@ -1016,7 +1017,7 @@ function projectResultsForSession(results, projectedState, session) {
       if (result.chatId && !projectedState.preferences.chatSystem?.messages?.some(m => m.id === result.chatId)) return false;
       if ([...(result.tokenIds || []), ...(result.targetIds || [])].some(id => !visible.tokens.has(String(id)))) return false;
     }
-    if (result?.action === 'scene.spell.undo') return false;
+    if (result?.action === 'scene.spell.undo' || result?.action === 'scene.maneuver') return false;
     if (result?.action === 'scene.spell.cast' && !visible.tokens.has(result.casterTokenId)) return false;
     if (result?.partyId && String(result?.action || '').startsWith('scene.fog.')
       && !(projectedState?.preferences?.audienceVision?.partyIds || []).includes(String(result.partyId))) return false;
@@ -1506,13 +1507,14 @@ function authorizeOperations(session, operations, scope) {
     return String(actors.find(actor => ['pc', 'summon'].includes(String(actor?.type || ''))
       && user?.ownership?.[String(actor.id)] === OWNERSHIP.OWNER && actor.partyId)?.partyId || '') || null;
   })();
-  const hudRuntimeTypes = new Set(['hud.setPins', 'hud.setMacros', 'item.consume', 'resource.customDelta']);
+  const hudRuntimeTypes = new Set(['hud.setPins', 'hud.setMacros', 'item.consume', 'item.use', 'resource.customDelta']);
   const playerRuntimeTypes = new Set([
     ...hudRuntimeTypes,
     'health.set-mode', 'health.runtime', 'health.damage', 'health.healing',
     'variant.set', 'variant.cycle', 'resource.set-current', 'resource.step',
     'resource.set-max', 'resource.add-custom', 'resource.remove-custom',
     'spellSlot.set-current', 'spellSlot.step', 'rest.short', 'rest.long',
+    'casting.learn', 'casting.prepare', 'casting.unprepare',
     'attribute.set-adjustment', 'bad-status.set-current',
   ]);
   const authorizeStatusTarget = target => {
@@ -1591,6 +1593,7 @@ function authorizeOperations(session, operations, scope) {
         if ((runtimeType === 'hud.setPins' && (!Array.isArray(op.pins) || op.pins.length > 10 || !op.pins.every(validId)))
           || (runtimeType === 'hud.setMacros' && (!Array.isArray(op.macros) || op.macros.length > 4 || !op.macros.every(validMacro)))
           || (runtimeType === 'item.consume' && (!validId(op.itemId) || !Number.isSafeInteger(op.amount) || op.amount < 1))
+          || (runtimeType === 'item.use' && !validId(op.itemId))
           || (runtimeType === 'resource.customDelta' && (!validId(op.resourceId) || !Number.isSafeInteger(op.amount)))) {
           operationDenied('invalid_hud_operation', 'Invalid shortcut or resource update');
         }
@@ -1753,6 +1756,15 @@ function authorizeOperations(session, operations, scope) {
       }
       if (JSON.stringify(payload.actor.organization ?? null) !== JSON.stringify(current.organization ?? null)) {
         operationDenied('actor_organization_gm_only', 'Only the GM can organize templates');
+      }
+      if (serverRuleset.id === 'pf1e') {
+        const castingState = actor => {
+          const system = serverRuleset.actor.normalizeSystem(actor?.system);
+          return JSON.stringify([system.spellcasting, system.runtime.spellSlots]);
+        };
+        if (castingState(payload.actor) !== castingState(current)) {
+          operationDenied('actor_casting_gm_only', '请通过角色卡施法操作调整法术位，职业迁移由 GM 确认');
+        }
       }
       return value;
     }
@@ -2021,6 +2033,8 @@ const compendiumStore = createCompendiumStore({
   readBody: (req, limit) => requestBody(req, limit),
 });
 
+if (serverRuleset?.id === 'pf1e') registerPf1eSpells(await compendiumStore.store.pf1eSpellIndex());
+
 async function requestBody(req, limit = 256 * 1024 * 1024) {
   if (Number(req.headers['content-length']) > limit) throw Object.assign(new Error('request_too_large'), { code: 'request_too_large' });
   const chunks = []; let size = 0;
@@ -2208,6 +2222,7 @@ const mcpHandler = createMcpHttpHandler({
   getWorldInfo: () => ({ worldId: WORLD_ID }),
   getPartyUsers: () => access.users.filter(user => !user.disabled && user.role === 'player')
     .map(({ id, name }) => ({ id, name, online: onlineForUser(id) })),
+  getEncounterUsers: () => access.users.filter(user => !user.disabled && user.role === 'player'),
   getUndoMove: () => movementHistory.latest('gm', 'mcp-agent'),
   getRuleset: () => serverRuleset,
   compendiumStore,
@@ -3311,6 +3326,19 @@ server.on('upgrade', (req, socket) => {
       const explicitTargetIds = Array.isArray(message.targetIds)
         ? message.targetIds.map(String).slice(0, 64)
         : (message.targetId ? [String(message.targetId)] : []);
+      const maneuver = serverRuleset.actions?.maneuverProfile?.(actionDef, casterActor);
+      if (maneuver) {
+        if (!casterToken || explicitTargetIds.length !== 1)
+          return denyCast('invalid_action_target', '请指定战技施动者和一个目标');
+        if (session.role !== 'gm') {
+          const allowed = [casterActor?.system?.actions,canonicalWorld.actions,serverRuleset.actions?.presets]
+            .some(list => Array.isArray(list) && list.some(a => a.id === maneuver.id));
+          const visible = precise || spellContextForSession(session, casterToken.id).spellVisibleTokenIds;
+          if (!allowed || !visible?.has(explicitTargetIds[0]))
+            return denyCast('invalid_action_target', '请选择已获得的战技和可见目标');
+        }
+        actionDef = maneuver;
+      }
       if (precise && explicitTargetIds.some(id => !precise.has(id))) return denyCast('invalid_action_target', '请选择当前场景可见棋子');
       const validPoint = raw => (
         raw && typeof raw === 'object' && Number.isFinite(Number(raw.x)) && Number.isFinite(Number(raw.y))
@@ -3334,8 +3362,8 @@ server.on('upgrade', (req, socket) => {
       const perShotOverride = message.perShotOverride !== undefined && message.perShotOverride !== null && Number(message.perShotOverride) >= 1
         ? Math.max(1, Math.floor(Number(message.perShotOverride)))
         : null;
-      const situationalModifiers = normalizeSituationalModifiers(message.situationalModifiers);
-      const castOrigin = validPoint(message.origin);
+      const situationalModifiers = maneuver && session.role !== 'gm' ? null : normalizeSituationalModifiers(message.situationalModifiers);
+      const castOrigin = maneuver ? casterToken : validPoint(message.origin);
       const castTargetPoint = validPoint(message.targetPoint);
       const castHeadingDeg = Number.isFinite(Number(message.headingDeg)) ? Number(message.headingDeg) : null;
 
@@ -3367,6 +3395,7 @@ server.on('upgrade', (req, socket) => {
         if (quickSpell) {
           const applied = applySpellCastToState(castState, {
             sceneId: scope.sceneId, casterTokenId, spellId: actionDef.id, resolutionId, targetIds: explicitTargetIds,
+            castingSourceId: message.castingSourceId, preparedSlotId: message.preparedSlotId,
             targetPoint: castTargetPoint, headingDeg: castHeadingDeg,
             terrainEnabled: message.terrainEnabled === true, includeAllies: message.includeAllies,
           }, { ruleset: serverRuleset, mapPackage: activeMap, now, spellModifiers: situationalModifiers,

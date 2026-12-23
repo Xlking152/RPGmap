@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pf1eSpellIndexItem } from '../../src/rulesets/pf1e/spell-index.js';
 import {
   COMPENDIUM_PACK_CATEGORIES,
   bucketCompendiumPackItems,
@@ -109,6 +110,15 @@ export function extractSpellLevel(item) {
   return num;
 }
 
+const familiarIds = new Set(['蝙蝠', '蓝环章鱼', '猫头鹰', '渡鸦', '蝮蛇'].map(n => 'chm-monster-' + n));
+function monsterStats(item) {
+  const tags = Array.isArray(item.tags) ? item.tags : [];
+  const creatureType = cleanString(item.creatureType) ||
+    tags.find(tag => ['类人生物', '动物', '植物', '虫类', '构装体', '亡灵', '不死生物', '魔法兽', '龙类'].includes(tag))
+    || (familiarIds.has(item.id) ? '动物' : '');
+  return { cr: String(item.system?.identity?.cr ?? '').trim() || 'unrated', creatureType, bestiaryKind:item.bestiaryKind || 'creature' };
+}
+
 export function buildItemSummary(item, maxLength = COMPENDIUM_SUMMARY_MAX_LENGTH) {
   if (!isPlainObject(item)) return '';
   const candidates = [
@@ -156,6 +166,54 @@ function classifySingleItem(packCategory, item) {
   return 'items';
 }
 
+const ELEMENT_ALIASES = new Map(Object.entries({
+  火: ['火焰', '火系', 'fire', 'flame'],
+  寒冷: ['冷', '寒', '冰', '冰霜', 'cold', 'ice', 'frost'],
+  酸: ['酸蚀', '强酸', 'acid'],
+  电: ['闪电', '电击', '雷电', 'electric', 'electricity', 'lightning'],
+  音波: ['声波', 'sonic', 'sound'],
+  力场: ['force', 'force field'],
+  水: ['water'], 土: ['earth'], 死亡: ['death'], 黑暗: ['darkness'],
+  气: ['空气', 'air'], 风: ['wind'], 光明: ['光亮', 'light'], 心灵: ['精神', 'mind'],
+}).flatMap(([element, aliases]) => [element, ...aliases].map(alias => [alias, element])));
+
+const BOOK_TITLES = new Map(Object.entries({
+  CRB: '核心规则书', APG: '进阶玩家手册', ARG: '进阶种族手册', ACG: '进化职业手册',
+  UM: '极限魔法', UC: '极限战斗', UI: '极限诡道', OA: '异能魔法', TG: '科技指南', SUP: '补遗',
+}).map(([code, title]) => [title, code]));
+
+function bookKey(value) {
+  const text = cleanString(value);
+  if (BOOK_TITLES.has(text)) return BOOK_TITLES.get(text);
+  // The local reference uses e.g. "CRB-核心规则书". Pack origin (builtin,
+  // user or local), file names and pack IDs are never source-book identifiers.
+  const code = text.match(/^([a-z][a-z0-9]{1,15})(?:\s*[-–—]\s*[\u3400-\u9fff].*)?$/i)?.[1];
+  return code ? code.toUpperCase() : text;
+}
+
+function indexFacets(item, packId) {
+  const source = cleanString(item.sourceBook) || cleanString(item.book) || cleanString(item.source);
+  const book = source && source.length <= 64 && source !== packId &&
+    !/^(?:builtin|user|local|manual|unknown)$|[\\/<>\r\n]|\.(?:html?|json)$/i.test(source)
+    ? bookKey(source) : '';
+  const elements = new Set();
+  function add(value) {
+    for (const token of cleanString(value).toLowerCase().split(/[,，、;；/|或]|\s+(?:or|and)\s+/)) {
+      const element = ELEMENT_ALIASES.get(token.trim());
+      if (element) elements.add(element);
+    }
+  }
+  add(item.element);
+  if (Array.isArray(item.elements)) item.elements.forEach(add);
+  // Only structured descriptors and damage types count. A spell may mention
+  // another element in its name or prose without bearing that descriptor.
+  for (const match of cleanString(item.school).slice(0, 512).matchAll(/[\[【]([^\]】]+)[\]】]/g)) add(match[1]);
+  if (Array.isArray(item.effects?.damage)) {
+    for (const damage of item.effects.damage) add(damage?.damageType);
+  }
+  return { book, elements: [...elements] };
+}
+
 function normalizePackEntries(pack, { source, readonly }) {
   const entries = [];
   const rawItems = Array.isArray(pack.items) ? pack.items : [];
@@ -168,6 +226,15 @@ function normalizePackEntries(pack, { source, readonly }) {
     if (!item.id) item.id = id;
     const name = cleanString(item.name, id);
     const category = classifySingleItem(pack.category, item);
+    if (pack.rulesetId === 'pf1e' && source === 'user' && category === 'spells') {
+      // Imported text is searchable, never a source of built-in recipes.
+      delete item.spellRule;
+      delete item.spellGlyph;
+      delete item.spellNotes;
+      delete item.spellMode;
+      delete item.automation;
+    }
+    const stats = category === 'monsters' ? monsterStats(item) : null;
     const spellLevel = extractSpellLevel(item);
     if (spellLevel !== null) hasSpellLevels = true;
     const summary = buildItemSummary(item, COMPENDIUM_SUMMARY_MAX_LENGTH);
@@ -175,13 +242,22 @@ function normalizePackEntries(pack, { source, readonly }) {
       name,
       id,
       cleanString(item.description),
+      cleanString(item.englishName),
+      cleanString(item.school),
+      ...Object.keys(item.spellLevels || {}),
       cleanString(item.summary),
       cleanString(item.cost?.label),
       cleanString(item.featureType),
       cleanString(item.source),
+      cleanString(item.englishName), cleanString(item.school), cleanString(item.sourceFile),
+      cleanString(item.sourceAnchor), cleanString(item.element), cleanString(item.sourceTitle),
+      ...Object.keys(item.spellLevels || {}),
+      ...(Array.isArray(item.aliases) ? item.aliases : []),
       cleanString(item.baseClassId),
       cleanString(item.baseClassName),
       cleanString(item.archetypeId),
+      stats?.creatureType || '',
+      ...(stats && Array.isArray(item.system?.actions) ? item.system.actions.map(action => cleanString(action?.name)) : []),
       ...(Array.isArray(item.tags) ? item.tags.map(t => String(t || '')) : []),
       ...(Array.isArray(item.effects?.damage) ? item.effects.damage.map(d => `${d?.formula || ''} ${d?.damageType || ''}`) : []),
     ].join(' ').toLocaleLowerCase();
@@ -197,6 +273,8 @@ function normalizePackEntries(pack, { source, readonly }) {
       spellLevel,
       summary,
       searchTokens,
+      stats,
+      facets: indexFacets(item, pack.packId),
       item,
     });
   }
@@ -234,9 +312,14 @@ export class CompendiumStore {
   constructor({
     userDir = resolveDefaultCompendiumsDir(),
     builtinDir = resolveDefaultBuiltinCompendiumsDir(),
+    includeLocal = true,
   } = {}) {
     this.userDir = path.resolve(userDir);
+    this.includeLocal = includeLocal;
+    this.cache = new Map();
+    this.referenceCache = new WeakMap();
     this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
+    this.builtinPacks = new Map();
   }
 
   async initialize() {
@@ -257,11 +340,18 @@ export class CompendiumStore {
       try {
         const info = await stat(fullPath);
         if (info.size > MAX_COMPENDIUM_PACK_BYTES) continue;
+        const stamp = [info.size,info.mtimeMs,info.ctimeMs,info.ino].join('/');
+        const cached = this.cache.get(fullPath);
+        if (cached?.stamp === stamp) { loaded.push(cached.pack); continue; }
         const text = await readFile(fullPath, 'utf8');
         const parsed = parseCompendiumPackJson(text, safeRuleset);
         if (!parsed.ok) continue;
         if (!isValidCompendiumSegment(parsed.packId)) continue;
-        loaded.push(normalizePackEntries(parsed.pack, { source, readonly }));
+        const pack = normalizePackEntries(parsed.pack, { source, readonly });
+        if (source === 'builtin' && safeRuleset === 'pf1e' && /^spells(?:-extended-[\w-]+)?\.json$/.test(entry.name)) pack.pf1eSpells = true;
+        if (this.cache.size >= 160) this.cache.delete(this.cache.keys().next().value);
+        this.cache.set(fullPath,{stamp,pack});
+        loaded.push(pack);
       } catch {
         // Ignore broken or unreadable pack files
       }
@@ -270,10 +360,26 @@ export class CompendiumStore {
     return loaded;
   }
 
+  _loadBuiltinPacks(rulesetId) {
+    if (!this.builtinPacks.has(rulesetId)) {
+      this.builtinPacks.set(rulesetId, this._readPacksFromDir(this.builtinDir, rulesetId, { source: 'builtin', readonly: true }));
+    }
+    return this.builtinPacks.get(rulesetId);
+  }
+
+  async pf1eSpellIndex() {
+    // The merged view allows local overrides. Only ship the immutable
+    // installation's spell packs as the authoritative cast registry.
+    const packs = await this._loadBuiltinPacks('pf1e');
+    this.spellIndex ||= packs.filter(pack => pack.pf1eSpells).flatMap(pack =>
+      pack.entries.filter(entry => entry.category === 'spells').map(entry => pf1eSpellIndexItem(entry.item)));
+    return this.spellIndex;
+  }
+
   async _loadMergedPacks(rulesetId) {
     const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
     const [builtinPacks, userPacks] = await Promise.all([
-      this._readPacksFromDir(this.builtinDir, safeRuleset, { source: 'builtin', readonly: true }),
+      this._loadBuiltinPacks(safeRuleset),
       this._readPacksFromDir(this.userDir, safeRuleset, { source: 'user', readonly: false }),
     ]);
 
@@ -281,13 +387,39 @@ export class CompendiumStore {
     for (const pack of builtinPacks) {
       byPackId.set(pack.packId, pack);
     }
+    if (safeRuleset === 'pf1e' && this.includeLocal) {
+      const root = path.join(this.userDir, '.reference');
+      const active = await readFile(path.join(root,'active.json'),'utf8').then(JSON.parse).catch(()=>null);
+      if (/^[a-f0-9-]{36}$/.test(active?.current || '')) {
+        const local = await this._readPacksFromDir(path.join(root,active.current),safeRuleset,{source:'local',readonly:true});
+        this.originalEntries ??= new Map(builtinPacks.flatMap(p => p.entries.map(e => [e.id,e])));
+        for (const pack of local) {
+          if (byPackId.has(pack.packId)) continue;
+          const cached=this.referenceCache.get(pack);
+          if (cached) { byPackId.set(pack.packId,cached); continue; }
+          const entries = pack.entries.map(e => {
+            const trusted = this.originalEntries.get(e.id);
+            if (!trusted || trusted.category!==e.category) return e;
+            // Keep reviewed mechanics; a source annotation cannot change an action.
+            const item={...trusted.item,name:e.name};
+            for (const field of ['description','sourceTitle','englishName','sourceFile','sourceAnchor','pfsNote','levelNotes','aliases']) {
+              if (e.item[field]) item[field]=e.item[field];
+            }
+            return {...e, searchTokens:e.searchTokens+' '+trusted.searchTokens, facets:trusted.facets, item};
+          });
+          const enhanced={...pack,entries,rawPack:{...pack.rawPack,items:entries.map(e=>e.item)}};
+          this.referenceCache.set(pack,enhanced);
+          byPackId.set(pack.packId,enhanced);
+        }
+      }
+    }
     for (const pack of userPacks) {
       const overriddenBuiltin = byPackId.has(pack.packId);
       byPackId.set(pack.packId, { ...pack, overriddenBuiltin });
     }
     const merged = [...byPackId.values()];
     merged.sort((a, b) => {
-      if (a.source !== b.source) return a.source === 'user' ? -1 : 1;
+      if (a.source !== b.source) return ['user','local','builtin'].indexOf(a.source) - ['user','local','builtin'].indexOf(b.source);
       return a.packId.localeCompare(b.packId);
     });
     return merged;
@@ -326,9 +458,17 @@ export class CompendiumStore {
 
   async search({
     rulesetId,
+    cr = '',
+    creatureType = '',
+    bestiaryKind = '',
     packId = '',
     category = '',
     spellLevel = null,
+    spellClass = '',
+    school = '',
+    spellMode = '',
+    element = '',
+    book = '',
     q = '',
     limit = 20,
     offset = 0,
@@ -352,6 +492,9 @@ export class CompendiumStore {
     }
 
     const queryLower = cleanString(q).toLocaleLowerCase();
+    const bookFilter = bookKey(book);
+    const rawElement = cleanString(element).toLowerCase();
+    const elementFilter = ELEMENT_ALIASES.get(rawElement);
     const queryTerms = queryLower ? queryLower.split(/\s+/).filter(Boolean) : [];
     const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 20)));
     const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
@@ -363,6 +506,7 @@ export class CompendiumStore {
     // Since _loadMergedPacks places user packs before builtin packs, first seen wins!
     const seenItemIds = new Set();
     const matched = [];
+    let total = 0;
     let hasSpellLevels = false;
 
     for (const pack of selectedPacks) {
@@ -372,6 +516,12 @@ export class CompendiumStore {
           seenItemIds.add(entry.id);
         }
         if (entry.spellLevel !== null) hasSpellLevels = true;
+        const facets = entry.facets;
+        if (bookFilter && bookFilter !== 'ALL' && facets.book !== bookFilter) continue;
+        if (rawElement && rawElement !== 'all' && !facets.elements.includes(elementFilter)) continue;
+        if (cr && entry.stats?.cr !== String(cr)) continue;
+        if (creatureType && entry.stats?.creatureType !== creatureType) continue;
+        if (bestiaryKind && entry.stats?.bestiaryKind !== bestiaryKind) continue;
         if (mappedCat) {
           if (mappedCat === 'actors_monsters') {
             if (entry.category !== 'actors' && entry.category !== 'monsters') continue;
@@ -381,16 +531,27 @@ export class CompendiumStore {
             continue;
           }
         }
-        if (targetSpellLevel !== null && entry.spellLevel !== targetSpellLevel) continue;
+        const { spellLevels, englishName, school: itemSchool, spellMode: itemMode } = entry.item;
+        if (spellMode && spellMode !== itemMode) continue;
+        if (school && !String(itemSchool || '').startsWith(school)) continue;
+        if (spellClass && (!spellLevels || !Object.hasOwn(spellLevels, spellClass))) continue;
+        const level = spellClass ? spellLevels[spellClass] : entry.spellLevel;
+        if (targetSpellLevel !== null && (spellClass || !spellLevels
+          ? level !== targetSpellLevel : !Object.values(spellLevels).includes(targetSpellLevel))) continue;
         if (queryTerms.length && !queryTerms.every(term => entry.searchTokens.includes(term))) continue;
+        if (total++ < safeOffset || matched.length >= safeLimit) continue;
         matched.push({
           packId: entry.packId,
           packName: entry.packName,
           source: entry.source,
           id: entry.id,
           name: entry.name,
+          ...entry.stats,
+          ...(facets.book ? { book: facets.book } : {}),
+          ...(facets.elements.length ? { element: facets.elements[0], elements: [...facets.elements] } : {}),
           category: entry.category,
-          spellLevel: entry.spellLevel,
+          spellLevel: targetSpellLevel ?? level,
+          ...entry.category === 'spells' && { spellLevels: structuredClone(spellLevels), englishName, school: itemSchool, spellMode: itemMode },
           ...(typeof entry.item?.icon === 'string' && entry.item.icon.trim() ? { icon: entry.item.icon.trim() } : {}),
           ...(typeof entry.item?.iconTone === 'string' && entry.item.iconTone.trim() ? { iconTone: entry.item.iconTone.trim() } : {}),
           summary: entry.summary,
@@ -398,8 +559,7 @@ export class CompendiumStore {
       }
     }
 
-    const total = matched.length;
-    const items = matched.slice(safeOffset, safeOffset + safeLimit);
+    const items = matched;
     return {
       rulesetId: safeRuleset,
       total,
@@ -564,6 +724,9 @@ export function createCompendiumStore({
     ...(builtinDir !== undefined ? { builtinDir } : {}),
   });
 
+  const publicStore = new CompendiumStore({userDir:store.userDir,builtinDir:store.builtinDir,includeLocal:false});
+  publicStore.cache = store.cache;
+  const privateStore = store;
   function resolveRulesetId(url) {
     const fromQuery = cleanString(url.searchParams.get('rulesetId'));
     if (fromQuery) return fromQuery;
@@ -583,6 +746,13 @@ export function createCompendiumStore({
     const method = String(req.method || 'GET').toUpperCase();
 
     try {
+      const store = (method === 'GET' || method === 'HEAD') &&
+        !(typeof authenticate === 'function' && authenticate(req)) ? publicStore : privateStore;
+      if (rawPathname === '/api/compendiums/pf1e-spell-index') {
+        if (method === 'GET' || method === 'HEAD') sendJson(res, 200, { spells: await store.pf1eSpellIndex() });
+        else sendJson(res, 405, { error: 'method_not_allowed' });
+        return true;
+      }
       // GET /api/compendiums?rulesetId=...
       if (rawPathname === '/api/compendiums' || rawPathname === '/api/compendiums/') {
         if (method !== 'GET' && method !== 'HEAD') {
@@ -604,9 +774,17 @@ export function createCompendiumStore({
         const rulesetId = resolveRulesetId(url);
         const result = await store.search({
           rulesetId,
+          cr: url.searchParams.get('cr') || '',
+          creatureType: url.searchParams.get('creatureType') || '',
+          bestiaryKind: url.searchParams.get('bestiaryKind') || '',
           packId: url.searchParams.get('packId') || '',
           category: url.searchParams.get('category') || '',
           spellLevel: url.searchParams.get('spellLevel'),
+          spellClass: url.searchParams.get('spellClass') || '',
+          spellMode: url.searchParams.get('spellMode') || '',
+          school: url.searchParams.get('school') || '',
+          element: url.searchParams.get('element') || '',
+          book: url.searchParams.get('book') || '',
           q: url.searchParams.get('q') || '',
           limit: url.searchParams.get('limit') || 20,
           offset: url.searchParams.get('offset') || 0,

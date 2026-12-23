@@ -45,6 +45,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   const entries = [
     ['deployment/local-server/server.mjs', 'server.mjs'],
     ['deployment/local-server/exploration-worker.mjs', 'exploration-worker.mjs'],
+    ['scripts/pf1e-local.mjs', 'pf1e-local.mjs'],
   ];
   for (const [source, destination] of entries) {
     await viteBuild({
@@ -119,8 +120,17 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     }
     return count;
   };
-  await copyPackJsons(path.join(root, 'packs', 'pf1e'), path.join(bundledCompendiumDir, 'pf1e'));
-  await copyPackJsons(path.join(root, 'artifact', 'pf1e-chm-packs'), path.join(bundledCompendiumDir, 'pf1e'));
+  const pf = path.join(root, 'packs', 'pf1e');
+  await cp(path.join(root,'desktop','PF1E-NOTICE.json'),path.join(stage,'resources','server','PF1E-NOTICE.json'));
+  const reviewed = JSON.parse(await readFile(path.join(pf,'manifest.json'),'utf8'));
+  await mkdir(path.join(bundledCompendiumDir, 'pf1e'), {recursive:true});
+  for (const { file, packId, count } of reviewed.packs) {
+    if (!/^[a-z0-9_-]+\.json$/i.test(file)) throw new Error('PF1e 资料清单文件名无效');
+    const bytes = await readFile(path.join(pf,file));
+    const pack = JSON.parse(bytes);
+    if (pack.packId !== packId || pack.items.length !== count || bytes.length > 8*1024*1024) throw new Error('PF1e 资料清单不符 '+file);
+    await writeFile(path.join(bundledCompendiumDir,'pf1e',file),bytes);
+  }
   await copyPackJsons(path.join(root, 'packs', 'infinite-horror'), path.join(bundledCompendiumDir, 'infinite-horror'));
   for (const filename of ['main.cjs', 'preload.cjs', 'runtime-paths.cjs']) {
     await cp(path.join(root, 'desktop', filename), path.join(stage, 'application', 'desktop', filename));

@@ -7,6 +7,7 @@ import { getActiveRuleset, rulesetRegistry } from '../../ruleset/index.js';
 import { getActorProgressionSummary } from '../../progression/level-up-engine.js';
 import { ACTOR_DISPOSITION_LABELS, resolveActorDisposition } from '../../actor/classification.js';
 import { itemLightDepleted } from '../../actor/item-light.js';
+import { renderCastingList } from './casting.js';
 
 const DEFAULT_BONUS_TYPE_OPTIONS = [
   ['untyped', '无类型（可叠加）'],
@@ -347,7 +348,7 @@ export function renderModernSheetHero({
 
   const prog = getActorProgressionSummary(actor, ui.ruleset);
   let progressionBarHtml = '';
-  if (prog.supported && actor?.type === 'pc') {
+  if (prog.supported && (actor?.type === 'pc' || actor?.type === 'npc')) {
     const nextXp = prog.nextLevelXp;
     const prevXp = prog.prevLevelXp || 0;
     const pct = prog.track === 'milestone'
@@ -360,7 +361,12 @@ export function renderModernSheetHero({
       <span style="font-size:11px;color:var(--ui-ink-muted,#64748b);white-space:nowrap">${escapeEntityHtml(xpText)}</span>
       <span style="flex:1 1 80px;max-width:160px;height:6px;border-radius:999px;background:rgba(148,163,184,0.28);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:${prog.canLevelUp ? '#10b981' : 'var(--ui-accent,#087e85)'}"></span></span>
       ${editable ? `<button type="button" class="small-button${prog.canLevelUp ? ' primary' : ''}" data-sheet-level-up title="打开升级 / 兼职向导">✨ 升级 / 兼职${prog.pendingLevels > 0 ? ` (+${prog.pendingLevels})` : ''}</button>` : ''}
+      ${!editable && sheetContext.canToggleMode ? '<small>升级 / 兼职请先点「编辑角色」</small>' : ''}
       ${editable && prog.canRevert ? `<button type="button" class="small-button danger" data-sheet-level-revert title="撤销最近一次升级">撤销上一级</button>` : ''}
+      ${actor.system?.mythic?.rank ? `<span>${escapeEntityHtml(actor.system.mythic.name)} · 神话 ${Number(actor.system.mythic.rank)} 阶</span>
+        ${editable ? '<button type="button" class="small-button danger" data-sheet-level-revert="mythic">退回神话阶层</button>' : ''}` : ''}
+      ${actor.system?.progression?.levelHistory?.length ? `<details><summary>升级记录</summary>
+        ${actor.system.progression.levelHistory.slice().reverse().map(a=>`<div>Lv.${Number(a.totalLevel)} · ${escapeEntityHtml(a.className)} ${Number(a.classLevel)} 级 · HP +${Number(a.hpGain)}</div>`).join('')}</details>` : ''}
     </div>`;
   }
 
@@ -760,6 +766,7 @@ export function renderModernChecksTab({
 
 export function renderSpellSlotsStrip({
   actor,
+  canManage = false,
   derived = {},
   rulesetId = '',
   editable = false,
@@ -768,6 +775,7 @@ export function renderSpellSlotsStrip({
   const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
   if (!ui.showSpellSlots) return '';
   const sc = derived?.spellcasting || {};
+  if (sc.migrationRequired || sc.sources?.length) return renderCastingList(actor, sc, { editable, runtimeInteractive, canManage });
   const rawSc = actor?.system?.spellcasting || {};
   const slots = Array.isArray(sc.spellSlots) ? sc.spellSlots : [];
   const visibleSlots = editable ? Array.from({ length: 10 }, (_, lvl) => {
@@ -978,6 +986,20 @@ export function renderModernFeaturesTab({
   const filteredFeatures = categoryFilter === 'all'
     ? features
     : features.filter(f => String(f.category || 'feat') === categoryFilter);
+  const growth = ui.ruleset.progression?.supported && ['pc','npc'].includes(actor?.type);
+  const levelHistory = actor?.system?.progression?.levelHistory || [];
+  const featureNames = new Map(features.map(f=>[f.id,f.name]));
+  const classHistory = cls=>{
+    const rows = levelHistory.filter(h=>h.classId===(cls.classPackId||cls.id)).slice().reverse();
+    if (!rows.length) return '';
+    return `<details class="sheet-class-history"><summary>成长记录 · ${rows.length} 次</summary>
+      ${rows.map(h=>{
+        const gained=(h.meta?.addedFeatureIds||[]).map(id=>featureNames.get(id)).filter(Boolean);
+        const skills=Object.values(h.skillRanksDelta||{}).reduce((sum,n)=>sum+(Number(n)||0),0);
+        return `<div><strong>第 ${Number(h.classLevel)} 级</strong> · 总等级 ${Number(h.totalLevel)} · HP +${Number(h.hpGain)}
+          ${skills?' · 技能 +'+skills:''}${gained.length?'<br>'+escapeEntityHtml(gained.join('、')):''}</div>`;
+      }).join('')}</details>`;
+  };
 
   const classEditorHtml = editingClass && ui.showClasses ? `<form class="sheet-inline-editor" data-sheet-class-form data-class-id="${escapeEntityHtml(editingClass.id || '')}">
     <h4>${editingClass.id ? '编辑职业' : '添加职业 / 兼职'}</h4>
@@ -1002,21 +1024,33 @@ export function renderModernFeaturesTab({
     ? `<section class="sheet-panel-card">
         <div class="sheet-card-head">
           <h3>职业与兼职</h3>
-          ${editable ? '<button type="button" class="small-button primary" data-sheet-class-new>+ 添加职业</button>' : ''}
+          ${editable ? `<span class="sheet-inline-btns">
+            ${growth?'<button type="button" class="small-button primary" data-sheet-level-up>升级 / 兼职</button>':''}
+            <button type="button" class="small-button" data-sheet-class-new title="仅记录职业数值，不发放升级奖励">手动添加职业</button></span>` : ''}
         </div>
+        ${growth && classes.length ? `<div class="sheet-class-summary">
+          <strong>总等级 ${Number(actor.system?.identity?.level)||classes.reduce((a,c)=>a+Number(c.level||0),0)}</strong>
+          ${classes.map(c=>`<span>${escapeEntityHtml(c.name)} · ${Number(c.level)} 级</span>`).join('')}
+          ${actor.system?.mythic?.rank?`<span>${escapeEntityHtml(actor.system.mythic.name)} · 神话 ${Number(actor.system.mythic.rank)} 阶</span>`:''}
+        </div>` : ''}
         ${classEditorHtml}
         ${classes.length ? `<div class="sheet-class-grid">${classes.map(cls => `<article class="sheet-class-card" data-class-id="${escapeEntityHtml(cls.id)}">
           <div class="sheet-class-top">
             <strong>${escapeEntityHtml(cls.name || '未命名职业')} <small>Lv.${Number(cls.level) || 1} · ${escapeEntityHtml(cls.hitDie || 'd8')}</small></strong>
             ${editable ? `<span class="sheet-inline-btns">
+              ${growth && cls.classPackId?`<button type="button" class="small-button" data-sheet-level-up="${escapeEntityHtml(cls.classPackId)}">升一级</button>`:''}
               <button type="button" class="small-button" data-sheet-class-edit="${escapeEntityHtml(cls.id)}">编辑</button>
               <button type="button" class="small-button danger" data-sheet-class-delete="${escapeEntityHtml(cls.id)}">删除</button>
             </span>` : ''}
           </div>
           <div class="sheet-item-meta"><span>BAB ${signed(cls.babBonus)}</span><span>强韧 ${signed(cls.fortBonus)}</span><span>反射 ${signed(cls.refBonus)}</span><span>意志 ${signed(cls.willBonus)}</span></div>
+          ${cls.favoredClass?'<small>偏爱职业</small>':''}
+          ${cls.archetypeName?`<small>变体 · ${escapeEntityHtml(cls.archetypeName)}</small>`:''}
+          ${cls.classSkills?.length?`<details class="sheet-class-history"><summary>本职技能 · ${cls.classSkills.length} 项</summary><div>${escapeEntityHtml(cls.classSkills.join('、'))}</div></details>`:''}
+          ${classHistory(cls)}
           ${cls.notes ? `<p class="sheet-item-desc">${escapeEntityHtml(cls.notes)}</p>` : ''}
           ${renderModifierBadges(cls.modifiers, ui)}
-        </article>`).join('')}</div>` : '<div class="entity-empty">尚未配置独立职业卡片，可点击「+ 添加职业」记录兼职与被动加值。</div>'}
+        </article>`).join('')}</div>` : '<div class="entity-empty">尚未记录独立职业。可通过升级向导获得职业能力，也可手动录入已有数值。</div>'}
       </section>`
     : `<section class="sheet-panel-card">
         <div class="sheet-card-head"><h3>血统、基因锁与形态特性</h3></div>

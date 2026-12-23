@@ -13,6 +13,7 @@ import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
 import { applyPartyRequest, playerSceneId, routeMessage, validateGroups } from './scene-parties.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
 import { applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
+import { applySceneManeuver } from '../actions/combat-maneuver.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
 import { itemLightDepleted } from '../actor/item-light.js';
@@ -152,6 +153,7 @@ const OPERATION_TYPES = new Set([
   'scene.area.resolve',
   'scene.area.undo',
   'scene.spell.cast',
+  'scene.maneuver',
   'scene.spell.undo',
   'scene.reset',
   'scene.environment.reset',
@@ -990,13 +992,19 @@ function applyCanonicalOperation(state, operation, context = {}) {
       ? (tokenRecord ? String(tokenRecord.token.actorId) : '')
       : identifier(payload.actorId, 'actorId');
     if (!actorId) fail(`${type} requires actorId or tokenId`);
+    if (tokenRecord && String(tokenRecord.token.actorId) !== actorId) {
+      fail('Actor does not own this token', 'actor_token_mismatch');
+    }
 
     let targetContainer = null;
     if (syntheticToken) {
       const nextToken = clone(syntheticToken);
       nextToken.actorDelta = plainObject(nextToken.actorDelta) ? nextToken.actorDelta : {};
       nextToken.actorDelta.system = plainObject(nextToken.actorDelta.system) ? nextToken.actorDelta.system : {};
-      const list = Array.isArray(nextToken.actorDelta.system.actions) ? nextToken.actorDelta.system.actions.map(item => clone(item)) : [];
+      // The first instance edit forks the inherited action list. An explicit
+      // empty array means the instance has deliberately removed all actions.
+      const actions = nextToken.actorDelta.system.actions ?? actorById(world, actorId).actor.system?.actions;
+      const list = Array.isArray(actions) ? clone(actions) : [];
       targetContainer = {
         list,
         commit(updatedList) {
@@ -1603,6 +1611,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
       resetScope: type === 'scene.clear' ? 'scene' : 'environment' };
   }
 
+  if (type === 'scene.maneuver') {
+    const mapPackage = operationMapForScene(context, activeScene(world));
+    const applied = applySceneManeuver(state, payload, { ...context, mapPackage });
+    Object.assign(state, applied.state);
+    return applied.result;
+  }
   if (type === 'scene.spell.cast' || type === 'scene.spell.undo') {
     const mapPackage = operationMapForScene(context, activeScene(world));
     const apply = type === 'scene.spell.cast' ? applySpellCastToState : undoSpellCast;
@@ -2251,7 +2265,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
       }
       results.push(applyCanonicalOperation(state, operation, operationContext));
       if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.') || operation.type.startsWith('scene.spell.')
-        || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear'].includes(operation.type)) {
+        || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear', 'scene.maneuver'].includes(operation.type)) {
         entityProjectionDirty = true;
       }
       if (generated.length) {

@@ -13,13 +13,16 @@ const fail = message => { throw new Error(`桌面包校验失败：${message}`);
 
 export function assertDesktopPayloadPath(relative) {
   const normalized = relative.replaceAll('\\', '/');
+  if (/(?:^|\/)(?:\.reference|source-audit\.json|preview\.json|[^/]+\.(?:chm|hhc|hhk))(?:\/|$)/i.test(normalized)) {
+    fail(`程序包混入私人资料：${relative}`);
+  }
   if (/(?:^|[\/._-])(?:tests?|test-results|screenshots?|capture-phase\d*|capture-release|benchmark|performance-log|test-room|fixtures?|temp|output)(?:[-._/]|$)/i.test(normalized)) {
     fail(`程序包混入开发检验文件：${relative}`);
   }
   const isPackagedMcpSource = /^resources\/mcp\/src\/[^/]+\.mjs$/.test(normalized);
   const isBundledMapArchive = /^resources\/bundled-maps\/[^/]+\.rpgmap$/.test(normalized);
   const isBundledCompendiumPack = /^resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json$/.test(normalized);
-  const isRuntimeData = /^resources\/app\/assets\/(?:dice-shaders|rules-catalogues)-[\w-]{8}\.json$/.test(normalized);
+  const isRuntimeData = /^resources\/app\/assets\/(?:(?:dice-shaders|rules-catalogues)-[\w-]{8}|zh-CN-[a-f0-9]{12})\.json$/.test(normalized);
   if (!isRuntimeData && !/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap|resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
   if ((!isBundledMapArchive && /\.(?:map|rpgmap|rpgrules)$/.test(normalized))
     || (!isBundledCompendiumPack && /(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized))
@@ -87,6 +90,19 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
       'resources/bundled-compendium/pf1e/monsters.json',
       'resources/bundled-compendium/infinite-horror/actions.json',
     );
+  }
+  if (verMajor >= 4) {
+    requiredFiles.push('resources/server/pf1e-local.mjs', 'resources/server/PF1E-NOTICE.json');
+    const prefix = 'resources/bundled-compendium/pf1e/';
+    const reviewed = JSON.parse(await readFile(path.join(root, 'packs/pf1e/manifest.json'), 'utf8'));
+    const allowed = new Set(reviewed.packs.map(p => prefix + p.file));
+    if (allowed.size !== reviewed.packs.length || present.some(file => file.startsWith(prefix) && !allowed.has(file))) {
+      fail('PF1e 内置资料超出发行清单或文件重复。');
+    }
+    for (const relative of allowed) {
+      const original = await readFile(path.join(root, 'packs/pf1e', path.basename(relative)));
+      if (manifest.files[relative]?.sha256 !== sha256(original)) fail('PF1e 内置资料与发行清单不符 ' + relative);
+    }
   }
   for (const required of requiredFiles) {
     if (!manifest.files[required]) fail(`缺少 ${required}`);

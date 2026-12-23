@@ -3,6 +3,7 @@ import { evaluateDiceCheck } from '../../dice/modes.js';
 import { feetToMeters } from '../../measurement/units.js';
 import { PF1E_ACTOR_BASE, derivePf1eActor, copyPf1eTemplateSystem } from './actor.js';
 import { PF1E_HEALTH } from './health.js';
+import { contextualAttack, maneuverOutcome, maneuverProfile } from './maneuvers.js';
 import { PF1E_STATUS_DEFINITIONS, derivePf1eStatuses } from './statuses.js';
 import {
   PF1E_ACTION_PRESETS,
@@ -11,6 +12,7 @@ import {
 } from './actions.js';
 import { PF1E_ACTOR_PRESETS, createPf1eActorFromPreset } from './presets.js';
 import { PF1E_PROGRESSION } from './progression.js';
+import { PF1E_CHARACTER_BUILDER } from './character-builder.js';
 import { PF1E_UI_CONFIG } from './ui-config.js';
 import { parsePf1eDnnActorSheets, importPf1eDnnActorXlsx } from './importers/xlsx.js';
 
@@ -83,11 +85,12 @@ export const pf1eRuleset = prepareRuleset({
     },
   },
   actions: {
+    contextualAttack, maneuverOutcome, maneuverProfile,
     presets: PF1E_ACTION_PRESETS,
     resolveActionModifier: resolvePf1eActionModifier,
     evaluateActionCheck: evaluatePf1eActionCheck,
   },
-  progression: PF1E_PROGRESSION,
+  progression: { ...PF1E_PROGRESSION, characterBuilder:PF1E_CHARACTER_BUILDER },
   ui: PF1E_UI_CONFIG,
   importers: {
     xlsx: {

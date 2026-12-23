@@ -177,7 +177,7 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
   return { world, commits, runtime };
 }
 
-test('MCP initialize and tools/list expose all 49 native map control and game tools', async () => {
+test('MCP initialize and tools/list expose native map control and game tools', async () => {
   const { runtime } = createHarness();
   const init = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
   assert.equal(init.result.serverInfo.name, 'rpgmap-mcp');
@@ -189,7 +189,7 @@ test('MCP initialize and tools/list expose all 49 native map control and game to
   for (const name of ['manage_party','manage_trigger','cast_spell']) assert.ok(init.result.instructions.includes(name));
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 49);
+  assert.equal(names.length, 50);
   assert.equal(READONLY_TOOLS.length, 10);
   for (const required of [
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
@@ -202,6 +202,7 @@ test('MCP initialize and tools/list expose all 49 native map control and game to
     'manage_trigger',
     'manage_party',
     'cast_spell',
+    'combat_maneuver',
     'set_token_visibility', 'add_marker', 'remove_marker',
     'execute_operations',
     'award_xp', 'preview_level_up', 'apply_level_up',
@@ -674,7 +675,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 49);
+  assert.equal(resGet.body.tools.length, 50);
   assert.equal(resGet.body.readOnly, false);
 
   const audio = makeRes();
@@ -1219,6 +1220,49 @@ test('Phase A MCP progression tools: award_xp, preview_level_up, apply_level_up 
   assert.equal(applyBody.audit.hpGain, previewBody.preview.hpGain);
 });
 
+test('MCP creation shares point buy and level-one progression, requires confirmation and respects read-only sessions', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  const session = readOnly => createHarness({ getRuleset: () => pf1eRuleset, readOnly });
+  const call = async (h, name, args) => (await h.runtime.handleRpcMessage({
+    jsonrpc:'2.0', id:530, method:'tools/call', params:{name,arguments:args},
+  })).result;
+  const args = {
+    classId:'fighter',
+    createCharacter:pf1eRuleset.progression.characterBuilder.defaults('新战士'),
+    chosenFeatures:['feat-power-attack'], skillAllocations:{climb:1},
+  };
+  const h = session(false);
+  const actors = h.world.state.preferences.worldV2.actors;
+  const previous = structuredClone(actors);
+  const preview = JSON.parse((await call(h,'preview_level_up',args)).content[0].text);
+  assert.equal(preview.preview.ok,true);
+  assert.equal(preview.preview.after.hpMax,13);
+  assert.equal(preview.character.attributes.str,17);
+  assert.deepEqual(actors,previous);
+  assert.equal((await call(h,'apply_level_up',args)).isError,true);
+  const confirmed = {...args,confirmCreation:true};
+  for (const bad of [
+    {actorId:'actor-hero'}, {classId:'missing'}, {chosenFeatures:[]},
+    {skillAllocations:{climb:2}}, {createCharacter:{...args.createCharacter,budget:10}},
+  ]) assert.equal((await call(h,'apply_level_up',{...confirmed,...bad})).isError,true);
+  assert.equal(h.commits.length,0);
+  const ro = session(true);
+  assert.equal(JSON.parse((await call(ro,'preview_level_up',args)).content[0].text).preview.ok,true);
+  assert.equal((await call(ro,'apply_level_up',confirmed)).isError,true);
+  assert.equal(ro.commits.length,0);
+  const saved = JSON.parse((await call(h,'apply_level_up',confirmed)).content[0].text);
+  assert.equal(h.commits.length,1);
+  assert.equal(h.commits[0].operations.length,1);
+  assert.deepEqual(actors.slice(0,-1),previous);
+  const pc = actors.at(-1);
+  assert.equal(pc.id,saved.actorId);
+  assert.equal(pc.name,'新战士');
+  assert.equal(pc.type,'pc');
+  assert.equal(pc.system.identity.level,1);
+  assert.equal(pc.system.health.max,preview.preview.after.hpMax);
+  assert.equal(pc.system.skills.find(s=>s.id==='climb').ranks,1);
+});
+
 test('Phase C MCP tools: list_audio_playlists, play_audio, push_handout, ping_map', async () => {
   assert.ok(READONLY_TOOLS.includes('list_audio_playlists'));
   assert.ok(!READONLY_TOOLS.includes('play_audio'));
@@ -1516,6 +1560,22 @@ test('manage_party lists without writes, scopes transfers to the source and deni
   assert.equal(ro.commits.length,0);
 });
 
+test('combat_maneuver validates single targets, active scene, rollback and GM access', async () => {
+  const { runtime, commits } = createHarness();
+  const args = { casterTokenId:'tok-hero',targetTokenId:'tok-e1',maneuver:'trip',resolutionId:'trip-1' };
+  const call = input => runtime.callTool('combat_maneuver', input);
+  await call(args);
+  assert.deepEqual(commits[0].operations, [{type:'scene.maneuver',payload:{...args,action:'resolve',sceneId:'scene-1'}}]);
+  await call({ action:'undo',resolutionId:'trip-1' });
+  assert.deepEqual(commits[1].operations[0].payload,{ action:'undo',resolutionId:'trip-1',sceneId:'scene-1' });
+  await assert.rejects(call({ action:'undo' }));
+  await assert.rejects(call({ ...args, maneuver:'custom' }));
+  await assert.rejects(call({ ...args, targetTokenId:'tok-hero' }));
+  await assert.rejects(call({ ...args, sceneId:'another' }));
+  const {runtime:viewer} = createHarness({readOnly:true});
+  await assert.rejects(viewer.callTool('combat_maneuver',args),{code:'mcp_readonly'});
+});
+
 test('cast_spell uses a learned ID, validates arguments, preserves retries and scopes undo', async () => {
   const { runtime, commits } = createHarness();
   const args = { spellId: 'pf1e-magic-missile', casterTokenId: 'tok-hero', targetIds: ['tok-e1'],
@@ -1600,6 +1660,10 @@ test('MCP GM controls validate movement receipts, scene scope, group checks and 
   await call('rest_actor', { actorIds: ['actor-hero'], kind: 'short' });
   assert.equal(commits.at(-1).operations[0].payload.operation.type, 'rest.short');
   const item = { actorId: hero.id, itemId: 'wand' };
+  await call('spend_resource', { ...item, equipped:true });
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation,{ type:'item.toggle-equip',itemId:'wand',equipped:true });
+  await call('spend_resource', { ...item, use:true });
+  assert.deepEqual(commits.at(-1).operations[0].payload.operation,{ type:'item.use',itemId:'wand' });
   await call('spend_resource', { ...item, unlimited: true });
   assert.equal(commits.at(-1).operations[0].payload.operation.item.unlimited, true);
   hero.system.inventory[0].unlimited = true;
@@ -1611,6 +1675,9 @@ test('MCP GM controls validate movement receipts, scene scope, group checks and 
     ['group_check', { tokenIds: ['tok-e1'], check: '隐匿', formula: '1d20' }],
     ['set_party_movement_locked', { locked: true, sceneId: 'scene-2' }],
     ['spend_resource', { ...item, unlimited: false, delta: -1 }],
+    ['spend_resource', { ...item, use:true, equipped:false }],
+    ['spend_resource', { ...item, use:true, delta:-1 }],
+    ['spend_resource', { ...item, use:true, unlimited:true }],
     ['rest_actor', { actorIds: [hero.id], kind: 'tiny' }],
   ]) {
     const result = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 22, method: 'tools/call', params: { name, arguments: args } });
@@ -1630,4 +1697,31 @@ test('area query and cast exclude tokens occupying the same coordinates on anoth
     const data = JSON.parse(reply.content[0].text);
     assert.ok(!data.hitTargets.some(hit => hit.tokenId === 'tok-e1'));
   }
+});
+test('casting sources from a resolved actor sheet identify the same prepared slot for preview, cast and spend', async () => {
+  const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
+  const { runtime, world, commits } = createHarness({ getRuleset: () => pf1eRuleset });
+  const canonical = world.state.preferences.worldV2;
+  const actor = pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'actor-hero' });
+  canonical.actors[0] = actor;
+  const token = canonical.scenes[0].tokens[0];
+  token.actorLink = false;
+  token.actorDelta = { system: { runtime: { spellSlots: { 1: { current: 2, maxOverride: null } } } } };
+  const call = async (tool, args) => JSON.parse((await runtime.callTool(tool, args)).content[0].text);
+  const { castingSources: [source] } = await call('get_actor_sheet', { tokenId: token.id });
+  assert.equal(source.castingSourceId, 'wizard');
+  assert.equal(source.spellSlots[1].current, 2);
+  const spellId = 'pf1e-shield';
+  const preparedSlotId = source.preparedSlots.find(s => s.spellId === spellId).preparedSlotId;
+  const args = { casterTokenId: token.id, spellId, castingSourceId: source.castingSourceId, preparedSlotId };
+  const preview = await call('cast_spell', { ...args, action: 'preview' });
+  assert.equal(preview.spellLevel, 1);
+  assert.equal(preview.preparedSlotId, preparedSlotId);
+  assert.equal(preview.resource.current, 2);
+  await call('cast_spell', args);
+  assert.equal(commits[0].operations[0].payload.preparedSlotId, preparedSlotId);
+  await call('cast_spell', { ...args, action: 'unprepare' });
+  assert.deepEqual(commits[1].operations[0].payload.operation, { type: 'casting.unprepare', preparedSlotId, castingSourceId: 'wizard' });
+  await call('spend_resource', { actorId: actor.id, castingSourceId: 'wizard', spellLevel: 1, delta: -1 });
+  assert.equal(commits[2].operations[0].payload.operation.castingSourceId, 'wizard');
 });

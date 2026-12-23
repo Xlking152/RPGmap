@@ -1,4 +1,5 @@
 import { escapeHtml } from './html.js';
+import { pf1eSpellMetadata } from '../rulesets/pf1e/spell-index.js';
 
 // One same-origin sprite for the spellbook, prepared actions and quick slots.
 const sprite = new URL('./spell-glyphs.svg', import.meta.url).href;
@@ -9,11 +10,13 @@ const ids = 'acid-splash ray-of-frost daze magic-missile burning-hands grease ma
 export function spellGlyph(item, size = 32) {
   if (!item || typeof item !== 'object') return '';
   let index = ids.indexOf(item.id);
+  const meta = pf1eSpellMetadata(item.id);
+  if (index < 0 && Number.isInteger(meta?.spellGlyph)) index = meta.spellGlyph;
   if (index < 0 && ['spell', 'spells'].includes(item.category)) {
     index = names.indexOf(String(item.name || '').replace(/[（(]\d+环[）)]$/, ''));
   }
   if (index < 0) return '';
   size = Math.max(10, Math.min(256, Number(size) || 32));
-  const label = escapeHtml(names[index]);
+  const label = escapeHtml(names[index] || meta?.name || item.name);
   return `<svg role="img" aria-label="${label}" class="spell-glyph" data-spell-glyph="${index}" viewBox="0 0 48 48" width="${size}" height="${size}"><title>${label}</title><use href="${sprite}#spell-${index}"/></svg>`;
 }

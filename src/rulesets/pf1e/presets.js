@@ -1,3 +1,4 @@
+import { castingOperation } from './casting.js';
 import { normalizeActionDefinition } from '../../actions/model.js';
 import { createDefaultPf1eActor } from './actor.js';
 import { PF1E_ACTION_PRESETS } from './actions.js';
@@ -80,6 +81,8 @@ const RAW_PRESETS = [
     badge: { bg: '#4c1d95', accent: '#c4b5fd', glyph: '法' },
     system: {
       identity: { race: '精灵', className: '法师', level: 5, alignment: '中立善良', size: 'medium', subtitle: '精灵法师' },
+      classes: [{ id: 'wizard', classPackId: 'wizard', name: '法师', level: 5, hitDie: 'd6',
+        babBonus: 2, fortBonus: 1, refBonus: 1, willBonus: 4 }],
       attributes: { str: 8, dex: 14, con: 12, int: 18, wis: 12, cha: 10 },
       health: { max: 22 },
       defense: {},
@@ -131,6 +134,8 @@ const RAW_PRESETS = [
     badge: { bg: '#0f766e', accent: '#5eead4', glyph: '牧' },
     system: {
       identity: { race: '矮人', className: '牧师', level: 3, alignment: '守序善良', size: 'medium', subtitle: '矮人牧师' },
+      classes: [{ id: 'cleric', classPackId: 'cleric', name: '牧师', level: 3, hitDie: 'd8',
+        babBonus: 2, fortBonus: 3, refBonus: 1, willBonus: 3 }],
       attributes: { str: 14, dex: 10, con: 14, int: 10, wis: 16, cha: 12 },
       health: { max: 24 },
       defense: { armorBonus: 6, shieldBonus: 2 },
@@ -162,7 +167,6 @@ const RAW_PRESETS = [
         cloneAction('pf1e-bless'),
         cloneAction('pf1e-protection-from-evil'),
         cloneAction('pf1e-hold-person'),
-        cloneAction('pf1e-barkskin'),
         cloneAction('pf1e-longsword', { id: 'pf1e-warhammer', name: '战锤', check: { critThreatMin: 20, critMultiplier: 3 }, effects: { damage: [{ formula: '1d8+@abilities.str.mod', damageType: '钝击', woundType: 'L', label: '战锤伤害' }] } }),
       ],
     },
@@ -451,13 +455,27 @@ export function createPf1eActorFromPreset(presetId, context = {}) {
   const entry = presetMap.get(String(presetId || ''));
   if (!entry) throw new Error(`Unknown PF1e preset: ${presetId}`);
   const base = createDefaultPf1eActor({
-    name: context.name || entry.name,
+    name: context.name || (entry.type === 'pc' ? entry.name.replace(/（\d+级）$/, '') : entry.name),
     img: entry.img,
     color: entry.system.tokenAppearance.color,
     diameterMeters: entry.system.tokenAppearance.diameterMeters,
     size: entry.system.identity.size,
     system: structuredClone(entry.system),
   });
+  const source = base.system.spellcasting.sources?.[0];
+  const daily = {
+    wizard: ['magic-missile', 'shield', 'burning-hands', 'mage-armor', 'web', 'fireball', 'lightning-bolt'],
+    cleric: ['cure-light-wounds', 'bless', 'protection-from-evil', 'cure-moderate-wounds', 'hold-person'],
+  };
+  // The preset's 3/2 regular slots are 2/1 base plus 1/1 for WIS 16.
+  // Reserve the two domain slots separately. A GM chooses the actual domain spells.
+  if (source?.id === 'cleric') castingOperation(base.system, {
+    type:'casting.pool', castingSourceId:source.id, poolId:'class-bonus', name:'领域位',
+    spellIds:[], maxByLevel:{ 1:1, 2:1 },
+  });
+  for (const name of daily[source?.id] || []) {
+    castingOperation(base.system, { type: 'casting.prepare', castingSourceId: source.id, spellId: 'pf1e-' + name });
+  }
   const id = context.id || `actor-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
   return {
     id,
@@ -472,7 +490,7 @@ export function createPf1eActorFromPreset(presetId, context = {}) {
       color: entry.system.tokenAppearance.color,
       showName: true,
     },
-    organization: { tags: [...entry.tags], archived: false },
+    organization: { tags: entry.tags.filter(tag => entry.type !== 'pc' || !/^\d+级$/.test(tag)), archived: false },
     system: base.system,
     effects: [],
     notes: entry.system.notes || '',

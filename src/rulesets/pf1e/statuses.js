@@ -16,6 +16,15 @@ function statusDef(def) {
 
 export const PF1E_STATUS_DEFINITIONS = Object.freeze([
   statusDef({
+    id: 'pf1e-grappled', name: '受擒', icon: 'lock', category: 'debuff', color: '#92400e',
+    description: '敏捷 -4，攻击和非擒抱战技 -2。维持与脱离由 GM 检定。',
+    changes: [
+      { target: 'system.attributes.dex', mode:'add', value:-4, bonusType:'penalty' },
+      { target: 'system.combat.attack', mode:'add', value:-2, bonusType:'penalty' },
+    ],
+    capabilities: { canMove:false },
+  }),
+  statusDef({
     id: 'pf1e-flat-footed',
     name: '措手不及',
     description: '失去敏捷加值对 AC 的贡献（负敏捷修正仍生效），并可触发游荡者偷袭。',
