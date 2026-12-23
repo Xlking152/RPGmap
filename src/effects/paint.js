@@ -19,7 +19,9 @@ export function createPainter(doc, ctx) {
     if (!sprites.has(kind)) {
       const canvas = doc.createElement('canvas');
       canvas.width = canvas.height = 96;
-      const c = canvas.getContext('2d');
+      // Keep only this tiny, repeatedly sampled sprite CPU-backed. Preparing
+      // its first gradient on the GPU can stall the first hit in Chromium.
+      const c = canvas.getContext('2d', { willReadFrequently:true });
       const gradient = c.createRadialGradient(48,48,0,48,48,48);
       gradient.addColorStop(0, '#ffffef');
       gradient.addColorStop(.16, colors[kind][1]+'df');
