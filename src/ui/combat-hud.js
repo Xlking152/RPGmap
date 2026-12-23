@@ -1,10 +1,12 @@
 import { renderIconBadge } from './icon-badge.js';
+import { initiativeStripHtml } from '../combat/initiative-strip.js';
 import { inferSemanticIconKey } from './icon-catalog.js';
 import { normalizeActionDefinition } from '../actions/model.js';
 import { inspectActionResourceCost } from '../actions/resolution.js';
 import { openCastDialog } from '../actions/ui/cast-dialog.js';
 import { findPrimaryWeaponItem, isStaffLikeName, normalizeAmmoSpec, weaponItemUsesAmmo } from '../actor/weapon-ammo.js';
 import { isKeyboardShortcutBlocked } from './keyboard-guard.js';
+import { collectHudResources, readPath } from './combat-hud-resources.js';
 
 const VALID_EFFECTS = new Set(['liquid', 'energy', 'flame', 'calm']);
 const VALID_MACRO_TYPES = new Set(['roll', 'chat', 'resource']);
@@ -41,11 +43,6 @@ export function clampHudHeight(height, {
   const num = Number(height);
   if (!Number.isFinite(num) || num <= 0) return fallback;
   return Math.max(min, Math.min(max, Math.round(num)));
-}
-
-function readPath(obj, path) {
-  if (!obj || !path) return undefined;
-  return String(path).split('.').reduce((acc, part) => (acc == null ? undefined : acc[part]), obj);
 }
 
 function escapeHtml(value) {
@@ -186,7 +183,7 @@ export function resolvePrimaryWeaponAction(actor, {
         itemId: w.ammoItemId,
         itemName: w.ammoName,
         perShot: w.ammoPerShot ?? 1,
-        infinite: w.infiniteAmmo === true,
+        infinite: w.infiniteAmmo === true || primaryItem.unlimited === true,
       }, { allowEmpty: true })
       : null;
     const icon = primaryItem.icon || w.icon || inferSemanticIconKey({ ...primaryItem, category: 'weapon' });
@@ -279,13 +276,14 @@ export function buildCombatHudSlots({
   ruleset = null,
   worldSettings = null,
 } = {}) {
-  const menus = Array.isArray(commandMenus) ? commandMenus.slice(0, 4) : [];
+  const menus = Array.isArray(commandMenus) ? commandMenus : [];
   const allItems = Object.values(itemsBySource).flat().filter(Boolean);
   const byId = new Map(allItems.map(item => [String(item.id), item]));
   const resolvedPrimary = primaryAction || (actor ? resolvePrimaryWeaponAction(actor, { ruleset, itemsBySource, worldSettings }) : null);
 
   const decorateActionSlot = (item, key) => {
     const ammoBadge = buildAmmoBadgeForAction(item, actor, { ruleset, worldSettings });
+    const remaining = Number(item.charges?.max > 0 ? item.charges.current : item.quantity);
     const dmgFormula = item?.effects?.damage?.[0]?.formula || '';
     return {
       kind: 'action',
@@ -296,6 +294,10 @@ export function buildCombatHudSlots({
       item,
       ...(dmgFormula ? { damageFormula: dmgFormula } : {}),
       ...(ammoBadge ? { ammoBadge } : {}),
+      ...(item.hudUse ? { ammoBadge: {
+        current: remaining, text: item.unlimited ? '∞' : String(remaining), infinite: item.unlimited,
+        insufficient: !item.unlimited && remaining <= 0,
+      } } : {}),
     };
   };
 
@@ -345,7 +347,9 @@ export function buildCombatHudSlots({
   }
 
   const activeMenu = menus.find(m => m.id === activeMenuId) || null;
-  const sourceItems = activeMenu ? (Array.isArray(itemsBySource[activeMenu.source]) ? itemsBySource[activeMenu.source] : []) : [];
+  const sourceItems = activeMenuId === '__pins'
+    ? pinnedIds.map(id => byId.get(String(id))).filter(Boolean)
+    : activeMenu ? (Array.isArray(itemsBySource[activeMenu.source]) ? itemsBySource[activeMenu.source] : []) : [];
   const totalPages = Math.max(1, Math.ceil(sourceItems.length / 11));
   const safePage = Math.max(0, Math.min(totalPages - 1, Number(page) || 0));
   const slice = sourceItems.slice(safePage * 11, safePage * 11 + 11);
@@ -353,24 +357,61 @@ export function buildCombatHudSlots({
   for (let i = 0; i < 11; i += 1) {
     const item = slice[i] || null;
     slots.push(item
-      ? decorateActionSlot({ ...item, icon: item.icon || activeMenu?.icon || '' }, i < 9 ? String(i + 1) : '')
+      ? decorateActionSlot({ ...item, icon: item.icon || activeMenu?.icon || '' }, i < 9 ? String(i + 1) : i === 9 ? '0' : '-')
       : { kind: 'empty', key: '' });
   }
   slots.push({ kind: 'back', key: 'Esc', id: '__hud_back__', label: '↩ 返回', icon: '' });
   return { mode: 'submenu', menuId: activeMenuId, slots, page: safePage, totalPages };
 }
 
-function defaultExtractItemsBySource(actor, derived) {
+export function defaultExtractItemsBySource(actor, derived, menus = []) {
   const sys = actor?.system || {};
   const actions = Array.isArray(derived?.actions) ? derived.actions
     : (Array.isArray(sys.actions) ? sys.actions : []);
-  const spells = Array.isArray(sys.spellcasting?.spells) ? sys.spellcasting.spells : [];
+  const known = Array.isArray(sys.spellcasting?.spells) ? sys.spellcasting.spells : [];
   const items = Array.isArray(sys.inventory) ? sys.inventory
     : (Array.isArray(sys.items) ? sys.items : []);
   const features = Array.isArray(sys.features) ? sys.features
     : (Array.isArray(sys.feats) ? sys.feats : []);
   const stances = Array.isArray(sys.stances) ? sys.stances : [];
-  return { actions, spells, items, features, stances };
+  const filter = menus.find(menu => menu.filter?.skills)?.filter;
+  const skills = filter && readPath(derived, filter.skills);
+  const split = menus.some(menu => menu.filter?.splitWeapons);
+  const withSpells = menus.some(menu => menu.source === 'spells');
+  const groups = { actions: [], melee: [], ranged: [], spells: [], features: [], stances,
+    items: items.filter(item => item?.usable || item?.category === 'consumable')
+      .map(item => ({ ...item, id: 'item:' + item.id, hudUse: item.id })),
+  };
+  const seen = new Set();
+  for (const action of [...actions, ...known]) {
+    if (!action?.id || seen.has(action.id)) continue;
+    seen.add(action.id);
+    if (withSpells && (action.category === 'spell' || action.cost?.type === 'spellSlot' || known.includes(action))) groups.spells.push(action);
+    else if (!split) groups.actions.push(action);
+    else if (action.category === 'attack' || action.check?.kind === 'attack') {
+      (String(action.check?.attackType).startsWith('ranged') ? groups.ranged : groups.melee).push(action);
+    } else groups.features.push(action);
+  }
+  if (Array.isArray(skills)) for (const skill of skills) {
+    const bonus = Number(skill.total) || 0;
+    groups.features.push({ id: 'skill:' + skill.id, name: skill.name, hudRoll: filter.die + (bonus < 0 ? '' : '+') + bonus });
+  }
+  for (const feature of features) if (feature?.id && feature.enabled !== false) {
+    groups.features.push({ ...feature, id: 'feature:' + feature.id, hudPassive: true });
+  }
+  return groups;
+}
+
+export function reorderHudPins(pinnedIds, id, beforeId, shown = []) {
+  const pins = [...new Set(pinnedIds)];
+  if (beforeId === undefined) {
+    return pins.includes(id) ? pins.filter(pin => pin !== id) : [id, ...pins].slice(0, 10);
+  }
+  for (const shownId of shown) if (!pins.includes(shownId)) pins.push(shownId);
+  const index = Math.max(0, pins.indexOf(beforeId));
+  const next = pins.filter(pin => pin !== id);
+  next.splice(index, 0, id);
+  return next.slice(0, 10);
 }
 
 /**
@@ -726,7 +767,15 @@ export function createCombatHud(api, {
   initStrip.hidden = true;
   documentNode.body.appendChild(initStrip);
 
+  const placeStrip = () => {
+    if (initStrip.hidden) return;
+    const map = getMapRect();
+    initStrip.style.left = `${Math.round(map.left + map.width / 2)}px`;
+    initStrip.style.top = `${Math.round(map.top + 8)}px`;
+    initStrip.style.maxWidth = `${Math.max(0, map.width - 24)}px`;
+  };
   const applyPosition = ({ useSnap = true } = {}) => {
+    placeStrip();
     if (root.hidden) {
       delete documentNode.body.dataset.combatHudActive;
       emitHudLayout();
@@ -755,9 +804,6 @@ export function createCombatHud(api, {
     root.dataset.hudSnap = next.snap || 'custom';
     documentNode.body.dataset.combatHudActive = 'true';
     documentNode.body.dataset.combatHudCollapsed = collapsed ? 'true' : 'false';
-    if (!initStrip.hidden) {
-      initStrip.style.left = `${Math.round(mapRect.left + mapRect.width / 2)}px`;
-    }
     emitHudLayout();
   };
 
@@ -769,7 +815,8 @@ export function createCombatHud(api, {
       try { resolved = api.tokens.resolveActor(tokenId); } catch { resolved = null; }
     }
     const token = resolved?.token || api?.tokens?.get?.(tokenId) || null;
-    if (!token) return null;
+    if (!token || token.audienceRestricted || token.publicHealthBand) return null;
+    if (api?.multiplayer?.getStatus?.()?.connected && !api.multiplayer.canControlToken?.(tokenId)) return null;
     const actor = resolved?.actor || api?.tokens?.getActor?.(token.actorId) || null;
     if (!actor) return null;
     let derived = resolved?.derived || null;
@@ -781,29 +828,15 @@ export function createCombatHud(api, {
     return { tokenId, token, actor, derived };
   };
 
+  let stripMarkup = '';
   const renderInitStrip = () => {
-    const combat = api?.combat?.getCombat?.() || api?.combat?.getActive?.() || api?.world?.getCombat?.() || null;
-    const combatants = Array.isArray(combat?.combatants) ? combat.combatants : [];
-    if (!combat?.active || !combatants.length) {
-      initStrip.hidden = true;
-      initStrip.innerHTML = '';
-      return;
-    }
-    initStrip.hidden = false;
-    const isGm = Boolean(api?.permissions?.isGm?.() ?? api?.session?.role === 'gm');
-    const cards = combatants.slice(0, 12).map((c, idx) => {
-      const isCurrent = idx === combat.turn;
-      const name = String(c.name || c.label || `单位 ${idx + 1}`);
-      const img = c.img || '';
-      return `<button type="button" class="rpg-hud-init-card${isCurrent ? ' is-active' : ''}" data-hud-focus-token="${escapeHtml(c.tokenId || '')}">
-        ${img ? `<img src="${escapeHtml(img)}" alt="">` : `<span class="rpg-hud-init-avatar">${escapeHtml(name.slice(0, 1))}</span>`}
-        <span>${escapeHtml(name)}</span>
-      </button>`;
-    }).join('');
-    const controls = isGm
-      ? `<button type="button" class="rpg-hud-bar-btn" data-hud-combat="next">下一回合</button><button type="button" class="rpg-hud-bar-btn" data-hud-combat="end">结束战斗</button>`
-      : '';
-    initStrip.innerHTML = `${cards}${controls}`;
+    const html = initiativeStripHtml(api.combat?.getCombat?.(), api, escapeHtml);
+    if (stripMarkup === html) return;
+    stripMarkup = html;
+    initStrip.hidden = !html;
+    initStrip.innerHTML = html;
+    placeStrip();
+    initStrip.querySelector?.('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   const render = () => {
@@ -831,7 +864,11 @@ export function createCombatHud(api, {
     const primaryResources = Array.isArray(hudCfg.primaryResources) && hudCfg.primaryResources.length
       ? hudCfg.primaryResources
       : [{ id: 'hp', label: '生命', path: 'health.current', maxPath: 'health.max', color: '#dc2626', effect: 'liquid', icon: 'sem:status.hp' }];
-    const commandMenus = Array.isArray(hudCfg.commandMenus) ? hudCfg.commandMenus : [];
+    const menus = Array.isArray(hudCfg.commandMenus) ? hudCfg.commandMenus : [];
+    const commandMenus = menus.map(menu => menu.filter?.splitWeapons ? { ...menu, source: 'melee' } : menu);
+    if (menus.some(menu => menu.filter?.splitWeapons)) {
+      commandMenus.push({ id: '__ranged', source: 'ranged', label: '远程', icon: 'sem:combat.ranged.bow' });
+    }
     const portrait = ctx.token.img || ctx.actor.img || '';
     const actorName = ctx.token.name || ctx.actor.name || '单位';
     const level = ctx.actor?.system?.identity?.level;
@@ -864,6 +901,9 @@ export function createCombatHud(api, {
       </div>`);
     }
 
+    const resources = collectHudResources(ctx.derived, hudCfg);
+    if (resources.length) barsHtml.push(`<div class="rpg-hud-resources">${resources.map(r =>
+      `<span${r.current <= 0 ? ' class="is-empty"' : ''}>${escapeHtml(r.label)} <b>${r.current}/${r.max}</b></span>`).join('')}</div>`);
     const customList = Array.isArray(ctx.actor?.system?.runtime?.customResources)
       ? ctx.actor.system.runtime.customResources.map(normalizeCustomResource).filter(r => r.showInHud)
       : [];
@@ -889,12 +929,15 @@ export function createCombatHud(api, {
     const statusHtml = statuses.slice(0, 8).map(st => `<span class="rpg-hud-status-chip" title="${escapeHtml(st.name || st.id)}">${renderIconBadge({ icon: st.icon || 'sem:status.buff', size: 14 })}<span>${escapeHtml(st.name || st.id)}</span></span>`).join('');
 
     const worldSettings = api?.getState?.()?.preferences?.worldV2?.settings || null;
-    const itemsBySource = extractItemsBySource(ctx.actor, ctx.derived);
+    const itemsBySource = extractItemsBySource(ctx.actor, ctx.derived, menus);
     const primaryAction = resolvePrimaryWeaponAction(ctx.actor, { ruleset: api?.ruleset, itemsBySource, worldSettings });
+    const weaponGroup = String(primaryAction?.check?.attackType).startsWith('ranged') ? itemsBySource.ranged : itemsBySource.melee;
+    if (weaponGroup && primaryAction && !weaponGroup.some(item => item.id === primaryAction.id)) weaponGroup.unshift(primaryAction);
+    const pins = ctx.actor?.system?.hudPins || [];
     const grid = buildCombatHudSlots({
       commandMenus,
       itemsBySource,
-      pinnedIds: ctx.actor?.system?.hudPins || [],
+      pinnedIds: pins,
       macros: getActorMacros(ctx.actor),
       activeMenuId,
       page,
@@ -903,6 +946,15 @@ export function createCombatHud(api, {
       ruleset: api?.ruleset,
       worldSettings,
     });
+    page = grid.page;
+    const tabs = commandMenus.slice();
+    const melee = tabs.findIndex(menu => menu.filter?.splitWeapons);
+    if (melee >= 0) tabs.splice(melee + 1, 0, tabs.pop());
+    const controls = [{ id: '__pins', label: '★ 置顶' }, ...tabs].map(menu =>
+      `<button type="button" class="rpg-hud-collapse-btn" data-hud-tab="${escapeHtml(menu.id)}" aria-pressed="${activeMenuId === menu.id}" title="${menu.id === '__pins' ? '右键动作置顶，拖到这里置顶，打开后拖动排序' : escapeHtml(menu.label)}">${escapeHtml(menu.label)}</button>`).join('');
+    const pager = grid.totalPages > 1 ? `<button type="button" data-hud-page="-1" class="rpg-hud-collapse-btn" aria-label="上一页"${page ? '' : ' disabled'}>‹</button>
+      <span>${page + 1}/${grid.totalPages}</span><button type="button" data-hud-page="1" class="rpg-hud-collapse-btn" aria-label="下一页"${page + 1 < grid.totalPages ? '' : ' disabled'}>›</button>` : '';
+    const empty = activeMenuId && !grid.slots.some(slot => slot.kind === 'action');
     const gridHtml = grid.slots.map(slot => {
       if (slot.kind === 'empty') return `<button type="button" class="rpg-hud-slot" disabled aria-hidden="true"></button>`;
       if (slot.kind === 'back') return `<button type="button" class="rpg-hud-slot is-back" data-hud-back="1"><span class="rpg-hud-slot-key">Esc</span><span>↩ 返回</span></button>`;
@@ -917,10 +969,13 @@ export function createCombatHud(api, {
       }
       const ammo = slot.ammoBadge || null;
       const tipParts = [slot.label];
+      const fixed = slot.id === primaryAction?.id;
+      const pinned = pins.includes(slot.id);
+      tipParts.push(fixed ? '主武器固定在首格' : (pinned ? '右键取消置顶' : '右键置顶') + ' · 可拖动排序');
       if (slot.damageFormula) tipParts.push(slot.damageFormula);
-      if (ammo) tipParts.push(ammo.infinite ? '弹药 ∞' : `弹药 ${ammo.current}${ammo.insufficient ? '（不足）' : ''}`);
+      if (ammo) tipParts.push((slot.item?.hudUse ? '剩余 ' : '弹药 ') + (ammo.infinite ? '∞' : ammo.current + (ammo.insufficient ? '（不足）' : '')));
       const ammoHtml = ammo ? `<span class="rpg-hud-slot-ammo${ammo.insufficient ? ' is-short' : ''}">${escapeHtml(ammo.text)}</span>` : '';
-      return `<button type="button" class="rpg-hud-slot${ammo?.insufficient ? ' is-ammo-short' : ''}" data-hud-action-id="${escapeHtml(slot.id)}" title="${escapeHtml(tipParts.join(' · '))}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${ammoHtml}${renderIconBadge(slot.icon ? { icon: slot.icon, name: slot.label, category: slot.item?.category, iconTone: slot.item?.iconTone } : (slot.item || { name: slot.label }), { size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
+      return `<button type="button" class="rpg-hud-slot${ammo?.insufficient ? ' is-ammo-short' : ''}" data-hud-action-id="${escapeHtml(slot.id)}" draggable="${!fixed}" data-pinned="${pinned}" title="${escapeHtml(tipParts.join(' · '))}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${ammoHtml}${renderIconBadge(slot.icon ? { icon: slot.icon, name: slot.label, category: slot.item?.category, iconTone: slot.item?.iconTone } : (slot.item || { name: slot.label }), { size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
     }).join('');
 
     const isCustomLayout = savedPos.snap !== 'bottom-center' || customHeight !== null;
@@ -928,6 +983,7 @@ export function createCombatHud(api, {
     root.innerHTML = `<div class="rpg-hud-toolbar">
         <button type="button" class="rpg-hud-drag-handle" data-hud-drag title="按住拖动战斗栏（靠近边缘自动吸附）" aria-label="拖动战斗栏">⋮⋮ 拖动</button>
         <button type="button" class="rpg-hud-collapse-btn" data-hud-toggle>${collapsed ? '展开战斗栏' : '收起战斗栏'}</button>
+        ${collapsed ? '' : controls + pager}
         ${isCustomLayout ? '<button type="button" class="rpg-hud-collapse-btn rpg-hud-reset-btn" data-hud-reset-pos title="复位位置与高度">复位居中</button>' : ''}
       </div>
       <div class="rpg-hud-shell${collapsed ? ' is-collapsed' : ''}"${shellStyle}>
@@ -944,7 +1000,7 @@ export function createCombatHud(api, {
           ${barsHtml.join('')}
           ${statusHtml ? `<div class="rpg-hud-statuses">${statusHtml}</div>` : ''}
         </div>
-        <div class="rpg-hud-grid">${gridHtml}</div>
+        <div class="rpg-hud-grid">${gridHtml}${empty ? `<span class="rpg-hud-empty">${activeMenuId === '__pins' ? '右键动作或拖到 ★ 置顶' : '此角色暂无这类动作'}</span>` : ''}</div>
       </div>`;
     applyPosition();
   };
@@ -961,6 +1017,10 @@ export function createCombatHud(api, {
     if (toggle) { collapsed = !collapsed; render(); return; }
     const back = event.target?.closest?.('[data-hud-back]');
     if (back) { activeMenuId = null; page = 0; render(); return; }
+    const tab = event.target?.closest?.('[data-hud-tab]')?.dataset.hudTab;
+    if (tab) { activeMenuId = activeMenuId === tab ? null : tab; page = 0; render(); return; }
+    const turn = event.target?.closest?.('[data-hud-page]')?.dataset.hudPage;
+    if (turn) { page += Number(turn); render(); return; }
     const menuBtn = event.target?.closest?.('[data-hud-menu]');
     if (menuBtn) { activeMenuId = menuBtn.dataset.hudMenu; page = 0; render(); return; }
     const macroEmptyBtn = event.target?.closest?.('[data-hud-macro-edit]');
@@ -1032,13 +1092,26 @@ export function createCombatHud(api, {
       const ctx = getActiveContext();
       if (!ctx) return;
       const worldSettings = api?.getState?.()?.preferences?.worldV2?.settings || null;
-      const itemsBySource = extractItemsBySource(ctx.actor, ctx.derived);
+      const itemsBySource = extractItemsBySource(ctx.actor, ctx.derived, api?.ruleset?.ui?.hud?.commandMenus);
       const primaryAction = resolvePrimaryWeaponAction(ctx.actor, { ruleset: api?.ruleset, itemsBySource, worldSettings });
       const targetId = String(actionBtn.dataset.hudActionId);
       const hit = (primaryAction && String(primaryAction.id) === targetId)
         ? primaryAction
         : Object.values(itemsBySource).flat().find(item => String(item?.id) === targetId);
       if (!hit) return;
+      if (hit.hudRoll) return void executeMacro(ctx, { type: 'roll', payload: hit.hudRoll, label: hit.name });
+      if (hit.hudPassive) {
+        api.setStatus?.(hit.name + ' · ' + (hit.description || '被动特性'));
+        return;
+      }
+      if (hit.hudUse) {
+        const remaining = hit.charges?.max > 0 ? hit.charges.current : hit.quantity;
+        const announce = () => api.chat?.system?.(ctx.actor.name + ' 使用了「' + hit.name + '」' + (hit.useEffect || ''));
+        if (hit.unlimited) { announce(); return; }
+        if (remaining <= 0) { api.setStatus?.(hit.name + ' 已耗尽'); return; }
+        void applyHudOperation(ctx, { type: 'item.consume', itemId: hit.hudUse, amount: 1 }, announce);
+        return;
+      }
       const ammoBadge = buildAmmoBadgeForAction(hit, ctx.actor, { ruleset: api?.ruleset, worldSettings });
       if (ammoBadge) {
         const isGm = Boolean(api?.permissions?.isGm?.() ?? api?.session?.role === 'gm');
@@ -1060,7 +1133,46 @@ export function createCombatHud(api, {
     }
   };
 
+  const applyHudOperation = async (ctx, operation, onSuccess) => {
+    try {
+      await api.world.performOperations([{
+        type: 'actor.runtime.perform',
+        payload: { sceneId: api.tokens.getActiveSceneId?.(), tokenId: ctx.tokenId, operation },
+      }], { source: 'combat-hud:' + operation.type });
+      onSuccess?.();
+      render();
+    } catch (error) { api.setStatus?.(error.message || '快捷栏操作失败'); }
+  };
+
+  const setPin = (id, beforeId, shown) => {
+    const ctx = getActiveContext();
+    if (!ctx || ctx.tokenId !== lastTokenId) return;
+    const pins = reorderHudPins(ctx.actor.system.hudPins || [], id, beforeId, shown);
+    void applyHudOperation(ctx, { type: 'hud.setPins', pins });
+  };
+  let dragged = null;
+  const onSlotDrag = event => {
+    if (event.type === 'dragend') { dragged = null; return; }
+    const slot = event.target?.closest?.('[data-hud-action-id][draggable="true"]');
+    if (event.type === 'dragstart') {
+      if (!slot) return;
+      dragged = { tokenId: lastTokenId, id: slot.dataset.hudActionId };
+      event.dataTransfer.setData('application/x-rpgmap-hud', dragged.id);
+      event.dataTransfer.effectAllowed = 'move';
+      return;
+    }
+    if (!dragged || dragged.tokenId !== lastTokenId) return;
+    const toPin = event.target.closest('[data-hud-tab="__pins"]');
+    if (!slot && !toPin) return;
+    event.preventDefault();
+    if (event.type !== 'drop') return;
+    const shown = !activeMenuId ? Array.from(root.querySelectorAll('[data-hud-action-id][draggable="true"]'), btn => btn.dataset.hudActionId) : [];
+    if (dragged.id !== slot?.dataset.hudActionId) setPin(dragged.id, slot?.dataset.hudActionId || null, shown);
+    dragged = null;
+  };
   const onContextMenu = event => {
+    const slot = event.target?.closest?.('[data-hud-action-id][draggable="true"]');
+    if (slot) { event.preventDefault(); setPin(slot.dataset.hudActionId); return; }
     const macroBtn = event.target?.closest?.('[data-hud-macro-idx],[data-hud-macro-edit]');
     if (!macroBtn) return;
     event.preventDefault();
@@ -1102,7 +1214,8 @@ export function createCombatHud(api, {
     const focus = event.target?.closest?.('[data-hud-focus-token]');
     if (focus?.dataset.hudFocusToken) {
       const tid = focus.dataset.hudFocusToken;
-      if (typeof api?.selection?.replace === 'function') api.selection.replace([tid], tid);
+      if (api.combat?.focusToken) api.combat.focusToken(tid);
+      else if (typeof api?.selection?.replace === 'function') api.selection.replace([tid], tid);
       else api?.selection?.selectToken?.(tid);
       return;
     }
@@ -1221,6 +1334,8 @@ export function createCombatHud(api, {
   const onResize = () => applyPosition();
 
   root.addEventListener('click', onClick);
+  const dragEvents = ['dragstart', 'dragend', 'dragover', 'drop'];
+  for (const type of dragEvents) root.addEventListener(type, onSlotDrag);
   root.addEventListener('contextmenu', onContextMenu);
   root.addEventListener('dblclick', onDblClick);
   root.addEventListener('pointerdown', onPointerDown);
@@ -1240,6 +1355,7 @@ export function createCombatHud(api, {
 
   const offs = [
     api?.selection?.subscribe?.(render),
+    api?.on?.('state:import', render),
     api?.on?.('state:commit', render),
     api?.on?.('world:change', render),
     api?.on?.('combat:change', render),
@@ -1265,6 +1381,7 @@ export function createCombatHud(api, {
     destroy() {
       closeMacroModal();
       root.removeEventListener('click', onClick);
+      for (const type of dragEvents) root.removeEventListener(type, onSlotDrag);
       root.removeEventListener('contextmenu', onContextMenu);
       root.removeEventListener('dblclick', onDblClick);
       root.removeEventListener('pointerdown', onPointerDown);

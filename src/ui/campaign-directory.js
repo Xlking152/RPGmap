@@ -51,6 +51,10 @@ export function installDirectoryStyles(documentNode) {
     .directory-subfolder { border:1px dashed var(--ui-line,#dce3e8); border-radius:var(--ui-radius,6px); background:var(--ui-surface,#fff); overflow:hidden; }
     .directory-subfolder > .directory-folder-summary { padding:5px 8px; background:var(--ui-surface-alt,#f5f7f9); font-size:11px; font-weight:600; }
     .directory-subfolder > .directory-folder-body { padding:6px; }
+    .directory-folder-body { grid-template-columns:minmax(0,1fr); }
+    .directory-subfolder .directory-subfolder > .directory-folder-body { padding:4px 0 4px 4px; }
+    .directory-folder-summary[draggable] { cursor:grab; }
+    .directory-drop-target > summary { box-shadow:inset 0 0 0 2px var(--ui-accent,#087e85); }
     .directory-entry-row { display:grid; gap:5px; padding:8px; border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius,6px); background:var(--ui-surface,#fff); }
     .directory-entry-row[draggable="true"] { cursor:grab; }
     .directory-entry-row[draggable="true"]:active { cursor:grabbing; }
@@ -89,8 +93,23 @@ export function normalizeWorldFolders(rawFolders) {
       id,
       name,
       category,
+      ...(item.parentId ? { parentId: String(item.parentId) } : {}),
       sort: Number.isFinite(Number(item.sort)) ? Math.trunc(Number(item.sort)) : result.length,
     });
+  }
+  // Older imports may reference a missing parent or even contain a cycle.
+  const byId = new Map(result.map(folder => [folder.id, folder]));
+  for (const folder of result) {
+    const seen = new Set([folder.id]);
+    for (let id = folder.parentId; id;) {
+      const parent = byId.get(id);
+      if (!parent || parent.category !== folder.category || seen.has(id)) {
+        delete folder.parentId;
+        break;
+      }
+      seen.add(id);
+      id = parent.parentId;
+    }
   }
   result.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'zh-CN'));
   return result;
@@ -101,6 +120,25 @@ export function classifyActorDirectoryCategory(actor) {
   if (type === 'pc') return 'pc';
   if (type === 'npc') return 'npc';
   return 'monster';
+}
+
+function compendiumGroup(category, item) {
+  if (category === 'rule-actions') {
+    if (item.category === 'spell') {
+      const level = item.cost?.spellLevel ?? item.spellLevel;
+      return level == null ? '法术' : '法术 · ' + level + '环';
+    }
+    if (item.category === 'attack') return String(item.check?.attackType).startsWith('ranged') ? '远程攻击' : '近战攻击';
+    return '技能与能力';
+  }
+  if (category === 'pack-items') {
+    if (item.usable || item.category === 'consumable') return '消耗品';
+    if (item.category === 'weapon') return '武器';
+    if (item.category === 'armor') return '护甲';
+    return '其他装备与道具';
+  }
+  if (category === 'pack-features') return item.category === 'feat' ? '专长' : '特性';
+  return '';
 }
 
 function matchesSearch(text, query) {
@@ -156,6 +194,13 @@ export function buildCampaignDirectoryModel({
   placementFilter = 'all',
 } = {}) {
   const normalizedFolders = normalizeWorldFolders(folders);
+  const paths = new Map();
+  const byId = new Map(normalizedFolders.map(folder => [folder.id, folder]));
+  for (const folder of normalizedFolders) {
+    const names = [];
+    for (let current = folder; current; current = byId.get(current.parentId)) names.unshift(current.name);
+    paths.set(folder.id, names.join(' / '));
+  }
   const counts = tokenCounts instanceof Map ? tokenCounts : new Map(Object.entries(tokenCounts || {}));
 
   const pcActors = [];
@@ -165,7 +210,7 @@ export function buildCampaignDirectoryModel({
     if (!actor || !actor.id) continue;
     const category = classifyActorDirectoryCategory(actor);
     if (!actorMatchesPlacement(actor.id, counts, placementFilter)) continue;
-    if (!matchesSearch(actorSearchText(actor), query)) continue;
+    if (!matchesSearch(actorSearchText(actor) + ' ' + (paths.get(actor.folder) || ''), query)) continue;
     if (category === 'pc') pcActors.push(actor);
     else if (category === 'npc') npcActors.push(actor);
     else monsterActors.push(actor);
@@ -195,7 +240,7 @@ export function buildCampaignDirectoryModel({
     ...meta,
     ...groupCategoryItems({
       category: meta.id,
-      allFolders: normalizedFolders,
+      allFolders: normalizedFolders.map(folder => ({ ...folder, path: paths.get(folder.id) })),
       items: itemsByCategory[meta.id] || [],
       getFolderId: item => item?.folder || null,
     }),
@@ -233,15 +278,15 @@ export function buildCompendiumModel({
     query,
   ));
   const ruleActions = actions.filter(item => item && item.id && matchesSearch(
-    `${item.name || ''} ${item.description || ''} ${item.category || ''}`,
+    `${item.name || ''} ${item.description || ''} ${item.category || ''} ${compendiumGroup('rule-actions', item)}`,
     query,
   ));
   const packItems = items.filter(item => item && item.name && matchesSearch(
-    `${item.name || ''} ${item.description || ''} ${item.category || ''}`,
+    `${item.name || ''} ${item.description || ''} ${item.category || ''} ${compendiumGroup('pack-items', item)}`,
     query,
   ));
   const packFeatures = features.filter(item => item && item.name && matchesSearch(
-    `${item.name || ''} ${item.description || ''} ${item.featureType || ''} ${item.source || ''}`,
+    `${item.name || ''} ${item.description || ''} ${item.featureType || ''} ${item.source || ''} ${compendiumGroup('pack-features', item)}`,
     query,
   ));
 
@@ -334,22 +379,31 @@ export function renderCampaignDirectoryHtml(model, {
         ? `<div class="directory-folder-actions"><button type="button" class="small-button" data-entity-action="markers">打开标记与模板管理</button></div>`
         : '';
 
-    const subfoldersHtml = category.subfolders.map(subfolder => {
+    const actorTools = canManageStructure && ['pc', 'npc', 'monster'].includes(category.id)
+      ? `<button type="button" data-entity-action="new" class="directory-folder-tool" title="在此新建角色" aria-label="在此新建角色">${renderUiIcon('plus', { size: 13 })}</button><button type="button" data-entity-action="import" class="directory-folder-tool" title="导入角色到此处" aria-label="导入角色到此处">${renderUiIcon('upload', { size: 13 })}</button>`
+      : '';
+    const totals = new Map();
+    const renderChildren = parentId => category.subfolders.filter(folder => folder.parentId === parentId).map(subfolder => {
+      const children = renderChildren(subfolder.id);
+      const total = subfolder.items.length + (totals.get(subfolder.id) || 0);
+      totals.set(parentId, total + (totals.get(parentId) || 0));
       const subKey = `subfolder:${subfolder.id}`;
-      const subOpen = forceExpand ? subfolder.items.length > 0 : !foldedKeys.has(subKey);
+      const subOpen = forceExpand || !foldedKeys.has(subKey);
       const body = subfolder.items.length
         ? subfolder.items.map(item => renderEntry(category.id, item, category.subfolders)).join('')
-        : '<div class="directory-empty-note">空子文件夹</div>';
+        : children ? '' : '<div class="directory-empty-note">空子文件夹</div>';
       return `<details class="directory-subfolder" data-directory-fold-key="${escapeHtml(subKey)}" data-subfolder-id="${escapeHtml(subfolder.id)}"${subOpen ? ' open' : ''}>
-        <summary class="directory-folder-summary">
+        <summary class="directory-folder-summary"${canManageStructure ? ' draggable="true" title="拖动以移动文件夹"' : ''}>
           ${renderUiIcon('folder', { size: 13 })}
-          <span class="directory-folder-title">${escapeHtml(subfolder.name)}</span>
-          <span class="directory-folder-count">${subfolder.items.length}</span>
+          <span class="directory-folder-title" title="${escapeHtml(subfolder.path || subfolder.name)}">${escapeHtml(subfolder.name)}</span>
+          <span class="directory-folder-count">${total}</span>
+          ${actorTools}${createBtn}
           ${renderSubfolderControls(subfolder, canManageStructure)}
         </summary>
-        <div class="directory-folder-body">${body}</div>
+        <div class="directory-folder-body">${children}${body}</div>
       </details>`;
     }).join('');
+    const subfoldersHtml = renderChildren(undefined);
 
     const rootHtml = category.rootItems.map(item => renderEntry(category.id, item, category.subfolders)).join('');
     const emptyNote = !subfoldersHtml && !rootHtml
@@ -361,7 +415,7 @@ export function renderCampaignDirectoryHtml(model, {
         ${renderUiIcon(category.icon, { size: 14 })}
         <span class="directory-folder-title">${escapeHtml(category.label)}</span>
         <span class="directory-folder-count">${category.totalCount}</span>
-        ${createBtn}
+        ${actorTools}${createBtn}
       </summary>
       <div class="directory-folder-body">${extraActions}${subfoldersHtml}${rootHtml}${emptyNote}</div>
     </details>`;
@@ -446,14 +500,30 @@ export function renderCompendiumHtml(model, {
   const sections = (model?.categories || []).map(category => {
     const folderKey = `compendium:${category.id}`;
     const isOpen = forceExpand ? category.totalCount > 0 : !foldedKeys.has(folderKey);
-    const body = category.items.length
-      ? category.items.map(item => {
+    const renderCard = item => {
         if (category.id === 'rule-actions') return renderCompendiumActionCard(item, { unit, canManageStructure, hasSelectedToken });
         if (category.id === 'pack-items') return renderCompendiumItemCard(item, { hasSelectedToken });
         if (category.id === 'pack-features') return renderCompendiumFeatureCard(item, { hasSelectedToken });
         return renderCompendiumActorCard(item, { canManageStructure });
-      }).join('')
-      : '<div class="directory-empty-note">当前规则包暂无匹配预设</div>';
+    };
+    const groups = new Map();
+    for (const item of category.items) {
+      const group = compendiumGroup(category.id, item);
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(item);
+    }
+    const body = Array.from(groups, ([group, list]) => {
+      const cards = list.map(renderCard).join('');
+      if (!group) return cards;
+      const key = folderKey + ':' + group;
+      return `<details class="directory-subfolder" data-directory-fold-key="${escapeHtml(key)}"${forceExpand || !foldedKeys.has(key) ? ' open' : ''}>
+        <summary class="directory-folder-summary">${renderUiIcon('folder', { size: 13 })}
+          <span class="directory-folder-title">${escapeHtml(group)}</span>
+          <span class="directory-folder-count">${list.length}</span>
+        </summary>
+        <div class="directory-folder-body">${cards}</div>
+      </details>`;
+    }).join('') || '<div class="directory-empty-note">当前规则包暂无匹配预设</div>';
     return `<details class="directory-folder" data-directory-fold-key="${escapeHtml(folderKey)}" data-compendium-folder="${escapeHtml(category.id)}"${isOpen ? ' open' : ''}>
       <summary class="directory-folder-summary">
         ${renderUiIcon(category.icon, { size: 14 })}

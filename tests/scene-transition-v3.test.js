@@ -32,6 +32,41 @@ function runtime() {
   return { api, writes, state: () => state, switchWithoutEvent() { state.preferences.worldV2.activeSceneId = 'b'; } };
 }
 
+test('a confirmed WASD batch is one reversible move and never survives a scene reset', async () => {
+  const { api } = runtime();
+  const path = [{ x: 11, y: 10 }, { x: 12, y: 10 }];
+  const moved = await api.movementFast.moveTokenPath(['same-token'], 'same-token', path, { method: 'keyboard' });
+  assert.equal(moved.valid, true);
+  assert.equal(api.tokens.get('same-token').x, 12);
+  const receipt = api.movement.getUndoMove();
+  assert.ok(receipt.moveId);
+  assert.equal(receipt.sceneId, 'a');
+  const undo = await api.movement.undoLastMove();
+  assert.equal(undo.results[0].action, 'token.undoMove');
+  assert.deepEqual(undo.results[0].motion[0].waypoints.map(p => p.x), [11, 10]);
+  assert.equal(api.tokens.get('same-token').x, 10);
+  assert.equal(api.movement.getUndoMove(), null);
+  await assert.rejects(api.movement.undoLastMove(), /没有可撤销/);
+  await api.movementFast.moveTokenPath(['same-token'], 'same-token', path);
+  api.emit('scene:reset-starting', { sceneId: 'a' });
+  assert.equal(api.movement.getUndoMove(), null);
+  api.emit('app:destroy');
+});
+
+test('GM party lock blocks local player planning and dispatch while keeping individual locks intact', async () => {
+  const { api, writes } = runtime();
+  await api.movement.setPartyLocked(true);
+  assert.equal(api.movement.isPartyLocked(), true);
+  assert.equal(api.movement.inspectMovementAccess('same-token', { x: 11, y: 10 }).valid, true);
+  api.multiplayer = { getStatus: () => ({ connected: true, role: 'player' }) };
+  await assert.rejects(api.movement.setPartyLocked(false), /只有 GM/);
+  const result = await api.movementFast.moveTokenTo('same-token', { x: 11, y: 10 });
+  assert.equal(result.code, 'party_movement_locked');
+  assert.equal(writes.length, 0);
+  assert.equal(api.tokens.get('same-token').locked, false);
+  api.emit('app:destroy');
+});
+
 for (const event of ['scene:switch-starting', 'scene:reset-starting']) {
   test(`${event} prevents an awaiting movement validation from writing same-ID Tokens into either Scene`, async () => {
     const value = runtime(), { api } = value;

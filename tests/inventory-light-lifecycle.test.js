@@ -51,6 +51,20 @@ const torch = { id: 'torch', name: 'Torch', category: 'consumable', quantity: 2,
   lighting: { brightCells: 2, dimCells: 4, lit: false, color: '#aa4400' } };
 
 for (const ruleset of [infiniteHorrorRuleset, pf1eRuleset]) {
+  test(ruleset.id + ' | unlimited items persist at zero charges and return to normal when unchecked', () => {
+    const game = setup(ruleset);
+    for (const charges of [null, { max: 2, current: 0 }]) {
+      const item = { id: 'cup', name: '圣杯', quantity: 1, category: 'consumable', usable: true, charges };
+      game.update({ ...item, unlimited: true });
+      game.reload();
+      assert.equal(game.item('cup').unlimited, true);
+      game.use('cup');
+      assert.equal(game.item('cup').quantity, 1);
+      if (charges) assert.equal(game.item('cup').charges.current, 0);
+      game.update({ ...item, unlimited: false });
+      assert.ok(!game.item('cup').unlimited);
+    }
+  });
   test(ruleset.id + ' | lit inventory items survive reload and deleting one leaves only the other', () => {
     const game = setup(ruleset);
     for (const id of ['torch', 'spare']) {

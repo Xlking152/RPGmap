@@ -989,6 +989,54 @@ async function requestWorldSnapshot(ws, reason = 'request') {
   return snapshotPromise;
 }
 
+test('LAN party lock stops player paths, then session-bound undo returns the party and rejects replay', async () => {
+  const runtime = await startServer();
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'Movement GM', requestedRole: 'gm' });
+    const state = initialWorldV2();
+    const scene = state.preferences.worldV2.scenes[0];
+    scene.mapPackage = { id: BUILT_IN_LANZHOU_MAP.id, version: BUILT_IN_LANZHOU_MAP.version, width: 6000, height: 5000 };
+    state.mapId = BUILT_IN_LANZHOU_MAP.id;
+    scene.tokens.forEach((token, i) => { token.x = 3364 + i * 2; token.y = 1470; });
+    const initialized = waitForMessage(gm.ws, message => message.type === 'world.snapshot' && message.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await initialized;
+    const claimed = waitForMessage(gm.ws, message => message.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Mover', defaultActorId: 'actor-a',
+      ownership: { 'actor-a': 'owner', 'actor-b': 'owner' } }));
+    player = await openAndHello(runtime.url, { name: 'Mover', requestedRole: 'player', claimCode: (await claimed).claimCode });
+    const message = (operationId, baseRevision, type, payload) => ({ type: 'world.operation', operationId, baseRevision,
+      operations: [{ type, payload: { sceneId: scene.id, ...payload } }] });
+    async function denied(value, code) {
+      const pending = waitForMessage(player.ws, reply => reply.type === 'world.operation.denied' && reply.operationId === value.operationId);
+      player.ws.send(JSON.stringify(value));
+      const denial = await pending;
+      assert.equal(denial.code, code);
+      assert.equal(denial.revision, value.baseRevision);
+    }
+    const path = { tokenId: 'token-a', tokenIds: ['token-a', 'token-b'], method: 'drag',
+      waypoints: [{ x: 3364, y: 1475 }, { x: 3367, y: 1475 }],
+      expectedOrigins: { 'token-a': { x: 3364, y: 1470 }, 'token-b': { x: 3366, y: 1470 } } };
+    await sendWorldOperationsAndWait(gm.ws, message('party-lock', 1, 'scene.settings.patch', { patch: { partyMovementLocked: true } }));
+    assert.equal((await requestWorldSnapshot(player.ws)).state.preferences.worldV2.scenes[0].settings.partyMovementLocked, true);
+    await denied(message('blocked-path', 2, 'token.movePath', path), 'party_movement_locked');
+    await sendWorldOperationsAndWait(gm.ws, message('party-unlock', 2, 'scene.settings.patch', { patch: { partyMovementLocked: false } }));
+    const { ack } = await sendWorldOperationsAndWait(player.ws, message('group-path', 3, 'token.movePath', path));
+    const moveId = ack.results[0].moveId;
+    assert.ok(moveId);
+    const undo = { tokenId: 'token-a', moveId };
+    await denied(message('bad-undo', 4, 'token.undoMove', { ...undo, moveId: 'wrong' }), 'movement_undo_stale');
+    await sendWorldOperationsAndWait(player.ws, message('good-undo', 4, 'token.undoMove', undo));
+    const restored = await requestWorldSnapshot(gm.ws);
+    assert.deepEqual(restored.state.preferences.worldV2.scenes[0].tokens.map(token => [token.x, token.y]), [[3364, 1470], [3366, 1470]]);
+    await denied(message('replay-undo', 5, 'token.undoMove', undo), 'movement_undo_stale');
+  } finally {
+    gm?.ws.close(); player?.ws.close();
+    await stopServer(runtime);
+  }
+});
+
 test('LAN validates closed gates and rolls back an entire group when one route hits a separate wall', async () => {
   const runtime = await startServer();
   let gm, player;
@@ -1930,6 +1978,68 @@ test('GM approves Player identity; controlled Token operations succeed while uno
     reconnected.ws.close();
     gm.ws.close();
   } finally {
+    await stopServer(runtime);
+  }
+});
+
+test('LAN HUD commands enforce owner and turn checks, inventory limits and resource bounds', async () => {
+  const runtime = await startServer();
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'HUD GM', requestedRole: 'gm' });
+    const initialized = waitForMessage(gm.ws, reply => reply.type === 'world.snapshot' && reply.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state: initialWorldV2(), reason: 'init' }));
+    await initialized;
+    player = await claimRosterPlayer(runtime, gm, 'HUD Player', { ownership: { 'actor-a': 'owner' } });
+    let revision = 1;
+    const action = (operation, tokenId = 'token-a') => ({
+      type: 'actor.runtime.perform', payload: { sceneId: 'scene-test', ...(tokenId ? { tokenId } : { actorId: 'actor-a' }), operation },
+    });
+    async function commit(peer, operations) {
+      const { committed } = await sendWorldOperationsAndWait(peer.ws, {
+        type: 'world.operation', operationId: 'hud-' + revision, baseRevision: revision, operations,
+      });
+      assert.equal(committed.revision, ++revision);
+    }
+    async function reject(operation, code) {
+      const operationId = 'hud-deny-' + code;
+      const pending = waitForMessage(player.ws, m => m.type === 'world.operation.denied' && m.operationId === operationId);
+      player.ws.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: revision, operations: [operation] }));
+      const reply = await pending;
+      assert.equal(reply.code, code);
+      assert.equal(reply.revision, revision);
+    }
+    await commit(gm, [
+      action({ type: 'resource.customUpsert', resourceId: 'ki', name: '气池', current: 2, max: 3 }),
+      action({ type: 'item.upsert', item: { id: 'potion', name: '药水', usable: true, quantity: 1 } }),
+    ]);
+    const pins = { type: 'hud.setPins', pins: ['item:potion', 'sword'] };
+    const consume = { type: 'item.consume', itemId: 'potion', amount: 1 };
+    const delta = amount => action({ type: 'resource.customDelta', resourceId: 'ki', amount });
+    await reject(action(pins, 'token-b'), 'token_not_controlled');
+    await reject(action({ ...consume, amount: -1 }), 'invalid_hud_operation');
+    await reject(action({ type: 'item.upsert', item: { id: 'potion', quantity: 5 } }), 'actor_runtime_operation_forbidden');
+    await commit(player, [action(pins), action({ type: 'hud.setMacros', macros: [{ type: 'roll', payload: '1d20' }] }), action(consume), delta(-10)]);
+    const inspect = async () => (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.actors.find(a => a.id === 'actor-a').system;
+    const after = await inspect();
+    assert.deepEqual(after.hudPins, pins.pins);
+    assert.equal(after.runtime.customResources[0].current, 0);
+    assert.equal(after.inventory[0].quantity, 0);
+    await reject(action(consume), 'insufficient_quantity');
+    await commit(player, [delta(10)]);
+    assert.equal((await inspect()).runtime.customResources[0].current, 3);
+    await commit(gm, [{ type: 'combat.replace', payload: { combatSystem: { schemaVersion: 1, combat: {
+      id: 'combat-hud', state: 'active', round: 1, turnIndex: 0,
+      combatants: [
+        { id: 'cb-b', tokenId: 'token-b', actorId: 'actor-b', initiative: 20, order: 0 },
+        { id: 'cb-a', tokenId: 'token-a', actorId: 'actor-a', initiative: 10, order: 1 },
+      ],
+    } } } }]);
+    await reject(delta(-1), 'combat_turn_locked');
+    await reject(action(consume, null), 'token_target_required');
+  } finally {
+    player?.ws.close();
+    gm?.ws.close();
     await stopServer(runtime);
   }
 });

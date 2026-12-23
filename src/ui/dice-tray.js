@@ -1,4 +1,4 @@
-import { DICE_MODE_LABELS, formatRollSummary, resolveDiceMode, rollWithRules } from '../dice/index.js';
+import { DICE_MODE_LABELS, formatRollSummary, parseDiceExpression, resolveDiceMode, rollWithRules } from '../dice/index.js';
 import { escapeHtml } from './html.js';
 import { renderUiIcon } from './icons.js';
 
@@ -103,6 +103,11 @@ export function createDiceTraySystem() {
             ${STANDARD_DICE.map(sides => `<button type="button" class="dice-chip" data-dice-sides="${sides}" title="左键 +1d${sides}，右键或长按 -1d${sides}"><span>d${sides}</span><small data-dice-count="${sides}" hidden></small></button>`).join('')}
           </div>
           <p class="dice-tray-hint">左键连点累加 · 右键/长按减少 · 可直接编辑进阶公式</p>
+          <div class="dice-tray-row">
+            <select class="dice-field-grow" data-dice-favorites aria-label="常用骰式"></select>
+            <button type="button" class="small-button" data-dice-save>收藏</button>
+            <button type="button" class="small-button" data-dice-remove>移除</button>
+          </div>
           <div class="dice-tray-row dice-tray-formula-row">
             <label class="dice-field dice-field-grow"><span>公式</span><input type="text" maxlength="200" autocomplete="off" spellcheck="false" data-dice-formula placeholder="5d5、2d20kh1+7、8d10cs>=7"></label>
             <label class="dice-field dice-field-mod"><span>修正</span><input type="number" step="1" value="0" data-dice-modifier></label>
@@ -382,6 +387,39 @@ export function createDiceTraySystem() {
       const offDice3d = api.dice3d?.subscribe?.(syncDice3dSwitches);
 
       formulaInput.addEventListener('input', syncDiceCounts);
+      const saved = tray.querySelector('[data-dice-favorites]');
+      const storageKey = 'rpgmap.dice.favorites.' + (api.ruleset?.id || 'base');
+      let favorites = [];
+      try {
+        const loaded = JSON.parse(localStorage.getItem(storageKey));
+        if (Array.isArray(loaded)) favorites = loaded.filter(v => typeof v === 'string' && v.length <= 200).slice(0, 24);
+      } catch { /* Storage may be disabled. */ }
+      function listFavorites(selected = '') {
+        saved.replaceChildren(new Option('常用骰式', ''), ...favorites.map(v => new Option(v, v)));
+        saved.value = selected;
+        tray.querySelector('[data-dice-remove]').disabled = !selected;
+      }
+      function updateFavorites(value, add) {
+        favorites = favorites.filter(item => item !== value);
+        if (add) favorites = [value, ...favorites].slice(0, 24);
+        listFavorites(add ? value : '');
+        try { localStorage.setItem(storageKey, JSON.stringify(favorites)); }
+        catch { setStatus('当前只能临时保存骰式', true); }
+      }
+      saved.onchange = () => {
+        if (saved.value) { formulaInput.value = saved.value; modifierInput.value = '0'; syncDiceCounts(); }
+        tray.querySelector('[data-dice-remove]').disabled = !saved.value;
+      };
+      tray.querySelector('[data-dice-save]').onclick = () => {
+        try {
+          const value = combineFormulaWithModifier(formulaInput.value, modifierInput.value);
+          if (!value || value.length > 200) throw new Error('请输入 1 至 200 字符的骰式');
+          parseDiceExpression(value);
+          updateFavorites(value, true);
+        } catch (error) { setStatus(error.message, true); }
+      };
+      tray.querySelector('[data-dice-remove]').onclick = () => updateFavorites(saved.value, false);
+      listFavorites();
       modeSelect.addEventListener('change', syncModeOptions);
       form.addEventListener('submit', event => {
         event.preventDefault();

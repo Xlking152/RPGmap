@@ -13,6 +13,7 @@ import { reduceStatusOperation, STATUS_SCHEMA_VERSION } from '../status/model.js
 import { applyWorldOperations, deriveWorldOperations, prepareFogOperation } from './operations.js';
 import { createDocumentChanges } from '../documents/changes.js';
 import { createMovementAuthority } from '../movement/authority.js';
+import { createMovementHistory } from '../movement/history.js';
 import { createVisionBackground } from '../vision/background.js';
 import { mergeExploration, computeFogExplorationAsync } from '../vision/fog.js';
 import { createLocalExplorationQueue } from '../vision/local-exploration.js';
@@ -79,6 +80,10 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
       if (!api || api.world) return;
       const mapPackage = api.mapPackage;
       const runtimeRuleset = api.ruleset;
+      const movementHistory = createMovementHistory();
+      for (const event of ['scene:switch-starting', 'scene:reset-starting', 'state:import', 'app:destroy']) {
+        api.on?.(event, () => movementHistory.clear());
+      }
       const movementAuthority = createMovementAuthority(scene => sameMap(scene, mapPackage)
         && String(scene.mapPackage?.version || '') === String(mapPackage.version || mapPackage.mapVersion || '') ? mapPackage : null);
       const coreCommitState = api.commitState?.bind(api);
@@ -254,6 +259,7 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
           now,
           ruleset: runtimeRuleset,
           source: { role: 'offline', source },
+          movementHistory,
           mapMetrics: mapPackage,
           mapForScene: scene => sameMap(scene, mapPackage)
             && String(scene.mapPackage?.version || '') === String(mapPackage.version || mapPackage.mapVersion || '') ? mapPackage : null,
@@ -394,6 +400,7 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
           coreCommitState(hydrateCanonical(applied.state), { source, render });
           api.documents?.applyCommitted?.(changes, { operationId: requestedOperationId });
         }
+        movementHistory.commit(before, applied, { role: 'offline' });
         // Validated movement/Fog writes use the small trusted save path. Finish
         // those immediately instead of adding a timer between commit and ACK;
         // heavier full validation can still yield before its synchronous write.

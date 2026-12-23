@@ -6,6 +6,7 @@ import {
   renderDirectoryPanelHtml,
 } from '../src/ui/campaign-directory.js';
 import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
+import { createActorFromCompendium } from '../src/entities/model.js';
 import { createWorldV2FromRuntimeState } from '../src/world/model.js';
 import { applyWorldOperations } from '../src/world/operations.js';
 import { documentWritesToWorldOperations, worldOperationsToDocumentWrites } from '../src/documents/protocol.js';
@@ -13,6 +14,19 @@ import { documentWritesToWorldOperations, worldOperationsToDocumentWrites } from
 function testMap() {
   return { id: 'dir-map', version: '1.0.0', title: '目录测试图', width: 40, height: 40, metersPerUnit: 1, features: [] };
 }
+
+test('compendium import preserves the actor system and creates distinct world instances', () => {
+  const pack = pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-goblin-warrior');
+  const first = createActorFromCompendium(pack, { ruleset: pf1eRuleset });
+  const second = createActorFromCompendium(pack, { ruleset: pf1eRuleset });
+  assert.notEqual(first.id, pack.id);
+  assert.notEqual(first.id, second.id);
+  assert.equal(first.type, 'monster');
+  assert.equal(first.name, pack.name);
+  assert.equal(first.system.health.max, pack.system.health.max);
+  const writes = worldOperationsToDocumentWrites([{ type: 'actor.upsert', payload: { actor: first } }], { worldId: 'test', sceneId: 'start' });
+  assert.equal(writes.length, 1);
+});
 
 test('campaign directory groups PC, NPC, Monster/Summon, World actions, and Markers with custom subfolders and search', () => {
   const actors = [
@@ -130,4 +144,32 @@ test('world folder operations and actor folder metadata update keep World schema
   assert.equal(state.preferences.worldV2.folders.length, 0);
   assert.equal(state.preferences.worldV2.actors.length, 1);
   assert.equal(state.preferences.worldV2.actors[0].folder, null);
+});
+
+test('directory nesting, parent path search, promotion on delete and cycle rejection', () => {
+  const mapPackage = testMap();
+  const ruleset = pf1eRuleset;
+  const world = createWorldV2FromRuntimeState(
+    { markers: [], attackAreas: [], sceneEvents: [], preferences: {} },
+    { mapPackage, ruleset, worldId: 'nesting', worldName: '目录' },
+  );
+  let state = { preferences: { worldV2: world } };
+  const commit = operation => { state = applyWorldOperations(state, [operation], { ruleset, mapPackage }).state; };
+  const upsert = (id, parentId, category = 'pc') => commit({
+    type: 'world.folder.upsert', payload: { folder: { id, name: id, parentId, category } },
+  });
+  upsert('keep', null);
+  upsert('hall', 'keep');
+  upsert('tower', 'hall');
+  assert.throws(() => upsert('keep', 'tower'));
+  assert.throws(() => upsert('ghost', 'hall', 'npc'));
+  const worldModel = buildCampaignDirectoryModel({
+    folders: state.preferences.worldV2.folders, actors: [{ id: 'one', type: 'pc', name: '施法者', folder: 'tower' }], query: 'keep',
+  });
+  assert.equal(worldModel.totalActors, 1);
+  const html = renderDirectoryPanelHtml({ worldModel, canManageStructure: true });
+  assert.match(html, /keep \/ hall \/ tower/);
+  assert.match(html, /data-subfolder-id="tower"[\s\S]*?data-entity-action="import"/);
+  commit({ type: 'world.folder.remove', payload: { folderId: 'hall' } });
+  assert.equal(state.preferences.worldV2.folders.find(folder => folder.id === 'tower').parentId, 'keep');
 });

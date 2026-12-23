@@ -22,7 +22,8 @@ const baselineSource = await visionSourceAtCommit(root, baselineCommit);
 // against a temporary read-only-alternate source tree carrying that historical runtime.json.
 const historicalSourceRoot = await mkdtemp(path.join(tmpdir(), 'rpgmap-perf-source-'));
 const originalAlternates = process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
-const repoObjectsDir = path.join(root, '.git', 'objects');
+const repoObjectsDir = path.resolve(root, (await execFileAsync('git',
+  ['rev-parse', '--git-path', 'objects'], { cwd: root })).stdout.trim());
 process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES = originalAlternates
   ? `${originalAlternates}${path.delimiter}${repoObjectsDir}`
   : repoObjectsDir;

@@ -34,6 +34,19 @@ export function createActorFromImport(imported, { id = uid('actor'), formId, for
   });
 }
 
+// Compendium records may already carry a normalized system. Never reuse the
+// pack's identifier as a world actor ID when importing another instance.
+export function createActorFromCompendium(item, { ruleset, type = 'pc' }) {
+  if (!item.system || typeof item.system !== 'object') {
+    const actor = createActorFromImport(item, { ruleset });
+    return normalizeActorDocument({ ...actor, name: item.name || actor.name, type: item.type || type }, { ruleset });
+  }
+  const { name, img, prototypeToken, system, effects, disposition } = item;
+  return normalizeActorDocument({
+    id: uid('actor'), name, img, prototypeToken, system, effects, ...(disposition ? { disposition } : {}), type: item.type || type,
+  }, { ruleset });
+}
+
 export function createFormFromImport(imported, { id, name, ruleset } = {}) {
   return deriveActorDocument(createActorFromRulesetImport(imported, {
     variantId: id,

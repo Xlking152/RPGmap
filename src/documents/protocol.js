@@ -41,6 +41,7 @@ const INTENT_TO_OPERATION = new Map([
   ['token.updateActorDelta', 'token.actorDelta.replace'],
   ['token.delete', 'token.delete'],
   ['token.movePath', 'token.movePath'],
+  ['token.undoMove', 'token.undoMove'],
   ['token.move', 'token.move'],
   ['token.slabDrop', 'token.slabDrop'],
   ['token.reposition', 'token.reposition'],
@@ -265,7 +266,7 @@ export function worldOperationsToDocumentWrites(operations, { worldId, sceneId, 
     if (['Token', 'Marker', 'Fog'].includes(documentType)) parent = { type: 'Scene', id: String(data.sceneId ?? sceneId) };
     const action = type.endsWith('.delete') || type === 'chat.clear' ? 'delete'
       : type === 'chat.append' ? 'append'
-        : ['token.move', 'token.reposition', 'token.movePath', 'token.slabDrop', 'marker.move', 'window.traverse'].includes(type) ? 'move' : 'update';
+        : ['token.move', 'token.reposition', 'token.movePath', 'token.undoMove', 'token.slabDrop', 'marker.move', 'window.traverse'].includes(type) ? 'move' : 'update';
     if (type === 'actor.delete') data.deleteReferencedTokens = true;
     return normalizeDocumentWrite({ action, document: { type: documentType, id: String(id ?? ''), parent }, intent, data });
   });

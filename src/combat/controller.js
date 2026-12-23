@@ -295,6 +295,27 @@ export function createCombatController({ selection } = {}) {
       function advanceTurn() {
         if (!requireCombatManager()) return false;
         const combat = store.state.combat;
+        if (combat?.state !== 'active') return false;
+        // Advance through the same reducer as MCP. This ticks each duration
+        // once and persists the next token's origin in the same transaction.
+        if (api.world?.performOperations) {
+          const sceneId = api.world.get().activeSceneId;
+          store.commitPending = true;
+          applyPermissionUi();
+          return api.world.performOperations([{ type: 'combat.advance', payload: { sceneId } }], { source: 'combat:advance' })
+            .then(() => {
+              const updated = store.load().combat;
+              const active = currentCombatant(updated);
+              if (!active || updated.id !== combat.id) return false;
+              const message = `第 ${updated.round} 轮 · ${tokenName(active.tokenId)} 的回合`;
+              status(message);
+              combatLog(message, { event: 'turn', round: updated.round, tokenId: active.tokenId });
+              focusCurrent(false);
+              return true;
+            })
+            .catch(error => { status(`回合推进失败：${error.message}`); return false; })
+            .finally(() => { store.commitPending = false; render(); });
+        }
         const current = nextTurn(combat);
         if (!current) return false;
         captureCurrentTurnOrigin(api, combat);
@@ -493,6 +514,10 @@ export function createCombatController({ selection } = {}) {
 
       api.combat = Object.freeze({
         getCombat: () => store.state.combat ? structuredClone(store.state.combat) : null,
+        tokenView: resolveTokenView,
+        focusToken,
+        nextTurn: advanceTurn,
+        endCombat,
         hasToken: tokenId => Boolean(store.state.combat?.combatants?.some(item => String(item.tokenId) === String(tokenId))),
         canManage: canManageCombat,
         rerollAll: () => rerollAllInitiative(),

@@ -30,7 +30,21 @@ body[data-combat-hud-active="true"] .selected-token-summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  color: #fff;
+  font-size: 12px;
 }
+.rpg-hud-toolbar [data-hud-tab] { padding-inline: 8px; }
+.rpg-hud-toolbar [aria-pressed="true"] { color: #fff; background: #126464; border-color: #6ed8cf; }
+.rpg-hud-toolbar [data-hud-tab="__pins"] { color: #ffe398; }
+.rpg-hud-resources { display: flex; flex-wrap: wrap; gap: 4px; }
+.rpg-hud-resources span { background: #19334b; color: #b7d8ff; padding: 2px 5px; border-radius: 4px; font: 11px/16px system-ui; }
+.rpg-hud-resources span.is-empty { color: #ffbead; }
+.rpg-hud-grid { position:relative; }
+.rpg-hud-empty { position:absolute; top:35%; inset-inline:4px; color:#cbd5e1; font-size:12px; text-align:center; pointer-events:none; }
+.rpg-hud-grid [data-pinned="true"] { border-color:#e5be63; }
+.rpg-hud-grid [data-pinned="true"] .rpg-hud-slot-key::after { content:' ★'; color:#ffe398; }
 
 .rpg-hud-drag-handle {
   padding: 2px 10px;
@@ -61,7 +75,8 @@ body[data-combat-hud-active="true"] .selected-token-summary {
   left: 50%;
   transform: translateX(-50%);
   z-index: 930;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
@@ -72,10 +87,27 @@ body[data-combat-hud-active="true"] .selected-token-summary {
   color: #e2e8f0;
   font-size: 12px;
   max-width: 90vw;
-  overflow-x: auto;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
+.rpg-hud-init-strip[hidden] { display: none; }
+.rpg-hud-init-track {
+  display: flex;
+  min-width: 56px;
+  gap: 6px;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.rpg-hud-init-strip [role="status"] { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; color: #fde68a; }
+.rpg-hud-init-card > span:not(.rpg-hud-init-avatar) { max-width: 14em; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.rpg-hud-init-card small { display: block; color: #fde68a; font-size: 12px; }
+.rpg-hud-init-card:hover, .rpg-hud-init-card:focus-visible { background: #475569; outline: 2px solid #93c5fd; }
+.rpg-hud-init-card:active { background: #374151; }
 
 .rpg-hud-init-card {
+  flex: none;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
