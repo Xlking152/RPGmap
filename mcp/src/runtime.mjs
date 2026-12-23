@@ -14,6 +14,8 @@ import {
 } from '../../src/actor/weapon-ammo.js';
 import { isAlly } from '../../src/actions/targeting.js';
 import { resolveSceneContext } from '../../src/world/scene-context.js';
+import { groupCheck } from '../../src/dice/group-check.js';
+import { mergeActorDelta } from '../../src/token/actor.js';
 import { attackAreaToPolygon, pointInPolygon } from '../../src/engine/geometry.js';
 import { areaContainsToken, previewSceneArea } from '../../src/scene/area-resolution.js';
 import { allocateSpawnSlots } from '../../src/spatial/kernel.js';
@@ -88,6 +90,9 @@ export const READONLY_TOOLS = Object.freeze([
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
+  'set_party_movement_locked',
+  'undo_move',
+  'group_check',
   'move_token',
   'cast_area_attack',
   'clear_area_attacks',
@@ -188,6 +193,7 @@ function findScene(state, sceneId = null, draftState = null, activeOnly = false)
 // These reducers still operate on the current scene's turn order or status
 // collection. switch_scene first (including earlier in the same batch).
 const ACTIVE_SCENE_TOOLS = new Set([
+  'set_party_movement_locked', 'undo_move', 'group_check',
   'add_buff', 'update_buff', 'remove_buff', 'start_combat', 'next_turn', 'end_combat',
   'cast_area_attack', 'clear_area_attacks',
 ]);
@@ -809,6 +815,7 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     quantity: Number(item.quantity ?? 1),
     ...(Number(item.weight) > 0 ? { weight: Number(item.weight) } : {}),
     equipped: Boolean(item.equipped),
+    ...(item.unlimited === true ? { unlimited: true } : {}),
     ...(item.isPrimary === true ? { isPrimary: true } : {}),
     ...(item.charges && Number(item.charges.max) > 0
       ? { charges: { current: Number(item.charges.current ?? 0), max: Number(item.charges.max) } }
@@ -1810,6 +1817,35 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'set_party_movement_locked',
+    description: '锁定或解除当前场景玩家队伍的移动。GM 保留移动权限。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['locked'],
+      properties: { sceneId: { type: 'string' }, locked: { type: 'boolean' } },
+    },
+  },
+  {
+    name: 'undo_move',
+    description: '撤销本 MCP 会话最近一次有效的路线移动，凭据来自 get_map_state.undoMove。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['tokenId', 'moveId'],
+      properties: { sceneId: { type: 'string' }, tokenId: { type: 'string' }, moveId: { type: 'string' } },
+    },
+  },
+  {
+    name: 'group_check',
+    description: 'GM 对一组棋子分别检定并写入聊天。formula 公共骰式与 check 角色卡检定名二选一。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['tokenIds'],
+      oneOf: [{ required: ['check'] }, { required: ['formula'] }],
+      properties: {
+        sceneId: { type: 'string' }, formula: { type: 'string' }, check: { type: 'string' },
+        dc: { type: 'number' },
+        tokenIds: { type: 'array', minItems: 1, maxItems: 32, uniqueItems: true, items: { type: 'string' } },
+      },
+    },
+  },
+  {
     name: 'spend_resource',
     description: '扣除或恢复指定角色的法术位（按环位 spellLevel）、职业/自定义资源（resourceId）或物品充能/数量（itemId），并自动写入跑团战报。delta 为负表示消耗（默认 -1），为正表示恢复。',
     inputSchema: {
@@ -1821,6 +1857,7 @@ export const MCP_TOOLS = [
         spellLevel: { type: 'integer', minimum: 0, maximum: 9, description: '要消耗或恢复的法术环位（0–9，与 resourceId/itemId 三选一）。' },
         resourceId: { type: 'string', description: '要消耗或恢复的职业资源或自定义资源 ID（与 spellLevel/itemId 三选一）。' },
         itemId: { type: 'string', description: '要消耗或恢复充能/数量的背包物品 ID（与 spellLevel/resourceId 三选一）。' },
+        unlimited: { type: 'boolean', description: '仅与 itemId 同用。开关物品免耗，不能同时传 delta。' },
         delta: { type: 'integer', description: '变化量：负数表示消耗（默认 -1），正数表示恢复。' },
         narration: { type: 'string', description: '可选，自定义写入聊天栏的消耗/恢复说明。' },
       },
@@ -1828,19 +1865,20 @@ export const MCP_TOOLS = [
   },
   {
     name: 'rest_actor',
-    description: '对一个或多个角色执行长休恢复：复用现有长休逻辑回满生命值、清除非致命伤，并恢复法术位、职业资源与可充能物品。',
+    description: '按当前规则对一个或多个角色执行短休或长休。恢复项目由规则包决定。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       required: ['actorIds'],
       properties: {
+        kind: { type: 'string', enum: ['short', 'long'], default: 'long' },
         actorIds: {
           type: 'array',
           minItems: 1,
           items: { type: 'string' },
-          description: '要执行长休的角色 ID 数组。',
+          description: '要休息的角色 ID 数组。',
         },
-        narration: { type: 'string', description: '可选，写入聊天栏的长休剧情说明。' },
+        narration: { type: 'string', description: '可选，写入聊天栏的休息剧情说明。' },
       },
     },
   },
@@ -2179,6 +2217,7 @@ function withDamageResult(summary, committed) {
 
 export function createMcpRuntime({
   getWorld,
+  getUndoMove = () => null,
   getMapForScene,
   getMapById = null,
   commitOperations,
@@ -2220,6 +2259,44 @@ export function createMcpRuntime({
     const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
     const ops = [];
     let summary = {};
+
+    if (toolName === 'set_party_movement_locked') {
+      if (typeof args.locked !== 'boolean') throw fail('locked 必须是布尔值');
+      const sceneId = String(scene.id);
+      ops.push({ type: 'scene.settings.patch', payload: { sceneId, patch: { partyMovementLocked: args.locked } } });
+      return { ops, summary: { tool: toolName, sceneId, locked: args.locked } };
+    }
+    if (toolName === 'undo_move') {
+      const tokenId = asString(args.tokenId, 'tokenId');
+      const moveId = asString(args.moveId, 'moveId');
+      const receipt = getUndoMove();
+      if (!receipt || receipt.sceneId !== scene.id || receipt.tokenId !== tokenId || receipt.moveId !== moveId) {
+        throw fail('本次路线不可撤销或已失效', 'move_undo_unavailable');
+      }
+      ops.push({ type: 'token.undoMove', payload: { sceneId: String(scene.id), tokenId, moveId } });
+      return { ops, summary: { tool: toolName, tokenId, moveId } };
+    }
+    if (toolName === 'group_check') {
+      const world = activeWorldV2(state);
+      if (!Array.isArray(args.tokenIds) || !args.tokenIds.length || args.tokenIds.length > 32) throw fail('需指定 1 至 32 个棋子');
+      const tokenIds = args.tokenIds.map(id => asString(id, 'tokenIds[]'));
+      if (new Set(tokenIds).size !== tokenIds.length) throw fail('棋子不能重复');
+      const participants = tokenIds.map(tokenId => {
+        const token = findToken(scene, tokenId, draftState);
+        const base = findActor(world, token.actorId, draftState);
+        if (!base) throw fail('找不到棋子角色', 'actor_not_found');
+        const actor = token.actorLink === false ? mergeActorDelta(base, token.actorDelta) : base;
+        return { tokenId, actor, name: token.name || actor.name || tokenId };
+      });
+      const formula = args.formula == null ? '' : asString(args.formula, 'formula', { maxLength: 256 });
+      const check = args.check == null ? '' : asString(args.check, 'check', { maxLength: 128 });
+      const dc = args.dc == null ? null : asFiniteNumber(args.dc, 'dc');
+      let rolled;
+      try { rolled = groupCheck(participants, getRuleset(), { formula, check, dc }); }
+      catch (error) { throw fail(error.message); }
+      ops.push({ type: 'chat.append', payload: { event: 'roll', text: rolled.text, data: { tokenIds } } });
+      return { ops, summary: { tool: toolName, ...rolled } };
+    }
 
     if (toolName === 'move_token') {
       const tokenId = asString(args.tokenId, 'tokenId');
@@ -2547,7 +2624,7 @@ export function createMcpRuntime({
         });
       }
       if (args.narration) {
-        ops.push({ type: 'chat.append', payload: { event: chatEvent, text: asString(args.narration, 'narration') } });
+        ops.push({ type: 'chat.append', payload: { event: chatEvent, text: asString(args.narration, 'narration'), data: { tokenIds: args.tokenIds } } });
       }
       summary = {
         tool: 'apply_hp_change',
@@ -3766,6 +3843,9 @@ export function createMcpRuntime({
       const hasSpell = args.spellLevel !== undefined && args.spellLevel !== null;
       const hasResource = typeof args.resourceId === 'string' && args.resourceId.trim().length > 0;
       const hasItem = typeof args.itemId === 'string' && args.itemId.trim().length > 0;
+      if (args.unlimited !== undefined && (typeof args.unlimited !== 'boolean' || !hasItem || args.delta !== undefined)) {
+        throw fail('unlimited 只能与 itemId 配合使用且不能指定 delta');
+      }
       const targetKinds = [hasSpell, hasResource, hasItem].filter(Boolean).length;
       if (targetKinds !== 1) {
         throw fail('请在 spellLevel、resourceId、itemId 中恰好指定一项');
@@ -3806,6 +3886,21 @@ export function createMcpRuntime({
         const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
         const inv = Array.isArray(actor.system?.inventory) ? actor.system.inventory : [];
         const foundItem = inv.find(entry => String(entry?.id) === itemId);
+        if (args.unlimited !== undefined) {
+          if (!foundItem) throw fail('背包中找不到物品', 'item_not_found');
+          const item = { ...structuredClone(foundItem), unlimited: args.unlimited };
+          ops.push({ type: 'actor.runtime.perform', payload: { actorId, operation: { type: 'item.upsert', item } } });
+          if (draftState) draftState.unlimited.set(JSON.stringify([actorId, itemId]), args.unlimited);
+          return { ops, summary: { tool: toolName, actorId, itemId, unlimited: args.unlimited } };
+        }
+        const unlimited = draftState?.unlimited.get(JSON.stringify([actorId, itemId])) ?? foundItem?.unlimited === true;
+        if (delta < 0 && unlimited) {
+          ops.push({ type: 'chat.append', payload: {
+            event: 'combat', data: { actorId },
+            text: args.narration ? asString(args.narration, 'narration') : `${actorName} 使用「${foundItem.name || itemId}」（免耗）`,
+          } });
+          return { ops, summary: { tool: toolName, actorId, resourceKind: 'item', target: itemId, delta: 0, requestedDelta: delta, unlimited: true } };
+        }
         const bypassAmmo = Boolean(
           delta < 0
           && foundItem?.category === 'ammo'
@@ -3885,51 +3980,44 @@ export function createMcpRuntime({
 
     if (toolName === 'rest_actor') {
       const worldV2 = activeWorldV2(state);
+      const kind = args.kind ?? 'long';
+      if (!['short', 'long'].includes(kind)) throw fail('kind 必须为 short 或 long');
       const rawIds = Array.isArray(args.actorIds) && args.actorIds.length
         ? args.actorIds
         : (args.actorId ? [args.actorId] : []);
       if (!rawIds.length) throw fail('请提供至少一个 actorIds');
       const restedActors = [];
-      for (const rawId of rawIds) {
-        const actorId = asString(rawId, 'actorIds[]', { maxLength: 160 });
+      const alreadyRested = [];
+      const ruleset = getRuleset();
+      const ids = new Set(rawIds.map(id => asString(id, 'actorIds[]', { maxLength: 160 })));
+      for (const actorId of ids) {
         const actor = findActor(worldV2, actorId, draftState);
         if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
-        const usesFormHealth = Array.isArray(actor.system?.forms) && !actor.system?.spellcasting;
-        if (usesFormHealth) {
-          ops.push({
-            type: 'actor.runtime.perform',
-            payload: { actorId: String(actor.id), operation: { type: 'health.healing', amount: 9999, damageType: 'B' } },
-          });
-          ops.push({
-            type: 'actor.runtime.perform',
-            payload: { actorId: String(actor.id), operation: { type: 'health.healing', amount: 9999, damageType: 'L' } },
-          });
-          for (const res of actor.system?.runtime?.customResources || []) {
-            if (res?.id && Number(res.max) > 0) {
-              ops.push({
-                type: 'actor.runtime.perform',
-                payload: { actorId: String(actor.id), operation: { type: 'resource.set-current', resourceId: String(res.id), value: Number(res.max) } },
-              });
-            }
-          }
-        } else {
-          ops.push({
-            type: 'actor.runtime.perform',
-            payload: { actorId: String(actor.id), operation: { type: 'rest.long' } },
-          });
+        const operation = { type: `rest.${kind}` };
+        // A no-op actor would reject the entire atomic group. Only preflight
+        // stand-alone rests, since earlier batch operations may change HP.
+        if (!draftState && ids.size > 1 && ruleset?.actor?.applyRuntimeOperation
+          && ruleset.actor.applyRuntimeOperation(structuredClone(actor), operation, { ruleset }).blocked === 'already_rested') {
+          alreadyRested.push(actorId);
+          continue;
         }
+        ops.push({ type: 'actor.runtime.perform', payload: { actorId, operation } });
         restedActors.push({ actorId: String(actor.id), name: actor.name || String(actor.id) });
       }
+      if (!restedActors.length) throw fail('所选角色没有需要恢复的项目', 'already_rested');
       const namesText = restedActors.map(a => a.name).join('、');
       ops.push({
         type: 'chat.append',
         payload: {
           event: 'healing',
-          text: args.narration ? asString(args.narration, 'narration') : `${namesText} 完成了长休，生命值与资源已恢复。`,
+          data: { actorIds: restedActors.map(a => a.actorId) },
+          text: args.narration ? asString(args.narration, 'narration') : `${namesText} 完成了${kind === 'short' ? '短休' : '长休'}。`,
         },
       });
       summary = {
         tool: 'rest_actor',
+        kind,
+        alreadyRested,
         actorIds: restedActors.map(a => a.actorId),
         actors: restedActors,
       };
@@ -4622,6 +4710,7 @@ export function createMcpRuntime({
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
       const scene = findScene(state, args.sceneId);
+      const receipt = isReadOnly ? null : getUndoMove();
       const map = getMapForScene(scene) || {};
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       const { definitions, byId } = resolveStatusCatalog(state);
@@ -4658,6 +4747,8 @@ export function createMcpRuntime({
         readOnly: isReadOnly,
         sceneId: String(scene.id),
         activeSceneId: String(worldV2.activeSceneId || scene.id),
+        partyMovementLocked: scene.settings?.partyMovementLocked === true,
+        undoMove: receipt?.sceneId === scene.id ? receipt : null,
         scene: {
           id: String(scene.id),
           name: scene.name || scene.id,
@@ -4954,6 +5045,7 @@ export function createMcpRuntime({
         removedMarkerIdsByScene: new Map(),
         actorDispositions: new Map(),
         tokenDispositions: new Map(),
+        unlimited: new Map(),
       };
       const allOps = [];
       const summaries = [];

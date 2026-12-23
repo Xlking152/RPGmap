@@ -50,6 +50,8 @@ import { normalizeLightweightMarker } from '../marker/model.js';
 import { advanceStatusDurations, STATUS_SCHEMA_VERSION } from '../status/model.js';
 import { DOCUMENT_OPERATION_SCHEMA_VERSION } from '../documents/protocol.js';
 import { movementCapabilityFailure, normalizeMovementBudget } from '../movement/model.js';
+export { createMovementHistory } from '../movement/history.js';
+import { setCombatTurnOrigin } from '../combat/model.js';
 import { validateDoorInteraction } from '../interaction/door-authority.js';
 import { resolveWindowTraversal, listSceneWindows, distanceTokenToWindowMeters, WINDOW_TRAVERSE_MAX_RANGE_METERS } from '../interaction/window-authority.js';
 import { normalizeJournalEntry } from '../journal/model.js';
@@ -131,6 +133,7 @@ const OPERATION_TYPES = new Set([
   'token.slabDrop',
   'token.reposition',
   'token.movePath',
+  'token.undoMove',
   'token.actorDelta.replace',
   'token.delete',
   'token.access.patch',
@@ -725,6 +728,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
   const world = worldFromState(state);
   const payload = operation.payload;
   const type = operation.type;
+  const player = context.source?.role === 'player';
+  if (player && ['token.move', 'token.movePath', 'token.slabDrop', 'token.undoMove', 'window.traverse'].includes(type)
+    && sceneById(world, payload.sceneId).settings?.partyMovementLocked === true) {
+    fail('GM 已锁定队伍移动', 'party_movement_locked');
+  }
 
   if (type === 'actor.itemLight') {
     const { actor } = actorById(world, payload.actorId);
@@ -884,6 +892,19 @@ function applyCanonicalOperation(state, operation, context = {}) {
       ...(typeof folder.sort === 'number' && Number.isFinite(folder.sort) ? { sort: Math.trunc(folder.sort) } : {}),
     };
     const index = list.findIndex(item => String(item?.id) === folderId);
+    if (index >= 0 && list[index].category !== category) fail('不能跨分类移动文件夹', 'invalid_folder');
+    const parentId = Object.hasOwn(folder, 'parentId') ? folder.parentId : list[index]?.parentId;
+    if (parentId) {
+      entry.parentId = identifier(parentId, 'folder.parentId');
+      const seen = new Set([folderId]);
+      for (let id = entry.parentId; id;) {
+        if (seen.has(id)) fail('不能将文件夹移到自身或下级目录', 'invalid_folder');
+        seen.add(id);
+        const parent = list.find(item => item.id === id);
+        if (!parent || parent.category !== category) fail('上级文件夹不存在或不在同一分类', 'invalid_folder');
+        id = parent.parentId;
+      }
+    }
     if (index < 0) {
       if (list.length >= 200) fail('World folders limit reached (200)', 'world_folder_limit');
       list.push(entry);
@@ -899,7 +920,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const list = Array.isArray(world.folders) ? world.folders.map(item => clone(item)) : [];
     const index = list.findIndex(item => String(item?.id) === folderId);
     if (index >= 0) {
-      list.splice(index, 1);
+      const [removed] = list.splice(index, 1);
+      for (const child of list) if (child?.parentId === folderId) {
+        if (removed.parentId) child.parentId = removed.parentId;
+        else delete child.parentId;
+      }
       world.folders = list;
     }
     // 清理引用该子文件夹的角色与共享技能归属，保留条目回到分类根目录
@@ -1314,7 +1339,33 @@ function applyCanonicalOperation(state, operation, context = {}) {
           costMeters: Number(record.validation?.costMeters) || 0,
         });
       }
-      return { action: type, sceneId: String(scene.id), tokenId: leaderId, tokenIds, motion };
+      return { action: type, sceneId: String(scene.id), tokenId: leaderId, tokenIds, motion,
+        ...(context.movementHistory ? { moveId: context.movementHistory.nextId() } : {}) };
+    }
+    if (type === 'token.undoMove') {
+      if (Object.keys(payload).some(k => !['sceneId', 'tokenId', 'moveId'].includes(k))) {
+        fail('撤销移动只接受原移动标识', 'invalid_world_operation');
+      }
+      const members = context.movementHistory?.read(state, scene, payload, context.source, context.sessionId);
+      if (!members?.length || !context.validateTokenMovePath) fail('该移动已失效，请检查场景或回合变化', 'movement_undo_stale');
+      const motion = members.map(member => {
+        const { token, index } = tokenById(scene, member.id);
+        const from = { x: token.x, y: token.y, elevationMeters: token.elevationMeters ?? 0 };
+        const to = member.waypoints.at(-1);
+        // A reversal restores the prior spend. Recheck the reverse path for
+        // obstacles and capabilities without charging the movement budget twice.
+        const validation = context.validateTokenMovePath({ state, world, token, origin: from,
+          scene: { ...scene, settings: { ...scene.settings, movementBudgetMetersPerTurn: null } },
+          waypoints: member.waypoints, movementMode: member.movementMode });
+        if (!validation?.valid) fail(validation?.reason || '当前无法撤销移动', validation?.code || 'movement_undo_blocked');
+        const restored = { ...token, ...to };
+        if (member.previous === undefined) delete restored.movement;
+        else restored.movement = member.previous;
+        scene.tokens[index] = restored;
+        updateTokenAnchors(scene, member.id, to);
+        return { tokenId: member.id, from, waypoints: member.waypoints, to, method: 'undo', costMeters: 0 };
+      });
+      return { action: type, sceneId: scene.id, tokenId: payload.tokenId, tokenIds: members.map(m => m.id), motion };
     }
     const { index, token } = tokenById(scene, payload.tokenId);
     if (type === 'token.slabDrop') {
@@ -1553,13 +1604,18 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const scene = sceneById(world, payload.sceneId);
     const patch = object(payload.patch, 'scene.settings.patch.patch');
     const allowed = new Set([
-      'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn',
+      'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn', 'partyMovementLocked',
       'defaultDoorInteractionRangeMeters', 'distanceUnit', 'ambientMode', 'defaultMaxVisionMeters',
     ]);
     for (const key of Object.keys(patch)) {
       if (!allowed.has(key)) fail(`Unsupported Scene setting: ${key}`, 'scene_setting_forbidden');
     }
     const next = { ...(plainObject(scene.settings) ? scene.settings : {}) };
+    if (Object.hasOwn(patch, 'partyMovementLocked')) {
+      if (!['offline', 'gm'].includes(context.source?.role)) fail('只有 GM 可以锁定队伍移动', 'party_movement_gm_only');
+      if (typeof patch.partyMovementLocked !== 'boolean') fail('队伍锁必须为布尔值', 'scene_setting_invalid');
+      next.partyMovementLocked = patch.partyMovementLocked;
+    }
     if (Object.hasOwn(patch, 'gridVisible')) next.gridVisible = patch.gridVisible !== false;
     if (Object.hasOwn(patch, 'lineOfSightEnabled')) next.lineOfSightEnabled = patch.lineOfSightEnabled === true;
     if (Object.hasOwn(patch, 'movementBudgetMetersPerTurn')) {
@@ -1952,8 +2008,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
       combat.turnIndex = 0;
       combat.round = previousRound + 1;
     } else combat.round = previousRound;
-    combat.turnOrigin = null;
     const scene = activeScene(world);
+    const current = scene.tokens?.find(token => token.id === combat.combatants[combat.turnIndex]?.tokenId);
+    setCombatTurnOrigin(combat, current?.placement === 'map' && !current.hidden ? current : null);
     const advanced = advanceStatusDurations({
       schemaVersion: 4,
       actors: world.actors || [],
@@ -2053,6 +2110,9 @@ export function prepareFogOperation(state, rawOperation, context = {}) {
 function* worldOperationSteps(rawState, rawOperations, context = {}) {
   const operations = array(rawOperations, 'operations').map((operation, index) =>
     normalizeWorldOperation(operation, `operations[${index}]`));
+  if (operations.length !== 1 && operations.some(op => op.type === 'token.undoMove')) {
+    fail('撤销移动必须独立提交', 'invalid_world_operation');
+  }
   if (!operations.length || operations.length > WORLD_OPERATION_BATCH_LIMIT) {
     fail(`operations must contain 1-${WORLD_OPERATION_BATCH_LIMIT} items`, 'world_operation_limit');
   }

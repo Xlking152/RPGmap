@@ -10,6 +10,8 @@ import { tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js
 import { legacyMovementWrites } from './legacy-writes.js';
 export { applyMovementStatusMutations } from './legacy-writes.js';
 import { createMovementAuthority } from './authority.js';
+import { readRuntimeState } from '../engine/state-access.js';
+import { movementTurnKey } from './model.js';
 
 const clone = structuredClone;
 
@@ -89,7 +91,7 @@ function movementError(failure) {
 }
 
 function activeCombatTokenId(api) {
-  const combat = api.getState?.()?.preferences?.combatSystem?.combat;
+  const combat = readRuntimeState(api).preferences?.combatSystem?.combat;
   if (!combat || combat.state !== 'active' || !Array.isArray(combat.combatants) || !combat.combatants.length) return null;
   const index = Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0));
   return combat.combatants[index]?.tokenId == null ? null : String(combat.combatants[index].tokenId);
@@ -137,6 +139,78 @@ function movementTokenRuntime(legacyWrites) {
         if (!currentContext(context)) throw Object.assign(new Error('当前场景已切换或重置，请重新规划移动'), { code: 'scene_content_conflict' });
       };
       const preferredModes = new Map();
+      const activeScene = () => {
+        const world = readRuntimeState(api).preferences?.worldV2;
+        return world?.scenes?.find(s => s.id === world.activeSceneId) || api.world.getActiveScene?.();
+      };
+      const canManageParty = () => {
+        const status = api.multiplayer?.getStatus?.();
+        const role = status?.session?.role || status?.role || (status?.connected ? 'player' : 'offline');
+        return role === 'gm' || role === 'offline';
+      };
+      const isPartyLocked = () => activeScene()?.settings?.partyMovementLocked === true;
+      let lastLock = isPartyLocked();
+      function refreshLock() {
+        const locked = isPartyLocked();
+        if (lastLock === locked) return;
+        lastLock = locked;
+        lastMove = null;
+        api.emit?.('movement:party-lock-change', { locked, blocked: locked && !canManageParty() });
+        api.emit?.('movement:history-change', { available: false });
+      }
+      const currentTurn = () => movementTurnKey(readRuntimeState(api).preferences?.combatSystem?.combat);
+      let lastMove = null;
+      let undoPending = false;
+      function getUndoMove() {
+        if (!lastMove || undoPending || api.world.isSceneTransitionPending?.()
+          || currentTurn() !== lastMove.turn || activeScene()?.id !== lastMove.sceneId
+          || (!canManageParty() && isPartyLocked())) return null;
+        for (const entry of lastMove.motion) {
+          const token = api.tokens.get(entry.tokenId);
+          if (!token || token.locked || token.placement !== 'map' || !samePoint(token, entry.to)
+            || tokenElevationMeters(token) !== Number(entry.to.elevationMeters || 0)) return null;
+        }
+        const { sceneId, tokenId, tokenIds, moveId } = lastMove;
+        return { sceneId, tokenId, tokenIds: [...tokenIds], moveId };
+      }
+      function recordMove(result) {
+        const receipt = result?.results?.find(item => item.action === 'token.movePath' && item.moveId);
+        if (!receipt && !lastMove) return;
+        lastMove = receipt ? { ...clone(receipt), turn: currentTurn() } : null;
+        api.emit?.('movement:history-change', { available: Boolean(getUndoMove()) });
+      }
+      async function setPartyLocked(locked) {
+        if (!canManageParty() || typeof locked !== 'boolean') throw new Error('只有 GM 可以设置队伍移动锁');
+        const sceneId = activeScene()?.id;
+        if (!sceneId || api.world.isSceneTransitionPending?.()) throw new Error('当前场景无法设置移动锁');
+        const result = await api.world.performOperations([{ type: 'scene.settings.patch',
+          payload: { sceneId, patch: { partyMovementLocked: locked } } }], { source: 'movement:lock', kind: 'scene' });
+        refreshLock();
+        return result;
+      }
+      async function undoLastMove() {
+        const receipt = getUndoMove();
+        if (!receipt) throw new Error('当前没有可撤销的移动');
+        const { sceneId, tokenId, moveId } = receipt;
+        for (const id of receipt.tokenIds) {
+          const access = inspectMovementAccess(id, api.tokens.get(id));
+          if (!access.valid) throw movementError(access);
+        }
+        undoPending = true;
+        try {
+          const result = await api.world.performOperations([{ type: 'token.undoMove', payload: { sceneId, tokenId, moveId } }],
+            { source: 'movement:undo', kind: 'token' });
+          invalidateNavigation();
+          if (lastMove?.moveId === moveId) lastMove = null;
+          return result;
+        } catch (error) {
+          if (error.code === 'movement_undo_stale' && lastMove?.moveId === moveId) lastMove = null;
+          throw error;
+        } finally {
+          undoPending = false;
+          api.emit?.('movement:history-change', { available: Boolean(getUndoMove()) });
+        }
+      }
 
       const getPreferredMode = tokenId => preferredModes.get(String(tokenId))
         || api.tokens.get(tokenId)?.movement?.mode || 'walk';
@@ -225,9 +299,8 @@ function movementTokenRuntime(legacyWrites) {
         if (!start) return movementFailure('token_not_on_map', 'Token 当前不在地图上');
         if (!to) return movementFailure('invalid_destination', '移动终点无效');
 
-        const multiplayer = api.multiplayer?.getStatus?.() || null;
-        const role = multiplayer?.session?.role || multiplayer?.role || 'offline';
-        if (role !== 'gm' && role !== 'offline') {
+        if (!canManageParty()) {
+          if (isPartyLocked()) return movementFailure('party_movement_locked', 'GM 已锁定队伍移动');
           if (api.permissions?.can
             ? !api.permissions.can('token.control', { token, tokenId: token.id })
             : api.multiplayer?.canControlToken?.(token.id) === false) {
@@ -336,12 +409,13 @@ function movementTokenRuntime(legacyWrites) {
 
         if (operationPort()) {
           const payload = { sceneId: world.activeSceneId, tokenId: current.id };
-          await api.world.performOperations([plan.arrival?.type === 'feature'
+          const result = await api.world.performOperations([plan.arrival?.type === 'feature'
             ? { type: 'token.move', payload: { ...payload, placement: 'feature', featureId: plan.arrival.featureId } }
             : { type: 'token.movePath', payload: { ...payload, tokenIds: [current.id],
               expectedOrigins: { [current.id]: from }, waypoints: [anchorPoint], method: 'drag',
               movementMode: plan.movementMode, verticalAction: plan.verticalAction } }],
           { source: reason.startsWith('feature.') ? 'feature:enter' : 'movement:token', kind: 'token' });
+          recordMove(result);
         } else {
           const next = legacyWrites.move(world, current.id, {
             position: route.destination || plan.destination, anchor: anchorPoint,
@@ -461,11 +535,12 @@ function movementTokenRuntime(legacyWrites) {
         }
         try {
           if (operationPort()) {
-            await api.world.performOperations([{ type: 'token.movePath', payload: {
+            const result = await api.world.performOperations([{ type: 'token.movePath', payload: {
               sceneId: world.activeSceneId, tokenId: plan.leaderId, tokenIds: plan.members.map(member => member.tokenId),
               expectedOrigins: Object.fromEntries(plan.members.map(member => [member.tokenId, member.origin])),
               waypoints: plan.leaderPoints.slice(1), method: 'drag',
             } }], { source: 'movement:group', kind: 'token' });
+            recordMove(result);
           } else await api.world.commit(world, { source: 'movement:group', reason: 'token.group-move', render: true });
         } catch (error) {
           moves.forEach(move => api.renderer?.prepareTokenVisualRoute?.(move.tokenId, []));
@@ -495,6 +570,7 @@ function movementTokenRuntime(legacyWrites) {
       }
 
       async function exitFeature(tokenId, options = {}) {
+        if (!canManageParty() && isPartyLocked()) return false;
         const token = api.tokens.get(tokenId);
         if (!token || token.placement !== 'feature' || !token.featureId) return false;
         const capability = movementCapability(api, token);
@@ -538,6 +614,7 @@ function movementTokenRuntime(legacyWrites) {
       api.inspectTokenPlacement = inspectTokenPlacement;
       api.movement = Object.freeze({
         canonicalSceneTokens: true,
+        isPartyLocked, setPartyLocked, getUndoMove, undoLastMove,
         inspectMovementAccess,
         validateTokenMove,
         planTokenMove,
@@ -558,8 +635,11 @@ function movementTokenRuntime(legacyWrites) {
         api.on?.(eventName, invalidateNavigation);
       }
       for (const eventName of ['scene:switch-starting', 'scene:reset-starting', 'scene:activate', 'state:import', 'app:destroy']) {
-        api.on?.(eventName, () => { api.movement.cancelPending(); invalidateNavigation(); });
+        api.on?.(eventName, () => { api.movement.cancelPending(); invalidateNavigation(); recordMove(null); });
       }
+      api.on?.('movement:committed', event => recordMove(event.detail));
+      for (const name of ['state:patch', 'state:commit', 'state:import', 'scene:activate']) api.on?.(name, refreshLock);
+      api.on?.('state:patch', () => { if (lastMove && !undoPending && !getUndoMove()) recordMove(null); });
       api.on?.('state:commit', () => {
         const next = movementContext().identity;
         if (next !== observedSceneIdentity) {

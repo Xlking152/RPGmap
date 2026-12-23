@@ -488,6 +488,7 @@ function normalizePf1eInventory(raw) {
       valueGp: Math.max(0, finite(item.valueGp, 0)),
       equipped: item.equipped === true,
       usable,
+      ...(item.unlimited === true ? { unlimited: true } : {}),
       charges,
       useEffect,
       description: typeof item.description === 'string' ? item.description : '',
@@ -1682,6 +1683,14 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     }
     return { changed: false, blocked: 'unknown_sense_field' };
   }
+  if (type === 'rest.short') {
+    // One hour of rest naturally removes nonlethal damage only.
+    const health = actor.system.runtime.health;
+    const nonlethalCleared = Math.min(health.nonlethal, Math.max(1, actor.system.identity.level));
+    if (!nonlethalCleared) return { changed: false, blocked: 'already_rested' };
+    health.nonlethal -= nonlethalCleared;
+    return { changed: true, value: { nonlethalCleared } };
+  }
   if (type === 'rest.long') {
     const derived = derivePf1eActor(actor, context);
     const maxHp = derived.health.max;
@@ -1937,6 +1946,8 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     const item = actor.system.inventory.find(entry => entry.id === id);
     if (!item) return { changed: false, blocked: 'item_not_found' };
     const amount = Math.max(1, nonNegInt(operation.amount, 1));
+    // A use is accepted by the runtime, but no inventory cost is charged.
+    if (item.unlimited === true) return { changed: true, value: clone(item), consumed: 0, mode: 'unlimited' };
     if (item.charges && item.charges.max > 0) {
       if (item.charges.current < amount) return { changed: false, blocked: 'insufficient_charges', value: clone(item) };
       item.charges.current = Math.max(0, item.charges.current - amount);
@@ -2068,6 +2079,11 @@ export function describePf1eActorSheet(actor, context = {}) {
     avatarDataUrl: actor?.img || null,
     color: cleanText(actor?.prototypeToken?.color || actor?.system?.tokenAppearance?.color, '#2b6cb0'),
     headerActions: [{
+      id: 'short-rest',
+      label: '短休',
+      confirm: '短休一小时？按角色等级恢复非致命伤害，生命、法术位与资源保持不变。',
+      operation: { type: 'rest.short' },
+    }, {
       id: 'long-rest',
       label: '长休恢复',
       confirm: '执行长休恢复？将补满 HP、清零非致命伤害，并重置全部 0–9 环法术位与职业资源。',

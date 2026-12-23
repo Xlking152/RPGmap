@@ -50,6 +50,7 @@ import {
   assertWorldOperationMessage,
   createDocumentChanges,
   createFogDocumentChanges,
+  createMovementHistory,
   createWorldOperationPatch,
   documentWritesToWorldOperations,
   migrateLegacySceneFeatureStates,
@@ -420,6 +421,7 @@ catch {
 }
 const packageVersion = version.version || version.packageVersion || 'unknown';
 
+const movementHistory = createMovementHistory();
 let world = {
   schemaVersion: 1,
   worldId: WORLD_ID,
@@ -640,6 +642,7 @@ function checkPortalRequest({ socket, sceneId, portalId, tokenIds }) {
   const scope = resolveSceneContext(current, user);
   const sourceScene = scope.scene;
   if (sourceScene.id !== sceneId) operationDenied('portal_scene_changed', '当前场景已切换');
+  if (sourceScene.settings?.partyMovementLocked === true) operationDenied('party_movement_locked', 'GM 已锁定队伍移动');
   const mapPackage = visionMapForScene(sourceScene);
   const portal = findScenePortal(portalId, { scene: sourceScene, mapPackage });
   if (portal?.kind !== 'scene') operationDenied('portal_not_found', '场景入口不存在');
@@ -939,8 +942,8 @@ function sendWorldOperationDenied(socket, message, code, description, extra = {}
 function visibleResultIds(state) {
   const worldValue = state?.preferences?.worldV2;
   return {
-    actors: new Set((worldValue?.actors || []).map(item => String(item?.id ?? ''))),
-    tokens: new Set((worldValue?.scenes || []).flatMap(scene => (scene.tokens || []).map(item => String(item?.id ?? '')))),
+    actors: new Set((worldValue?.actors || []).filter(item => !item.audienceRestricted).map(item => String(item?.id ?? ''))),
+    tokens: new Set((worldValue?.scenes || []).flatMap(scene => (scene.tokens || []).filter(item => !item.audienceRestricted).map(item => String(item?.id ?? '')))),
     markers: new Set((worldValue?.scenes || []).flatMap(scene => (scene.markers || []).map(item => String(item?.id ?? '')))),
     journals: new Set((worldValue?.journals || []).map(item => String(item?.id ?? ''))),
   };
@@ -1364,11 +1367,13 @@ function authorizeOperations(session, operations, scope) {
     return String(actors.find(actor => ['pc', 'summon'].includes(String(actor?.type || ''))
       && user?.ownership?.[String(actor.id)] === OWNERSHIP.OWNER && actor.partyId)?.partyId || '') || null;
   })();
+  const hudRuntimeTypes = new Set(['hud.setPins', 'hud.setMacros', 'item.consume', 'resource.customDelta']);
   const playerRuntimeTypes = new Set([
+    ...hudRuntimeTypes,
     'health.set-mode', 'health.runtime', 'health.damage', 'health.healing',
     'variant.set', 'variant.cycle', 'resource.set-current', 'resource.step',
     'resource.set-max', 'resource.add-custom', 'resource.remove-custom',
-    'spellSlot.set-current', 'spellSlot.step', 'rest.long',
+    'spellSlot.set-current', 'spellSlot.step', 'rest.short', 'rest.long',
     'attribute.set-adjustment', 'bad-status.set-current',
   ]);
   const authorizeStatusTarget = target => {
@@ -1394,6 +1399,13 @@ function authorizeOperations(session, operations, scope) {
     const value = structuredClone(operation);
     const payload = value.payload || {};
     if (value.type === 'token.reposition') operationDenied('token_reposition_gm_only', 'Only the GM can reposition Tokens');
+    if (value.type === 'token.undoMove') {
+      const receipt = movementHistory.latest(session.role, session.userId, session.id);
+      if (!receipt || receipt.moveId !== payload.moveId || receipt.tokenId !== payload.tokenId
+        || receipt.sceneId !== payload.sceneId) operationDenied('movement_undo_stale', '该移动已失效');
+      receipt.tokenIds.forEach(id => authorizeMovedToken(id));
+      return value;
+    }
     if (value.type === 'token.slabDrop') {
       authorizeMovedToken(String(payload.tokenId || ''), 'portal_permission_denied');
       return value;
@@ -1416,6 +1428,28 @@ function authorizeOperations(session, operations, scope) {
       if (!playerRuntimeTypes.has(runtimeType)) operationDenied('actor_runtime_operation_forbidden', 'This Actor runtime operation is restricted to the GM');
       const tokenId = String(payload.tokenId || '');
       const actorId = String(payload.actorId || '');
+      if (hudRuntimeTypes.has(runtimeType)) {
+        const op = payload.operation;
+        // A sheet may address an owned PC out of combat. In combat require
+        // the actual Token so that the active-turn check below cannot be skipped.
+        if (!tokenId && world.state?.preferences?.combatSystem?.combat?.state === 'active') {
+          operationDenied('token_target_required', 'Combat actions require a controlled Token');
+        }
+        const validId = id => typeof id === 'string' && id.trim().length && id.length <= 200;
+        const validMacro = macro => macro === null || (
+          macro && ['roll', 'chat', 'resource'].includes(macro.type)
+          && Object.entries(macro).every(([key, item]) => key === 'delta'
+            ? Number.isSafeInteger(item)
+            : ['type', 'id', 'label', 'icon', 'tone', 'payload', 'resourceId', 'note'].includes(key)
+              && typeof item === 'string' && item.length <= 2048)
+        );
+        if ((runtimeType === 'hud.setPins' && (!Array.isArray(op.pins) || op.pins.length > 10 || !op.pins.every(validId)))
+          || (runtimeType === 'hud.setMacros' && (!Array.isArray(op.macros) || op.macros.length > 4 || !op.macros.every(validMacro)))
+          || (runtimeType === 'item.consume' && (!validId(op.itemId) || !Number.isSafeInteger(op.amount) || op.amount < 1))
+          || (runtimeType === 'resource.customDelta' && (!validId(op.resourceId) || !Number.isSafeInteger(op.amount)))) {
+          operationDenied('invalid_hud_operation', 'Invalid shortcut or resource update');
+        }
+      }
       if (tokenId) {
         if (!sessionControlsToken(session, tokenId, scope)) operationDenied('token_not_controlled', 'Token is not controlled by this Player');
         const combat = world.state?.preferences?.combatSystem?.combat;
@@ -2031,6 +2065,7 @@ const mcpHandler = createMcpHttpHandler({
   appVersion: packageVersion,
   getWorld: () => world,
   getWorldInfo: () => ({ worldId: WORLD_ID }),
+  getUndoMove: () => movementHistory.latest('gm', 'mcp-agent'),
   getRuleset: () => serverRuleset,
   compendiumStore,
   getMapForScene: scene => visionMapForScene(scene),
@@ -2104,6 +2139,7 @@ const mcpHandler = createMcpHttpHandler({
         userId: 'mcp-agent',
         sessionId: 'mcp-agent',
         source: { role: 'gm', userId: 'mcp-agent', label: sourceLabel },
+        movementHistory,
         prepareOperation: explorationCapture.prepareOperation,
         onOperationApplied: explorationCapture.onOperationApplied,
         validateTokenMovePath: args => validateAuthoritativeTokenMovePath({
@@ -2154,6 +2190,7 @@ const mcpHandler = createMcpHttpHandler({
       const baseRevision = world.revision;
       const beforeState = world.state;
       world = nextWorld;
+      movementHistory.commit(beforeState, applied, { role: 'gm', userId: 'mcp-agent' }, 'mcp-agent');
       cancelInactivePortal();
       const actorCatalogChanged = operations.some(operation =>
         operation.type === 'actor.upsert' || operation.type === 'actor.delete');
@@ -3261,6 +3298,24 @@ server.on('upgrade', (req, socket) => {
         results: opResults,
         originSessionId: session.id,
       });
+      // The caster receives a direct acknowledgement in addition to the
+      // projected chat. Never forward GM undo data or restricted HP deltas.
+      if (session.role !== 'gm') {
+        const allowed = visibleResultIds(audienceStateFor(session));
+        finalResolution = structuredClone(finalResolution);
+        delete finalResolution.undoSnapshot;
+        for (const target of finalResolution.targets || []) {
+          if (allowed.tokens.has(String(target.tokenId || target.targetId))) continue;
+          delete target.beforeHealth;
+          delete target.afterHealth;
+          delete target.appliedDamage;
+          delete target.appliedHealing;
+          if (summary) {
+            delete summary.totalDamageApplied;
+            delete summary.totalHealingApplied;
+          }
+        }
+      }
       return sendSocket(socket, {
         type: 'action.cast.ack',
         operationId,
@@ -3941,6 +3996,7 @@ server.on('upgrade', (req, socket) => {
           userId: session.userId,
           sessionId: session.id,
           source: { role: session.role, userId: session.userId },
+          movementHistory,
           prepareOperation: explorationCapture.prepareOperation,
           onOperationApplied: explorationCapture.onOperationApplied,
           validateTokenMovePath: args => validateAuthoritativeTokenMovePath({ ...args, ruleset: serverRuleset,
@@ -4008,6 +4064,7 @@ server.on('upgrade', (req, socket) => {
       const baseRevision = world.revision;
       const beforeState = world.state;
       world = nextWorld;
+      movementHistory.commit(beforeState, applied, session, session.id);
       cancelInactivePortal();
       const actorCatalogChanged = envelope.operations.some(operation =>
         operation.type === 'actor.upsert' || operation.type === 'actor.delete');

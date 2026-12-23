@@ -54,7 +54,7 @@ export function renderCombatTracker(root, combat, appState, resolveTokenView = n
   if (!combat) { root.hidden = true; root.innerHTML = ''; return; }
   root.hidden = false;
   const collapsed = root.querySelector?.('.combat-tracker-list')?.hidden === true;
-  const currentId = combat.state === 'active' ? combat.combatants[combat.turnIndex]?.id : null;
+  const currentId = combat.state === 'active' && !combat.turnHidden ? combat.combatants[combat.turnIndex]?.id : null;
   const rows = combat.combatants.map(combatant => {
     const view = combatantView(combatant, appState, resolveTokenView);
     const name = escapeHtml(view.token ? view.name : '未知棋子');
@@ -77,7 +77,7 @@ export function renderCombatTopbar(root, combat, appState, selectedCount = 0, ad
     root.innerHTML = `<span class="combat-top-status">战斗准备 · ${combat.combatants.length} 人</span><button type="button" class="ui-primary-tool" data-combat-action="add">加入所选${addableCount ? ` · ${addableCount}` : ''}</button><button type="button" class="ui-primary-tool active" data-combat-action="start">开始战斗</button><button type="button" class="ui-primary-tool danger" data-combat-action="end">结束</button>`;
     return;
   }
-  const current = combat.combatants[combat.turnIndex];
+  const current = combat.turnHidden ? null : combat.combatants[combat.turnIndex];
   const currentName = current ? combatantView(current, appState, resolveTokenView).name : '—';
   root.innerHTML = `<span class="combat-top-status">第 ${combat.round} 轮 · ${escapeHtml(currentName)}</span><button type="button" class="ui-primary-tool" data-combat-action="add">加入所选${addableCount ? ` · ${addableCount}` : ''}</button><button type="button" class="ui-primary-tool active" data-combat-action="next">下一回合</button><button type="button" class="ui-primary-tool danger" data-combat-action="end">结束战斗</button>`;
 }
