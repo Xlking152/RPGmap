@@ -4916,7 +4916,7 @@
           "name": "偷袭+4d6"
         }
       ],
-      "spellListKey": "法师",
+      "spellListKey": "双刃杀手",
       "spellcasting": {
         "ability": "cha",
         "tradition": "arcane",
@@ -9959,7 +9959,7 @@
           "name": "财运先知 · 10 级能力 9"
         }
       ],
-      "spellListKey": "法师",
+      "spellListKey": "财运先知",
       "spellcasting": {
         "ability": "cha",
         "tradition": "arcane",

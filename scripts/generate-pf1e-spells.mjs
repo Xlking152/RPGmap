@@ -31,6 +31,7 @@ for (const item of scan.spells) {
   const element = school.match(/(?:\[|、|,|或)\s*(火焰?|寒冷|冷|强酸|酸|电击?|音波|力场|光明|黑暗|心灵|精神|死亡|水|土|空气|风)(?=[,、或\] ])/u)?.[1] || '';
   const record = {id,name,englishName,category:'spell',source:book,sourceFile,sourceAnchor,spellLevels,spellLevel:level,school,element};
   if (item.listSources) record.listSources=item.listSources;
+  if (item.minClassLevels) record.minClassLevels=item.minClassLevels;
   if (item.levelNotes) record.levelNotes=item.levelNotes;
   if (item.pfsNote) record.pfsNote='协会规则另有限制或待审核，普通团请由 GM 核对。';
   for (const field of ['castingTime','duration','targetText','areaText','effectText','rangeText','saveText','spellResistance']) {

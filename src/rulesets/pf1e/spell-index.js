@@ -4,7 +4,8 @@ const spellIndex = new Map();
 
 export function pf1eSpellIndexItem(item) {
   const { id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance } = item;
-  return { id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance };
+  return { id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance,
+    ...(item.minClassLevels ? { minClassLevels:item.minClassLevels } : {}) };
 }
 
 export function registerPf1eSpells(items) {
@@ -15,6 +16,7 @@ export function registerPf1eSpells(items) {
     if (record.spellRule && !['automatic', 'assisted', 'manual'].includes(record.spellMode)) throw new Error('法术结算类型无效 ' + record.id);
     if (record.spellRule) Object.freeze(record.spellRule);
     if (record.spellLevels) Object.freeze(record.spellLevels);
+    if (record.minClassLevels) Object.freeze(record.minClassLevels);
     if (record.spellNotes) Object.freeze(record.spellNotes);
     validated.set(record.id, Object.freeze(record));
   }

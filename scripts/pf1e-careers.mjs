@@ -40,7 +40,7 @@ const cast = {
   438: 'wis psychic spontaneous', 455: 'wis divine spontaneous', 457: 'cha divine spontaneous',
   494: 'cha arcane spontaneous', 526: 'cha arcane spontaneous',
 };
-const listKeys = {297:'法师',337:'牧师',356:'法师',369:'炼金术师',377:'吟游诗人',389:'牧师',455:'审判者',494:'法师',526:'法师'};
+const listKeys = {297:'法师',337:'牧师',356:'法师',369:'炼金术师',377:'吟游诗人',389:'牧师',455:'审判者',494:'双刃杀手',526:'财运先知'};
 // Also scan supplemental books, including multiple careers sharing one page.
 // null marks the same class already present under its main rules heading.
 const supplements = {

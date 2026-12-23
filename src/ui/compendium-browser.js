@@ -774,7 +774,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
     ${['classes', 'archetypes'].includes(record.category) ? careerDetails(item) : ''}
     ${spell ? `<div class="spell-guide">${spellModeNames[spell.mode]}结算 · ${escapeHtml(spell.gmNotes?.join(' ') || '选中施法者，瞄准时按职业和施法者等级计算实际效果。')}</div>` : ''}
     ${item.spellLevels ? `<div class="rpg-cb-detail-meta">${Object.entries(item.spellLevels).map(([name, level]) =>
-      `<span class="rpg-cb-badge spell">${escapeHtml(name)} ${escapeHtml(String(level))} 环</span>`).join('')}</div>` : ''}
+      `<span class="rpg-cb-badge spell">${escapeHtml(name)} ${escapeHtml(String(level))} 环${item.minClassLevels?.[name] ? '（职业 ' + escapeHtml(item.minClassLevels[name]) + ' 级起）' : ''}</span>`).join('')}</div>` : ''}
     ${stats.length ? `
       <div class="rpg-cb-stats-grid">
         ${stats.map(s => `<div class="rpg-cb-stat-card"><div class="rpg-cb-stat-label">${escapeHtml(s.label)}</div><div class="rpg-cb-stat-val">${escapeHtml(s.value)}</div></div>`).join('')}

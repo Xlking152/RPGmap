@@ -17,11 +17,19 @@ function requireRule(value, code, message) {
 // registry contribute ranks.
 export function spellLevelFor(source, spellId) {
   const starter = starterLevels(spellId);
-  const levels = catalog.pf1eSpellMetadata?.(spellId)?.spellLevels;
+  const meta = catalog.pf1eSpellMetadata?.(spellId);
+  const levels = meta?.spellLevels;
   if (!(starter || levels) || !source) return null;
-  const keys = source.classId === 'hunter' ? ['德鲁伊', '游侠'] : [source.spellListKey];
+  const def = castingDefinition(source);
+  const key = def && levels?.[def.name] != null ? def.name : def?.spellListKey || source.spellListKey;
+  if (meta?.minClassLevels?.[key] > count(source.progressionLevel)) return null;
+  const keys = source.classId === 'hunter' && levels?.猎人 == null ? ['德鲁伊', '游侠'] : [key];
   const matches = keys.map(key => starter?.[key] ?? levels?.[key]).filter(level => Number.isInteger(level) && level >= 0 && level <= 9);
-  return matches.length ? Math.min(...matches) : null;
+  if (!matches.length) return null;
+  const rank = Math.min(...matches);
+  if (['hunter','warpriest','omdura'].includes(source.classId) && rank > 6) return null;
+  if (source.classId === 'vampire-hunter' && (rank < 1 || rank > 4)) return null;
+  return rank;
 }
 
 function slotTable(base, runtime) {
