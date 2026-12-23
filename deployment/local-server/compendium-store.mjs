@@ -179,6 +179,10 @@ function normalizePackEntries(pack, { source, readonly }) {
       cleanString(item.cost?.label),
       cleanString(item.featureType),
       cleanString(item.source),
+      cleanString(item.englishName), cleanString(item.school), cleanString(item.sourceFile),
+      cleanString(item.sourceAnchor), cleanString(item.element), cleanString(item.sourceTitle),
+      ...Object.keys(item.spellLevels || {}),
+      ...(Array.isArray(item.aliases) ? item.aliases : []),
       cleanString(item.baseClassId),
       cleanString(item.baseClassName),
       cleanString(item.archetypeId),
@@ -234,8 +238,11 @@ export class CompendiumStore {
   constructor({
     userDir = resolveDefaultCompendiumsDir(),
     builtinDir = resolveDefaultBuiltinCompendiumsDir(),
+    includeLocal = true,
   } = {}) {
     this.userDir = path.resolve(userDir);
+    this.includeLocal = includeLocal;
+    this.cache = new Map();
     this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
   }
 
@@ -257,11 +264,17 @@ export class CompendiumStore {
       try {
         const info = await stat(fullPath);
         if (info.size > MAX_COMPENDIUM_PACK_BYTES) continue;
+        const stamp = [info.size,info.mtimeMs,info.ctimeMs,info.ino].join('/');
+        const cached = this.cache.get(fullPath);
+        if (cached?.stamp === stamp) { loaded.push(cached.pack); continue; }
         const text = await readFile(fullPath, 'utf8');
         const parsed = parseCompendiumPackJson(text, safeRuleset);
         if (!parsed.ok) continue;
         if (!isValidCompendiumSegment(parsed.packId)) continue;
-        loaded.push(normalizePackEntries(parsed.pack, { source, readonly }));
+        const pack = normalizePackEntries(parsed.pack, { source, readonly });
+        if (this.cache.size >= 160) this.cache.delete(this.cache.keys().next().value);
+        this.cache.set(fullPath,{stamp,pack});
+        loaded.push(pack);
       } catch {
         // Ignore broken or unreadable pack files
       }
@@ -281,13 +294,33 @@ export class CompendiumStore {
     for (const pack of builtinPacks) {
       byPackId.set(pack.packId, pack);
     }
+    if (safeRuleset === 'pf1e' && this.includeLocal) {
+      const root = path.join(this.userDir, '.reference');
+      const active = await readFile(path.join(root,'active.json'),'utf8').then(JSON.parse).catch(()=>null);
+      if (/^[a-f0-9-]{36}$/.test(active?.current || '')) {
+        const local = await this._readPacksFromDir(path.join(root,active.current),safeRuleset,{source:'local',readonly:true});
+        const original = new Map(builtinPacks.flatMap(p => p.entries.map(e => [e.id,e])));
+        for (const pack of local) {
+          if (byPackId.has(pack.packId)) continue;
+          const entries = pack.entries.map(e => {
+            const trusted = original.get(e.id);
+            if (!trusted || trusted.category!==e.category) return e;
+            // Keep reviewed mechanics; a source annotation cannot change an action.
+            return {...e, searchTokens:e.searchTokens+' '+trusted.searchTokens,
+              item:{...trusted.item, description:e.item.description || trusted.item.description,
+                sourceFile:e.item.sourceFile, sourceAnchor:e.item.sourceAnchor, pfsNote:e.item.pfsNote}};
+          });
+          byPackId.set(pack.packId,{...pack,entries});
+        }
+      }
+    }
     for (const pack of userPacks) {
       const overriddenBuiltin = byPackId.has(pack.packId);
       byPackId.set(pack.packId, { ...pack, overriddenBuiltin });
     }
     const merged = [...byPackId.values()];
     merged.sort((a, b) => {
-      if (a.source !== b.source) return a.source === 'user' ? -1 : 1;
+      if (a.source !== b.source) return ['user','local','builtin'].indexOf(a.source) - ['user','local','builtin'].indexOf(b.source);
       return a.packId.localeCompare(b.packId);
     });
     return merged;
@@ -381,7 +414,8 @@ export class CompendiumStore {
             continue;
           }
         }
-        if (targetSpellLevel !== null && entry.spellLevel !== targetSpellLevel) continue;
+        if (targetSpellLevel !== null && entry.spellLevel !== targetSpellLevel &&
+            !Object.values(entry.item.spellLevels || {}).includes(targetSpellLevel)) continue;
         if (queryTerms.length && !queryTerms.every(term => entry.searchTokens.includes(term))) continue;
         matched.push({
           packId: entry.packId,
@@ -564,6 +598,9 @@ export function createCompendiumStore({
     ...(builtinDir !== undefined ? { builtinDir } : {}),
   });
 
+  const publicStore = new CompendiumStore({userDir:store.userDir,builtinDir:store.builtinDir,includeLocal:false});
+  publicStore.cache = store.cache;
+  const privateStore = store;
   function resolveRulesetId(url) {
     const fromQuery = cleanString(url.searchParams.get('rulesetId'));
     if (fromQuery) return fromQuery;
@@ -583,6 +620,8 @@ export function createCompendiumStore({
     const method = String(req.method || 'GET').toUpperCase();
 
     try {
+      const store = (method === 'GET' || method === 'HEAD') &&
+        !(typeof authenticate === 'function' && authenticate(req)) ? publicStore : privateStore;
       // GET /api/compendiums?rulesetId=...
       if (rawPathname === '/api/compendiums' || rawPathname === '/api/compendiums/') {
         if (method !== 'GET' && method !== 'HEAD') {

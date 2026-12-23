@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('rpgmapDesktop', Object.freeze({
   importPackage: kind => ipcRenderer.invoke('rpgmap:import-package', String(kind || '')),
   importWorld: () => ipcRenderer.invoke('rpgmap:import-world'),
   importLegacyDirectory: () => ipcRenderer.invoke('rpgmap:import-legacy-directory'),
+  pf1eBook: operation => ipcRenderer.invoke('rpgmap:pf1e-book',operation),
   showSetup: () => ipcRenderer.invoke('rpgmap:show-setup'),
   setPort: port => ipcRenderer.invoke('rpgmap:set-port', Number(port)),
   openGameInBrowser: () => ipcRenderer.invoke('rpgmap:open-browser'),
