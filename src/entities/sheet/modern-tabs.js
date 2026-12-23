@@ -347,7 +347,7 @@ export function renderModernSheetHero({
 
   const prog = getActorProgressionSummary(actor, ui.ruleset);
   let progressionBarHtml = '';
-  if (prog.supported && actor?.type === 'pc') {
+  if (prog.supported && (actor?.type === 'pc' || actor?.type === 'npc')) {
     const nextXp = prog.nextLevelXp;
     const prevXp = prog.prevLevelXp || 0;
     const pct = prog.track === 'milestone'
@@ -361,6 +361,10 @@ export function renderModernSheetHero({
       <span style="flex:1 1 80px;max-width:160px;height:6px;border-radius:999px;background:rgba(148,163,184,0.28);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:${prog.canLevelUp ? '#10b981' : 'var(--ui-accent,#087e85)'}"></span></span>
       ${editable ? `<button type="button" class="small-button${prog.canLevelUp ? ' primary' : ''}" data-sheet-level-up title="打开升级 / 兼职向导">✨ 升级 / 兼职${prog.pendingLevels > 0 ? ` (+${prog.pendingLevels})` : ''}</button>` : ''}
       ${editable && prog.canRevert ? `<button type="button" class="small-button danger" data-sheet-level-revert title="撤销最近一次升级">撤销上一级</button>` : ''}
+      ${actor.system?.mythic?.rank ? `<span>${escapeEntityHtml(actor.system.mythic.name)} · 神话 ${Number(actor.system.mythic.rank)} 阶</span>
+        ${editable ? '<button type="button" class="small-button danger" data-sheet-level-revert="mythic">退回神话阶层</button>' : ''}` : ''}
+      ${actor.system?.progression?.levelHistory?.length ? `<details><summary>升级记录</summary>
+        ${actor.system.progression.levelHistory.slice().reverse().map(a=>`<div>Lv.${Number(a.totalLevel)} · ${escapeEntityHtml(a.className)} ${Number(a.classLevel)} 级 · HP +${Number(a.hpGain)}</div>`).join('')}</details>` : ''}
     </div>`;
   }
 

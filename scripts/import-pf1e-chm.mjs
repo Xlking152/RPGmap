@@ -9,6 +9,7 @@ import { normalizeActionDefinition } from '../src/actions/model.js';
 import { inferSemanticIconKey } from '../src/ui/icon-catalog.js';
 
 import { scanBook, CHM_SHA256 } from './pf1e-source.mjs';
+import { parseCareers } from './pf1e-careers.mjs';
 import { createHash } from 'node:crypto';
 import { isMainThread } from 'node:worker_threads';
 export const DEFAULT_CHM_INPUT = '../Pathfinder.v2.32.0.SC.LCID0804.chm';
@@ -1746,6 +1747,7 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
       if (data) starter=JSON.parse(data).items;
     }
     const scan = await scanBook(workDir, starter);
+    const careers = htmlFiles.length===2140 ? await parseCareers(workDir) : null;
     const {spells} = scan;
     const feats = [], traits = [], actions = [], items = [], monsters = [];
     const seenFeatNames = new Set();
@@ -1851,7 +1853,18 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
     ];
 
     const validation = {};
-    const audit = { pages:scan.pages, pending:scan.pending, duplicates:scan.duplicates };
+    const audit = { pages:scan.pages, pending:scan.pending, duplicates:scan.duplicates, spellLists:scan.spellLists };
+    if (careers) {
+      audit.careers = careers.report;
+      for (const [key,category,title] of [['classes','classes','职业与进阶职业'],['archetypes','archetypes','职业变体'],['mythic','features','神话道途']]) {
+        const items=careers[key];
+        built.manifest.counts[key]=items.length;
+        outputs.push([key+'.json',exportCompendiumPackJson({
+          rulesetId:'pf1e',category,packId:'pf1e-chm-'+key,name:'PF1e '+title,
+          version:'2.32.0',exportedAt:built.manifest.generatedAt,items,
+        })]);
+      }
+    }
     built.manifest.audit = { pages:scan.pages.length, pending:scan.pending.length, duplicates:scan.duplicates.length };
     built.manifest.packs = [];
     await fs.mkdir(output,{recursive:true});

@@ -12,17 +12,153 @@
     {
       "id": "barbarian",
       "name": "野蛮人",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d12",
-      "icon": "sem:class.martial.rage",
+      "skillRanksPerLevel": 4,
+      "classSkills": [
+        "特技",
+        "攀爬",
+        "工艺",
+        "驯养动物",
+        "威吓",
+        "察觉",
+        "骑术",
+        "生存",
+        "游泳",
+        "知识（自然）"
+      ],
+      "levelTable": [
+        {
+          "bab": 1,
+          "fort": 2,
+          "ref": 0,
+          "will": 0
+        },
+        {
+          "bab": 2,
+          "fort": 3,
+          "ref": 0,
+          "will": 0
+        },
+        {
+          "bab": 3,
+          "fort": 3,
+          "ref": 1,
+          "will": 1
+        },
+        {
+          "bab": 4,
+          "fort": 4,
+          "ref": 1,
+          "will": 1
+        },
+        {
+          "bab": 5,
+          "fort": 4,
+          "ref": 1,
+          "will": 1
+        },
+        {
+          "bab": 6,
+          "fort": 5,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 7,
+          "fort": 5,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 8,
+          "fort": 6,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 10,
+          "fort": 7,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 11,
+          "fort": 7,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 12,
+          "fort": 8,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 13,
+          "fort": 8,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 14,
+          "fort": 9,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 15,
+          "fort": 9,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 16,
+          "fort": 10,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 17,
+          "fort": 10,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 18,
+          "fort": 11,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 19,
+          "fort": 11,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 20,
+          "fort": 12,
+          "ref": 6,
+          "will": 6
+        }
+      ],
       "babProgression": "full",
       "saveProgressions": {
         "fort": "good",
         "ref": "poor",
         "will": "poor"
       },
-      "skillRanksPerLevel": 4,
-      "maxLevel": 20,
-      "summary": "高生命值与狂暴爆发的近战狂战士。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "martial",
@@ -33,13 +169,17 @@
           "id": "bbn-fast-movement",
           "level": 1,
           "name": "快速移动",
-          "description": "轻甲或中甲下基础速度 +10 ft。"
+          "description": "轻甲或中甲下基础速度 +10 ft。",
+          "starterOrder": 0,
+          "ruleKey": "快速移动"
         },
         {
           "id": "bbn-rage",
           "level": 1,
           "name": "狂暴",
-          "description": "进入狂暴获得力量/体质与意志豁免加值。"
+          "description": "进入狂暴获得力量/体质与意志豁免加值。",
+          "starterOrder": 1,
+          "ruleKey": "狂暴"
         },
         {
           "id": "bbn-rage-power-2",
@@ -66,151 +206,1268 @@
                 "description": "狂暴时对抗法术豁免获得士气加值。"
               }
             ]
-          }
+          },
+          "starterOrder": 2,
+          "ruleKey": "狂暴之力",
+          "choiceRef": "rage",
+          "chooseCount": 1
         },
         {
           "id": "bbn-uncanny-dodge",
           "level": 2,
           "name": "直觉闪避",
-          "description": "措手不及仍保留敏捷 AC 加值。"
+          "description": "措手不及仍保留敏捷 AC 加值。",
+          "starterOrder": 3,
+          "ruleKey": "直觉闪避"
         },
         {
           "id": "bbn-trap-sense",
           "level": 3,
           "name": "陷阱感",
-          "description": "对抗陷阱反射豁免与 AC +1（每 3 级递增）。"
+          "description": "对抗陷阱反射豁免与 AC +1（每 3 级递增）。",
+          "starterOrder": 4,
+          "ruleKey": "陷阱感知+1"
+        },
+        {
+          "id": "barbarian-4-1",
+          "level": 4,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
         },
         {
           "id": "bbn-improved-uncanny",
           "level": 5,
           "name": "精通直觉闪避",
-          "description": "无法被低等级敌人夹击。"
+          "description": "无法被低等级敌人夹击。",
+          "starterOrder": 5,
+          "ruleKey": "精通直觉闪避"
+        },
+        {
+          "id": "barbarian-6-1",
+          "level": 6,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
+        },
+        {
+          "id": "barbarian-6-2",
+          "level": 6,
+          "name": "陷阱感知+2",
+          "generated": true
         },
         {
           "id": "bbn-dr",
           "level": 7,
           "name": "伤害减免",
-          "description": "获得 DR 1/-，之后每 3 级提升。"
+          "description": "获得 DR 1/-，之后每 3 级提升。",
+          "starterOrder": 6,
+          "ruleKey": "伤害减免1/-"
+        },
+        {
+          "id": "barbarian-8-1",
+          "level": 8,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
+        },
+        {
+          "id": "barbarian-9-1",
+          "level": 9,
+          "name": "陷阱感知+3",
+          "generated": true
+        },
+        {
+          "id": "barbarian-10-1",
+          "level": 10,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
+        },
+        {
+          "id": "barbarian-10-2",
+          "level": 10,
+          "name": "伤害减免2/-",
+          "generated": true
         },
         {
           "id": "bbn-greater-rage",
           "level": 11,
           "name": "高等狂暴",
-          "description": "狂暴力量/体质加值提升至 +6。"
+          "description": "狂暴力量/体质加值提升至 +6。",
+          "starterOrder": 7,
+          "ruleKey": "大狂暴"
+        },
+        {
+          "id": "barbarian-12-1",
+          "level": 12,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
+        },
+        {
+          "id": "barbarian-12-2",
+          "level": 12,
+          "name": "陷阱感知+4",
+          "generated": true
+        },
+        {
+          "id": "barbarian-13-1",
+          "level": 13,
+          "name": "伤害减免3/-",
+          "generated": true
+        },
+        {
+          "id": "barbarian-14-1",
+          "level": 14,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
         },
         {
           "id": "bbn-indomitable-will",
           "level": 14,
           "name": "不屈意志",
-          "description": "狂暴时对抗附魔效果意志豁免 +4。"
+          "description": "狂暴时对抗附魔效果意志豁免 +4。",
+          "starterOrder": 8,
+          "ruleKey": "不屈意志"
+        },
+        {
+          "id": "barbarian-15-1",
+          "level": 15,
+          "name": "陷阱感知+5",
+          "generated": true
+        },
+        {
+          "id": "barbarian-16-1",
+          "level": 16,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
+        },
+        {
+          "id": "barbarian-16-2",
+          "level": 16,
+          "name": "伤害减免4/-",
+          "generated": true
         },
         {
           "id": "bbn-tireless-rage",
           "level": 17,
           "name": "不知疲倦",
-          "description": "结束狂暴后不再力竭。"
+          "description": "结束狂暴后不再力竭。",
+          "starterOrder": 9,
+          "ruleKey": "不倦狂暴"
+        },
+        {
+          "id": "barbarian-18-1",
+          "level": 18,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
+        },
+        {
+          "id": "barbarian-18-2",
+          "level": 18,
+          "name": "陷阱感知+6",
+          "generated": true
+        },
+        {
+          "id": "barbarian-19-1",
+          "level": 19,
+          "name": "伤害减免5/-",
+          "generated": true
+        },
+        {
+          "id": "barbarian-20-1",
+          "level": 20,
+          "name": "狂暴之力",
+          "generated": true,
+          "choiceRef": "rage",
+          "chooseCount": 1
         },
         {
           "id": "bbn-mighty-rage",
           "level": 20,
           "name": "强力狂暴",
-          "description": "狂暴力量/体质加值提升至 +8。"
+          "description": "狂暴力量/体质加值提升至 +8。",
+          "starterOrder": 10,
+          "ruleKey": "强力狂暴"
         }
-      ]
+      ],
+      "icon": "sem:class.martial.rage",
+      "summary": "高生命值与狂暴爆发的近战狂战士。",
+      "optionGroups": {
+        "rage": [
+          {
+            "id": "barbarian-rage-1",
+            "name": "野性之怒"
+          },
+          {
+            "id": "barbarian-rage-2",
+            "name": "心如坚钢"
+          },
+          {
+            "id": "barbarian-rage-3",
+            "name": "无惧狂暴"
+          },
+          {
+            "id": "barbarian-rage-4",
+            "name": "守卫姿态"
+          },
+          {
+            "id": "barbarian-rage-5",
+            "name": "增强伤害减免"
+          },
+          {
+            "id": "barbarian-rage-6",
+            "name": "内在强韧"
+          },
+          {
+            "id": "barbarian-rage-7",
+            "name": "威吓凝视"
+          },
+          {
+            "id": "barbarian-rage-8",
+            "name": "击飞"
+          },
+          {
+            "id": "barbarian-rage-9",
+            "name": "昏暗视觉"
+          },
+          {
+            "id": "barbarian-rage-10",
+            "name": "猛力挥击"
+          },
+          {
+            "id": "barbarian-rage-11",
+            "name": "心境澄明"
+          },
+          {
+            "id": "barbarian-rage-12",
+            "name": "夜之视觉"
+          },
+          {
+            "id": "barbarian-rage-13",
+            "name": "无处可逃"
+          },
+          {
+            "id": "barbarian-rage-14",
+            "name": "猛力一击"
+          },
+          {
+            "id": "barbarian-rage-15",
+            "name": "超速反射"
+          },
+          {
+            "id": "barbarian-rage-16",
+            "name": "狂暴攀手"
+          },
+          {
+            "id": "barbarian-rage-17",
+            "name": "狂暴跳跃"
+          },
+          {
+            "id": "barbarian-rage-18",
+            "name": "狂暴游者"
+          },
+          {
+            "id": "barbarian-rage-19",
+            "name": "重生之力"
+          },
+          {
+            "id": "barbarian-rage-20",
+            "name": "轮摆位移"
+          },
+          {
+            "id": "barbarian-rage-21",
+            "name": "无边怒火"
+          },
+          {
+            "id": "barbarian-rage-22",
+            "name": "灵敏嗅觉"
+          },
+          {
+            "id": "barbarian-rage-23",
+            "name": "蛮勇之力"
+          },
+          {
+            "id": "barbarian-rage-24",
+            "name": "迷信"
+          },
+          {
+            "id": "barbarian-rage-25",
+            "name": "无比精准"
+          },
+          {
+            "id": "barbarian-rage-26",
+            "name": "迅足"
+          },
+          {
+            "id": "barbarian-rage-27",
+            "name": "怖惧狂嚎"
+          },
+          {
+            "id": "barbarian-rage-28",
+            "name": "诡击"
+          },
+          {
+            "id": "barbarian-rage-29",
+            "name": "次等野兽图腾"
+          },
+          {
+            "id": "barbarian-rage-30",
+            "name": "中级野兽图腾"
+          },
+          {
+            "id": "barbarian-rage-31",
+            "name": "高级野兽图腾"
+          },
+          {
+            "id": "barbarian-rage-32",
+            "name": "挑衅"
+          },
+          {
+            "id": "barbarian-rage-33",
+            "name": "斗殴"
+          },
+          {
+            "id": "barbarian-rage-34",
+            "name": "高等斗殴"
+          },
+          {
+            "id": "barbarian-rage-35",
+            "name": "次等混沌图腾"
+          },
+          {
+            "id": "barbarian-rage-36",
+            "name": "中级混沌图腾"
+          },
+          {
+            "id": "barbarian-rage-37",
+            "name": "高级混沌图腾"
+          },
+          {
+            "id": "barbarian-rage-38",
+            "name": "反击态势"
+          },
+          {
+            "id": "barbarian-rage-39",
+            "name": "扰法者"
+          },
+          {
+            "id": "barbarian-rage-40",
+            "name": "次等元素之怒"
+          },
+          {
+            "id": "barbarian-rage-41",
+            "name": "中级元素之怒"
+          },
+          {
+            "id": "barbarian-rage-42",
+            "name": "高等元素之怒"
+          },
+          {
+            "id": "barbarian-rage-43",
+            "name": "能量吸收"
+          },
+          {
+            "id": "barbarian-rage-44",
+            "name": "能量爆发"
+          },
+          {
+            "id": "barbarian-rage-45",
+            "name": "能量抵抗"
+          },
+          {
+            "id": "barbarian-rage-46",
+            "name": "高等能量抵抗"
+          },
+          {
+            "id": "barbarian-rage-47",
+            "name": "狂暴坐骑"
+          },
+          {
+            "id": "barbarian-rage-48",
+            "name": "高等狂暴坐骑"
+          },
+          {
+            "id": "barbarian-rage-49",
+            "name": "凶猛践踏"
+          },
+          {
+            "id": "barbarian-rage-50",
+            "name": "高等凶猛践踏"
+          },
+          {
+            "id": "barbarian-rage-51",
+            "name": "次等恶魔图腾"
+          },
+          {
+            "id": "barbarian-rage-52",
+            "name": "中级恶魔图腾"
+          },
+          {
+            "id": "barbarian-rage-53",
+            "name": "高级恶魔图腾"
+          },
+          {
+            "id": "barbarian-rage-54",
+            "name": "不屈武勇"
+          },
+          {
+            "id": "barbarian-rage-55",
+            "name": "苦础良药"
+          },
+          {
+            "id": "barbarian-rage-56",
+            "name": "大地之击"
+          },
+          {
+            "id": "barbarian-rage-57",
+            "name": "生命守护"
+          },
+          {
+            "id": "barbarian-rage-58",
+            "name": "次等投掷"
+          },
+          {
+            "id": "barbarian-rage-59",
+            "name": "中级投掷"
+          },
+          {
+            "id": "barbarian-rage-60",
+            "name": "高级投掷"
+          },
+          {
+            "id": "barbarian-rage-61",
+            "name": "冲锋投掷"
+          },
+          {
+            "id": "barbarian-rage-62",
+            "name": "狂怒激发"
+          },
+          {
+            "id": "barbarian-rage-63",
+            "name": "沉重打击"
+          },
+          {
+            "id": "barbarian-rage-64",
+            "name": "勇气之水"
+          },
+          {
+            "id": "barbarian-rage-65",
+            "name": "霸道推进"
+          },
+          {
+            "id": "barbarian-rage-66",
+            "name": "霸道猛进"
+          },
+          {
+            "id": "barbarian-rage-67",
+            "name": "血性狂怒"
+          },
+          {
+            "id": "barbarian-rage-68",
+            "name": "醉轰鸣"
+          },
+          {
+            "id": "barbarian-rage-69",
+            "name": "破坏者"
+          },
+          {
+            "id": "barbarian-rage-70",
+            "name": "破法者"
+          },
+          {
+            "id": "barbarian-rage-71",
+            "name": "骏马精神"
+          },
+          {
+            "id": "barbarian-rage-72",
+            "name": "次等灵魂图腾"
+          },
+          {
+            "id": "barbarian-rage-73",
+            "name": "中级灵魂图腾"
+          },
+          {
+            "id": "barbarian-rage-74",
+            "name": "高级灵魂图腾"
+          },
+          {
+            "id": "barbarian-rage-75",
+            "name": "醉步"
+          },
+          {
+            "id": "barbarian-rage-76",
+            "name": "猎巫人"
+          },
+          {
+            "id": "barbarian-rage-77",
+            "name": "可选能力 77"
+          },
+          {
+            "id": "barbarian-rage-78",
+            "name": "兽性攀爬"
+          },
+          {
+            "id": "barbarian-rage-79",
+            "name": "兽性飞跃者"
+          },
+          {
+            "id": "barbarian-rage-80",
+            "name": "兽性泳者"
+          },
+          {
+            "id": "barbarian-rage-81",
+            "name": "流血猛击"
+          },
+          {
+            "id": "barbarian-rage-82",
+            "name": "人体棍棒"
+          },
+          {
+            "id": "barbarian-rage-83",
+            "name": "致残猛击"
+          },
+          {
+            "id": "barbarian-rage-84",
+            "name": "致命精确"
+          },
+          {
+            "id": "barbarian-rage-85",
+            "name": "龙图腾"
+          },
+          {
+            "id": "barbarian-rage-86",
+            "name": "龙抗性"
+          },
+          {
+            "id": "barbarian-rage-87",
+            "name": "龙翼"
+          },
+          {
+            "id": "barbarian-rage-88",
+            "name": "吞噬魔法"
+          },
+          {
+            "id": "barbarian-rage-89",
+            "name": "幽魂狂暴者"
+          },
+          {
+            "id": "barbarian-rage-90",
+            "name": "高等大地之击"
+          },
+          {
+            "id": "barbarian-rage-91",
+            "name": "高等生命守护"
+          },
+          {
+            "id": "barbarian-rage-92",
+            "name": "蜂群图腾"
+          },
+          {
+            "id": "barbarian-rage-93",
+            "name": "蜂群图腾守护"
+          },
+          {
+            "id": "barbarian-rage-94",
+            "name": "蜂群图腾毒素"
+          },
+          {
+            "id": "barbarian-rage-95",
+            "name": "致死精确"
+          },
+          {
+            "id": "barbarian-rage-96",
+            "name": "完美明晰"
+          },
+          {
+            "id": "barbarian-rage-97",
+            "name": "原始嗅觉"
+          },
+          {
+            "id": "barbarian-rage-98",
+            "name": "自发闪避"
+          },
+          {
+            "id": "barbarian-rage-99",
+            "name": "活力重生"
+          },
+          {
+            "id": "barbarian-rage-100",
+            "name": "生生不息"
+          },
+          {
+            "id": "barbarian-rage-101",
+            "name": "生机盎然"
+          },
+          {
+            "id": "barbarian-rage-102",
+            "name": "敏锐精确"
+          },
+          {
+            "id": "barbarian-rage-103",
+            "name": "破甲祛法"
+          },
+          {
+            "id": "barbarian-rage-104",
+            "name": "奋力冲刺"
+          },
+          {
+            "id": "barbarian-rage-105",
+            "name": "破除强化"
+          },
+          {
+            "id": "barbarian-rage-106",
+            "name": "世界之蛇图腾"
+          },
+          {
+            "id": "barbarian-rage-107",
+            "name": "世界之蛇圣灵"
+          },
+          {
+            "id": "barbarian-rage-108",
+            "name": "与世界之蛇合一"
+          },
+          {
+            "id": "barbarian-rage-109",
+            "name": "震耳战呼"
+          },
+          {
+            "id": "barbarian-rage-110",
+            "name": "凶暴坚韧"
+          },
+          {
+            "id": "barbarian-rage-111",
+            "name": "狂暴飞翔"
+          },
+          {
+            "id": "barbarian-rage-112",
+            "name": "通彻澄明"
+          },
+          {
+            "id": "barbarian-rage-113",
+            "name": "深渊之血"
+          },
+          {
+            "id": "barbarian-rage-114",
+            "name": "高等深渊之血"
+          },
+          {
+            "id": "barbarian-rage-115",
+            "name": "次等深渊之血"
+          },
+          {
+            "id": "barbarian-rage-116",
+            "name": "天界之血"
+          },
+          {
+            "id": "barbarian-rage-117",
+            "name": "高等天界之血"
+          },
+          {
+            "id": "barbarian-rage-118",
+            "name": "次等天界之血"
+          },
+          {
+            "id": "barbarian-rage-119",
+            "name": "巨龙之血"
+          },
+          {
+            "id": "barbarian-rage-120",
+            "name": "高等巨龙之血"
+          },
+          {
+            "id": "barbarian-rage-121",
+            "name": "次等巨龙之血"
+          },
+          {
+            "id": "barbarian-rage-122",
+            "name": "元素之血"
+          },
+          {
+            "id": "barbarian-rage-123",
+            "name": "高等元素之血"
+          },
+          {
+            "id": "barbarian-rage-124",
+            "name": "次等元素之血"
+          },
+          {
+            "id": "barbarian-rage-125",
+            "name": "妖精之血"
+          },
+          {
+            "id": "barbarian-rage-126",
+            "name": "高等妖精之血"
+          },
+          {
+            "id": "barbarian-rage-127",
+            "name": "次等妖精之血"
+          },
+          {
+            "id": "barbarian-rage-128",
+            "name": "九狱之血"
+          },
+          {
+            "id": "barbarian-rage-129",
+            "name": "高等九狱之血"
+          },
+          {
+            "id": "barbarian-rage-130",
+            "name": "次等九狱之血"
+          },
+          {
+            "id": "barbarian-rage-131",
+            "name": "亡灵之血"
+          },
+          {
+            "id": "barbarian-rage-132",
+            "name": "高等亡灵之血"
+          },
+          {
+            "id": "barbarian-rage-133",
+            "name": "次等亡灵之血"
+          },
+          {
+            "id": "barbarian-rage-134",
+            "name": "原祖图腾"
+          },
+          {
+            "id": "barbarian-rage-135",
+            "name": "次等原祖图腾"
+          },
+          {
+            "id": "barbarian-rage-136",
+            "name": "高等原祖图腾"
+          },
+          {
+            "id": "barbarian-rage-137",
+            "name": "迷离冲锋"
+          },
+          {
+            "id": "barbarian-rage-138",
+            "name": "高等迷离冲锋"
+          },
+          {
+            "id": "barbarian-rage-139",
+            "name": "暴雨怒掷"
+          },
+          {
+            "id": "barbarian-rage-140",
+            "name": "手指舞"
+          },
+          {
+            "id": "barbarian-rage-141",
+            "name": "野蛮暴投"
+          },
+          {
+            "id": "barbarian-rage-142",
+            "name": "牙通牙"
+          },
+          {
+            "id": "barbarian-rage-143",
+            "name": "次等暴君图腾"
+          },
+          {
+            "id": "barbarian-rage-144",
+            "name": "暴君图腾"
+          },
+          {
+            "id": "barbarian-rage-145",
+            "name": "高等暴君图腾"
+          },
+          {
+            "id": "barbarian-rage-146",
+            "name": "春之怒"
+          },
+          {
+            "id": "barbarian-rage-147",
+            "name": "夏之怒"
+          },
+          {
+            "id": "barbarian-rage-148",
+            "name": "秋之怒"
+          },
+          {
+            "id": "barbarian-rage-149",
+            "name": "冬之怒"
+          },
+          {
+            "id": "barbarian-rage-150",
+            "name": "嘶嘶之怒"
+          },
+          {
+            "id": "barbarian-rage-151",
+            "name": "嘶嘶之怒毒素"
+          },
+          {
+            "id": "barbarian-rage-152",
+            "name": "蜥蜴步伐"
+          }
+        ]
+      }
     },
     {
       "id": "bard",
       "name": "吟游诗人",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d8",
-      "icon": "sem:class.bard.music",
+      "skillRanksPerLevel": 6,
+      "classSkills": [
+        "特技",
+        "估价",
+        "唬骗",
+        "攀爬",
+        "工艺",
+        "交涉",
+        "易容",
+        "脱逃",
+        "威吓",
+        "语言学",
+        "察觉",
+        "表演",
+        "专业",
+        "察言观色",
+        "巧手",
+        "法术辨识",
+        "隐匿",
+        "使用魔法装置",
+        "知识（奥秘）",
+        "知识（地城）",
+        "知识（工程）",
+        "知识（地理）",
+        "知识（历史）",
+        "知识（地方）",
+        "知识（自然）",
+        "知识（贵族）",
+        "知识（位面）",
+        "知识（宗教）"
+      ],
+      "levelTable": [
+        {
+          "bab": 0,
+          "fort": 0,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 1,
+          "fort": 0,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 2,
+          "fort": 1,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 3,
+          "fort": 1,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 3,
+          "fort": 1,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 4,
+          "fort": 2,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 5,
+          "fort": 2,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 6,
+          "fort": 2,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 6,
+          "fort": 3,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 7,
+          "fort": 3,
+          "ref": 7,
+          "will": 7
+        },
+        {
+          "bab": 8,
+          "fort": 3,
+          "ref": 7,
+          "will": 7
+        },
+        {
+          "bab": 9,
+          "fort": 4,
+          "ref": 8,
+          "will": 8
+        },
+        {
+          "bab": 9,
+          "fort": 4,
+          "ref": 8,
+          "will": 8
+        },
+        {
+          "bab": 10,
+          "fort": 4,
+          "ref": 9,
+          "will": 9
+        },
+        {
+          "bab": 11,
+          "fort": 5,
+          "ref": 9,
+          "will": 9
+        },
+        {
+          "bab": 12,
+          "fort": 5,
+          "ref": 10,
+          "will": 10
+        },
+        {
+          "bab": 12,
+          "fort": 5,
+          "ref": 10,
+          "will": 10
+        },
+        {
+          "bab": 13,
+          "fort": 6,
+          "ref": 11,
+          "will": 11
+        },
+        {
+          "bab": 14,
+          "fort": 6,
+          "ref": 11,
+          "will": 11
+        },
+        {
+          "bab": 15,
+          "fort": 6,
+          "ref": 12,
+          "will": 12
+        }
+      ],
       "babProgression": "medium",
       "saveProgressions": {
         "fort": "poor",
         "ref": "good",
         "will": "good"
       },
-      "skillRanksPerLevel": 6,
-      "maxLevel": 20,
-      "summary": "兼顾奥术施法、激励演出与技能专精的支援职业。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "arcane",
         "support"
       ],
+      "classFeatures": [
+        {
+          "id": "brd-knowledge",
+          "level": 1,
+          "name": "吟游诗人知识",
+          "description": "所有知识技能检定获得一半职业等级加值。",
+          "starterOrder": 0,
+          "ruleKey": "逸闻知识"
+        },
+        {
+          "id": "brd-performance",
+          "level": 1,
+          "name": "吟游诗人表演",
+          "description": "可通过表演鼓舞勇气、魅惑敌人或反制音波。",
+          "starterOrder": 1,
+          "ruleKey": "吟游表演"
+        },
+        {
+          "id": "bard-1-3",
+          "level": 1,
+          "name": "戏法",
+          "generated": true
+        },
+        {
+          "id": "bard-1-4",
+          "level": 1,
+          "name": "破咒曲",
+          "generated": true
+        },
+        {
+          "id": "bard-1-5",
+          "level": 1,
+          "name": "清心",
+          "generated": true
+        },
+        {
+          "id": "bard-1-6",
+          "level": 1,
+          "name": "迷魂",
+          "generated": true
+        },
+        {
+          "id": "bard-1-7",
+          "level": 1,
+          "name": "激发勇气+1",
+          "generated": true
+        },
+        {
+          "id": "brd-versatile-perf",
+          "level": 2,
+          "name": "多才多艺",
+          "description": "以表演检定替代两项关联技能。",
+          "starterOrder": 2,
+          "ruleKey": "触类旁通"
+        },
+        {
+          "id": "brd-well-versed",
+          "level": 2,
+          "name": "博学多闻",
+          "description": "对抗音波、语言依赖与吟游表演豁免 +4。",
+          "starterOrder": 3,
+          "ruleKey": "通晓音律"
+        },
+        {
+          "id": "bard-3-1",
+          "level": 3,
+          "name": "吟游诗人 · 3 级能力 10",
+          "generated": true
+        },
+        {
+          "id": "bard-5-1",
+          "level": 5,
+          "name": "激发勇气+2",
+          "generated": true
+        },
+        {
+          "id": "brd-lore-master",
+          "level": 5,
+          "name": "学识大师",
+          "description": "知识技能可常驻取 10，每日可取 20。",
+          "starterOrder": 4,
+          "ruleKey": "博学每日1次"
+        },
+        {
+          "id": "bard-6-1",
+          "level": 6,
+          "name": "暗示",
+          "generated": true
+        },
+        {
+          "id": "bard-6-2",
+          "level": 6,
+          "name": "触类旁通",
+          "generated": true
+        },
+        {
+          "id": "bard-7-1",
+          "level": 7,
+          "name": "吟游诗人 · 7 级能力 15",
+          "generated": true
+        },
+        {
+          "id": "bard-8-1",
+          "level": 8,
+          "name": "末日丧歌",
+          "generated": true
+        },
+        {
+          "id": "bard-9-1",
+          "level": 9,
+          "name": "吟游诗人 · 9 级能力 17",
+          "generated": true
+        },
+        {
+          "id": "brd-jack-of-all-trades",
+          "level": 10,
+          "name": "万事通",
+          "description": "可使用所有未受训技能。",
+          "starterOrder": 5,
+          "ruleKey": "万事通"
+        },
+        {
+          "id": "bard-10-2",
+          "level": 10,
+          "name": "触类旁通",
+          "generated": true
+        },
+        {
+          "id": "bard-11-1",
+          "level": 11,
+          "name": "吟游诗人 · 11 级能力 20",
+          "generated": true
+        },
+        {
+          "id": "bard-11-2",
+          "level": 11,
+          "name": "激发勇气+3",
+          "generated": true
+        },
+        {
+          "id": "bard-11-3",
+          "level": 11,
+          "name": "博学每日2次",
+          "generated": true
+        },
+        {
+          "id": "bard-12-1",
+          "level": 12,
+          "name": "安神",
+          "generated": true
+        },
+        {
+          "id": "bard-14-1",
+          "level": 14,
+          "name": "恐惧魔音",
+          "generated": true
+        },
+        {
+          "id": "bard-14-2",
+          "level": 14,
+          "name": "触类旁通",
+          "generated": true
+        },
+        {
+          "id": "bard-15-1",
+          "level": 15,
+          "name": "吟游诗人 · 15 级能力 26",
+          "generated": true
+        },
+        {
+          "id": "bard-15-2",
+          "level": 15,
+          "name": "激发豪情",
+          "generated": true
+        },
+        {
+          "id": "bard-17-1",
+          "level": 17,
+          "name": "激发勇气+4",
+          "generated": true
+        },
+        {
+          "id": "bard-17-2",
+          "level": 17,
+          "name": "博学每日3次",
+          "generated": true
+        },
+        {
+          "id": "bard-18-1",
+          "level": 18,
+          "name": "群体暗示",
+          "generated": true
+        },
+        {
+          "id": "bard-18-2",
+          "level": 18,
+          "name": "触类旁通",
+          "generated": true
+        },
+        {
+          "id": "bard-19-1",
+          "level": 19,
+          "name": "吟游诗人 · 19 级能力 32",
+          "generated": true
+        },
+        {
+          "id": "brd-deadly-performance",
+          "level": 20,
+          "name": "致命演出",
+          "description": "以表演令单个目标致死或震慑。",
+          "starterOrder": 6,
+          "ruleKey": "夺命表演"
+        }
+      ],
+      "spellListKey": "吟游诗人",
       "spellcasting": {
         "ability": "cha",
+        "tradition": "arcane",
         "type": "spontaneous",
         "maxSpellLevel": 6
       },
       "spellSlotsByLevel": {
         "1": {
-          "0": 4,
           "1": 1
         },
         "2": {
-          "0": 5,
           "1": 2
         },
         "3": {
-          "0": 6,
           "1": 3
         },
         "4": {
-          "0": 6,
           "1": 3,
           "2": 1
         },
         "5": {
-          "0": 6,
           "1": 4,
           "2": 2
         },
         "6": {
-          "0": 6,
           "1": 4,
           "2": 3
         },
         "7": {
-          "0": 6,
           "1": 4,
           "2": 3,
           "3": 1
         },
         "8": {
-          "0": 6,
           "1": 4,
           "2": 4,
           "3": 2
         },
         "9": {
-          "0": 6,
           "1": 5,
           "2": 4,
           "3": 3
         },
         "10": {
-          "0": 6,
           "1": 5,
           "2": 4,
           "3": 3,
           "4": 1
         },
         "11": {
-          "0": 6,
           "1": 5,
           "2": 4,
           "3": 4,
           "4": 2
         },
         "12": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 4,
           "4": 3
         },
         "13": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 4,
@@ -218,7 +1475,6 @@
           "5": 1
         },
         "14": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 4,
@@ -226,7 +1482,6 @@
           "5": 2
         },
         "15": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 5,
@@ -234,7 +1489,6 @@
           "5": 3
         },
         "16": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 5,
@@ -243,7 +1497,6 @@
           "6": 1
         },
         "17": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 5,
@@ -252,7 +1505,6 @@
           "6": 2
         },
         "18": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 5,
@@ -261,16 +1513,14 @@
           "6": 3
         },
         "19": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 5,
           "4": 5,
-          "5": 5,
+          "5": 4,
           "6": 4
         },
         "20": {
-          "0": 6,
           "1": 5,
           "2": 5,
           "3": 5,
@@ -279,257 +1529,320 @@
           "6": 5
         }
       },
-      "classFeatures": [
-        {
-          "id": "brd-knowledge",
-          "level": 1,
-          "name": "吟游诗人知识",
-          "description": "所有知识技能检定获得一半职业等级加值。"
+      "spellsKnownByLevel": {
+        "1": {
+          "0": 4,
+          "1": 2
         },
-        {
-          "id": "brd-performance",
-          "level": 1,
-          "name": "吟游诗人表演",
-          "description": "可通过表演鼓舞勇气、魅惑敌人或反制音波。"
+        "2": {
+          "0": 5,
+          "1": 3
         },
-        {
-          "id": "brd-versatile-perf",
-          "level": 2,
-          "name": "多才多艺",
-          "description": "以表演检定替代两项关联技能。"
+        "3": {
+          "0": 6,
+          "1": 4
         },
-        {
-          "id": "brd-well-versed",
-          "level": 2,
-          "name": "博学多闻",
-          "description": "对抗音波、语言依赖与吟游表演豁免 +4。"
+        "4": {
+          "0": 6,
+          "1": 4,
+          "2": 2
         },
-        {
-          "id": "brd-lore-master",
-          "level": 5,
-          "name": "学识大师",
-          "description": "知识技能可常驻取 10，每日可取 20。"
+        "5": {
+          "0": 6,
+          "1": 4,
+          "2": 3
         },
-        {
-          "id": "brd-jack-of-all-trades",
-          "level": 10,
-          "name": "万事通",
-          "description": "可使用所有未受训技能。"
+        "6": {
+          "0": 6,
+          "1": 4,
+          "2": 4
         },
-        {
-          "id": "brd-deadly-performance",
-          "level": 20,
-          "name": "致命演出",
-          "description": "以表演令单个目标致死或震慑。"
+        "7": {
+          "0": 6,
+          "1": 5,
+          "2": 4,
+          "3": 2
+        },
+        "8": {
+          "0": 6,
+          "1": 5,
+          "2": 4,
+          "3": 3
+        },
+        "9": {
+          "0": 6,
+          "1": 5,
+          "2": 4,
+          "3": 4
+        },
+        "10": {
+          "0": 6,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 2
+        },
+        "11": {
+          "0": 6,
+          "1": 6,
+          "2": 5,
+          "3": 4,
+          "4": 3
+        },
+        "12": {
+          "0": 6,
+          "1": 6,
+          "2": 5,
+          "3": 4,
+          "4": 4
+        },
+        "13": {
+          "0": 6,
+          "1": 6,
+          "2": 5,
+          "3": 5,
+          "4": 4,
+          "5": 2
+        },
+        "14": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 4,
+          "5": 3
+        },
+        "15": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 4,
+          "5": 4
+        },
+        "16": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 5,
+          "5": 4,
+          "6": 2
+        },
+        "17": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 4,
+          "6": 3
+        },
+        "18": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 4,
+          "6": 4
+        },
+        "19": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 5,
+          "6": 4
+        },
+        "20": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 5,
+          "6": 5
         }
-      ]
+      },
+      "icon": "sem:class.bard.music",
+      "summary": "兼顾奥术施法、激励演出与技能专精的支援职业。"
     },
     {
       "id": "cleric",
       "name": "牧师",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d8",
-      "icon": "sem:class.divine.cleric",
+      "skillRanksPerLevel": 2,
+      "classSkills": [
+        "估价",
+        "工艺",
+        "交涉",
+        "医疗",
+        "语言学",
+        "专业",
+        "察言观色",
+        "法术辨识",
+        "知识（奥秘）",
+        "知识（历史）",
+        "知识（贵族）",
+        "知识（位面）",
+        "知识（宗教）"
+      ],
+      "levelTable": [
+        {
+          "bab": 0,
+          "fort": 2,
+          "ref": 0,
+          "will": 2
+        },
+        {
+          "bab": 1,
+          "fort": 3,
+          "ref": 0,
+          "will": 3
+        },
+        {
+          "bab": 2,
+          "fort": 3,
+          "ref": 1,
+          "will": 3
+        },
+        {
+          "bab": 3,
+          "fort": 4,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 3,
+          "fort": 4,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 4,
+          "fort": 5,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 5,
+          "fort": 5,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 6,
+          "fort": 6,
+          "ref": 2,
+          "will": 6
+        },
+        {
+          "bab": 6,
+          "fort": 6,
+          "ref": 3,
+          "will": 6
+        },
+        {
+          "bab": 7,
+          "fort": 7,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 8,
+          "fort": 7,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 9,
+          "fort": 8,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 9,
+          "fort": 8,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 10,
+          "fort": 9,
+          "ref": 4,
+          "will": 9
+        },
+        {
+          "bab": 11,
+          "fort": 9,
+          "ref": 5,
+          "will": 9
+        },
+        {
+          "bab": 12,
+          "fort": 10,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 12,
+          "fort": 10,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 13,
+          "fort": 11,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 14,
+          "fort": 11,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 15,
+          "fort": 12,
+          "ref": 6,
+          "will": 12
+        }
+      ],
       "babProgression": "medium",
       "saveProgressions": {
         "fort": "good",
         "ref": "poor",
         "will": "good"
       },
-      "skillRanksPerLevel": 2,
-      "maxLevel": 20,
-      "summary": "引导神圣能量、掌握治疗与九环神术的核心辅助。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "divine",
         "caster"
       ],
-      "spellcasting": {
-        "ability": "wis",
-        "type": "prepared",
-        "maxSpellLevel": 9
-      },
-      "spellSlotsByLevel": {
-        "1": {
-          "0": 3,
-          "1": 1
-        },
-        "2": {
-          "0": 4,
-          "1": 2
-        },
-        "3": {
-          "0": 4,
-          "1": 2,
-          "2": 1
-        },
-        "4": {
-          "0": 4,
-          "1": 3,
-          "2": 2
-        },
-        "5": {
-          "0": 4,
-          "1": 3,
-          "2": 2,
-          "3": 1
-        },
-        "6": {
-          "0": 4,
-          "1": 3,
-          "2": 3,
-          "3": 2
-        },
-        "7": {
-          "0": 4,
-          "1": 4,
-          "2": 3,
-          "3": 2,
-          "4": 1
-        },
-        "8": {
-          "0": 4,
-          "1": 4,
-          "2": 3,
-          "3": 3,
-          "4": 2
-        },
-        "9": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 3,
-          "4": 2,
-          "5": 1
-        },
-        "10": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 3,
-          "4": 3,
-          "5": 2
-        },
-        "11": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 3,
-          "5": 2,
-          "6": 1
-        },
-        "12": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 3,
-          "5": 3,
-          "6": 2
-        },
-        "13": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 3,
-          "6": 2,
-          "7": 1
-        },
-        "14": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 3,
-          "6": 3,
-          "7": 2
-        },
-        "15": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 4,
-          "6": 3,
-          "7": 2,
-          "8": 1
-        },
-        "16": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 4,
-          "6": 3,
-          "7": 3,
-          "8": 2
-        },
-        "17": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 4,
-          "6": 4,
-          "7": 3,
-          "8": 2,
-          "9": 1
-        },
-        "18": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 4,
-          "6": 4,
-          "7": 3,
-          "8": 3,
-          "9": 2
-        },
-        "19": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 4,
-          "6": 4,
-          "7": 4,
-          "8": 3,
-          "9": 3
-        },
-        "20": {
-          "0": 4,
-          "1": 4,
-          "2": 4,
-          "3": 4,
-          "4": 4,
-          "5": 4,
-          "6": 4,
-          "7": 4,
-          "8": 4,
-          "9": 4
-        }
-      },
       "classFeatures": [
         {
           "id": "clr-aura",
           "level": 1,
           "name": "神圣灵光",
-          "description": "散发与信仰神祇一致的强烈灵光。"
+          "description": "散发与信仰神祇一致的强烈灵光。",
+          "starterOrder": 0,
+          "ruleKey": "灵氲"
         },
         {
           "id": "clr-channel",
           "level": 1,
           "name": "引导能量",
-          "description": "引导正能量或负能量进行范围治疗或伤害。"
+          "description": "引导正能量或负能量进行范围治疗或伤害。",
+          "starterOrder": 1,
+          "ruleKey": "引导能量1d6"
         },
         {
           "id": "clr-domain",
@@ -561,31 +1874,77 @@
                 "description": "提供豁免加值与神圣结界。"
               }
             ]
-          }
+          },
+          "starterOrder": 2,
+          "ruleKey": "领域",
+          "choiceRef": "domains",
+          "chooseCount": 2
+        },
+        {
+          "id": "cleric-1-4",
+          "level": 1,
+          "name": "祷念",
+          "generated": true
+        },
+        {
+          "id": "cleric-3-1",
+          "level": 3,
+          "name": "引导能量2d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-5-1",
+          "level": 5,
+          "name": "引导能量3d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-7-1",
+          "level": 7,
+          "name": "引导能量4d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-9-1",
+          "level": 9,
+          "name": "引导能量5d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-11-1",
+          "level": 11,
+          "name": "引导能量6d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-13-1",
+          "level": 13,
+          "name": "引导能量7d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-15-1",
+          "level": 15,
+          "name": "引导能量8d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-17-1",
+          "level": 17,
+          "name": "引导能量9d6",
+          "generated": true
+        },
+        {
+          "id": "cleric-19-1",
+          "level": 19,
+          "name": "引导能量10d6",
+          "generated": true
         }
-      ]
-    },
-    {
-      "id": "druid",
-      "name": "德鲁伊",
-      "hitDie": "d8",
-      "icon": "sem:class.nature.druid",
-      "babProgression": "medium",
-      "saveProgressions": {
-        "fort": "good",
-        "ref": "poor",
-        "will": "good"
-      },
-      "skillRanksPerLevel": 4,
-      "maxLevel": 20,
-      "summary": "自然神术施法者，拥有动物伙伴与荒野变形能力。",
-      "tags": [
-        "core",
-        "divine",
-        "nature"
       ],
+      "spellListKey": "牧师",
       "spellcasting": {
         "ability": "wis",
+        "tradition": "divine",
         "type": "prepared",
         "maxSpellLevel": 9
       },
@@ -759,6 +2118,461 @@
           "9": 4
         }
       },
+      "bonusSlotsByLevel": {
+        "1": {
+          "1": 1
+        },
+        "2": {
+          "1": 1
+        },
+        "3": {
+          "1": 1,
+          "2": 1
+        },
+        "4": {
+          "1": 1,
+          "2": 1
+        },
+        "5": {
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "6": {
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "7": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1
+        },
+        "8": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1
+        },
+        "9": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        },
+        "10": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        },
+        "11": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1
+        },
+        "12": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1
+        },
+        "13": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1
+        },
+        "14": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1
+        },
+        "15": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "16": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "17": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "18": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "19": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "20": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        }
+      },
+      "icon": "sem:class.divine.cleric",
+      "summary": "引导神圣能量、掌握治疗与九环神术的核心辅助。",
+      "optionGroups": {
+        "domains": [
+          {
+            "id": "cleric-domains-1",
+            "name": "气领域"
+          },
+          {
+            "id": "cleric-domains-2",
+            "name": "动物领域"
+          },
+          {
+            "id": "cleric-domains-3",
+            "name": "手艺领域"
+          },
+          {
+            "id": "cleric-domains-4",
+            "name": "混乱领域"
+          },
+          {
+            "id": "cleric-domains-5",
+            "name": "魅惑领域"
+          },
+          {
+            "id": "cleric-domains-6",
+            "name": "团队领域"
+          },
+          {
+            "id": "cleric-domains-7",
+            "name": "黑暗领域"
+          },
+          {
+            "id": "cleric-domains-8",
+            "name": "死亡领域"
+          },
+          {
+            "id": "cleric-domains-9",
+            "name": "毁灭领域"
+          },
+          {
+            "id": "cleric-domains-10",
+            "name": "土领域"
+          },
+          {
+            "id": "cleric-domains-11",
+            "name": "邪恶领域"
+          },
+          {
+            "id": "cleric-domains-12",
+            "name": "火领域"
+          },
+          {
+            "id": "cleric-domains-13",
+            "name": "荣耀领域"
+          },
+          {
+            "id": "cleric-domains-14",
+            "name": "善良领域"
+          },
+          {
+            "id": "cleric-domains-15",
+            "name": "医疗领域"
+          },
+          {
+            "id": "cleric-domains-16",
+            "name": "知识领域"
+          },
+          {
+            "id": "cleric-domains-17",
+            "name": "秩序领域"
+          },
+          {
+            "id": "cleric-domains-18",
+            "name": "解放领域"
+          },
+          {
+            "id": "cleric-domains-19",
+            "name": "机运领域"
+          },
+          {
+            "id": "cleric-domains-20",
+            "name": "狂乱领域"
+          },
+          {
+            "id": "cleric-domains-21",
+            "name": "魔法领域"
+          },
+          {
+            "id": "cleric-domains-22",
+            "name": "高贵领域"
+          },
+          {
+            "id": "cleric-domains-23",
+            "name": "植物领域"
+          },
+          {
+            "id": "cleric-domains-24",
+            "name": "防护领域"
+          },
+          {
+            "id": "cleric-domains-25",
+            "name": "安眠领域"
+          },
+          {
+            "id": "cleric-domains-26",
+            "name": "符文领域"
+          },
+          {
+            "id": "cleric-domains-27",
+            "name": "力量领域"
+          },
+          {
+            "id": "cleric-domains-28",
+            "name": "太阳领域"
+          },
+          {
+            "id": "cleric-domains-29",
+            "name": "旅行领域"
+          },
+          {
+            "id": "cleric-domains-30",
+            "name": "诡术领域"
+          },
+          {
+            "id": "cleric-domains-31",
+            "name": "战争领域"
+          },
+          {
+            "id": "cleric-domains-32",
+            "name": "水领域"
+          },
+          {
+            "id": "cleric-domains-33",
+            "name": "天气领域"
+          },
+          {
+            "id": "cleric-domains-34",
+            "name": "鳞类领域"
+          },
+          {
+            "id": "cleric-domains-35",
+            "name": "虚空领域"
+          }
+        ]
+      }
+    },
+    {
+      "id": "druid",
+      "name": "德鲁伊",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
+      "hitDie": "d8",
+      "skillRanksPerLevel": 4,
+      "classSkills": [
+        "攀爬",
+        "工艺",
+        "飞行",
+        "驯养动物",
+        "医疗",
+        "察觉",
+        "专业",
+        "骑术",
+        "法术辨识",
+        "生存",
+        "游泳",
+        "知识（地理）",
+        "知识（自然）"
+      ],
+      "levelTable": [
+        {
+          "bab": 0,
+          "fort": 2,
+          "ref": 0,
+          "will": 2
+        },
+        {
+          "bab": 1,
+          "fort": 3,
+          "ref": 0,
+          "will": 3
+        },
+        {
+          "bab": 2,
+          "fort": 3,
+          "ref": 1,
+          "will": 3
+        },
+        {
+          "bab": 3,
+          "fort": 4,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 3,
+          "fort": 4,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 4,
+          "fort": 5,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 5,
+          "fort": 5,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 6,
+          "fort": 6,
+          "ref": 2,
+          "will": 6
+        },
+        {
+          "bab": 6,
+          "fort": 6,
+          "ref": 3,
+          "will": 6
+        },
+        {
+          "bab": 7,
+          "fort": 7,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 8,
+          "fort": 7,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 9,
+          "fort": 8,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 9,
+          "fort": 8,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 10,
+          "fort": 9,
+          "ref": 4,
+          "will": 9
+        },
+        {
+          "bab": 11,
+          "fort": 9,
+          "ref": 5,
+          "will": 9
+        },
+        {
+          "bab": 12,
+          "fort": 10,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 12,
+          "fort": 10,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 13,
+          "fort": 11,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 14,
+          "fort": 11,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 15,
+          "fort": 12,
+          "ref": 6,
+          "will": 12
+        }
+      ],
+      "babProgression": "medium",
+      "saveProgressions": {
+        "fort": "good",
+        "ref": "poor",
+        "will": "good"
+      },
+      "support": "assisted",
+      "missing": [],
+      "tags": [
+        "core",
+        "divine",
+        "nature"
+      ],
       "classFeatures": [
         {
           "id": "drd-nature-bond",
@@ -780,54 +2594,545 @@
                 "description": "获得一个自然系领域法术与能力。"
               }
             ]
-          }
+          },
+          "starterOrder": 0,
+          "ruleKey": "自然纽带",
+          "choiceRef": "druid",
+          "chooseCount": 1
         },
         {
           "id": "drd-nature-sense",
           "level": 1,
           "name": "自然感知",
-          "description": "自然知识与生存检定 +2。"
+          "description": "自然知识与生存检定 +2。",
+          "starterOrder": 1,
+          "ruleKey": "自然智识"
+        },
+        {
+          "id": "druid-1-3",
+          "level": 1,
+          "name": "祷念",
+          "generated": true
+        },
+        {
+          "id": "druid-1-4",
+          "level": 1,
+          "name": "野性认同",
+          "generated": true
         },
         {
           "id": "drd-woodland-stride",
           "level": 2,
           "name": "林地穿行",
-          "description": "无视自然灌木与荆棘地形减速。"
+          "description": "无视自然灌木与荆棘地形减速。",
+          "starterOrder": 2,
+          "ruleKey": "穿林步"
+        },
+        {
+          "id": "druid-3-1",
+          "level": 3,
+          "name": "无踪步",
+          "generated": true
+        },
+        {
+          "id": "druid-4-1",
+          "level": 4,
+          "name": "抗自然诱惑",
+          "generated": true
         },
         {
           "id": "drd-wild-shape",
           "level": 4,
           "name": "荒野变形",
-          "description": "化身为动物、元素或植物形态。"
+          "description": "化身为动物、元素或植物形态。",
+          "starterOrder": 3,
+          "ruleKey": "自然变身每天1次"
+        },
+        {
+          "id": "druid-6-1",
+          "level": 6,
+          "name": "自然变身每天2次",
+          "generated": true
+        },
+        {
+          "id": "druid-8-1",
+          "level": 8,
+          "name": "自然变身每天3次",
+          "generated": true
         },
         {
           "id": "drd-venom-immunity",
           "level": 9,
           "name": "毒素免疫",
-          "description": "免疫一切毒素效果。"
+          "description": "免疫一切毒素效果。",
+          "starterOrder": 4,
+          "ruleKey": "毒素免疫"
+        },
+        {
+          "id": "druid-10-1",
+          "level": 10,
+          "name": "自然变身每天4次",
+          "generated": true
+        },
+        {
+          "id": "druid-12-1",
+          "level": 12,
+          "name": "自然变身每天5次",
+          "generated": true
+        },
+        {
+          "id": "druid-13-1",
+          "level": 13,
+          "name": "千面万相",
+          "generated": true
+        },
+        {
+          "id": "druid-14-1",
+          "level": 14,
+          "name": "自然变身每天6次",
+          "generated": true
         },
         {
           "id": "drd-timeless-body",
           "level": 15,
           "name": "永恒之躯",
-          "description": "不再承受衰老减值。"
+          "description": "不再承受衰老减值。",
+          "starterOrder": 5,
+          "ruleKey": "不老身躯"
+        },
+        {
+          "id": "druid-16-1",
+          "level": 16,
+          "name": "自然变身每天7次",
+          "generated": true
+        },
+        {
+          "id": "druid-18-1",
+          "level": 18,
+          "name": "自然变身每天8次",
+          "generated": true
+        },
+        {
+          "id": "druid-20-1",
+          "level": 20,
+          "name": "自然变身每天任意次",
+          "generated": true
         }
-      ]
+      ],
+      "spellListKey": "德鲁伊",
+      "spellcasting": {
+        "ability": "wis",
+        "tradition": "divine",
+        "type": "prepared",
+        "maxSpellLevel": 9
+      },
+      "spellSlotsByLevel": {
+        "1": {
+          "0": 3,
+          "1": 1
+        },
+        "2": {
+          "0": 4,
+          "1": 2
+        },
+        "3": {
+          "0": 4,
+          "1": 2,
+          "2": 1
+        },
+        "4": {
+          "0": 4,
+          "1": 3,
+          "2": 2
+        },
+        "5": {
+          "0": 4,
+          "1": 3,
+          "2": 2,
+          "3": 1
+        },
+        "6": {
+          "0": 4,
+          "1": 3,
+          "2": 3,
+          "3": 2
+        },
+        "7": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "8": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 3,
+          "4": 2
+        },
+        "9": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 2,
+          "5": 1
+        },
+        "10": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 3,
+          "5": 2
+        },
+        "11": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 2,
+          "6": 1
+        },
+        "12": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 3,
+          "5": 3,
+          "6": 2
+        },
+        "13": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 2,
+          "7": 1
+        },
+        "14": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 3,
+          "7": 2
+        },
+        "15": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 2,
+          "8": 1
+        },
+        "16": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 2
+        },
+        "17": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 2,
+          "9": 1
+        },
+        "18": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 3,
+          "8": 3,
+          "9": 2
+        },
+        "19": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 3,
+          "9": 3
+        },
+        "20": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 4,
+          "7": 4,
+          "8": 4,
+          "9": 4
+        }
+      },
+      "icon": "sem:class.nature.druid",
+      "summary": "自然神术施法者，拥有动物伙伴与荒野变形能力。",
+      "optionGroups": {
+        "druid": [
+          {
+            "id": "druid-druid-1",
+            "name": "可选能力 1"
+          },
+          {
+            "id": "druid-druid-2",
+            "name": "可选能力 2"
+          },
+          {
+            "id": "druid-druid-3",
+            "name": "可选能力 3"
+          },
+          {
+            "id": "druid-druid-4",
+            "name": "可选能力 4"
+          },
+          {
+            "id": "druid-druid-5",
+            "name": "可选能力 5"
+          },
+          {
+            "id": "druid-druid-6",
+            "name": "可选能力 6"
+          },
+          {
+            "id": "druid-druid-7",
+            "name": "可选能力 7"
+          },
+          {
+            "id": "druid-druid-8",
+            "name": "可选能力 8"
+          },
+          {
+            "id": "druid-druid-9",
+            "name": "可选能力 9"
+          },
+          {
+            "id": "druid-druid-10",
+            "name": "可选能力 10"
+          },
+          {
+            "id": "druid-druid-11",
+            "name": "可选能力 11"
+          },
+          {
+            "id": "druid-druid-12",
+            "name": "可选能力 12"
+          },
+          {
+            "id": "druid-druid-13",
+            "name": "可选能力 13"
+          },
+          {
+            "id": "druid-druid-14",
+            "name": "气领域"
+          },
+          {
+            "id": "druid-druid-15",
+            "name": "动物领域"
+          },
+          {
+            "id": "druid-druid-16",
+            "name": "土领域"
+          },
+          {
+            "id": "druid-druid-17",
+            "name": "火领域"
+          },
+          {
+            "id": "druid-druid-18",
+            "name": "植物领域"
+          },
+          {
+            "id": "druid-druid-19",
+            "name": "水领域"
+          },
+          {
+            "id": "druid-druid-20",
+            "name": "天气领域"
+          }
+        ]
+      }
     },
     {
       "id": "fighter",
       "name": "战士",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d10",
-      "icon": "sem:class.martial.warrior",
+      "skillRanksPerLevel": 2,
+      "classSkills": [
+        "攀爬",
+        "工艺",
+        "驯养动物",
+        "威吓",
+        "专业",
+        "骑术",
+        "生存",
+        "游泳",
+        "知识（地城）",
+        "知识（工程）"
+      ],
+      "levelTable": [
+        {
+          "bab": 1,
+          "fort": 2,
+          "ref": 0,
+          "will": 0
+        },
+        {
+          "bab": 2,
+          "fort": 3,
+          "ref": 0,
+          "will": 0
+        },
+        {
+          "bab": 3,
+          "fort": 3,
+          "ref": 1,
+          "will": 1
+        },
+        {
+          "bab": 4,
+          "fort": 4,
+          "ref": 1,
+          "will": 1
+        },
+        {
+          "bab": 5,
+          "fort": 4,
+          "ref": 1,
+          "will": 1
+        },
+        {
+          "bab": 6,
+          "fort": 5,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 7,
+          "fort": 5,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 8,
+          "fort": 6,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 10,
+          "fort": 7,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 11,
+          "fort": 7,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 12,
+          "fort": 8,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 13,
+          "fort": 8,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 14,
+          "fort": 9,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 15,
+          "fort": 9,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 16,
+          "fort": 10,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 17,
+          "fort": 10,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 18,
+          "fort": 11,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 19,
+          "fort": 11,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 20,
+          "fort": 12,
+          "ref": 6,
+          "will": 6
+        }
+      ],
       "babProgression": "full",
       "saveProgressions": {
         "fort": "good",
         "ref": "poor",
         "will": "poor"
       },
-      "skillRanksPerLevel": 2,
-      "maxLevel": 20,
-      "summary": "精通全系武器护甲与大量战斗专长的纯粹战线核心。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "martial",
@@ -864,7 +3169,11 @@
                 "description": "30 ft 内远程攻击与伤害 +1。"
               }
             ]
-          }
+          },
+          "starterOrder": 0,
+          "ruleKey": "奖励专长",
+          "choiceRef": "feat",
+          "chooseCount": 1
         },
         {
           "id": "ftr-bonus-feat-2",
@@ -891,54 +3200,452 @@
                 "description": "射击近战交战目标无 -4 减值。"
               }
             ]
-          }
+          },
+          "starterOrder": 1,
+          "ruleKey": "奖励专长",
+          "choiceRef": "feat",
+          "chooseCount": 1
         },
         {
           "id": "ftr-bravery",
           "level": 2,
           "name": "无畏",
-          "description": "对抗恐惧效果意志豁免 +1（每 4 级递增）。"
+          "description": "对抗恐惧效果意志豁免 +1（每 4 级递增）。",
+          "starterOrder": 2,
+          "ruleKey": "英勇+1"
         },
         {
           "id": "ftr-armor-training-1",
           "level": 3,
           "name": "护甲训练",
-          "description": "护甲检定减值降低且敏捷上限 +1。"
+          "description": "护甲检定减值降低且敏捷上限 +1。",
+          "starterOrder": 3,
+          "ruleKey": "盔甲训练1"
+        },
+        {
+          "id": "fighter-4-1",
+          "level": 4,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
         },
         {
           "id": "ftr-weapon-training-1",
           "level": 5,
           "name": "武器训练",
-          "description": "选定武器组攻击与伤害 +1（每 4 级递增）。"
+          "description": "选定武器组攻击与伤害 +1（每 4 级递增）。",
+          "starterOrder": 4,
+          "ruleKey": "武器训练1",
+          "choiceRef": "fighter",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-6-1",
+          "level": 6,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-6-2",
+          "level": 6,
+          "name": "英勇+2",
+          "generated": true
+        },
+        {
+          "id": "fighter-7-1",
+          "level": 7,
+          "name": "盔甲训练2",
+          "generated": true
+        },
+        {
+          "id": "fighter-8-1",
+          "level": 8,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-9-1",
+          "level": 9,
+          "name": "武器训练2",
+          "generated": true,
+          "choiceRef": "fighter",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-10-1",
+          "level": 10,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-10-2",
+          "level": 10,
+          "name": "英勇+3",
+          "generated": true
+        },
+        {
+          "id": "fighter-11-1",
+          "level": 11,
+          "name": "盔甲训练3",
+          "generated": true
+        },
+        {
+          "id": "fighter-12-1",
+          "level": 12,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-13-1",
+          "level": 13,
+          "name": "武器训练3",
+          "generated": true,
+          "choiceRef": "fighter",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-14-1",
+          "level": 14,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-14-2",
+          "level": 14,
+          "name": "英勇+4",
+          "generated": true
+        },
+        {
+          "id": "fighter-15-1",
+          "level": 15,
+          "name": "盔甲训练4",
+          "generated": true
+        },
+        {
+          "id": "fighter-16-1",
+          "level": 16,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-17-1",
+          "level": 17,
+          "name": "武器训练4",
+          "generated": true,
+          "choiceRef": "fighter",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-18-1",
+          "level": 18,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
+        },
+        {
+          "id": "fighter-18-2",
+          "level": 18,
+          "name": "英勇+5",
+          "generated": true
         },
         {
           "id": "ftr-armor-mastery",
           "level": 19,
           "name": "护甲大师",
-          "description": "穿戴护甲或持盾获得 DR 5/-。"
+          "description": "穿戴护甲或持盾获得 DR 5/-。",
+          "starterOrder": 5,
+          "ruleKey": "盔甲宗师"
+        },
+        {
+          "id": "fighter-20-1",
+          "level": 20,
+          "name": "奖励专长",
+          "generated": true,
+          "choiceRef": "feat",
+          "chooseCount": 1
         },
         {
           "id": "ftr-weapon-mastery",
           "level": 20,
           "name": "武器大师",
-          "description": "指定武器重击自动确认且倍率 +1。"
+          "description": "指定武器重击自动确认且倍率 +1。",
+          "starterOrder": 6,
+          "ruleKey": "武器宗师"
         }
-      ]
+      ],
+      "icon": "sem:class.martial.warrior",
+      "summary": "精通全系武器护甲与大量战斗专长的纯粹战线核心。",
+      "optionGroups": {
+        "feat": [
+          {
+            "id": "fighter-feat-1",
+            "name": "猛力攻击"
+          },
+          {
+            "id": "fighter-feat-2",
+            "name": "战斗反射"
+          },
+          {
+            "id": "fighter-feat-3",
+            "name": "闪避"
+          },
+          {
+            "id": "fighter-feat-4",
+            "name": "健壮"
+          },
+          {
+            "id": "fighter-feat-5",
+            "name": "寓守于攻"
+          },
+          {
+            "id": "fighter-feat-6",
+            "name": "精通先攻"
+          },
+          {
+            "id": "fighter-feat-7",
+            "name": "顺势斩"
+          },
+          {
+            "id": "fighter-feat-8",
+            "name": "武器专攻"
+          },
+          {
+            "id": "fighter-feat-9",
+            "name": "近距射击"
+          },
+          {
+            "id": "fighter-feat-10",
+            "name": "精准射击"
+          },
+          {
+            "id": "fighter-feat-11",
+            "name": "双武器战斗"
+          }
+        ],
+        "fighter": [
+          {
+            "id": "fighter-fighter-1",
+            "name": "斧"
+          },
+          {
+            "id": "fighter-fighter-2",
+            "name": "弓"
+          },
+          {
+            "id": "fighter-fighter-3",
+            "name": "近身武器"
+          },
+          {
+            "id": "fighter-fighter-4",
+            "name": "弩"
+          },
+          {
+            "id": "fighter-fighter-5",
+            "name": "双头武器"
+          },
+          {
+            "id": "fighter-fighter-6",
+            "name": "连枷"
+          },
+          {
+            "id": "fighter-fighter-7",
+            "name": "重刃"
+          },
+          {
+            "id": "fighter-fighter-8",
+            "name": "轻刃"
+          },
+          {
+            "id": "fighter-fighter-9",
+            "name": "天生武器"
+          },
+          {
+            "id": "fighter-fighter-10",
+            "name": "长柄武器"
+          },
+          {
+            "id": "fighter-fighter-11",
+            "name": "矛"
+          },
+          {
+            "id": "fighter-fighter-12",
+            "name": "投掷武器"
+          },
+          {
+            "id": "fighter-fighter-13",
+            "name": "锤"
+          }
+        ]
+      }
     },
     {
       "id": "monk",
       "name": "武僧",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d8",
-      "icon": "sem:class.martial.monk",
+      "skillRanksPerLevel": 4,
+      "classSkills": [
+        "特技",
+        "攀爬",
+        "工艺",
+        "脱逃",
+        "威吓",
+        "察觉",
+        "表演",
+        "专业",
+        "骑术",
+        "察言观色",
+        "隐匿",
+        "游泳",
+        "知识（历史）",
+        "知识（宗教）"
+      ],
+      "levelTable": [
+        {
+          "bab": 0,
+          "fort": 2,
+          "ref": 2,
+          "will": 2
+        },
+        {
+          "bab": 1,
+          "fort": 3,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 2,
+          "fort": 3,
+          "ref": 3,
+          "will": 3
+        },
+        {
+          "bab": 3,
+          "fort": 4,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 3,
+          "fort": 4,
+          "ref": 4,
+          "will": 4
+        },
+        {
+          "bab": 4,
+          "fort": 5,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 5,
+          "fort": 5,
+          "ref": 5,
+          "will": 5
+        },
+        {
+          "bab": 6,
+          "fort": 6,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 6,
+          "fort": 6,
+          "ref": 6,
+          "will": 6
+        },
+        {
+          "bab": 7,
+          "fort": 7,
+          "ref": 7,
+          "will": 7
+        },
+        {
+          "bab": 8,
+          "fort": 7,
+          "ref": 7,
+          "will": 7
+        },
+        {
+          "bab": 9,
+          "fort": 8,
+          "ref": 8,
+          "will": 8
+        },
+        {
+          "bab": 9,
+          "fort": 8,
+          "ref": 8,
+          "will": 8
+        },
+        {
+          "bab": 10,
+          "fort": 9,
+          "ref": 9,
+          "will": 9
+        },
+        {
+          "bab": 11,
+          "fort": 9,
+          "ref": 9,
+          "will": 9
+        },
+        {
+          "bab": 12,
+          "fort": 10,
+          "ref": 10,
+          "will": 10
+        },
+        {
+          "bab": 12,
+          "fort": 10,
+          "ref": 10,
+          "will": 10
+        },
+        {
+          "bab": 13,
+          "fort": 11,
+          "ref": 11,
+          "will": 11
+        },
+        {
+          "bab": 14,
+          "fort": 11,
+          "ref": 11,
+          "will": 11
+        },
+        {
+          "bab": 15,
+          "fort": 12,
+          "ref": 12,
+          "will": 12
+        }
+      ],
       "babProgression": "medium",
       "saveProgressions": {
         "fort": "good",
         "ref": "good",
         "will": "good"
       },
-      "skillRanksPerLevel": 4,
-      "maxLevel": 20,
-      "summary": "以徒手连击、气池与全好豁免见长的灵巧武者。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "martial",
@@ -946,75 +3653,593 @@
       ],
       "classFeatures": [
         {
+          "id": "monk-1-1",
+          "level": 1,
+          "name": "奖励专长",
+          "generated": true
+        },
+        {
           "id": "mnk-flurry",
           "level": 1,
           "name": "疾风连击",
-          "description": "以整轮动作打出额外徒手攻击。"
+          "description": "以整轮动作打出额外徒手攻击。",
+          "starterOrder": 0,
+          "ruleKey": "疾风连击"
+        },
+        {
+          "id": "monk-1-3",
+          "level": 1,
+          "name": "震慑拳",
+          "generated": true
         },
         {
           "id": "mnk-unarmed",
           "level": 1,
           "name": "徒手击打",
-          "description": "徒手伤害随等级稳步提升。"
+          "description": "徒手伤害随等级稳步提升。",
+          "starterOrder": 1,
+          "ruleKey": "徒手攻击"
+        },
+        {
+          "id": "monk-2-1",
+          "level": 2,
+          "name": "奖励专长",
+          "generated": true
         },
         {
           "id": "mnk-evasion",
           "level": 2,
           "name": "反射闪避",
-          "description": "成功反射减半效果改为不受伤。"
+          "description": "成功反射减半效果改为不受伤。",
+          "starterOrder": 2,
+          "ruleKey": "反射闪避"
+        },
+        {
+          "id": "monk-3-1",
+          "level": 3,
+          "name": "快速移动",
+          "generated": true
+        },
+        {
+          "id": "monk-3-2",
+          "level": 3,
+          "name": "招式训练",
+          "generated": true
+        },
+        {
+          "id": "monk-3-3",
+          "level": 3,
+          "name": "心如止水",
+          "generated": true
         },
         {
           "id": "mnk-ki-pool",
           "level": 4,
           "name": "气池",
-          "description": "消耗气点获得额外攻击、速度或护甲加值。"
+          "description": "消耗气点获得额外攻击、速度或护甲加值。",
+          "starterOrder": 3,
+          "ruleKey": "气运丹田（魔法）"
+        },
+        {
+          "id": "monk-4-2",
+          "level": 4,
+          "name": "轻身坠20尺",
+          "generated": true
+        },
+        {
+          "id": "monk-5-1",
+          "level": 5,
+          "name": "轻功",
+          "generated": true
         },
         {
           "id": "mnk-purity-body",
           "level": 5,
           "name": "净体",
-          "description": "免疫所有疾病（魔法疾病除外）。"
+          "description": "免疫所有疾病（魔法疾病除外）。",
+          "starterOrder": 4,
+          "ruleKey": "百病不侵"
+        },
+        {
+          "id": "monk-6-1",
+          "level": 6,
+          "name": "奖励专长",
+          "generated": true
+        },
+        {
+          "id": "monk-6-2",
+          "level": 6,
+          "name": "轻身坠30尺",
+          "generated": true
+        },
+        {
+          "id": "monk-7-1",
+          "level": 7,
+          "name": "气运丹田（寒铁和炼银）",
+          "generated": true
+        },
+        {
+          "id": "monk-7-2",
+          "level": 7,
+          "name": "混元体",
+          "generated": true
+        },
+        {
+          "id": "monk-8-1",
+          "level": 8,
+          "name": "轻身坠40尺",
+          "generated": true
+        },
+        {
+          "id": "monk-9-1",
+          "level": 9,
+          "name": "精通反射闪避",
+          "generated": true
+        },
+        {
+          "id": "monk-10-1",
+          "level": 10,
+          "name": "奖励专长",
+          "generated": true
+        },
+        {
+          "id": "monk-10-2",
+          "level": 10,
+          "name": "气运丹田（秩序）",
+          "generated": true
+        },
+        {
+          "id": "monk-10-3",
+          "level": 10,
+          "name": "轻身坠50尺",
+          "generated": true
+        },
+        {
+          "id": "monk-11-1",
+          "level": 11,
+          "name": "金刚体",
+          "generated": true
+        },
+        {
+          "id": "monk-12-1",
+          "level": 12,
+          "name": "遁术",
+          "generated": true
+        },
+        {
+          "id": "monk-12-2",
+          "level": 12,
+          "name": "轻身坠60尺",
+          "generated": true
         },
         {
           "id": "mnk-diamond-soul",
           "level": 13,
           "name": "金刚之魂",
-          "description": "获得 10 + 职业等级法术抗力。"
+          "description": "获得 10 + 职业等级法术抗力。",
+          "starterOrder": 5,
+          "ruleKey": "金刚魂"
+        },
+        {
+          "id": "monk-14-1",
+          "level": 14,
+          "name": "奖励专长",
+          "generated": true
+        },
+        {
+          "id": "monk-14-2",
+          "level": 14,
+          "name": "轻身坠70尺",
+          "generated": true
+        },
+        {
+          "id": "monk-15-1",
+          "level": 15,
+          "name": "渗透劲",
+          "generated": true
+        },
+        {
+          "id": "monk-16-1",
+          "level": 16,
+          "name": "气运丹田（精金）",
+          "generated": true
+        },
+        {
+          "id": "monk-16-2",
+          "level": 16,
+          "name": "轻身坠80尺",
+          "generated": true
+        },
+        {
+          "id": "monk-17-1",
+          "level": 17,
+          "name": "不老身躯",
+          "generated": true
+        },
+        {
+          "id": "monk-17-2",
+          "level": 17,
+          "name": "天语通",
+          "generated": true
+        },
+        {
+          "id": "monk-18-1",
+          "level": 18,
+          "name": "奖励专长",
+          "generated": true
+        },
+        {
+          "id": "monk-18-2",
+          "level": 18,
+          "name": "轻身坠90尺",
+          "generated": true
+        },
+        {
+          "id": "monk-19-1",
+          "level": 19,
+          "name": "空灵体",
+          "generated": true
         },
         {
           "id": "mnk-perfect-self",
           "level": 20,
           "name": "完美自我",
-          "description": "成为异界生物并获得 DR 10/混乱。"
+          "description": "成为异界生物并获得 DR 10/混乱。",
+          "starterOrder": 6,
+          "ruleKey": "超凡入圣"
+        },
+        {
+          "id": "monk-20-2",
+          "level": 20,
+          "name": "无限轻身坠",
+          "generated": true
         }
-      ]
+      ],
+      "icon": "sem:class.martial.monk",
+      "summary": "以徒手连击、气池与全好豁免见长的灵巧武者。"
     },
     {
       "id": "paladin",
       "name": "圣武士",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d10",
-      "icon": "sem:class.divine.paladin",
+      "skillRanksPerLevel": 2,
+      "classSkills": [
+        "工艺",
+        "交涉",
+        "驯养动物",
+        "医疗",
+        "专业",
+        "骑术",
+        "察言观色",
+        "法术辨识",
+        "知识（贵族）",
+        "知识（宗教）"
+      ],
+      "levelTable": [
+        {
+          "bab": 1,
+          "fort": 2,
+          "ref": 0,
+          "will": 2
+        },
+        {
+          "bab": 2,
+          "fort": 3,
+          "ref": 0,
+          "will": 3
+        },
+        {
+          "bab": 3,
+          "fort": 3,
+          "ref": 1,
+          "will": 3
+        },
+        {
+          "bab": 4,
+          "fort": 4,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 5,
+          "fort": 4,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 6,
+          "fort": 5,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 7,
+          "fort": 5,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 8,
+          "fort": 6,
+          "ref": 2,
+          "will": 6
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 3,
+          "will": 6
+        },
+        {
+          "bab": 10,
+          "fort": 7,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 11,
+          "fort": 7,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 12,
+          "fort": 8,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 13,
+          "fort": 8,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 14,
+          "fort": 9,
+          "ref": 4,
+          "will": 9
+        },
+        {
+          "bab": 15,
+          "fort": 9,
+          "ref": 5,
+          "will": 9
+        },
+        {
+          "bab": 16,
+          "fort": 10,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 17,
+          "fort": 10,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 18,
+          "fort": 11,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 19,
+          "fort": 11,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 20,
+          "fort": 12,
+          "ref": 6,
+          "will": 12
+        }
+      ],
       "babProgression": "full",
       "saveProgressions": {
         "fort": "good",
         "ref": "poor",
         "will": "good"
       },
-      "skillRanksPerLevel": 2,
-      "maxLevel": 20,
-      "summary": "兼备重甲斩邪、圣疗与神圣恩典的守序正义骑士。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "divine",
         "martial",
         "d10"
       ],
+      "classFeatures": [
+        {
+          "id": "paladin-1-1",
+          "level": 1,
+          "name": "善良灵氲",
+          "generated": true
+        },
+        {
+          "id": "pal-detect-evil",
+          "level": 1,
+          "name": "侦测邪恶",
+          "description": "随意施放侦测邪恶。",
+          "starterOrder": 0,
+          "ruleKey": "侦测邪恶"
+        },
+        {
+          "id": "pal-smite-evil",
+          "level": 1,
+          "name": "制裁邪恶",
+          "description": "对邪恶目标攻击、伤害与偏斜 AC 获得加值。",
+          "starterOrder": 1,
+          "ruleKey": "制裁邪恶1次/天"
+        },
+        {
+          "id": "pal-divine-grace",
+          "level": 2,
+          "name": "神圣恩典",
+          "description": "魅力调整值加入所有豁免。",
+          "starterOrder": 2,
+          "ruleKey": "神恩"
+        },
+        {
+          "id": "pal-lay-on-hands",
+          "level": 2,
+          "name": "圣疗",
+          "description": "触碰治疗自身或盟友并可解除负面状态。",
+          "starterOrder": 3,
+          "ruleKey": "圣疗"
+        },
+        {
+          "id": "pal-aura-courage",
+          "level": 3,
+          "name": "勇气灵光",
+          "description": "免疫恐惧并鼓舞周围盟友。",
+          "starterOrder": 4,
+          "ruleKey": "勇气灵氲"
+        },
+        {
+          "id": "paladin-3-2",
+          "level": 3,
+          "name": "神佑",
+          "generated": true
+        },
+        {
+          "id": "paladin-3-3",
+          "level": 3,
+          "name": "恩惠",
+          "generated": true
+        },
+        {
+          "id": "paladin-4-1",
+          "level": 4,
+          "name": "正能量引导",
+          "generated": true
+        },
+        {
+          "id": "paladin-4-2",
+          "level": 4,
+          "name": "制裁邪恶2/天",
+          "generated": true
+        },
+        {
+          "id": "pal-divine-bond",
+          "level": 5,
+          "name": "神圣纽带",
+          "description": "强化圣剑或召唤天界坐骑。",
+          "starterOrder": 5,
+          "ruleKey": "神契",
+          "choiceRef": "paladin",
+          "chooseCount": 1
+        },
+        {
+          "id": "paladin-6-1",
+          "level": 6,
+          "name": "恩惠",
+          "generated": true
+        },
+        {
+          "id": "paladin-7-1",
+          "level": 7,
+          "name": "制裁邪恶3/天",
+          "generated": true
+        },
+        {
+          "id": "paladin-8-1",
+          "level": 8,
+          "name": "虔诚灵氲",
+          "generated": true
+        },
+        {
+          "id": "paladin-9-1",
+          "level": 9,
+          "name": "恩惠",
+          "generated": true
+        },
+        {
+          "id": "paladin-10-1",
+          "level": 10,
+          "name": "制裁邪恶4/天",
+          "generated": true
+        },
+        {
+          "id": "paladin-11-1",
+          "level": 11,
+          "name": "审判灵氲",
+          "generated": true
+        },
+        {
+          "id": "paladin-12-1",
+          "level": 12,
+          "name": "恩惠",
+          "generated": true
+        },
+        {
+          "id": "paladin-13-1",
+          "level": 13,
+          "name": "制裁邪恶5/天",
+          "generated": true
+        },
+        {
+          "id": "paladin-14-1",
+          "level": 14,
+          "name": "坚信灵氲",
+          "generated": true
+        },
+        {
+          "id": "paladin-15-1",
+          "level": 15,
+          "name": "恩惠",
+          "generated": true
+        },
+        {
+          "id": "paladin-16-1",
+          "level": 16,
+          "name": "制裁邪恶6/天",
+          "generated": true
+        },
+        {
+          "id": "paladin-17-1",
+          "level": 17,
+          "name": "公正灵氲",
+          "generated": true
+        },
+        {
+          "id": "paladin-18-1",
+          "level": 18,
+          "name": "恩惠",
+          "generated": true
+        },
+        {
+          "id": "paladin-19-1",
+          "level": 19,
+          "name": "制裁邪恶7/天",
+          "generated": true
+        },
+        {
+          "id": "pal-holy-champion",
+          "level": 20,
+          "name": "圣洁冠军",
+          "description": "获得 DR 10/邪恶，制裁必中时可放逐邪恶异界生物。",
+          "starterOrder": 6,
+          "ruleKey": "神圣代行者"
+        }
+      ],
+      "spellListKey": "圣武士",
       "spellcasting": {
         "ability": "cha",
+        "tradition": "divine",
         "type": "prepared",
-        "maxSpellLevel": 4
+        "maxSpellLevel": 4,
+        "casterLevelOffset": -3
       },
       "spellSlotsByLevel": {
+        "1": {},
+        "2": {},
+        "3": {},
         "4": {
           "1": 0
         },
@@ -1100,174 +4325,206 @@
           "4": 3
         }
       },
-      "classFeatures": [
-        {
-          "id": "pal-detect-evil",
-          "level": 1,
-          "name": "侦测邪恶",
-          "description": "随意施放侦测邪恶。"
-        },
-        {
-          "id": "pal-smite-evil",
-          "level": 1,
-          "name": "制裁邪恶",
-          "description": "对邪恶目标攻击、伤害与偏斜 AC 获得加值。"
-        },
-        {
-          "id": "pal-divine-grace",
-          "level": 2,
-          "name": "神圣恩典",
-          "description": "魅力调整值加入所有豁免。"
-        },
-        {
-          "id": "pal-lay-on-hands",
-          "level": 2,
-          "name": "圣疗",
-          "description": "触碰治疗自身或盟友并可解除负面状态。"
-        },
-        {
-          "id": "pal-aura-courage",
-          "level": 3,
-          "name": "勇气灵光",
-          "description": "免疫恐惧并鼓舞周围盟友。"
-        },
-        {
-          "id": "pal-divine-bond",
-          "level": 5,
-          "name": "神圣纽带",
-          "description": "强化圣剑或召唤天界坐骑。"
-        },
-        {
-          "id": "pal-holy-champion",
-          "level": 20,
-          "name": "圣洁冠军",
-          "description": "获得 DR 10/邪恶，制裁必中时可放逐邪恶异界生物。"
-        }
-      ]
+      "icon": "sem:class.divine.paladin",
+      "summary": "兼备重甲斩邪、圣疗与神圣恩典的守序正义骑士。",
+      "optionGroups": {
+        "paladin": [
+          {
+            "id": "paladin-paladin-1",
+            "name": "武器"
+          },
+          {
+            "id": "paladin-paladin-2",
+            "name": "坐骑"
+          }
+        ]
+      }
     },
     {
       "id": "ranger",
       "name": "游侠",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d10",
-      "icon": "sem:class.nature.ranger",
+      "skillRanksPerLevel": 6,
+      "classSkills": [
+        "攀爬",
+        "工艺",
+        "驯养动物",
+        "医疗",
+        "威吓",
+        "察觉",
+        "专业",
+        "骑术",
+        "法术辨识",
+        "隐匿",
+        "生存",
+        "游泳",
+        "知识（地城）",
+        "知识（地理）",
+        "知识（自然）"
+      ],
+      "levelTable": [
+        {
+          "bab": 1,
+          "fort": 2,
+          "ref": 2,
+          "will": 0
+        },
+        {
+          "bab": 2,
+          "fort": 3,
+          "ref": 3,
+          "will": 0
+        },
+        {
+          "bab": 3,
+          "fort": 3,
+          "ref": 3,
+          "will": 1
+        },
+        {
+          "bab": 4,
+          "fort": 4,
+          "ref": 4,
+          "will": 1
+        },
+        {
+          "bab": 5,
+          "fort": 4,
+          "ref": 4,
+          "will": 1
+        },
+        {
+          "bab": 6,
+          "fort": 5,
+          "ref": 5,
+          "will": 2
+        },
+        {
+          "bab": 7,
+          "fort": 5,
+          "ref": 5,
+          "will": 2
+        },
+        {
+          "bab": 8,
+          "fort": 6,
+          "ref": 6,
+          "will": 2
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 6,
+          "will": 3
+        },
+        {
+          "bab": 10,
+          "fort": 7,
+          "ref": 7,
+          "will": 3
+        },
+        {
+          "bab": 11,
+          "fort": 7,
+          "ref": 7,
+          "will": 3
+        },
+        {
+          "bab": 12,
+          "fort": 8,
+          "ref": 8,
+          "will": 4
+        },
+        {
+          "bab": 13,
+          "fort": 8,
+          "ref": 8,
+          "will": 4
+        },
+        {
+          "bab": 14,
+          "fort": 9,
+          "ref": 9,
+          "will": 4
+        },
+        {
+          "bab": 15,
+          "fort": 9,
+          "ref": 9,
+          "will": 5
+        },
+        {
+          "bab": 16,
+          "fort": 10,
+          "ref": 10,
+          "will": 5
+        },
+        {
+          "bab": 17,
+          "fort": 10,
+          "ref": 10,
+          "will": 5
+        },
+        {
+          "bab": 18,
+          "fort": 11,
+          "ref": 11,
+          "will": 6
+        },
+        {
+          "bab": 19,
+          "fort": 11,
+          "ref": 11,
+          "will": 6
+        },
+        {
+          "bab": 20,
+          "fort": 12,
+          "ref": 12,
+          "will": 6
+        }
+      ],
       "babProgression": "full",
       "saveProgressions": {
         "fort": "good",
         "ref": "good",
         "will": "poor"
       },
-      "skillRanksPerLevel": 6,
-      "maxLevel": 20,
-      "summary": "精通追踪、宿敌与弓箭/双持战斗流派的荒野猎手。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "martial",
         "nature",
         "d10"
       ],
-      "spellcasting": {
-        "ability": "wis",
-        "type": "prepared",
-        "maxSpellLevel": 4
-      },
-      "spellSlotsByLevel": {
-        "4": {
-          "1": 0
-        },
-        "5": {
-          "1": 1
-        },
-        "6": {
-          "1": 1
-        },
-        "7": {
-          "1": 1,
-          "2": 0
-        },
-        "8": {
-          "1": 1,
-          "2": 1
-        },
-        "9": {
-          "1": 2,
-          "2": 1
-        },
-        "10": {
-          "1": 2,
-          "2": 1,
-          "3": 0
-        },
-        "11": {
-          "1": 2,
-          "2": 1,
-          "3": 1
-        },
-        "12": {
-          "1": 2,
-          "2": 2,
-          "3": 1
-        },
-        "13": {
-          "1": 3,
-          "2": 2,
-          "3": 1,
-          "4": 0
-        },
-        "14": {
-          "1": 3,
-          "2": 2,
-          "3": 1,
-          "4": 1
-        },
-        "15": {
-          "1": 3,
-          "2": 2,
-          "3": 2,
-          "4": 1
-        },
-        "16": {
-          "1": 3,
-          "2": 3,
-          "3": 2,
-          "4": 1
-        },
-        "17": {
-          "1": 4,
-          "2": 3,
-          "3": 2,
-          "4": 1
-        },
-        "18": {
-          "1": 4,
-          "2": 3,
-          "3": 2,
-          "4": 2
-        },
-        "19": {
-          "1": 4,
-          "2": 3,
-          "3": 3,
-          "4": 2
-        },
-        "20": {
-          "1": 4,
-          "2": 4,
-          "3": 3,
-          "4": 3
-        }
-      },
       "classFeatures": [
         {
           "id": "rng-favored-enemy",
           "level": 1,
           "name": "宿敌",
-          "description": "对选定生物类型的检定、攻击与伤害 +2。"
+          "description": "对选定生物类型的检定、攻击与伤害 +2。",
+          "starterOrder": 0,
+          "ruleKey": "第一宿敌",
+          "choiceRef": "enemy",
+          "chooseCount": 1
         },
         {
           "id": "rng-track",
           "level": 1,
           "name": "追踪",
-          "description": "追踪生存检定获得一半职业等级加值。"
+          "description": "追踪生存检定获得一半职业等级加值。",
+          "starterOrder": 1,
+          "ruleKey": "追踪"
+        },
+        {
+          "id": "ranger-1-3",
+          "level": 1,
+          "name": "野性认同",
+          "generated": true
         },
         {
           "id": "rng-combat-style",
@@ -1289,48 +4546,618 @@
                 "description": "解锁双武器战斗、精通双持等近战专长。"
               }
             ]
-          }
+          },
+          "starterOrder": 2,
+          "ruleKey": "战斗流派专长",
+          "choiceRef": "style",
+          "chooseCount": 1
         },
         {
           "id": "rng-favored-terrain",
           "level": 3,
           "name": "宿地",
-          "description": "在选定地形先攻与知识/潜行/察觉/生存 +2。"
+          "description": "在选定地形先攻与知识/潜行/察觉/生存 +2。",
+          "starterOrder": 3,
+          "ruleKey": "第一偏好地形",
+          "choiceRef": "terrain",
+          "chooseCount": 1
+        },
+        {
+          "id": "ranger-3-2",
+          "level": 3,
+          "name": "坚忍",
+          "generated": true
         },
         {
           "id": "rng-hunters-bond",
           "level": 4,
           "name": "猎手纽带",
-          "description": "选择同伴分享或动物伙伴。"
+          "description": "选择同伴分享或动物伙伴。",
+          "starterOrder": 4,
+          "ruleKey": "猎手羁绊",
+          "choiceRef": "ranger",
+          "chooseCount": 1
+        },
+        {
+          "id": "ranger-5-1",
+          "level": 5,
+          "name": "第二宿敌",
+          "generated": true,
+          "choiceRef": "enemy",
+          "chooseCount": 1
+        },
+        {
+          "id": "ranger-6-1",
+          "level": 6,
+          "name": "战斗流派专长",
+          "generated": true
+        },
+        {
+          "id": "ranger-7-1",
+          "level": 7,
+          "name": "穿林步",
+          "generated": true
+        },
+        {
+          "id": "ranger-8-1",
+          "level": 8,
+          "name": "第二偏好地形",
+          "generated": true,
+          "choiceRef": "terrain",
+          "chooseCount": 1
         },
         {
           "id": "rng-evasion",
           "level": 9,
           "name": "反射闪避",
-          "description": "成功反射减半效果改为不受伤。"
+          "description": "成功反射减半效果改为不受伤。",
+          "starterOrder": 5,
+          "ruleKey": "反射闪避"
+        },
+        {
+          "id": "ranger-10-1",
+          "level": 10,
+          "name": "第三宿敌",
+          "generated": true,
+          "choiceRef": "enemy",
+          "chooseCount": 1
+        },
+        {
+          "id": "ranger-10-2",
+          "level": 10,
+          "name": "战斗流派专长",
+          "generated": true
+        },
+        {
+          "id": "ranger-11-1",
+          "level": 11,
+          "name": "狩猎目标",
+          "generated": true
+        },
+        {
+          "id": "ranger-12-1",
+          "level": 12,
+          "name": "伪装",
+          "generated": true
+        },
+        {
+          "id": "ranger-13-1",
+          "level": 13,
+          "name": "第三偏好地形",
+          "generated": true,
+          "choiceRef": "terrain",
+          "chooseCount": 1
+        },
+        {
+          "id": "ranger-14-1",
+          "level": 14,
+          "name": "战斗流派专长",
+          "generated": true
+        },
+        {
+          "id": "ranger-15-1",
+          "level": 15,
+          "name": "第四宿敌",
+          "generated": true,
+          "choiceRef": "enemy",
+          "chooseCount": 1
+        },
+        {
+          "id": "ranger-16-1",
+          "level": 16,
+          "name": "精通反射闪避",
+          "generated": true
+        },
+        {
+          "id": "ranger-17-1",
+          "level": 17,
+          "name": "视线躲藏",
+          "generated": true
+        },
+        {
+          "id": "ranger-18-1",
+          "level": 18,
+          "name": "第四偏好地形",
+          "generated": true,
+          "choiceRef": "terrain",
+          "chooseCount": 1
+        },
+        {
+          "id": "ranger-18-2",
+          "level": 18,
+          "name": "战斗流派专长",
+          "generated": true
+        },
+        {
+          "id": "ranger-19-1",
+          "level": 19,
+          "name": "高等狩猎目标",
+          "generated": true
+        },
+        {
+          "id": "ranger-20-1",
+          "level": 20,
+          "name": "第五宿敌",
+          "generated": true,
+          "choiceRef": "enemy",
+          "chooseCount": 1
         },
         {
           "id": "rng-master-hunter",
           "level": 20,
           "name": "狩猎大师",
-          "description": "对宿敌攻击可触发致命或致昏。"
+          "description": "对宿敌攻击可触发致命或致昏。",
+          "starterOrder": 6,
+          "ruleKey": "狩猎大师"
         }
-      ]
+      ],
+      "spellListKey": "游侠",
+      "spellcasting": {
+        "ability": "wis",
+        "tradition": "divine",
+        "type": "prepared",
+        "maxSpellLevel": 4,
+        "casterLevelOffset": -3
+      },
+      "spellSlotsByLevel": {
+        "1": {},
+        "2": {},
+        "3": {},
+        "4": {
+          "1": 0
+        },
+        "5": {
+          "1": 1
+        },
+        "6": {
+          "1": 1
+        },
+        "7": {
+          "1": 1,
+          "2": 0
+        },
+        "8": {
+          "1": 1,
+          "2": 1
+        },
+        "9": {
+          "1": 2,
+          "2": 1
+        },
+        "10": {
+          "1": 2,
+          "2": 1,
+          "3": 0
+        },
+        "11": {
+          "1": 2,
+          "2": 1,
+          "3": 1
+        },
+        "12": {
+          "1": 2,
+          "2": 2,
+          "3": 1
+        },
+        "13": {
+          "1": 3,
+          "2": 2,
+          "3": 1,
+          "4": 0
+        },
+        "14": {
+          "1": 3,
+          "2": 2,
+          "3": 1,
+          "4": 1
+        },
+        "15": {
+          "1": 3,
+          "2": 2,
+          "3": 2,
+          "4": 1
+        },
+        "16": {
+          "1": 3,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "17": {
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "18": {
+          "1": 4,
+          "2": 3,
+          "3": 2,
+          "4": 2
+        },
+        "19": {
+          "1": 4,
+          "2": 3,
+          "3": 3,
+          "4": 2
+        },
+        "20": {
+          "1": 4,
+          "2": 4,
+          "3": 3,
+          "4": 3
+        }
+      },
+      "icon": "sem:class.nature.ranger",
+      "summary": "精通追踪、宿敌与弓箭/双持战斗流派的荒野猎手。",
+      "optionGroups": {
+        "enemy": [
+          {
+            "id": "ranger-enemy-1",
+            "name": "异怪"
+          },
+          {
+            "id": "ranger-enemy-2",
+            "name": "动物"
+          },
+          {
+            "id": "ranger-enemy-3",
+            "name": "构装体"
+          },
+          {
+            "id": "ranger-enemy-4",
+            "name": "龙"
+          },
+          {
+            "id": "ranger-enemy-5",
+            "name": "精类"
+          },
+          {
+            "id": "ranger-enemy-6",
+            "name": "类人生物"
+          },
+          {
+            "id": "ranger-enemy-7",
+            "name": "魔法兽"
+          },
+          {
+            "id": "ranger-enemy-8",
+            "name": "人形怪物"
+          },
+          {
+            "id": "ranger-enemy-9",
+            "name": "泥怪"
+          },
+          {
+            "id": "ranger-enemy-10",
+            "name": "异界生物"
+          },
+          {
+            "id": "ranger-enemy-11",
+            "name": "植物"
+          },
+          {
+            "id": "ranger-enemy-12",
+            "name": "不死生物"
+          },
+          {
+            "id": "ranger-enemy-13",
+            "name": "虫类"
+          }
+        ],
+        "style": [
+          {
+            "id": "ranger-style-1",
+            "name": "箭术流派"
+          },
+          {
+            "id": "ranger-style-2",
+            "name": "双武器流派"
+          },
+          {
+            "id": "ranger-style-3",
+            "name": "剑盾流派"
+          },
+          {
+            "id": "ranger-style-4",
+            "name": "双手武器流派"
+          },
+          {
+            "id": "ranger-style-5",
+            "name": "弩流派"
+          },
+          {
+            "id": "ranger-style-6",
+            "name": "天生武器流派"
+          }
+        ],
+        "terrain": [
+          {
+            "id": "ranger-terrain-1",
+            "name": "寒冷"
+          },
+          {
+            "id": "ranger-terrain-2",
+            "name": "沙漠"
+          },
+          {
+            "id": "ranger-terrain-3",
+            "name": "森林"
+          },
+          {
+            "id": "ranger-terrain-4",
+            "name": "丛林"
+          },
+          {
+            "id": "ranger-terrain-5",
+            "name": "山地"
+          },
+          {
+            "id": "ranger-terrain-6",
+            "name": "平原"
+          },
+          {
+            "id": "ranger-terrain-7",
+            "name": "位面"
+          },
+          {
+            "id": "ranger-terrain-8",
+            "name": "可选能力 8"
+          },
+          {
+            "id": "ranger-terrain-9",
+            "name": "地下"
+          },
+          {
+            "id": "ranger-terrain-10",
+            "name": "城市"
+          },
+          {
+            "id": "ranger-terrain-11",
+            "name": "水域"
+          }
+        ],
+        "ranger": [
+          {
+            "id": "ranger-ranger-1",
+            "name": "同伴"
+          },
+          {
+            "id": "ranger-ranger-2",
+            "name": "可选能力 2"
+          },
+          {
+            "id": "ranger-ranger-3",
+            "name": "可选能力 3"
+          },
+          {
+            "id": "ranger-ranger-4",
+            "name": "可选能力 4"
+          },
+          {
+            "id": "ranger-ranger-5",
+            "name": "可选能力 5"
+          },
+          {
+            "id": "ranger-ranger-6",
+            "name": "可选能力 6"
+          },
+          {
+            "id": "ranger-ranger-7",
+            "name": "可选能力 7"
+          },
+          {
+            "id": "ranger-ranger-8",
+            "name": "可选能力 8"
+          },
+          {
+            "id": "ranger-ranger-9",
+            "name": "可选能力 9"
+          },
+          {
+            "id": "ranger-ranger-10",
+            "name": "可选能力 10"
+          },
+          {
+            "id": "ranger-ranger-11",
+            "name": "可选能力 11"
+          },
+          {
+            "id": "ranger-ranger-12",
+            "name": "可选能力 12"
+          },
+          {
+            "id": "ranger-ranger-13",
+            "name": "可选能力 13"
+          },
+          {
+            "id": "ranger-ranger-14",
+            "name": "可选能力 14"
+          }
+        ]
+      }
     },
     {
       "id": "rogue",
       "name": "游荡者",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d8",
-      "icon": "sem:class.stealth.rogue",
+      "skillRanksPerLevel": 8,
+      "classSkills": [
+        "特技",
+        "估价",
+        "唬骗",
+        "攀爬",
+        "工艺",
+        "交涉",
+        "解除装置",
+        "易容",
+        "脱逃",
+        "威吓",
+        "语言学",
+        "察觉",
+        "表演",
+        "专业",
+        "察言观色",
+        "巧手",
+        "隐匿",
+        "游泳",
+        "使用魔法装置",
+        "知识（地城）",
+        "知识（地方）"
+      ],
+      "levelTable": [
+        {
+          "bab": 0,
+          "fort": 0,
+          "ref": 2,
+          "will": 0
+        },
+        {
+          "bab": 1,
+          "fort": 0,
+          "ref": 3,
+          "will": 0
+        },
+        {
+          "bab": 2,
+          "fort": 1,
+          "ref": 3,
+          "will": 1
+        },
+        {
+          "bab": 3,
+          "fort": 1,
+          "ref": 4,
+          "will": 1
+        },
+        {
+          "bab": 3,
+          "fort": 1,
+          "ref": 4,
+          "will": 1
+        },
+        {
+          "bab": 4,
+          "fort": 2,
+          "ref": 5,
+          "will": 2
+        },
+        {
+          "bab": 5,
+          "fort": 2,
+          "ref": 5,
+          "will": 2
+        },
+        {
+          "bab": 6,
+          "fort": 2,
+          "ref": 6,
+          "will": 2
+        },
+        {
+          "bab": 6,
+          "fort": 3,
+          "ref": 6,
+          "will": 3
+        },
+        {
+          "bab": 7,
+          "fort": 3,
+          "ref": 7,
+          "will": 3
+        },
+        {
+          "bab": 8,
+          "fort": 3,
+          "ref": 7,
+          "will": 3
+        },
+        {
+          "bab": 9,
+          "fort": 4,
+          "ref": 8,
+          "will": 4
+        },
+        {
+          "bab": 9,
+          "fort": 4,
+          "ref": 8,
+          "will": 4
+        },
+        {
+          "bab": 10,
+          "fort": 4,
+          "ref": 9,
+          "will": 4
+        },
+        {
+          "bab": 11,
+          "fort": 5,
+          "ref": 9,
+          "will": 5
+        },
+        {
+          "bab": 12,
+          "fort": 5,
+          "ref": 10,
+          "will": 5
+        },
+        {
+          "bab": 12,
+          "fort": 5,
+          "ref": 10,
+          "will": 5
+        },
+        {
+          "bab": 13,
+          "fort": 6,
+          "ref": 11,
+          "will": 6
+        },
+        {
+          "bab": 14,
+          "fort": 6,
+          "ref": 11,
+          "will": 6
+        },
+        {
+          "bab": 15,
+          "fort": 6,
+          "ref": 12,
+          "will": 6
+        }
+      ],
       "babProgression": "medium",
       "saveProgressions": {
         "fort": "poor",
         "ref": "good",
         "will": "poor"
       },
-      "skillRanksPerLevel": 8,
-      "maxLevel": 20,
-      "summary": "依赖偷袭爆发、陷阱解除与海量技能的敏捷专家。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "stealth",
@@ -1341,19 +5168,17 @@
           "id": "rog-sneak-attack",
           "level": 1,
           "name": "偷袭",
-          "description": "对夹击或失去敏捷 AC 目标造成额外 1d6 伤害（每奇数级递增）。"
+          "description": "对夹击或失去敏捷 AC 目标造成额外 1d6 伤害（每奇数级递增）。",
+          "starterOrder": 0,
+          "ruleKey": "偷袭+1d6"
         },
         {
           "id": "rog-trapfinding",
           "level": 1,
           "name": "寻找陷阱",
-          "description": "察觉与解除装置获得一半等级加值并可解除魔法陷阱。"
-        },
-        {
-          "id": "rog-evasion",
-          "level": 2,
-          "name": "反射闪避",
-          "description": "成功反射减半效果改为不受伤。"
+          "description": "察觉与解除装置获得一半等级加值并可解除魔法陷阱。",
+          "starterOrder": 1,
+          "ruleKey": "寻找陷阱"
         },
         {
           "id": "rog-talent-2",
@@ -1380,208 +5205,800 @@
                 "description": "全速移动时仍可正常潜行。"
               }
             ]
-          }
+          },
+          "starterOrder": 3,
+          "ruleKey": "盗贼天赋",
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rog-evasion",
+          "level": 2,
+          "name": "反射闪避",
+          "description": "成功反射减半效果改为不受伤。",
+          "starterOrder": 2,
+          "ruleKey": "反射闪避"
+        },
+        {
+          "id": "rogue-3-1",
+          "level": 3,
+          "name": "偷袭+2d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-3-2",
+          "level": 3,
+          "name": "陷阱感知+1",
+          "generated": true
+        },
+        {
+          "id": "rogue-4-1",
+          "level": 4,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
         },
         {
           "id": "rog-uncanny-dodge",
           "level": 4,
           "name": "直觉闪避",
-          "description": "措手不及仍保留敏捷 AC 加值。"
+          "description": "措手不及仍保留敏捷 AC 加值。",
+          "starterOrder": 4,
+          "ruleKey": "直觉闪避"
+        },
+        {
+          "id": "rogue-5-1",
+          "level": 5,
+          "name": "偷袭+3d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-6-1",
+          "level": 6,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rogue-6-2",
+          "level": 6,
+          "name": "陷阱感知+2",
+          "generated": true
+        },
+        {
+          "id": "rogue-7-1",
+          "level": 7,
+          "name": "偷袭+4d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-8-1",
+          "level": 8,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rogue-8-2",
+          "level": 8,
+          "name": "精通直觉闪避",
+          "generated": true
+        },
+        {
+          "id": "rogue-9-1",
+          "level": 9,
+          "name": "偷袭+5d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-9-2",
+          "level": 9,
+          "name": "陷阱感知+3",
+          "generated": true
+        },
+        {
+          "id": "rogue-10-1",
+          "level": 10,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rogue-10-2",
+          "level": 10,
+          "name": "高级天赋",
+          "generated": true
+        },
+        {
+          "id": "rogue-11-1",
+          "level": 11,
+          "name": "偷袭+6d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-12-1",
+          "level": 12,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rogue-12-2",
+          "level": 12,
+          "name": "陷阱感知+4",
+          "generated": true
+        },
+        {
+          "id": "rogue-13-1",
+          "level": 13,
+          "name": "偷袭+7d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-14-1",
+          "level": 14,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rogue-15-1",
+          "level": 15,
+          "name": "偷袭+8d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-15-2",
+          "level": 15,
+          "name": "陷阱感知+5",
+          "generated": true
+        },
+        {
+          "id": "rogue-16-1",
+          "level": 16,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rogue-17-1",
+          "level": 17,
+          "name": "偷袭+9d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-18-1",
+          "level": 18,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
+        },
+        {
+          "id": "rogue-18-2",
+          "level": 18,
+          "name": "陷阱感知+6",
+          "generated": true
+        },
+        {
+          "id": "rogue-19-1",
+          "level": 19,
+          "name": "偷袭+10d6",
+          "generated": true
+        },
+        {
+          "id": "rogue-20-1",
+          "level": 20,
+          "name": "盗贼天赋",
+          "generated": true,
+          "choiceRef": "talents",
+          "chooseCount": 1
         },
         {
           "id": "rog-master-strike",
           "level": 20,
           "name": "致命打击",
-          "description": "偷袭可尝试一击必杀、麻痹或击昏。"
+          "description": "偷袭可尝试一击必杀、麻痹或击昏。",
+          "starterOrder": 5,
+          "ruleKey": "大师之击"
         }
-      ]
+      ],
+      "icon": "sem:class.stealth.rogue",
+      "summary": "依赖偷袭爆发、陷阱解除与海量技能的敏捷专家。",
+      "optionGroups": {
+        "talents": [
+          {
+            "id": "rogue-talents-1",
+            "name": "流血攻击"
+          },
+          {
+            "id": "rogue-talents-2",
+            "name": "战斗窍门"
+          },
+          {
+            "id": "rogue-talents-3",
+            "name": "快速潜行"
+          },
+          {
+            "id": "rogue-talents-4",
+            "name": "巧手盗贼"
+          },
+          {
+            "id": "rogue-talents-5",
+            "name": "稳行者"
+          },
+          {
+            "id": "rogue-talents-6",
+            "name": "高级魔法"
+          },
+          {
+            "id": "rogue-talents-7",
+            "name": "次级魔法"
+          },
+          {
+            "id": "rogue-talents-8",
+            "name": "快速解除"
+          },
+          {
+            "id": "rogue-talents-9",
+            "name": "韧性"
+          },
+          {
+            "id": "rogue-talents-10",
+            "name": "盗贼匍匐术"
+          },
+          {
+            "id": "rogue-talents-11",
+            "name": "扰乱反应"
+          },
+          {
+            "id": "rogue-talents-12",
+            "name": "鲤鱼打挺"
+          },
+          {
+            "id": "rogue-talents-13",
+            "name": "突袭攻击"
+          },
+          {
+            "id": "rogue-talents-14",
+            "name": "陷阱嗅觉"
+          },
+          {
+            "id": "rogue-talents-15",
+            "name": "武器训练"
+          },
+          {
+            "id": "rogue-talents-16",
+            "name": "致残攻击"
+          },
+          {
+            "id": "rogue-talents-17",
+            "name": "防御翻滚"
+          },
+          {
+            "id": "rogue-talents-18",
+            "name": "驱散攻击"
+          },
+          {
+            "id": "rogue-talents-19",
+            "name": "精通反射闪避"
+          },
+          {
+            "id": "rogue-talents-20",
+            "name": "乘势攻击"
+          },
+          {
+            "id": "rogue-talents-21",
+            "name": "技能专精"
+          },
+          {
+            "id": "rogue-talents-22",
+            "name": "心智灵活"
+          },
+          {
+            "id": "rogue-talents-23",
+            "name": "专长"
+          },
+          {
+            "id": "rogue-talents-24",
+            "name": "强袭连携"
+          },
+          {
+            "id": "rogue-talents-25",
+            "name": "迷惑打击"
+          },
+          {
+            "id": "rogue-talents-26",
+            "name": "伪装"
+          },
+          {
+            "id": "rogue-talents-27",
+            "name": "心细如丝"
+          },
+          {
+            "id": "rogue-talents-28",
+            "name": "万人迷"
+          },
+          {
+            "id": "rogue-talents-29",
+            "name": "虚假情报"
+          },
+          {
+            "id": "rogue-talents-30",
+            "name": "战斗舞步"
+          },
+          {
+            "id": "rogue-talents-31",
+            "name": "灵活扳机"
+          },
+          {
+            "id": "rogue-talents-32",
+            "name": "炫目打击"
+          },
+          {
+            "id": "rogue-talents-33",
+            "name": "平步登天"
+          },
+          {
+            "id": "rogue-talents-34",
+            "name": "指若惊弦"
+          },
+          {
+            "id": "rogue-talents-35",
+            "name": "奔若狡兔"
+          },
+          {
+            "id": "rogue-talents-36",
+            "name": "快速开锁"
+          },
+          {
+            "id": "rogue-talents-37",
+            "name": "可选能力 37"
+          },
+          {
+            "id": "rogue-talents-38",
+            "name": "语言专家"
+          },
+          {
+            "id": "rogue-talents-39",
+            "name": "老油条"
+          },
+          {
+            "id": "rogue-talents-40",
+            "name": "甜言蜜语"
+          },
+          {
+            "id": "rogue-talents-41",
+            "name": "毒性持续"
+          },
+          {
+            "id": "rogue-talents-42",
+            "name": "飞檐走壁"
+          },
+          {
+            "id": "rogue-talents-43",
+            "name": "防御式突袭"
+          },
+          {
+            "id": "rogue-talents-44",
+            "name": "无双架势"
+          },
+          {
+            "id": "rogue-talents-45",
+            "name": "定位攻击"
+          },
+          {
+            "id": "rogue-talents-46",
+            "name": "强袭猛击"
+          },
+          {
+            "id": "rogue-talents-47",
+            "name": "迅速易容"
+          },
+          {
+            "id": "rogue-talents-48",
+            "name": "快速陷阱制作"
+          },
+          {
+            "id": "rogue-talents-49",
+            "name": "迅捷射击"
+          },
+          {
+            "id": "rogue-talents-50",
+            "name": "狙击手之锐目"
+          },
+          {
+            "id": "rogue-talents-51",
+            "name": "骇人面目"
+          },
+          {
+            "id": "rogue-talents-52",
+            "name": "求生者"
+          },
+          {
+            "id": "rogue-talents-53",
+            "name": "迅捷上毒"
+          },
+          {
+            "id": "rogue-talents-54",
+            "name": "择日而亡"
+          },
+          {
+            "id": "rogue-talents-55",
+            "name": "夺命鸡尾酒"
+          },
+          {
+            "id": "rogue-talents-56",
+            "name": "致死突袭"
+          },
+          {
+            "id": "rogue-talents-57",
+            "name": "蹒跚之刃"
+          },
+          {
+            "id": "rogue-talents-58",
+            "name": "快速翻滚"
+          },
+          {
+            "id": "rogue-talents-59",
+            "name": "廉价陷阱制作"
+          },
+          {
+            "id": "rogue-talents-60",
+            "name": "猎手突袭"
+          },
+          {
+            "id": "rogue-talents-61",
+            "name": "一击倒地"
+          },
+          {
+            "id": "rogue-talents-62",
+            "name": "易容大师"
+          },
+          {
+            "id": "rogue-talents-63",
+            "name": "斗转星移"
+          },
+          {
+            "id": "rogue-talents-64",
+            "name": "魅影狙击"
+          },
+          {
+            "id": "rogue-talents-65",
+            "name": "诡诈心智"
+          },
+          {
+            "id": "rogue-talents-66",
+            "name": "黑市客户"
+          },
+          {
+            "id": "rogue-talents-67",
+            "name": "谎言说服"
+          },
+          {
+            "id": "rogue-talents-68",
+            "name": "灵巧之腕"
+          },
+          {
+            "id": "rogue-talents-69",
+            "name": "学者密传"
+          },
+          {
+            "id": "rogue-talents-70",
+            "name": "火器训练"
+          },
+          {
+            "id": "rogue-talents-71",
+            "name": "脱逃艺术"
+          },
+          {
+            "id": "rogue-talents-72",
+            "name": "勇毅"
+          },
+          {
+            "id": "rogue-talents-73",
+            "name": "屏息"
+          },
+          {
+            "id": "rogue-talents-74",
+            "name": "钢铁内脏"
+          },
+          {
+            "id": "rogue-talents-75",
+            "name": "气池"
+          },
+          {
+            "id": "rogue-talents-76",
+            "name": "绳技大师"
+          },
+          {
+            "id": "rogue-talents-77",
+            "name": "强力划水"
+          },
+          {
+            "id": "rogue-talents-78",
+            "name": "地形专家"
+          },
+          {
+            "id": "rogue-talents-79",
+            "name": "狡诈花招"
+          },
+          {
+            "id": "rogue-talents-80",
+            "name": "翻墙者"
+          },
+          {
+            "id": "rogue-talents-81",
+            "name": "困惑之刃"
+          },
+          {
+            "id": "rogue-talents-82",
+            "name": "魔宠"
+          },
+          {
+            "id": "rogue-talents-83",
+            "name": "脱逃大师"
+          },
+          {
+            "id": "rogue-talents-84",
+            "name": "难以愚弄"
+          },
+          {
+            "id": "rogue-talents-85",
+            "name": "视线躲藏"
+          },
+          {
+            "id": "rogue-talents-86",
+            "name": "高等忍术"
+          },
+          {
+            "id": "rogue-talents-87",
+            "name": "谣言散布者"
+          },
+          {
+            "id": "rogue-talents-88",
+            "name": "不存在的盟友"
+          },
+          {
+            "id": "rogue-talents-89",
+            "name": "抢夺武器"
+          },
+          {
+            "id": "rogue-talents-90",
+            "name": "翻滚绝技"
+          },
+          {
+            "id": "rogue-talents-91",
+            "name": "攀爬绝技"
+          },
+          {
+            "id": "rogue-talents-92",
+            "name": "拆除绝技"
+          },
+          {
+            "id": "rogue-talents-93",
+            "name": "逃脱绝技"
+          },
+          {
+            "id": "rogue-talents-94",
+            "name": "飞行绝技"
+          },
+          {
+            "id": "rogue-talents-95",
+            "name": "骑术绝技"
+          },
+          {
+            "id": "rogue-talents-96",
+            "name": "巧手绝技"
+          },
+          {
+            "id": "rogue-talents-97",
+            "name": "潜行绝技"
+          },
+          {
+            "id": "rogue-talents-98",
+            "name": "游泳绝技"
+          },
+          {
+            "id": "rogue-talents-99",
+            "name": "致命抓痕"
+          },
+          {
+            "id": "rogue-talents-100",
+            "name": "幸运拆除"
+          },
+          {
+            "id": "rogue-talents-101",
+            "name": "优雅落地"
+          },
+          {
+            "id": "rogue-talents-102",
+            "name": "灵动攀爬"
+          },
+          {
+            "id": "rogue-talents-103",
+            "name": "细心估价"
+          },
+          {
+            "id": "rogue-talents-104",
+            "name": "无情锐爪"
+          },
+          {
+            "id": "rogue-talents-105",
+            "name": "虚假老友"
+          },
+          {
+            "id": "rogue-talents-106",
+            "name": "浑水摸鱼"
+          },
+          {
+            "id": "rogue-talents-107",
+            "name": "偷窃故事"
+          }
+        ]
+      }
     },
     {
       "id": "sorcerer",
       "name": "术士",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d6",
-      "icon": "sem:class.arcane.sorcerer",
-      "babProgression": "poor",
+      "skillRanksPerLevel": 2,
+      "classSkills": [
+        "估价",
+        "唬骗",
+        "工艺",
+        "飞行",
+        "威吓",
+        "专业",
+        "法术辨识",
+        "使用魔法装置",
+        "知识（奥秘）"
+      ],
+      "levelTable": [
+        {
+          "bab": 0,
+          "fort": 0,
+          "ref": 0,
+          "will": 2
+        },
+        {
+          "bab": 1,
+          "fort": 0,
+          "ref": 0,
+          "will": 3
+        },
+        {
+          "bab": 1,
+          "fort": 1,
+          "ref": 1,
+          "will": 3
+        },
+        {
+          "bab": 2,
+          "fort": 1,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 2,
+          "fort": 1,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 3,
+          "fort": 2,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 3,
+          "fort": 2,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 4,
+          "fort": 2,
+          "ref": 2,
+          "will": 6
+        },
+        {
+          "bab": 4,
+          "fort": 3,
+          "ref": 3,
+          "will": 6
+        },
+        {
+          "bab": 5,
+          "fort": 3,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 5,
+          "fort": 3,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 6,
+          "fort": 4,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 6,
+          "fort": 4,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 7,
+          "fort": 4,
+          "ref": 4,
+          "will": 9
+        },
+        {
+          "bab": 7,
+          "fort": 5,
+          "ref": 5,
+          "will": 9
+        },
+        {
+          "bab": 8,
+          "fort": 5,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 8,
+          "fort": 5,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 10,
+          "fort": 6,
+          "ref": 6,
+          "will": 12
+        }
+      ],
+      "babProgression": "half",
       "saveProgressions": {
         "fort": "poor",
         "ref": "poor",
         "will": "good"
       },
-      "skillRanksPerLevel": 2,
-      "maxLevel": 20,
-      "summary": "依靠血脉魔力与高容量自发奥术施法的爆发法师。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "arcane",
         "caster"
       ],
-      "spellcasting": {
-        "ability": "cha",
-        "type": "spontaneous",
-        "maxSpellLevel": 9
-      },
-      "spellSlotsByLevel": {
-        "1": {
-          "0": 4,
-          "1": 3
-        },
-        "2": {
-          "0": 5,
-          "1": 4
-        },
-        "3": {
-          "0": 5,
-          "1": 5
-        },
-        "4": {
-          "0": 6,
-          "1": 6,
-          "2": 3
-        },
-        "5": {
-          "0": 6,
-          "1": 6,
-          "2": 4
-        },
-        "6": {
-          "0": 7,
-          "1": 6,
-          "2": 5,
-          "3": 3
-        },
-        "7": {
-          "0": 7,
-          "1": 6,
-          "2": 6,
-          "3": 4
-        },
-        "8": {
-          "0": 8,
-          "1": 6,
-          "2": 6,
-          "3": 5,
-          "4": 3
-        },
-        "9": {
-          "0": 8,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 4
-        },
-        "10": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 5,
-          "5": 3
-        },
-        "11": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 4
-        },
-        "12": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 5,
-          "6": 3
-        },
-        "13": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 4
-        },
-        "14": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 5,
-          "7": 3
-        },
-        "15": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 6,
-          "7": 4
-        },
-        "16": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 6,
-          "7": 5,
-          "8": 3
-        },
-        "17": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 6,
-          "7": 6,
-          "8": 4
-        },
-        "18": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 6,
-          "7": 6,
-          "8": 5,
-          "9": 3
-        },
-        "19": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 6,
-          "7": 6,
-          "8": 6,
-          "9": 4
-        },
-        "20": {
-          "0": 9,
-          "1": 6,
-          "2": 6,
-          "3": 6,
-          "4": 6,
-          "5": 6,
-          "6": 6,
-          "7": 6,
-          "8": 6,
-          "9": 6
-        }
-      },
       "classFeatures": [
         {
           "id": "sor-bloodline",
@@ -1608,37 +6025,833 @@
                 "description": "赋予神圣抗性与治疗能量。"
               }
             ]
-          }
+          },
+          "starterOrder": 0,
+          "ruleKey": "血统力量",
+          "choiceRef": "bloodlines",
+          "chooseCount": 1
+        },
+        {
+          "id": "sorcerer-1-2",
+          "level": 1,
+          "name": "戏法",
+          "generated": true
         },
         {
           "id": "sor-eschew",
           "level": 1,
           "name": "施法免材",
-          "description": "免费获得施法免材专长。"
+          "description": "免费获得施法免材专长。",
+          "starterOrder": 1,
+          "ruleKey": "施法免材"
+        },
+        {
+          "id": "sorcerer-3-1",
+          "level": 3,
+          "name": "血统力量",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-3-2",
+          "level": 3,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-5-1",
+          "level": 5,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-7-1",
+          "level": 7,
+          "name": "血统专长",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-7-2",
+          "level": 7,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-9-1",
+          "level": 9,
+          "name": "血统力量",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-9-2",
+          "level": 9,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-11-1",
+          "level": 11,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-13-1",
+          "level": 13,
+          "name": "血统专长",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-13-2",
+          "level": 13,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-15-1",
+          "level": 15,
+          "name": "血统力量",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-15-2",
+          "level": 15,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-17-1",
+          "level": 17,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-19-1",
+          "level": 19,
+          "name": "血统专长",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-19-2",
+          "level": 19,
+          "name": "血统法术",
+          "generated": true
+        },
+        {
+          "id": "sorcerer-20-1",
+          "level": 20,
+          "name": "血统力量",
+          "generated": true
         }
-      ]
+      ],
+      "spellListKey": "法师",
+      "spellcasting": {
+        "ability": "cha",
+        "tradition": "arcane",
+        "type": "spontaneous",
+        "maxSpellLevel": 9
+      },
+      "spellSlotsByLevel": {
+        "1": {
+          "1": 3
+        },
+        "2": {
+          "1": 4
+        },
+        "3": {
+          "1": 5
+        },
+        "4": {
+          "1": 6,
+          "2": 3
+        },
+        "5": {
+          "1": 6,
+          "2": 4
+        },
+        "6": {
+          "1": 6,
+          "2": 5,
+          "3": 3
+        },
+        "7": {
+          "1": 6,
+          "2": 6,
+          "3": 4
+        },
+        "8": {
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 3
+        },
+        "9": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 4
+        },
+        "10": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 3
+        },
+        "11": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 4
+        },
+        "12": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 5,
+          "6": 3
+        },
+        "13": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 4
+        },
+        "14": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 5,
+          "7": 3
+        },
+        "15": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 4
+        },
+        "16": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 5,
+          "8": 3
+        },
+        "17": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 4
+        },
+        "18": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 5,
+          "9": 3
+        },
+        "19": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 4
+        },
+        "20": {
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        }
+      },
+      "spellsKnownByLevel": {
+        "1": {
+          "0": 4,
+          "1": 2
+        },
+        "2": {
+          "0": 5,
+          "1": 2
+        },
+        "3": {
+          "0": 5,
+          "1": 3
+        },
+        "4": {
+          "0": 6,
+          "1": 3,
+          "2": 1
+        },
+        "5": {
+          "0": 6,
+          "1": 4,
+          "2": 2
+        },
+        "6": {
+          "0": 7,
+          "1": 4,
+          "2": 2,
+          "3": 1
+        },
+        "7": {
+          "0": 7,
+          "1": 5,
+          "2": 3,
+          "3": 2
+        },
+        "8": {
+          "0": 8,
+          "1": 5,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        },
+        "9": {
+          "0": 8,
+          "1": 5,
+          "2": 4,
+          "3": 3,
+          "4": 2
+        },
+        "10": {
+          "0": 9,
+          "1": 5,
+          "2": 4,
+          "3": 3,
+          "4": 2,
+          "5": 1
+        },
+        "11": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 3,
+          "5": 2
+        },
+        "12": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 3,
+          "5": 2,
+          "6": 1
+        },
+        "13": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 2
+        },
+        "14": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 3,
+          "6": 2,
+          "7": 1
+        },
+        "15": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 2
+        },
+        "16": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 2,
+          "8": 1
+        },
+        "17": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 2
+        },
+        "18": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 2,
+          "9": 1
+        },
+        "19": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 3,
+          "9": 2
+        },
+        "20": {
+          "0": 9,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 4,
+          "6": 3,
+          "7": 3,
+          "8": 3,
+          "9": 3
+        }
+      },
+      "icon": "sem:class.arcane.sorcerer",
+      "summary": "依靠血脉魔力与高容量自发奥术施法的爆发法师。",
+      "optionGroups": {
+        "bloodlines": [
+          {
+            "id": "sorcerer-bloodlines-1",
+            "name": "异怪血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-2",
+            "name": "深渊血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-3",
+            "name": "奥术血脉"
+          },
+          {
+            "id": "sorcerer-bloodlines-4",
+            "name": "天界血脉"
+          },
+          {
+            "id": "sorcerer-bloodlines-5",
+            "name": "命运血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-6",
+            "name": "龙族血脉"
+          },
+          {
+            "id": "sorcerer-bloodlines-7",
+            "name": "元素血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-8",
+            "name": "精类血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-9",
+            "name": "地狱血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-10",
+            "name": "亡灵血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-11",
+            "name": "深洋血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-12",
+            "name": "极寒血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-13",
+            "name": "后土血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-14",
+            "name": "梦见血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-15",
+            "name": "无常血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-16",
+            "name": "古蛇血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-17",
+            "name": "暗影血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-18",
+            "name": "星魄血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-19",
+            "name": "暴风血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-20",
+            "name": "苍翠血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-21",
+            "name": "咒怨血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-22",
+            "name": "风灵血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-23",
+            "name": "火灵血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-24",
+            "name": "谐律血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-25",
+            "name": "水灵血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-26",
+            "name": "可选能力 26"
+          },
+          {
+            "id": "sorcerer-bloodlines-27",
+            "name": "土灵血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-28",
+            "name": "灵质血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-29",
+            "name": "心灵血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-30",
+            "name": "邪魔血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-31",
+            "name": "殉难血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-32",
+            "name": "兽人血脉"
+          },
+          {
+            "id": "sorcerer-bloodlines-33",
+            "name": "恶鬼血统"
+          },
+          {
+            "id": "sorcerer-bloodlines-34",
+            "name": "疫病血脉"
+          }
+        ]
+      }
     },
     {
       "id": "wizard",
       "name": "法师",
+      "category": "classes",
+      "kind": "core",
+      "maxLevel": 20,
       "hitDie": "d6",
-      "icon": "sem:class.arcane.wizard",
-      "babProgression": "poor",
+      "skillRanksPerLevel": 2,
+      "classSkills": [
+        "估价",
+        "工艺",
+        "飞行",
+        "语言学",
+        "专业",
+        "法术辨识",
+        "知识（奥秘）",
+        "知识（地城）",
+        "知识（工程）",
+        "知识（地理）",
+        "知识（历史）",
+        "知识（地方）",
+        "知识（自然）",
+        "知识（贵族）",
+        "知识（位面）",
+        "知识（宗教）"
+      ],
+      "levelTable": [
+        {
+          "bab": 0,
+          "fort": 0,
+          "ref": 0,
+          "will": 2
+        },
+        {
+          "bab": 1,
+          "fort": 0,
+          "ref": 0,
+          "will": 3
+        },
+        {
+          "bab": 1,
+          "fort": 1,
+          "ref": 1,
+          "will": 3
+        },
+        {
+          "bab": 2,
+          "fort": 1,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 2,
+          "fort": 1,
+          "ref": 1,
+          "will": 4
+        },
+        {
+          "bab": 3,
+          "fort": 2,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 3,
+          "fort": 2,
+          "ref": 2,
+          "will": 5
+        },
+        {
+          "bab": 4,
+          "fort": 2,
+          "ref": 2,
+          "will": 6
+        },
+        {
+          "bab": 4,
+          "fort": 3,
+          "ref": 3,
+          "will": 6
+        },
+        {
+          "bab": 5,
+          "fort": 3,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 5,
+          "fort": 3,
+          "ref": 3,
+          "will": 7
+        },
+        {
+          "bab": 6,
+          "fort": 4,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 6,
+          "fort": 4,
+          "ref": 4,
+          "will": 8
+        },
+        {
+          "bab": 7,
+          "fort": 4,
+          "ref": 4,
+          "will": 9
+        },
+        {
+          "bab": 7,
+          "fort": 5,
+          "ref": 5,
+          "will": 9
+        },
+        {
+          "bab": 8,
+          "fort": 5,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 8,
+          "fort": 5,
+          "ref": 5,
+          "will": 10
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 9,
+          "fort": 6,
+          "ref": 6,
+          "will": 11
+        },
+        {
+          "bab": 10,
+          "fort": 6,
+          "ref": 6,
+          "will": 12
+        }
+      ],
+      "babProgression": "half",
       "saveProgressions": {
         "fort": "poor",
         "ref": "poor",
         "will": "good"
       },
-      "skillRanksPerLevel": 2,
-      "maxLevel": 20,
-      "summary": "研习法术书与奥术学派、掌控全系九环奥术的学者。",
+      "support": "assisted",
+      "missing": [],
       "tags": [
         "core",
         "arcane",
         "caster"
       ],
+      "classFeatures": [
+        {
+          "id": "wiz-arcane-bond",
+          "level": 1,
+          "name": "奥术纽带",
+          "description": "绑定魔宠或奥术器物（每日可额外重施一道已知法术）。",
+          "starterOrder": 0,
+          "ruleKey": "奥术联结",
+          "choiceRef": "bond",
+          "chooseCount": 1,
+          "optional": true
+        },
+        {
+          "id": "wiz-arcane-school",
+          "level": 1,
+          "name": "奥术学派",
+          "description": "专精一个奥术学派获得每日额外学派法术位。",
+          "choiceGroup": {
+            "chooseCount": 1,
+            "kind": "feature",
+            "options": [
+              {
+                "id": "sch-evocation",
+                "name": "塑能学派",
+                "description": "强化元素与力场伤害法术。"
+              },
+              {
+                "id": "sch-conjuration",
+                "name": "咒法学派",
+                "description": "强化召唤、传送与范围控制。"
+              },
+              {
+                "id": "sch-abjuration",
+                "name": "防护学派",
+                "description": "获得元素抗性与强化解除魔法。"
+              },
+              {
+                "id": "sch-illusion",
+                "name": "幻术学派",
+                "description": "强化隐形、镜像与幻影控制。"
+              }
+            ]
+          },
+          "starterOrder": 1,
+          "ruleKey": "法术学派",
+          "choiceRef": "schools",
+          "chooseCount": 1
+        },
+        {
+          "id": "wizard-1-3",
+          "level": 1,
+          "name": "戏法",
+          "generated": true
+        },
+        {
+          "id": "wiz-scribe-scroll",
+          "level": 1,
+          "name": "抄录卷轴",
+          "description": "免费获得抄录卷轴专长。",
+          "starterOrder": 2,
+          "ruleKey": "抄写卷轴"
+        },
+        {
+          "id": "wiz-bonus-feat-5",
+          "level": 5,
+          "name": "法师奖励专长",
+          "description": "额外获得一个超魔或造物专长。",
+          "starterOrder": 3,
+          "ruleKey": "奖励专长"
+        },
+        {
+          "id": "wiz-bonus-feat-10",
+          "level": 10,
+          "name": "法师奖励专长",
+          "description": "额外获得一个超魔或造物专长。",
+          "starterOrder": 4,
+          "ruleKey": "奖励专长"
+        },
+        {
+          "id": "wizard-15-1",
+          "level": 15,
+          "name": "奖励专长",
+          "generated": true
+        },
+        {
+          "id": "wizard-20-1",
+          "level": 20,
+          "name": "奖励专长",
+          "generated": true
+        }
+      ],
+      "spellListKey": "法师",
       "spellcasting": {
         "ability": "int",
+        "tradition": "arcane",
         "type": "prepared",
         "maxSpellLevel": 9
       },
@@ -1812,64 +7025,186 @@
           "9": 4
         }
       },
-      "classFeatures": [
-        {
-          "id": "wiz-arcane-bond",
-          "level": 1,
-          "name": "奥术纽带",
-          "description": "绑定魔宠或奥术器物（每日可额外重施一道已知法术）。"
-        },
-        {
-          "id": "wiz-arcane-school",
-          "level": 1,
-          "name": "奥术学派",
-          "description": "专精一个奥术学派获得每日额外学派法术位。",
-          "choiceGroup": {
-            "chooseCount": 1,
-            "kind": "feature",
-            "options": [
-              {
-                "id": "sch-evocation",
-                "name": "塑能学派",
-                "description": "强化元素与力场伤害法术。"
-              },
-              {
-                "id": "sch-conjuration",
-                "name": "咒法学派",
-                "description": "强化召唤、传送与范围控制。"
-              },
-              {
-                "id": "sch-abjuration",
-                "name": "防护学派",
-                "description": "获得元素抗性与强化解除魔法。"
-              },
-              {
-                "id": "sch-illusion",
-                "name": "幻术学派",
-                "description": "强化隐形、镜像与幻影控制。"
-              }
-            ]
+      "icon": "sem:class.arcane.wizard",
+      "summary": "研习法术书与奥术学派、掌控全系九环奥术的学者。",
+      "optionGroups": {
+        "bond": [
+          {
+            "id": "wizard-bond-1",
+            "name": "联结物品"
+          },
+          {
+            "id": "wizard-bond-2",
+            "name": "可选能力 2"
+          },
+          {
+            "id": "wizard-bond-3",
+            "name": "可选能力 3"
+          },
+          {
+            "id": "wizard-bond-4",
+            "name": "可选能力 4"
+          },
+          {
+            "id": "wizard-bond-5",
+            "name": "可选能力 5"
+          },
+          {
+            "id": "wizard-bond-6",
+            "name": "可选能力 6"
+          },
+          {
+            "id": "wizard-bond-7",
+            "name": "可选能力 7"
+          },
+          {
+            "id": "wizard-bond-8",
+            "name": "可选能力 8"
+          },
+          {
+            "id": "wizard-bond-9",
+            "name": "可选能力 9"
+          },
+          {
+            "id": "wizard-bond-10",
+            "name": "可选能力 10"
+          },
+          {
+            "id": "wizard-bond-11",
+            "name": "可选能力 11"
+          },
+          {
+            "id": "wizard-bond-12",
+            "name": "可选能力 12"
           }
-        },
-        {
-          "id": "wiz-scribe-scroll",
-          "level": 1,
-          "name": "抄录卷轴",
-          "description": "免费获得抄录卷轴专长。"
-        },
-        {
-          "id": "wiz-bonus-feat-5",
-          "level": 5,
-          "name": "法师奖励专长",
-          "description": "额外获得一个超魔或造物专长。"
-        },
-        {
-          "id": "wiz-bonus-feat-10",
-          "level": 10,
-          "name": "法师奖励专长",
-          "description": "额外获得一个超魔或造物专长。"
-        }
-      ]
+        ],
+        "schools": [
+          {
+            "id": "wizard-schools-1",
+            "name": "防护学派"
+          },
+          {
+            "id": "wizard-schools-2",
+            "name": "放逐学派"
+          },
+          {
+            "id": "wizard-schools-3",
+            "name": "制法学派"
+          },
+          {
+            "id": "wizard-schools-4",
+            "name": "咒法学派"
+          },
+          {
+            "id": "wizard-schools-5",
+            "name": "创造学派"
+          },
+          {
+            "id": "wizard-schools-6",
+            "name": "传送学派"
+          },
+          {
+            "id": "wizard-schools-7",
+            "name": "预言学派"
+          },
+          {
+            "id": "wizard-schools-8",
+            "name": "远视学派"
+          },
+          {
+            "id": "wizard-schools-9",
+            "name": "探知学派"
+          },
+          {
+            "id": "wizard-schools-10",
+            "name": "惑控学派"
+          },
+          {
+            "id": "wizard-schools-11",
+            "name": "控制学派"
+          },
+          {
+            "id": "wizard-schools-12",
+            "name": "操作学派"
+          },
+          {
+            "id": "wizard-schools-13",
+            "name": "塑能学派"
+          },
+          {
+            "id": "wizard-schools-14",
+            "name": "融合学派"
+          },
+          {
+            "id": "wizard-schools-15",
+            "name": "延续学派"
+          },
+          {
+            "id": "wizard-schools-16",
+            "name": "幻术学派"
+          },
+          {
+            "id": "wizard-schools-17",
+            "name": "魅影学派"
+          },
+          {
+            "id": "wizard-schools-18",
+            "name": "阴影学派"
+          },
+          {
+            "id": "wizard-schools-19",
+            "name": "死灵学派"
+          },
+          {
+            "id": "wizard-schools-20",
+            "name": "生命学派"
+          },
+          {
+            "id": "wizard-schools-21",
+            "name": "不死学派"
+          },
+          {
+            "id": "wizard-schools-22",
+            "name": "变化学派"
+          },
+          {
+            "id": "wizard-schools-23",
+            "name": "增强学派"
+          },
+          {
+            "id": "wizard-schools-24",
+            "name": "变型学派"
+          },
+          {
+            "id": "wizard-schools-25",
+            "name": "普通学派"
+          },
+          {
+            "id": "wizard-schools-26",
+            "name": "气学派"
+          },
+          {
+            "id": "wizard-schools-27",
+            "name": "土学派"
+          },
+          {
+            "id": "wizard-schools-28",
+            "name": "火学派"
+          },
+          {
+            "id": "wizard-schools-29",
+            "name": "水学派"
+          },
+          {
+            "id": "wizard-schools-30",
+            "name": "金学派"
+          },
+          {
+            "id": "wizard-schools-31",
+            "name": "木学派"
+          }
+        ]
+      }
     }
   ]
 }

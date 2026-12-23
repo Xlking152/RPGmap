@@ -1,4 +1,6 @@
 import { previewSpellCast } from '../../src/actions/spell-cast.js';
+import { careerContext, loadCareerCatalog } from '../../src/progression/career-catalog.js';
+import { revertPf1eLastLevelUp } from '../../src/rulesets/pf1e/progression.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
 import { CompendiumStore, COMPENDIUM_SUMMARY_MAX_LENGTH } from '../../deployment/local-server/compendium-store.mjs';
@@ -2049,6 +2051,10 @@ export const MCP_TOOLS = [
         actorId: { type: 'string', description: '目标角色 ID。' },
         classId: { type: 'string', description: '目标职业 ID 或名称（如 fighter / wizard）。' },
         archetypeId: { type: 'string', description: '可选，变体（Archetype）ID。' },
+        archetypeIds: { type:'array', items:{type:'string'}, uniqueItems:true, description:'本职业同时使用的变体 ID，需保留已有变体。' },
+        castingSourceIds: { type:'array', items:{type:'string'}, uniqueItems:true, description:'按预览 castingChoices 的顺序填写进阶受益职业。' },
+        prerequisitesConfirmed: { type:'boolean', description:'仅当主持人已核实进阶要求时设为 true。' },
+        action: { type:'string', enum:['advance','revert','revertMythic'], description:'普通升级或神话升阶，以及分别撤回最近的普通升级或神话升阶。' },
         hpMode: { type: 'string', enum: ['average', 'max', 'roll', 'fixed'], description: '生命骰取值方式，默认规则均值（1 级满血）。' },
         hpRoll: { type: 'integer', minimum: 1, maximum: 12, description: 'hpMode=roll/fixed 时的生命骰点数。' },
         abilityBump: { type: 'string', enum: ['str', 'dex', 'con', 'int', 'wis', 'cha'], description: '可选，每 4 总等级的 +1 属性加点目标。' },
@@ -2071,6 +2077,10 @@ export const MCP_TOOLS = [
         actorId: { type: 'string', description: '目标角色 ID。' },
         classId: { type: 'string', description: '目标职业 ID 或名称（如 fighter / wizard）。' },
         archetypeId: { type: 'string', description: '可选，变体（Archetype）ID。' },
+        archetypeIds: { type:'array', items:{type:'string'}, uniqueItems:true, description:'本职业同时使用的变体 ID，需保留已有变体。' },
+        castingSourceIds: { type:'array', items:{type:'string'}, uniqueItems:true, description:'按预览 castingChoices 的顺序填写进阶受益职业。' },
+        prerequisitesConfirmed: { type:'boolean', description:'仅当主持人已核实进阶要求时设为 true。' },
+        action: { type:'string', enum:['advance','revert','revertMythic'], description:'普通升级或神话升阶，以及分别撤回最近的普通升级或神话升阶。' },
         hpMode: { type: 'string', enum: ['average', 'max', 'roll', 'fixed'], description: '生命骰取值方式。' },
         hpRoll: { type: 'integer', minimum: 1, maximum: 12, description: 'hpMode=roll/fixed 时的生命骰点数。' },
         abilityBump: { type: 'string', enum: ['str', 'dex', 'con', 'int', 'wis', 'cha'], description: '可选，每 4 总等级的 +1 属性加点目标。' },
@@ -4687,23 +4697,28 @@ export function createMcpRuntime({
 
       const rulesetId = resolveCompendiumRulesetId(undefined, state);
       const store = resolveCompendiumStore();
-      const loadCategoryItems = async (category) => {
-        const res = await store.search({ rulesetId, category, limit: 200 });
-        const out = [];
-        for (const summaryItem of res.items || []) {
-          const full = await store.getItem({ rulesetId, packId: summaryItem.packId, itemId: summaryItem.id });
-          if (full?.item) out.push(full.item);
+      if (args.action && !['advance','revert','revertMythic'].includes(args.action)) throw fail('未知成长操作','invalid_action');
+      if (args.action==='revert' || args.action==='revertMythic') {
+        const mythic=args.action==='revertMythic';
+        const result = revertPf1eLastLevelUp(actor,{mythic});
+        if (!result.ok) throw fail(result.errors.join('，'),result.blocked);
+        const audit = result.reverted;
+        if (![audit.classId,audit.className,audit.pathId,audit.pathName].filter(Boolean).includes(args.classId)) {
+          throw fail('指定职业与最后一次成长记录不符','last_level_mismatch');
         }
-        return out;
-      };
-      const [classes, archetypes, feats] = await Promise.all([
-        loadCategoryItems('classes'),
-        loadCategoryItems('archetypes'),
-        loadCategoryItems('features'),
-      ]);
-      const context = { classes, archetypes, feats };
+        const preview = {ok:true,action:args.action,reverted:audit,after:getActorProgressionSummary(result.actor,activeRuleset)};
+        if (name==='preview_level_up') return toolJsonResult({tool:name,actorId,preview});
+        const committed = await commit({ operations:[{type:'actor.runtime.perform',payload:{
+          actorId,operation:{type:'progression.revertLastLevelUp',mythic},
+        }}],sourceLabel:'MCP:apply_level_up' });
+        return toolJsonResult({tool:name,actorId,preview,status:'committed',operationId:committed.operationId});
+      }
+      const catalog = await loadCareerCatalog(await store.listPacks(rulesetId), async id=>(await store.getPack(rulesetId,id))?.pack);
       const plan = {
         classId: asString(args.classId, 'classId', { maxLength: 120 }),
+        ...(Array.isArray(args.archetypeIds)?{archetypeIds:args.archetypeIds.map(x=>asString(x,'archetypeIds',{maxLength:120}))}:{}),
+        ...(Array.isArray(args.castingSourceIds)?{castingSourceIds:args.castingSourceIds.map(x=>asString(x,'castingSourceIds',{maxLength:120}))}:{}),
+        prerequisitesConfirmed:args.prerequisitesConfirmed===true,
         ...(args.archetypeId ? { archetypeId: asString(args.archetypeId, 'archetypeId', { maxLength: 120 }) } : {}),
         ...(args.hpMode ? { hpMode: asString(args.hpMode, 'hpMode', { maxLength: 16 }) } : {}),
         ...(args.hpRoll !== undefined ? { hpRoll: Math.trunc(asFiniteNumber(Number(args.hpRoll), 'hpRoll', { min: 1, max: 12 })) } : {}),
@@ -4715,6 +4730,7 @@ export function createMcpRuntime({
         ...(args.enforceChoices === true ? { enforceChoices: true } : {}),
       };
 
+      const context = careerContext(actor,plan,catalog);
       if (name === 'preview_level_up') {
         const preview = previewActorLevelUp(actor, plan, activeRuleset, context);
         return toolJsonResult({
@@ -4731,7 +4747,8 @@ export function createMcpRuntime({
         throw fail((applied.errors || []).join('；') || '升级计划校验未通过', applied.blocked || 'level_up_invalid');
       }
       const p = applied.preview;
-      const defaultMsg = `✨【升级公告】${actor.name || actor.id} 升至总等级 Lv.${p.after.totalLevel}（${p.className} Lv.${p.nextClassLevel}${p.archetypeName ? `·${p.archetypeName}` : ''}），HP +${p.hpGain}（最大 ${p.after.hpMax}），BAB +${p.after.bab}。`;
+      const defaultMsg = p.mythic ? `${actor.name||actor.id} 的${p.className}道途提升至第 ${p.after.rank} 阶，HP +${p.hpGain}。`
+        : `✨【升级公告】${actor.name || actor.id} 升至总等级 Lv.${p.after.totalLevel}（${p.className} Lv.${p.nextClassLevel}${p.archetypeName ? `·${p.archetypeName}` : ''}），HP +${p.hpGain}（最大 ${p.after.hpMax}），BAB +${p.after.bab}。`;
       const ops = [
         {
           type: 'actor.runtime.perform',

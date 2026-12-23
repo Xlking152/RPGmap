@@ -52,7 +52,7 @@ function installCompendiumBrowserStyles(documentNode) {
   style.textContent = `
     .rpg-cb-window {
       position: fixed;
-      z-index: 2150;
+      z-index: 4350;
       width: min(980px, calc(100vw - 32px));
       height: min(680px, calc(100vh - 48px));
       min-width: 560px;
@@ -629,6 +629,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
     : '';
   const sourceTag = record.source === 'user'
     ? '<span class="rpg-cb-badge user">外置用户包</span>'
+    : record.source === 'local' ? '<span class="rpg-cb-badge">本机规则书</span>'
     : '<span class="rpg-cb-badge">内置基线</span>';
 
   const stats = [];
@@ -673,6 +674,13 @@ function renderItemDetailsHtml(record, { unit, spell }) {
   }
   if (item.featureType || item.source) {
     stats.push({ label: '类型 / 来源', value: [item.featureType, item.source].filter(Boolean).join(' · ') });
+  }
+  if (item.sourceFile) stats.push({ label:'出处', value:[item.sourceFile,item.sourceAnchor].filter(Boolean).join('#') });
+  if (item.sourceTitle) stats.push({ label:'原书标题', value:item.sourceTitle });
+  if (item.pfsNote) stats.push({ label:'协会规则', value:item.pfsNote });
+  if (Array.isArray(item.aliases) && item.aliases.length) stats.push({ label:'别名',value:item.aliases.join('、') });
+  if (Array.isArray(item.levelNotes)) for (const v of item.levelNotes) {
+    if (v?.role) stats.push({label:v.role+' 环位待核',value:'采用 '+v.current+' 环。'+v.file+' 另列 '+v.rank+' 环，请由 GM 核对。'});
   }
 
   const effectLines = [];
@@ -952,7 +960,7 @@ export function createCompendiumBrowser(api) {
     const prev = selectedPackId;
     const options = ['<option value="">全部合集包</option>'];
     for (const pack of packs) {
-      const sourceLabel = pack.source === 'user' ? '外置' : '内置';
+      const sourceLabel = pack.source === 'user' ? '外置' : pack.source === 'local' ? '本机' : '内置';
       const selected = pack.packId === prev ? ' selected' : '';
       options.push(`<option value="${escapeHtml(pack.packId)}"${selected}>${escapeHtml(pack.name)}（${pack.count} · ${sourceLabel}）</option>`);
     }

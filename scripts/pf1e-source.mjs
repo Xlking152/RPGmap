@@ -50,7 +50,7 @@ export function readLevels(text) {
     for (let label of m[1].split('/')) {
       label = label.replace(/^(?:法术等级|等级|环位|环阶)/,'');
       const key = aliases[label] || label;
-      if (classes.has(key)) result[key] = Number(m[2]);
+      if (classes.has(key)) result[key==='血怒者'?'血脉狂怒者':key] = Number(m[2]);
     }
   }
   return result;
@@ -63,7 +63,15 @@ const digest = v => createHash('sha256').update(v).digest('hex').slice(0,16);
 export function scanSpells(lines, file, source, audit = []) {
   const spells = [];
   let anchor = '', start = 0;
-  const rows = lines.flatMap(line => line.split(/(?:\s*;\s*|\s+)(?=(?:环位|法术等级|等级|环阶|法术抗力)\s*[:\s])/));
+  const sourceRows = lines.flatMap(line => line.split(/(?:\s*;\s*|\s+)(?=(?:环位|法术等级|等级|环阶|法术抗力)\s*[:\s])/));
+  const rows = [];
+  for (const [i,line] of sourceRows.entries()) {
+    // Some supplements print a delta block without repeating the base spell's school.
+    if (/^(?:环位|法术等级)\s*:?\s*[\u3400-\u9fff]/.test(line) &&
+        /[\u3400-\u9fff].*\([A-Za-z][A-Za-z ,.'’-]+\)$/.test(sourceRows[i-1] || '') &&
+        !label.test(sourceRows[i-1])) rows.push('学派 参照原术');
+    rows.push(line);
+  }
   for (let i = 0; i < rows.length; i++) {
     const line = rows[i];
     if (line.startsWith('¶')) { anchor = line.slice(1); start = i; continue; }
@@ -110,6 +118,65 @@ export function scanSpells(lines, file, source, audit = []) {
   return spells;
 }
 
+// A spell entry can predate a later class. Use an exact English list match,
+// keep a conflicting explicitly printed level for review, never a substring.
+export async function reconcileLists(dir, pages, spells) {
+  const named = new Map();
+  const key = s=>slug(s).replace(/^(lesser|greater|mass)-(.+)$/,'$2-$1');
+  for (const item of spells) {
+    if (!item.englishName) continue;
+    const id = key(item.englishName);
+    named.set(id,named.has(id)?null:item);
+  }
+  const conflicts=[], unmatched=[], lists=[];
+  for (const page of pages) {
+    if (!/^法术列表/.test(page.source)) continue;
+    let name = page.trail.at(-1);
+    if (page.file==='page_248.html') name='解放召唤师';
+    if (name==='圣骑士') name='圣武士';
+    const list={name,file:page.file,matched:0,added:0};
+    lists.push(list);
+    // Unannotated and English-only lists are superseded by their book-labelled versions.
+    if (['page_268.html','page_272.html'].includes(page.file)) {list.superseded=true; continue;}
+    let rank = null, restriction=false;
+    for (const line of bookLines(decodeBook(await readFile(path.join(dir,page.file))))) {
+      if (/^PFS不可用法术/.test(line)) {restriction=true; continue;}
+      const m = line.match(/^(\d)[级环](?:[\u3400-\u9fff]{0,6}法术|戏法|祷念)\s*:?$/);
+      if (m) {rank=Number(m[1]); continue;}
+      if (/^(祷念|戏法)$/.test(line)) {rank=0; continue;}
+      if (rank===null || line.startsWith('¶')) continue;
+      const matches = page.file==='page_264.html' ?
+        [line.replace(/\s*\((mass|greater|lesser|communal)\)/ig,', $1').match(/^[^a-z]+([a-z][a-z ,.'’–-]+?)(?:\([A-Z]+\)|\*|$)/i)].filter(Boolean) :
+        [...line.matchAll(/\(([a-z][A-Za-z ,.'’–-]{2,80})\)/gi)];
+      for (const [,title] of matches) {
+        const item=named.get(key(title));
+        if (!item) {unmatched.push({file:page.file,name,title,rank}); continue;}
+        if (restriction || (/PFS不可用|PFS未审|†/.test(line) && matches.length===1)) {
+          item.pfsNote = '协会限制或待审核，普通团由 GM 裁定。详见 '+page.file;
+        }
+        if (restriction) continue;
+        list.matched++;
+        for (const role of (name==='术士'?['术士','法师']:[name])) {
+          const current=item.spellLevels[role];
+          if (current===undefined) {
+            item.spellLevels[role]=rank;
+            (item.listSources ||= {})[role]=page.file;
+            list.added++;
+          } else if (current!==rank) conflicts.push({file:page.file,id:item.id,role,rank,current});
+        }
+      }
+    }
+  }
+  for (const item of spells) {
+    for (const [shared,base] of [['奥能师','法师'],['先知','牧师'],['战斗祭司','牧师'],['调查员','炼金术师'],['歌者','吟游诗人']]) {
+      const n=item.spellLevels[base];
+      if (Number.isInteger(n) && (n<=6 || !['战斗祭司','调查员','歌者'].includes(shared))) item.spellLevels[shared] ??= n;
+    }
+    item.spellLevel=Math.min(...Object.values(item.spellLevels));
+  }
+  return {lists,conflicts,unmatched};
+}
+
 export async function scanBook(dir, starter = []) {
   const index = new Map(), aliases = new Map(), pages = [], pending = [], duplicates = [];
   for (const filename of ['toc.hhc','index.hhk']) {
@@ -147,7 +214,9 @@ export async function scanBook(dir, starter = []) {
       if (more) item.aliases = [...new Set([...(item.aliases||[]),...more])].filter(t=>t!==item.name);
       if (byId.has(item.id)) {
         const original = byId.get(item.id);
-        if (original.englishName===item.englishName && original.name===item.name) {
+        if (original.name===item.name || (item.englishName && slug(original.englishName)===slug(item.englishName))) {
+          original.aliases=[...new Set([...(original.aliases||[]),item.name,...(item.aliases||[])])].filter(x=>x!==original.name);
+          (original.alsoIn ||= []).push({file,anchor:item.sourceAnchor});
           duplicates.push({file,sourceAnchor:item.sourceAnchor,id:item.id,first:original.sourceFile}); continue;
         }
         item.id += '-'+digest(file+'#'+item.sourceAnchor+item.name);
@@ -158,5 +227,19 @@ export async function scanBook(dir, starter = []) {
     else if (pending.length > before) page.status = 'pending';
     else if (/license|index|勘误|目录|索引|版权/i.test(file+' '+source)) page.status = 'metadata';
   }
-  return { spells:[...byId.values()], pages, pending, duplicates };
+  const spells=[...byId.values()];
+  const schools=new Map(spells.map(s=>[slug(s.englishName),s.school]));
+  for (const item of spells) {
+    if (item.school!=='参照原术') continue;
+    const prefix=item.name.match(/^【(.{2})】/);
+    if (prefix) { item.school=prefix[1]+'系'; item.name=item.name.slice(prefix[0].length); continue; }
+    const base = slug(item.englishName).replace(/-(greater|lesser|mass|communal)$/,'');
+    item.school=schools.get(base) || item.school;
+  }
+  const spellLists=await reconcileLists(dir,pages,spells);
+  for (const {id,role,rank,current,file} of spellLists.conflicts) {
+    const item=byId.get(id);
+    (item.levelNotes ||= []).push({role,rank,current,file});
+  }
+  return { spells, pages, pending, duplicates, spellLists };
 }

@@ -91,7 +91,8 @@ test('Phase D Module 1: compendium-pack JSON export, parse, mixed bucketing, and
 
   // Verify generated standard packs under packs/pf1e and packs/infinite-horror
   for (const [rulesetId, files] of [
-    ['pf1e', ['actors.json', 'monsters.json', 'actions.json', 'spells.json', 'items.json', 'features.json', 'classes.json', 'archetypes.json']],
+    ['pf1e', ['actors.json', 'monsters.json', 'actions.json', 'spells.json', 'items.json', 'features.json', 'classes.json', 'archetypes.json',
+      'classes-extended.json', 'classes-prestige.json', 'classes-mythic.json', 'archetypes-extended.json']],
     ['infinite-horror', ['actors.json', 'monsters.json', 'actions.json', 'items.json', 'features.json']],
   ]) {
     const manifestRaw = await readFile(path.join(repoRoot, 'packs', rulesetId, 'manifest.json'), 'utf8');

@@ -307,10 +307,12 @@ export class CompendiumStore {
             if (!trusted || trusted.category!==e.category) return e;
             // Keep reviewed mechanics; a source annotation cannot change an action.
             return {...e, searchTokens:e.searchTokens+' '+trusted.searchTokens,
-              item:{...trusted.item, description:e.item.description || trusted.item.description,
-                sourceFile:e.item.sourceFile, sourceAnchor:e.item.sourceAnchor, pfsNote:e.item.pfsNote}};
+              item:{...trusted.item, name:e.name, description:e.item.description || trusted.item.description,
+                sourceTitle:e.item.sourceTitle, englishName:e.item.englishName || trusted.item.englishName,
+                sourceFile:e.item.sourceFile, sourceAnchor:e.item.sourceAnchor, pfsNote:e.item.pfsNote,
+                levelNotes:e.item.levelNotes, aliases:e.item.aliases || trusted.item.aliases}};
           });
-          byPackId.set(pack.packId,{...pack,entries});
+          byPackId.set(pack.packId,{...pack,entries,rawPack:{...pack.rawPack,items:entries.map(e=>e.item)}});
         }
       }
     }

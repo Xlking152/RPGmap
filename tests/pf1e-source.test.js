@@ -10,6 +10,18 @@ import { createCompendiumStore } from '../deployment/local-server/compendium-sto
 const html = '<script>学派</script><p><a name="spell-test"></a><s>测试</s> (Te<span>st</span>)</p>'+
   '<table><tr><td>学派</td><td>塑能系 [火]</td></tr></table><p>环位&nbsp;法师/术士 3，吟游诗人 2</p>'+
   '<p>距离 中距</p><p>豁免 反射；法术抗力 否</p><p>不会自动处理 99d6 伤害。</p>';
+test('class lists keep unchained ranks separate, stop at PFS notes, and support abbreviated spell blocks',async t=>{
+  const dir=await mkdtemp(path.join(os.tmpdir(),'pf1e-lists-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  await writeFile(path.join(dir,'page_248.html'),'<p>1环法术</p><p>测试(Test)</p><p>PFS不可用法术如下:</p><p>另一项(Another Test)</p>');
+  await writeFile(path.join(dir,'toc.hhc'),'<ul><param name="Name" value="召唤师"><ul><param name="Name" value="法术列表"><param name="Local" value="page_248.html"></ul></ul>');
+  await writeFile(path.join(dir,'spells.html'),html+'<p>另一项(Another Test)</p><p>环位 召唤师 2</p>');
+  const {spells}=await scanBook(dir);
+  assert.equal(spells[0].spellLevels.解放召唤师,1);
+  assert.equal(spells[1].spellLevels.召唤师,2);
+  assert.equal(spells[1].spellLevels.解放召唤师,undefined);
+  assert.ok(spells[1].pfsNote);
+});
 test('PF1e preserves TOC sections, anchors, separate class rings and PFS hints without generating actions', () => {
   const links=readIndex('<ul><param name="Name" value="书"><ul><param name="Name" value="测试"><param name="Local" value="s%20p.html#spell-test"></ul></ul>');
   assert.deepEqual(links,[{title:'测试',trail:['书'],file:'s p.html',anchor:'spell-test'}]);
