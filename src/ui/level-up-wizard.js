@@ -6,6 +6,7 @@ import {
   previewActorLevelUp,
   applyActorLevelUp,
 } from '../progression/level-up-engine.js';
+import { careerContext, loadCareerCatalog } from '../progression/career-catalog.js';
 import { rollDice } from '../dice/index.js';
 
 const STYLE_ID = 'rpgmap-level-up-wizard-style';
@@ -27,7 +28,7 @@ function installWizardStyles(doc) {
     .rpg-lu-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 2400;
+      z-index: 4400;
       background: rgba(12, 18, 26, 0.62);
       display: flex;
       align-items: center;
@@ -186,30 +187,40 @@ function installWizardStyles(doc) {
   doc.head.appendChild(style);
 }
 
-async function fetchCompendiumCategory(rulesetId, category) {
-  try {
-    const params = new URLSearchParams({ rulesetId: String(rulesetId || ''), category, limit: '100' });
-    const resp = await fetch(`/api/compendium/search?${params.toString()}`);
-    if (!resp.ok) return [];
-    const data = await resp.json();
-    const items = [];
-    for (const summary of Array.isArray(data?.items) ? data.items : []) {
-      if (summary.item) {
-        items.push(summary.item);
-        continue;
-      }
-      const detailResp = await fetch(
-        `/api/compendium/item?rulesetId=${encodeURIComponent(rulesetId || '')}&packId=${encodeURIComponent(summary.packId || '')}&itemId=${encodeURIComponent(summary.id || '')}`,
-      );
-      if (detailResp.ok) {
-        const detail = await detailResp.json();
-        if (detail?.item) items.push(detail.item);
-      }
-    }
-    return items;
-  } catch {
-    return [];
+async function fetchCareers(rulesetId) {
+  const key = encodeURIComponent(rulesetId);
+  async function fetchJson(url) {
+    const response = await fetch(url,{cache:'no-store'});
+    if (!response.ok) throw new Error('无法读取职业合集');
+    return response.json();
   }
+  const {packs} = await fetchJson('/api/compendiums?rulesetId='+key);
+  return loadCareerCatalog(packs,id=>fetchJson('/api/compendiums/pack/'+key+'/'+encodeURIComponent(id)));
+}
+
+const groupNames = {core:'核心',base:'基础',hybrid:'混合',unchained:'解放',occult:'异能',
+  other:'其他',npc:'NPC',prestige:'进阶',mythic:'神话道途'};
+const traditionNames = {arcane:'奥术',divine:'神术',psychic:'异能',alchemy:'炼金',any:'任意'};
+function selectionDetails(preview,selected) {
+  const req = preview.prerequisites;
+  const list = [
+    req?.bab ? '基础攻击 +'+req.bab : '',
+    ...(req?.skills||[]).map(s=>s.name+' '+s.ranks+' 级'),
+    req?.minimumSpellLevel ? req.minimumSpellLevel+' 环'+(traditionNames[req.spellTradition]||'')+'法术' : '',
+    ...(req?.manual||[]),
+  ].filter(Boolean);
+  return `
+    ${req ? `<div class="rpg-lu-choice-box"><strong>入职要求</strong>
+      <div>${escapeHtml(list.join('、'))}</div>
+      <label><input type="checkbox" data-lu-confirm ${selected.prerequisitesConfirmed?'checked':''}> 主持人已核实入职条件</label></div>` : ''}
+    ${(preview.castingChoices||[]).map((c,i)=>`<label>受益职业 · ${escapeHtml(traditionNames[c.tradition]||'')}
+      <select class="rpg-lu-search" data-lu-source="${i}">
+        <option value="">选择已有施法职业</option>
+        ${c.options.map(o=>`<option value="${escapeHtml(o.id)}" ${selected.castingSourceIds[i]===o.id?'selected':''}>${escapeHtml(o.name)}</option>`).join('')}
+      </select></label>`).join('')}
+    ${preview.classSkills?.length ? `<small>本职技能 · ${escapeHtml(preview.classSkills.join('、'))}</small>` : ''}
+    ${preview.mythic ? `<strong>独立阶层 ${preview.before.rank} → ${preview.after.rank} · 神话之力 ${preview.power||0} · 神力涌动 d${preview.surgeDie||0}</strong>` : ''}
+  `;
 }
 
 export async function openLevelUpWizard({
@@ -226,21 +237,35 @@ export async function openLevelUpWizard({
 
   const summary = getActorProgressionSummary(actor, ruleset);
   const rulesetId = ruleset.id;
-  const loadedClasses = Array.isArray(classes) ? classes : await fetchCompendiumCategory(rulesetId, 'classes');
-  const loadedArchetypes = Array.isArray(archetypes) ? archetypes : await fetchCompendiumCategory(rulesetId, 'archetypes');
-  const loadedFeats = Array.isArray(feats) ? feats : await fetchCompendiumCategory(rulesetId, 'features');
-
+  let loaded = {}, loadError='';
+  if (![classes,archetypes,feats].every(Array.isArray)) {
+    try { loaded=await fetchCareers(rulesetId); }
+    catch { loadError='无法读取职业合集，请检查房间连接与本地数据。'; }
+  }
+  const loadedClasses = classes||loaded.classes||[];
+  const loadedArchetypes = archetypes||loaded.archetypes||[];
+  const loadedFeats = feats||loaded.feats||[];
   const existingClasses = Array.isArray(actor?.system?.classes) ? actor.system.classes : [];
-  const defaultClassId = existingClasses[0]?.classPackId || existingClasses[0]?.id || loadedClasses[0]?.id || '';
+  const defaultClassId = existingClasses[0]?.classPackId || existingClasses[0]?.id ||
+    loadedClasses.find(c=>c.name===actor.system?.identity?.className)?.id ||
+    loadedClasses.find(c=>c.kind==='core')?.id || loadedClasses[0]?.id || '';
+  const bound = id=>{
+    const cls=existingClasses.find(c=>(c.classPackId||c.id)===id);
+    return cls?.archetypeIds||[cls?.archetypeId].filter(Boolean);
+  };
 
   const state = {
     step: 0,
     classId: defaultClassId,
-    archetypeId: '',
+    archetypeIds: [...bound(defaultClassId)],
+    group:loadedClasses.find(c=>c.id===defaultClassId)?.kind||'core',
+    query:'',
+    castingSourceIds:[],
+    prerequisitesConfirmed:false,
     hpMode: (summary.currentLevel || 0) === 0 ? 'max' : 'average',
     hpRoll: null,
     abilityBump: '',
-    favoredBonus: 'hp',
+    favoredBonus: '',
     skillAllocations: {},
     chosenFeats: [],
     chosenFeatures: [],
@@ -263,11 +288,13 @@ export async function openLevelUpWizard({
   function currentPlan(enforceChoices = false) {
     return {
       classId: state.classId,
-      archetypeId: state.archetypeId || undefined,
+      archetypeIds: [...state.archetypeIds],
+      castingSourceIds: [...state.castingSourceIds],
+      prerequisitesConfirmed: state.prerequisitesConfirmed,
       hpMode: state.hpMode,
       hpRoll: state.hpRoll ?? undefined,
       abilityBump: state.abilityBump || undefined,
-      favoredBonus: state.favoredBonus,
+      favoredBonus: state.favoredBonus || undefined,
       skillAllocations: state.skillAllocations,
       chosenFeats: state.chosenFeats,
       chosenFeatures: state.chosenFeatures,
@@ -276,10 +303,17 @@ export async function openLevelUpWizard({
   }
 
   function render() {
-    const preview = previewActorLevelUp(actor, currentPlan(false), ruleset, context);
-    const strictPreview = previewActorLevelUp(actor, currentPlan(true), ruleset, context);
+    const selectedContext=careerContext(actor,currentPlan(false),context);
+    const preview = previewActorLevelUp(actor, currentPlan(false), ruleset, selectedContext);
+    const strictPreview = previewActorLevelUp(actor, currentPlan(true), ruleset, selectedContext);
     const compatibleArchetypes = loadedArchetypes.filter(a => String(a?.baseClassId) === String(state.classId));
-    const stepLabels = ['1. 职业与变体', '2. 生命与属性', '3. 技能与 N 选 K', '4. 数值确认'];
+    const stepLabels = ['1. 职业与变体', '2. 生命与属性', '3. 技能与选项', '4. 数值确认'];
+    const groups=[...new Set(loadedClasses.map(c=>c.kind||'core'))];
+    const query=state.query.trim().toLowerCase();
+    const filtered=loadedClasses.filter(c=>query?(c.name+' '+c.id).toLowerCase().includes(query):(c.kind||'core')===state.group);
+    const favored=preview.favoredBonus;
+    const choiceLabel=id=>preview.choices?.flatMap(g=>g.options).find(o=>o.id===id)?.name||id;
+    const actual = existingClasses.find(c=>(c.classPackId||c.id)===state.classId);
 
     let bodyHtml = '';
     if (state.step === 0) {
@@ -297,26 +331,33 @@ export async function openLevelUpWizard({
 
       bodyHtml = `
         ${existingBtns}
-        <div class="rpg-lu-section-title">从合集库选择职业 / 兼职</div>
-        <div class="rpg-lu-grid">${loadedClasses.map(cls => {
+        <div class="rpg-lu-row"><select class="rpg-lu-search" data-lu-group aria-label="职业类别">
+          ${groups.map(k=>`<option value="${escapeHtml(k)}" ${k===state.group?'selected':''}>${escapeHtml(groupNames[k]||k)}</option>`).join('')}</select>
+          <input class="rpg-lu-search" type="search" data-lu-query aria-label="检索职业" placeholder="跨类别搜索名称或 ID" value="${escapeHtml(state.query)}"></div>
+        <div class="rpg-lu-grid" style="max-height:240px;overflow-y:auto;flex-shrink:0">${filtered.map(cls => {
           const selected = state.classId === cls.id;
-          return `<button type="button" class="rpg-lu-card${selected ? ' is-selected' : ''}" data-lu-class="${escapeHtml(cls.id)}">
+          return `<button type="button" class="rpg-lu-card${selected ? ' is-selected' : ''}" data-lu-class="${escapeHtml(cls.id)}" ${cls.support==='reference'?'disabled':''}>
             ${renderIconBadge({ icon: cls.icon || 'sem:class.martial', name: cls.name }, { size: 32 })}
-            <span class="rpg-lu-card-text"><strong>${escapeHtml(cls.name)}</strong><small>HD ${escapeHtml(cls.hitDie || 'd8')} · 技能 ${cls.skillRanksPerLevel ?? 2}+INT</small></span>
+            <span class="rpg-lu-card-text"><strong>${escapeHtml(cls.name)}</strong><small>${cls.support==='reference'?escapeHtml('仅查阅 · '+(cls.missing||[]).join('、')):cls.kind==='mythic'?'每阶 +'+Number(cls.hpPerRank)+' HP':escapeHtml((cls.hitDie||'d8')+' · 技能 '+(cls.skillRanksPerLevel??2)+' + INT · 最高 '+(cls.maxLevel||20)+' 级')}</small></span>
           </button>`;
         }).join('') || '<small>暂无可用职业合集包</small>'}</div>
         ${compatibleArchetypes.length ? `
-          <div class="rpg-lu-section-title">可选变体（Archetype）</div>
-          <select class="rpg-lu-search" data-lu-archetype>
-            <option value="">不使用变体</option>
-            ${compatibleArchetypes.map(arch => `<option value="${escapeHtml(arch.id)}" ${state.archetypeId === arch.id ? 'selected' : ''}>${escapeHtml(arch.name)} — ${escapeHtml(arch.summary || '')}</option>`).join('')}
-          </select>
+          <div class="rpg-lu-section-title">职业变体 · 可选择多项，已有绑定不可取消</div>
+          <div class="rpg-lu-choice-box" style="max-height:165px;overflow-y:auto;flex-shrink:0">
+            ${compatibleArchetypes.map(arch=>`<label style="display:block"><input type="checkbox" data-lu-archetype value="${escapeHtml(arch.id)}"
+              ${state.archetypeIds.includes(arch.id)?'checked':''} ${bound(state.classId).includes(arch.id)||arch.support==='reference'?'disabled':''}>
+              ${escapeHtml(arch.name)} <small>${escapeHtml(arch.support==='reference'?'仅查阅 · '+(arch.missing||[]).join('、'):arch.summary||'')}</small></label>`).join('')}
+          </div>
         ` : ''}
       `;
+      bodyHtml += `<strong>当前选择 · ${escapeHtml(preview.className||'未选择')} ${preview.nextClassLevel||''}${preview.mythic?' 阶':' 级'} ${escapeHtml(preview.archetypeName||'')}</strong>`;
+      bodyHtml += selectionDetails(preview,state);
+      if (actual?.level && preview.nextClassLevel>actual.level) bodyHtml+='<small>已有职业将沿用已选变体和职业选项。</small>';
     } else if (state.step === 1) {
       const hitDie = preview.hitDie || 'd8';
       const abilityEntries = Object.entries(ABILITY_LABELS);
       bodyHtml = `
+        ${preview.mythic ? `<strong>道途额外生命值 +${preview.hpGain} HP，普通等级保持不变。</strong>` : `
         <div class="rpg-lu-choice-box">
           <div class="rpg-lu-section-title">生命骰 (${escapeHtml(hitDie)}) · 本级预计 +${preview.hpGain ?? 0} HP（含体质修正 ${preview.conMod >= 0 ? `+${preview.conMod}` : preview.conMod}）</div>
           <div class="rpg-lu-row">
@@ -329,14 +370,15 @@ export async function openLevelUpWizard({
         <div class="rpg-lu-choice-box">
           <div class="rpg-lu-section-title">偏爱职业奖励</div>
           <div class="rpg-lu-row">
-            <label><input type="radio" name="lu-favored" value="hp" ${state.favoredBonus === 'hp' ? 'checked' : ''}> +1 生命值</label>
-            <label><input type="radio" name="lu-favored" value="skill" ${state.favoredBonus === 'skill' ? 'checked' : ''}> +1 技能点</label>
-            <label><input type="radio" name="lu-favored" value="none" ${state.favoredBonus === 'none' ? 'checked' : ''}> 无</label>
+            <label><input type="radio" name="lu-favored" value="hp" ${preview.canFavor?'':'disabled'} ${favored === 'hp' ? 'checked' : ''}> +1 生命值</label>
+            <label><input type="radio" name="lu-favored" value="skill" ${preview.canFavor?'':'disabled'} ${favored === 'skill' ? 'checked' : ''}> +1 技能点</label>
+            <label><input type="radio" name="lu-favored" value="none" ${favored === 'none' ? 'checked' : ''}> 无</label>
           </div>
         </div>
+        `}
         ${preview.abilityBumpAllowed ? `
           <div class="rpg-lu-choice-box">
-            <div class="rpg-lu-section-title">每 4 级属性 +1（Lv.${preview.after?.totalLevel} 解锁）</div>
+            <div class="rpg-lu-section-title">${preview.mythic?'神话属性 +2':'每 4 级属性 +1'}</div>
             <div class="rpg-lu-row">
               ${abilityEntries.map(([k, lbl]) => `<label><input type="radio" name="lu-ability-bump" value="${k}" ${state.abilityBump === k ? 'checked' : ''}> ${escapeHtml(lbl)}</label>`).join('')}
             </div>
@@ -344,7 +386,10 @@ export async function openLevelUpWizard({
         ` : '<small>提示：总等级达到 4 / 8 / 12 / 16 / 20 级时可选择 +1 属性点。</small>'}
       `;
     } else if (state.step === 2) {
-      const skills = Array.isArray(actor?.system?.skills) ? actor.system.skills : [];
+      const skills = [...(actor?.system?.skills||[])];
+      for (const label of preview.classSkills||[]) {
+        if (!skills.some(s=>s.name===label || s.id===label)) skills.push({id:label,name:label,ranks:0});
+      }
       const availRanks = Math.max(0, (preview.skillRanksPerLevel ?? 0) - (preview.allocatedSkillRanks ?? 0));
       const featFilter = state.featQuery.trim().toLocaleLowerCase();
       const filteredFeats = loadedFeats
@@ -353,25 +398,25 @@ export async function openLevelUpWizard({
 
       bodyHtml = `
         <div class="rpg-lu-choice-box">
-          <div class="rpg-lu-section-title">技能点分配（剩余 ${availRanks} / ${preview.skillRanksPerLevel ?? 0}）</div>
-          ${skills.length ? `<div class="rpg-lu-grid">${skills.map(sk => {
+          <div class="rpg-lu-section-title">${preview.mythic?'神话升阶不分配职业技能点':'技能点分配'}（剩余 ${availRanks} / ${preview.skillRanksPerLevel ?? 0}）</div>
+          ${skills.length && !preview.mythic ? `<div class="rpg-lu-grid">${skills.map(sk => {
             const add = Number(state.skillAllocations[sk.id] || 0);
             return `<div class="rpg-lu-row" style="justify-content:space-between;background:#fff;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0">
               <span><strong>${escapeHtml(sk.name)}</strong> <small>(${sk.ranks}+${add})</small></span>
               <span>
                 <button type="button" class="rpg-lu-btn" data-lu-skill-dec="${escapeHtml(sk.id)}" ${add <= 0 ? 'disabled' : ''}>−</button>
-                <button type="button" class="rpg-lu-btn" data-lu-skill-inc="${escapeHtml(sk.id)}" ${availRanks <= 0 ? 'disabled' : ''}>+</button>
+                <button type="button" class="rpg-lu-btn" data-lu-skill-inc="${escapeHtml(sk.id)}" ${availRanks <= 0 || sk.ranks+add>=preview.after?.totalLevel ? 'disabled' : ''}>+</button>
               </span>
             </div>`;
           }).join('')}</div>` : '<small>角色卡暂无技能条目，跳过或稍后在技能页补充。</small>'}
         </div>
         ${(preview.choices || []).map(ch => {
           return `<div class="rpg-lu-choice-box">
-            <div class="rpg-lu-section-title">${escapeHtml(ch.name)}（必选 ${ch.chooseCount} 项，已选 ${state.chosenFeatures.length}/${preview.requiredFeatureChoices}）</div>
+            <div class="rpg-lu-section-title">${escapeHtml(ch.name)}（${ch.optional?'可选':'必选'} ${ch.chooseCount} 项，已选 ${ch.selected?.length||0}）</div>
             <div class="rpg-lu-grid">${(ch.options || []).map(opt => {
               const oid = opt.id || opt.name;
               const checked = state.chosenFeatures.includes(oid);
-              return `<button type="button" class="rpg-lu-card${checked ? ' is-selected' : ''}" data-lu-feature-opt="${escapeHtml(oid)}" data-lu-max="${preview.requiredFeatureChoices}">
+              return `<button type="button" class="rpg-lu-card${checked ? ' is-selected' : ''}" data-lu-feature-opt="${escapeHtml(oid)}" data-lu-max="${ch.chooseCount}" data-lu-group-id="${escapeHtml(ch.id)}">
                 ${renderIconBadge({ icon: opt.icon || 'sem:class.feature', name: opt.name }, { size: 28 })}
                 <span class="rpg-lu-card-text"><strong>${escapeHtml(opt.name)}</strong><small>${escapeHtml(opt.description || '')}</small></span>
               </button>`;
@@ -380,7 +425,7 @@ export async function openLevelUpWizard({
         }).join('')}
         ${preview.generalFeatSlots > 0 ? `
           <div class="rpg-lu-choice-box">
-            <div class="rpg-lu-section-title">常规专长选择（Lv.${preview.after?.totalLevel} 可选 ${preview.generalFeatSlots} 项，已选 ${state.chosenFeats.length}）</div>
+            <div class="rpg-lu-section-title">${preview.mythic?'神话专长':'常规专长'}选择（${preview.mythic?'阶层 '+preview.after?.rank:'Lv.'+preview.after?.totalLevel} 可选 ${preview.generalFeatSlots} 项，已选 ${state.chosenFeats.length}）</div>
             <input type="search" class="rpg-lu-search" data-lu-feat-search placeholder="检索合集专长…" value="${escapeHtml(state.featQuery)}">
             <div class="rpg-lu-grid" style="margin-top:8px">${filteredFeats.map(ft => {
               const fid = ft.id || ft.name;
@@ -403,27 +448,33 @@ export async function openLevelUpWizard({
         <table class="rpg-lu-diff-table">
           <thead><tr><th>数值项</th><th>升级前</th><th>升级后</th><th>变化</th></tr></thead>
           <tbody>
-            <tr><td>总等级</td><td>Lv.${b.totalLevel ?? 0}</td><td>Lv.${a.totalLevel ?? 0}</td><td class="rpg-lu-diff-pos">+1</td></tr>
-            <tr><td>职业</td><td colspan="3"><strong>${escapeHtml(strictPreview.className || '')} Lv.${strictPreview.nextClassLevel ?? 1}</strong>${strictPreview.archetypeName ? `（${escapeHtml(strictPreview.archetypeName)}）` : ''}</td></tr>
+            <tr><td>总等级</td><td>Lv.${b.totalLevel ?? 0}</td><td>Lv.${a.totalLevel ?? 0}</td><td class="rpg-lu-diff-pos">${preview.mythic?'不变':'+1'}</td></tr>
+            <tr><td>职业</td><td colspan="3"><strong>${escapeHtml(strictPreview.className || '')} ${preview.mythic?'第':'Lv.'}${strictPreview.nextClassLevel ?? 1}${preview.mythic?'阶':''}</strong>${strictPreview.archetypeName ? `（${escapeHtml(strictPreview.archetypeName)}）` : ''}</td></tr>
             <tr><td>最大 HP</td><td>${b.hpMax ?? 0}</td><td>${a.hpMax ?? 0}</td><td class="rpg-lu-diff-pos">+${strictPreview.hpGain ?? 0}</td></tr>
+            ${preview.mythic?`<tr><td>神话之力</td><td colspan="3">${preview.power} 次 · d${preview.surgeDie}</td></tr>`:`
             <tr><td>BAB</td><td>+${b.bab ?? 0}</td><td>+${a.bab ?? 0}</td><td class="rpg-lu-diff-pos">+${strictPreview.delta?.bab ?? 0}</td></tr>
             <tr><td>强韧 / 反射 / 意志</td><td>+${b.fort ?? 0} / +${b.ref ?? 0} / +${b.will ?? 0}</td><td>+${a.fort ?? 0} / +${a.ref ?? 0} / +${a.will ?? 0}</td><td class="rpg-lu-diff-pos">+${strictPreview.delta?.fort ?? 0} / +${strictPreview.delta?.ref ?? 0} / +${strictPreview.delta?.will ?? 0}</td></tr>
+            `}
+            ${preview.pool?`<tr><td>职业资源</td><td colspan="3">${escapeHtml(preview.pool.name)} · 上限 ${preview.pool.max}</td></tr>`:''}
             ${slotChanges ? `<tr><td>法术位变化</td><td colspan="3" class="rpg-lu-diff-pos">${escapeHtml(slotChanges)}</td></tr>` : ''}
-            ${strictPreview.abilityBump ? `<tr><td>属性加点</td><td colspan="3" class="rpg-lu-diff-pos">${escapeHtml(ABILITY_LABELS[strictPreview.abilityBump] || strictPreview.abilityBump)} +1</td></tr>` : ''}
+            ${strictPreview.abilityBump ? `<tr><td>属性加点</td><td colspan="3" class="rpg-lu-diff-pos">${escapeHtml(ABILITY_LABELS[strictPreview.abilityBump] || strictPreview.abilityBump)} +${preview.mythic?2:1}</td></tr>` : ''}
           </tbody>
         </table>
         <div class="rpg-lu-choice-box">
           <div class="rpg-lu-section-title">本级新增特性与专长</div>
-          <small>${[
+          <small>${escapeHtml([
             ...(strictPreview.autoFeatures || []).map(f => f.name),
-            ...state.chosenFeatures,
+            ...state.chosenFeatures.map(choiceLabel),
             ...state.chosenFeats,
-          ].filter(Boolean).join('、') || '无'}</small>
+          ].filter(Boolean).join('、') || '无')}</small>
         </div>
       `;
     }
 
-    const errorsHtml = !strictPreview.ok && state.step === 3
+    if (state.step===3 || state.step===0) {
+      bodyHtml += [...(preview.warnings||[]),loadError].filter(Boolean).map(s=>'<small>'+escapeHtml(s)+'</small>').join('');
+    }
+    const errorsHtml = !strictPreview.ok && (state.step===3 || state.step===0 && preview.errors?.length)
       ? `<div class="rpg-lu-errors">${strictPreview.errors.map(e => escapeHtml(e)).join('<br>')}</div>`
       : '';
 
@@ -457,16 +508,35 @@ export async function openLevelUpWizard({
     backdrop.querySelectorAll('[data-lu-class]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.classId = btn.dataset.luClass;
-        state.archetypeId = '';
+        state.archetypeIds = [...bound(state.classId)];
+        state.favoredBonus='';
+        state.castingSourceIds=[];
+        state.prerequisitesConfirmed=false;
+        state.skillAllocations={};
+        state.abilityBump='';
+        state.chosenFeats=[];
         state.chosenFeatures = [];
         render();
       });
     });
-    backdrop.querySelector('[data-lu-archetype]')?.addEventListener('change', event => {
-      state.archetypeId = event.target.value;
-      state.chosenFeatures = [];
+    backdrop.querySelector('[data-lu-group]')?.addEventListener('change',e=>{ state.group=e.target.value;state.query='';render(); });
+    backdrop.querySelector('[data-lu-query]')?.addEventListener('input',e=>{
+      state.query=e.target.value;
       render();
+      const input=backdrop.querySelector('[data-lu-query]');
+      input?.focus();
+      input?.setSelectionRange(state.query.length,state.query.length);
     });
+    backdrop.querySelector('[data-lu-confirm]')?.addEventListener('change',e=>{ state.prerequisitesConfirmed=e.target.checked;render(); });
+    backdrop.querySelectorAll('[data-lu-source]').forEach(el=>el.addEventListener('change',()=>{
+      state.castingSourceIds[Number(el.dataset.luSource)]=el.value;
+      render();
+    }));
+    backdrop.querySelectorAll('[data-lu-archetype]').forEach(el=>el.addEventListener('change',()=>{
+      state.archetypeIds=el.checked?[...state.archetypeIds,el.value]:state.archetypeIds.filter(id=>id!==el.value);
+      state.chosenFeatures=[];
+      render();
+    }));
     backdrop.querySelectorAll('input[name="lu-hp-mode"]').forEach(el => {
       el.addEventListener('change', () => { state.hpMode = el.value; render(); });
     });
@@ -502,7 +572,10 @@ export async function openLevelUpWizard({
         const max = Number(btn.dataset.luMax || 1);
         const idx = state.chosenFeatures.indexOf(oid);
         if (idx >= 0) state.chosenFeatures.splice(idx, 1);
-        else if (state.chosenFeatures.length < max) state.chosenFeatures.push(oid);
+        else {
+          const group=preview.choices?.find(g=>g.id===btn.dataset.luGroupId);
+          if ((group?.selected?.length||0)<max) state.chosenFeatures.push(oid);
+        }
         render();
       });
     });
@@ -525,9 +598,10 @@ export async function openLevelUpWizard({
       state.submitting = true;
       render();
       const plan = currentPlan(true);
-      const result = applyActorLevelUp(actor, plan, ruleset, context);
+      const result = applyActorLevelUp(actor, plan, ruleset, selectedContext);
       if (result.ok && typeof onCommit === 'function') {
-        await onCommit({ plan, context, result });
+        try { await onCommit({ plan, context:selectedContext, result }); }
+        catch (err) { state.submitting=false;loadError=err?.message||'提交失败';render();return; }
       }
       close(result);
     });

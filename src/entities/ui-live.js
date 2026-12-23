@@ -2250,12 +2250,13 @@ export function createEntityUiTool(options = {}) {
           return;
         }
         if (event.target.closest('[data-sheet-level-revert]')) {
+          const mythic = event.target.closest('[data-sheet-level-revert]').dataset.sheetLevelRevert === 'mythic';
           const ok = typeof window?.confirm === 'function'
-            ? window.confirm(`确认撤销「${previewActor.name}」的最近一次升级？`)
+            ? window.confirm(`确认撤销「${previewActor.name}」的最近一次${mythic?'神话升阶':'升级'}？`)
             : true;
           if (!ok) return;
           await stageOrApplyEdit(record, context, {
-            operation: { type: 'progression.revertLastLevelUp' },
+            operation: { type: 'progression.revertLastLevelUp', mythic },
             summaryLine: `撤销升级：${previewActor.name}`,
             source: 'entities:progression.revertLastLevelUp',
           });

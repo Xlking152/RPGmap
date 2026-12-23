@@ -14,202 +14,539 @@
       "name": "双武器战士",
       "baseClassId": "fighter",
       "baseClassName": "战士",
+      "category": "archetypes",
       "icon": "sem:class.martial.dualblade",
       "summary": "牺牲部分护甲训练换取极致双持连击与招架。",
       "tags": [
         "fighter",
-        "twf",
         "archetype"
       ],
       "replaces": [
         {
-          "level": 3,
           "id": "ftr-armor-training-1",
+          "level": 3,
           "name": "护甲训练"
+        },
+        {
+          "id": "ftr-weapon-training-1",
+          "level": 5,
+          "name": "武器训练"
+        },
+        {
+          "id": "fighter-9-1",
+          "level": 9,
+          "name": "武器训练2"
+        },
+        {
+          "id": "fighter-11-1",
+          "level": 11,
+          "name": "盔甲训练3"
+        },
+        {
+          "id": "fighter-13-1",
+          "level": 13,
+          "name": "武器训练3"
+        },
+        {
+          "id": "fighter-15-1",
+          "level": 15,
+          "name": "盔甲训练4"
+        },
+        {
+          "id": "fighter-17-1",
+          "level": 17,
+          "name": "武器训练4"
+        },
+        {
+          "id": "ftr-armor-mastery",
+          "level": 19,
+          "name": "护甲大师"
         }
       ],
+      "alters": [],
       "grants": [
         {
-          "level": 3,
           "id": "tww-flurry",
-          "name": "双刃舞动",
+          "level": 3,
+          "name": "防守飓风",
           "description": "同时使用双武器攻击时攻击减值降低。"
         },
         {
-          "level": 5,
           "id": "tww-balance",
-          "name": "均衡架势",
+          "level": 5,
+          "name": "对刃",
           "description": "双手同时持械获得 +1 闪避 AC。"
+        },
+        {
+          "id": "arch-two-weapon-warrior-grant-3",
+          "level": 9,
+          "name": "双击"
+        },
+        {
+          "id": "arch-two-weapon-warrior-grant-4",
+          "level": 11,
+          "name": "高等平衡"
+        },
+        {
+          "id": "arch-two-weapon-warrior-grant-5",
+          "level": 13,
+          "name": "均等借机"
+        },
+        {
+          "id": "arch-two-weapon-warrior-grant-6",
+          "level": 15,
+          "name": "完美平衡"
+        },
+        {
+          "id": "arch-two-weapon-warrior-grant-7",
+          "level": 17,
+          "name": "灵巧双击"
+        },
+        {
+          "id": "arch-two-weapon-warrior-grant-8",
+          "level": 19,
+          "name": "致命防御"
         }
-      ]
+      ],
+      "support": "assisted",
+      "missing": []
     },
     {
       "id": "arch-archer",
       "name": "弓箭手",
       "baseClassId": "fighter",
       "baseClassName": "战士",
+      "category": "archetypes",
       "icon": "sem:class.martial.archer",
       "summary": "专注于远程精准射击、战技箭与反击射击的战士变体。",
       "tags": [
         "fighter",
-        "ranged",
         "archetype"
       ],
       "replaces": [
         {
-          "level": 2,
           "id": "ftr-bravery",
+          "level": 2,
           "name": "无畏"
+        },
+        {
+          "id": "fighter-6-2",
+          "level": 6,
+          "name": "英勇+2"
+        },
+        {
+          "id": "fighter-10-2",
+          "level": 10,
+          "name": "英勇+3"
+        },
+        {
+          "id": "fighter-14-2",
+          "level": 14,
+          "name": "英勇+4"
+        },
+        {
+          "id": "fighter-18-2",
+          "level": 18,
+          "name": "英勇+5"
+        },
+        {
+          "id": "ftr-armor-training-1",
+          "level": 3,
+          "name": "护甲训练"
+        },
+        {
+          "id": "fighter-7-1",
+          "level": 7,
+          "name": "盔甲训练2"
+        },
+        {
+          "id": "fighter-11-1",
+          "level": 11,
+          "name": "盔甲训练3"
+        },
+        {
+          "id": "fighter-15-1",
+          "level": 15,
+          "name": "盔甲训练4"
+        },
+        {
+          "id": "ftr-weapon-training-1",
+          "level": 5,
+          "name": "武器训练"
+        },
+        {
+          "id": "fighter-9-1",
+          "level": 9,
+          "name": "武器训练2"
+        },
+        {
+          "id": "fighter-13-1",
+          "level": 13,
+          "name": "武器训练3"
+        },
+        {
+          "id": "fighter-17-1",
+          "level": 17,
+          "name": "武器训练4"
+        },
+        {
+          "id": "ftr-armor-mastery",
+          "level": 19,
+          "name": "护甲大师"
         }
       ],
+      "alters": [],
       "grants": [
         {
-          "level": 2,
           "id": "arc-hawkeye",
+          "level": 2,
           "name": "鹰眼",
           "description": "视觉察觉 +1 且弓箭射程增量提升。"
         },
         {
-          "level": 3,
           "id": "arc-trick-shot",
-          "name": "花式射击",
+          "level": 3,
+          "name": "特技射击",
           "description": "可用弓箭远程发动缴械、破甲等战技。"
+        },
+        {
+          "id": "arch-archer-grant-3",
+          "level": 5,
+          "name": "射击专家"
+        },
+        {
+          "id": "arch-archer-grant-4",
+          "level": 9,
+          "name": "安全射击"
+        },
+        {
+          "id": "arch-archer-grant-5",
+          "level": 13,
+          "name": "弓手闪避"
+        },
+        {
+          "id": "arch-archer-grant-6",
+          "level": 17,
+          "name": "箭雨"
+        },
+        {
+          "id": "arch-archer-grant-7",
+          "level": 19,
+          "name": "远程防御"
         }
-      ]
+      ],
+      "support": "assisted",
+      "missing": []
     },
     {
       "id": "arch-invulnerable-rager",
       "name": "不破狂战",
       "baseClassId": "barbarian",
       "baseClassName": "野蛮人",
+      "category": "archetypes",
       "icon": "sem:class.martial.rage",
       "summary": "以陷阱感与闪避换取更高常驻伤害减免的坦克变体。",
       "tags": [
         "barbarian",
-        "tank",
         "archetype"
       ],
       "replaces": [
         {
-          "level": 2,
+          "id": "bbn-improved-uncanny",
+          "level": 5,
+          "name": "精通直觉闪避"
+        },
+        {
           "id": "bbn-uncanny-dodge",
+          "level": 2,
           "name": "直觉闪避"
         },
         {
-          "level": 3,
+          "id": "bbn-dr",
+          "level": 7,
+          "name": "伤害减免"
+        },
+        {
+          "id": "barbarian-10-2",
+          "level": 10,
+          "name": "伤害减免2/-"
+        },
+        {
+          "id": "barbarian-13-1",
+          "level": 13,
+          "name": "伤害减免3/-"
+        },
+        {
+          "id": "barbarian-16-2",
+          "level": 16,
+          "name": "伤害减免4/-"
+        },
+        {
+          "id": "barbarian-19-1",
+          "level": 19,
+          "name": "伤害减免5/-"
+        },
+        {
           "id": "bbn-trap-sense",
+          "level": 3,
           "name": "陷阱感"
+        },
+        {
+          "id": "barbarian-6-2",
+          "level": 6,
+          "name": "陷阱感知+2"
+        },
+        {
+          "id": "barbarian-9-1",
+          "level": 9,
+          "name": "陷阱感知+3"
+        },
+        {
+          "id": "barbarian-12-2",
+          "level": 12,
+          "name": "陷阱感知+4"
+        },
+        {
+          "id": "barbarian-15-1",
+          "level": 15,
+          "name": "陷阱感知+5"
+        },
+        {
+          "id": "barbarian-18-2",
+          "level": 18,
+          "name": "陷阱感知+6"
         }
       ],
+      "alters": [],
       "grants": [
         {
-          "level": 2,
           "id": "inv-dr",
-          "name": "无敌体魄",
+          "level": 2,
+          "name": "刀枪不入",
           "description": "获得等同于一半野蛮人等级的伤害减免 DR/-。"
         },
         {
-          "level": 3,
           "id": "inv-endurance",
-          "name": "极端耐受",
+          "level": 3,
+          "name": "极限耐力",
           "description": "提升极端冷热环境抗性。"
         }
-      ]
+      ],
+      "support": "assisted",
+      "missing": []
     },
     {
       "id": "arch-hospitaler",
       "name": "圣剑士（医护）",
       "baseClassId": "paladin",
       "baseClassName": "圣武士",
+      "category": "archetypes",
       "icon": "sem:class.divine.paladin",
       "summary": "拥有独立引导能量池的高续航光辉圣武士。",
       "tags": [
         "paladin",
-        "healing",
         "archetype"
       ],
       "replaces": [
         {
-          "level": 3,
-          "id": "pal-aura-courage",
-          "name": "勇气灵光"
+          "id": "paladin-4-1",
+          "level": 4,
+          "name": "正能量引导"
+        },
+        {
+          "id": "paladin-11-1",
+          "level": 11,
+          "name": "审判灵氲"
         }
       ],
+      "alters": [],
       "grants": [
         {
-          "level": 3,
-          "id": "hos-channel",
-          "name": "独立引导能量",
-          "description": "获得独立的每日引导能量次数，不消耗圣疗。"
+          "id": "arch-hospitaler-grant-1",
+          "level": 4,
+          "name": "正能量引导"
+        },
+        {
+          "id": "arch-hospitaler-grant-2",
+          "level": 11,
+          "name": "治疗灵氲"
         }
-      ]
+      ],
+      "support": "assisted",
+      "missing": []
     },
     {
       "id": "arch-knife-master",
       "name": "灵刃游荡者",
       "baseClassId": "rogue",
       "baseClassName": "游荡者",
+      "category": "archetypes",
       "icon": "sem:class.stealth.rogue",
       "summary": "使用匕首等轻型利刃时偷袭骰升级为 d8。",
       "tags": [
         "rogue",
-        "dagger",
         "archetype"
       ],
       "replaces": [
         {
-          "level": 1,
           "id": "rog-trapfinding",
-          "name": "寻找陷阱"
-        }
-      ],
-      "grants": [
-        {
           "level": 1,
-          "id": "km-hidden-blade",
-          "name": "藏刃",
-          "description": "隐藏轻型利刃检定获得一半等级加值。"
+          "name": "寻找陷阱"
         },
         {
+          "id": "rog-sneak-attack",
           "level": 1,
-          "id": "km-sneak-stab",
-          "name": "致命刺杀",
-          "description": "匕首/短刃偷袭伤害骰提升为 d8。"
+          "name": "偷袭"
+        },
+        {
+          "id": "rogue-3-1",
+          "level": 3,
+          "name": "偷袭+2d6"
+        },
+        {
+          "id": "rogue-5-1",
+          "level": 5,
+          "name": "偷袭+3d6"
+        },
+        {
+          "id": "rogue-7-1",
+          "level": 7,
+          "name": "偷袭+4d6"
+        },
+        {
+          "id": "rogue-9-1",
+          "level": 9,
+          "name": "偷袭+5d6"
+        },
+        {
+          "id": "rogue-11-1",
+          "level": 11,
+          "name": "偷袭+6d6"
+        },
+        {
+          "id": "rogue-13-1",
+          "level": 13,
+          "name": "偷袭+7d6"
+        },
+        {
+          "id": "rogue-15-1",
+          "level": 15,
+          "name": "偷袭+8d6"
+        },
+        {
+          "id": "rogue-17-1",
+          "level": 17,
+          "name": "偷袭+9d6"
+        },
+        {
+          "id": "rogue-19-1",
+          "level": 19,
+          "name": "偷袭+10d6"
+        },
+        {
+          "id": "rogue-3-2",
+          "level": 3,
+          "name": "陷阱感知+1"
+        },
+        {
+          "id": "rogue-6-2",
+          "level": 6,
+          "name": "陷阱感知+2"
+        },
+        {
+          "id": "rogue-9-2",
+          "level": 9,
+          "name": "陷阱感知+3"
+        },
+        {
+          "id": "rogue-12-2",
+          "level": 12,
+          "name": "陷阱感知+4"
+        },
+        {
+          "id": "rogue-15-2",
+          "level": 15,
+          "name": "陷阱感知+5"
+        },
+        {
+          "id": "rogue-18-2",
+          "level": 18,
+          "name": "陷阱感知+6"
         }
-      ]
+      ],
+      "alters": [],
+      "grants": [
+        {
+          "id": "km-sneak-stab",
+          "level": 1,
+          "name": "隐刃",
+          "description": "匕首/短刃偷袭伤害骰提升为 d8。"
+        },
+        {
+          "id": "arch-knife-master-grant-2",
+          "level": 1,
+          "name": "潜刺"
+        },
+        {
+          "id": "arch-knife-master-grant-3",
+          "level": 3,
+          "name": "刀锋感知"
+        }
+      ],
+      "support": "assisted",
+      "missing": []
     },
     {
       "id": "arch-beast-master",
       "name": "兽王游侠",
       "baseClassId": "ranger",
       "baseClassName": "游侠",
+      "category": "archetypes",
       "icon": "sem:class.nature.ranger",
       "summary": "放弃部分宿地专精，获得更强大的多只动物伙伴。",
       "tags": [
         "ranger",
-        "companion",
         "archetype"
       ],
       "replaces": [
         {
-          "level": 3,
-          "id": "rng-favored-terrain",
-          "name": "宿地"
-        }
-      ],
-      "grants": [
-        {
-          "level": 3,
-          "id": "bm-improved-empathy",
-          "name": "精通野性共情",
-          "description": "对动物进行野性共情获得 +4 加值。"
+          "id": "rng-hunters-bond",
+          "level": 4,
+          "name": "猎手纽带"
         },
         {
-          "level": 4,
-          "id": "bm-full-companion",
-          "name": "全效动物伙伴",
-          "description": "动物伙伴有效德鲁伊等级等于游侠等级。"
+          "id": "ranger-6-1",
+          "level": 6,
+          "name": "战斗流派专长"
+        },
+        {
+          "id": "ranger-12-1",
+          "level": 12,
+          "name": "伪装"
         }
+      ],
+      "alters": [],
+      "grants": [
+        {
+          "id": "bm-full-companion",
+          "level": 4,
+          "name": "动物伙伴",
+          "description": "动物伙伴有效德鲁伊等级等于游侠等级。"
+        },
+        {
+          "id": "arch-beast-master-grant-2",
+          "level": 6,
+          "name": "强化情感连结"
+        },
+        {
+          "id": "arch-beast-master-grant-3",
+          "level": 12,
+          "name": "强化羁绊"
+        }
+      ],
+      "support": "assisted",
+      "missing": [
+        "部分替换或调整需裁定"
       ]
     },
     {
@@ -238,6 +575,11 @@
           "name": "秘术能量池",
           "description": "消耗能量提升单发法术施法者等级 +1 或 DC +1。"
         }
+      ],
+      "category": "archetypes",
+      "support": "reference",
+      "missing": [
+        "未核实原版同名规则"
       ]
     },
     {
@@ -266,6 +608,11 @@
           "name": "炼金爆破训练",
           "description": "投掷炼金武器与炸弹攻击 +1 并可精确避开盟友。"
         }
+      ],
+      "category": "archetypes",
+      "support": "reference",
+      "missing": [
+        "未核实原版同名规则"
       ]
     }
   ]

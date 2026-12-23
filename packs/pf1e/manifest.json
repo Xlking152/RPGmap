@@ -59,6 +59,34 @@
       "category": "archetypes",
       "name": "PF1e 经典变体包（8 套变体）",
       "count": 8
+    },
+    {
+      "file": "classes-extended.json",
+      "packId": "pf1e-classes-extended",
+      "category": "classes",
+      "name": "PF1e 其他职业与 NPC",
+      "count": 40
+    },
+    {
+      "file": "classes-prestige.json",
+      "packId": "pf1e-classes-prestige",
+      "category": "classes",
+      "name": "PF1e 进阶职业",
+      "count": 112
+    },
+    {
+      "file": "classes-mythic.json",
+      "packId": "pf1e-classes-mythic",
+      "category": "classes",
+      "name": "PF1e 神话道途",
+      "count": 6
+    },
+    {
+      "file": "archetypes-extended.json",
+      "packId": "pf1e-archetypes-extended",
+      "category": "archetypes",
+      "name": "PF1e 职业变体扩展",
+      "count": 1153
     }
   ]
 }

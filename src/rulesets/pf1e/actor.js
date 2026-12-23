@@ -434,6 +434,9 @@ function normalizePf1eClasses(raw) {
       notes: typeof item.notes === 'string' ? item.notes : '',
       ...(classPackId ? { classPackId } : {}),
       ...(archetypeId ? { archetypeId } : {}),
+      ...(Array.isArray(item.archetypeIds) ? { archetypeIds: [...new Set(item.archetypeIds.filter(id=>typeof id==='string' && id))] } : {}),
+      ...(Array.isArray(item.careerChoices) ? { careerChoices: clone(item.careerChoices) } : {}),
+      ...(Array.isArray(item.classSkills) ? { classSkills: item.classSkills.filter(id=>typeof id==='string') } : {}),
       ...(archetypeName ? { archetypeName } : {}),
       ...(icon ? { icon } : {}),
       ...(item.favoredClass === true ? { favoredClass: true } : {}),
@@ -563,6 +566,7 @@ export function normalizePf1eSystem(rawSystem = {}) {
   const spellAbility = PF1E_ABILITY_IDS.includes(String(rawSpell.ability)) ? String(rawSpell.ability) : null;
   const spellcasting = {
     casterLevel: nonNegInt(rawSpell.casterLevel, 0),
+    ...(Array.isArray(rawSpell.sources) ? { sources:clone(rawSpell.sources.filter(s=>s && typeof s.id==='string')) } : {}),
     ability: spellAbility,
     concentrationMisc: intOr(rawSpell.concentrationMisc, 0),
     spellSlots: normalizeSpellSlots(rawSpell.spellSlots),
@@ -2003,7 +2007,7 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     return { changed: true, value: { audit: result.audit, preview: result.preview, status: resolvePf1eXpStatus(actor) } };
   }
   if (type === 'progression.revertLastLevelUp') {
-    const result = revertPf1eLastLevelUp(actor);
+    const result = revertPf1eLastLevelUp(actor, { mythic: operation.mythic === true });
     if (!result.ok) {
       return { changed: false, blocked: result.blocked || 'revert_failed', errors: result.errors };
     }
