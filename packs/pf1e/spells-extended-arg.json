@@ -1,0 +1,6046 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "spells",
+  "packId": "pf1e-spells-extended-arg",
+  "name": "PF1e 法术 · ARG",
+  "version": "2.32.0",
+  "exportedAt": "2026-12-20T10:09:48.147Z",
+  "items": [
+    {
+      "id": "pf1e-spell-groundswell",
+      "name": "隆地术",
+      "englishName": "Groundswell",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-groundswell",
+      "spellLevels": {
+        "牧师": 2,
+        "德鲁伊": 2,
+        "魔战士": 2,
+        "游侠": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系 [土]",
+      "element": "土",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 [土] · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-ironbeard",
+      "name": "铁须术",
+      "englishName": "Ironbeard",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-ironbeard",
+      "spellLevels": {
+        "反圣武士": 1,
+        "牧师": 1,
+        "魔战士": 1,
+        "圣武士": 1,
+        "游侠": 1,
+        "先知": 1,
+        "战斗祭司": 1
+      },
+      "spellLevel": 1,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-toilsome-chant",
+      "name": "劳苦颂唱",
+      "englishName": "Toilsome Chant",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-toilsome-chant",
+      "spellLevels": {
+        "吟游诗人": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "惑控系 (胁迫) [影响心灵]",
+      "element": "",
+      "castingTime": "见下文",
+      "duration": "见下文",
+      "targetText": "一名活物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "惑控系 (胁迫) [影响心灵] · 见下文 · 近距 · 一名活物 · 见下文 · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.arcane.*"
+    },
+    {
+      "id": "pf1e-spell-blend",
+      "name": "融境迷彩",
+      "englishName": "Blend",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-blend",
+      "spellLevels": {
+        "炼金术师": 1,
+        "德鲁伊": 1,
+        "魔战士": 1,
+        "游侠": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "萨满": 9,
+        "催眠师": 1,
+        "异能者": 1,
+        "奥能师": 1,
+        "调查员": 1
+      },
+      "spellLevel": 1,
+      "school": "幻术系 (五官幻觉)",
+      "element": "",
+      "listSources": {
+        "萨满": "page_114.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "10分钟/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "姿势",
+      "description": "幻术系 (五官幻觉) · 标准动作 · 个人 · 自己 · 10分钟/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-ward-of-the-season",
+      "name": "四季之守护",
+      "englishName": "Ward of the Season",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-ward-of-the-season",
+      "spellLevels": {
+        "牧师": 4,
+        "德鲁伊": 3,
+        "游侠": 3,
+        "女巫": 3,
+        "萨满": 9,
+        "先知": 4,
+        "战斗祭司": 4
+      },
+      "spellLevel": 3,
+      "school": "防护系",
+      "element": "",
+      "listSources": {
+        "萨满": "page_114.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1小时/等级",
+      "targetText": "一名生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "否",
+      "components": "语言、姿势",
+      "description": "防护系 · 标准动作 · 接触 · 一名生物 · 1小时/等级 · 豁免 意志, 通过则无效 (无害) · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-whispering-lore",
+      "name": "知识之耳语",
+      "englishName": "Whispering Lore",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-whispering-lore",
+      "spellLevels": {
+        "牧师": 2,
+        "德鲁伊": 1,
+        "游侠": 1,
+        "女巫": 1,
+        "通灵者": 1,
+        "异能者": 1,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 1,
+      "school": "预言系",
+      "element": "",
+      "listSources": {
+        "通灵者": "page_264.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "整轮动作",
+      "duration": "10分钟/等级 (可解消)",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势、材料、法器",
+      "description": "预言系 · 整轮动作 · 个人 · 自己 · 10分钟/等级 (可解消)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 37,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.divination.detect"
+    },
+    {
+      "id": "pf1e-spell-death-from-below",
+      "name": "矮处求生",
+      "englishName": "Death from Below",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-death-from-below",
+      "spellLevels": {
+        "吟游诗人": 3,
+        "术士": 2,
+        "法师": 2,
+        "血脉狂怒者": 4,
+        "奥能师": 2,
+        "歌者": 3
+      },
+      "spellLevel": 2,
+      "school": "防护系",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "防护系 · 标准动作 · 接触 · 接触到的生物 · 1轮/等级 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-jitterbugs",
+      "name": "附体虫影",
+      "englishName": "Jitterbugs",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-jitterbugs",
+      "spellLevels": {
+        "吟游诗人": 1,
+        "术士": 2,
+        "法师": 2,
+        "催眠师": 1,
+        "异能者": 2,
+        "奥能师": 2,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "幻术系 (虚假幻觉) [影响心灵]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "一个生物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "幻术系 (虚假幻觉) [影响心灵] · 标准动作 · 近距 · 一个生物 · 1轮/等级 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-major-phantom-object",
+      "name": "强效虚假物品",
+      "englishName": "Major Phantom Object",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-major-phantom-object",
+      "spellLevels": {
+        "术士": 5,
+        "法师": 5,
+        "催眠师": 5,
+        "异能者": 5,
+        "奥能师": 5
+      },
+      "spellLevel": 5,
+      "school": "幻术系 (幽影幻觉) [阴影]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "10分钟",
+      "duration": "10分钟/等级 (可解消)",
+      "targetText": "虚假的、未被持用、非魔法的物品,至多1立方尺/等级",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "description": "幻术系 (幽影幻觉) [阴影] · 10分钟 · 虚假的、未被持用、非魔法的物品,至多1立方尺/等级 · 10分钟/等级 (可解消) · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-minor-dream",
+      "name": "弱效托梦术",
+      "englishName": "Minor Dream",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-minor-dream",
+      "spellLevels": {
+        "炼金术师": 2,
+        "吟游诗人": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 2,
+        "通灵者": 2,
+        "催眠师": 3,
+        "异能者": 3,
+        "奥能师": 3,
+        "调查员": 2,
+        "歌者": 3
+      },
+      "spellLevel": 2,
+      "school": "幻术系 (虚假幻觉) [影响心灵]",
+      "element": "",
+      "listSources": {
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "1分钟",
+      "duration": "见下文",
+      "targetText": "自己或者接触到的一名侏儒",
+      "rangeText": "无限",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "幻术系 (虚假幻觉) [影响心灵] · 1分钟 · 无限 · 自己或者接触到的一名侏儒 · 见下文 · 豁免 无 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-minor-phantom-object",
+      "name": "弱效虚假物品",
+      "englishName": "Minor Phantom Object",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-minor-phantom-object",
+      "spellLevels": {
+        "术士": 4,
+        "法师": 4,
+        "催眠师": 4,
+        "异能者": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 4,
+      "school": "幻术系 (幽影幻觉) [阴影]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "1分钟",
+      "duration": "10分钟/等级 (可解消)",
+      "targetText": "以已无生命的植物为组成成分,虚假的、未被持用、非魔法的物品,至多1立方尺/等级",
+      "rangeText": "0尺",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "幻术系 (幽影幻觉) [阴影] · 1分钟 · 0尺 · 以已无生命的植物为组成成分,虚假的、未被持用、非魔法的物品,至多1立方尺/等级 · 10分钟/等级 (可解消) · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-recharge-innate-magic",
+      "name": "自法充盈",
+      "englishName": "Recharge Innate Magic",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-recharge-innate-magic",
+      "spellLevels": {
+        "炼金术师": 1,
+        "吟游诗人": 1,
+        "牧师": 1,
+        "德鲁伊": 1,
+        "审判者": 1,
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "催眠师": 1,
+        "异能者": 1,
+        "奥能师": 1,
+        "先知": 1,
+        "战斗祭司": 1,
+        "调查员": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "变化系",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 个人 · 自己 · 立即",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-forgetful-slumber",
+      "name": "遗忘沉眠",
+      "englishName": "Forgetful Slumber",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-forgetful-slumber",
+      "spellLevels": {
+        "吟游诗人": 4,
+        "术士": 4,
+        "法师": 4,
+        "女巫": 4,
+        "催眠师": 4,
+        "异能者": 4,
+        "奥能师": 4,
+        "歌者": 4
+      },
+      "spellLevel": 4,
+      "school": "惑控系 (胁迫) “影响心灵”",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "1轮",
+      "duration": "1分钟/等级",
+      "targetText": "一名活物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料",
+      "description": "惑控系 (胁迫) “影响心灵” · 1轮 · 近距 · 一名活物 · 1分钟/等级 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.arcane.*"
+    },
+    {
+      "id": "pf1e-spell-paragon-surge",
+      "name": "完美半精灵",
+      "englishName": "Paragon Surge",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-paragon-surge",
+      "spellLevels": {
+        "炼金术师": 3,
+        "牧师": 3,
+        "魔战士": 4,
+        "圣武士": 4,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "血脉狂怒者": 4,
+        "通灵者": 3,
+        "奥能师": 3,
+        "先知": 3,
+        "战斗祭司": 3,
+        "调查员": 3
+      },
+      "spellLevel": 3,
+      "school": "变化系 (变形)",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "通灵者": "page_264.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "自己",
+      "rangeText": "个人 (只限半精灵)",
+      "components": "语言、姿势",
+      "description": "变化系 (变形) · 标准动作 · 个人 (只限半精灵) · 自己 · 1分钟/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-resilient-reservoir",
+      "name": "惩戒之池",
+      "englishName": "Resilient Reservoir",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-resilient-reservoir",
+      "spellLevels": {
+        "魔战士": 3,
+        "圣武士": 3,
+        "术士": 4,
+        "法师": 4,
+        "女巫": 4,
+        "催眠师": 3,
+        "异能者": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 3,
+      "school": "变化系",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "特殊, 见下文",
+      "rangeText": "自身",
+      "saveText": "无 (见下文)",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 自身 · 特殊, 见下文 · 1轮/等级 · 豁免 无 (见下文) · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-urban-grace",
+      "name": "城镇恩典",
+      "englishName": "Urban Grace",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-urban-grace",
+      "spellLevels": {
+        "炼金术师": 1,
+        "吟游诗人": 1,
+        "游侠": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "奥能师": 1,
+        "调查员": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "自己",
+      "rangeText": "自身",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 自身 · 自己 · 1分钟/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-blessing-of-luck-and-resolve",
+      "name": "祥瑞之祝",
+      "englishName": "Blessing of Luck and Resolve",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-blessing-of-luck-and-resolve",
+      "spellLevels": {
+        "牧师": 2,
+        "审判者": 2,
+        "圣武士": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "惑控系 (胁迫) [影响心灵]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级,特殊见下",
+      "targetText": "一名生物",
+      "rangeText": "接触",
+      "saveText": "意志无效 (无害)",
+      "spellResistance": "有 (无害)",
+      "components": "语言、姿势",
+      "description": "惑控系 (胁迫) [影响心灵] · 标准动作 · 接触 · 一名生物 · 1分钟/等级,特殊见下 · 豁免 意志无效 (无害) · 抗力 有 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.arcane.*"
+    },
+    {
+      "id": "pf1e-spell-blessing-of-luck-and-resolve-mass",
+      "name": "群体祥瑞之助",
+      "englishName": "Blessing of Luck and Resolve, Mass",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-blessing-of-luck-and-resolve-mass",
+      "spellLevels": {
+        "牧师": 6,
+        "审判者": 6,
+        "圣武士": 4,
+        "先知": 6,
+        "战斗祭司": 6
+      },
+      "spellLevel": 4,
+      "school": "惑控系 (胁迫) [影响心灵]",
+      "element": "",
+      "targetText": "每级1个生物,每相邻两个目标之间距离不超过30尺",
+      "rangeText": "近距 (25尺+5尺/2级)",
+      "description": "惑控系 (胁迫) [影响心灵] · 近距 (25尺+5尺/2级) · 每级1个生物,每相邻两个目标之间距离不超过30尺",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.arcane.*"
+    },
+    {
+      "id": "pf1e-spell-escaping-ward",
+      "name": "逃之夭夭",
+      "englishName": "Escaping Ward",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-escaping-ward",
+      "spellLevels": {
+        "吟游诗人": 2,
+        "审判者": 2,
+        "魔战士": 2,
+        "游侠": 2,
+        "术士": 2,
+        "法师": 2,
+        "奥能师": 2,
+        "歌者": 2
+      },
+      "spellLevel": 2,
+      "school": "防护系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "防护系 · 标准动作 · 个人 · 自己 · 1轮/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-fearsome-duplicate",
+      "name": "虚假复制体",
+      "englishName": "Fearsome Duplicate",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-fearsome-duplicate",
+      "spellLevels": {
+        "吟游诗人": 3,
+        "审判者": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "催眠师": 3,
+        "异能者": 3,
+        "奥能师": 3,
+        "歌者": 3
+      },
+      "spellLevel": 3,
+      "school": "幻术系 (虚假幻觉)",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "你的奇形怪状的复制体",
+      "rangeText": "中距 (100尺+10尺/级)",
+      "saveText": "意志 (如果有互动,通过则不相信)",
+      "spellResistance": "无",
+      "components": "语言、姿势",
+      "description": "幻术系 (虚假幻觉) · 标准动作 · 中距 (100尺+10尺/级) · 你的奇形怪状的复制体 · 1分钟/等级 · 豁免 意志 (如果有互动,通过则不相信) · 抗力 无",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-village-veil",
+      "name": "幻想面纱",
+      "englishName": "Village Veil",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-village-veil",
+      "spellLevels": {
+        "吟游诗人": 5,
+        "牧师": 5,
+        "术士": 5,
+        "法师": 5,
+        "女巫": 5,
+        "催眠师": 5,
+        "异能者": 5,
+        "奥能师": 5,
+        "先知": 5,
+        "战斗祭司": 5,
+        "歌者": 5
+      },
+      "spellLevel": 5,
+      "school": "幻术系 (虚假幻觉) [影响心灵]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1天/等级",
+      "targetText": "10尺见方/等级",
+      "rangeText": "远距",
+      "saveText": "意志 (通过则不相信)",
+      "spellResistance": "无",
+      "components": "语言、姿势",
+      "description": "幻术系 (虚假幻觉) [影响心灵] · 标准动作 · 远距 · 10尺见方/等级 · 1天/等级 · 豁免 意志 (通过则不相信) · 抗力 无",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-battle-trance",
+      "name": "忘我争战",
+      "englishName": "Battle Trance",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-battle-trance",
+      "spellLevels": {
+        "炼金术师": 3,
+        "反圣武士": 3,
+        "牧师": 4,
+        "审判者": 3,
+        "游侠": 3,
+        "女巫": 4,
+        "先知": 4,
+        "战斗祭司": 4,
+        "调查员": 3
+      },
+      "spellLevel": 3,
+      "school": "惑控系 (胁迫) [情绪, 影响心灵]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "惑控系 (胁迫) [情绪, 影响心灵] · 标准动作 · 个人 · 自己 · 1分钟/等级 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.arcane.*"
+    },
+    {
+      "id": "pf1e-spell-ghost-wolf",
+      "name": "幽灵狼",
+      "englishName": "Ghost Wolf",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-ghost-wolf",
+      "spellLevels": {
+        "术士": 4,
+        "法师": 4,
+        "召唤师": 2,
+        "血脉狂怒者": 4,
+        "异能者": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 2,
+      "school": "咒法系 (创造)",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "10分钟",
+      "duration": "1小时/等级 (可解消) 或1轮/等级",
+      "targetText": "一只近乎真实的狼形生物",
+      "rangeText": "0尺",
+      "saveText": "无 (见描述)",
+      "spellResistance": "否",
+      "components": "语言、姿势、器材",
+      "description": "咒法系 (创造) · 10分钟 · 0尺 · 一只近乎真实的狼形生物 · 1小时/等级 (可解消) 或1轮/等级 · 豁免 无 (见描述) · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.conjuration.*"
+    },
+    {
+      "id": "pf1e-spell-half-blood-extraction",
+      "name": "半血化纯",
+      "englishName": "Half-Blood Extraction",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-half-blood-extraction",
+      "spellLevels": {
+        "炼金术师": 5,
+        "牧师": 5,
+        "德鲁伊": 5,
+        "术士": 5,
+        "法师": 5,
+        "女巫": 5,
+        "异能者": 5,
+        "奥能师": 5,
+        "先知": 5,
+        "战斗祭司": 5,
+        "调查员": 5
+      },
+      "spellLevel": 5,
+      "school": "变化系",
+      "element": "",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "castingTime": "1小时",
+      "duration": "立即",
+      "targetText": "接触到的自愿的半兽人",
+      "rangeText": "接触",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势、材料、法器",
+      "description": "变化系 · 1小时 · 接触 · 接触到的自愿的半兽人 · 立即 · 豁免 无 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-linebreaker",
+      "name": "冲破阵线",
+      "englishName": "Linebreaker",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-linebreaker",
+      "spellLevels": {
+        "炼金术师": 1,
+        "反圣武士": 1,
+        "审判者": 1,
+        "魔战士": 1,
+        "圣武士": 1,
+        "游侠": 1,
+        "调查员": 1
+      },
+      "spellLevel": 1,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-savage-maw",
+      "name": "野蛮大嘴",
+      "englishName": "Savage Maw",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-savage-maw",
+      "spellLevels": {
+        "反圣武士": 1,
+        "牧师": 2,
+        "德鲁伊": 2,
+        "审判者": 2,
+        "魔战士": 2,
+        "游侠": 1,
+        "异能者": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 1,
+      "school": "变化系",
+      "element": "",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级 (可解消),特殊 (见下文)",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级 (可解消),特殊 (见下文)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-bestow-insight",
+      "name": "赋予洞察力",
+      "englishName": "Bestow Insight",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-bestow-insight",
+      "spellLevels": {
+        "吟游诗人": 2,
+        "牧师": 3,
+        "审判者": 2,
+        "术士": 2,
+        "法师": 2,
+        "女巫": 2,
+        "通灵者": 2,
+        "催眠师": 2,
+        "异能者": 2,
+        "奥能师": 2,
+        "先知": 3,
+        "战斗祭司": 3,
+        "歌者": 2
+      },
+      "spellLevel": 2,
+      "school": "惑控系 (胁迫)",
+      "element": "",
+      "listSources": {
+        "通灵者": "page_264.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "意志无效 (无害)",
+      "spellResistance": "有 (无害)",
+      "components": "语言、姿势",
+      "description": "惑控系 (胁迫) · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 意志无效 (无害) · 抗力 有 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.divination.detect"
+    },
+    {
+      "id": "pf1e-spell-black-mark",
+      "name": "黑色印记",
+      "englishName": "Black Mark",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-black-mark",
+      "spellLevels": {
+        "德鲁伊": 7,
+        "女巫": 7
+      },
+      "spellLevel": 7,
+      "school": "死灵系 [诅咒,恐惧]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "永久",
+      "targetText": "一个生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料",
+      "description": "死灵系 [诅咒,恐惧] · 标准动作 · 接触 · 一个生物 · 永久 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 41,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 7,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.necro.fear"
+    },
+    {
+      "id": "pf1e-spell-old-salts-curse",
+      "name": "老水手的诅咒",
+      "englishName": "Old Salt's Curse",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-old-salts-curse",
+      "spellLevels": {
+        "德鲁伊": 5,
+        "女巫": 5,
+        "催眠师": 4
+      },
+      "spellLevel": 4,
+      "school": "死灵系 [诅咒]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "永久",
+      "targetText": "一个生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料",
+      "description": "死灵系 [诅咒] · 标准动作 · 接触 · 一个生物 · 永久 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 41,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.necro.*"
+    },
+    {
+      "id": "pf1e-spell-sacred-space",
+      "name": "神圣空间",
+      "englishName": "Sacred Space",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-sacred-space",
+      "spellLevels": {
+        "牧师": 2,
+        "圣武士": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "塑能系 [善良]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "2小时/等级",
+      "areaText": "20尺半径弥散",
+      "rangeText": "近距",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势、材料",
+      "description": "塑能系 [善良] · 标准动作 · 近距 · 20尺半径弥散 · 2小时/等级 · 豁免 无 · 抗力 否",
+      "spellMode": "assisted",
+      "spellNotes": [
+        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
+      ],
+      "automation": "assisted",
+      "spellRule": {
+        "range": "close",
+        "mode": "circle",
+        "size": 6,
+        "centered": false,
+        "noSr": true
+      },
+      "spellGlyph": 39,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "circle",
+        "sizeMeters": 6,
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-truespeak",
+      "name": "真实之语",
+      "englishName": "Truespeak",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-truespeak",
+      "spellLevels": {
+        "吟游诗人": 4,
+        "牧师": 6,
+        "术士": 5,
+        "法师": 5,
+        "女巫": 5,
+        "催眠师": 4,
+        "异能者": 5,
+        "奥能师": 5,
+        "先知": 6,
+        "战斗祭司": 6,
+        "歌者": 4
+      },
+      "spellLevel": 4,
+      "school": "预言系",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言",
+      "description": "预言系 · 标准动作 · 个人 · 自己 · 1分钟/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 37,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.divination.detect"
+    },
+    {
+      "id": "pf1e-spell-veil-of-heaven",
+      "name": "天堂面纱",
+      "englishName": "Veil of Heaven",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-veil-of-heaven",
+      "spellLevels": {
+        "圣武士": 1
+      },
+      "spellLevel": 1,
+      "school": "防护系 [善良]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "10分钟/等级 (可解消)",
+      "targetText": "你自己,或以你为中心5尺半径的所有生物",
+      "rangeText": "个人,或5尺",
+      "saveText": "意志减半",
+      "spellResistance": "否",
+      "components": "语言、姿势、法器",
+      "description": "防护系 [善良] · 标准动作 · 个人,或5尺 · 你自己,或以你为中心5尺半径的所有生物 · 10分钟/等级 (可解消) · 豁免 意志减半 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-nine-lives",
+      "name": "九命天猫",
+      "englishName": "Nine Lives",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-nine-lives",
+      "spellLevels": {
+        "牧师": 8,
+        "女巫": 9,
+        "先知": 8
+      },
+      "spellLevel": 8,
+      "school": "防护系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1小时/每等级",
+      "targetText": "一个接触到的生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "姿势、材料、法器",
+      "description": "防护系 · 标准动作 · 接触 · 一个接触到的生物 · 1小时/每等级 · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 8,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-steal-breath",
+      "name": "窃取呼吸",
+      "englishName": "Steal Breath",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-steal-breath",
+      "spellLevels": {
+        "吟游诗人": 2,
+        "德鲁伊": 2,
+        "术士": 2,
+        "法师": 2,
+        "血脉狂怒者": 4,
+        "催眠师": 2,
+        "异能者": 2,
+        "奥能师": 2,
+        "歌者": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系 [气]",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮 (见下文)",
+      "targetText": "一个活物",
+      "rangeText": "近距",
+      "saveText": "强韧, 通过则无效, 见下文",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 [气] · 标准动作 · 近距 · 一个活物 · 1轮 (见下文) · 豁免 强韧, 通过则无效, 见下文 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.air.*"
+    },
+    {
+      "id": "pf1e-spell-blinding-ray",
+      "name": "炫目射线",
+      "englishName": "Blinding Ray",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-blinding-ray",
+      "spellLevels": {
+        "牧师": 2,
+        "审判者": 3,
+        "圣武士": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "塑能系 [善良,光亮]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "立即 (见后文)",
+      "targetText": "一或多条射线",
+      "rangeText": "近距",
+      "saveText": "强韧, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "塑能系 [善良,光亮] · 标准动作 · 近距 · 一或多条射线 · 立即 (见后文) · 豁免 强韧, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 39,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-life-channel",
+      "name": "引导生命",
+      "englishName": "Life Channel",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-life-channel",
+      "spellLevels": {
+        "牧师": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的拥有“负能量亲和”特性的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 接触 · 接触到的拥有“负能量亲和”特性的生物 · 1分钟/等级 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-spawn-ward",
+      "name": "防衍体结界",
+      "englishName": "Spawn Ward",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-spawn-ward",
+      "spellLevels": {
+        "牧师": 5,
+        "审判者": 5,
+        "先知": 5,
+        "战斗祭司": 5
+      },
+      "spellLevel": 5,
+      "school": "死灵系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "10分钟/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "死灵系 · 标准动作 · 接触 · 接触到的生物 · 10分钟/等级 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 41,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-ancestral-regression",
+      "name": "返祖术",
+      "englishName": "Ancestral Regression",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-ancestral-regression",
+      "spellLevels": {
+        "炼金术师": 2,
+        "反圣武士": 3,
+        "牧师": 2,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 2,
+        "异能者": 2,
+        "奥能师": 3,
+        "先知": 2,
+        "战斗祭司": 2,
+        "调查员": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系 (变形)",
+      "element": "",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "24小时 (可解消)",
+      "targetText": "接触到的自愿的卓尔",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 (变形) · 标准动作 · 接触 · 接触到的自愿的卓尔 · 24小时 (可解消) · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-web-bolt",
+      "name": "蛛丝球",
+      "englishName": "Web Bolt",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-web-bolt",
+      "spellLevels": {
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "血脉狂怒者": 4,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "咒法系 (创造)",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "一团拳头大小的蛛丝",
+      "rangeText": "近距",
+      "saveText": "反射, 通过则无效",
+      "spellResistance": "否",
+      "components": "语言、姿势",
+      "description": "咒法系 (创造) · 标准动作 · 近距 · 一团拳头大小的蛛丝 · 1分钟/等级 · 豁免 反射, 通过则无效 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.conjuration.*"
+    },
+    {
+      "id": "pf1e-spell-web-cloud",
+      "name": "蛛网之云",
+      "englishName": "Web Cloud",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-web-cloud",
+      "spellLevels": {
+        "术士": 4,
+        "法师": 4,
+        "女巫": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 4,
+      "school": "咒法系 (创造)",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "effectText": "20尺半径,20尺高范围的云团",
+      "rangeText": "中距 (100尺+10尺/每等级)",
+      "saveText": "反射,通过则部分有效",
+      "spellResistance": "否",
+      "components": "语言、姿势",
+      "description": "咒法系 (创造) · 标准动作 · 中距 (100尺+10尺/每等级) · 1分钟/等级 · 豁免 反射,通过则部分有效 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.conjuration.*"
+    },
+    {
+      "id": "pf1e-spell-gloomblind-bolts",
+      "name": "黑盲矢",
+      "englishName": "Gloomblind Bolts",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-gloomblind-bolts",
+      "spellLevels": {
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "血脉狂怒者": 4,
+        "奥能师": 3
+      },
+      "spellLevel": 3,
+      "school": "咒法系 (创造) [阴影]",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "effectText": "一或多根能量弩矢",
+      "rangeText": "中距",
+      "saveText": "反射, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "咒法系 (创造) [阴影] · 标准动作 · 中距 · 立即 · 豁免 反射, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.conjuration.*"
+    },
+    {
+      "id": "pf1e-spell-shadowy-haven",
+      "name": "阴影庇护所",
+      "englishName": "Shadowy Haven",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-shadowy-haven",
+      "spellLevels": {
+        "术士": 4,
+        "法师": 4,
+        "异能者": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系",
+      "element": "",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "2小时/等级",
+      "targetText": "接触到的5尺见方的平面",
+      "rangeText": "解除",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势、材料",
+      "description": "变化系 · 标准动作 · 解除 · 接触到的5尺见方的平面 · 2小时/等级 · 豁免 无 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-fire-trail",
+      "name": "火焰路径",
+      "englishName": "Fire Trail",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-fire-trail",
+      "spellLevels": {
+        "炼金术师": 3,
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "血脉狂怒者": 4,
+        "奥能师": 3,
+        "调查员": 3
+      },
+      "spellLevel": 3,
+      "school": "变化系 [火]",
+      "element": "火",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "effectText": "顺着施法者移动路径蔓延的火焰",
+      "rangeText": "个人",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 [火] · 标准动作 · 个人 · 1轮/等级 · 豁免 无 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-mudball",
+      "name": "泥球糊脸",
+      "englishName": "Mudball",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-mudball",
+      "spellLevels": {
+        "德鲁伊": 1,
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "血脉狂怒者": 4,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "咒法系 [土,创造]",
+      "element": "土",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "effectText": "一团拳头大小的粘稠的泥巴",
+      "rangeText": "近距",
+      "saveText": "反射, 通过则无效",
+      "spellResistance": "否",
+      "components": "语言、姿势",
+      "description": "咒法系 [土,创造] · 标准动作 · 近距 · 立即 · 豁免 反射, 通过则无效 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-vomit-twin",
+      "name": "吐个分身",
+      "englishName": "Vomit Twin",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-vomit-twin",
+      "spellLevels": {
+        "炼金术师": 3,
+        "魔战士": 3,
+        "术士": 4,
+        "法师": 4,
+        "召唤师": 3,
+        "异能者": 4,
+        "奥能师": 4,
+        "调查员": 3
+      },
+      "spellLevel": 3,
+      "school": "咒法系 (创造,传送)",
+      "element": "",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "effectText": "创造一个施法者的泥造复制品",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "咒法系 (创造,传送) · 标准动作 · 个人 · 1轮/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.conjuration.teleport"
+    },
+    {
+      "id": "pf1e-spell-agonizing-rebuke",
+      "name": "苦痛责难",
+      "englishName": "Agonizing Rebuke",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-agonizing-rebuke",
+      "spellLevels": {
+        "反圣武士": 2,
+        "牧师": 3,
+        "审判者": 3,
+        "女巫": 3,
+        "催眠师": 2,
+        "异能者": 3,
+        "先知": 3,
+        "战斗祭司": 3
+      },
+      "spellLevel": 2,
+      "school": "幻术系 (魅影幻觉) [情绪, 影响心灵,痛苦]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "levelNotes": [
+        {
+          "role": "催眠师",
+          "rank": 3,
+          "current": 2,
+          "file": "page_304.html"
+        },
+        {
+          "role": "催眠师",
+          "rank": 6,
+          "current": 2,
+          "file": "page_304.html"
+        }
+      ],
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "一个活物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "幻术系 (魅影幻觉) [情绪, 影响心灵,痛苦] · 标准动作 · 近距 · 一个活物 · 1轮/等级 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    },
+    {
+      "id": "pf1e-spell-chains-of-fire",
+      "name": "连环炽焰",
+      "englishName": "Chains of Fire",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-chains-of-fire",
+      "spellLevels": {
+        "魔战士": 6,
+        "术士": 6,
+        "法师": 6,
+        "奥能师": 6
+      },
+      "spellLevel": 6,
+      "school": "塑能系 [火]",
+      "element": "火",
+      "rangeText": "中距 (100尺+10尺/每等级)",
+      "components": "语言、姿势、器材",
+      "description": "塑能系 [火] · 中距 (100尺+10尺/每等级)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 6,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-death-candle",
+      "name": "死亡丧烛",
+      "englishName": "Death Candle",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-death-candle",
+      "spellLevels": {
+        "反圣武士": 1,
+        "牧师": 2,
+        "审判者": 2,
+        "女巫": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 1,
+      "school": "死灵系 [死亡,邪恶,火]",
+      "element": "死亡",
+      "castingTime": "1轮",
+      "duration": "立即/对像每HD1轮",
+      "saveText": "强韧, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "死灵系 [死亡,邪恶,火] · 1轮 · 立即/对像每HD1轮 · 豁免 强韧, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-firestream",
+      "name": "火焰之流",
+      "englishName": "Firestream",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-firestream",
+      "spellLevels": {
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "血脉狂怒者": 4,
+        "奥能师": 3
+      },
+      "spellLevel": 3,
+      "school": "塑能系 [火]",
+      "element": "火",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "专注,最高1轮/等级",
+      "targetText": "20尺线状",
+      "rangeText": "20尺",
+      "saveText": "反射,通过则减半",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "塑能系 [火] · 标准动作 · 20尺 · 20尺线状 · 专注,最高1轮/等级 · 豁免 反射,通过则减半 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-fury-of-the-sun",
+      "name": "日怒",
+      "englishName": "Fury of the Sun",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-fury-of-the-sun",
+      "spellLevels": {
+        "德鲁伊": 2,
+        "女巫": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系 [诅咒,火]",
+      "element": "火",
+      "castingTime": "标准动作",
+      "duration": "10分钟/等级",
+      "targetText": "一个生物",
+      "rangeText": "近距",
+      "saveText": "强韧, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 [诅咒,火] · 标准动作 · 近距 · 一个生物 · 10分钟/等级 · 豁免 强韧, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-healing-warmth",
+      "name": "宜人暖意",
+      "englishName": "Healing Warmth",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-healing-warmth",
+      "spellLevels": {
+        "炼金术师": 4,
+        "牧师": 4,
+        "德鲁伊": 4,
+        "审判者": 4,
+        "异能者": 4,
+        "先知": 4,
+        "战斗祭司": 4,
+        "调查员": 4
+      },
+      "spellLevel": 4,
+      "school": "防护系",
+      "element": "",
+      "listSources": {
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "防护系 · 标准动作 · 个人 · 自己 · 1分钟/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-scorching-ash-form",
+      "name": "焚云形态",
+      "englishName": "Scorching Ash Form",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-scorching-ash-form",
+      "spellLevels": {
+        "炼金术师": 4,
+        "术士": 4,
+        "法师": 4,
+        "奥能师": 4,
+        "调查员": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系 [火]",
+      "element": "火",
+      "duration": "1分钟/等级",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "姿势、材料",
+      "description": "变化系 [火] · 1分钟/等级 · 豁免 无 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-touch-of-combustion",
+      "name": "爆燃之触",
+      "englishName": "Touch of Combustion",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-touch-of-combustion",
+      "spellLevels": {
+        "德鲁伊": 1,
+        "审判者": 1,
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "血脉狂怒者": 4,
+        "异能者": 1,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "塑能系 [火]",
+      "element": "火",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "targetText": "接触到的生物或物品",
+      "rangeText": "接触",
+      "saveText": "反射, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "塑能系 [火] · 标准动作 · 接触 · 接触到的生物或物品 · 立即 · 豁免 反射, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.ball"
+    },
+    {
+      "id": "pf1e-spell-improve-trap",
+      "name": "改善陷阱",
+      "englishName": "Improve Trap",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-improve-trap",
+      "spellLevels": {
+        "反圣武士": 2,
+        "德鲁伊": 3,
+        "审判者": 3,
+        "游侠": 2,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "奥能师": 3
+      },
+      "spellLevel": 2,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "targetText": "一个陷阱",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效 (物品)",
+      "spellResistance": "可 (物品)",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 近距 · 一个陷阱 · 立即 · 豁免 意志, 通过则无效 (物品) · 抗力 可 (物品)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-blood-blaze",
+      "name": "燃血术",
+      "englishName": "Blood Blaze",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-blood-blaze",
+      "spellLevels": {
+        "炼金术师": 2,
+        "反圣武士": 1,
+        "牧师": 2,
+        "魔战士": 2,
+        "法师": 2,
+        "术士": 2,
+        "女巫": 2,
+        "血脉狂怒者": 4,
+        "异能者": 2,
+        "奥能师": 2,
+        "先知": 2,
+        "战斗祭司": 2,
+        "调查员": 2
+      },
+      "spellLevel": 1,
+      "school": "变化系 [火]",
+      "element": "火",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "1个标准动作",
+      "duration": "1轮/等级 (可解消)",
+      "targetText": "接触生物",
+      "rangeText": "接触",
+      "saveText": "强韧则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 [火] · 1个标准动作 · 接触 · 接触生物 · 1轮/等级 (可解消) · 豁免 强韧则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-blood-scent",
+      "name": "嗅血术",
+      "englishName": "Blood Scent",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-blood-scent",
+      "spellLevels": {
+        "炼金术师": 3,
+        "反圣武士": 2,
+        "牧师": 3,
+        "德鲁伊": 3,
+        "审判者": 3,
+        "游侠": 2,
+        "法师": 3,
+        "术士": 3,
+        "女巫": 3,
+        "血脉狂怒者": 4,
+        "异能者": 3,
+        "奥能师": 3,
+        "先知": 3,
+        "战斗祭司": 3,
+        "调查员": 3
+      },
+      "spellLevel": 2,
+      "school": "变化系",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "1个标准动作",
+      "duration": "1分钟/等级 (可解消)",
+      "targetText": "1个生物/每2等级,两两间距离在30尺内",
+      "rangeText": "中距 (100尺+10尺/每等级)",
+      "saveText": "意志则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 · 1个标准动作 · 中距 (100尺+10尺/每等级) · 1个生物/每2等级,两两间距离在30尺内 · 1分钟/等级 (可解消) · 豁免 意志则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-enemys-heart",
+      "name": "噬心术",
+      "englishName": "Enemy's Heart",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-enemys-heart",
+      "spellLevels": {
+        "反圣武士": 2,
+        "牧师": 2,
+        "女巫": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "死灵系 [死亡,邪恶]",
+      "element": "死亡",
+      "castingTime": "1个整轮动作,特殊见下文",
+      "duration": "专注/每受术者HD1分钟",
+      "targetText": "被接触的活物",
+      "rangeText": "接触",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料",
+      "description": "死灵系 [死亡,邪恶] · 1个整轮动作,特殊见下文 · 接触 · 被接触的活物 · 专注/每受术者HD1分钟 · 豁免 无 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 41,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.necro.*"
+    },
+    {
+      "id": "pf1e-spell-sentry-skull",
+      "name": "头颅哨卫",
+      "englishName": "Sentry Skull",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-sentry-skull",
+      "spellLevels": {
+        "反圣武士": 1,
+        "牧师": 2,
+        "术士": 2,
+        "女巫": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 1,
+      "school": "死灵系 [邪恶]",
+      "element": "",
+      "castingTime": "1小时",
+      "duration": "永久 (可解消)",
+      "targetText": "接触的被切下的头颅",
+      "rangeText": "接触",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势、材料",
+      "description": "死灵系 [邪恶] · 1小时 · 接触 · 接触的被切下的头颅 · 永久 (可解消) · 豁免 无 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 41,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.necro.*"
+    },
+    {
+      "id": "pf1e-spell-binding-earth",
+      "name": "地缚术",
+      "englishName": "Binding Earth",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-binding-earth",
+      "spellLevels": {
+        "德鲁伊": 2,
+        "女巫": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系 [土]",
+      "element": "土",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "1个生物或无人持用的物品 (见下文)",
+      "rangeText": "近距",
+      "saveText": "强韧, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势、法器",
+      "description": "变化系 [土] · 标准动作 · 近距 · 1个生物或无人持用的物品 (见下文) · 1轮/等级 · 豁免 强韧, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-binding-earth-mass",
+      "name": "群体地缚术",
+      "englishName": "Binding Earth, Mass",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-binding-earth-mass",
+      "spellLevels": {
+        "德鲁伊": 6,
+        "女巫": 6
+      },
+      "spellLevel": 6,
+      "school": "变化系 [土]",
+      "element": "土",
+      "targetText": "1个生物或物品/等级,互相之间不超过30尺",
+      "description": "变化系 [土] · 1个生物或物品/等级,互相之间不超过30尺",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 6,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-mighty-fist-of-the-earth",
+      "name": "御土击",
+      "englishName": "Mighty Fist of the Earth",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-mighty-fist-of-the-earth",
+      "spellLevels": {
+        "牧师": 1,
+        "德鲁伊": 1,
+        "先知": 1,
+        "战斗祭司": 1
+      },
+      "spellLevel": 1,
+      "school": "咒法系 (创造) [土]",
+      "element": "土",
+      "castingTime": "标准动作",
+      "duration": "立即",
+      "targetText": "一个生物",
+      "rangeText": "近距",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势、法器",
+      "description": "咒法系 (创造) [土] · 标准动作 · 近距 · 一个生物 · 立即 · 豁免 无 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-raging-rubble",
+      "name": "肆虐锐石",
+      "englishName": "Raging Rubble",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-raging-rubble",
+      "spellLevels": {
+        "吟游诗人": 3,
+        "牧师": 3,
+        "德鲁伊": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "血脉狂怒者": 4,
+        "奥能师": 3,
+        "先知": 3,
+        "战斗祭司": 3,
+        "歌者": 3
+      },
+      "spellLevel": 3,
+      "school": "变化系 [土]",
+      "element": "土",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "整轮动作",
+      "duration": "专注+2轮",
+      "targetText": "碎石集群",
+      "rangeText": "近距",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势、法器",
+      "description": "变化系 [土] · 整轮动作 · 近距 · 碎石集群 · 专注+2轮 · 豁免 无 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-stone-shield",
+      "name": "石盾术",
+      "englishName": "Stone Shield",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-stone-shield",
+      "spellLevels": {
+        "牧师": 1,
+        "德鲁伊": 1,
+        "魔战士": 2,
+        "术士": 1,
+        "法师": 1,
+        "召唤师": 1,
+        "血脉狂怒者": 4,
+        "萨满": 9,
+        "奥能师": 1,
+        "先知": 1,
+        "战斗祭司": 1
+      },
+      "spellLevel": 1,
+      "school": "咒法系 (创造) [土]",
+      "element": "土",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "萨满": "page_114.html"
+      },
+      "castingTime": "直觉动作",
+      "duration": "1轮",
+      "targetText": "占据5尺方格的石墙",
+      "rangeText": "0尺",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势、法器",
+      "description": "咒法系 (创造) [土] · 直觉动作 · 0尺 · 占据5尺方格的石墙 · 1轮 · 豁免 无 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 36,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-alchemical-tinkering",
+      "name": "炼金物转化术",
+      "englishName": "Alchemical Tinkering",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-alchemical-tinkering",
+      "spellLevels": {
+        "牧师": 2,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "奥能师": 1,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 1,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的火器或炼金道具",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (物品)",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 接触 · 接触到的火器或炼金道具 · 1分钟/等级 · 豁免 强韧, 通过则无效 (物品) · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-delay-disease",
+      "name": "暂缓病发",
+      "englishName": "Delay Disease",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-delay-disease",
+      "spellLevels": {
+        "炼金术师": 2,
+        "牧师": 2,
+        "德鲁伊": 2,
+        "审判者": 2,
+        "圣武士": 2,
+        "游侠": 2,
+        "女巫": 1,
+        "催眠师": 2,
+        "先知": 2,
+        "战斗祭司": 2,
+        "调查员": 2
+      },
+      "spellLevel": 1,
+      "school": "咒法系 (医疗)",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1天",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势、法器",
+      "description": "咒法系 (医疗) · 标准动作 · 接触 · 接触到的生物 · 1天 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 49,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.holy.heal"
+    },
+    {
+      "id": "pf1e-spell-sickening-strikes",
+      "name": "恶心打击",
+      "englishName": "Sickening Strikes",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-sickening-strikes",
+      "spellLevels": {
+        "炼金术师": 2,
+        "反圣武士": 2,
+        "德鲁伊": 2,
+        "魔战士": 2,
+        "游侠": 2,
+        "女巫": 2,
+        "调查员": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系 [疾病]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "saveText": "强韧, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 [疾病] · 标准动作 · 个人 · 自己 · 1轮/等级 · 豁免 强韧, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-absorbing-inhalation",
+      "name": "吸云术",
+      "englishName": "Absorbing Inhalation",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-absorbing-inhalation",
+      "spellLevels": {
+        "炼金术师": 4,
+        "德鲁伊": 4,
+        "术士": 4,
+        "法师": 4,
+        "血脉狂怒者": 4,
+        "奥能师": 4,
+        "调查员": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系 [气]",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "一片面积最多10尺立方/等级的类云雾效果",
+      "rangeText": "近距",
+      "saveText": "见下文",
+      "spellResistance": "否",
+      "components": "语言、姿势",
+      "description": "变化系 [气] · 标准动作 · 近距 · 一片面积最多10尺立方/等级的类云雾效果 · 1轮/等级 · 豁免 见下文 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.air.*"
+    },
+    {
+      "id": "pf1e-spell-cloud-shape",
+      "name": "化云术",
+      "englishName": "Cloud Shape",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-cloud-shape",
+      "spellLevels": {
+        "德鲁伊": 4,
+        "游侠": 4,
+        "术士": 4,
+        "法师": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系 [气]",
+      "element": "",
+      "duration": "10分钟/等级 (可解消)",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "description": "变化系 [气] · 个人 · 自己 · 10分钟/等级 (可解消)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.air.*"
+    },
+    {
+      "id": "pf1e-spell-gusting-sphere",
+      "name": "狂风法球",
+      "englishName": "Gusting Sphere",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-gusting-sphere",
+      "spellLevels": {
+        "德鲁伊": 2,
+        "魔战士": 2,
+        "术士": 2,
+        "法师": 2,
+        "血脉狂怒者": 4,
+        "奥能师": 2
+      },
+      "spellLevel": 2,
+      "school": "塑能系 [气]",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "effectText": "5尺直径的球形气体",
+      "rangeText": "中距 (100尺+10尺/每等级)",
+      "saveText": "强韧, 通过则无效 (物体) 或反射, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "塑能系 [气] · 标准动作 · 中距 (100尺+10尺/每等级) · 1轮/等级 · 豁免 强韧, 通过则无效 (物体) 或反射, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 39,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.air.*"
+    },
+    {
+      "id": "pf1e-spell-miasmatic-form",
+      "name": "瘴气形态",
+      "englishName": "Miasmatic Form",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-miasmatic-form",
+      "spellLevels": {
+        "炼金术师": 4,
+        "术士": 4,
+        "法师": 4,
+        "奥能师": 4,
+        "调查员": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系 [气,毒]",
+      "element": "",
+      "duration": "1分钟/等级",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "姿势、材料",
+      "description": "变化系 [气,毒] · 1分钟/等级 · 豁免 无 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.acid.*"
+    },
+    {
+      "id": "pf1e-spell-path-of-the-winds",
+      "name": "风之通路",
+      "englishName": "Path of the Winds",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-path-of-the-winds",
+      "spellLevels": {
+        "德鲁伊": 6,
+        "术士": 6,
+        "法师": 6,
+        "奥能师": 6
+      },
+      "spellLevel": 6,
+      "school": "塑能系 [气]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "专注+1轮",
+      "targetText": "在100尺直线内,40尺高的下行风",
+      "rangeText": "100尺",
+      "saveText": "强韧, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "塑能系 [气] · 标准动作 · 100尺 · 在100尺直线内,40尺高的下行风 · 专注+1轮 · 豁免 强韧, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 39,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 6,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.air.*"
+    },
+    {
+      "id": "pf1e-spell-wind-blades",
+      "name": "风刃术",
+      "englishName": "Wind Blades",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-wind-blades",
+      "spellLevels": {
+        "德鲁伊": 5,
+        "魔战士": 5,
+        "术士": 5,
+        "法师": 5,
+        "女巫": 5,
+        "奥能师": 5
+      },
+      "spellLevel": 5,
+      "school": "变化系 [气]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 [气] · 标准动作 · 接触 · 接触到的生物 · 1轮/等级 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 5,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.air.*"
+    },
+    {
+      "id": "pf1e-spell-windy-escape",
+      "name": "风闪术",
+      "englishName": "Windy Escape",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-windy-escape",
+      "spellLevels": {
+        "吟游诗人": 1,
+        "德鲁伊": 1,
+        "魔战士": 1,
+        "术士": 1,
+        "法师": 1,
+        "血脉狂怒者": 4,
+        "奥能师": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "变化系 [气]",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "直觉动作",
+      "duration": "立即",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "变化系 [气] · 直觉动作 · 个人 · 自己 · 立即",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.air.*"
+    },
+    {
+      "id": "pf1e-spell-commune-with-birds",
+      "name": "问询群鸟",
+      "englishName": "Commune with Birds",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-commune-with-birds",
+      "spellLevels": {
+        "吟游诗人": 2,
+        "德鲁伊": 1,
+        "游侠": 1,
+        "术士": 2,
+        "法师": 2,
+        "女巫": 2,
+        "萨满": 9,
+        "催眠师": 2,
+        "异能者": 2,
+        "奥能师": 2,
+        "歌者": 2
+      },
+      "spellLevel": 1,
+      "school": "预言系",
+      "element": "",
+      "listSources": {
+        "萨满": "page_114.html",
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "10分钟",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "预言系 · 标准动作 · 个人 · 自己 · 10分钟",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 37,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.divination.detect"
+    },
+    {
+      "id": "pf1e-spell-theft-ward",
+      "name": "防盗结界",
+      "englishName": "Theft Ward",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-theft-ward",
+      "spellLevels": {
+        "牧师": 1,
+        "审判者": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "催眠师": 1,
+        "奥能师": 1,
+        "先知": 1,
+        "战斗祭司": 1
+      },
+      "spellLevel": 1,
+      "school": "防护系",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1天",
+      "targetText": "接触到的物品",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害,物品)",
+      "spellResistance": "可 (无害,物品)",
+      "components": "语言、姿势",
+      "description": "防护系 · 标准动作 · 接触 · 接触到的物品 · 1天 · 豁免 意志, 通过则无效 (无害,物品) · 抗力 可 (无害,物品)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-winter-feathers",
+      "name": "冬之羽",
+      "englishName": "Winter Feathers",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-winter-feathers",
+      "spellLevels": {
+        "牧师": 1,
+        "德鲁伊": 1,
+        "审判者": 1,
+        "游侠": 1,
+        "术士": 1,
+        "法师": 1,
+        "血脉狂怒者": 4,
+        "奥能师": 1,
+        "先知": 1,
+        "战斗祭司": 1
+      },
+      "spellLevel": 1,
+      "school": "防护系",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "24小时",
+      "targetText": "接触到的有羽毛的生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "防护系 · 标准动作 · 接触 · 接触到的有羽毛的生物 · 24小时 · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 35,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.abjuration.ward"
+    },
+    {
+      "id": "pf1e-spell-damnation-stride",
+      "name": "降罚传送",
+      "englishName": "Damnation Stride",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-damnation-stride",
+      "spellLevels": {
+        "术士": 5,
+        "法师": 5,
+        "召唤师": 4,
+        "女巫": 5,
+        "奥能师": 5
+      },
+      "spellLevel": 4,
+      "school": "咒法系 (传送) [火]",
+      "element": "火",
+      "castingTime": "标准动作, 见下文",
+      "duration": "瞬间",
+      "targetText": "自身(心灵传动)以及半径10尺的爆发范围内的生物(火焰爆发)(见下)",
+      "saveText": "反射成功则减半,说明见正文",
+      "spellResistance": "否",
+      "components": "语言",
+      "description": "咒法系 (传送) [火] · 标准动作, 见下文 · 自身(心灵传动)以及半径10尺的爆发范围内的生物(火焰爆发)(见下) · 瞬间 · 豁免 反射成功则减半,说明见正文 · 抗力 否",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-hellmouth-lash",
+      "name": "地狱舌鞭",
+      "englishName": "Hellmouth Lash",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-hellmouth-lash",
+      "spellLevels": {
+        "术士": 4,
+        "法师": 4,
+        "女巫": 4,
+        "血脉狂怒者": 4,
+        "奥能师": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系 [酸,电或火]",
+      "element": "酸",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级 (可解消)",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "components": "语言、姿势",
+      "description": "变化系 [酸,电或火] · 标准动作 · 个人 · 自己 · 1轮/等级 (可解消)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 44,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-marids-mastery",
+      "name": "水灵掌控",
+      "englishName": "Marid's Mastery",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-marids-mastery",
+      "spellLevels": {
+        "牧师": 1,
+        "德鲁伊": 1,
+        "游侠": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "血脉狂怒者": 4,
+        "奥能师": 1,
+        "先知": 1,
+        "战斗祭司": 1
+      },
+      "spellLevel": 1,
+      "school": "变化系 [水]",
+      "element": "水",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的自愿生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 [水] · 标准动作 · 接触 · 接触到的自愿生物 · 1分钟/等级 · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.water.*"
+    },
+    {
+      "id": "pf1e-spell-nereids-grace",
+      "name": "海灵优雅",
+      "englishName": "Nereid's Grace",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-nereids-grace",
+      "spellLevels": {
+        "德鲁伊": 1,
+        "女巫": 1
+      },
+      "spellLevel": 1,
+      "school": "惑控系 (魅惑) [影响心灵]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "自身",
+      "rangeText": "接触",
+      "components": "语言、姿势",
+      "description": "惑控系 (魅惑) [影响心灵] · 标准动作 · 接触 · 自身 · 1轮/等级",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.enchant.charm"
+    },
+    {
+      "id": "pf1e-spell-nixies-lure",
+      "name": "水妖诱惑",
+      "englishName": "Nixie's Lure",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-nixies-lure",
+      "spellLevels": {
+        "吟游诗人": 3,
+        "德鲁伊": 3,
+        "术士": 4,
+        "法师": 4,
+        "召唤师": 4,
+        "女巫": 4,
+        "催眠师": 3,
+        "异能者": 3,
+        "奥能师": 4,
+        "歌者": 3
+      },
+      "spellLevel": 3,
+      "school": "惑控系 (魅惑) [影响心灵,音波]",
+      "element": "音波",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "专注+1轮/等级 (可解消)",
+      "targetText": "以你为中心,半径300尺爆发范围内所有的生物",
+      "rangeText": "300尺",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "惑控系 (魅惑) [影响心灵,音波] · 标准动作 · 300尺 · 以你为中心,半径300尺爆发范围内所有的生物 · 专注+1轮/等级 (可解消) · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 47,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.sonic.*"
+    },
+    {
+      "id": "pf1e-spell-undines-curse",
+      "name": "水裔诅咒",
+      "englishName": "Undine's Curse",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-undines-curse",
+      "spellLevels": {
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "死灵系 [邪恶,诅咒]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1小时/等级",
+      "targetText": "一个生物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "死灵系 [邪恶,诅咒] · 标准动作 · 近距 · 一个生物 · 1小时/等级 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 41,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.necro.*"
+    },
+    {
+      "id": "pf1e-spell-sow-thought",
+      "name": "播种思想",
+      "englishName": "Sow Thought",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-sow-thought",
+      "spellLevels": {
+        "吟游诗人": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "催眠师": 1,
+        "异能者": 1,
+        "奥能师": 1,
+        "歌者": 1
+      },
+      "spellLevel": 1,
+      "school": "惑控系 (胁迫) [影响心灵]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "永久",
+      "targetText": "一个生物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "惑控系 (胁迫) [影响心灵] · 标准动作 · 近距 · 一个生物 · 永久 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": "close",
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 38,
+      "rangeMeters": 7.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.arcane.*"
+    },
+    {
+      "id": "pf1e-spell-aboleths-lung",
+      "name": "底栖魔鱼之肺",
+      "englishName": "Aboleth's Lung",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-aboleths-lung",
+      "spellLevels": {
+        "牧师": 2,
+        "德鲁伊": 2,
+        "术士": 2,
+        "法师": 2,
+        "女巫": 2,
+        "奥能师": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1小时/等级",
+      "targetText": "接触到的活物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料、法器",
+      "description": "变化系 · 标准动作 · 接触 · 接触到的活物 · 1小时/等级 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-fins-to-feet",
+      "name": "化鳍为趾",
+      "englishName": "Fins to Feet",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-fins-to-feet",
+      "spellLevels": {
+        "德鲁伊": 3,
+        "术士": 3,
+        "法师": 3,
+        "女巫": 3,
+        "萨满": 9,
+        "奥能师": 3
+      },
+      "spellLevel": 3,
+      "school": "变化系 (变形)",
+      "element": "",
+      "listSources": {
+        "萨满": "page_114.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1小时/等级 (可解消)",
+      "targetText": "接触到的自愿生物",
+      "rangeText": "接触",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势",
+      "description": "变化系 (变形) · 标准动作 · 接触 · 接触到的自愿生物 · 1小时/等级 (可解消) · 豁免 无 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-karmic-blessing",
+      "name": "因果祝福",
+      "englishName": "Karmic Blessing",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-karmic-blessing",
+      "spellLevels": {
+        "牧师": 1,
+        "女巫": 1,
+        "先知": 1,
+        "战斗祭司": 1
+      },
+      "spellLevel": 1,
+      "school": "预言系 [善良]",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "预言系 [善良] · 标准动作 · 接触 · 接触到的生物 · 1轮/等级 · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 37,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.holy.bless"
+    },
+    {
+      "id": "pf1e-spell-strong-wings",
+      "name": "强翼术",
+      "englishName": "Strong Wings",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-strong-wings",
+      "spellLevels": {
+        "德鲁伊": 1,
+        "游侠": 1,
+        "术士": 1,
+        "法师": 1,
+        "女巫": 1,
+        "血脉狂怒者": 4,
+        "奥能师": 1
+      },
+      "spellLevel": 1,
+      "school": "变化系",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-imbue-with-elemental-might",
+      "name": "元素力量灌输",
+      "englishName": "Imbue with Elemental Might",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-imbue-with-elemental-might",
+      "spellLevels": {
+        "牧师": 2,
+        "魔战士": 2,
+        "术士": 2,
+        "法师": 2,
+        "血脉狂怒者": 4,
+        "萨满": 9,
+        "奥能师": 2,
+        "先知": 2,
+        "战斗祭司": 2
+      },
+      "spellLevel": 2,
+      "school": "塑能系 (见下文)",
+      "element": "",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "萨满": "page_114.html"
+      },
+      "duration": "24小时或直到能量散发 (可解消)",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "塑能系 (见下文) · 24小时或直到能量散发 (可解消) · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 0,
+        "mode": "self",
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 39,
+      "rangeMeters": 0,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "self",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": false,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.fire.*"
+    },
+    {
+      "id": "pf1e-spell-earth-glide",
+      "name": "潜地",
+      "englishName": "Earth Glide",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-earth-glide",
+      "spellLevels": {
+        "炼金术师": 4,
+        "德鲁伊": 4,
+        "术士": 4,
+        "法师": 4,
+        "血脉狂怒者": 4,
+        "萨满": 9,
+        "奥能师": 4,
+        "调查员": 4
+      },
+      "spellLevel": 4,
+      "school": "变化系 [土]",
+      "element": "土",
+      "listSources": {
+        "血脉狂怒者": "page_100.html",
+        "萨满": "page_114.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 [土] · 标准动作 · 接触 · 接触到的生物 · 1轮/等级 · 豁免 意志, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 4,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.earth.*"
+    },
+    {
+      "id": "pf1e-spell-prehensile-pilfer",
+      "name": "猴子偷桃",
+      "englishName": "Prehensile Pilfer",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-prehensile-pilfer",
+      "spellLevels": {
+        "炼金术师": 3,
+        "吟游诗人": 3,
+        "魔战士": 3,
+        "术士": 3,
+        "法师": 3,
+        "奥能师": 3,
+        "调查员": 3,
+        "歌者": 3
+      },
+      "spellLevel": 3,
+      "school": "变化系",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级 (可解消)",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 · 标准动作 · 接触 · 接触到的生物 · 1轮/等级 (可解消) · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 3,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-squeeze",
+      "name": "柔体术",
+      "englishName": "Squeeze",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-squeeze",
+      "spellLevels": {
+        "炼金术师": 2,
+        "术士": 2,
+        "法师": 2,
+        "女巫": 2,
+        "奥能师": 2,
+        "调查员": 2
+      },
+      "spellLevel": 2,
+      "school": "变化系 (变形)",
+      "element": "",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧, 通过则无效 (无害)",
+      "spellResistance": "可 (无害)",
+      "components": "语言、姿势",
+      "description": "变化系 (变形) · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 强韧, 通过则无效 (无害) · 抗力 可 (无害)",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 42,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.transmutation.*"
+    },
+    {
+      "id": "pf1e-spell-shadow-anchor",
+      "name": "影锚术",
+      "englishName": "Shadow Anchor",
+      "category": "spell",
+      "source": "ARG",
+      "sourceFile": "Spell ARG.html",
+      "sourceAnchor": "spell-shadow-anchor",
+      "spellLevels": {
+        "吟游诗人": 2,
+        "术士": 2,
+        "法师": 2,
+        "女巫": 2,
+        "催眠师": 2,
+        "异能者": 2,
+        "奥能师": 2,
+        "歌者": 2
+      },
+      "spellLevel": 2,
+      "school": "幻术系 (幽影幻觉) [阴影]",
+      "element": "",
+      "listSources": {
+        "催眠师": "page_304.html",
+        "异能者": "page_309.html"
+      },
+      "castingTime": "标准动作",
+      "duration": "1轮/等级 (可解消)",
+      "targetText": "接触到的生物",
+      "effectText": "一条模糊的影绳",
+      "rangeText": "接触",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "姿势",
+      "description": "幻术系 (幽影幻觉) [阴影] · 标准动作 · 接触 · 接触到的生物 · 1轮/等级 (可解消) · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "manual",
+      "spellNotes": [
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+      ],
+      "automation": "manual",
+      "spellRule": {
+        "range": 1.5,
+        "boost": true,
+        "noSr": true,
+        "manual": true
+      },
+      "spellGlyph": 40,
+      "rangeMeters": 1.5,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 2,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single",
+        "angleDeg": 90,
+        "maxTargets": null,
+        "includeAllies": true,
+        "includeSelf": true
+      },
+      "check": {
+        "kind": "none"
+      },
+      "effects": {
+        "damage": [],
+        "removeStatuses": [],
+        "applyStatuses": []
+      },
+      "terrain": null,
+      "icon": "sem:spell.illusion.*"
+    }
+  ]
+}

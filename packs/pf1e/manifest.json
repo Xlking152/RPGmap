@@ -87,6 +87,76 @@
       "category": "archetypes",
       "name": "PF1e 职业变体扩展",
       "count": 1153
+    },
+    {
+      "file": "spells-extended-acg.json",
+      "packId": "pf1e-spells-extended-acg",
+      "name": "PF1e 法术 · ACG",
+      "category": "spells",
+      "count": 134
+    },
+    {
+      "file": "spells-extended-apg.json",
+      "packId": "pf1e-spells-extended-apg",
+      "name": "PF1e 法术 · APG",
+      "category": "spells",
+      "count": 262
+    },
+    {
+      "file": "spells-extended-arg.json",
+      "packId": "pf1e-spells-extended-arg",
+      "name": "PF1e 法术 · ARG",
+      "category": "spells",
+      "count": 92
+    },
+    {
+      "file": "spells-extended-crb.json",
+      "packId": "pf1e-spells-extended-crb",
+      "name": "PF1e 法术 · CRB",
+      "category": "spells",
+      "count": 588
+    },
+    {
+      "file": "spells-extended-oa.json",
+      "packId": "pf1e-spells-extended-oa",
+      "name": "PF1e 法术 · OA",
+      "category": "spells",
+      "count": 143
+    },
+    {
+      "file": "spells-extended-sup.json",
+      "packId": "pf1e-spells-extended-sup",
+      "name": "PF1e 法术 · SUP",
+      "category": "spells",
+      "count": 6
+    },
+    {
+      "file": "spells-extended-tg.json",
+      "packId": "pf1e-spells-extended-tg",
+      "name": "PF1e 法术 · TG",
+      "category": "spells",
+      "count": 16
+    },
+    {
+      "file": "spells-extended-uc.json",
+      "packId": "pf1e-spells-extended-uc",
+      "name": "PF1e 法术 · UC",
+      "category": "spells",
+      "count": 145
+    },
+    {
+      "file": "spells-extended-ui.json",
+      "packId": "pf1e-spells-extended-ui",
+      "name": "PF1e 法术 · UI",
+      "category": "spells",
+      "count": 101
+    },
+    {
+      "file": "spells-extended-um.json",
+      "packId": "pf1e-spells-extended-um",
+      "name": "PF1e 法术 · UM",
+      "category": "spells",
+      "count": 227
     }
   ]
 }

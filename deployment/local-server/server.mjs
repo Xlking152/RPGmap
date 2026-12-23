@@ -107,6 +107,7 @@ import { createAuraPackStore, resolveDefaultAuraPacksDir } from './aura-pack-sto
 import { createAudioPackStore, resolveDefaultAudioPacksDir } from './audio-pack-store.mjs';
 import { createSmtcBridge } from './smtc-bridge.mjs';
 import { createCompendiumStore, resolveDefaultBuiltinCompendiumsDir, resolveDefaultCompendiumsDir } from './compendium-store.mjs';
+import { registerPf1eSpells } from '../../src/rulesets/pf1e/spell-index.js';
 import { clearRuntimeEndpoint, writeRuntimeEndpoint } from './runtime-discovery.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
@@ -2030,6 +2031,8 @@ const compendiumStore = createCompendiumStore({
   authenticate: localOrGmAuthenticated,
   readBody: (req, limit) => requestBody(req, limit),
 });
+
+if (serverRuleset?.id === 'pf1e') registerPf1eSpells(await compendiumStore.store.pf1eSpellIndex());
 
 async function requestBody(req, limit = 256 * 1024 * 1024) {
   if (Number(req.headers['content-length']) > limit) throw Object.assign(new Error('request_too_large'), { code: 'request_too_large' });

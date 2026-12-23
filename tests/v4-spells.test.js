@@ -7,6 +7,7 @@ import { applyWorldOperations } from '../src/world/operations.js';
 import { pf1eRuleset as ruleset } from '../src/rulesets/pf1e/index.js';
 import { isSupportedSpell, previewSpellCast, spellAutomation } from '../src/actions/spell-cast.js';
 import { resolveTokenActor } from '../src/token/actor.js';
+import { compilePf1eSpell, registerPf1eSpells, pf1eSpellProfile } from '../src/rulesets/pf1e/spells.js';
 
 const { items } = JSON.parse(readFileSync(new URL('../packs/pf1e/spells.json', import.meta.url)));
 const mapPackage = {
@@ -213,4 +214,91 @@ test('a saved map template can select eligible tokens and an explicit GM subset'
   assert.deepEqual(previewSpellCast(state, payload, context).targetIds, ['other']);
   assert.deepEqual(cast(state, payload).results[0].targetIds, ['other']);
   assert.throws(() => cast(state, { ...payload, areaId: 'deleted' }), { code: 'invalid_spell_area' });
+});
+
+function extended(key, level = 1, fields = {}) {
+  const item = compilePf1eSpell({ id: 'pf1e-spell-' + key, name: key, spellLevel: level, spellLevels: { 法师: level }, ...fields });
+  registerPf1eSpells([item]);
+  const fixtureData = fixture(item.id);
+  world(fixtureData.state).actors[0].system.actions.push(item);
+  return fixtureData;
+}
+const hit = { rng: (min, max) => max === 21 ? 19 : min };
+
+test('extended touch attacks use trusted dice, SR, acid resistance and a single undoable slot', () => {
+  const { state, payload } = extended('corrosive-touch');
+  payload.targetIds = ['victim'];
+  const victim = world(state).actors.find(a => a.id === 'actor-gob');
+  victim.system.defense.sr = 30;
+  victim.system.defense.resistances.acid = 3;
+  const preview = previewSpellCast(state, payload, context);
+  assert.equal(preview.mode, 'automatic');
+  assert.equal(preview.action.check.attackType, 'touch');
+  assert.equal(preview.action.effects.damage[0].formula, '5d4');
+  const resisted = cast(state, payload, hit).state;
+  assert.deepEqual(report(resisted).targets[0].srCheck, { natural: 19, total: 24, passed: false });
+  assert.equal(report(resisted).targets[0].totalDamage, 0);
+  assert.equal(costLeft(resisted, 1), 1);
+  victim.system.defense.sr = 24;
+  const success = cast(state, payload, hit).state;
+  assert.equal(report(success).targets[0].srCheck.passed, true);
+  assert.equal(report(success).targets[0].damageSegments[0].resisted, 3);
+  assert.equal(report(success).targets[0].appliedDamage, 2);
+  assert.equal(costLeft(undo(success, payload).state, 1), 2);
+});
+
+test('manual entries cannot acquire damage by text or by editing an actor action', () => {
+  const { state, payload } = extended('opaque', 2, { description: '寒冰 99d20 伤害，施加目盲', school: '塑能系 [寒冷]' });
+  const edited = world(state).actors[0].system.actions.at(-1);
+  edited.spellRule = { formula: '99d20', element: '寒冷' };
+  edited.effects = { damage: [{ formula: '99d20' }] };
+  const result = cast(state, payload).state;
+  assert.equal(report(result).automation, 'manual');
+  assert.equal(report(result).targets[0].appliedDamage, 0);
+  assert.equal(report(result).targets[0].appliedStatuses.length, 0);
+  assert.equal(costLeft(result, 2), 1);
+  assert.equal(costLeft(undo(result, payload).state, 2), 2);
+  assert.equal(isSupportedSpell('pf1e-spell-corrosive-touch'), false);
+});
+
+test('assisted healing, status removal, multi-target constraints and save scaling are explicit', () => {
+  const { state, payload } = extended('cure-moderate-wounds-mass', 3);
+  payload.targetIds = ['victim', 'other'];
+  const action = previewSpellCast(state, payload, context).action;
+  assert.equal(action.targeting.mode, 'multi');
+  assert.equal(action.effects.healing.formula, '2d8+5');
+  assert.equal(cast(state, payload).results[0].summary.totalHealingApplied, 14);
+  scene(state).tokens.find(t => t.id === 'other').x = 0;
+  assert.throws(() => cast(state, payload), { code: 'spell_targets_apart' });
+  const held = extended('hold-person', 3);
+  held.payload.targetIds = ['victim'];
+  const heldState = cast(held.state, held.payload).state;
+  assert.equal(report(heldState).targets[0].appliedStatuses[0].statusId, 'pf1e-paralyzed');
+  const remove = compilePf1eSpell({ id: 'pf1e-spell-remove-paralysis', name: '移除麻痹', spellLevels: { 法师: 2 }, spellLevel: 2 });
+  world(heldState).actors[0].system.actions.push(remove);
+  registerPf1eSpells([remove]);
+  const clear = { ...held.payload, spellId: remove.id, resolutionId: 'spell-2' };
+  const cleaned = cast(heldState, clear).state;
+  assert.equal(report(cleaned).targets[0].removedStatuses[0].statusId, 'pf1e-paralyzed');
+  assert.equal(resolveTokenActor(world(undo(cleaned, clear).state), 'victim', { ruleset }).actor.effects[0].definitionId, 'pf1e-paralyzed');
+  const ice = extended('cold-ice-strike', 6);
+  const cold = pf1eSpellProfile(ice.payload.spellId, { casterLevel: 20, abilityMod: 3 }, { spellLevel: 5 });
+  assert.equal(cold.action.effects.damage[0].formula, '15d6');
+  assert.equal(cold.action.check.dc, 18);
+  assert.equal(cold.action.cost.spellLevel, 5);
+  assert.equal(cold.action.targeting.mode, 'line');
+});
+
+test('touch attacks with a follow-up save and status-only saves preserve distinct outcomes', () => {
+  const { state, payload } = extended('inflict-light-wounds');
+  payload.targetIds = ['victim'];
+  const target = report(cast(state, payload, hit).state).targets[0];
+  assert.deepEqual(target.spellChecks.map(c => c.kind), ['attack', 'save']);
+  assert.equal(target.totalDamage, 3);
+  const burst = extended('sound-burst', 2);
+  burst.payload.targetPoint = { x: 10, y: 10 };
+  burst.payload.targetIds = ['victim'];
+  const saved = report(cast(burst.state, burst.payload, hit).state).targets[0];
+  assert.equal(saved.totalDamage, 1);
+  assert.equal(saved.appliedStatuses.length, 0);
 });
