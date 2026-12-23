@@ -150,6 +150,8 @@ test('4.0 stable and preview versions select a known map catalogue, and unsuppor
   assert.deepEqual(releaseMapsFor('4.0.0-rc.2'), releaseMapsFor('3.8.2'));
   assert.deepEqual(releaseMapsFor('4.0.0-rc.3'), releaseMapsFor('4.0.0'));
   assert.equal(releaseMapsFor('4.0.0').length, 8);
+  assert.deepEqual(releaseMapsFor('4.0.1'), releaseMapsFor('4.0.0'));
+  assert.deepEqual(releaseFiles('4.0.1'), ['README.md', 'RPGmap-Setup-4.0.1.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseMapsFor('4.0.0').slice(0, 5), releaseMapsFor('3.8.2'));
   assert.deepEqual(releaseFiles('4.0.0'), ['README.md', 'RPGmap-Setup-4.0.0.exe', 'SHA256SUMS.txt']);
   for (const v of ['4.0', '4.0.0-snapshot', '4.0.0-rc.', 'v4.0.0', '5.0.0']) assert.throws(() => releaseFiles(v));

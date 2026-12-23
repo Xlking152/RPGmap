@@ -85,7 +85,10 @@ export async function setTokenElevationMeters(api, value, elevationMeters, optio
       x: Number(token.x), y: Number(token.y), elevationMeters: nextElevation,
     }, null, { movementMode: 'fly', verticalAction });
     if (!result?.committed) {
-      const error = new Error(result?.reason || 'Token elevation movement was rejected');
+      const needsFlight = ['movement_flight_forbidden', 'movement_takeoff_forbidden', 'movement_landing_forbidden'].includes(result?.code);
+      const error = new Error(needsFlight
+        ? '棋子没有飞行能力。请由 GM 在「棋子设置 → 高级 → 移动能力」中勾选「飞行」。'
+        : result?.reason || '棋子高度未能更新');
       error.code = result?.code || 'movement_failed';
       throw error;
     }

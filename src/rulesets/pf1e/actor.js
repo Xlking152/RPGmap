@@ -1488,13 +1488,19 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
   for (const key of [
     'identity', 'attributes', 'health', 'defense', 'combat', 'saves', 'spellcasting',
     'skills', 'classes', 'features', 'inventory', 'currency', 'senses', 'notes',
+    'progression', 'mythic', 'resources',
   ]) {
     if (JSON.stringify(system[key]) !== JSON.stringify(baseSystem[key])) {
-      diffFields[key] = clone(system[key]);
-    } else if (['inventory','features','spellcasting'].includes(key) && prior.system) {
-      // Returning an instance's equipment to the template must clear stale differences.
+      // A removed optional field (e.g. last mythic rank) must not inherit the base value.
+      diffFields[key] = system[key] === undefined ? null : clone(system[key]);
+    } else if (prior.system) {
+      // Reverting a level can return several fields to their template values at once.
       delete prior.system[key];
     }
+  }
+  // Zero is omitted by normalization. Override the inherited milestone count on deep merge.
+  if (diffFields.progression && baseSystem.progression?.milestoneLevels && !system.progression?.milestoneLevels) {
+    diffFields.progression.milestoneLevels = 0;
   }
   if (Array.isArray(resolvedActor?.system?.actions) && JSON.stringify(resolvedActor.system.actions) !== JSON.stringify(baseSystem.actions)) {
     diffFields.actions = clone(resolvedActor.system.actions);

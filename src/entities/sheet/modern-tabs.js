@@ -348,7 +348,11 @@ export function renderModernSheetHero({
 
   const prog = getActorProgressionSummary(actor, ui.ruleset);
   let progressionBarHtml = '';
-  if (prog.supported && (actor?.type === 'pc' || actor?.type === 'npc')) {
+  if (prog.supported && actor?.type === 'npc' && !token) {
+    if (editable || sheetContext.canToggleMode) {
+      progressionBarHtml = '<small>请从地图上的 NPC 棋子打开角色卡，进行升级或撤销。</small>';
+    }
+  } else if (prog.supported && (actor?.type === 'pc' || actor?.type === 'npc')) {
     const nextXp = prog.nextLevelXp;
     const prevXp = prog.prevLevelXp || 0;
     const pct = prog.track === 'milestone'
@@ -973,6 +977,7 @@ export function renderModernInventoryTab({
 
 export function renderModernFeaturesTab({
   actor,
+  token = null,
   derived = {},
   rulesetId = '',
   editable = false,
@@ -987,6 +992,7 @@ export function renderModernFeaturesTab({
     ? features
     : features.filter(f => String(f.category || 'feat') === categoryFilter);
   const growth = ui.ruleset.progression?.supported && ['pc','npc'].includes(actor?.type);
+  const canLevel = growth && (actor.type !== 'npc' || !!token);
   const levelHistory = actor?.system?.progression?.levelHistory || [];
   const featureNames = new Map(features.map(f=>[f.id,f.name]));
   const classHistory = cls=>{
@@ -1025,7 +1031,7 @@ export function renderModernFeaturesTab({
         <div class="sheet-card-head">
           <h3>职业与兼职</h3>
           ${editable ? `<span class="sheet-inline-btns">
-            ${growth?'<button type="button" class="small-button primary" data-sheet-level-up>升级 / 兼职</button>':''}
+            ${canLevel?'<button type="button" class="small-button primary" data-sheet-level-up>升级 / 兼职</button>':''}
             <button type="button" class="small-button" data-sheet-class-new title="仅记录职业数值，不发放升级奖励">手动添加职业</button></span>` : ''}
         </div>
         ${growth && classes.length ? `<div class="sheet-class-summary">
@@ -1038,7 +1044,7 @@ export function renderModernFeaturesTab({
           <div class="sheet-class-top">
             <strong>${escapeEntityHtml(cls.name || '未命名职业')} <small>Lv.${Number(cls.level) || 1} · ${escapeEntityHtml(cls.hitDie || 'd8')}</small></strong>
             ${editable ? `<span class="sheet-inline-btns">
-              ${growth && cls.classPackId?`<button type="button" class="small-button" data-sheet-level-up="${escapeEntityHtml(cls.classPackId)}">升一级</button>`:''}
+              ${canLevel && cls.classPackId?`<button type="button" class="small-button" data-sheet-level-up="${escapeEntityHtml(cls.classPackId)}">升一级</button>`:''}
               <button type="button" class="small-button" data-sheet-class-edit="${escapeEntityHtml(cls.id)}">编辑</button>
               <button type="button" class="small-button danger" data-sheet-class-delete="${escapeEntityHtml(cls.id)}">删除</button>
             </span>` : ''}

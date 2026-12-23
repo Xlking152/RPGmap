@@ -1023,6 +1023,7 @@ export function createEntityUiTool(options = {}) {
         if (tab === 'features') {
           return renderModernFeaturesTab({
             actor: previewActor,
+            token,
             derived,
             rulesetId: api.ruleset?.id || actor.rulesetId || '',
             editable: actorSheet.context.editable,

@@ -9,11 +9,62 @@ import { renderAbilityDraft, renderDraftReview } from '../src/ui/ability-draft.j
 import { renderModernFeaturesTab, renderModernSheetHero } from '../src/entities/sheet/modern-tabs.js';
 import { createSheetContext } from '../src/entities/sheet/permission.js';
 import { applyPf1eActorOperation } from '../src/rulesets/pf1e/actor.js';
+import { openLevelUpWizard } from '../src/ui/level-up-wizard.js';
+import { worldOperationsToDocumentWrites } from '../src/documents/protocol.js';
 
 const config=ruleset.progression.characterBuilder;
 const seed=createDefaultActor({id:'pc-draft',name:'建卡测试',ruleset});
 const data = file=>JSON.parse(readFileSync(new URL('../packs/pf1e/'+file,import.meta.url),'utf8'));
 const context={classes:data('classes.json').items,archetypes:data('archetypes.json').items};
+
+test('level-up wizard submits JSON-safe operations for default and rolled HP', async () => {
+  const actor = ruleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'wizard' });
+  for (const roll of [false, true]) {
+    const clicks = new Map();
+    const dialog = {
+      setAttribute() {}, remove() {}, querySelectorAll() { return []; },
+      querySelector(selector) {
+        if (!['[data-lu-next]', '[data-lu-roll-hd]', '[data-lu-submit]'].includes(selector)) return null;
+        if (!this.innerHTML.includes(selector.slice(1, -1))) return null;
+        return { addEventListener: (_, callback) => clicks.set(selector, callback) };
+      },
+    };
+    let submitted;
+    await openLevelUpWizard({
+      actor, ruleset, ...context, feats: [],
+      documentNode: { body: { appendChild() {} }, createElement: () => dialog },
+      onCommit: value => { submitted = value; },
+    });
+    clicks.get('[data-lu-next]')();
+    if (roll) clicks.get('[data-lu-roll-hd]')();
+    clicks.get('[data-lu-next]')();
+    clicks.get('[data-lu-next]')();
+    await clicks.get('[data-lu-submit]')();
+    const { plan, context: selected, result } = submitted;
+    assert.equal(result.actor.system.identity.level, 6);
+    assert.equal(Object.hasOwn(plan, 'hpRoll'), roll);
+    if (roll) assert.ok(plan.hpRoll >= 1 && plan.hpRoll <= 6);
+    for (const target of [{ actorId: actor.id }, { tokenId: 'token-wizard' }]) {
+      const operation = { type: 'progression.applyLevelUp', plan, context: selected };
+      const writes = worldOperationsToDocumentWrites([{
+        type: 'actor.runtime.perform', payload: { sceneId: 'scene', ...target, operation },
+      }]);
+      assert.equal(writes.length, 1);
+    }
+  }
+});
+
+test('NPC level controls target a map instance, not the shared template', () => {
+  const actor = ruleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'mage' });
+  actor.type = 'npc';
+  const sheetContext = createSheetContext({ permissionLevel: 'gm', mode: 'edit' });
+  for (const token of [null, { id: 'mage-1', actorLink: false }]) {
+    const hero = renderModernSheetHero({ actor, token, ruleset, sheetContext });
+    const features = renderModernFeaturesTab({ actor, token, rulesetId: ruleset.id, editable: true });
+    for (const html of [hero, features]) assert.equal(html.includes('data-sheet-level-up'), Boolean(token));
+    if (!token) assert.match(hero, /地图上的 NPC 棋子/);
+  }
+});
 
 test('all point-buy arrays use the exact selected budget before applying core racial adjustments',()=>{
   assert.equal(infiniteHorrorRuleset.progression.characterBuilder,undefined);

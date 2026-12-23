@@ -355,9 +355,10 @@ export async function openLevelUpWizard({
       castingSourceIds: [...state.castingSourceIds],
       prerequisitesConfirmed: state.prerequisitesConfirmed,
       hpMode: creation?'max':state.hpMode,
-      hpRoll: state.hpRoll ?? undefined,
-      abilityBump: state.abilityBump || undefined,
-      favoredBonus: state.favoredBonus || undefined,
+      // Unselected options must be absent in a document write, not undefined.
+      ...(state.hpRoll != null ? { hpRoll: state.hpRoll } : {}),
+      ...(state.abilityBump ? { abilityBump: state.abilityBump } : {}),
+      ...(state.favoredBonus ? { favoredBonus: state.favoredBonus } : {}),
       skillAllocations: state.skillAllocations,
       chosenFeats: state.chosenFeats,
       chosenFeatures: state.chosenFeatures,
