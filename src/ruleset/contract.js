@@ -201,6 +201,9 @@ function prepareActions(raw = {}) {
     presets: Object.freeze(presets),
     resolveActionModifier: optionalFunction(raw.resolveActionModifier),
     evaluateActionCheck: optionalFunction(raw.evaluateActionCheck),
+    maneuverProfile: optionalFunction(raw.maneuverProfile),
+    maneuverOutcome: optionalFunction(raw.maneuverOutcome),
+    contextualAttack: optionalFunction(raw.contextualAttack),
   });
 }
 
@@ -419,6 +422,7 @@ export function prepareRuleset(raw = {}) {
     version: nonEmptyString(raw.version, 'version'),
     actor: Object.freeze({
       resourceDefinitions: frozenArray(actor.resourceDefinitions),
+      itemUseOperation: actor.itemUseOperation === 'item.use' ? 'item.use' : null,
       createDefault: actorFunction(actor.createDefault, () => ({ name: '', system: {} })),
       createFromImport: actorFunction(actor.createFromImport, (_imported, context = {}) => (
         actorFunction(actor.createDefault, () => ({ name: '', system: {} }))(context)

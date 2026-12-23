@@ -147,7 +147,8 @@ function registerBridge() {
         message:'已核对 '+a.pages+' 页，是否启用本地资料？',
         detail:['法术 '+c.spells+' · 专长 '+c.feats+' · 特性 '+c.traits+' · 动作 '+c.actions+' · 物品 '+c.items+' · 生物 '+c.monsters,
           c.classes ? '职业 '+c.classes+' · 变体 '+c.archetypes+' · 神话 '+c.mythic : '',
-          '保留自建条目 '+preview.custom+' 条，补充内置同名 ID '+preview.builtin+' 条。重复 '+a.duplicates+' 条，待核对 '+a.pending+' 条。',
+          '保留自建冲突项 '+preview.custom+' 条，补充内置资料 '+preview.builtin+' 条。合并重复法术 '+a.duplicates+' 条，待核对 '+a.pending+' 条。',
+          '职业表与法术正文的环位差异 '+a.levelConflicts+' 处，详情见各条目。未匹配到正文的法表记录 '+a.listUnmatched+' 条。',
           '仅本机宿主与 GM 可查看本地译文。切换后可回退，现有角色保持不变。'].filter(Boolean).join('\n')});
       return await run(confirm.response===1?'apply':'cancel',{revision});
     } finally { importing=false; }

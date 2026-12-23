@@ -10,6 +10,8 @@ import { inferSemanticIconKey } from '../src/ui/icon-catalog.js';
 
 import { scanBook, CHM_SHA256 } from './pf1e-source.mjs';
 import { parseCareers } from './pf1e-careers.mjs';
+import { parseGear } from './pf1e-gear.mjs';
+import { auditBook } from './pf1e-audit.mjs';
 import { createHash } from 'node:crypto';
 import { isMainThread } from 'node:worker_threads';
 export const DEFAULT_CHM_INPUT = '../Pathfinder.v2.32.0.SC.LCID0804.chm';
@@ -148,6 +150,8 @@ const TOC_MAGIC_ITEM_PAGES = [
   { file: 'page_234.html', slot: '无位置', category: 'magic' },
   { file: 'page_567.html', slot: '无位置（艾恩石）', category: 'magic' },
 ];
+
+export { TOC_FEAT_PAGES, TOC_TRAIT_PAGES, TOC_WEAPON_PAGES, TOC_ARMOR_PAGES, TOC_MAGIC_ITEM_PAGES, buildCoreCombatManeuverActions };
 
 function decodeEntities(text = '') {
   return String(text)
@@ -1580,7 +1584,7 @@ export function buildChmCompendiumPacks({
     packId: 'pf1e-chm-spells-0-to-9',
     name: 'PF1e 中文 CHM 全环位法术库（0–9 环）',
     version: '2.32.0',
-    description: '基于 Pathfinder v2.32.0 中文 CHM 批量解析清洗的 0–9 环标准法术合集，含施法环位、目标范围、攻击/豁免判定与伤害/状态效果。',
+    description: '按职业列出环位与原书出处。仅内置已核定的效果参与结算，其他信息供主持人裁定。',
     exportedAt: generatedAt,
     items: taggedSpells,
   });
@@ -1620,7 +1624,7 @@ export function buildChmCompendiumPacks({
     packId: 'pf1e-chm-items-magic',
     name: 'PF1e 中文 CHM 护甲与魔法物品库',
     version: '2.32.0',
-    description: '包含防具盾牌、戒指、权杖、法杖、各槽位奇物与魔法武器防具，自动提取被动属性/豁免/AC 修正。',
+    description: '装备、补给与魔法物品。已核定的机制随装备状态生效，其余效果由主持人裁定。',
     exportedAt: generatedAt,
     items: taggedItems,
   });
@@ -1749,77 +1753,9 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
     const scan = await scanBook(workDir, starter);
     const careers = htmlFiles.length===2140 ? await parseCareers(workDir) : null;
     const {spells} = scan;
-    const feats = [], traits = [], actions = [], items = [], monsters = [];
-    const seenFeatNames = new Set();
-    const usedFeatIds = new Set();
-    const seenTraitNames = new Set();
-    const usedTraitIds = new Set();
-    const seenActionNames = new Set();
-    const usedActionIds = new Set();
-    const seenItemNames = new Set();
-    const usedItemIds = new Set();
-    const seenMonsterNames = new Set();
-    const usedMonsterIds = new Set();
-
-    for (const { file, book } of TOC_FEAT_PAGES) {
-      const html = await readFileIfExists(path.join(workDir, file));
-      if (!html) continue;
-      for (const ft of parseChmFeatsPage(html, { filePath: file, sourceBook: book })) {
-        if (seenFeatNames.has(ft.name)) continue;
-        seenFeatNames.add(ft.name);
-        ft.id = uniqueId(ft.id, usedFeatIds);
-        feats.push(ft);
-      }
-    }
-
-    for (const { file, label, isFlaw } of TOC_TRAIT_PAGES) {
-      const html = await readFileIfExists(path.join(workDir, file));
-      if (!html) continue;
-      for (const tr of parseChmTraitsPage(html, { filePath: file, traitCategory: label, isFlaw })) {
-        if (seenTraitNames.has(tr.name)) continue;
-        seenTraitNames.add(tr.name);
-        tr.id = uniqueId(tr.id, usedTraitIds);
-        traits.push(tr);
-      }
-    }
-
-    for (const act of buildCoreCombatManeuverActions()) {
-      seenActionNames.add(act.name);
-      act.id = uniqueId(act.id, usedActionIds);
-      actions.push(act);
-    }
-    for (const { file, book } of TOC_WEAPON_PAGES) {
-      const html = await readFileIfExists(path.join(workDir, file));
-      if (!html) continue;
-      for (const act of parseChmWeaponsPage(html, { filePath: file, sourceBook: book })) {
-        if (seenActionNames.has(act.name)) continue;
-        seenActionNames.add(act.name);
-        act.id = uniqueId(act.id, usedActionIds);
-        actions.push(act);
-      }
-    }
-
-    for (const { file, book } of TOC_ARMOR_PAGES) {
-      const html = await readFileIfExists(path.join(workDir, file));
-      if (!html) continue;
-      for (const itm of parseChmArmorPage(html, { filePath: file, sourceBook: book })) {
-        if (seenItemNames.has(itm.name)) continue;
-        seenItemNames.add(itm.name);
-        itm.id = uniqueId(itm.id, usedItemIds);
-        items.push(itm);
-      }
-    }
-    for (const { file, slot, category } of TOC_MAGIC_ITEM_PAGES) {
-      const html = await readFileIfExists(path.join(workDir, file));
-      if (!html) continue;
-      for (const itm of parseChmMagicItemsPage(html, { filePath: file, slot, category })) {
-        if (seenItemNames.has(itm.name)) continue;
-        seenItemNames.add(itm.name);
-        itm.id = uniqueId(itm.id, usedItemIds);
-        items.push(itm);
-      }
-    }
-
+    const gear=await parseGear(workDir);
+    const {feats,traits,actions,items}=gear;
+    const monsters=[], seenMonsterNames=new Set(), usedMonsterIds=new Set();
     for (const full of htmlFiles) {
       const rel = path.relative(workDir, full).replace(/\\/g, '/');
       const html = await readFileIfExists(full);
@@ -1853,10 +1789,11 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
     ];
 
     const validation = {};
-    const audit = { pages:scan.pages, pending:scan.pending, duplicates:scan.duplicates, spellLists:scan.spellLists };
+    const audit = auditBook(scan,{spells,feats,traits,actions,items,monsters,
+      classes:careers?.classes||[],archetypes:careers?.archetypes||[],mythic:careers?.mythic||[]},
+      {careers:careers?.report,gear:gear.report});
     if (careers) {
-      audit.careers = careers.report;
-      for (const [key,category,title] of [['classes','classes','职业与进阶职业'],['archetypes','archetypes','职业变体'],['mythic','features','神话道途']]) {
+      for (const [key,category,title] of [['classes','classes','职业与进阶职业'],['archetypes','archetypes','职业变体'],['mythic','classes','神话道途']]) {
         const items=careers[key];
         built.manifest.counts[key]=items.length;
         outputs.push([key+'.json',exportCompendiumPackJson({
@@ -1865,7 +1802,7 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
         })]);
       }
     }
-    built.manifest.audit = { pages:scan.pages.length, pending:scan.pending.length, duplicates:scan.duplicates.length };
+    built.manifest.audit = audit.summary;
     built.manifest.packs = [];
     await fs.mkdir(output,{recursive:true});
     for (const [name,base] of outputs) {

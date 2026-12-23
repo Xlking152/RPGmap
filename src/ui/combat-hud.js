@@ -1108,9 +1108,10 @@ export function createCombatHud(api, {
       if (hit.hudUse) {
         const remaining = hit.charges?.max > 0 ? hit.charges.current : hit.quantity;
         const announce = () => api.chat?.system?.(ctx.actor.name + ' 使用了「' + hit.name + '」' + (hit.useEffect || ''));
-        if (hit.unlimited) { announce(); return; }
-        if (remaining <= 0) { api.setStatus?.(hit.name + ' 已耗尽'); return; }
-        void applyHudOperation(ctx, { type: 'item.consume', itemId: hit.hudUse, amount: 1 }, announce);
+        const use = hit.usable && api.ruleset?.actor?.itemUseOperation;
+        if (hit.unlimited && !use) { announce(); return; }
+        if (!hit.unlimited && remaining <= 0) { api.setStatus?.(hit.name + ' 已耗尽'); return; }
+        void applyHudOperation(ctx, { type: use || 'item.consume', itemId: hit.hudUse, amount: 1 }, announce);
         return;
       }
       const ammoBadge = buildAmmoBadgeForAction(hit, ctx.actor, { ruleset: api?.ruleset, worldSettings });

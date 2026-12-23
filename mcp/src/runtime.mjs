@@ -93,6 +93,7 @@ export const READONLY_TOOLS = Object.freeze([
 ]);
 const READONLY_TOOL_SET = new Set(READONLY_TOOLS);
 const WRITE_TOOLS = [
+  'combat_maneuver',
   'manage_party',
   'cast_spell',
   'manage_trigger',
@@ -199,6 +200,7 @@ function findScene(state, sceneId = null, draftState = null, activeOnly = false)
 // These reducers still operate on the current scene's turn order or status
 // collection. switch_scene first (including earlier in the same batch).
 const ACTIVE_SCENE_TOOLS = new Set([
+  'combat_maneuver',
   'cast_spell',
   'manage_trigger',
   'set_party_movement_locked', 'undo_move', 'group_check',
@@ -1369,6 +1371,19 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'combat_maneuver',
+    description: '当前场景中用战技检定对抗战技防御。查看 outcome.note 处理 GM 裁定。通过 resolutionId 撤销。',
+    inputSchema: {
+      type:'object', additionalProperties:false,
+      properties:{
+        action:{ type:'string', enum:['resolve','undo'], default:'resolve' },
+        casterTokenId:{ type:'string' }, targetTokenId:{ type:'string' }, sceneId:{ type:'string' },
+        resolutionId:{ type:'string' },
+        maneuver:{ type:'string', enum:['trip','bull-rush','grapple','disarm','overrun','dirty-trick','sunder','drag','reposition','steal'] },
+      },
+    },
+  },
+  {
     name: 'cast_spell',
     description: '按当前场景施法者已学法术结算，提供 spellId 和 casterTokenId。使用单体目标或模板坐标，自动检定、扣法术位并处理效果。preview 仅预览，undo 以 resolutionId 撤销并默认返还资源。请读取 gmNotes 裁定剩余部分，不再额外扣费。',
     inputSchema: {
@@ -1946,6 +1961,8 @@ export const MCP_TOOLS = [
         resourceId: { type: 'string', description: '要消耗或恢复的职业资源或自定义资源 ID（与 spellLevel/itemId 三选一）。' },
         itemId: { type: 'string', description: '要消耗或恢复充能/数量的背包物品 ID（与 spellLevel/resourceId 三选一）。' },
         unlimited: { type: 'boolean', description: '仅与 itemId 同用。开关物品免耗，不能同时传 delta。' },
+        use: { type:'boolean', description:'传 true 可直接使用背包物品，按规则扣费和结算。与 delta、unlimited、equipped 互斥。' },
+        equipped: { type:'boolean', description:'装备或卸下物品。与 delta、unlimited、use 互斥。' },
         delta: { type: 'integer', description: '变化量：负数表示消耗（默认 -1），正数表示恢复。' },
         narration: { type: 'string', description: '可选，自定义写入聊天栏的消耗/恢复说明。' },
       },
@@ -2330,7 +2347,7 @@ function spellPayload(args, scene) {
 
 function withDamageResult(summary, committed) {
   const result = summary.resolutionId && committed.results?.find(r => r.resolutionId === summary.resolutionId);
-  if (summary.tool === 'cast_spell') return { ...summary, ...result };
+  if (['cast_spell','combat_maneuver'].includes(summary.tool)) return { ...summary, ...result };
   return result ? { ...summary, damageAmount: result.amount,
     ...(result.targetIds.length ? { affectedTokenIds: result.targetIds } : {}),
     appliedStatuses: summary.appliedStatuses.filter(s => result.targetIds.includes(s.tokenId)),
@@ -2383,6 +2400,20 @@ export function createMcpRuntime({
     const ops = [];
     let summary = {};
 
+    if (toolName === 'combat_maneuver') {
+      const action = args.action ?? 'resolve';
+      if (!['resolve','undo'].includes(action)) throw fail('请指定 resolve 或 undo');
+      const id = field => asString(args[field], field, { maxLength:160 });
+      const resolutionId = action === 'resolve' && args.resolutionId === undefined ? 'maneuver-' + randomUUID() : id('resolutionId');
+      const payload = { sceneId:scene.id, action, resolutionId };
+      if (action === 'resolve') {
+        if (!['trip','bull-rush','grapple','disarm','overrun','dirty-trick','sunder','drag','reposition','steal'].includes(args.maneuver))
+          throw fail('战技无效');
+        Object.assign(payload,{ maneuver:args.maneuver, casterTokenId:id('casterTokenId'), targetTokenId:id('targetTokenId') });
+        if (payload.casterTokenId === payload.targetTokenId) throw fail('请选择另一个棋子');
+      }
+      return { ops:[{ type:'scene.maneuver', payload }], summary:{ tool:toolName, ...payload } };
+    }
     if (toolName === 'cast_spell') {
       if (args.action === 'preview') throw fail('预览须单独调用');
       if (['learn','prepare','unprepare'].includes(args.action)) {
@@ -4025,6 +4056,11 @@ export function createMcpRuntime({
       const hasSpell = args.spellLevel !== undefined && args.spellLevel !== null;
       const hasResource = typeof args.resourceId === 'string' && args.resourceId.trim().length > 0;
       const hasItem = typeof args.itemId === 'string' && args.itemId.trim().length > 0;
+      if (args.use !== undefined || args.equipped !== undefined) {
+        if (!hasItem || args.unlimited !== undefined || args.delta !== undefined ||
+            (args.use !== undefined ? args.use !== true || args.equipped !== undefined : typeof args.equipped !== 'boolean'))
+          throw fail('使用或装备物品时须仅指定 itemId 与 use:true 或 equipped');
+      }
       if (args.unlimited !== undefined && (typeof args.unlimited !== 'boolean' || !hasItem || args.delta !== undefined)) {
         throw fail('unlimited 只能与 itemId 配合使用且不能指定 delta');
       }
@@ -4070,6 +4106,15 @@ export function createMcpRuntime({
         const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
         const inv = Array.isArray(actor.system?.inventory) ? actor.system.inventory : [];
         const foundItem = inv.find(entry => String(entry?.id) === itemId);
+        if (args.use === true || args.equipped !== undefined) {
+          if (!foundItem) throw fail('背包中找不到物品', 'item_not_found');
+          const operation = args.use ? { type:'item.use', itemId } : { type:'item.toggle-equip', itemId, equipped:args.equipped };
+          ops.push({ type:'actor.runtime.perform', payload:{ actorId, operation } });
+          const verb = args.use ? '使用' : args.equipped ? '装备' : '卸下';
+          ops.push({ type:'chat.append', payload:{ event:'combat', data:{ actorId },
+            text:args.narration ? asString(args.narration,'narration') : actorName + ' ' + verb + '「' + foundItem.name + '」' } });
+          return { ops, summary:{ tool:toolName, actorId, ...operation } };
+        }
         if (args.unlimited !== undefined) {
           if (!foundItem) throw fail('背包中找不到物品', 'item_not_found');
           const item = { ...structuredClone(foundItem), unlimited: args.unlimited };
@@ -4598,7 +4643,7 @@ export function createMcpRuntime({
       } else if (resolvedCategory === 'items') {
         ops.push({
           type: 'actor.runtime.perform',
-          payload: { actorId: String(actor.id), operation: { type: 'item.upsert', item: payloadItem } },
+          payload: { actorId: String(actor.id), operation: { type: 'item.upsert', item: payloadItem, ...(resolvedPackId ? { grant: true } : {}) } },
         });
       } else if (resolvedCategory === 'features') {
         ops.push({

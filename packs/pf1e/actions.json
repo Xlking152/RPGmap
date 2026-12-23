@@ -13,6 +13,7 @@
       "name": "长剑",
       "description": "标准单手军用武器（19–20/×2，挥砍）。",
       "category": "attack",
+      "icon": "sem:combat.melee.slash",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -68,14 +69,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "icon": "sem:combat.melee.slash"
+      }
     },
     {
       "id": "pf1e-greatsword",
       "name": "巨剑",
       "description": "双手重型军用武器（19–20/×2，挥砍）。力量加值通常 ×1.5。",
       "category": "attack",
+      "icon": "sem:combat.melee.greatsword",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -131,14 +132,19 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "icon": "sem:combat.melee.greatsword"
+      }
     },
     {
       "id": "pf1e-longbow",
       "name": "长弓",
       "description": "远程军用弓（20/×3，穿刺，射程增量 100 ft / 30 m）。",
       "category": "attack",
+      "icon": "sem:combat.ranged.bow",
+      "ammo": {
+        "itemId": "gear-ammo-arrows",
+        "itemName": "箭矢",
+        "perShot": 1
+      },
       "rangeMeters": 30,
       "cost": {
         "type": "action",
@@ -194,14 +200,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "icon": "sem:combat.ranged.bow"
+      }
     },
     {
       "id": "pf1e-dagger",
       "name": "匕首",
       "description": "轻型简单武器（19–20/×2，穿刺或挥砍，可投掷 10 ft）。",
       "category": "attack",
+      "icon": "sem:combat.melee.dagger",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -257,14 +263,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "icon": "sem:combat.melee.dagger"
+      }
     },
     {
       "id": "pf1e-unarmed-strike",
       "name": "徒手打击",
       "description": "默认造成非致命钝击伤害（20/×2）。",
       "category": "attack",
+      "icon": "sem:combat.melee.hammer",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -320,14 +326,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "icon": "sem:combat.melee.hammer"
+      }
     },
     {
       "id": "pf1e-power-attack",
       "name": "猛力攻击",
       "description": "战斗专长：近战攻击承受 -1 减值换取 +2 伤害（双手武器通常为 +3；BAB 每 +4 递增）。",
       "category": "attack",
+      "icon": "sem:combat.melee.slash",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -383,14 +389,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "icon": "sem:combat.melee.slash"
+      }
     },
     {
       "id": "pf1e-sneak-attack",
       "name": "偷袭",
       "description": "目标处于「措手不及」或「倒地」等状态时，额外造成 2d6 精确伤害（重击不翻倍）。",
       "category": "attack",
+      "icon": "sem:combat.melee.pierce",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -467,13 +473,12 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "icon": "sem:combat.melee.pierce"
+      }
     },
     {
       "id": "pf1e-trip",
       "name": "战技：绊摔",
-      "description": "CMB 对抗目标 CMD；命中后挂「倒地」状态。",
+      "description": "成功使目标倒地。低于 CMD 至少 10 点则自己倒地。",
       "category": "ability",
       "rangeMeters": 1.5,
       "cost": {
@@ -482,12 +487,12 @@
       },
       "targeting": {
         "mode": "single",
-        "sizeMeters": 1.5,
+        "sizeMeters": 0,
         "widthMeters": 0,
         "angleDeg": 60,
         "includeAllies": false,
         "includeSelf": false,
-        "maxTargets": null
+        "maxTargets": 1
       },
       "check": {
         "kind": "attack",
@@ -503,7 +508,7 @@
         "partialMultiplier": 0.5,
         "diceMode": null,
         "target": null,
-        "threshold": 2,
+        "threshold": null,
         "expression": ""
       },
       "effects": {
@@ -516,7 +521,7 @@
             "stacks": 1,
             "duration": null,
             "trigger": "onHit",
-            "note": "被绊摔倒地"
+            "note": ""
           }
         ],
         "removeStatuses": []
@@ -538,6 +543,7 @@
       "name": "短剑",
       "description": "轻型近战武器；19–20/×2；穿刺；价格 10 gp；重量 2 磅",
       "category": "attack",
+      "icon": "sem:combat.melee.dagger",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -566,7 +572,7 @@
         "partialMultiplier": 0.5,
         "diceMode": null,
         "target": null,
-        "threshold": null,
+        "threshold": 2,
         "expression": ""
       },
       "effects": {
@@ -593,20 +599,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "englishName": "Shortsword",
-      "weaponGroup": "轻型近战武器",
-      "price": "10 gp",
-      "weight": 2,
-      "source": "CRB",
-      "sourceFile": "page_207.html",
-      "icon": "sem:combat.melee.dagger"
+      }
     },
     {
       "id": "chm-weapon-战斧",
       "name": "战斧",
       "description": "单手近战武器；20/×3；挥砍；价格 10 gp；重量 6 磅",
       "category": "attack",
+      "icon": "sem:combat.melee.axe",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -635,7 +635,7 @@
         "partialMultiplier": 0.5,
         "diceMode": null,
         "target": null,
-        "threshold": null,
+        "threshold": 2,
         "expression": ""
       },
       "effects": {
@@ -662,20 +662,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "englishName": "Battleaxe",
-      "weaponGroup": "单手近战武器",
-      "price": "10 gp",
-      "weight": 6,
-      "source": "CRB",
-      "sourceFile": "page_207.html",
-      "icon": "sem:combat.melee.axe"
+      }
     },
     {
       "id": "chm-weapon-巨斧",
       "name": "巨斧",
       "description": "双手近战武器；20/×3；挥砍；价格 20 gp；重量 12 磅",
       "category": "attack",
+      "icon": "sem:combat.melee.axe",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -704,7 +698,7 @@
         "partialMultiplier": 0.5,
         "diceMode": null,
         "target": null,
-        "threshold": null,
+        "threshold": 2,
         "expression": ""
       },
       "effects": {
@@ -731,20 +725,14 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "englishName": "Greataxe",
-      "weaponGroup": "双手近战武器",
-      "price": "20 gp",
-      "weight": 12,
-      "source": "CRB",
-      "sourceFile": "page_207.html",
-      "icon": "sem:combat.melee.axe"
+      }
     },
     {
       "id": "chm-weapon-标枪",
       "name": "标枪",
       "description": "远程武器；20/×2；穿刺；射程 30 尺；价格 1 gp；重量 2 磅",
       "category": "attack",
+      "icon": "sem:combat.melee.spear",
       "rangeMeters": 9,
       "cost": {
         "type": "action",
@@ -773,7 +761,7 @@
         "partialMultiplier": 0.5,
         "diceMode": null,
         "target": null,
-        "threshold": null,
+        "threshold": 2,
         "expression": ""
       },
       "effects": {
@@ -800,19 +788,12 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "englishName": "Javelin",
-      "weaponGroup": "远程武器",
-      "price": "1 gp",
-      "weight": 2,
-      "source": "CRB",
-      "sourceFile": "page_207.html",
-      "icon": "sem:combat.melee.spear"
+      }
     },
     {
       "id": "chm-combat-disarm",
       "name": "战技：缴械",
-      "description": "CMB 对抗目标 CMD；成功使目标掉落 1 件手持物品（超出 CMD 10 点以上掉落 2 件）。",
+      "description": "成功使目标放下手持物。超过 CMD 至少 10 点可选择两件。",
       "category": "ability",
       "rangeMeters": 1.5,
       "cost": {
@@ -821,12 +802,12 @@
       },
       "targeting": {
         "mode": "single",
-        "sizeMeters": 1.5,
+        "sizeMeters": 0,
         "widthMeters": 0,
         "angleDeg": 60,
         "includeAllies": false,
         "includeSelf": false,
-        "maxTargets": null
+        "maxTargets": 1
       },
       "check": {
         "kind": "attack",
@@ -862,14 +843,12 @@
         "craterEnabled": false,
         "categories": []
       },
-      "englishName": "Disarm",
-      "source": "CRB/APG",
       "icon": "sem:combat.maneuver.trip"
     },
     {
       "id": "chm-combat-grapple",
       "name": "战技：擒抱",
-      "description": "CMB 对抗目标 CMD；成功使双方进入受擒状态，后续回合可维持并压制或造成伤害。",
+      "description": "成功使双方受擒。后续维持、压制和脱离由 GM 处理。",
       "category": "ability",
       "rangeMeters": 1.5,
       "cost": {
@@ -878,12 +857,12 @@
       },
       "targeting": {
         "mode": "single",
-        "sizeMeters": 1.5,
+        "sizeMeters": 0,
         "widthMeters": 0,
         "angleDeg": 60,
         "includeAllies": false,
         "includeSelf": false,
-        "maxTargets": null
+        "maxTargets": 1
       },
       "check": {
         "kind": "attack",
@@ -906,15 +885,7 @@
         "damage": [],
         "healing": null,
         "conditionalEffects": [],
-        "applyStatuses": [
-          {
-            "statusId": "pf1e-entangled",
-            "stacks": 1,
-            "duration": null,
-            "trigger": "onHit",
-            "note": "受擒（近似纠缠）"
-          }
-        ],
+        "applyStatuses": [],
         "removeStatuses": []
       },
       "terrain": {
@@ -927,8 +898,6 @@
         "craterEnabled": false,
         "categories": []
       },
-      "englishName": "Grapple",
-      "source": "CRB/APG",
       "icon": "sem:combat.maneuver.trip"
     },
     {
@@ -936,6 +905,7 @@
       "name": "冲锋攻击",
       "description": "整轮动作：沿直线移动至多 2 倍速度并发动一次近战攻击，本次攻击 +2，直至下轮开始 AC -2。",
       "category": "attack",
+      "icon": "sem:combat.maneuver.charge",
       "rangeMeters": 1.5,
       "cost": {
         "type": "action",
@@ -964,7 +934,7 @@
         "partialMultiplier": 0.5,
         "diceMode": null,
         "target": null,
-        "threshold": null,
+        "threshold": 2,
         "expression": ""
       },
       "effects": {
@@ -991,10 +961,7 @@
         "severeDamage": false,
         "craterEnabled": false,
         "categories": []
-      },
-      "englishName": "Charge",
-      "source": "CRB/APG",
-      "icon": "sem:combat.maneuver.charge"
+      }
     }
   ]
 }

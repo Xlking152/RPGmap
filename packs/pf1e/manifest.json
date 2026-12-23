@@ -157,6 +157,27 @@
       "name": "PF1e 法术 · UM",
       "category": "spells",
       "count": 227
+    },
+    {
+      "file": "features-extra.json",
+      "packId": "pf1e-extra-features",
+      "category": "features",
+      "name": "PF1e 专长和特性",
+      "count": 95
+    },
+    {
+      "file": "actions-extra.json",
+      "packId": "pf1e-extra-actions",
+      "category": "actions",
+      "name": "PF1e 武器攻击和战技",
+      "count": 113
+    },
+    {
+      "file": "items-extra.json",
+      "packId": "pf1e-extra-items",
+      "category": "items",
+      "name": "PF1e 装备和补给",
+      "count": 157
     }
   ]
 }

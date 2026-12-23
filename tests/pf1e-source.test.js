@@ -6,6 +6,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { readIndex, bookLines, scanSpells, scanBook } from '../scripts/pf1e-source.mjs';
 import { changeBook } from '../scripts/pf1e-local.mjs';
+import { auditBook } from '../scripts/pf1e-audit.mjs';
 import { createCompendiumStore } from '../deployment/local-server/compendium-store.mjs';
 const html = '<script>学派</script><p><a name="spell-test"></a><s>测试</s> (Te<span>st</span>)</p>'+
   '<table><tr><td>学派</td><td>塑能系 [火]</td></tr></table><p>环位&nbsp;法师/术士 3，吟游诗人 2</p>'+
@@ -21,6 +22,14 @@ test('class lists keep unchained ranks separate, stop at PFS notes, and support 
   assert.equal(spells[1].spellLevels.召唤师,2);
   assert.equal(spells[1].spellLevels.解放召唤师,undefined);
   assert.ok(spells[1].pfsNote);
+  const scan=await scanBook(dir);
+  const audit=auditBook(scan,{spells,items:[{id:'gear-example',name:'补给'}]});
+  assert.equal(audit.summary.byStatus['spell-list'],1);
+  assert.equal(audit.summary.byStatus.parsed,1);
+  assert.equal(audit.summary.collisions,0);
+  assert.equal(audit.summary.application,1);
+  assert.equal(audit.summary.missingSource,0);
+  assert.equal(auditBook(scan,{spells,other:[spells[0]]}).summary.collisions,1);
 });
 test('PF1e preserves TOC sections, anchors, separate class rings and PFS hints without generating actions', () => {
   const links=readIndex('<ul><param name="Name" value="书"><ul><param name="Name" value="测试"><param name="Local" value="s%20p.html#spell-test"></ul></ul>');

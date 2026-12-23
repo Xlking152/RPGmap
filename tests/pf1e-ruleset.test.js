@@ -140,7 +140,8 @@ test('PF1e ruleset is registered alongside infinite-horror and supports world cr
     );
     assert.equal(world.schemaVersion, 4);
     assert.equal(world.settings.distanceUnit, 'ft');
-    assert.equal(world.statusDefinitions.length, 17);
+    assert.equal(world.statusDefinitions.length, 18);
+    assert.ok(world.statusDefinitions.some(def => def.id === 'pf1e-grappled'));
     assertPersistedWorldV2(world);
     assertWorldRuleset(world, pf1eRuleset);
     assert.equal(resolveActiveDistanceUnit({ getState: () => ({ preferences: { worldV2: world } }), ruleset: pf1eRuleset }), 'ft');

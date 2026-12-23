@@ -1,0 +1,976 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "rulesetId": "pf1e",
+  "category": "features",
+  "packId": "pf1e-extra-features",
+  "name": "PF1e 专长和特性",
+  "version": "1.0.0",
+  "exportedAt": "2026-12-20T10:09:48.150Z",
+  "items": [
+    {
+      "id": "chm-feat-灵巧武艺",
+      "name": "灵巧武艺",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "战技检定改用敏捷修正。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-防御式战斗训练",
+      "name": "防御式战斗训练",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "战技防御计算中以生命骰数代替基础攻击加值。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-致命瞄准",
+      "name": "致命瞄准",
+      "category": "feat",
+      "enabled": false,
+      "icon": "sem:class.feat.*",
+      "description": "启用时，远程武器攻击承受减值并提高伤害。接触攻击不适用。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-特技专家",
+      "name": "特技专家",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "特技、飞行检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-动物亲和",
+      "name": "动物亲和",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "驯养动物、骑术检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-运动健将",
+      "name": "运动健将",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "攀爬、游泳检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-诈欺师",
+      "name": "诈欺师",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "唬骗、易容检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-妙手",
+      "name": "妙手",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "解除装置、巧手检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-威逼",
+      "name": "威逼",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "唬骗、威吓检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-魔法天赋",
+      "name": "魔法天赋",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "法术辨识、使用魔法装置检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-谈判专家",
+      "name": "谈判专家",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "交涉、察言观色检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-自给自足",
+      "name": "自给自足",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "医疗、生存检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-隐秘",
+      "name": "隐秘",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "脱逃、隐匿检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等摔绊",
+      "name": "高等摔绊",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施摔绊时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通冲撞",
+      "name": "精通冲撞",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗冲撞时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等冲撞",
+      "name": "高等冲撞",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施冲撞时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通缴械",
+      "name": "精通缴械",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗缴械时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等缴械",
+      "name": "高等缴械",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施缴械时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通擒抱",
+      "name": "精通擒抱",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗擒抱时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等擒抱",
+      "name": "高等擒抱",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施擒抱时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通击破",
+      "name": "精通击破",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗击破时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等击破",
+      "name": "高等击破",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施击破时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通闯越",
+      "name": "精通闯越",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗闯越时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等闯越",
+      "name": "高等闯越",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施闯越时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通阴招",
+      "name": "精通阴招",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗阴招时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等阴招",
+      "name": "高等阴招",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施阴招时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通拖拽",
+      "name": "精通拖拽",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗拖拽时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等拖拽",
+      "name": "高等拖拽",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施拖拽时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通移位",
+      "name": "精通移位",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗移位时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等移位",
+      "name": "高等移位",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施移位时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通盗取",
+      "name": "精通盗取",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗盗取时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等盗取",
+      "name": "高等盗取",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "实施盗取时，战技检定再 +2。额外效果由 GM 处理。",
+      "automation": "assisted",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-自制力",
+      "name": "自制力",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "先攻获得 +1 背景加值。专注加值由 GM 核对。",
+      "automation": "assisted",
+      "modifiers": [
+        {
+          "target": "combat.initiative",
+          "value": 1,
+          "bonusType": "trait",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "chm-trait-战术家",
+      "name": "战术家",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "先攻获得 +1 背景加值。每日借机攻击奖励需单独声明。",
+      "automation": "assisted",
+      "modifiers": [
+        {
+          "target": "combat.initiative",
+          "value": 1,
+          "bonusType": "trait",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "chm-trait-甲胄士",
+      "name": "甲胄士",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "穿着盔甲的防具检定减值减少 1，最低降到 0。",
+      "automation": "automatic",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-盲斗",
+      "name": "盲斗",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-战斗反射",
+      "name": "战斗反射",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-制造权杖",
+      "name": "制造权杖",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-制造法杖",
+      "name": "制造法杖",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-制造魔杖",
+      "name": "制造魔杖",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-制造奇物",
+      "name": "制造奇物",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-顽强",
+      "name": "顽强",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术强效",
+      "name": "法术强效",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-施法免材",
+      "name": "施法免材",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术延时",
+      "name": "法术延时",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-远程射击",
+      "name": "远程射击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-锻造戒指",
+      "name": "锻造戒指",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-大顺势斩",
+      "name": "大顺势斩",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等法术专攻",
+      "name": "高等法术专攻",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等法术穿透",
+      "name": "高等法术穿透",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等武器专攻",
+      "name": "高等武器专攻",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-高等武器专精",
+      "name": "高等武器专精",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术升阶",
+      "name": "法术升阶",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通重击",
+      "name": "精通重击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通精准射击",
+      "name": "精通精准射击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通盾击",
+      "name": "精通盾击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-精通徒手打击",
+      "name": "精通徒手打击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-领导力",
+      "name": "领导力",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-多重射击",
+      "name": "多重射击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术极效",
+      "name": "法术极效",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-灵活移动",
+      "name": "灵活移动",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-骑乘射击",
+      "name": "骑乘射击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-骑乘战斗",
+      "name": "骑乘战斗",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-自然施法",
+      "name": "自然施法",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术瞬发",
+      "name": "法术瞬发",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-快速装填",
+      "name": "快速装填",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-盾牌专攻",
+      "name": "盾牌专攻",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术默发",
+      "name": "法术默发",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-技能专攻",
+      "name": "技能专攻",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术穿透",
+      "name": "法术穿透",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-跳跃攻击",
+      "name": "跳跃攻击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-法术定发",
+      "name": "法术定发",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-践踏",
+      "name": "践踏",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-双武器防御",
+      "name": "双武器防御",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-武器专攻",
+      "name": "武器专攻",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-武器专精",
+      "name": "武器专精",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-feat-狂暴猛击",
+      "name": "狂暴猛击",
+      "category": "feat",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-骑士精神",
+      "name": "骑士精神",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-警戒之眼",
+      "name": "警戒之眼",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-难以杀死",
+      "name": "难以杀死",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-乐于助人",
+      "name": "乐于助人",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-谨慎战士",
+      "name": "谨慎战士",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-单挑客",
+      "name": "单挑客",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-机灵鬼",
+      "name": "机灵鬼",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-好搭档",
+      "name": "好搭档",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-隐刃手",
+      "name": "隐刃手",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-急性子",
+      "name": "急性子",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-护枪匠",
+      "name": "护枪匠",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-警备兵",
+      "name": "警备兵",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-伏击者",
+      "name": "伏击者",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-医护师",
+      "name": "医护师",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-变通者",
+      "name": "变通者",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-天佑者",
+      "name": "天佑者",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-灵感力",
+      "name": "灵感力",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    },
+    {
+      "id": "chm-trait-预言师",
+      "name": "预言师",
+      "category": "trait",
+      "enabled": true,
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
+    }
+  ]
+}

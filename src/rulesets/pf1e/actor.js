@@ -1,6 +1,7 @@
 import { castingOperation, derivedCasting, normalizeCasting, restCasting } from './casting.js';
 import { feetToMeters } from '../../measurement/units.js';
 import { normalizeWeaponSpec } from '../../actor/weapon-ammo.js';
+import { featureRule, featModifiers, equipmentModifiers, hasFeat, equipmentBlock, equipmentLimits, skillSources, healingRoll } from './gear.js';
 import {
   aggregateTypedBonuses,
   formatBonusCalculationSummary,
@@ -491,6 +492,7 @@ function normalizePf1eInventory(raw) {
       weight: Math.max(0, finite(item.weight, 0)),
       valueGp: Math.max(0, finite(item.valueGp, 0)),
       equipped: item.equipped === true,
+      ...(cleanText(item.slot, '') ? { slot: cleanText(item.slot, '').slice(0, 48) } : {}),
       usable,
       ...(item.unlimited === true ? { unlimited: true } : {}),
       charges,
@@ -838,10 +840,14 @@ function passiveModifierSourcesFor(actor, canonicalTarget) {
   }
 
   if (Array.isArray(system.features)) {
+    const usedFeatures = new Set();
     for (const feat of system.features) {
       if (!feat || feat.enabled === false || !Array.isArray(feat.modifiers)) continue;
+      const canonical = featureRule(feat.id)?.id || feat.id;
+      if (usedFeatures.has(canonical)) continue;
+      usedFeatures.add(canonical);
       const prefix = PF1E_FEATURE_PREFIX[feat.category] || '专长';
-      for (const mod of feat.modifiers) {
+      for (const mod of featModifiers(system, feat)) {
         pushMod(
           `feature:${feat.id}:${mod.id}`,
           formatPassiveLabel(prefix, mod.label, feat.name),
@@ -856,7 +862,7 @@ function passiveModifierSourcesFor(actor, canonicalTarget) {
     for (const item of system.inventory) {
       if (!item || item.equipped !== true || nonNegInt(item.quantity, 0) <= 0 || !Array.isArray(item.modifiers)) continue;
       const prefix = PF1E_ITEM_PREFIX[item.category] || '装备';
-      for (const mod of item.modifiers) {
+      for (const mod of equipmentModifiers(item)) {
         pushMod(
           `item:${item.id}:${mod.id}`,
           formatPassiveLabel(prefix, mod.label, item.name),
@@ -1035,7 +1041,9 @@ export function derivePf1eActor(actor, context = {}) {
 
   const acEffectSources = effectSourcesFor(normalizedActor, 'system.defense.ac', effectCtx);
   const allAcSources = [...acEquipmentSources, ...acEffectSources];
-  const effectiveDexForAc = loseDex ? Math.min(0, dexMod) : dexMod;
+  const gear = equipmentLimits(normalizedActor);
+  const dexWithStatus = loseDex ? Math.min(0, dexMod) : dexMod;
+  const effectiveDexForAc = Math.min(dexWithStatus, gear.maxDex);
   const dexAcSource = effectiveDexForAc === 0 ? [] : [{
     sourceId: 'base:dex', label: loseDex ? '敏捷（失敏保留负值）' : '敏捷修正', priority: -43, mode: 'add',
     value: effectiveDexForAc, bonusType: 'untyped', enabled: true,
@@ -1128,9 +1136,11 @@ export function derivePf1eActor(actor, context = {}) {
   ], { baseValue: 0, enableBonusStacking: true, target: 'system.combat.rangedAttack' });
   rangedAttackCalc.summary = formatBonusCalculationSummary(rangedAttackCalc);
 
+  const agile = hasFeat(normalizedActor, '灵巧武艺') ||
+    (sizeInfo.specialMod <= -2 && dexMod > strMod);
   const cmbCalc = aggregateTypedBonuses([
     { sourceId: 'base:bab', label: 'BAB', priority: -100, mode: 'add', value: bab, bonusType: 'untyped', enabled: true },
-    { sourceId: 'base:str', label: '力量修正', priority: -99, mode: 'add', value: strMod, bonusType: 'untyped', enabled: true },
+    { sourceId: agile ? 'base:dex' : 'base:str', label: agile ? '敏捷修正' : '力量修正', priority: -99, mode: 'add', value: agile ? dexMod : strMod, bonusType: 'untyped', enabled: true },
     ...(sizeInfo.specialMod ? [{ sourceId: 'base:specialSize', label: `特殊体型（${sizeInfo.label}）`, priority: -98, mode: 'add', value: sizeInfo.specialMod, bonusType: 'size', enabled: true }] : []),
     ...(system.combat.miscCmb ? [{ sourceId: 'base:miscCmb', label: '其他 CMB', priority: -97, mode: 'add', value: system.combat.miscCmb, bonusType: 'untyped', enabled: true }] : []),
     ...attackEffectSources,
@@ -1143,9 +1153,10 @@ export function derivePf1eActor(actor, context = {}) {
     { allowedTypes: CMD_AC_BONUS_TYPES },
   );
   const cmdCalc = aggregateTypedBonuses([
-    { sourceId: 'base:bab', label: 'BAB', priority: -100, mode: 'add', value: bab, bonusType: 'untyped', enabled: true },
+    { sourceId: 'base:bab', label: hasFeat(normalizedActor, '防御式战斗训练') ? '生命骰' : 'BAB', priority: -100,
+      mode: 'add', value: hasFeat(normalizedActor, '防御式战斗训练') ? system.identity.level || bab : bab, bonusType: 'untyped', enabled: true },
     { sourceId: 'base:str', label: '力量修正', priority: -99, mode: 'add', value: strMod, bonusType: 'untyped', enabled: true },
-    { sourceId: 'base:dex', label: loseDex ? '敏捷（失敏保留负值）' : '敏捷修正', priority: -98, mode: 'add', value: effectiveDexForAc, bonusType: 'untyped', enabled: true },
+    { sourceId: 'base:dex', label: loseDex ? '敏捷（失敏保留负值）' : '敏捷修正', priority: -98, mode: 'add', value: dexWithStatus, bonusType: 'untyped', enabled: true },
     ...(sizeInfo.specialMod ? [{ sourceId: 'base:specialSize', label: `特殊体型（${sizeInfo.label}）`, priority: -97, mode: 'add', value: sizeInfo.specialMod, bonusType: 'size', enabled: true }] : []),
     ...(system.combat.miscCmd ? [{ sourceId: 'base:miscCmd', label: '其他 CMD', priority: -96, mode: 'add', value: system.combat.miscCmd, bonusType: 'untyped', enabled: true }] : []),
     ...cmdDefSources,
@@ -1239,7 +1250,8 @@ export function derivePf1eActor(actor, context = {}) {
     const abMod = abilities[skill.ability]?.mod ?? 0;
     const classBonus = skill.classSkill && skill.ranks > 0 ? 3 : 0;
     const baseTotal = abMod + skill.ranks + classBonus + skill.misc + skillGlobalPenalty;
-    const skillCalc = aggregateFor(normalizedActor, `system.skills.${skill.id}`, baseTotal, [], effectCtx);
+    const skillCalc = aggregateFor(normalizedActor, `system.skills.${skill.id}`, baseTotal,
+      skillSources(normalizedActor, skill, gear.penalty), effectCtx);
     return {
       ...skill,
       abilityMod: abMod,
@@ -1479,6 +1491,9 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
   ]) {
     if (JSON.stringify(system[key]) !== JSON.stringify(baseSystem[key])) {
       diffFields[key] = clone(system[key]);
+    } else if (['inventory','features'].includes(key) && prior.system) {
+      // Returning an instance's equipment to the template must clear stale differences.
+      delete prior.system[key];
     }
   }
   if (Array.isArray(resolvedActor?.system?.actions) && JSON.stringify(resolvedActor.system.actions) !== JSON.stringify(baseSystem.actions)) {
@@ -1761,6 +1776,7 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     }
     let chargesRestored = 0;
     for (const item of actor.system.inventory || []) {
+      if (item.id.startsWith('preset-wand-') || item.slot === '法杖') continue;
       if (item?.charges && item.charges.max > 0 && item.charges.current < item.charges.max) {
         chargesRestored += item.charges.max - item.charges.current;
         item.charges.current = item.charges.max;
@@ -1950,6 +1966,14 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     const id = cleanText(raw.id, (context.idFactory || defaultIdFactory)('item'));
     const next = normalizePf1eInventory([{ ...raw, id }])[0];
     const index = actor.system.inventory.findIndex(item => item.id === id);
+    if (operation.grant === true && index >= 0) {
+      const previous = actor.system.inventory[index];
+      if (previous.charges || next.charges) return { changed: false, blocked: 'charged_item_already_owned' };
+      previous.quantity = Math.min(1_000_000, previous.quantity + next.quantity);
+      return { changed: true, value: clone(previous) };
+    }
+    const blocked = next.equipped && equipmentBlock(actor.system.inventory, next);
+    if (blocked) return { changed: false, blocked };
     if (index < 0) actor.system.inventory.push(next);
     else actor.system.inventory[index] = next;
     return { changed: true, value: clone(next) };
@@ -1966,8 +1990,21 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     const item = actor.system.inventory.find(entry => entry.id === id);
     if (!item) return { changed: false, blocked: 'item_not_found' };
     const nextEquipped = typeof operation.equipped === 'boolean' ? operation.equipped : !item.equipped;
+    const blocked = nextEquipped && equipmentBlock(actor.system.inventory, item);
+    if (blocked) return { changed: false, blocked };
     item.equipped = nextEquipped;
     return { changed: true, value: clone(item) };
+  }
+  if (type === 'item.use') {
+    const item = actor.system.inventory.find(entry => entry.id === operation.itemId);
+    if (!item?.usable) return { changed: false, blocked: 'item_not_usable' };
+    if (item.quantity < 1 && !item.unlimited) return { changed: false, blocked: 'insufficient_quantity' };
+    const used = applyPf1eActorOperation(actor, { type: 'item.consume', itemId: item.id, amount: 1 }, context);
+    if (!used.changed) return used;
+    const roll = healingRoll(item, context.rng);
+    if (!roll) return used;
+    const healed = healthResult(actor, { type: 'health.healing', amount: roll.amount }, context);
+    return { ...used, healing: { ...roll, applied: healed.applied } };
   }
   if (type === 'item.consume') {
     const id = cleanText(operation.itemId ?? operation.id, '');
@@ -2308,6 +2345,7 @@ export function describePf1eActorSheet(actor, context = {}) {
 }
 
 export const PF1E_ACTOR_BASE = Object.freeze({
+  itemUseOperation: 'item.use',
   resourceDefinitions: Object.freeze([]),
   createDefault: createDefaultPf1eActor,
   createFromImport: createPf1eActorFromImport,

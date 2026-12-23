@@ -13,405 +13,262 @@
       "name": "精通先攻",
       "category": "feat",
       "enabled": true,
-      "description": "先攻检定获得 +4 加值。",
+      "icon": "sem:class.feat.*",
+      "description": "先攻 +4。",
+      "automation": "automatic",
       "modifiers": [
         {
           "target": "combat.initiative",
           "value": 4,
           "bonusType": "untyped",
-          "mode": "add",
-          "label": "精通先攻"
+          "mode": "add"
         }
-      ],
-      "icon": "sem:class.feat.*"
+      ]
     },
     {
       "id": "preset-iron-will",
       "name": "钢铁意志",
       "category": "feat",
       "enabled": true,
-      "description": "意志豁免获得 +2 加值。",
+      "icon": "sem:class.feat.*",
+      "description": "意志 +2。",
+      "automation": "automatic",
       "modifiers": [
         {
           "target": "saves.will",
           "value": 2,
           "bonusType": "untyped",
-          "mode": "add",
-          "label": "钢铁意志"
+          "mode": "add"
         }
-      ],
-      "icon": "sem:class.feat.*"
+      ]
     },
     {
       "id": "preset-lightning-reflexes",
       "name": "闪电反射",
       "category": "feat",
       "enabled": true,
-      "description": "反射豁免获得 +2 加值。",
+      "icon": "sem:class.feat.*",
+      "description": "反射 +2。",
+      "automation": "automatic",
       "modifiers": [
         {
           "target": "saves.ref",
           "value": 2,
           "bonusType": "untyped",
-          "mode": "add",
-          "label": "闪电反射"
+          "mode": "add"
         }
-      ],
-      "icon": "sem:class.feat.*"
+      ]
     },
     {
       "id": "preset-great-fortitude",
       "name": "强壮体魄",
       "category": "feat",
       "enabled": true,
-      "description": "强韧豁免获得 +2 加值。",
+      "icon": "sem:class.feat.*",
+      "description": "强韧 +2。",
+      "automation": "automatic",
       "modifiers": [
         {
           "target": "saves.fort",
           "value": 2,
           "bonusType": "untyped",
-          "mode": "add",
-          "label": "强壮体魄"
+          "mode": "add"
         }
-      ],
-      "icon": "sem:class.feat.*"
+      ]
     },
     {
       "id": "preset-dodge",
       "name": "闪避",
       "category": "feat",
       "enabled": true,
-      "description": "AC 获得 +1 闪避加值。",
+      "icon": "sem:class.feat.combat",
+      "description": "可保留敏捷加值时，AC 获得 +1 闪避加值。",
+      "automation": "automatic",
       "modifiers": [
         {
           "target": "defense.ac",
           "value": 1,
           "bonusType": "dodge",
-          "mode": "add",
-          "label": "闪避"
+          "mode": "add"
         }
-      ],
-      "icon": "sem:class.feat.combat"
+      ]
     },
     {
       "id": "preset-toughness",
       "name": "健壮",
       "category": "feat",
       "enabled": true,
-      "description": "最大生命值 +3（4 级起每级额外 +1）。",
-      "modifiers": [
-        {
-          "target": "health.max",
-          "value": 3,
-          "bonusType": "untyped",
-          "mode": "add",
-          "label": "健壮"
-        }
-      ],
-      "icon": "sem:class.feat.*"
+      "icon": "sem:class.feat.*",
+      "description": "生命上限增加角色等级，最低增加 3 点。",
+      "automation": "automatic",
+      "modifiers": []
     },
     {
       "id": "preset-power-attack",
       "name": "强力攻击（开关）",
       "category": "feat",
       "enabled": false,
-      "description": "开启时近战攻击 -1，近战伤害 +2（随 BAB 成长可自行调整数值）。",
-      "modifiers": [
-        {
-          "target": "combat.meleeAttack",
-          "value": -1,
-          "bonusType": "penalty",
-          "mode": "add",
-          "label": "强力攻击"
-        },
-        {
-          "target": "combat.damage",
-          "value": 2,
-          "bonusType": "untyped",
-          "mode": "add",
-          "label": "强力攻击"
-        }
-      ],
-      "icon": "sem:class.feat.combat"
+      "icon": "sem:class.feat.combat",
+      "description": "启用时，近战攻击减值随基础攻击加值提升。副手和双手武器倍率由 GM 核对。",
+      "automation": "assisted",
+      "modifiers": []
     },
     {
       "id": "chm-feat-武器娴熟",
       "name": "武器娴熟",
-      "englishName": "Weapon Finesse",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "战斗",
-      "source": "CRB",
-      "prerequisites": "",
       "enabled": true,
-      "description": "使用适于你体型的轻型武器、细剑、长鞭、刺链时，你可以在攻击检定中改为使用敏捷修正，而非力量修正。若你持用盾牌，攻击检定会受到盾牌的防具检定减值。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.combat"
+      "icon": "sem:class.feat.combat",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-feat-近距射击",
       "name": "近距射击",
-      "englishName": "Point-Blank Shot",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "战斗",
-      "source": "CRB",
-      "prerequisites": "",
       "enabled": true,
-      "description": "你使用远程武器攻击 30 尺内的目标时在攻击和伤害检定上获得 +1 加值。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.combat"
+      "icon": "sem:class.feat.combat",
+      "description": "30 尺内的远程武器攻击和伤害各 +1。",
+      "automation": "automatic",
+      "modifiers": []
     },
     {
       "id": "chm-feat-精准射击",
       "name": "精准射击",
-      "englishName": "Precise Shot",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "战斗",
-      "source": "CRB",
-      "prerequisites": "近距射击。",
       "enabled": true,
-      "description": "你对近战中的对手射击或投掷远程武器时不需在攻击检定上承受标准的 -4 减值。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.combat"
+      "icon": "sem:class.feat.combat",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-feat-快速射击",
       "name": "快速射击",
-      "englishName": "Rapid Shot",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "战斗",
-      "source": "CRB",
-      "prerequisites": "敏捷 13 ，近距射击。",
       "enabled": true,
-      "description": "使用远程武器进行全力攻击时，你在该轮能够以你最高的加值多射击一次。使用速射时，你的所有攻击检定承受 -2 减值。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.combat"
+      "icon": "sem:class.feat.combat",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-feat-战斗施法",
       "name": "战斗施法",
-      "englishName": "Combat Casting",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "通用",
-      "source": "CRB",
-      "prerequisites": "",
       "enabled": true,
-      "description": "防御式施法或被擒抱时，施展法术或类法术能力的专注检定获得 +4 加值。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.magic"
+      "icon": "sem:class.feat.magic",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-feat-顺势斩",
       "name": "顺势斩",
-      "englishName": "Cleave",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "战斗",
-      "source": "CRB",
-      "prerequisites": "力量 13 ，猛力攻击，基本攻击加值 +1 。",
       "enabled": true,
-      "description": "每轮 1 次，以一个标准动作，你可以对攻击范围内的一个敌人以最高 BAB 进行一次攻击。若命中，在正常伤害的同时，你还能对攻击范围内、与其相邻的另一敌人再进行一次最高 BAB 攻击。若你这么做，在你下轮动作之前，会遭受 AC-2 的惩罚。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.*"
+      "icon": "sem:class.feat.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-feat-法术专攻",
       "name": "法术专攻",
-      "englishName": "Spell Focus",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "通用",
-      "source": "CRB",
-      "prerequisites": "",
       "enabled": true,
-      "description": "所有对抗你选定魔法学派的法术的豁免检定 DC+1 。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.magic"
+      "icon": "sem:class.feat.magic",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-feat-寓守于攻",
       "name": "寓守于攻",
-      "englishName": "Combat Expertise",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "战斗",
-      "source": "CRB",
-      "prerequisites": "智力 13 。",
-      "enabled": true,
-      "description": "你可以选择用近战攻击和战技检定的 -1 减值来换取 AC 的 +1 闪避加值。每当 BAB+4 ，攻击减值会再 -1 ， AC 加值也会再 +1 。你只能在以近战武器进行攻击或全力攻击时，才能选择使用这个专长；专长效果持续到你下轮开始。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.*"
+      "enabled": false,
+      "icon": "sem:class.feat.*",
+      "description": "启用防御战术时按基础攻击加值扣近战命中并提高闪避 AC。",
+      "automation": "automatic",
+      "modifiers": []
     },
     {
       "id": "chm-feat-精通摔绊",
       "name": "精通摔绊",
-      "englishName": "Improved Trip",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "战斗",
-      "source": "CRB",
-      "prerequisites": "智力 13 ，寓守于攻。",
       "enabled": true,
-      "description": "你使用摔绊战技不会引发借机攻击。此外在摔绊检定上你获得 +2 加值，在对抗摔绊的战技防御上也获得 +2 加值。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.*"
+      "icon": "sem:class.feat.*",
+      "description": "实施和对抗摔绊时，分别获得 +2 战技检定和 +2 战技防御。",
+      "automation": "automatic",
+      "modifiers": []
     },
     {
       "id": "chm-feat-警觉",
       "name": "警觉",
-      "englishName": "Alertness",
       "category": "feat",
-      "featureType": "feat",
-      "featType": "通用",
-      "source": "CRB",
-      "prerequisites": "",
       "enabled": true,
-      "description": "在察觉和察言观色技能检定上获得 +2 奖励。如果某技能受训等级 10 以上，对于该技能检定的奖励为 +4 。",
-      "modifiers": [],
-      "sourceFile": "page_195.html",
-      "icon": "sem:class.feat.*"
+      "icon": "sem:class.feat.*",
+      "description": "察觉、察言观色检定 +2。单项技能达到 10 级时，该项提高到 +4。",
+      "automation": "automatic",
+      "modifiers": []
     },
     {
       "id": "chm-trait-解剖师",
       "name": "解剖师",
-      "englishName": "Anatomist",
       "category": "trait",
-      "featureType": "trait",
-      "traitCategory": "战斗背景",
-      "source": "APG",
-      "prerequisites": "",
       "enabled": true,
-      "description": "作为一介大学医科生或是死灵师学徒，你接受过解剖学的系统训练。你知晓如何瞄准对方最致命的器官，并在重击确认的投骰中获得 +1 背景加值。 甲胄士（ Armor Expert ）【 APG 】 ：无论是作为见习骑士的训练、或单纯地出于对英雄的模仿，从记事起你便身披甲胄。儿时所穿的铠甲未必真具备防护力，但这种仿真的负重练习毕竟是一种磨练，使长大的你如今披甲行动时姿态更加优雅。你身穿任何种类的盔甲时，该盔甲的防具检定减值下降 1 点，最低为 0 。 单挑客（ Axe to Grind ）【 UCa 】 ：不灭的斗魂在你心中熊熊燃烧。当敌人仅被你所威胁时，你对他的伤害检定获得 +1 背景加值。 兄弟连（ Battlefield Disciple ）【 UCa 】 ：你已熟习在白热化的战斗中支援战友之道。你在稳定濒死生物伤势的医疗技能检定中获得 +2 背景加值。此外，当你在战斗中成功利用帮助他人动作来支援同伴的下次攻击，你提供的攻击加值追加 1 点。 勇决铳（ Black Powder Bravado ）【 UCa 】 ：你的勇毅动作成功率奇高。每日 1 次，你可以在使用一项需要攻击检定的勇毅动作并失手时重骰。你必须接受第二次检定结果，即便更糟。 天运铳（ Black Powder Fortune ）【 UCa 】 ：手中有枪，心中无惧。当你持用火器时，你在对抗诅咒、恐惧和情绪效果的全豁免中获得 +2 背景加值。 扰法铳（ Black Powder Interjection ）【 UCa 】 ：你在挫败对方施法时信心爆棚。每日 1 次，当你成功使用火器打断法术施放时，你获得 1 点勇毅点数。",
-      "modifiers": [
-        {
-          "target": "combat.damage",
-          "value": 1,
-          "bonusType": "trait",
-          "mode": "add",
-          "label": "解剖师"
-        }
-      ],
-      "sourceFile": "page_150.html",
-      "icon": "sem:class.trait.*"
+      "icon": "sem:class.trait.*",
+      "description": "仅在确认重击时获得 +1 背景加值。",
+      "automation": "automatic",
+      "modifiers": []
     },
     {
       "id": "chm-trait-无畏者",
       "name": "无畏者",
-      "englishName": "Courageous",
       "category": "trait",
-      "featureType": "trait",
-      "traitCategory": "战斗背景",
-      "source": "APG",
-      "prerequisites": "",
       "enabled": true,
-      "description": "你的童年充斥着暴力，但你通过不屈不挠的意志与信念之力在苦境中成长，只要保持神志清醒便能勇敢面对任何威胁。你在对抗恐惧效果的豁免中获得+2背景加值 。 卫戍者（ Dedicated Defender ）【 UCa 】 ：你在同伴倒下时愈战愈勇。当你与濒死的盟友、动物伙伴、幻灵、魔宠或坐骑邻接时，你的攻击检定或穿透魔抗的施法者等级检定获得 +1 背景加值。 机灵鬼（ Deft Dodger ）【 APG 】 ：在危险环境或恶邻之侧长大的你不断地磨练自己的感官与直觉。你的反射豁免获得 +1 背景加值。 好搭档（ Dirty Fighter ）【 APG 】 ：若是没有那个可靠的兄弟、朋友或是伙伴帮你牵制敌人、让你将对方揍得更痛，你根本不可能长大成人活到今天。这名伙伴可以是另一位玩家或一个 NPC 。当你们夹击时，你对攻击命中的敌人造成 1 点额外伤害（该伤害计入你的基础伤害并可以在重击时加倍）。该额外伤害是一项背景加值。 法战徒（ Dispelled Battler ）【 UCa 】 ：当魔法被压制时你愈战愈勇。当处于如 ‘ 反魔场’法术造成的反魔法区域中时，你的武器攻击和伤害检定获得 +1 背景加值。若你成为区域型或单体型 ‘ 解除魔法’法术的对象，无论其是否成功解除了你的法术或魔法效果，你都能在 1 轮内获得如上的类似优势。 随心打（ Easy Way or the Hard Way ）【 UCa 】 ：你精于削弱对手。当你试图使用造成致命伤害的武器对宿敌造成非致命伤害时，攻击检定仅受 -2 减值而非 -4 。 游身法（ Evasive Sting ）【 UCa 】 ：大块头很难打到你。若对方是你的宿敌、同时体型大于你两级以上，你对其攻击获得 +1 闪避 AC 。 信猎使（ Faith's Hunter ）【 UCa 】 ：神力在你每次重创宿敌时对你微笑。每当你对宿敌的重击确认检定成功，你可以将作用于自身的任何神术延长 1 轮。多次重击带来的收益将累加。瞬时生效的神术无法以此种方式延长。",
-      "modifiers": [
-        {
-          "target": "saves.ref",
-          "value": 1,
-          "bonusType": "trait",
-          "mode": "add",
-          "label": "无畏者"
-        },
-        {
-          "target": "combat.attack",
-          "value": 1,
-          "bonusType": "dodge",
-          "mode": "add",
-          "label": "无畏者"
-        },
-        {
-          "target": "combat.damage",
-          "value": 1,
-          "bonusType": "trait",
-          "mode": "add",
-          "label": "无畏者"
-        }
-      ],
-      "sourceFile": "page_150.html",
-      "icon": "sem:class.trait.*"
+      "icon": "sem:class.trait.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-trait-应变者",
       "name": "应变者",
-      "englishName": "Reactionary",
       "category": "trait",
-      "featureType": "trait",
-      "traitCategory": "战斗背景",
-      "source": "APG",
-      "prerequisites": "",
       "enabled": true,
-      "description": "你幼时常受人欺负，但从来都不会主动发难。取而代之的是你精于预见突然袭击、并能够快速应对威胁。你的先攻检定获得 +2 背景加值。",
+      "icon": "sem:class.trait.*",
+      "description": "先攻获得 +2 背景加值。",
+      "automation": "automatic",
       "modifiers": [
         {
           "target": "combat.initiative",
           "value": 2,
           "bonusType": "trait",
-          "mode": "add",
-          "label": "应变者"
+          "mode": "add"
         }
-      ],
-      "sourceFile": "page_150.html",
-      "icon": "sem:class.trait.*"
+      ]
     },
     {
       "id": "chm-trait-击剑士",
       "name": "击剑士",
-      "englishName": "Fencer",
       "category": "trait",
-      "featureType": "trait",
-      "traitCategory": "战斗背景",
-      "source": "APG",
-      "prerequisites": "",
       "enabled": true,
-      "description": "也许是父母出钱让你修习击剑礼仪的入门课程，亦或是师从一位因犯罪而隐姓埋名的老剑士，你从儿时起便长期接受剑术训练。你在通过匕首、刀剑或类似武器进行借机攻击时，攻击检定获得 +1 背景加值。 隐刃手（ Hidden Hand ）【 UCa 】 ：你的暗藏武器出击迅速而准确。你在隐藏轻型武器的巧手检定、以及在突袭轮使用轻型武器的攻击检定获得 +1 背景加值。 稳猎师（ Hunter's Knack ）【 UCa 】 ：当你在攻击前耐心等待时，你的攻击更加精确。你在通过准备动作攻击宿敌时，攻击检定获得 +1 背景加值。 怒战狂（ Indelible Ire ）【 UCa 】 ：当你身披重创时，战意更加激荡。每当对你造成的重击确定，你在 1 轮内的攻击检定获得 +1 背景加值。 旧如新 （ Just Like New ）【 UCa 】 ：破损的火枪不算问题 ——最多仅是个小挑战罢了。对你初期自带火器的破损修复、同时将其转为精制品的维护过程仅消耗 150gp 而非 300gp 。此外，当你持用一把破损的、或视为处于破损状态下的火器时，你的攻击检定仅受到 -1 减值而非通常的 -2 。",
-      "modifiers": [
-        {
-          "target": "combat.attack",
-          "value": 1,
-          "bonusType": "trait",
-          "mode": "add",
-          "label": "击剑士"
-        }
-      ],
-      "sourceFile": "page_150.html",
-      "icon": "sem:class.trait.*"
+      "icon": "sem:class.trait.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     },
     {
       "id": "chm-trait-受气包",
       "name": "受气包",
-      "englishName": "Bullied",
       "category": "trait",
-      "featureType": "trait",
-      "traitCategory": "战斗背景",
-      "source": "APG",
-      "prerequisites": "",
       "enabled": true,
-      "description": "你幼时常受人欺负，以致今日你也在敌人接近时惯于紧握双拳以自卫。你在通过徒手进行借机攻击时，攻击检定获得 +1 背景加值。注意此背景特性并不赋予你通过徒手进行借机攻击的能力 ——你必须拥有武僧等级或“精通徒手打击”专长，或者其他类似能力才能使用本背景。但这并不妨碍你预先选择本背景；只是在满足上述条件前暂时无法使用而已。 腹黑者（ Cold and Calculating ）【 UCa 】 ：你是用诡计对付同族的老手。你在对与自己同属某亚种的生物使用唬骗技能时获得 +1 背景加值。你同时还能在突袭轮对上述生物的攻击检定中获得 +1 背景加值。",
-      "modifiers": [
-        {
-          "target": "combat.attack",
-          "value": 1,
-          "bonusType": "trait",
-          "mode": "add",
-          "label": "受气包"
-        }
-      ],
-      "sourceFile": "page_150.html",
-      "icon": "sem:class.trait.*"
+      "icon": "sem:class.trait.*",
+      "description": "请 GM 核对先决条件、使用时机和适用对象。",
+      "automation": "reference",
+      "modifiers": []
     }
   ]
 }

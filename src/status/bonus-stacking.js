@@ -19,6 +19,7 @@ export const STATUS_BONUS_TYPES = Object.freeze([
   'insight',
   'alchemical',
   'competence',
+  'trait',
   'resistance',
   'size',
 ]);
@@ -35,6 +36,7 @@ export const STACKABLE_BONUS_TYPES = Object.freeze(new Set([
 
 export const BONUS_TYPE_LABELS = Object.freeze({
   untyped: '无类型',
+  trait: '背景',
   dodge: '闪避',
   circumstance: '环境',
   penalty: '减值',

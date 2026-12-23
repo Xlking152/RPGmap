@@ -10,7 +10,7 @@ mcp/
 ├── index.mjs                 # 统一导出入口
 ├── README.md                 # 使用与维护说明
 ├── src/
-│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 49 个地图操控/查询工具
+│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与地图操控和查询工具
 │   ├── http-handler.mjs      # Streamable HTTP (/mcp) 路由、Origin 校验与鉴权中间件
 │   └── stdio.mjs             # Stdio CLI 桥接器（适配 Claude / Cursor / Codex 等）
 └── tests/
@@ -24,7 +24,9 @@ mcp/
 - 提交世界操作后，保存回执中的 `operationId` 和 `revision` 以便核对。撤销范围战报使用 `resolutionId`。如果调用超时，先检查最新状态，重复调用会产生新的操作。
 - 发生 `scene_not_active` 或 `world_changed` 时，重新读取当前地图并复核目标。遇到 `invalid_scene_id` 或 `scene_not_found` 时，请从场景列表选取有效 ID。`mcp_readonly` 表示当前连接无法提交写入。
 
-## 常用工具（完整的 49 项契约以 tools/list 为准）
+## 常用工具（完整契约以 tools/list 为准）
+
+- `combat_maneuver` 在当前场景以 `casterTokenId` 对 `targetTokenId` 发动 `maneuver` 指定的战技。检查 `outcome.note` 确认剩余裁定。重试务必保留 `resolutionId`，撤销时传入该标识和 `action: "undo"`。
 
 - `manage_party` 的 `list` 可查玩家、场景和组别。用 `assign` 建组并分配玩家，随行棋子需填写来源场景、目标场景和棋子列表。用 `return` 送回原场景，`disband` 回到共享视角。发旁白时 `channel` 可设为 public、scene 或 party，指定分队时填写 `groupId`。
 
@@ -42,6 +44,7 @@ mcp/
 - `group_check` 对 1 至 32 个 `tokenIds` 执行 `formula` 公共骰式或 `check` 角色卡检定，支持可选难度 `dc`，并将结果写入战报。
 - `rest_actor` 的 `kind` 可选 `short` 或 `long`（默认）。恢复内容取决于当前规则包。
 - `spend_resource` 使用 `itemId` 和布尔值 `unlimited` 设置物品免耗。设置时不能提供 `delta`。
+- `spend_resource` 配合 `actorId` 和 `itemId` 可以传 `use: true` 使用一件物品，或传 `equipped` 装备、卸下。每次只提交一种操作。已核准的治疗药水、魔杖会对持有者结算治疗。
 
 | 工具名 | 只读 | 说明 |
 | --- | --- | --- |

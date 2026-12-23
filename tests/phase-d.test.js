@@ -93,6 +93,7 @@ test('Phase D Module 1: compendium-pack JSON export, parse, mixed bucketing, and
   for (const [rulesetId, files] of [
     ['pf1e', ['actors.json', 'monsters.json', 'actions.json', 'spells.json', 'items.json', 'features.json', 'classes.json', 'archetypes.json',
       'classes-extended.json', 'classes-prestige.json', 'classes-mythic.json', 'archetypes-extended.json',
+      'features-extra.json', 'actions-extra.json', 'items-extra.json',
       ...['acg','apg','arg','crb','oa','sup','tg','uc','ui','um'].map(book=>'spells-extended-'+book+'.json')]],
     ['infinite-horror', ['actors.json', 'monsters.json', 'actions.json', 'items.json', 'features.json']],
   ]) {
