@@ -112,6 +112,7 @@ import { emptyExploration, validateExploration, enqueueExploration, explorationD
 import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
 import { createMcpHttpHandler } from '../../mcp/index.mjs';
 import { resolveTokenActor } from '../../src/token/actor.js';
+import { applySpellCastToState, isSupportedSpell } from '../../src/actions/spell-cast.js';
 import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/index.js';
 import {
   applyActionResolutionToState,
@@ -954,6 +955,8 @@ function projectResultsForSession(results, projectedState, session) {
   const visible = visibleResultIds(projectedState);
   return (results || []).filter(result => {
     if (result?.action === 'scene.trigger') return false;
+    if (result?.action === 'scene.spell.undo') return false;
+    if (result?.action === 'scene.spell.cast' && !visible.tokens.has(result.casterTokenId)) return false;
     if (result?.partyId && String(result?.action || '').startsWith('scene.fog.')
       && !(projectedState?.preferences?.audienceVision?.partyIds || []).includes(String(result.partyId))) return false;
     if (result?.tokenId && !visible.tokens.has(String(result.tokenId))) return false;
@@ -961,7 +964,19 @@ function projectResultsForSession(results, projectedState, session) {
     if (result?.markerId && !visible.markers.has(String(result.markerId))) return false;
     if (result?.journalId && !visible.journals.has(String(result.journalId))) return false;
     return true;
-  }).map(result => structuredClone(result));
+  }).map(result => {
+    if (result?.action !== 'scene.spell.cast') return structuredClone(result);
+    const { action, sceneId, resolutionId, status, casterTokenId, spellId } = result;
+    return { action, sceneId, resolutionId, status, casterTokenId, spellId };
+  });
+}
+function spellContextForSession(session, casterTokenId) {
+  const spellSender = { id: session.userId || session.id, name: publicSession(session).name, role: session.role };
+  if (session.role === 'gm') return { spellSender };
+  const projected = audienceStateFor(session).preferences.worldV2;
+  const scene = projected.scenes.find(s => s.id === projected.activeSceneId);
+  return { spellSender, authorizedSpellCaster: casterTokenId,
+    spellVisibleTokenIds: new Set((scene?.tokens || []).filter(t => !t.hidden && t.audienceVisibility !== 'vague').map(t => t.id)) };
 }
 function visiblePreciseToken(state, tokenId) {
   const worldValue = state?.preferences?.worldV2;
@@ -1400,6 +1415,13 @@ function authorizeOperations(session, operations, scope) {
   return operations.map(operation => {
     const value = structuredClone(operation);
     const payload = value.payload || {};
+    if (value.type === 'scene.spell.undo') operationDenied('action_undo_gm_only', '仅 GM 可撤回法术');
+    if (value.type === 'scene.spell.cast') {
+      if (operations.length !== 1) operationDenied('spell_batch_forbidden', '请单独提交施法操作');
+      authorizeMovedToken(String(payload.casterTokenId || ''), 'action_caster_forbidden');
+      if (payload.terrainEnabled || payload.areaId) operationDenied('spell_gm_only', '仅 GM 可使用保存的范围或破坏地形');
+      return value;
+    }
     if (value.type === 'token.reposition') operationDenied('token_reposition_gm_only', 'Only the GM can reposition Tokens');
     if (value.type === 'token.undoMove') {
       const receipt = movementHistory.latest(session.role, session.userId, session.id);
@@ -3183,10 +3205,11 @@ server.on('upgrade', (req, socket) => {
         actorsById,
         mapPackage: activeMap,
       });
-      if (precheckTargets.targetPointOutOfRange) {
+      const quickSpell = isSupportedSpell(actionDef, serverRuleset);
+      if (!quickSpell && precheckTargets.targetPointOutOfRange) {
         return denyCast('target_out_of_range', '落点超出技能射程');
       }
-      if (explicitTargetIds.length > 0 && precheckTargets.outOfRangeTargetIds?.length > 0 && precheckTargets.targets.length === 0) {
+      if (!quickSpell && explicitTargetIds.length > 0 && precheckTargets.outOfRangeTargetIds?.length > 0 && precheckTargets.targets.length === 0) {
         return denyCast('target_out_of_range', '目标超出技能射程');
       }
 
@@ -3194,79 +3217,91 @@ server.on('upgrade', (req, socket) => {
       let finalResolution;
       let summary = null;
       try {
-        let baseState = world.state;
-        let resourceConsumed = null;
-        if (consumeResource) {
-          const consumed = consumeCasterResourceInState(world.state, {
-            casterTokenId: casterToken ? String(casterToken.id) : null,
-            casterActorId: casterActor?.id ? String(casterActor.id) : null,
-            action: actionDef,
-            force: forceConsume,
-            ruleset: serverRuleset,
-            perShotOverride,
-            forceInfiniteAmmo,
-          });
-          baseState = consumed.state;
-          resourceConsumed = consumed.resourceConsumed;
-        }
-        const pipelineResult = executeActionPipeline({
-          action: actionDef,
-          casterToken,
-          casterActor,
-          origin: castOrigin,
-          targetPoint: castTargetPoint,
-          headingDeg: castHeadingDeg,
-          explicitTargetIds,
-          scene: activeScene,
-          actorsById,
-          statusDefinitions: canonicalWorld.statusDefinitions || [],
-          ruleset: serverRuleset,
-          rng: randomInt,
-          mapPackage: activeMap,
-          terrainEnabled: typeof message.terrainEnabled === 'boolean' ? message.terrainEnabled : undefined,
-          situationalModifiers,
-          context: { role: session.role, userId: session.userId },
-        });
-        const pendingData = buildActionResolutionData(pipelineResult, {
-          resolutionId,
-          status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
-          mode: resolutionMode,
-        });
-        pendingData.sceneId = scope.sceneId;
-        if (resourceConsumed) pendingData.resourceConsumed = resourceConsumed;
-
-        if (resolutionMode === 'auto') {
-          const appliedAction = applyActionResolutionToState(baseState, pendingData, {
-            now,
-            ruleset: serverRuleset,
-            mapPackage: activeMap,
-            source: { role: session.role, userId: session.userId, authoritativeAction: true },
-            resolvedBy: actorInfo,
-          });
-          finalState = appliedAction.state;
-          finalResolution = appliedAction.resolution;
-          summary = appliedAction.summary;
+        if (quickSpell) {
+          const applied = applySpellCastToState(world.state, {
+            sceneId: scope.sceneId, casterTokenId, spellId: actionDef.id, resolutionId, targetIds: explicitTargetIds,
+            targetPoint: castTargetPoint, headingDeg: castHeadingDeg,
+            terrainEnabled: message.terrainEnabled === true, includeAllies: message.includeAllies,
+          }, { ruleset: serverRuleset, mapPackage: activeMap, now, spellModifiers: situationalModifiers,
+            source: { role: session.role, userId: session.userId }, ...spellContextForSession(session, casterTokenId) });
+          finalState = applied.state;
+          finalResolution = structuredClone(applied.resolution);
+          summary = applied.summary;
         } else {
-          finalState = structuredClone(baseState);
-          finalResolution = pendingData;
-        }
+          let baseState = world.state;
+          let resourceConsumed = null;
+          if (consumeResource) {
+            const consumed = consumeCasterResourceInState(world.state, {
+              casterTokenId: casterToken ? String(casterToken.id) : null,
+              casterActorId: casterActor?.id ? String(casterActor.id) : null,
+              action: actionDef,
+              force: forceConsume,
+              ruleset: serverRuleset,
+              perShotOverride,
+              forceInfiniteAmmo,
+            });
+            baseState = consumed.state;
+            resourceConsumed = consumed.resourceConsumed;
+          }
+          const pipelineResult = executeActionPipeline({
+            action: actionDef,
+            casterToken,
+            casterActor,
+            origin: castOrigin,
+            targetPoint: castTargetPoint,
+            headingDeg: castHeadingDeg,
+            explicitTargetIds,
+            scene: activeScene,
+            actorsById,
+            statusDefinitions: canonicalWorld.statusDefinitions || [],
+            ruleset: serverRuleset,
+            rng: randomInt,
+            mapPackage: activeMap,
+            terrainEnabled: typeof message.terrainEnabled === 'boolean' ? message.terrainEnabled : undefined,
+            situationalModifiers,
+            context: { role: session.role, userId: session.userId },
+          });
+          const pendingData = buildActionResolutionData(pipelineResult, {
+            resolutionId,
+            status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
+            mode: resolutionMode,
+          });
+          pendingData.sceneId = scope.sceneId;
+          if (resourceConsumed) pendingData.resourceConsumed = resourceConsumed;
 
-        finalState.preferences.chatSystem = finalState.preferences.chatSystem && typeof finalState.preferences.chatSystem === 'object'
-          ? finalState.preferences.chatSystem
-          : { schemaVersion: 1, messages: [] };
-        const chatMessages = Array.isArray(finalState.preferences.chatSystem.messages)
-          ? finalState.preferences.chatSystem.messages
-          : [];
-        chatMessages.push({
-          id: randomUUID(),
-          type: 'combat',
-          text: formatActionSummaryText(finalResolution),
-          createdAt: now,
-          sender: actorInfo,
-          data: structuredClone(finalResolution),
-        });
-        if (chatMessages.length > 500) chatMessages.splice(0, chatMessages.length - 500);
-        finalState.preferences.chatSystem.messages = chatMessages;
+          if (resolutionMode === 'auto') {
+            const appliedAction = applyActionResolutionToState(baseState, pendingData, {
+              now,
+              ruleset: serverRuleset,
+              mapPackage: activeMap,
+              source: { role: session.role, userId: session.userId, authoritativeAction: true },
+              resolvedBy: actorInfo,
+            });
+            finalState = appliedAction.state;
+            finalResolution = appliedAction.resolution;
+            summary = appliedAction.summary;
+          } else {
+            finalState = structuredClone(baseState);
+            finalResolution = pendingData;
+          }
+
+          finalState.preferences.chatSystem = finalState.preferences.chatSystem && typeof finalState.preferences.chatSystem === 'object'
+            ? finalState.preferences.chatSystem
+            : { schemaVersion: 1, messages: [] };
+          const chatMessages = Array.isArray(finalState.preferences.chatSystem.messages)
+            ? finalState.preferences.chatSystem.messages
+            : [];
+          chatMessages.push({
+            id: randomUUID(),
+            type: 'combat',
+            text: formatActionSummaryText(finalResolution),
+            createdAt: now,
+            sender: actorInfo,
+            data: structuredClone(finalResolution),
+          });
+          if (chatMessages.length > 500) chatMessages.splice(0, chatMessages.length - 500);
+          finalState.preferences.chatSystem.messages = chatMessages;
+        }
         assertCanonicalWorldState(finalState);
       } catch (error) {
         return denyCast(error?.code || 'action_cast_failed', error?.message || '技能施放失败');
@@ -4004,6 +4039,7 @@ server.on('upgrade', (req, socket) => {
           mapPackage,
           mapForScene: visionMapForScene,
           userId: session.userId,
+          ...(operations[0]?.type === 'scene.spell.cast' ? spellContextForSession(session, operations[0].payload.casterTokenId) : {}),
           sessionId: session.id,
           source: { role: session.role, userId: session.userId },
           movementHistory,

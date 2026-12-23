@@ -10,7 +10,7 @@ mcp/
 ├── index.mjs                 # 统一导出入口
 ├── README.md                 # 使用与维护说明
 ├── src/
-│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 47 个地图操控/查询工具
+│   ├── runtime.mjs           # JSON-RPC 2.0 服务端与 48 个地图操控/查询工具
 │   ├── http-handler.mjs      # Streamable HTTP (/mcp) 路由、Origin 校验与鉴权中间件
 │   └── stdio.mjs             # Stdio CLI 桥接器（适配 Claude / Cursor / Codex 等）
 └── tests/
@@ -24,7 +24,9 @@ mcp/
 - 提交世界操作后，保存回执中的 `operationId` 和 `revision` 以便核对。撤销范围战报使用 `resolutionId`。如果调用超时，先检查最新状态，重复调用会产生新的操作。
 - 发生 `scene_not_active` 或 `world_changed` 时，重新读取当前地图并复核目标。遇到 `invalid_scene_id` 或 `scene_not_found` 时，请从场景列表选取有效 ID。`mcp_readonly` 表示当前连接无法提交写入。
 
-## 常用工具（完整的 47 项契约以 tools/list 为准）
+## 常用工具（完整的 48 项契约以 tools/list 为准）
+
+- `cast_spell` 使用当前场景棋子已学的 PF1e 法术。传入 `casterTokenId`、`spellId` 和单体 `targetIds` 或模板 `targetPoint`。先用 `action: "preview"` 查目标、资源、错误和待裁定内容。默认执行一次结算，自动扣费，请勿重复调用 `spend_resource`。保留返回的 `resolutionId`，需要撤销时传入它与 `action: "undo"`，默认退还资源。
 
 - `manage_trigger` 仅在 GM 写模式开放，限当前活动场景。用 `action: "list"` 查询，用 `"get"` 和 `triggerId` 读取单个定义。用 `"upsert"` 传入 `trigger` 创建或替换定义，`"reset"` 和 `"delete"` 按 `triggerId` 重置触发记录或删除定义。查询独立调用，写入可加入 `execute_operations`。触发记录 `fired` 由服务器管理。
 

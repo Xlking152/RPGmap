@@ -969,13 +969,14 @@ export function createCombatHud(api, {
       }
       const ammo = slot.ammoBadge || null;
       const tipParts = [slot.label];
+      if (api?.actions?.quickSpell?.(slot.item)) tipParts.push('瞄准后按 Enter 释放，Esc 取消');
       const fixed = slot.id === primaryAction?.id;
       const pinned = pins.includes(slot.id);
       tipParts.push(fixed ? '主武器固定在首格' : (pinned ? '右键取消置顶' : '右键置顶') + ' · 可拖动排序');
       if (slot.damageFormula) tipParts.push(slot.damageFormula);
       if (ammo) tipParts.push((slot.item?.hudUse ? '剩余 ' : '弹药 ') + (ammo.infinite ? '∞' : ammo.current + (ammo.insufficient ? '（不足）' : '')));
       const ammoHtml = ammo ? `<span class="rpg-hud-slot-ammo${ammo.insufficient ? ' is-short' : ''}">${escapeHtml(ammo.text)}</span>` : '';
-      return `<button type="button" class="rpg-hud-slot${ammo?.insufficient ? ' is-ammo-short' : ''}" data-hud-action-id="${escapeHtml(slot.id)}" draggable="${!fixed}" data-pinned="${pinned}" title="${escapeHtml(tipParts.join(' · '))}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${ammoHtml}${renderIconBadge(slot.icon ? { icon: slot.icon, name: slot.label, category: slot.item?.category, iconTone: slot.item?.iconTone } : (slot.item || { name: slot.label }), { size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
+      return `<button type="button" class="rpg-hud-slot${ammo?.insufficient ? ' is-ammo-short' : ''}" data-hud-action-id="${escapeHtml(slot.id)}" draggable="${!fixed}" data-pinned="${pinned}" title="${escapeHtml(tipParts.join(' · '))}">${slot.key ? `<span class="rpg-hud-slot-key">${escapeHtml(slot.key)}</span>` : ''}${ammoHtml}${renderIconBadge(slot.icon ? { id: slot.id, icon: slot.icon, name: slot.label, category: slot.item?.category, iconTone: slot.item?.iconTone } : (slot.item || { name: slot.label }), { size: 18 })}<span class="rpg-hud-slot-label">${escapeHtml(slot.label)}</span></button>`;
     }).join('');
 
     const isCustomLayout = savedPos.snap !== 'bottom-center' || customHeight !== null;

@@ -19,8 +19,8 @@ export function assertDesktopPayloadPath(relative) {
   const isPackagedMcpSource = /^resources\/mcp\/src\/[^/]+\.mjs$/.test(normalized);
   const isBundledMapArchive = /^resources\/bundled-maps\/[^/]+\.rpgmap$/.test(normalized);
   const isBundledCompendiumPack = /^resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json$/.test(normalized);
-  const isDiceShaders = /^resources\/app\/assets\/dice-shaders-[\w-]{8}\.json$/.test(normalized);
-  if (!isDiceShaders && !/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap|resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
+  const isRuntimeData = /^resources\/app\/assets\/(?:dice-shaders|rules-catalogues)-[\w-]{8}\.json$/.test(normalized);
+  if (!isRuntimeData && !/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap|resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
   if ((!isBundledMapArchive && /\.(?:map|rpgmap|rpgrules)$/.test(normalized))
     || (!isBundledCompendiumPack && /(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized))
     || (isBundledCompendiumPack && /(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized))

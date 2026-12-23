@@ -53,6 +53,8 @@ const INTENT_TO_OPERATION = new Map([
   ['scene.delete', 'scene.delete'],
   ['scene.content.replace', 'scene.content.replace'],
   ['scene.area.resolve', 'scene.area.resolve'],
+  ['scene.spell.cast', 'scene.spell.cast'],
+  ['scene.spell.undo', 'scene.spell.undo'],
   ['scene.area.undo', 'scene.area.undo'],
   ['scene.reset', 'scene.reset'],
   ['scene.environment.reset', 'scene.environment.reset'],

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
 import { lucideSprite } from './scripts/lucide-sprite.mjs';
 import { diceShaders } from './scripts/dice-shaders.mjs';
+import { rulesCatalogues } from './scripts/rules-catalogues.mjs';
 
 const modulePath = relative => fileURLToPath(new URL(relative, import.meta.url)).replaceAll('\\', '/');
 
@@ -156,7 +157,7 @@ export default defineConfig(({ command }) => ({
       { find: /^polygon-clipping$/, replacement: modulePath('./node_modules/polygon-clipping/dist/polygon-clipping.esm.js') },
     ],
   },
-  plugins: [runtimeWorkers.plugin, stripUnusedLeafletRasterCss(), lucideSprite(modulePath('./src/ui/')), diceShaders()],
+  plugins: [runtimeWorkers.plugin, stripUnusedLeafletRasterCss(), lucideSprite(modulePath('./src/ui/')), diceShaders(), rulesCatalogues()],
   worker: {
     format: 'es',
     rollupOptions: { treeshake: { moduleSideEffects: false } },

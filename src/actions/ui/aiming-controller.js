@@ -21,6 +21,8 @@ import { installActionUiStyles } from './sheet-panel.js';
 import { isKeyboardShortcutBlocked } from '../../ui/keyboard-guard.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
 import { buildAimConfirmState } from './aim-confirm-state.js';
+import { isSupportedSpell, spellAutomation } from '../spell-cast.js';
+import { commitSpell, spellPreview, spellControls } from './spell-aim.js';
 
 export { buildAimConfirmState };
 
@@ -82,6 +84,9 @@ export function createActionAimingSystem() {
       let hud = null;
       let previousTool = 'pan';
       let suppressClickUntil = 0;
+      let aimFrame = null;
+      const quickSpell = item => item?.category === 'spell' && isSupportedSpell(item, api.ruleset)
+        ? spellAutomation(item.id) : null;
 
       const status = msg => api.setStatus?.(msg);
       const clearLayers = () => { aimLayer.clearLayers(); labelLayer.clearLayers(); };
@@ -135,7 +140,7 @@ export function createActionAimingSystem() {
         const combatHudEl = documentNode.querySelector?.('[data-combat-hud]');
         const combatHudVisible = combatHudEl && !combatHudEl.hidden && documentNode.body?.dataset?.combatHudCollapsed !== 'true';
         let bottomPx = 36;
-        if (combatHudVisible) {
+        if (combatHudVisible && !session?.spell) {
           const hudRect = combatHudEl.getBoundingClientRect?.();
           if (hudRect && hudRect.height > 0 && hudRect.top > vh * 0.35) {
             bottomPx = Math.max(bottomPx, Math.min(vh - 72, Math.round(vh - hudRect.top + 14)));
@@ -159,10 +164,25 @@ export function createActionAimingSystem() {
           hud.setAttribute('role', 'region');
           hud.setAttribute('aria-label', '技能施放确认栏');
           documentNode.body.append(hud);
+          hud.addEventListener('change', event => {
+            if (!session?.spell || session.submitting || !event.target.matches('[data-spell-area]')) return;
+            session.spell.areaId = event.target.value;
+            session.spell.excluded = null;
+            session.locked = Boolean(event.target.value);
+            renderOverlays();
+          });
           hud.addEventListener('click', event => {
             if (!session || session.submitting) return;
             if (event.target.closest('[data-aim-cancel]')) {
               cancel();
+            } else if (session.spell && event.target.closest('[data-spell-target]')) {
+              const id = event.target.closest('[data-spell-target]').dataset.spellTarget;
+              const excluded = session.spell.excluded ||= new Set();
+              if (!excluded.delete(id)) excluded.add(id);
+              renderOverlays();
+            } else if (session.spell && event.target.closest('[data-spell-terrain]')) {
+              session.spell.terrainEnabled = !session.spell.terrainEnabled;
+              renderOverlays();
             } else if (event.target.closest('[data-aim-toggle-allies]')) {
               if (!session || !isAreaMode(session.action?.targeting?.mode)) return;
               const nextIncludeAllies = session.action.targeting.includeAllies !== true;
@@ -174,6 +194,7 @@ export function createActionAimingSystem() {
                 },
               };
               session.allyOverridden = true;
+              if (session.spell) session.spell.excluded = null;
               renderOverlays();
               status(`【${session.action.name}】友伤已${nextIncludeAllies ? '开启（包含友军）' : '关闭（保护友军）'}`);
             } else if (event.target.closest('[data-aim-confirm]')) {
@@ -205,7 +226,7 @@ export function createActionAimingSystem() {
             : { inRange: true, effectiveDistanceMeters: 0 };
           return { id, name: token?.name || token?.label || id, inRange: check.inRange };
         });
-        const aoe = preview || (isAreaMode(mode) ? evaluateAoEPreview() : {});
+        const aoe = preview || (session.spell ? spellPreview(api, session) : isAreaMode(mode) ? evaluateAoEPreview() : {});
         const sizeText = formatDistance(session.action.targeting.sizeMeters || 0, unit, { showKm: false });
         const state = buildAimConfirmState({
           action: session.action,
@@ -222,6 +243,11 @@ export function createActionAimingSystem() {
         const allyToggleHtml = isAreaMode(mode)
           ? `<button type="button" class="rpg-aim-ally-toggle${session.action.targeting.includeAllies ? ' is-on' : ' is-off'}" data-aim-toggle-allies="true" aria-pressed="${session.action.targeting.includeAllies ? 'true' : 'false'}" title="点击实时切换是否包含友军">友伤：${session.action.targeting.includeAllies ? '开' : '关'}</button>`
           : '';
+        hud.classList.toggle('is-spell', Boolean(session.spell));
+        if (session.spell) {
+          hud.innerHTML = spellControls(api, session, aoe, state, allyToggleHtml, unit);
+          return;
+        }
         hud.innerHTML = `${renderIconBadge(session.action, { size: 22 })}
           <strong>【${escapeAimHtml(name)}】</strong>
           <span>${escapeAimHtml(state.summary)}</span>
@@ -277,7 +303,7 @@ export function createActionAimingSystem() {
           }).addTo(aimLayer);
         };
 
-        let preview;
+        let preview = session.spell ? spellPreview(api, session) : null;
         if (mode === 'single' || mode === 'multi') {
           for (const token of candidateTokens()) {
             const point = tokenPoint(token);
@@ -308,7 +334,7 @@ export function createActionAimingSystem() {
             }
           }
         } else if (['circle', 'cone', 'line', 'rect'].includes(mode)) {
-          preview = evaluateAoEPreview();
+          preview ||= evaluateAoEPreview();
           const { polygon, hitTokens } = preview;
           if (polygon && polygon.length >= 3) {
             L.polygon(polygon.map(([x, y]) => worldToLatLng({ x, y }, api.mapPackage.height)), {
@@ -322,6 +348,7 @@ export function createActionAimingSystem() {
             }).addTo(aimLayer);
           }
           for (const token of hitTokens) {
+            if (session.spell?.excluded?.has(token.id)) continue;
             const point = tokenPoint(token);
             if (!point) continue;
             const dist = session.origin ? distanceMeters(session.origin, point, scale) : 0;
@@ -334,6 +361,8 @@ export function createActionAimingSystem() {
       const cancel = (message = '已取消施放') => {
         if (!session) return false;
         suppressClickUntil = Date.now() + 250;
+        if (aimFrame != null) windowNode.cancelAnimationFrame(aimFrame);
+        aimFrame = null;
         session = null;
         clearLayers();
         renderHud();
@@ -486,7 +515,8 @@ export function createActionAimingSystem() {
             ? [...active.selectedTargetIds]
             : [];
         try {
-          await executeCastPayload({
+          if (active.spell) await commitSpell(api, active);
+          else await executeCastPayload({
             action: active.action,
             casterToken: active.casterToken,
             casterActor: active.casterActor,
@@ -603,9 +633,21 @@ export function createActionAimingSystem() {
       } = {}) => {
         if (!rawAction) return false;
         if (session?.submitting || api.world?.isSceneTransitionPending?.()) return false;
-        const action = normalizeActionDefinition(rawAction);
+        let action = normalizeActionDefinition(rawAction);
         const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
+        const spell = quickSpell(action) ? { sceneId: api.tokens.getActiveSceneId() } : null;
+        if (spell) {
+          const first = spellPreview(api, { spell, action, casterToken, selectedTargetIds: [] });
+          if (!first.action) {
+            const error = first.errors[0];
+            status(error);
+            api.showToast?.(error, 'warning');
+            return false;
+          }
+          action = first.action;
+          spell.centered = first.centered;
+        }
         const origin = tokenPoint(casterToken) || {
           x: Number(api.mapPackage?.width || 0) / 2,
           y: Number(api.mapPackage?.height || 0) / 2,
@@ -615,12 +657,13 @@ export function createActionAimingSystem() {
         api.setTool?.('action-aim');
         session = {
           action,
+          spell,
           casterToken,
           casterActor,
           origin,
           targetPoint: origin,
           headingDeg: 0,
-          locked: action.targeting.mode === 'self',
+          locked: action.targeting.mode === 'self' || Boolean(spell?.centered),
           selectedTargetIds: new Set(action.targeting.mode === 'self' && casterToken ? [String(casterToken.id)] : []),
           situationalModifiers,
           consumeResource,
@@ -630,6 +673,10 @@ export function createActionAimingSystem() {
           allyOverridden: false,
           submitting: false,
         };
+        if (spell && ['single', 'multi'].includes(action.targeting.mode)) {
+          const others = (api.selection?.getSelectedTokenIds?.() || []).filter(id => id !== casterToken.id);
+          if (others.length <= (action.targeting.maxTargets || 1)) session.selectedTargetIds = new Set(others);
+        }
         api.emit?.('action:aim-change', { aiming: true });
         renderOverlays();
         status(`正在瞄准【${action.name}】· Esc 取消`);
@@ -649,14 +696,18 @@ export function createActionAimingSystem() {
             session.headingDeg = (((Math.atan2(dx, -dy) * 180) / Math.PI) % 360 + 360) % 360;
           }
         }
-        renderOverlays();
+        if (!session.spell) renderOverlays();
+        else if (aimFrame == null) aimFrame = windowNode.requestAnimationFrame(() => {
+          aimFrame = null;
+          if (session?.spell && !session.locked) renderOverlays();
+        });
       };
 
       const onPointerDown = event => {
         if (!session || session.submitting || event.button !== 0) return;
         if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-modal-backdrop,.entity-sheet')) return;
         const mode = session.action.targeting.mode;
-        if (mode === 'self') return;
+        if (mode === 'self' || session.spell?.centered) return;
         event.preventDefault();
         event.stopImmediatePropagation();
 
@@ -665,12 +716,17 @@ export function createActionAimingSystem() {
             || event.target?.closest?.('.rpg-token-v2')?.querySelector?.('[data-token-id]')?.dataset?.tokenId
             || null;
           let pickedId = tokenId;
-          if (!pickedId) {
+          // Stacked markers can share one DOM hitbox. Prefer the center under
+          // the cursor for spell targets, even if a larger marker is on top.
+          if (!pickedId || session.spell) {
             const clickPt = latLngToWorld(api.map.mouseEventToLatLng(event), api.mapPackage.height);
             const nearest = candidateTokens()
+              .filter(t => !session.spell || t.audienceVisibility !== 'vague')
               .map(token => ({ token, dist: Math.hypot(Number(token.x) - clickPt.x, Number(token.y) - clickPt.y) }))
               .sort((a, b) => a.dist - b.dist)[0];
-            if (nearest && nearest.dist <= Math.max(1.5, Number(nearest.token.diameterMeters || 1))) {
+            const radius = Number(nearest?.token.diameterMeters || 1)
+              / (session.spell ? 2 * (api.mapPackage.metersPerUnit || 1) : 1);
+            if (nearest && nearest.dist <= Math.max(1.5, radius)) {
               pickedId = String(nearest.token.id);
             }
           }
@@ -737,7 +793,11 @@ export function createActionAimingSystem() {
             session.headingDeg = (((Math.atan2(dx, -dy) * 180) / Math.PI) % 360 + 360) % 360;
           }
         }
-        session.locked = !session.locked;
+        if (session.spell) {
+          session.spell.excluded = null;
+          session.spell.areaId = null;
+          session.locked = true;
+        } else session.locked = !session.locked;
         renderOverlays();
       };
 
@@ -751,7 +811,8 @@ export function createActionAimingSystem() {
       const onWheel = event => {
         if (!session || session.submitting) return;
         const mode = session.action.targeting.mode;
-        if (!['cone', 'line', 'rect'].includes(mode)) return;
+        if (!['cone', 'line', 'rect'].includes(mode) || session.spell?.areaId) return;
+        if (session.spell) session.spell.excluded = null;
         event.preventDefault();
         event.stopImmediatePropagation();
         const delta = event.deltaY > 0 ? 15 : -15;
@@ -780,7 +841,7 @@ export function createActionAimingSystem() {
             event.preventDefault();
             event.stopImmediatePropagation();
             void confirmCast();
-          } else if (session.action.targeting.mode === 'self') {
+          } else if (!session.spell && session.action.targeting.mode === 'self') {
             event.preventDefault();
             event.stopImmediatePropagation();
             void confirmCast();
@@ -804,6 +865,7 @@ export function createActionAimingSystem() {
           if (session && event.detail?.tool !== 'action-aim') cancel('');
         }),
         api.on?.('measurement:unit-change', () => { if (session) renderOverlays(); }),
+        api.on?.('state:patch', () => { if (session?.spell && !session.submitting) renderOverlays(); }),
         api.on?.('scene:activate', () => cancel('')),
         api.on?.('app:destroy', () => {
           cancel('');
@@ -824,6 +886,7 @@ export function createActionAimingSystem() {
       ];
 
       api.actions = Object.freeze({
+        quickSpell,
         beginCast,
         castImmediate,
         cancel,

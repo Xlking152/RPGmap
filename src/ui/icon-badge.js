@@ -1,4 +1,5 @@
 import { resolveIconSpec, renderBuiltinIconSvg } from './icon-catalog.js';
+import { spellGlyph } from './spell-glyphs.js';
 
 const BADGE_STYLE_ID = 'rpgmap-icon-badge-style';
 
@@ -115,6 +116,8 @@ export function renderIconBadge(entryOrSpec, options = {}) {
   const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
   const extraClass = className ? ` ${escapeHtml(className)}` : '';
   const extraAttrs = attrs ? ` ${attrs}` : '';
+  const glyph = spec.source !== 'pack' && spellGlyph(entryOrSpec, numSize);
+  if (glyph && !overlays) return `<span class="rpg-slot rpg-slot--${safeVariant}${extraClass}" style="${styleVars}" data-icon-source="builtin" data-icon-tone="${escapeHtml(spec.tone)}"${titleAttr}${extraAttrs}>${glyph}</span>`;
 
   if (isMicro) {
     const iconSvg = renderBuiltinIconSvg(spec.fallbackBuiltinId || spec.builtinId || 'circle-dot', {

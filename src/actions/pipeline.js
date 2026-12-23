@@ -592,6 +592,8 @@ function runCheckStage({
  */
 export function executeActionPipeline({
   action: rawAction,
+  resolvedTargets = null,
+  sharedAreaDamage = false,
   casterToken = null,
   casterActor = null,
   origin = null,
@@ -611,7 +613,7 @@ export function executeActionPipeline({
   const action = normalizeActionDefinition(rawAction);
   const situationalModifiers = normalizeSituationalModifiers(rawSituational);
   const sitDamageBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.damageBonus, 0)) : 0;
-  const targetStage = resolveActionTargets({
+  const targetStage = resolvedTargets || resolveActionTargets({
     action,
     casterToken,
     casterActor,
@@ -642,6 +644,7 @@ export function executeActionPipeline({
     }
   }
 
+  const sharedRolls = [];
   const targetResults = targetStage.targets.map(targetToken => {
     const baseTargetActor = actorMap.get(String(targetToken.actorId)) || null;
     let targetActor = baseTargetActor;
@@ -701,7 +704,8 @@ export function executeActionPipeline({
     if (canDealDamage) {
       const mult = check.kind === 'save' ? check.damageMultiplier : 1;
       for (const [segIndex, segment] of effectsCfg.damage.entries()) {
-        const rolled = evaluateFormulaValue(segment.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
+        const rolled = sharedRolls[segIndex] || evaluateFormulaValue(segment.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
+        if (sharedAreaDamage) sharedRolls[segIndex] = rolled;
         const segSitBonus = segIndex === 0 ? sitDamageBonus : 0;
         const segStatusDamageBonus = (segIndex === 0 && check.kind === 'attack') ? casterDamageBonus : 0;
         const critFactor = check.isCrit && segment.multiplyOnCrit !== false
