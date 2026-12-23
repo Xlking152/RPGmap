@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "actions": [
+    {
+      "id": "demo-v4-slash",
+      "name": "演练·斩击",
+      "description": "读取角色近战攻击加值。伤害为 1d8 加力量调整值，攻击类的通用增伤由结算器另加。",
+      "category": "attack",
+      "rangeMeters": 2,
+      "targeting": {
+        "mode": "single"
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "defenseStat": "ac",
+        "bonusFormula": "@combat.meleeAttack"
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod",
+            "damageType": "挥砍",
+            "woundType": "L"
+          }
+        ]
+      }
+    },
+    {
+      "id": "demo-v4-heavy",
+      "name": "演练·重击练习",
+      "description": "与斩击对照，攻击检定减 1，伤害加 2。仅作固定加减值演示。",
+      "category": "attack",
+      "rangeMeters": 2,
+      "targeting": {
+        "mode": "single"
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "melee",
+        "defenseStat": "ac",
+        "bonusFormula": "(@combat.meleeAttack)-1"
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d8+@abilities.str.mod+2",
+            "damageType": "挥砍",
+            "woundType": "L"
+          }
+        ]
+      }
+    },
+    {
+      "id": "demo-v4-wave",
+      "name": "演练·震荡波",
+      "description": "单体反射豁免，DC 为 12 加力量调整值，成功伤害减半。",
+      "category": "ability",
+      "rangeMeters": 9,
+      "targeting": {
+        "mode": "single"
+      },
+      "check": {
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": "10+@abilities.str.mod+2",
+        "saveOutcome": "half"
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "2d6",
+            "damageType": "钝击",
+            "woundType": "L"
+          }
+        ]
+      }
+    },
+    {
+      "id": "demo-v4-ray",
+      "name": "演练·练习射线",
+      "description": "单体远程接触攻击，读取智力调整值。此演练能力不消耗法术位。",
+      "category": "ability",
+      "rangeMeters": 18,
+      "targeting": {
+        "mode": "single"
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged_touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.rangedAttack"
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.int.mod",
+            "damageType": "火焰",
+            "woundType": "L"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "kind": "compendium-pack",
+  "packId": "link-test-v4-feats",
+  "name": "角色联动演练",
+  "rulesetId": "pf1e",
+  "category": "features",
+  "version": "1.0.0",
+  "items": [
+    {
+      "id": "demo-v4-combat",
+      "name": "演练·战斗训练",
+      "description": "通用攻击加值 +2，攻击伤害加值 +3。用于对照启用和停用时的差异。",
+      "category": "feat",
+      "enabled": true,
+      "modifiers": [
+        {
+          "target": "combat.attack",
+          "value": 2,
+          "mode": "add",
+          "bonusType": "untyped"
+        },
+        {
+          "target": "combat.damage",
+          "value": 3,
+          "mode": "add",
+          "bonusType": "untyped"
+        }
+      ]
+    },
+    {
+      "id": "demo-v4-strength",
+      "name": "演练·力量训练",
+      "description": "力量 +4。对照斩击命中、伤害与震荡波 DC 时，请先停用战斗训练。",
+      "category": "feat",
+      "enabled": true,
+      "modifiers": [
+        {
+          "target": "attributes.str",
+          "value": 4,
+          "mode": "add",
+          "bonusType": "untyped"
+        }
+      ]
+    }
+  ]
+}

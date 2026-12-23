@@ -4,6 +4,12 @@
 
 这套工具给 RPGmap 的规则维护者使用。可以让 Codex 阅读 `rpgmap-import-rules/SKILL.md` 后协助接入新书，也可以直接在终端运行两个脚本。解压即可使用，无需安装技能。
 
+## PF1e 技能卡与角色卡联动交接
+
+[v4.0.0 实测报告](pf1e-v4.0.0/README.md) · [后续开发建议](pf1e-v4.0.0/README.md#建议开发顺序) · [下载报告与 3 份 JSON 样例](https://github.com/Xlking152/RPGmap/raw/refs/heads/tools/rpgmap-import-rules/rule-import-kit/pf1e-v4.0.0/RPGmap-PF1e-card-tests-v4.0.0.zip)
+
+报告记录了被动加值、法术消耗和实际扣血结果，列出了公式解析与批量更新中的已知问题。样例含 4 张动作卡、2 个被动专长和 2 张法师动作卡。请按报告中的步骤在测试数据目录复现，法师动作会消耗法术位。
+
 ## 先用示例走一遍
 
 准备 Python 3.11 或更高版本、Node.js 24 和可信的 [RPGmap v4.0.0 源码](https://github.com/Xlking152/RPGmap/tree/v4.0.0)。扫描脚本可单独运行。分包脚本会读取源码中的交换格式和存储模块，不依赖正在运行的游戏。

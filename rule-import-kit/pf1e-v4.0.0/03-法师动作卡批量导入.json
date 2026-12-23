@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "actions": [
+    {
+      "id": "demo-v4-spell-ray",
+      "name": "演练·灼光试射",
+      "description": "远程接触，命中加值为角色远程攻击加值 +2。 普通动作流程，消耗一个一环法术位，不校验法术书与准备位。仅用于单一施法来源的测试角色。",
+      "category": "spell",
+      "rangeMeters": 30,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single"
+      },
+      "check": {
+        "kind": "attack",
+        "attackType": "ranged_touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.rangedAttack+2"
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.int.mod+@spellcasting.casterLevel",
+            "damageType": "火焰",
+            "woundType": "L"
+          }
+        ]
+      }
+    },
+    {
+      "id": "demo-v4-spell-pulse",
+      "name": "演练·灼光脉冲",
+      "description": "单体反射豁免，DC 为一环法术 DC +2，成功伤害减半。 普通动作流程，消耗一个一环法术位，不校验法术书与准备位。仅用于单一施法来源的测试角色。",
+      "category": "spell",
+      "rangeMeters": 30,
+      "cost": {
+        "type": "spellSlot",
+        "spellLevel": 1,
+        "amount": 1
+      },
+      "targeting": {
+        "mode": "single"
+      },
+      "check": {
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": "@spellcasting.dc.1+2",
+        "saveOutcome": "half"
+      },
+      "effects": {
+        "damage": [
+          {
+            "formula": "1d6+@abilities.int.mod+@spellcasting.casterLevel",
+            "damageType": "火焰",
+            "woundType": "L"
+          }
+        ]
+      }
+    }
+  ]
+}
