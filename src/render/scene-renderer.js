@@ -26,6 +26,9 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
   const inactiveRuins = new Map();
   const inactiveRuinsLimit = Math.min(512, featureById.size);
   const floodRecords = new Map();
+  let floodKey = null;
+  let punchMask = null;
+  let punchKey = null;
   const detachedFloorGroups = new Map();
   const floorGroupAnchors = new Map();
   const floorTextureRegistry = new Map();
@@ -37,6 +40,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
   let latestFloorSlabHits = [];
   let latestRoofBreaches = [];
   let previousFloorSignature = '';
+  let previousPeekSignature = '';
   let previousEvents = null;
   let previousAssets = null;
   let previousPreviewIds = new Set();
@@ -201,14 +205,30 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     }
   }
 
-  function updateRuin(feature, damage, index, punchPolygons, punchSignature) {
+  // Ground cuts are map-aligned and identical for every rubble texture. Share
+  // a single mask so a new crater doesn't recreate every existing rubble node.
+  function updatePunch(polygons) {
+    const key = polygons.length ? JSON.stringify(polygons) : null;
+    if (key === punchKey) return;
+    punchMask?.remove();
+    punchKey = key;
+    punchMask = null;
+    if (!key) return;
+    punchMask = mask('scene-ground-cuts', {
+      minX: -mapPackage.width * 2, minY: -mapPackage.height * 2,
+      maxX: mapPackage.width * 3, maxY: mapPackage.height * 3,
+    }, '#fff');
+    for (const poly of polygons) appendPolygonPaths(punchMask, ruinsPolygons(poly), '#000');
+    runtimeDefs.append(punchMask);
+  }
+  function updateRuin(feature, damage, index) {
     // Event IDs identify authority history, not pixels. Whole ordinary damage
     // does not need its old ordinary local hits in the display signature.
-    const hasRubbleDecal = Boolean(resolveDecalUrl(feature?.material === 'wood' || feature?.material === 'fragile' ? 'rubbleWood' : 'rubbleStone'));
+    const hasRubbleDecal = resolveDecalUrl(feature?.material === 'wood' || feature?.material === 'fragile' ? 'rubbleWood' : 'rubbleStone');
     const signature = JSON.stringify({ damage: { whole: damage.whole, severeWhole: damage.severeWhole,
       hits: damage.hits.filter(hit => !damage.whole || hit.severe)
         .map(hit => ({ polygon: hit.polygon, severe: hit.severe })) }, normal: resolveRuinsResource(feature, mapPackage.artAssets),
-      severe: resolveRuinsResource(feature, mapPackage.artAssets, true), d: hasRubbleDecal }) + punchSignature;
+      severe: resolveRuinsResource(feature, mapPackage.artAssets, true), d: hasRubbleDecal });
     const existing = ruinRecords.get(feature.id);
     if (existing?.signature === signature) { reusedObjectCount++; return; }
     const cached = inactiveRuins.get(feature.id);
@@ -236,15 +256,6 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       appendPolygonPaths(clipping, geometry.polygons, '#fff');
       definitions.push(clipping);
       group.setAttribute('clip-path', `url(#${prefix}-outline)`);
-    }
-    if (punchPolygons.length) {
-      const punchMask = mask(prefix + '-punch', {
-        minX: -mapPackage.width * 2, minY: -mapPackage.height * 2,
-        maxX: mapPackage.width * 3, maxY: mapPackage.height * 3,
-      }, '#fff');
-      for (const poly of punchPolygons) appendPolygonPaths(punchMask, ruinsPolygons(poly), '#000');
-      definitions.push(punchMask);
-      group.setAttribute('mask', `url(#${prefix}-punch)`);
     }
     const skipRubble = feature.bridgeOverWater === true;
     const normal = (damage.severeWhole || skipRubble) ? null : texture(feature, geometry.bounds);
@@ -392,6 +403,11 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
 
   function updateFloods(scene) {
     const liquids = mapPackage.liquidBodies || [];
+    if (!liquids.length && !floodRecords.size) return;
+    // The package is fixed for this renderer. Only changed depressions, cut
+    // walls or removed obstacles can alter the connected water surface.
+    const key = JSON.stringify([scene.craterRegions, scene.clipHits, scene.destroyedObjectIds]);
+    if (key === floodKey) return;
     const regions = deriveFloodRegions(scene, liquids, mapPackage.features || [],
       mapPackage.floodRules || {}, mapPackage.metersPerUnit ?? 1, mapPackage.terrainElevationZones);
     const active = new Set(regions.map((region) => region.id));
@@ -401,7 +417,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       const old = floodRecords.get(region.id);
       if (old?.signature === signature) continue;
       old?.group.remove();
-      const animate = previousEvents && !old;
+      const animate = previousEvents && !old && doc.documentElement?.dataset?.reduceMotion !== 'true';
       const pattern = 'standard-l2-water-' + (1 + liquids.findIndex(body => body.id === region.sourceBodyId));
       const fill = baseSvg.querySelector('#' + pattern) ? 'url(#' + pattern + ')' : '#4f8290';
       const group = svgNode('g', { class: `scene-flood scene-flood-${region.kind}${animate ? ' scene-flood-new' : ''}`,
@@ -422,6 +438,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       floodLayer.append(group);
       floodRecords.set(region.id, { signature, group });
     }
+    floodKey = key;
   }
 
   function updatePreview(preview) {
@@ -528,7 +545,6 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     const sig = JSON.stringify({
       z: hiddenForFloor.map((z) => z.id).sort(),
       b: roofBreachesForFloor.map((b) => ({ id: b.id, p: b.polygon })),
-      p: peekPolygonsForFloor.map((p) => p.rings || p),
     });
     if (existing?.sig !== sig) {
       if (existing) existing.node.remove();
@@ -540,13 +556,20 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       for (const breach of roofBreachesForFloor) {
         appendPolygonPaths(maskNode, ruinsPolygons(breach.polygon), '#000');
       }
-      for (const peek of peekPolygonsForFloor) {
-        const rings = peek?.rings || (Array.isArray(peek?.[0]?.[0]) ? peek : [peek]);
-        if (rings?.length) appendPolygonPaths(maskNode, [rings], '#000');
-      }
       runtimeDefs.append(maskNode);
-      roofMaskRecords.set(floorId, { sig, node: maskNode });
+      roofMaskRecords.set(floorId, { sig, node: maskNode, group: roofGroup, peekPaths: [] });
     }
+    // The moving observer changes the aperture without changing the roof or breach artwork.
+    const { node, peekPaths } = roofMaskRecords.get(floorId);
+    for (const [index, peek] of peekPolygonsForFloor.entries()) {
+      const rings = peek?.rings || (Array.isArray(peek?.[0]?.[0]) ? peek : [peek]);
+      if (!peekPaths[index]) {
+        peekPaths[index] = svgNode('path', { fill: '#000', 'fill-rule': 'evenodd', 'clip-rule': 'evenodd' });
+        node.append(peekPaths[index]);
+      }
+      peekPaths[index].setAttribute('d', rings?.length ? ruinsPath(rings) : '');
+    }
+    while (peekPaths.length > peekPolygonsForFloor.length) peekPaths.pop().remove();
     roofGroup.setAttribute('mask', `url(#${maskId})`);
     applyBreachRimOverlay('roof', roofGroup, floorId, roofBreachesForFloor);
   }
@@ -581,15 +604,14 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     const hiddenZoneIds = floorState.hiddenZoneIds instanceof Set
       ? floorState.hiddenZoneIds
       : new Set(Array.isArray(floorState.hiddenZoneIds) ? floorState.hiddenZoneIds : []);
-    const breachSig = JSON.stringify({
-      s: latestFloorSlabHits.map((h) => h.id),
-      r: latestRoofBreaches.map((b) => b.id),
-    });
+    const breachSig = JSON.stringify([latestFloorSlabHits, latestRoofBreaches]);
     const peekPolygons = Array.isArray(floorState.peekPolygons) ? floorState.peekPolygons : [];
-    const peekSig = peekPolygons.length ? JSON.stringify(peekPolygons.map((p) => p.rings || p)) : '';
-    const sig = `${activeFloorId}|${roofMode}|${[...hiddenZoneIds].sort().join(',')}|${breachSig}|p:${peekSig}`;
-    if (sig === previousFloorSignature) return;
+    const peekSig = peekPolygons.length ? JSON.stringify(peekPolygons) : '';
+    const sig = `${activeFloorId}|${roofMode}|${[...hiddenZoneIds].sort().join(',')}|${breachSig}`;
+    const onlyPeek = sig === previousFloorSignature;
+    if (onlyPeek && peekSig === previousPeekSignature) return;
     previousFloorSignature = sig;
+    previousPeekSignature = peekSig;
 
     const floors = listMapFloors(mapPackage);
     const activeFloor = resolveFloorRecord(mapPackage, activeFloorId);
@@ -627,7 +649,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       l2Layer.style.filter = isUpperInterior ? 'brightness(0.68) saturate(0.85)' : '';
     }
 
-    for (const feature of mapPackage.features || []) {
+    for (const feature of onlyPeek ? [] : (mapPackage.features || [])) {
       const fNode = featureNode(feature.id);
       if (!fNode?.style) continue;
       const fFloorId = typeof feature.floorId === 'string' && feature.floorId.trim()
@@ -650,13 +672,14 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
 
     const labelsLayer = baseSvg.querySelector('#layer-labels');
     for (const floor of floors) {
+      const isRoof = floor.isRoof === true || floor.kind === 'roof';
+      if (onlyPeek && !isRoof) continue;
       registerFloorTexture(floor);
       const groupId = `layer-floor-${floor.id}`;
       const group = baseSvg.querySelector(`#${CSS.escape(groupId)}`) || detachedFloorGroups.get(floor.id)
         || [...baseSvg.children].find(g => g.getAttribute('data-floor-id') === floor.id);
       if (!group) continue;
 
-      const isRoof = floor.isRoof === true || floor.kind === 'roof';
       if (!isRoof && !mountedIds.has(floor.id)) {
         if (group.parentNode) {
           floorGroupAnchors.set(floor.id, group.parentNode);
@@ -747,13 +770,18 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
         ...scene.craterRegions.map((c) => c.polygon),
         ...(scene.l1Regions || []).map((r) => r.polygon),
       ];
-      const punchSignature = JSON.stringify(punchPolygons);
+      updatePunch(damage.size ? punchPolygons : []);
       for (const id of ruinRecords.keys()) if (!damage.has(id)) removeRuin(id);
       const affected = [...damage].filter(([id]) => featureById.has(id))
         .sort(([left], [right]) => featureIndexById.get(left) - featureIndexById.get(right));
       for (const [id, record] of affected) {
         lastDamagedFeatureVisits++;
-        updateRuin(featureById.get(id), record, featureIndexById.get(id), punchPolygons, punchSignature);
+        updateRuin(featureById.get(id), record, featureIndexById.get(id));
+        const group = ruinRecords.get(id)?.group;
+        if (group && Boolean(group.getAttribute('mask')) !== Boolean(punchMask)) {
+          if (punchMask) group.setAttribute('mask', 'url(#scene-ground-cuts)');
+          else group.removeAttribute('mask');
+        }
       }
       updateCraters(scene.craterRegions, scene.l0DepthBands || [], scene.l1Regions || []);
       updateFloods(scene);
@@ -776,7 +804,10 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
   function reset() {
     for (const id of [...ruinRecords.keys()]) removeRuin(id, false);
     inactiveRuins.clear();
-    for (const [, rec] of roofMaskRecords) rec.node.remove();
+    for (const [, rec] of roofMaskRecords) {
+      rec.group.removeAttribute('mask');
+      rec.node.remove();
+    }
     roofMaskRecords.clear();
     for (const [, rec] of slabMaskRecords) rec.node.remove();
     slabMaskRecords.clear();
@@ -794,6 +825,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     floorGroupAnchors.clear();
     floorTextureRegistry.clear();
     previousFloorSignature = '';
+    previousPeekSignature = '';
     const l2Layer = baseSvg.querySelector('#layer-l2');
     if (l2Layer?.style) l2Layer.style.filter = '';
     for (const [id, node] of featureNodes) {
@@ -803,6 +835,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     }
     baseSvg.querySelector('#layer-damage')?.replaceChildren();
     ruinsLayer?.replaceChildren(); floodLayer?.replaceChildren();
+    floodKey = punchMask = punchKey = null;
     craterRecord = null; l1Record = null; runtimeDefs = null; ruinsLayer = null; floodLayer = null;
     featureNodes.clear(); floodRecords.clear(); previousEvents = null; previousAssets = null; previousPreviewIds.clear();
     featureGeometry = new WeakMap(); cachedFeatureGeometry = 0;

@@ -593,6 +593,12 @@ test('server authoritative action.cast and action.resolve enforce auto/gm-review
         check: { kind: 'none' },
         effects: { damage: [{ formula: '5', woundType: 'L', damageType: '钝击' }] },
       };
+      const staleCast = receive(player, m => m.operationId === 'cast-other-scene' && m.type.startsWith('action.cast.'));
+      player.send(JSON.stringify({
+        type: 'action.cast', operationId: 'cast-other-scene', sceneId: 'stale-scene',
+        casterTokenId: 'tok-hero', targetIds: ['tok-mob'], action: deterministicStrike,
+      }));
+      assert.equal((await staleCast).code, 'scene_not_active');
       const autoAckP = receive(player, m => m.operationId === 'cast-auto-1' && m.type.startsWith('action.cast.'));
       player.send(JSON.stringify({
         type: 'action.cast',
@@ -628,6 +634,19 @@ test('server authoritative action.cast and action.resolve enforce auto/gm-review
       const pendingResId = reviewAck.resolutionId;
 
       const duringPending = await snapshot(gm);
+      assert.equal(duringPending.state.preferences.chatSystem.messages.find(m => m.data?.resolutionId === pendingResId).data.sceneId, sceneId);
+      const otherScene = { ...structuredClone(duringPending.state.preferences.worldV2.scenes[0]), id: 'arena-other', name: 'Arena copy' };
+      await sendWorldOp(gm, 'activate-second-arena', [
+        { type: 'scene.upsert', payload: { scene: otherScene } },
+        { type: 'scene.activate', payload: { sceneId: otherScene.id } },
+      ]);
+      for (const [type, resolutionId] of [['action.resolve', pendingResId], ['action.undo', autoAck.resolutionId]]) {
+        const operationId = 'arena-' + type;
+        const denied = receive(gm, m => m.operationId === operationId && m.type.startsWith(type));
+        gm.send(JSON.stringify({ type, operationId, resolutionId, decision: 'apply' }));
+        assert.equal((await denied).code, 'scene_not_active');
+      }
+      await sendWorldOp(gm, 'return-to-first-arena', [{ type: 'scene.activate', payload: { sceneId } }]);
       const mobPending = duringPending.state.preferences.worldV2.scenes[0].tokens.find(t => t.id === 'tok-mob');
       assert.equal(mobPending.actorDelta.system.runtime.health.current, 25); // 未审批前不可扣血
 

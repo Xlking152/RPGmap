@@ -1044,6 +1044,19 @@ test('LAN validates closed gates and rolls back an entire group when one route h
     const inactivePath = move('cross-scene-path', 1);
     inactivePath.operations[0].payload.sceneId = inactive.id;
     await reject(inactivePath, 'scene_not_active');
+    // Both scenes have token-a. Ownership in the active scene must not
+    // authorize an operation on its namesake or commit a partial batch.
+    await reject({ type: 'world.operation', operationId: 'mixed-scene-runtime', baseRevision: 1, operations: [
+      { type: 'chat.append', payload: { text: 'must roll back' } },
+      { type: 'actor.runtime.perform', payload: {
+        tokenId: 'token-a', sceneId: inactive.id, operation: { type: 'health.damage', amount: 1 },
+      } },
+    ] }, 'scene_not_active');
+    await reject({ type: 'world.operation', operationId: 'cross-scene-access', baseRevision: 1, operations: [
+      { type: 'token.access.patch', payload: {
+        tokenId: 'token-a', sceneId: inactive.id, patch: { vision: { preciseRangeOverrideMeters: 12 } },
+      } },
+    ] }, 'scene_not_active');
     await reject({ type: 'world.operation', operationId: 'forged-feature-entry', baseRevision: 1,
       operations: [{ type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', placement: 'feature', featureId: 'gate-north' } }] }, 'feature_transition_forbidden');
     await sendWorldOperationsAndWait(gm.ws, {

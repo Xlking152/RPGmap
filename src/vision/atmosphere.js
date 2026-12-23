@@ -62,9 +62,10 @@ export function installAtmosphere(map, doc) {
     canvas.style.height = size.y + 'px';
     position();
     draw(0);
-    if (!motion?.matches && weather !== 'clear') frame = win.requestAnimationFrame(tick);
+    if (!motion?.matches && doc.documentElement?.dataset?.reduceMotion !== 'true' && weather !== 'clear') frame = win.requestAnimationFrame(tick);
   }
   motion?.addEventListener('change', refresh);
+  doc.addEventListener('rpgmap:display-change', refresh);
   doc.addEventListener('visibilitychange', refresh);
   map.on('move viewreset', position);
   map.on('resize', refresh);
@@ -85,6 +86,7 @@ export function installAtmosphere(map, doc) {
     destroy() {
       if (frame != null) win.cancelAnimationFrame(frame);
       motion?.removeEventListener('change', refresh);
+      doc.removeEventListener('rpgmap:display-change', refresh);
       doc.removeEventListener('visibilitychange', refresh);
       map.off('move viewreset', position);
       map.off('resize', refresh);

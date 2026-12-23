@@ -239,7 +239,8 @@ export function createSelectionController(state, notify) {
       }, true);
 
       listen(documentNode, 'keydown', event => {
-        if (event.code !== 'Space' || editableTarget(event.target)) return;
+        if (event.code !== 'Space' || event.defaultPrevented || event.isComposing || editableTarget(event.target)
+          || event.target?.closest?.('button,summary,a[href],dialog,[role="dialog"],[role="button"],[data-keyboard-trap]')) return;
         spaceHeld = true;
         event.preventDefault();
       }, true);

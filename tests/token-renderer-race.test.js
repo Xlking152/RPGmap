@@ -16,7 +16,7 @@ function rendererFixture() {
   let nextFrame = 1;
   let currentTime = 0;
   const element = () => ({
-    style: { setProperty() {} }, hidden: false, append() {}, replaceChildren() {},
+    style: { setProperty() {} }, hidden: false, append() {}, replaceChildren() {}, remove() {},
   });
   const host = element();
   const documentNode = {
@@ -100,6 +100,18 @@ function rendererFixture() {
     },
   };
 }
+
+test('local reduced motion applies to confirmed and predicted routes and teardown clears token views', () => {
+  const f = rendererFixture();
+  f.api.map.getContainer().ownerDocument.documentElement = { dataset: { reduceMotion: 'true' } };
+  f.token.x = 3;
+  f.documentMove();
+  assert.equal(f.api.renderer.isTokenMoving('token'), false);
+  assert.equal(f.api.renderer.getVisualTokenPoint('token').x, 3);
+  assert.equal(f.api.renderer.predictTokenVisualRoute('token', [{ x: 5, y: 0 }]), false);
+  f.api.emit('app:destroy');
+  assert.deepEqual(f.api.renderer.getVisibleTokenIds(), []);
+});
 
 test('confirmed route starts immediately and its first RAF advances from the current visual point', () => {
   const fixture = rendererFixture();

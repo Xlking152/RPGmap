@@ -7,7 +7,7 @@ function isEditableElement(node) {
   if (node.isContentEditable === true) return true;
   const ce = node.getAttribute?.('contenteditable');
   if (ce === '' || ce === 'true' || ce === 'plaintext-only') return true;
-  if (node.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""],[data-keyboard-trap]')) {
+  if (node.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[data-keyboard-trap],dialog,[role="dialog"],[role="textbox"],.entity-sheet,.ui-command-menu[open]')) {
     return true;
   }
   return false;
@@ -19,6 +19,7 @@ function isEditableElement(node) {
  * pressing Ctrl/Meta/Alt modified combos).
  */
 export function isKeyboardShortcutBlocked(event, documentNode = globalThis.document) {
+  if (event?.defaultPrevented || event?.isComposing) return true;
   if (event && (event.ctrlKey || event.metaKey || event.altKey)) return true;
   if (isEditableElement(event?.target)) return true;
   if (isEditableElement(documentNode?.activeElement)) return true;

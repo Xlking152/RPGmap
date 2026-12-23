@@ -68,7 +68,7 @@ export function createLightSpillLayer(api, documentNode) {
     pane.append(svg);
   }
 
-  let lastSig = '';
+  let lastSig = '', lastLayout, clipPath, selfGradient, selfCircle;
   const prefix = `p6ls-${++uidCounter}`;
   const zones = listRoofAutoHideZones(api.mapPackage);
 
@@ -91,6 +91,7 @@ export function createLightSpillLayer(api, documentNode) {
   return {
     clear() {
       if (lastSig === 'empty') return;
+      lastLayout = clipPath = selfGradient = selfCircle = null;
       defs.replaceChildren();
       contentRoot.replaceChildren();
       api.floors?.updatePeekPolygons?.([]);
@@ -106,15 +107,17 @@ export function createLightSpillLayer(api, documentNode) {
       if (ambientMode === 'bright' && !hasLit && !peek) return this.clear();
       // The observer clip already limits light to exactly the exposed area.
       const closedRoofPolygons = peek ? [] : computeClosedRoofPolygons(activeFloorId);
-      const sig = JSON.stringify([
+      const layout = JSON.stringify([
         ambientMode,
-        geometryVersion,
-        lightVersion,
+        geometryVersion ?? occluders,
+        lightVersion ?? lights,
+        scene?.id,
+        metersPerUnit,
         activeFloorId,
-        observer ? [observer.x, observer.y, observer.elevationMeters, maxVisionMeters] : null,
         closedRoofPolygons,
         api.floors?.getRoofMode?.() || 'auto',
       ]);
+      const sig = layout + JSON.stringify(observer ? [observer.x, observer.y, observer.elevationMeters, maxVisionMeters] : null);
       if (sig === lastSig) return;
       lastSig = sig;
       svg.hidden = false;
@@ -135,6 +138,18 @@ export function createLightSpillLayer(api, documentNode) {
         api.floors?.updatePeekPolygons?.([]);
       }
 
+      // Moving the eye only changes the clip path and central light falloff.
+      // Keep every stationary fixture, gradient and roof cut in the DOM.
+      if (layout === lastLayout && clipPath && data.vLosPolygon?.length >= 3) {
+        clipPath.setAttribute('d', polygonToSvgPath(data.vLosPolygon));
+        for (const element of [selfGradient, selfCircle]) if (element) {
+          element.setAttribute('cx', observer.x);
+          element.setAttribute('cy', observer.y);
+        }
+        return;
+      }
+      lastLayout = layout;
+      clipPath = selfGradient = selfCircle = null;
       defs.replaceChildren();
       contentRoot.replaceChildren();
 
@@ -143,7 +158,8 @@ export function createLightSpillLayer(api, documentNode) {
       if (data.vLosPolygon && data.vLosPolygon.length >= 3) {
         const clipId = `${prefix}-vlos-clip`;
         const clip = svgEl(documentNode, 'clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' });
-        clip.append(svgEl(documentNode, 'path', { d: polygonToSvgPath(data.vLosPolygon) }));
+        clipPath = svgEl(documentNode, 'path', { d: polygonToSvgPath(data.vLosPolygon) });
+        clip.append(clipPath);
         defs.append(clip);
         vLosClipAttr = `url(#${clipId})`;
       }
@@ -190,9 +206,11 @@ export function createLightSpillLayer(api, documentNode) {
           sg.append(svgEl(documentNode, 'stop', { offset: '65%', 'stop-color': '#000000', 'stop-opacity': '0.88' }));
           sg.append(svgEl(documentNode, 'stop', { offset: '100%', 'stop-color': '#000000', 'stop-opacity': '0' }));
           defs.append(sg);
-          punchGroup.append(svgEl(documentNode, 'circle', {
+          selfGradient = sg;
+          selfCircle = svgEl(documentNode, 'circle', {
             cx: observer.x, cy: observer.y, r: selfRadiusUnits * 1.4, fill: `url(#${selfGradId})`,
-          }));
+          });
+          punchGroup.append(selfCircle);
         }
         const lightPunchGroup = svgEl(documentNode, 'g', roofMaskAttr ? { mask: roofMaskAttr } : {});
         data.lightPolygons.forEach((lp, idx) => {
@@ -269,6 +287,8 @@ export function createLightSpillLayer(api, documentNode) {
       contentRoot.append(lightGroup);
     },
     dispose() {
+      lastLayout = clipPath = selfGradient = selfCircle = null;
+      svg.replaceChildren();
       if (overlay) {
         try { overlay.remove(); } catch {}
         overlay = null;

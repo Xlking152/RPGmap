@@ -84,8 +84,8 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
         { id: 'door-north', name: '北城门', kind: 'door', center: [100, 40] },
       ],
     }),
-    async commitOperations({ operations, operationId, sourceLabel }) {
-      commits.push({ operations, operationId, sourceLabel });
+    async commitOperations({ operations, operationId, sourceLabel, sceneOrigin }) {
+      commits.push({ operations, operationId, sourceLabel, sceneOrigin });
       const worldV2 = world.state.preferences.worldV2;
       const getScene = sceneId => worldV2.scenes.find(s => s.id === (sceneId || worldV2.activeSceneId)) || worldV2.scenes[0];
       for (const op of operations) {
@@ -429,6 +429,44 @@ test('spawn_token creates summon actor + token and remove_token deletes it', asy
   assert.equal(world.state.preferences.worldV2.scenes[0].tokens.length, 3);
 });
 
+test('MCP scene selection distinguishes current turn order, GM inspection, invalid references and draft activation', async () => {
+  const { runtime, world, commits } = createHarness();
+  const call = async (name, args) => {
+    const rpc = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 101, method: 'tools/call', params: { name, arguments: args } });
+    const response = JSON.parse(rpc.result.content[0].text);
+    assert.equal(Boolean(rpc.result.isError), response.status === 'error');
+    return response;
+  };
+  world.state.preferences.combatSystem.combat = { state: 'active', round: 1, turnIndex: 0, combatants: [{ id: 'hero', tokenId: 'tok-hero' }] };
+  const other = await call('get_map_state', { sceneId: 'scene-2' });
+  assert.equal(other.sceneId, 'scene-2');
+  assert.equal(other.activeSceneId, 'scene-1');
+  assert.equal(other.combat.active, false);
+  assert.equal((await call('get_map_state', {})).combat.active, true);
+  assert.equal((await call('get_map_state', { sceneId: ['scene-2'] })).code, 'invalid_scene_id');
+  assert.equal((await call('get_map_state', { sceneId: 'missing' })).code, 'scene_not_found');
+  assert.equal((await call('play_audio', { sceneId: 'scene-2', ambienceId: 'rain' })).code, 'scene_not_active');
+  assert.equal((await call('push_handout', { sceneId: 'scene-2', title: '密函', content: '正文' })).code, 'scene_not_active');
+  assert.equal((await call('execute_operations', { sceneId: 'scene-2', calls: [
+    { tool: 'clear_area_attacks', arguments: {} },
+  ] })).code, 'scene_not_active');
+  assert.equal((await call('execute_operations', { calls: [
+    { tool: 'switch_scene', arguments: { sceneId: 'scene-2' } },
+    { tool: 'clear_area_attacks', arguments: { sceneId: 'scene-1' } },
+  ] })).code, 'scene_not_active');
+  assert.equal(commits.length, 0);
+  assert.equal(world.state.preferences.worldV2.activeSceneId, 'scene-1');
+  const ok = await call('execute_operations', { sceneId: 'scene-1', calls: [
+    { tool: 'switch_scene', arguments: { sceneId: 'scene-2' } },
+    { tool: 'clear_area_attacks', arguments: {} },
+  ] });
+  assert.equal(ok.status, 'committed');
+  assert.equal(ok.sceneId, 'scene-2');
+  assert.equal(ok.operationId, commits[0].operationId);
+  assert.deepEqual(commits[0].sceneOrigin, { worldId: 'world-test', activeSceneId: 'scene-1' });
+  assert.equal(commits[0].operations[1].payload.sceneId, 'scene-2');
+});
+
 test('use_door and switch_scene commit authoritative door and scene operations', async () => {
   const { runtime, commits, world } = createHarness();
   const doorReply = await runtime.handleRpcMessage({
@@ -612,6 +650,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
     enabled: true,
     mcpSecret: 'top-secret',
     allowLoopback: false,
+    audioPackStore: { listPacks: async () => [{ packId: 'town-ambience' }] },
     getWorld: () => world,
     getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
     commitOperations: async () => ({ revision: world.revision + 1, results: [] }),
@@ -631,6 +670,15 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   assert.equal(resGet.body.name, 'rpgmap-mcp');
   assert.equal(resGet.body.tools.length, 43);
   assert.equal(resGet.body.readOnly, false);
+
+  const audio = makeRes();
+  await handler.handleRequest({
+    method: 'POST', headers: { authorization: 'Bearer top-secret', 'content-type': 'application/json' },
+    socket: { remoteAddress: '10.0.0.5' },
+    rawBody: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_audio_playlists', arguments: {} } }),
+  }, audio, new URL('http://localhost/mcp'));
+  assert.equal(audio.status, 200);
+  assert.deepEqual(JSON.parse(audio.body.result.content[0].text).packs, [{ packId: 'town-ambience' }]);
 
   // Untrusted browser Origin is rejected on loopback without secret
   const loopbackHandler = createMcpHttpHandler({

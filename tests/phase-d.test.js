@@ -305,7 +305,7 @@ test('Phase D Module 4: app version alignment and release-map registration', asy
   const html = await readFile(path.join(repoRoot, 'index.html'), 'utf8');
   const changelog = await readFile(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
   const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+(?:-rc\.[1-9]\d*)?$/);
   assert.match(html, new RegExp(`content="${escapedVersion}"`));
   assert.match(html, new RegExp(`RPGmap ${escapedVersion}`));
   assert.match(changelog, new RegExp(`^## v${escapedVersion}$`, 'm'));

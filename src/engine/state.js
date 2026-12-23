@@ -858,8 +858,8 @@ export function createDamagePreview(area, features, categories, options = {}) {
     const normalFeatures = eligibleFeatures.filter((feature) => feature.severeOnly !== true);
     const polygon = attackAreaToPolygon(areaSnapshot);
     const geometryHits = [
-        ...hitTestFeatures(areaSnapshot, normalFeatures, allowedCategories, options),
-        ...hitTestFeatures(areaSnapshot, severeOnlyFeatures, null, options),
+        ...hitTestFeatures(polygon, normalFeatures, allowedCategories, options),
+        ...(severeOnlyFeatures.length ? hitTestFeatures(polygon, severeOnlyFeatures, null, options) : []),
     ];
     const objectIds = [];
     const clipHits = [];
@@ -1127,7 +1127,7 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
     if (hitFeatureIds.length > 0) {
         const hitFeatures = hitFeatureIds.map((id) => featureById.get(id)).filter(Boolean);
         const allWater = hitFeatures.length > 0 && hitFeatures.every((f) => f.isWater === true && f.bridgeOverWater !== true);
-        if (allWater) return { state, transition: { nextTier: 'L2', skipped: true, reason: 'water_immune' } };
+        if (allWater) return { state, preview, transition: { nextTier: 'L2', skipped: true, reason: 'water_immune' } };
         for (const feature of hitFeatures) {
             const fid = String(feature.id);
             if (feature.isWater === true && feature.bridgeOverWater !== true) {
@@ -1181,7 +1181,7 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
         }
     } else if (mode !== 'to_rubble') {
         const hitWater = pointInsideAnyPolygon(center, liquidBodies.map((b) => b.polygon));
-        if (hitWater) return { state, transition: { nextTier: 'L2', skipped: true, reason: 'water_immune' } };
+        if (hitWater) return { state, preview, transition: { nextTier: 'L2', skipped: true, reason: 'water_immune' } };
         if (canCraterGround) {
             // 空地递进：查当前重叠区最高已破坏层级（L0 优先 > L1 > L2）
             const inL0 = pointInsideAnyPolygon(center, currentScene.l0DepthBands || []);
@@ -1220,7 +1220,7 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
     const hitLights = [...hitLightsById.values()];
     if (!objectIds.length && !clipHits.length && !craterPolygon && !floorSlabHits.length && !roofBreaches.length
       && !hitLights.length && !layerOps.some((op) => !op.skipped)) {
-        return { state, transition: { nextTier: 'L2', skipped: true, reason: mode === 'to_rubble' ? 'stops_at_rubble' : 'no_effect' } };
+        return { state, preview, transition: { nextTier: 'L2', skipped: true, reason: mode === 'to_rubble' ? 'stops_at_rubble' : 'no_effect' } };
     }
     const event = {
         id: nextEventId(events),
@@ -1245,6 +1245,7 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
     const committed = nextState.sceneEvents.at(-1);
     return {
         state: nextState,
+        preview,
         event: committed,
         destroyedLightIds: committed.destroyedLightIds || [],
         lightStateSnapshots: committed.lightStateSnapshots || [],
@@ -1564,9 +1565,9 @@ function blockerPolygons(scene, features, breaches) {
 function connectionIsClear(connector, blockers) {
     if (!connector) return true;
     const cBounds = polygonBounds(connector);
-    return blockers.every((blocker) => {
-        if (!boundsOverlap(cBounds, polygonBounds(blocker))) return true;
-        try { return intersectionArea(connector, blocker) <= 1e-6; } catch { return false; }
+    return blockers.every(({polygon, bounds}) => {
+        if (!boundsOverlap(cBounds, bounds)) return true;
+        try { return intersectionArea(connector, polygon) <= 1e-6; } catch { return false; }
     });
 }
 
@@ -1580,6 +1581,8 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     const elevZones = Array.isArray(terrainElevationZones)
         ? terrainElevationZones
         : (Array.isArray(rules?.terrainElevationZones) ? rules.terrainElevationZones : []);
+    if (!scene.craterRegions?.length && !elevZones.length
+        && (rules.mode === 'static-bfs' || (!scene.clipHits?.length && !scene.destroyedObjectIds?.length))) return [];
     if (scale !== 1) {
         // Evaluate distances, widths and numeric tolerances in meters; only
         // derived render geometry is converted back to map coordinates.
@@ -1668,7 +1671,7 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
         }));
 
     const breaches = [];
-    const blockers = blockerPolygons(scene, features, breaches);
+    const blockers = blockerPolygons(scene, features, breaches).map(polygon => ({polygon, bounds: polygonBounds(polygon)}));
     const hills = tactical ? depressions.filter(zone => zone.elevationMeters > 0) : [];
     // On a ridge only the deeper overlap of repeated hits may be below
     // water. Avoid lowering an entire crater to its deepest point.
@@ -1684,8 +1687,8 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
         if (!tactical) return [patch];
         let surface = patch.polygon;
         for (const wall of blockers) {
-            if (!boundsOverlap(patch.bounds, polygonBounds(wall))) continue;
-            surface = polygonDifference(surface, wall);
+            if (!boundsOverlap(patch.bounds, wall.bounds)) continue;
+            surface = polygonDifference(surface, wall.polygon);
             if (!surface.length) return [];
         }
         const parts = [];

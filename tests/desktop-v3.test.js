@@ -22,6 +22,19 @@ test('desktop data is per-user and cannot share the program resources directory'
   assert.throws(() => resolveDesktopPaths({ packaged: true, resourcesPath: path.join(tmpdir(), 'program', 'resources'), projectRoot: root, env: { RPGMAP_DATA_DIR: path.join(tmpdir(), 'program', 'user') } }), /不能位于程序资源目录/);
 });
 
+test('v4 previews keep configuration, discovery and worlds out of the stable profile', () => {
+  const local = path.join(tmpdir(), 'account');
+  const env = { LOCALAPPDATA: local, RPGMAP_DATA_DIR: path.join(local, 'stable-data'), RPGMAP_DISCOVERY_DIR: local };
+  const options = { packaged: true, preview: true, resourcesPath: path.join(tmpdir(), 'program', 'resources'), projectRoot: root };
+  const preview = resolveDesktopPaths({ ...options, env });
+  assert.equal(preview.discoveryDir, path.join(local, 'RPGmap-Preview-4'));
+  assert.equal(preview.dataRoot, path.join(preview.discoveryDir, 'UserData'));
+  assert.equal(preview.configurationDir, path.join(preview.dataRoot, 'config'));
+  assert.equal(resolveDesktopPaths({ ...options, preview: false, env }).dataRoot, env.RPGMAP_DATA_DIR);
+  const testEnv = { ...env, NODE_ENV: 'test', RPGMAP_DATA_DIR: path.join(local, 'temporary') };
+  assert.equal(resolveDesktopPaths({ ...options, env: testEnv }).dataRoot, testEnv.RPGMAP_DATA_DIR);
+});
+
 test('desktop navigation accepts only its exact loopback origin', () => {
   const origin = 'http://127.0.0.1:30000';
   assert.equal(isLocalApplicationUrl(`${origin}/#gmSecret=private`, origin), true);

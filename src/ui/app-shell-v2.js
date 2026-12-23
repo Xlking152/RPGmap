@@ -271,7 +271,7 @@ export function createAppShellUiV2() {
 
         infiniteAmmoRow = documentNode.createElement('label');
         infiniteAmmoRow.className = 'field';
-        infiniteAmmoRow.style.cssText = 'padding:4px 6px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;';
+        infiniteAmmoRow.style.padding = '4px 6px';
         infiniteAmmoRow.innerHTML = '<span>无限弹药模式</span>';
         infiniteAmmoCheckbox = documentNode.createElement('input');
         infiniteAmmoCheckbox.type = 'checkbox';

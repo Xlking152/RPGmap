@@ -1,4 +1,5 @@
 import { createActorFromImport, addFormToActor } from './model.js';
+import { isKeyboardShortcutBlocked } from '../ui/keyboard-guard.js';
 import {
   describeActor,
   describeActorSheet as describeActorSheetDocument,
@@ -3022,8 +3023,8 @@ export function createEntityUiTool(options = {}) {
 
       documentNode.addEventListener('keydown', async event => {
         if (tokenController.handleKeydown(event)) return;
-        if (event.defaultPrevented || editableEntityTarget(event.target)
-          || event.key.toLowerCase() !== 'v' || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.repeat || editableEntityTarget(event.target)
+          || event.key.toLowerCase() !== 'v' || isKeyboardShortcutBlocked(event, documentNode)) return;
         if (!selectedTokenId) return;
         const token = api.tokens.get?.(selectedTokenId);
         const actor = token ? store.actor(token.actorId) : null;

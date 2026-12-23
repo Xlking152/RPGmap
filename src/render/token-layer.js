@@ -140,7 +140,8 @@ export function createTokenRendererSystem() {
 
       const documentNode = api.map.getContainer().ownerDocument || document;
       const windowNode = documentNode.defaultView || globalThis;
-      const reducedMotion = windowNode.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+      const motionQuery = windowNode.matchMedia?.('(prefers-reduced-motion: reduce)');
+      const reducedMotion = () => motionQuery?.matches || documentNode.documentElement?.dataset?.reduceMotion === 'true';
       const requestFrame = callback => windowNode.requestAnimationFrame
         ? windowNode.requestAnimationFrame(callback)
         : windowNode.setTimeout(() => callback(windowNode.performance?.now?.() || Date.now()), 16);
@@ -193,7 +194,6 @@ export function createTokenRendererSystem() {
       const preparedRoutes = new Map();
       let eventRenderFrame = null;
       const pendingRenderIds = new Set();
-      const pendingPositionIds = new Set();
       let pendingFullRender = false;
       let selectedIds = new Set(api.selection?.getSelectedTokenIds?.() || []);
       let destroyed = false;
@@ -475,10 +475,14 @@ export function createTokenRendererSystem() {
         // A newer committed destination supersedes the unfinished route. In particular,
         // returning to an earlier waypoint must not keep the old route's final endpoint.
         if (active) cancelMotion(id);
-        if (sameTokenPoint(current, target) || reducedMotion) {
+        if (sameTokenPoint(current, target) || reducedMotion()) {
           preparedRoutes.delete(id);
           visualPoints.set(id, target);
-          view.setLatLng(worldToLatLng(target, api.mapPackage.height));
+          if (!sameTokenPoint(current, target)) {
+            const latlng = worldToLatLng(target, api.mapPackage.height);
+            view.setLatLng(latlng);
+            statusViews.get(id)?.setLatLng(latlng);
+          }
           return;
         }
         let path = preparedRoutes.get(id) || [];
@@ -520,12 +524,15 @@ export function createTokenRendererSystem() {
           if (updateSummary) renderSummary();
           return;
         }
+        const previous = models.get(id);
         models.set(id, model);
         let view = views.get(id);
+        const icon = tokenIcon(api, model);
+        const oldIcon = view?.options.icon;
         if (!view) {
           const point = normalizeTokenPoint(model);
           view = L.marker(worldToLatLng(point, api.mapPackage.height), {
-            icon: tokenIcon(api, model), keyboard: true, pane: TOKEN_PANE,
+            icon, keyboard: true, pane: TOKEN_PANE,
             title: model.showName ? model.name : 'Token', rpgTokenId: id,
           }).addTo(tokenLayer);
           visualPoints.set(id, point);
@@ -542,10 +549,17 @@ export function createTokenRendererSystem() {
           views.set(id, view);
         }
         moveView(model, view);
-        view.setZIndexOffset?.(model.selected ? 10000 : 0);
-        view.options.title = model.showName ? model.name : 'Token';
-        view.setIcon(tokenIcon(api, model));
-        setTooltip(api, documentNode, view, model);
+        if (previous?.selected !== model.selected) view.setZIndexOffset?.(model.selected ? 10000 : 0);
+        if (oldIcon && oldIcon.options?.html !== icon.options?.html) view.setIcon(icon);
+        const title = model.showName ? model.name : 'Token';
+        if (view.options.title !== title) {
+          view.options.title = title;
+          const node = view.getElement?.();
+          if (node) node.title = title;
+        }
+        if (!previous || previous.name !== model.name || previous.showName !== model.showName
+          || previous.elevationMeters !== model.elevationMeters
+          || oldIcon?.options?.iconSize[0] !== icon.options?.iconSize[0]) setTooltip(api, documentNode, view, model);
         renderStatus(model, token, resolved.statusSnapshot);
         if (updateSummary) renderSummary();
       }
@@ -579,11 +593,9 @@ export function createTokenRendererSystem() {
         if (pendingFullRender) render();
         else {
           for (const id of pendingRenderIds) renderToken(id, { summary: false });
-          for (const id of pendingPositionIds) if (!pendingRenderIds.has(id)) renderTokenPosition(id);
           if (pendingRenderIds.size) renderSummary();
         }
         pendingRenderIds.clear();
-        pendingPositionIds.clear();
         pendingFullRender = false;
       }
 
@@ -619,12 +631,9 @@ export function createTokenRendererSystem() {
             renderTokenPosition(id, token);
           }
         } else {
-          for (const id of ids) {
-            pendingPositionIds.delete(id);
-            pendingRenderIds.add(id);
-          }
+          for (const id of ids) pendingRenderIds.add(id);
         }
-        if (eventRenderFrame === null && (pendingFullRender || pendingRenderIds.size || pendingPositionIds.size))
+        if (eventRenderFrame === null && (pendingFullRender || pendingRenderIds.size))
           eventRenderFrame = requestFrame(flushEventRender);
       }
 
@@ -668,6 +677,8 @@ export function createTokenRendererSystem() {
         tokenLayer.clearLayers();
         statusLayer.clearLayers();
         statusViews.clear();
+        models.clear(); views.clear(); visualPoints.clear(); pendingRenderIds.clear();
+        stacks.clear(); crowded.clear(); selectedIds.clear();
         api.map.removeLayer?.(tokenLayer);
         api.map.removeLayer?.(statusLayer);
         summary.remove();
@@ -691,6 +702,7 @@ export function createTokenRendererSystem() {
           return true;
         },
         predictTokenVisualRoute(tokenId, points = []) {
+          if (reducedMotion()) return false;
           const id = String(tokenId || '');
           const view = views.get(id);
           const route = points.map(normalizeTokenPoint).filter(Boolean);

@@ -43,7 +43,7 @@ function handleIcon(label, secondary = false) {
 
 function resolvedOrigin(api, area) {
   if (area?.anchor?.type === 'marker') {
-    const marker = (api.getState?.()?.markers || []).find(item => String(item.id) === String(area.anchor.markerId));
+    const marker = (readRuntimeState(api).markers || []).find(item => String(item.id) === String(area.anchor.markerId));
     if (marker) return { x: Number(marker.x), y: Number(marker.y) };
   }
   if (area?.anchor?.type === 'token') {
@@ -85,6 +85,7 @@ export function createSceneAreaHandleSystem() {
       let saving = false;
       let destroyed = false;
       let renderTimer = null;
+      let draftPolygon = null;
 
       const maxSize = Math.max(Number(api.mapPackage.width) || 1, Number(api.mapPackage.height) || 1) * MAX_AREA_SCALE;
 
@@ -93,13 +94,19 @@ export function createSceneAreaHandleSystem() {
         renderTimer = null;
       }
 
-      function drawPreview(area) {
+      function resetPreview() {
+        draftPolygon = null;
         previewLayer.clearLayers();
+      }
+
+      function drawPreview(area) {
         if (!area) return;
         let points;
         try { points = attackAreaToPolygon(area); }
-        catch { return; }
-        L.polygon(points.map(([x, y]) => worldToLatLng({ x, y }, api.mapPackage.height)), {
+        catch { resetPreview(); return; }
+        const coords = points.map(([x, y]) => worldToLatLng({ x, y }, api.mapPackage.height));
+        if (draftPolygon) return draftPolygon.setLatLngs?.(coords);
+        draftPolygon = L.polygon(coords, {
           pane: 'aoePane',
           color: '#176d76',
           weight: 3,
@@ -149,7 +156,7 @@ export function createSceneAreaHandleSystem() {
         if (saving || destroyed || api.world?.isSceneTransitionPending?.()) return false;
         const selected = api.sceneAreas.getSelected();
         if (!selected) return false;
-        const state = api.getState();
+        const state = readRuntimeState(api);
         const world = state.preferences?.worldV2;
         const scene = world?.scenes?.find(item => String(item.id) === String(world.activeSceneId));
         const attackAreas = clone(scene?.attackAreas || state.attackAreas || []);
@@ -192,7 +199,7 @@ export function createSceneAreaHandleSystem() {
           api.showToast?.(message, 'error');
         } finally {
           saving = false;
-          previewLayer.clearLayers();
+          resetPreview();
           draft = null;
           dragBase = null;
           api.sceneAreas.render?.();
@@ -219,7 +226,7 @@ export function createSceneAreaHandleSystem() {
         if (destroyed || dragging || saving) return;
         handleLayer.clearLayers();
         handles.clear();
-        previewLayer.clearLayers();
+        resetPreview();
         const selected = api.sceneAreas.getSelected();
         if (!selected || selected.visible === false) {
           selectedAreaId = null;
@@ -247,7 +254,7 @@ export function createSceneAreaHandleSystem() {
       for (const name of ['scene:switch-starting', 'scene:reset-starting']) {
         off.push(api.on?.(name, () => {
           clearRenderTimer(); dragging = false; draft = null; dragBase = null; selectedAreaId = null;
-          handleLayer.clearLayers(); previewLayer.clearLayers(); handles.clear();
+          handleLayer.clearLayers(); resetPreview(); handles.clear();
         }));
       }
       off.push(api.on?.('scene:content-change', event => {
@@ -272,7 +279,7 @@ export function createSceneAreaHandleSystem() {
         mapElement.removeEventListener('click', renderSoon, true);
         panel?.removeEventListener('click', renderSoon, true);
         handleLayer.clearLayers();
-        previewLayer.clearLayers();
+        resetPreview();
         api.map.removeLayer?.(handleLayer);
         api.map.removeLayer?.(previewLayer);
         off.splice(0).forEach(dispose => dispose?.());
