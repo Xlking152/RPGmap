@@ -51,16 +51,14 @@ export function previewSceneArea(scene, map, area, floorId) {
   const resolved = resolveAreaGeometry(scene, map, area, floorId);
   const enabled = resolved.destructionEnabled && resolved.destructionMode !== 'none';
   const categories = enabled ? resolved.destructionTargets : [];
-  const preview = createDamagePreview(enabled ? resolved : { ...resolved, destructionMode: 'none' }, map.features || [], categories, map);
   const before = { sceneEvents: scene.sceneEvents || [] };
-  let next = before;
-  if (enabled) {
-    next = resolved.destructionMode || map.destructionRules
-      ? commitProgressiveDamageEvent(before, resolved, map.features || [], categories, {
-        ...map, lights: resolveEffectiveSceneLights({ lights: scene.lights ?? map.lights }, before.sceneEvents),
-      }).state
-      : commitDamageEvent(before, resolved, preview);
-  }
+  // The progressive reducer already computes all feature intersections.
+  const simulation = enabled && (resolved.destructionMode || map.destructionRules)
+    ? commitProgressiveDamageEvent(before, resolved, map.features || [], categories, {
+      ...map, lights: resolveEffectiveSceneLights({ lights: scene.lights ?? map.lights }, before.sceneEvents),
+    }) : null;
+  const preview = simulation?.preview ?? createDamagePreview(enabled ? resolved : { ...resolved, destructionMode: 'none' }, map.features || [], categories, map);
+  const next = simulation?.state ?? (enabled ? commitDamageEvent(before, resolved, preview) : before);
   const event = next !== before ? next.sceneEvents.at(-1) : null;
   const polygon = attackAreaToPolygon(resolved);
   const targets = (scene.tokens || []).filter(t => t.actorId && areaContainsToken(t, map, resolved, polygon));

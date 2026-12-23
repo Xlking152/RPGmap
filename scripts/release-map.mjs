@@ -80,7 +80,7 @@ export const LANZHOU_REGION = Object.freeze({
 
 export function releaseMapFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
-  if (['3.8.0', '3.8.1', '3.8.2'].includes(baseVersion)) return LANZHOU_REGION;
+  if (['3.8.0', '3.8.1', '3.8.2', '4.0.0'].includes(baseVersion)) return LANZHOU_REGION;
   const version = maps.get(baseVersion);
   if (!version) throw new Error('未登记此应用版本的正式地图');
   const { fingerprint, published } = resolveLanzhouExportPreset(version);

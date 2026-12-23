@@ -35,6 +35,7 @@ import {
   verifyUserCredential,
 } from './access-control.mjs';
 import { createPortableStorage, ensurePortableStorage, migrateLegacyStorage } from './portable-storage.mjs';
+import { assertCurrentScene, assertSceneOrigin, resolveSceneContext } from '../../src/world/scene-context.js';
 import { assertSafeJson, assertWorldState, createCanonicalWorldValidator, createWorldSnapshotSizeValidator, isSameChat } from './world-schema.mjs';
 import {
   STATUS_OPERATION_CACHE_LIMIT,
@@ -108,7 +109,6 @@ import { emptyExploration, validateExploration, enqueueExploration, explorationD
   invalidateExploration, finishExplorationChunk, selectExplorationJob } from './exploration-queue.mjs';
 import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
 import { createMcpHttpHandler } from '../../mcp/index.mjs';
-import { createDamagePreview, commitDamageEvent, commitProgressiveDamageEvent } from '../../src/engine/state.js';
 import { resolveTokenActor } from '../../src/token/actor.js';
 import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/index.js';
 import {
@@ -636,8 +636,10 @@ function checkPortalRequest({ socket, sceneId, portalId, tokenIds }) {
     operationDenied('portal_identity_required', '需要有效玩家身份');
   }
   const current = world.state?.preferences?.worldV2;
-  if (!current || current.activeSceneId !== sceneId) operationDenied('portal_scene_changed', '当前场景已切换');
-  const sourceScene = canonicalScene(sceneId);
+  if (!current) operationDenied('portal_scene_changed', '当前场景已切换');
+  const scope = resolveSceneContext(current, user);
+  const sourceScene = scope.scene;
+  if (sourceScene.id !== sceneId) operationDenied('portal_scene_changed', '当前场景已切换');
   const mapPackage = visionMapForScene(sourceScene);
   const portal = findScenePortal(portalId, { scene: sourceScene, mapPackage });
   if (portal?.kind !== 'scene') operationDenied('portal_not_found', '场景入口不存在');
@@ -647,7 +649,7 @@ function checkPortalRequest({ socket, sceneId, portalId, tokenIds }) {
     operationDenied('portal_permission_denied', '请选择自己可控制的未锁定棋子');
   }
   const result = validatePortalUse({ portal, tokens: movers, scene: sourceScene, mapPackage,
-    canControlToken: id => sessionControlsToken(user, id), requireAllInRange: true });
+    canControlToken: id => sessionControlsToken(user, id, scope), requireAllInRange: true });
   if (!result.valid) operationDenied(result.code, result.reason);
   return { world: current, sourceScene, portal, mapPackage, movers };
 }
@@ -1282,9 +1284,8 @@ function sessionPermissions(session) {
     placementGrants: user?.placementGrants || { actorTypes: [], actorIds: [], markerKinds: [] },
   };
 }
-function canonicalRecord(tokenId) {
+function canonicalRecord(tokenId, scene) {
   const worldValue = world.state?.preferences?.worldV2;
-  const scene = worldValue?.scenes?.find(item => String(item?.id ?? '') === String(worldValue?.activeSceneId ?? ''));
   const token = scene?.tokens?.find(item => String(item?.id ?? '') === String(tokenId));
   const actor = token && worldValue?.actors?.find(item => String(item?.id ?? '') === String(token.actorId));
   return { world: worldValue, scene, token, actor };
@@ -1293,9 +1294,12 @@ function canonicalScene(sceneId) {
   const worldValue = world.state?.preferences?.worldV2;
   return worldValue?.scenes?.find(item => String(item?.id ?? '') === String(sceneId ?? '')) || null;
 }
-function sessionControlsToken(session, tokenId) {
+function sessionControlsToken(session, tokenId, scope = null) {
   const user = session.userId ? findUser(session.userId) : null;
-  const { token, actor } = canonicalRecord(tokenId);
+  if (!world.state?.preferences?.worldV2 ||
+      (session.role !== 'gm' && (session.identityStatus !== 'active' || !user || user.disabled))) return false;
+  const { scene } = scope || resolveSceneContext(world.state.preferences.worldV2, session);
+  const { token, actor } = canonicalRecord(tokenId, scene);
   return canPermission('token.control', {
     role: session.role,
     userId: session.userId,
@@ -1310,16 +1314,23 @@ function operationDenied(code, message) {
   error.code = code;
   throw error;
 }
-function authorizeOperations(session, operations) {
+function authorizeOperations(session, operations, scope) {
   if (worldTransitionPending || shuttingDown) operationDenied('world_transition_pending', 'World 正在切换，请等待重新连接');
   if (operations.some(operation => operation.type === 'scene.fog.explore')) {
     operationDenied('fog_explore_server_only', 'Fog exploration is derived from the authoritative vision source');
   }
   const shapesByScene = new Map();
   for (const operation of operations) {
+    if (session.role !== 'gm' && operation.type !== 'scene.activate') {
+      // Check every operation, including actor and token permissions, before
+      // consulting any map. Token IDs can be reused in different scenes.
+      const explicitScene = operation.type.startsWith('token.affiliation.') || operation.type === 'token.create'
+        || ['marker.upsert', 'marker.move', 'marker.delete'].includes(operation.type);
+      assertCurrentScene(scope, operation.payload?.sceneId, explicitScene);
+    }
     if (!operation.type.startsWith('scene.occlusion')
       && !(operation.type === 'scene.featureState.patch' && operation.payload?.patch?.vision !== undefined)) continue;
-    const sceneId = String(operation.payload?.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '');
+    const sceneId = String(operation.payload?.sceneId || scope.sceneId);
     const scene = canonicalScene(sceneId);
     const map = visionMapForScene(scene);
     let shapes = shapesByScene.get(sceneId);
@@ -1344,7 +1355,8 @@ function authorizeOperations(session, operations) {
   }
   if (session.role === 'gm') return operations;
   const user = findUser(session.userId);
-  const grants = user?.placementGrants || { actorTypes: [], actorIds: [], markerKinds: [] };
+  if (!user || user.disabled) operationDenied('identity_required', '需要有效玩家身份');
+  const grants = user.placementGrants || { actorTypes: [], actorIds: [], markerKinds: [] };
   const userPartyId = (() => {
     const actors = world.state?.preferences?.worldV2?.actors || [];
     const preferred = actors.find(actor => String(actor.id) === String(user?.defaultActorId || ''));
@@ -1360,10 +1372,10 @@ function authorizeOperations(session, operations) {
     'attribute.set-adjustment', 'bad-status.set-current',
   ]);
   const authorizeStatusTarget = target => {
-    const scope = String(target?.scope || '');
+    const targetScope = String(target?.scope || '');
     const targetId = String(target?.targetId || target?.id || '');
-    if ((scope === 'token' || scope === 'syntheticActor') && sessionControlsToken(session, targetId)) return;
-    if (scope === 'actor') {
+    if ((targetScope === 'token' || targetScope === 'syntheticActor') && sessionControlsToken(session, targetId, scope)) return;
+    if (targetScope === 'actor') {
       const actor = world.state?.preferences?.worldV2?.actors?.find(item => String(item?.id ?? '') === targetId);
       if (actor?.type === 'pc' && user?.ownership?.[targetId] === OWNERSHIP.OWNER) return;
     }
@@ -1371,7 +1383,7 @@ function authorizeOperations(session, operations) {
   };
   const authorizeMovedToken = (tokenId, denial = 'token_not_controlled') => {
     if (!tokenId) operationDenied('token_target_required', 'Player Token movement requires tokenId');
-    if (!sessionControlsToken(session, tokenId)) operationDenied(denial, 'Token is not controlled by this Player');
+    if (!sessionControlsToken(session, tokenId, scope)) operationDenied(denial, 'Token is not controlled by this Player');
     const combat = world.state?.preferences?.combatSystem?.combat;
     if (combat?.state === 'active' && Array.isArray(combat.combatants) && combat.combatants.length) {
       const current = combat.combatants[Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0))];
@@ -1382,10 +1394,6 @@ function authorizeOperations(session, operations) {
     const value = structuredClone(operation);
     const payload = value.payload || {};
     if (value.type === 'token.reposition') operationDenied('token_reposition_gm_only', 'Only the GM can reposition Tokens');
-    if (['token.move', 'token.movePath', 'token.slabDrop'].includes(value.type)
-      && String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '') !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-      operationDenied('scene_not_active', 'Players may move Tokens only in the active Scene');
-    }
     if (value.type === 'token.slabDrop') {
       authorizeMovedToken(String(payload.tokenId || ''), 'portal_permission_denied');
       return value;
@@ -1409,7 +1417,7 @@ function authorizeOperations(session, operations) {
       const tokenId = String(payload.tokenId || '');
       const actorId = String(payload.actorId || '');
       if (tokenId) {
-        if (!sessionControlsToken(session, tokenId)) operationDenied('token_not_controlled', 'Token is not controlled by this Player');
+        if (!sessionControlsToken(session, tokenId, scope)) operationDenied('token_not_controlled', 'Token is not controlled by this Player');
         const combat = world.state?.preferences?.combatSystem?.combat;
         if (combat?.state === 'active' && Array.isArray(combat.combatants) && combat.combatants.length) {
           const current = combat.combatants[Math.max(0, Math.min(combat.combatants.length - 1, Number(combat.turnIndex) || 0))];
@@ -1427,7 +1435,7 @@ function authorizeOperations(session, operations) {
       const tokenId = String(payload.tokenId || '');
       const actorId = String(payload.actorId || '');
       if (tokenId) {
-        if (!sessionControlsToken(session, tokenId)) {
+        if (!sessionControlsToken(session, tokenId, scope)) {
           operationDenied('token_not_controlled', 'Token is not controlled by this Player');
         }
         return value;
@@ -1444,13 +1452,10 @@ function authorizeOperations(session, operations) {
       return value;
     }
     if (value.type.startsWith('token.affiliation.')) {
-      if (String(payload.sceneId || '') !== String(world.state.preferences.worldV2.activeSceneId)) {
-        operationDenied('scene_not_active', 'Players may manage affiliations only in the active Scene');
-      }
       const spawn = value.type === 'token.affiliation.spawn';
       const targetId = String(spawn ? payload.ownerTokenId : payload.tokenId);
-      const { token, actor } = canonicalRecord(targetId);
-      if (!token || !sessionControlsToken(session, targetId)
+      const { token, actor } = canonicalRecord(targetId, scope.scene);
+      if (!token || !sessionControlsToken(session, targetId, scope)
         || (spawn ? actor?.type !== 'pc' || user?.ownership?.[actor.id] !== OWNERSHIP.OWNER
           : !token.affiliationType)) {
         operationDenied('token_not_controlled', 'Affiliation is not controlled by this Player');
@@ -1460,9 +1465,6 @@ function authorizeOperations(session, operations) {
     if (value.type === 'token.create') {
       if (payload.token?.affiliationType || payload.token?.ownerActorId || payload.token?.controllerPlayerId) {
         operationDenied('invalid_affiliation', 'Use the affiliation placement operation');
-      }
-      if (String(payload.sceneId || '') !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-        operationDenied('scene_not_active', 'Players may place Tokens only in the active Scene');
       }
       if (!payload.token || typeof payload.token !== 'object' || Array.isArray(payload.token)) {
         operationDenied('invalid_token_payload', 'token.create requires a Token object');
@@ -1491,12 +1493,9 @@ function authorizeOperations(session, operations) {
       return value;
     }
     if (value.type === 'marker.upsert') {
-      if (String(payload.sceneId || '') !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-        operationDenied('scene_not_active', 'Players may place Markers only in the active Scene');
-      }
       const kind = String(payload.marker?.kind || 'note');
       if (!grants.markerKinds?.includes(kind)) operationDenied('marker_placement_forbidden', 'Marker placement is not granted');
-      const scene = canonicalScene(payload.sceneId);
+      const scene = scope.scene;
       if (scene?.markers?.some(item => String(item?.id ?? '') === String(payload.marker?.id || ''))) {
         operationDenied('marker_exists', 'Players cannot replace an existing Marker');
       }
@@ -1508,16 +1507,13 @@ function authorizeOperations(session, operations) {
       return value;
     }
     if (value.type === 'marker.move' || value.type === 'marker.delete') {
-      if (String(payload.sceneId || '') !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-        operationDenied('scene_not_active', 'Players may modify Markers only in the active Scene');
-      }
-      const scene = canonicalScene(payload.sceneId);
+      const scene = scope.scene;
       const marker = scene?.markers?.find(item => String(item?.id ?? '') === String(payload.markerId || ''));
       if (!marker?.controllerUserIds?.includes(session.userId)) operationDenied('marker_not_controlled', 'Marker is not controlled by this Player');
       return value;
     }
     if (value.type === 'token.access.patch') {
-      const record = canonicalRecord(payload.tokenId);
+      const record = canonicalRecord(payload.tokenId, scope.scene);
       const keys = Object.keys(payload.patch || {});
       const visionOnly = keys.length === 1 && keys[0] === 'vision';
       if (!visionOnly || !record.token?.vision?.overrideUserIds?.includes(session.userId)) {
@@ -1537,50 +1533,33 @@ function authorizeOperations(session, operations) {
     }
     if (value.type === 'scene.door.use' || value.type === 'window.traverse' || value.type === 'scene.window.shutter') {
       const tokenId = String(payload.tokenId || '');
-      const sceneId = String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '');
-      if (sceneId !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-        operationDenied('scene_not_active', 'Players may interact with doors/windows only in the active Scene');
-      }
-      if (session.role !== 'gm') authorizeMovedToken(tokenId);
+      authorizeMovedToken(tokenId);
       return value;
     }
     if (value.type === 'light.place') {
-      const sceneId = String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '');
-      if (sceneId !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-        operationDenied('scene_not_active', 'Players may place lights only in the active Scene');
-      }
-      if (session.role !== 'gm') {
-        const rawLight = payload.light && typeof payload.light === 'object' ? payload.light : payload;
-        value.payload = {
-          ...payload,
-          sceneId,
-          light: { ...rawLight, ownerId: session.userId, createdByRole: 'player' },
-        };
-      }
+      const rawLight = payload.light && typeof payload.light === 'object' ? payload.light : payload;
+      value.payload = {
+        ...payload,
+        sceneId: scope.sceneId,
+        light: { ...rawLight, ownerId: session.userId, createdByRole: 'player' },
+      };
       return value;
     }
     if (value.type === 'light.move' || value.type === 'light.update' || value.type === 'light.remove') {
-      const sceneId = String(payload.sceneId || world.state?.preferences?.worldV2?.activeSceneId || '');
-      if (sceneId !== String(world.state?.preferences?.worldV2?.activeSceneId || '')) {
-        operationDenied('scene_not_active', 'Players may modify lights only in the active Scene');
-      }
-      if (session.role !== 'gm') {
-        const activeScene = (world.state?.preferences?.worldV2?.scenes || []).find(s => String(s.id) === sceneId);
-        const ids = value.type !== 'light.move' && Array.isArray(payload.lightIds) && payload.lightIds.length
-          ? payload.lightIds.map(String)
-          : (payload.lightId ? [String(payload.lightId)] : []);
-        if (!ids.length) operationDenied('invalid_light', 'Light ID is required');
-        for (const id of ids) {
-          const light = (activeScene?.lights || []).find(l => String(l.id) === id);
-          if (!light) operationDenied('light_not_found', `Light not found: ${id}`);
-          if (light.createdByRole !== 'player' || String(light.ownerId || '') !== String(session.userId || '')) {
-            operationDenied('light_not_owned', 'Players may only modify their own lights');
-          }
-          if (value.type === 'light.update' && light.state === 'destroyed') {
-            const patch = payload.patch || payload;
-            if (patch.repair === true || (patch.state && patch.state !== 'destroyed')) {
-              operationDenied('light_destroyed', 'Only the GM can repair or relight a destroyed light');
-            }
+      const ids = value.type !== 'light.move' && Array.isArray(payload.lightIds) && payload.lightIds.length
+        ? payload.lightIds.map(String)
+        : (payload.lightId ? [String(payload.lightId)] : []);
+      if (!ids.length) operationDenied('invalid_light', 'Light ID is required');
+      for (const id of ids) {
+        const light = (scope.scene.lights || []).find(l => String(l.id) === id);
+        if (!light) operationDenied('light_not_found', `Light not found: ${id}`);
+        if (light.createdByRole !== 'player' || String(light.ownerId || '') !== String(session.userId || '')) {
+          operationDenied('light_not_owned', 'Players may only modify their own lights');
+        }
+        if (value.type === 'light.update' && light.state === 'destroyed') {
+          const patch = payload.patch || payload;
+          if (patch.repair === true || (patch.state && patch.state !== 'destroyed')) {
+            operationDenied('light_destroyed', 'Only the GM can repair or relight a destroyed light');
           }
         }
       }
@@ -2073,9 +2052,7 @@ const mcpHandler = createMcpHttpHandler({
     canonicalMovementRuleset: serverRuleset,
     isCanonicalData: assertCanonicalWorldState.isImmutableData,
   }),
-  createDamagePreview,
-  commitDamageEvent,
-  commitProgressiveDamageEvent,
+  audioPackStore,
   onPingMap: payload => broadcastWorld({ type: 'map:ping', payload }),
   onAudioSync: payload => broadcastWorld({ type: 'audio:sync', payload }),
   onPushHandout: payload => {
@@ -2088,7 +2065,7 @@ const mcpHandler = createMcpHttpHandler({
   },
   readBody: (req, limit) => requestBody(req, limit),
   sendJson,
-  async commitOperations({ operations, operationId, sourceLabel = 'MCP' }) {
+  async commitOperations({ operations, operationId, sceneOrigin, sourceLabel = 'MCP' }) {
     return managementTransaction(async () => {
       if (worldTransitionPending) {
         throw Object.assign(new Error('世界正在切换中，请稍后重试'), { code: 'world_transition_pending' });
@@ -2096,6 +2073,8 @@ const mcpHandler = createMcpHttpHandler({
       if (!world.state) {
         throw Object.assign(new Error('World 尚未初始化，请先在 RPGmap 中启动世界'), { code: 'world_uninitialized' });
       }
+      const scope = resolveSceneContext(world.state.preferences?.worldV2, { role: 'gm', userId: 'mcp-agent' });
+      assertSceneOrigin(world.worldId, scope, sceneOrigin);
       const pendingUpserts = new Map(
         operations
           .filter(op => op.type === 'scene.upsert' && op.payload?.scene?.id)
@@ -2112,14 +2091,15 @@ const mcpHandler = createMcpHttpHandler({
           && sessionControlsToken(viewer, viewer.visionSourceTokenId)).map(viewer => viewer.visionSourceTokenId),
         ruleset: serverRuleset, mapForScene: visionMapForScene, describeVision: describeServerVision,
       });
+      const mapPackage = visionMapForScene(scope.scene);
       const applied = await applyWorldOperationsAsync(world.state, operations, {
         now,
         isCanonicalData: assertCanonicalWorldState.isImmutableData,
         trustedOperationHooks: true,
         prepareMovementAdjudicationActor,
         ruleset: serverRuleset,
-        mapMetrics: visionMapForScene(canonicalScene(world.state?.preferences?.worldV2?.activeSceneId)) || { metersPerUnit: 1 },
-        mapPackage: visionMapForScene(canonicalScene(world.state?.preferences?.worldV2?.activeSceneId)),
+        mapMetrics: mapPackage || { metersPerUnit: 1 },
+        mapPackage,
         mapForScene: visionMapForScene,
         userId: 'mcp-agent',
         sessionId: 'mcp-agent',
@@ -2258,7 +2238,7 @@ const server = http.createServer(async (req, res) => {
     const candidate = resolvePublicPath(PUBLIC_DIR, req.url || '/');
     if (!candidate) return sendJson(res, 400, { error: 'bad_path' });
     try {
-      await servePublicFile(req, res, candidate, { compress: /^\/assets\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(url.pathname) });
+      await servePublicFile(req, res, candidate, { compress: /^\/assets\/[\w.-]+-[\w-]{8}\.(js|css|svg|json)$/.test(url.pathname) });
     } catch (error) {
       if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
       await servePublicFile(req, res, path.join(PUBLIC_DIR, 'index.html'));
@@ -3053,8 +3033,13 @@ server.on('upgrade', (req, socket) => {
       }
 
       const canonicalWorld = world.state.preferences?.worldV2;
-      const activeScene = canonicalWorld?.scenes?.find(item => String(item?.id) === String(canonicalWorld?.activeSceneId)) || null;
-      if (!activeScene) return denyCast('scene_not_found', '当前活动场景不存在');
+      let scope;
+      try {
+        scope = resolveSceneContext(canonicalWorld, session, { sceneId: message.sceneId, activeOnly: true });
+      } catch (error) {
+        return denyCast(error.code, error.message);
+      }
+      const activeScene = scope.scene;
       const activeMap = visionMapForScene(activeScene) || { metersPerUnit: 1, features: [] };
       const actorsById = new Map((canonicalWorld.actors || []).map(actor => [String(actor.id), actor]));
 
@@ -3068,7 +3053,7 @@ server.on('upgrade', (req, socket) => {
         return denyCast('caster_not_found', `施放者棋子不存在：${casterTokenId}`);
       }
       if (session.role !== 'gm') {
-        if (!casterToken || !sessionControlsToken(session, casterToken.id)) {
+        if (!casterToken || !sessionControlsToken(session, casterToken.id, scope)) {
           return denyCast('action_caster_forbidden', '你没有控制该施放者棋子的权限');
         }
         const combat = world.state.preferences?.combatSystem?.combat;
@@ -3206,6 +3191,7 @@ server.on('upgrade', (req, socket) => {
           status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
           mode: resolutionMode,
         });
+        pendingData.sceneId = scope.sceneId;
         if (resourceConsumed) pendingData.resourceConsumed = resourceConsumed;
 
         if (resolutionMode === 'auto') {
@@ -3245,7 +3231,7 @@ server.on('upgrade', (req, socket) => {
         return denyCast(error?.code || 'action_cast_failed', error?.message || '技能施放失败');
       }
 
-      const opResults = [{ action: 'action.cast', resolutionId, status: finalResolution.status, mode: resolutionMode }];
+      const opResults = [{ action: 'action.cast', sceneId: scope.sceneId, resolutionId, status: finalResolution.status, mode: resolutionMode }];
       const nextRevision = world.revision + 1;
       const nextWorld = {
         schemaVersion: 1,
@@ -3343,6 +3329,8 @@ server.on('upgrade', (req, socket) => {
       let finalResolution;
       let summary = null;
       try {
+        const scope = resolveSceneContext(world.state.preferences?.worldV2, session, { sceneId: message.sceneId, activeOnly: true });
+        assertCurrentScene(scope, targetMessage.data.sceneId);
         if (decision === 'dismiss') {
           let baseState = structuredClone(world.state);
           let refunded = false;
@@ -3364,9 +3352,7 @@ server.on('upgrade', (req, socket) => {
           msg.data = finalResolution;
           msg.text = formatActionSummaryText(finalResolution);
         } else {
-          const canonicalWorld = world.state.preferences?.worldV2;
-          const activeScene = canonicalWorld?.scenes?.find(item => String(item?.id) === String(canonicalWorld?.activeSceneId)) || null;
-          const activeMap = activeScene ? (visionMapForScene(activeScene) || { metersPerUnit: 1, features: [] }) : { metersPerUnit: 1, features: [] };
+          const activeMap = visionMapForScene(scope.scene) || { metersPerUnit: 1, features: [] };
           const appliedAction = applyActionResolutionToState(world.state, targetMessage.data, {
             now,
             ruleset: serverRuleset,
@@ -3484,6 +3470,8 @@ server.on('upgrade', (req, socket) => {
       let finalResolution;
       let summary;
       try {
+        const scope = resolveSceneContext(world.state.preferences?.worldV2, session, { sceneId: message.sceneId, activeOnly: true });
+        assertCurrentScene(scope, targetMessage.data.sceneId ?? targetMessage.data.undoSnapshot?.areaSceneId);
         const reverted = revertActionResolutionInState(world.state, targetMessage.data, {
           refundResources,
           now,
@@ -3916,7 +3904,8 @@ server.on('upgrade', (req, socket) => {
       let nextExploration;
       try {
         const now = new Date().toISOString();
-        const authorizedOperations = authorizeOperations(session, envelope.operations);
+        const scope = resolveSceneContext(world.state.preferences?.worldV2, session);
+        const authorizedOperations = authorizeOperations(session, envelope.operations, scope);
         await contentStorage.validateReferences(authorizedOperations, session);
         const operations = authorizedOperations;
         if (operations.some(operation => ['scene.environment.reset', 'scene.clear'].includes(operation.type))) {
@@ -3939,14 +3928,15 @@ server.on('upgrade', (req, socket) => {
             && sessionControlsToken(viewer, viewer.visionSourceTokenId)).map(viewer => viewer.visionSourceTokenId),
           ruleset: serverRuleset, mapForScene: visionMapForScene, describeVision: describeServerVision,
         });
+        const mapPackage = visionMapForScene(scope.scene);
         applied = await applyWorldOperationsAsync(world.state, operations, {
           now,
           isCanonicalData: assertCanonicalWorldState.isImmutableData,
           trustedOperationHooks: true,
           prepareMovementAdjudicationActor,
           ruleset: serverRuleset,
-          mapMetrics: visionMapForScene(canonicalScene(world.state?.preferences?.worldV2?.activeSceneId)) || { metersPerUnit: 1 },
-          mapPackage: visionMapForScene(canonicalScene(world.state?.preferences?.worldV2?.activeSceneId)),
+          mapMetrics: mapPackage || { metersPerUnit: 1 },
+          mapPackage,
           mapForScene: visionMapForScene,
           userId: session.userId,
           sessionId: session.id,

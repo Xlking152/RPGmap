@@ -1,7 +1,7 @@
 'use strict';
 
 const { app, BrowserWindow, dialog, ipcMain, session, shell, utilityProcess, Menu } = require('electron');
-const { createWriteStream } = require('node:fs');
+const { createWriteStream, mkdirSync } = require('node:fs');
 const { mkdir, stat, readFile, writeFile, rename } = require('node:fs/promises');
 const { randomBytes } = require('node:crypto');
 const { createHash } = require('node:crypto');
@@ -10,8 +10,17 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { resolveDesktopPaths, isLocalApplicationUrl, redactLogLine, stopUtilityProcess, verifyInstalledPayload } = require('./runtime-paths.cjs');
 
-app.setName('RPGmap');
-app.setAppUserModelId('org.rpgmap.desktop');
+const preview = /^4\.\d+\.\d+-rc\.\d+$/.test(app.getVersion?.() || '');
+app.setName(preview ? 'RPGmap Preview 4' : 'RPGmap');
+app.setAppUserModelId(preview ? 'org.rpgmap.desktop.preview4' : 'org.rpgmap.desktop');
+if (preview) {
+  const profile = resolveDesktopPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath,
+    projectRoot: path.resolve(__dirname, '..'), electronUserData: app.getPath('userData'), preview });
+  mkdirSync(profile.configurationDir, { recursive: true });
+  app.setPath('userData', profile.configurationDir);
+  app.setPath('sessionData', profile.configurationDir);
+  process.env.RPGMAP_DISCOVERY_DIR = profile.discoveryDir;
+}
 let window;
 let server;
 let origin;
@@ -168,6 +177,7 @@ function registerBridge() {
     return { closing: true };
   });
   handle('rpgmap:install-update', async () => {
+    if (preview) throw new Error('试用版独立运行，请解压新的试用包到另一目录后启动。');
     const selection = await dialog.showOpenDialog(window, {
       title: '选择新版 RPGmap 安装器', properties: ['openFile'],
       filters: [{ name: 'RPGmap 安装器', extensions: ['exe'] }],
@@ -218,7 +228,7 @@ async function startServer(worldId, requestedPort) {
   let settings = {};
   try { settings = JSON.parse(await readFile(path.join(paths.configurationDir, 'settings.json'), 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw new Error(`无法读取端口设置：${error.message}`); }
-  const configuredPort = Number(requestedPort ?? process.env.RPGMAP_PORT ?? settings.port ?? 30000);
+  const configuredPort = Number(requestedPort ?? process.env.RPGMAP_PORT ?? settings.port ?? (preview ? 30040 : 30000));
   if (!Number.isInteger(configuredPort) || configuredPort < 0 || configuredPort > 65535) throw new Error('RPGmap 端口无效。');
   const child = utilityProcess.fork(paths.serverEntry, [], {
     cwd: paths.serverDir,
@@ -390,7 +400,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', event => { if (!quitReady) { event.preventDefault(); shutdown().catch(handleShutdownFailure); } });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
-    paths = resolveDesktopPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, projectRoot: path.resolve(__dirname, '..'), env: process.env, electronUserData: app.getPath('userData') });
+    paths = resolveDesktopPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, projectRoot: path.resolve(__dirname, '..'), env: process.env, electronUserData: app.getPath('userData'), preview });
     await mkdir(paths.logsDir, { recursive: true });
     await mkdir(paths.configurationDir, { recursive: true });
     app.setPath('userData', paths.configurationDir);

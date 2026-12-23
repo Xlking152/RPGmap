@@ -15,7 +15,7 @@ const commitPattern = /^[a-f0-9]{40}$/;
 export const LANZHOU_FINGERPRINT = resolveLanzhouExportPreset('1.1.5').fingerprint;
 
 export function releaseFiles(version) {
-  if (!/^3\.\d+\.\d+(?:-rc\.\d+)?$/.test(version)) fail('应用版本必须是明确的 v3 版本。');
+  if (!/^[34]\.\d+\.\d+(?:-rc\.\d+)?$/.test(version)) fail('应用版本必须是明确的 v3 或 v4 版本。');
   return [`RPGmap-Setup-${version}.exe`, 'SHA256SUMS.txt', 'README.md'].sort();
 }
 

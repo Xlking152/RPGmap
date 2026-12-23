@@ -1,11 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import polygonClipping from 'polygon-clipping';
+import { previewSceneArea } from '../src/scene/area-resolution.js';
 import { polygonDifference, intersectionArea, polygonArea, pointInPolygon,
   normalizePolygonGeometry, GeometryClipError } from '../src/engine/geometry.js';
 
 const rect = (x, y, width, height) => [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
 const sweepFailure = () => new Error('Unable to pop() left SweepEvent [3408, 1567] from segment #9142 from queue.');
+
+test('destruction previews intersect each nearby feature once and skip distant bounds', () => {
+  const map = { features: ['near', 'far'].map((id, i) => ({
+    id, category: 'wall', geometry: { type: 'polygon', points: rect(i ? 300 : 3, 3, 1, 1) },
+  })) };
+  const area = { id: 'area', shape: 'circle', origin: { x: 3.3, y: 3.2 }, radius: 3,
+    destructionEnabled: true, destructionMode: 'obliterate' };
+  const original = polygonClipping.intersection;
+  let count = 0;
+  polygonClipping.intersection = (...args) => { count++; return original(...args); };
+  try {
+    const preview = previewSceneArea({ id: 's', sceneEvents: [], tokens: [] }, map, area);
+    assert.deepEqual(preview.featureIds, ['near']);
+    assert.equal(count, 1);
+  } finally { polygonClipping.intersection = original; }
+});
+
+test('a circle grazing the exact corner of a wall does not destroy it or abort the preview', () => {
+  const map = { features: [{ id: 'edge', category: 'wall', geometry: { type: 'polygon', points: rect(13, 0, .5, .5) } }] };
+  const area = { id: 'area', shape: 'circle', origin: { x: 16.5, y: 0 }, radius: 3,
+    destructionEnabled: true, destructionMode: 'obliterate' };
+  const preview = previewSceneArea({ id: 's', sceneEvents: [], tokens: [] }, map, area);
+  assert.deepEqual(preview.featureIds, []);
+});
 
 test('clipping cleans duplicate and exact collinear edges without filling holes or erasing thin walls', () => {
   const subject = [[[0, 0], [5, 0], [10, 0], [10, 0], [10, 10], [0, 10], [0, 0]], rect(2, 2, 2, 2)];

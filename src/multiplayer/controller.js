@@ -1852,7 +1852,7 @@ export function createMultiplayerController() {
               reject(new Error('技能施放确认超时'));
             }, 15_000);
             pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.cast', operationId, ...payload })) {
+            if (!send({ type: 'action.cast', operationId, sceneId: api.world?.getActiveScene?.()?.id, ...payload })) {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能施放请求发送失败'));
@@ -1868,7 +1868,7 @@ export function createMultiplayerController() {
               reject(new Error('技能审批确认超时'));
             }, 15_000);
             pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.resolve', operationId, ...payload })) {
+            if (!send({ type: 'action.resolve', operationId, sceneId: api.world?.getActiveScene?.()?.id, ...payload })) {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能审批请求发送失败'));
@@ -1884,7 +1884,7 @@ export function createMultiplayerController() {
               reject(new Error('技能撤回确认超时'));
             }, 15_000);
             pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.undo', operationId, ...payload })) {
+            if (!send({ type: 'action.undo', operationId, sceneId: api.world?.getActiveScene?.()?.id, ...payload })) {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能撤回请求发送失败'));

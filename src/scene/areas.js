@@ -68,6 +68,7 @@ export function createSceneAreaSystem() {
       if (!pane) pane = api.map.createPane('aoePane');
       pane.style.zIndex = '390';
       const layer = L.layerGroup([], { pane: 'aoePane' }).addTo(api.map);
+      const polygons = new Map();
       let selectedAreaId = null;
       let placingShape = null;
       let preview = null;
@@ -85,7 +86,7 @@ export function createSceneAreaSystem() {
       }
       let destroyed = false;
       const off = [];
-      const initialState = api.getState();
+      const initialState = readRuntimeState(api);
       const activeScene = state => state?.preferences?.worldV2?.scenes?.find(scene =>
         String(scene.id) === String(state.preferences.worldV2.activeSceneId));
       let cachedAreas = clone(activeScene(initialState)?.attackAreas || initialState?.attackAreas || []);
@@ -97,7 +98,7 @@ export function createSceneAreaSystem() {
       };
       const areas = () => cachedAreas;
       const refreshAreas = event => {
-        const state = event?.detail?.state || api.getState();
+        const state = event?.detail?.state || readRuntimeState(api);
         const scene = activeScene(state);
         cachedAreas = clone(scene?.attackAreas || state?.attackAreas || []);
         cachedMarkers = clone(scene?.markers || state?.markers || []);
@@ -195,12 +196,19 @@ export function createSceneAreaSystem() {
       }
 
       function renderLayers() {
-        layer.clearLayers();
+        const visible = new Set();
+        const unit = resolveActiveDistanceUnit(api);
         for (const area of areas()) {
           if (area.visible === false) continue;
+          const resolved = resolvedArea(area);
+          const key = JSON.stringify([resolved, unit, String(area.id) === String(selectedAreaId)]);
+          const previous = polygons.get(area.id);
+          if (previous?.key === key) { visible.add(area.id); continue; }
           let points;
-          try { points = attackAreaToPolygon(resolvedArea(area)); }
+          try { points = attackAreaToPolygon(resolved); }
           catch { continue; }
+          if (previous) layer.removeLayer?.(previous.polygon);
+          visible.add(area.id);
           const polygon = L.polygon(points.map(([x, y]) => worldToLatLng({ x, y }, api.mapPackage.height)), {
             pane: 'aoePane',
             color: safeColor(area.color),
@@ -211,6 +219,7 @@ export function createSceneAreaSystem() {
             dashArray: area.destructionEnabled ? null : '10 6',
             interactive: true,
           }).addTo(layer);
+          polygons.set(area.id, { key, polygon });
           const sizeLabel = areaSizeSummary(area);
           const tooltipText = sizeLabel ? `${area.name || area.id} · ${sizeLabel}` : (area.name || area.id);
           polygon.bindTooltip(tooltipText, { sticky: true, className: 'marker-tooltip' });
@@ -222,6 +231,10 @@ export function createSceneAreaSystem() {
             api.setActivePanel?.('areas');
             render();
           });
+        }
+        for (const [id, item] of polygons) if (!visible.has(id)) {
+          layer.removeLayer?.(item.polygon);
+          polygons.delete(id);
         }
       }
 
@@ -691,9 +704,21 @@ export function createSceneAreaSystem() {
       };
       documentNode.addEventListener('keydown', keydown);
 
-      for (const name of ['state:commit', 'state:import', 'scene:activate', 'measurement:unit-change', 'state:patch']) {
+      for (const name of ['state:commit', 'state:import', 'scene:activate', 'measurement:unit-change', 'multiplayer:capabilities']) {
         off.push(api.on?.(name, event => { refreshAreas(event); render(); }));
       }
+      off.push(api.on?.('state:patch', event => {
+        const changes = event.detail?.changeSet;
+        const { scenes, actors, chat } = changes || {};
+        // Anchor moves and scene content changes are dispatched individually.
+        // Unrelated patches (e.g. fog and lamps) must not replace focused fields.
+        if (changes && !scenes?.activeSceneChanged && !scenes?.upsertIds?.length && !changes.sceneContent?.length) {
+          if (selected() && (chat?.appendedIds?.length || chat?.cleared || changes.tokens?.length
+            || actors?.length || actors?.upsertIds?.length || actors?.removeIds?.length)) renderPanel();
+          return;
+        }
+        refreshAreas(event); render();
+      }));
       for (const name of ['scene:switch-starting', 'scene:reset-starting']) {
         off.push(api.on?.(name, () => {
           placingShape = null; clearPreview(); selectedAreaId = null;
@@ -717,6 +742,7 @@ export function createSceneAreaSystem() {
       }));
       off.push(api.on?.('app:destroy', () => {
         destroyed = true;
+        polygons.clear();
         api.map.off('click', mapClick);
         documentNode.removeEventListener('keydown', keydown);
         layer.clearLayers();
@@ -733,7 +759,7 @@ export function createSceneAreaSystem() {
         newDraft(shape, point) { return defaultArea(shape, point, areas().length, api.mapPackage); },
         previewDraft(area, fields) { return buildAttackDraft(area, api.mapPackage, fields); },
         async undoSceneEvent(sceneId) {
-          const scene = activeScene(api.getState());
+          const scene = activeScene(readRuntimeState(api));
           if (!scene || scene.id !== sceneId || api.world.isSceneTransitionPending?.()) throw new Error('场景已切换');
           const previous = lastAction();
           if (previous && (!previous.undoSnapshot.terrainEventId || previous.undoSnapshot.terrainEventId === scene.sceneEvents?.at(-1)?.id)) return undoArea(previous);
@@ -746,7 +772,7 @@ export function createSceneAreaSystem() {
           return true;
         },
         async commitDraft(sceneId, draft) {
-          const scene = activeScene(api.getState());
+          const scene = activeScene(readRuntimeState(api));
           if (!scene || scene.id !== sceneId || api.world.isSceneTransitionPending?.()) throw new Error('场景已切换');
           const operation = buildAttackOperation(scene, draft, api.mapPackage);
           await api.world.performOperations([operation], { source: 'scene-area:damage', render: true });

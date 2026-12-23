@@ -2,7 +2,7 @@ name: Build RPGmap Desktop Candidate
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop/v4.0.0]
   push:
     branches: [main]
 
@@ -45,7 +45,7 @@ jobs:
           }
       - run: npm run build
       - run: npm run check:bundle
-      - name: Build and verify the Windows installer
+      - name: Build and verify the Windows desktop payload
         run: npm run package:desktop -- --skip-client-build
         env:
           RPGMAP_SOURCE_COMMIT: ${{ github.sha }}
@@ -72,6 +72,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Install, update and launch the actual installer
+        if: github.base_ref != 'develop/v4.0.0'
         shell: pwsh
         env:
           RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT: ${{ github.sha }}
@@ -80,11 +81,20 @@ jobs:
           & ./scripts/desktop-installer-smoke.ps1 -Installer "artifact/desktop/RPGmap-Setup-$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Actual desktop installer smoke failed.' }
       - name: Freeze three-file candidate
+        if: github.base_ref != 'develop/v4.0.0'
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
           & node scripts/desktop-release.mjs assemble "--version=$version" "--commit=${{ github.sha }}" "--installer=artifact/desktop/RPGmap-Setup-$version.exe" --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
           if ($LASTEXITCODE -ne 0) { throw 'Three-file candidate assembly failed.' }
+      - name: Retain the isolated Windows preview
+        if: github.base_ref == 'develop/v4.0.0'
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-Preview-${{ github.sha }}
+          path: artifact/desktop/win-unpacked/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: RPGmap-desktop-${{ github.sha }}
@@ -106,6 +116,7 @@ jobs:
           retention-days: 7
 
   windows-upgrade:
+    if: github.base_ref != 'develop/v4.0.0'
     name: Clean Windows upgrade from ${{ matrix.previous }}
     needs: desktop-candidate
     runs-on: windows-latest
@@ -120,6 +131,8 @@ jobs:
             commit: c1313deb3b65835a11075a78fc25df5c0bb184e0
           - previous: '3.8.1'
             commit: 54b53bb7a5ba4b7dd97869bac6cc8482a02f2732
+          - previous: '3.8.2'
+            commit: be2c7796240c5392a09785ba50c12daeeb143c85
     steps:
       - uses: actions/checkout@v7
         with:
@@ -173,6 +186,9 @@ jobs:
             if ($old.sourceCommit -ne $env:PREVIOUS_COMMIT -or $old.sourceDirty -ne $false -or $old.version -ne $env:PREVIOUS_VERSION) { throw 'Historical rebuild identity mismatch.' }
             $previousInstaller = 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe'
             $previousHash = $old.installer.sha256
+          } elseif ($env:PREVIOUS_VERSION -eq '3.8.2') {
+            $previousInstaller = 'RPGmap-Setup-3.8.2.exe'
+            $previousHash = 'ef63ceb2ab518771bb44c121c1bbc6c39936fc8fbb80d1ea5e60214eae659c6b'
           } elseif ($env:PREVIOUS_VERSION -eq '3.8.1') {
             $previousInstaller = 'RPGmap-Setup-3.8.1.exe'
             $previousHash = '4b699cb08842fc006e31986997b10efb6fa47a141579ddad238759955bba0c61'

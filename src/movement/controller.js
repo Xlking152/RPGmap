@@ -397,9 +397,9 @@ export function createMovementController({ settings } = {}) {
 
       function keydown(event) {
         if (destroyed || api.world?.isSceneTransitionPending?.()) return;
-        const editable = 'input,textarea,select,[contenteditable="true"],.entity-sheet,.actor-sheet,[data-actor-sheet]';
+        const editable = 'input,textarea,select,[contenteditable],.entity-sheet,.actor-sheet,[data-actor-sheet],dialog,[role="dialog"],[data-keyboard-trap],.ui-command-menu[open]';
         const focusTarget = event.target?.closest?.(editable) || documentNode.activeElement?.closest?.(editable);
-        if (event.defaultPrevented || focusTarget) return;
+        if (event.defaultPrevented || event.isComposing || focusTarget) return;
         if (interaction?.mode === 'drag' && (event.key === 'Control' || event.key === 'Meta')) {
           interaction.modifierSeen = true;
           return;

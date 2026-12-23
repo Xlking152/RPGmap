@@ -13,6 +13,7 @@ import {
   isInfiniteAmmoEnabled,
 } from '../../src/actor/weapon-ammo.js';
 import { isAlly } from '../../src/actions/targeting.js';
+import { resolveSceneContext } from '../../src/world/scene-context.js';
 import { attackAreaToPolygon, pointInPolygon } from '../../src/engine/geometry.js';
 import { areaContainsToken, previewSceneArea } from '../../src/scene/area-resolution.js';
 import { allocateSpawnSlots } from '../../src/spatial/kernel.js';
@@ -175,13 +176,21 @@ function activeWorldV2(state) {
   return worldV2;
 }
 
-function findScene(state, sceneId = null, draftState = null) {
-  const worldV2 = activeWorldV2(state);
-  const targetId = sceneId || draftState?.activeSceneId || worldV2.activeSceneId || worldV2.scenes[0]?.id;
-  const scene = worldV2.scenes.find(item => String(item.id) === String(targetId));
-  if (!scene) throw fail(`找不到场景：${targetId}`, 'scene_not_found');
-  return scene;
+// The MCP endpoint is GM-authorized at the transport boundary. A caller may
+// select another scene, but cannot assign itself a different identity.
+const MCP_VIEWER = Object.freeze({ role: 'gm', userId: 'mcp-agent' });
+function findScene(state, sceneId = null, draftState = null, activeOnly = false) {
+  return resolveSceneContext(activeWorldV2(state), MCP_VIEWER, {
+    sceneId, activeOnly, draftSceneId: draftState?.activeSceneId,
+  }).scene;
 }
+
+// These reducers still operate on the current scene's turn order or status
+// collection. switch_scene first (including earlier in the same batch).
+const ACTIVE_SCENE_TOOLS = new Set([
+  'add_buff', 'update_buff', 'remove_buff', 'start_combat', 'next_turn', 'end_combat',
+  'cast_area_attack', 'clear_area_attacks',
+]);
 
 function sceneTokensWithDraft(scene, draftState = null) {
   const sid = String(scene.id);
@@ -1678,6 +1687,7 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       required: ['calls'],
       properties: {
+        sceneId: { type: 'string', description: '可选，批次开始时预期的活动场景。场景已变化时整批拒绝。批内可用 switch_scene 切换。' },
         name: { type: 'string', description: '可选，本次组合动作的名称。' },
         narration: { type: 'string', description: '可选，整批动作完成后发送到聊天栏的汇总战报。' },
         calls: {
@@ -1981,6 +1991,7 @@ export const MCP_TOOLS = [
       type: 'object',
       additionalProperties: false,
       properties: {
+        sceneId: { type: 'string', description: '可选，预期的活动场景。场景已变化则不播放。' },
         trackId: { type: 'string', description: '可选，外置音频包曲目 ID。' },
         trackUrl: { type: 'string', description: '可选，曲目 URL（如 /api/audio-packs/...）。' },
         ambienceId: { type: 'string', enum: ['rain', 'wind', 'fireplace', 'tavern', ''], description: '可选，内置程序化环境底噪 ID。' },
@@ -1998,6 +2009,7 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       required: ['title', 'content'],
       properties: {
+        sceneId: { type: 'string', description: '可选，预期的活动场景。场景已变化则不推送。' },
         id: { type: 'string', description: '可选，讲义 ID。' },
         title: { type: 'string', description: '讲义标题。' },
         content: { type: 'string', description: '讲义正文（支持纯文本或 Markdown）。' },
@@ -2203,7 +2215,7 @@ export function createMcpRuntime({
 
   function compileSingleAction(state, toolName, rawArgs, draftState = null) {
     const args = asObject(rawArgs || {}, `${toolName}.arguments`);
-    const scene = findScene(state, args.sceneId || null, draftState);
+    const scene = findScene(state, args.sceneId, draftState, ACTIVE_SCENE_TOOLS.has(toolName));
     const map = getMapForScene(scene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
     const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
     const ops = [];
@@ -3303,7 +3315,7 @@ export function createMcpRuntime({
         });
       }
 
-      if (activateTargetScene && String(worldV2.activeSceneId) !== String(targetScene.id)) {
+      if (activateTargetScene && String(draftState?.activeSceneId || worldV2.activeSceneId) !== String(targetScene.id)) {
         ops.push({ type: 'scene.activate', payload: { sceneId: String(targetScene.id) } });
         if (draftState) draftState.activeSceneId = String(targetScene.id);
       }
@@ -3614,20 +3626,18 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'set_window_shutter') {
-      const scene = findScene(state, args.sceneId || null, draftState);
       const featureId = asString(args.featureId, 'featureId', { maxLength: 160 });
-      const win = listSceneWindows(scene, getMapForScene(scene)).find(item => item.id === featureId);
+      const win = listSceneWindows(scene, map).find(item => item.id === featureId);
       if (!win || win.destroyed || typeof args.shuttered !== 'boolean') throw fail('窗户不存在、已损坏或窗板状态无效', 'invalid_argument');
       const payload = { sceneId: String(scene.id), featureId, shuttered: args.shuttered };
       return { ops: [{ type: 'scene.window.shutter', payload }], summary: { tool: toolName, ...payload } };
     }
 
     if (toolName === 'traverse_window') {
-      const scene = findScene(state, args.sceneId || null, draftState);
       const sceneId = String(scene.id);
       const featureId = asString(args.featureId, 'featureId', { maxLength: 160 });
       const tokenId = asString(args.tokenId, 'tokenId', { maxLength: 160 });
-      const mapPackage = getMapForScene(scene) || {};
+      const mapPackage = map;
       const token = findToken(scene, tokenId, draftState);
       const feature = (mapPackage.features || []).find(f => String(f?.id ?? '') === featureId) || null;
       const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: { role: 'gm' } });
@@ -3637,7 +3647,6 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'manage_lights') {
-      const scene = findScene(state, args.sceneId || null, draftState);
       const sceneId = String(scene.id);
       const action = asString(args.action, 'action').toLowerCase();
       if (action === 'place') {
@@ -4051,6 +4060,17 @@ export function createMcpRuntime({
       throw fail(`当前 MCP 处于只读模式（RPGMAP_MCP_READONLY=1），拒绝执行写入工具：${name}`, 'mcp_readonly');
     }
 
+    // Capture the origin before any await. The server checks it again inside
+    // the serialized commit. A switch in the batch changes only its draft.
+    const worldSnapshot = name === 'roll_dice' && !rawArgs?.postToChat ? null : getWorld();
+    const state = worldSnapshot?.state;
+    const sceneOrigin = { worldId: worldSnapshot?.worldId, activeSceneId: state?.preferences?.worldV2?.activeSceneId };
+    const commit = async request => {
+      const operationId = `mcp-${randomUUID()}`;
+      const result = await commitOperations({ ...request, operationId, sceneOrigin });
+      return { ...result, operationId };
+    };
+
     if (name === 'roll_dice') {
       const args = asObject(rawArgs || {}, 'arguments');
       const postToChat = args.postToChat === true;
@@ -4111,7 +4131,7 @@ export function createMcpRuntime({
       const blind = args.blind === true || rawVisibility === 'gm' || rawVisibility === 'blind';
       const visibility = blind ? 'gm' : 'public';
 
-      let revision = null;
+      let receipt = null;
       if (postToChat) {
         const parts = results.map(r => formatRollSummary(r, { label: r.label || '', blind }));
         const chatText = `${label && results.length > 1 ? `${label}：` : ''}${parts.join('；')}${results.length > 1 ? `（总计 ${grandTotal}）` : ''}`;
@@ -4132,7 +4152,7 @@ export function createMcpRuntime({
             results,
             grandTotal,
           };
-        const committed = await commitOperations({
+        receipt = await commit({
           operations: [{
             type: 'chat.append',
             payload: {
@@ -4141,10 +4161,8 @@ export function createMcpRuntime({
               data: chatData,
             },
           }],
-          operationId: `mcp-${randomUUID()}`,
           sourceLabel: 'MCP:roll_dice',
         });
-        revision = committed?.revision ?? null;
       }
 
       return toolJsonResult({
@@ -4157,12 +4175,9 @@ export function createMcpRuntime({
         postedToChat: postToChat,
         blind,
         visibility,
-        ...(revision !== null ? { revision } : {}),
+        ...(receipt ? { revision: receipt.revision, operationId: receipt.operationId } : {}),
       });
     }
-
-    const worldSnapshot = getWorld();
-    const state = worldSnapshot?.state;
 
     if (name === 'search_compendium') {
       const args = asObject(rawArgs || {}, 'arguments');
@@ -4229,7 +4244,7 @@ export function createMcpRuntime({
       let token = null;
       let actor = null;
       if (args.tokenId) {
-        const scene = findScene(state, args.sceneId || null);
+        const scene = findScene(state, args.sceneId);
         token = findToken(scene, asString(args.tokenId, 'tokenId', { maxLength: 160 }));
         actor = findActor(worldV2, token.actorId);
         if (!actor) throw fail(`棋子 ${token.id} 关联的角色不存在`, 'actor_not_found');
@@ -4237,7 +4252,7 @@ export function createMcpRuntime({
         const actorId = asString(args.actorId, 'actorId', { maxLength: 160 });
         actor = findActor(worldV2, actorId);
         if (!actor) throw fail(`找不到角色：${actorId}`, 'actor_not_found');
-        const scene = findScene(state, args.sceneId || null);
+        const scene = findScene(state, args.sceneId);
         token = (scene.tokens || []).find(t => String(t.actorId) === String(actor.id)) || null;
       } else {
         throw fail('请提供 actorId 或 tokenId');
@@ -4317,13 +4332,13 @@ export function createMcpRuntime({
       if (args.narration) {
         ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
       }
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: 'MCP:grant_compendium_item',
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
         revision: committed?.revision ?? null,
         tool: 'grant_compendium_item',
         actorId: String(actor.id),
@@ -4410,13 +4425,13 @@ export function createMcpRuntime({
           data: { kind: 'xp-award', mode, amount, reason, results },
         },
       });
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: 'MCP:award_xp',
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
         revision: committed?.revision ?? null,
         tool: 'award_xp',
         mode,
@@ -4501,13 +4516,13 @@ export function createMcpRuntime({
           },
         },
       ];
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: 'MCP:apply_level_up',
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
         revision: committed?.revision ?? null,
         tool: 'apply_level_up',
         actorId: String(actor.id),
@@ -4538,7 +4553,7 @@ export function createMcpRuntime({
     if (name === 'play_audio') {
       const args = asObject(rawArgs || {}, 'arguments');
       const syncPayload = {
-        sceneId: String(findScene(state, null).id),
+        sceneId: String(findScene(state, args.sceneId, null, true).id),
         trackId: args.trackId ? String(args.trackId).trim() : null,
         trackUrl: args.trackUrl ? String(args.trackUrl).trim() : null,
         ambienceId: args.ambienceId ? String(args.ambienceId).trim() : null,
@@ -4558,7 +4573,7 @@ export function createMcpRuntime({
       const visibility = ['all', 'selected', 'gm'].includes(String(args.visibility || ''))
         ? String(args.visibility) : 'all';
       const handout = {
-        sceneId: String(findScene(state, null).id),
+        sceneId: String(findScene(state, args.sceneId, null, true).id),
         id: args.id ? String(args.id).trim() : `handout-${randomUUID().slice(0, 8)}`,
         title,
         content,
@@ -4576,7 +4591,7 @@ export function createMcpRuntime({
 
     if (name === 'ping_map') {
       const args = asObject(rawArgs || {}, 'arguments');
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
       const map = getMapForScene(scene) || {};
       let x = Number(args.x);
       let y = Number(args.y);
@@ -4606,7 +4621,7 @@ export function createMcpRuntime({
     if (name === 'get_map_state') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
       const map = getMapForScene(scene) || {};
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       const { definitions, byId } = resolveStatusCatalog(state);
@@ -4641,6 +4656,7 @@ export function createMcpRuntime({
         worldName: worldV2.name || worldSnapshot.worldId,
         revision: worldSnapshot.revision,
         readOnly: isReadOnly,
+        sceneId: String(scene.id),
         activeSceneId: String(worldV2.activeSceneId || scene.id),
         scene: {
           id: String(scene.id),
@@ -4670,7 +4686,7 @@ export function createMcpRuntime({
           disposition: resolveActorDisposition(actor),
           health: extractHealthSummary(actor, null, activeRuleset),
         })),
-        combat: formatCombatSummary(state?.preferences?.combatSystem?.combat || null, scene, worldV2),
+        combat: formatCombatSummary(scene.id === worldV2.activeSceneId ? state?.preferences?.combatSystem?.combat : null, scene, worldV2),
         ambientMode: resolveSceneAmbientMode(scene),
         defaultMaxVisionMeters: resolveSceneDefaultMaxVisionMeters(scene),
         lights: resolveEffectiveSceneLights(scene, scene.sceneEvents).map(light => {
@@ -4736,7 +4752,7 @@ export function createMcpRuntime({
     if (name === 'preview_move_path') {
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
       const map = getMapForScene(scene) || { width: 1000, height: 1000, metersPerUnit: 1, features: [] };
       const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
       const tokenId = asString(args.tokenId, 'tokenId');
@@ -4850,7 +4866,7 @@ export function createMcpRuntime({
 
     if (name === 'query_area_targets') {
       const args = asObject(rawArgs || {}, 'arguments');
-      const scene = findScene(state, args.sceneId || null);
+      const scene = findScene(state, args.sceneId);
       const map = getMapForScene(scene) || { metersPerUnit: 1, features: [] };
       const { area, scale } = resolveAreaSpec(state, scene, map, args);
       const casterTokenId = args.casterTokenId || args.anchorTokenId || null;
@@ -4890,7 +4906,7 @@ export function createMcpRuntime({
 
     if (name === 'list_scene_portals') {
       const args = asObject(rawArgs || {}, 'arguments');
-      const scene = findScene(state, args.sceneId ? asString(args.sceneId, 'sceneId', { maxLength: 160 }) : null);
+      const scene = findScene(state, args.sceneId == null ? null : asString(args.sceneId, 'sceneId', { maxLength: 160 }));
       const map = getMapForScene(scene) || {};
       const floorFilter = args.floorId !== undefined && args.floorId !== null && String(args.floorId).trim() !== ''
         ? asString(args.floorId, 'floorId', { maxLength: 160 })
@@ -4923,7 +4939,7 @@ export function createMcpRuntime({
         throw fail('单次 execute_operations 最多包含 24 个子动作');
       }
       const worldV2 = activeWorldV2(state);
-      const activeScene = findScene(state, null);
+      const activeScene = findScene(state, args.sceneId, null, true);
       const draftState = {
         activeSceneId: String(worldV2.activeSceneId || activeScene.id),
         attackAreasByScene: new Map(),
@@ -4955,14 +4971,15 @@ export function createMcpRuntime({
       if (args.narration) {
         allOps.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
       }
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: allOps,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: args.name ? `MCP:${args.name}` : 'MCP:execute_operations',
       });
       return toolJsonResult({
         status: 'committed',
         name: args.name || null,
+        operationId: committed.operationId,
+        sceneId: draftState.activeSceneId,
         revision: committed.revision,
         steps: summaries.map(summary => withDamageResult(summary, committed)),
       });
@@ -4970,13 +4987,15 @@ export function createMcpRuntime({
 
     if (WRITE_TOOLS.includes(name)) {
       const compiled = compileSingleAction(state, name, rawArgs);
-      const committed = await commitOperations({
+      const committed = await commit({
         operations: compiled.ops,
-        operationId: `mcp-${randomUUID()}`,
         sourceLabel: `MCP:${name}`,
       });
       return toolJsonResult({
         status: 'committed',
+        operationId: committed.operationId,
+        sceneId: compiled.ops.findLast(op => op.type === 'scene.activate')?.payload.sceneId
+          ?? rawArgs?.sceneId?.trim() ?? sceneOrigin.activeSceneId,
         revision: committed.revision,
         ...withDamageResult(compiled.summary, committed),
       });

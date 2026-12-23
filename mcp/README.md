@@ -17,6 +17,13 @@ mcp/
     └── mcp-server.test.mjs   # 独立单元测试与真实规则集/服务端集成测试
 ```
 
+## 场景与操作回执
+
+- 先用 `get_map_state` 读取 `worldId`、`activeSceneId` 和 `sceneId`。主持人可以传 `sceneId` 查看其他地图，这不会改变活动场景。另一个场景的查询结果不会套用当前战斗的先攻表。
+- `execute_operations` 可传 `sceneId` 指明批次开始时预期的活动场景。批内的 `switch_scene` 只会影响后续步骤，任何一步失败都会取消整批变更。范围攻击、状态和回合操作必须在活动场景执行。`play_audio` 与 `push_handout` 也可传预期的活动场景，以免切图后误发。
+- 提交世界操作后，保存回执中的 `operationId` 和 `revision` 以便核对。撤销范围战报使用 `resolutionId`。如果调用超时，先检查最新状态，重复调用会产生新的操作。
+- 发生 `scene_not_active` 或 `world_changed` 时，重新读取当前地图并复核目标。遇到 `invalid_scene_id` 或 `scene_not_found` 时，请从场景列表选取有效 ID。`mcp_readonly` 表示当前连接无法提交写入。
+
 ## 常用工具（完整的 43 项契约以 tools/list 为准）
 
 | 工具名 | 只读 | 说明 |

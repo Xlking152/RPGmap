@@ -1,4 +1,5 @@
 import { readRuntimeState } from '../engine/state-access.js';
+import { isKeyboardShortcutBlocked } from '../ui/keyboard-guard.js';
 
 // Receive scene events before the first sheet is opened. An import may
 // complete after a scene switch, including a round trip to the same ID.
@@ -242,7 +243,7 @@ export function createEntitySystem(options = {}) {
       function handleCharacterSheetKey(event) {
         if (event.code !== 'KeyC'
           || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey
-          || event.target?.closest?.('input,textarea,select,[contenteditable]')) return;
+          || event.repeat || isKeyboardShortcutBlocked(event, documentNode)) return;
         const tokenId = api.selection?.getPrimaryTokenId?.();
         if (tokenId) void invoke('openToken', tokenId);
       }

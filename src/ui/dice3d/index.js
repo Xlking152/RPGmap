@@ -147,8 +147,12 @@ export function createDice3dSystem() {
         notify();
       }
 
+      function canAnimate() {
+        return enabled && !degraded && !destroyed && documentNode.documentElement?.dataset?.reduceMotion !== 'true';
+      }
+
       function shouldDelayReveal() {
-        return Boolean(enabled && revealOnLand && !degraded && !destroyed);
+        return Boolean(canAnimate() && revealOnLand);
       }
 
       function resolveAppearanceForChatData(data, sender = null) {
@@ -197,7 +201,7 @@ export function createDice3dSystem() {
        * 返回 true 表示已接管播放（后续将通过 onSettled 回调）；返回 false 表示跳过/降级。
        */
       function playFromChatData(data, { onSettled, sender = null } = {}) {
-        if (destroyed || degraded || !enabled) {
+        if (!canAnimate()) {
           onSettled?.();
           return false;
         }
@@ -246,7 +250,7 @@ export function createDice3dSystem() {
        * 播放非 GM 暗骰幽灵骰（仅接收脱敏的 { visibility: 'gm', senderName, dice: [{ sides, count }] }）。
        */
       function playGhostHint(ghostDiceHint, { onSettled } = {}) {
-        if (destroyed || degraded || !enabled) {
+        if (!canAnimate()) {
           onSettled?.();
           return false;
         }

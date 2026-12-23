@@ -127,6 +127,12 @@ test('the market data-floor-id roof has a daylight aperture even without any lit
       assert.ok(svg.querySelector('#scene-roof-mask-L4-roof').querySelector('path').getAttribute('d').startsWith('M '));
     }
   }
+  const aperture = svg.querySelector('#scene-roof-mask-L4-roof').querySelector('path');
+  const firstPath = aperture.getAttribute('d');
+  view.peekPolygons[0].rings[0][0][0] += 0.1;
+  renderer.render();
+  assert.equal(svg.querySelector('#scene-roof-mask-L4-roof').querySelector('path'), aperture);
+  assert.notEqual(aperture.getAttribute('d'), firstPath);
   layer.clear();
   assert.equal(roof.getAttribute('mask'), null);
   view.hiddenZoneIds.add('roof-east-house');
@@ -136,6 +142,33 @@ test('the market data-floor-id roof has a daylight aperture even without any lit
   view.hiddenZoneIds.clear();
   renderer.render();
   assert.equal(east.style.display, '');
+  layer.dispose();
+});
+
+test('observer movement updates the clip and personal light without replacing static lamps', t => {
+  const f = fixture(t);
+  const doc = f.svg.ownerDocument;
+  const create = doc.createElementNS;
+  doc.createElementNS = (...args) => Object.assign(create(...args), { style: {} });
+  const pane = doc.createElementNS('', 'div');
+  const layer = createLightSpillLayer({ mapPackage: f.mapPackage, map: { createPane: () => pane } }, doc);
+  const input = {
+    scene: { id: 'room', lighting: { ambientMode: 'dark' } },
+    observer: { x: 10, y: 9 }, maxVisionMeters: 8, metersPerUnit: 1,
+    lights: [{ id: 'lamp', x: 8, y: 9, brightRadiusMeters: 3, dimRadiusMeters: 5 }],
+    occluders: [], geometryVersion: 1, lightVersion: 1,
+  };
+  layer.update(input);
+  const lamp = pane.querySelector('[data-scene-light-spill]');
+  assert.ok(lamp);
+  const clip = pane.querySelector('clipPath').querySelector('path');
+  const d = clip.getAttribute('d');
+  layer.update({ ...input, observer: { x: 12, y: 9 } });
+  assert.equal(pane.querySelector('[data-scene-light-spill]'), lamp);
+  assert.notEqual(clip.getAttribute('d'), d);
+  assert.equal(pane.querySelector('circle').getAttribute('cx'), '12');
+  layer.update({ ...input, lightVersion: 2, lights: [] });
+  assert.equal(pane.querySelector('[data-scene-light-spill]'), null);
   layer.dispose();
 });
 
@@ -271,6 +304,31 @@ test('courtyard holes and disconnected pieces use even-odd clipping on the origi
   assert.equal(paths.length, 2);
   assert.ok(paths.every((path) => path.getAttribute('clip-rule') === 'evenodd'));
   assert.equal(paths[0].getAttribute('d').split(' Z').length - 1, 2);
+});
+
+test('crater previews share one cut mask, refresh same-id geometry and leave existing ruins intact on cancel', t => {
+  const f = fixture(t, [feature(), feature('wall', 'wall')]);
+  f.setEvents([damage('hit', { objectIds: ['building', 'wall'] })]);
+  f.renderer.render();
+  const a = f.ruin('building'), b = f.ruin('wall');
+  const cut = x => damage('same', { craterPolygon: ring(x, 5, 20, 20) });
+  f.setPreview({ event: cut(5) });
+  f.renderer.render();
+  assert.equal(a, f.ruin('building'));
+  assert.equal(b, f.ruin('wall'));
+  assert.equal(a.getAttribute('mask'), 'url(#scene-ground-cuts)');
+  assert.equal(b.getAttribute('mask'), 'url(#scene-ground-cuts)');
+  assert.equal(f.svg.querySelectorAll('#scene-ground-cuts').length, 1);
+  const readPath = () => f.svg.querySelector('#scene-ground-cuts').querySelector('path').getAttribute('d');
+  const first = readPath();
+  f.setPreview({ event: cut(24) });
+  f.renderer.render();
+  assert.notEqual(readPath(), first);
+  f.setPreview(null);
+  f.renderer.render();
+  assert.equal(a.getAttribute('mask'), null);
+  assert.equal(b.getAttribute('mask'), null);
+  assert.equal(f.svg.querySelector('#scene-ground-cuts'), null);
 });
 
 test('unchanged renders and unrelated destruction preserve existing DOM nodes and mask counts', (t) => {

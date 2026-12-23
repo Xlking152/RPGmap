@@ -54,10 +54,10 @@ test('Token movement does not rescan all Feature visual state', () => {
 });
 
 test('scene area rendering uses an event-refreshed attack area cache', () => {
-  assert.match(sceneAreas, /const initialState = api\.getState\(\)/);
+  assert.match(sceneAreas, /const initialState = readRuntimeState\(api\)/);
   assert.match(sceneAreas, /let cachedAreas = clone\(activeScene\(initialState\)\?\.attackAreas \|\| initialState\?\.attackAreas \|\| \[\]\)/);
   assert.match(sceneAreas, /const areas = \(\) => cachedAreas/);
-  assert.match(sceneAreas, /const state = event\?\.detail\?\.state \|\| api\.getState\(\)/);
+  assert.match(sceneAreas, /const state = event\?\.detail\?\.state \|\| readRuntimeState\(api\)/);
   assert.match(sceneAreas, /areas\(\)\.some\(area => area\.anchor\?\.type === kind/);
   assert.doesNotMatch(sceneAreas, /const areas = \(\) => api\.getState\(\)\?\.attackAreas/);
   assert.doesNotMatch(sceneAreas, /for \(const marker of api\.getState\(\)\?\.markers/);
