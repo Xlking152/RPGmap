@@ -106,6 +106,8 @@ RPGmap 的 MCP 服务端默认在本机提供 `/mcp` 接口。完整模式提供
 
 ## 本地开发
 
+验收 Windows 候选版只需要已登录的 GitHub CLI 和 Windows PowerShell。双击 `一键测试.bat`，退出后用 `一键清理.bat` 选择要删除的测试记录。详见[候选测试与发布](文档/候选测试与发布.md)。
+
 构建基线为 Node.js 24.19.0、npm 11.17.0，依赖严格使用 package-lock.json。
 
 ~~~powershell
@@ -116,9 +118,9 @@ npm run dev
 npm run build
 npm run check:bundle
 npm run package:desktop -- --skip-client-build
-npm run export:maps -- --map-version 1.1.5
+npm run export:maps -- --all-bundled
 ~~~
 
-地图默认导出到 artifact/content-packages（默认 `npm run export:maps` 导出 `北宋兰州城-1.1.5.rpgmap` 并校对 1.1.5 内容指纹）。兰州 SVG 与 WebP 仅以 `.rpgmap` 归档形态交付（内置于安装包 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`，不混入 `resources/app/`）。桌面运行库单独统计，应用体积按仓库的预算脚本检查。完整构建、汇总和校验命令见开发说明。
+上面的地图导出命令将兰州 1.3.0 区域包及七张场景图写入 `artifact/content-packages`。v4.1.x 延续 v4.0.1 的八个地图包，仅以 `.rpgmap` 归档内置于安装包 `resources/bundled-maps/`，不混入 `resources/app/`。桌面运行库单独统计，应用体积按仓库的预算脚本检查。
 
 性能默认使用本机 Chrome 的单主持人会话测量；多人功能、权限与持久化另做回归。历史多人延迟、浏览器长任务及未测环境见 CHANGELOG。安装器、截图、性能记录和测试房数据不提交到源码仓库。

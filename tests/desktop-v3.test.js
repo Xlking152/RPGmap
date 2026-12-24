@@ -35,6 +35,64 @@ test('v4 previews keep configuration, discovery and worlds out of the stable pro
   assert.equal(resolveDesktopPaths({ ...options, env: testEnv }).dataRoot, testEnv.RPGMAP_DATA_DIR);
 });
 
+test('candidate runs isolate Electron before locking, listen locally and cannot start an installer', async () => {
+  const source = await readFile(path.join(root, 'desktop', 'main.cjs'), 'utf8');
+  const local = path.join(tmpdir(), 'account');
+  const candidate = path.join(local, 'RPGmap-CandidateTests', 'session');
+  const env = { LOCALAPPDATA: local, RPGMAP_CANDIDATE_TEST: '1', RPGMAP_PORT: '0',
+    RPGMAP_DATA_DIR: path.join(candidate, 'UserData'), RPGMAP_DISCOVERY_DIR: path.join(candidate, 'discovery') };
+  function boot(overrides = {}) {
+    const calls = [], handlers = new Map();
+    const process = { env: { ...env, ...overrides }, resourcesPath: path.join(candidate, 'portable', 'resources') };
+    const electron = {
+      app: { isPackaged: true, getVersion: () => '4.1.0', setName() {}, setAppUserModelId() {}, quit() {},
+        getPath: () => path.join(local, 'RPGmap'), setPath: (key, value) => calls.push([key, value]),
+        requestSingleInstanceLock() { calls.push('lock'); return false; } },
+      ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
+      utilityProcess: { fork(_file, _args, options) {
+        const child = new EventEmitter();
+        calls.push(options.env);
+        queueMicrotask(() => child.emit('message', { type: 'rpgmap:ready', port: 40401 }));
+        return child;
+      } },
+    };
+    const context = { process, __dirname: path.join(root, 'desktop'), URL, setTimeout, clearTimeout,
+      require(id) {
+        if (id === 'electron') return electron;
+        if (id === 'node:fs') return { mkdirSync() {} };
+        if (id === 'node:fs/promises') return { stat: async () => ({}), readFile: async () => '{}' };
+        return require(id === './runtime-paths.cjs' ? '../desktop/runtime-paths.cjs' : id);
+      },
+    };
+    const api = vm.runInNewContext(`${source}
+      paths = resolveDesktopPaths({packaged: true, resourcesPath: process.resourcesPath, env: process.env});
+      origin = 'http://127.0.0.1:40401';
+      window = { webContents: { mainFrame: { url: origin + '/setup' } } };
+      registerBridge();
+      ({ startServer, event: { sender: window.webContents, senderFrame: window.webContents.mainFrame } });
+    `, context);
+    return { ...api, calls, handlers };
+  }
+  assert.throws(() => boot({ RPGMAP_DATA_DIR: undefined }), /绝对路径/);
+  assert.throws(() => boot({ RPGMAP_DISCOVERY_DIR: 'discovery' }), /绝对路径/);
+  assert.throws(() => boot({ RPGMAP_DISCOVERY_DIR: path.join(local, 'RPGmap') }), /正式版/);
+  assert.throws(() => boot({ RPGMAP_DATA_DIR: path.join(local, 'RPGmap', 'UserData') }), /正式版/);
+  const run = boot();
+  const config = path.join(env.RPGMAP_DATA_DIR, 'config');
+  assert.deepEqual(run.calls, [['userData', config], ['sessionData', config], 'lock']);
+  await run.startServer();
+  const child = run.calls.at(-1);
+  assert.equal(child.HOST, '127.0.0.1');
+  assert.equal(child.PORT, '0');
+  assert.equal(child.RPGMAP_DATA_DIR, env.RPGMAP_DATA_DIR);
+  assert.equal(child.RPGMAP_DISCOVERY_DIR, env.RPGMAP_DISCOVERY_DIR);
+  await assert.rejects(run.handlers.get('rpgmap:install-update')(run.event), /候选测试/);
+  const normal = boot({ RPGMAP_CANDIDATE_TEST: undefined });
+  assert.deepEqual(normal.calls, ['lock']);
+  await normal.startServer();
+  assert.equal(normal.calls.at(-1).HOST, '0.0.0.0');
+});
+
 test('desktop navigation accepts only its exact loopback origin', () => {
   const origin = 'http://127.0.0.1:30000';
   assert.equal(isLocalApplicationUrl(`${origin}/#gmSecret=private`, origin), true);

@@ -97,9 +97,14 @@ export const LANZHOU_REGION = Object.freeze({
   fingerprint: 'e4008e5648cb2568e71e02bb039c086db87c6eec5e73d2adb687474589bae552',
 });
 
+// Keep historical 4.0 candidates pinned. Review the map selection again for 4.2.
+function usesV4Maps(version) {
+  return ['4.0.0', '4.0.1'].includes(version) || /^4\.1\.(0|[1-9]\d*)$/.test(version);
+}
+
 export function releaseMapFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
-  if (['3.8.0', '3.8.1', '3.8.2', '4.0.0', '4.0.1'].includes(baseVersion)) return LANZHOU_REGION;
+  if (['3.8.0', '3.8.1', '3.8.2'].includes(baseVersion) || usesV4Maps(baseVersion)) return LANZHOU_REGION;
   const version = maps.get(baseVersion);
   if (!version) throw new Error('未登记此应用版本的正式地图');
   const { fingerprint, published } = resolveLanzhouExportPreset(version);
@@ -117,7 +122,7 @@ export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
   const extra = baseVersion === '3.7.0' ? historical370
-    : ['4.0.0', '4.0.1'].includes(baseVersion) && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? STANDARD_BUNDLED_MAPS
+    : usesV4Maps(baseVersion) && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? STANDARD_BUNDLED_MAPS
       : primary.kind === 'region-bundle' ? originalScenarios : [];
   return [primary, ...extra.map(({ sourceDir, ...item }) => item)];
 }

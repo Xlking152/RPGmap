@@ -2,4 +2,5 @@
 
 - 没有特殊说明时，只检查本机 GM 单人操作延迟，浏览器使用本地 Chrome。多人联机延迟暂缓，等用户明确要求或真实联机测试发现问题后再处理；多人同步、权限和持久化的功能回归仍须保留。
 - 发布完成后清理仓库及项目目录中的旧包、缓存、重复导出和一次性验证产物，保留源码、素材、地图制作源、长期测试、必要夹具和构建工具。用户存档、素材原件、Git 历史、历史标签及既有 Release 不属于清理范围。
-- 正式发布以兰州 1.1.5 为当前地图基线，自 v3.3.0 起以 `.rpgmap` 归档内置于安装包 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`（严禁将散装地图源码或 `runtime.svg` 混入 `resources/app/`），Release 只分发三件套：安装器 `RPGmap-Setup-<version>.exe`、`SHA256SUMS.txt` 和使用说明 `README.md`；下载文件使用英文名称，说明保留中文显示标签。从最终 main 提交构建并验证同一份发布文件。
+- v4.1.x 延续 v4.0.1 的八包基线。兰州区域包 `Lanzhou-1.3.0.rpgmap` 与七张场景图按 `scripts/release-map.mjs` 内置于安装包 `resources/bundled-maps/`。严禁将散装地图源码或 `runtime.svg` 混入 `resources/app/`。保留历史版本各自的地图清单。
+- 从 v4.1.0 起，最终 main 提交在 GitHub Actions 构建并测试。先用一键测试验收候选包，通过后手动发布同一次运行的冻结文件。记录提交、运行编号和安装器 SHA-256。提交或安装器变化须重新验收。Release 只分发安装器 `RPGmap-Setup-<version>.exe`、`SHA256SUMS.txt` 和 `README.md`，使用说明保留中文显示标签。详见 [候选测试与发布](文档/候选测试与发布.md)。

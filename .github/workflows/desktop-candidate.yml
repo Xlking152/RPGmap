@@ -33,6 +33,12 @@ jobs:
       - run: npm audit --registry=https://registry.npmjs.org --audit-level=high
       - run: npm audit --registry=https://registry.npmjs.org --omit=dev --audit-level=high
       - run: npm test
+      - name: Exercise the local test launcher in Windows PowerShell
+        shell: pwsh
+        run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/desktop-test.ps1
+      - name: Exercise isolated test cleanup in Windows PowerShell
+        shell: pwsh
+        run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/desktop-test-cleanup.ps1
       - run: npm run test:mcp
       - name: Verify the vision raster oracle
         run: node scripts/vision-mask-raster-check.mjs
@@ -87,6 +93,17 @@ jobs:
           $version = node -p "require('./package.json').version"
           & node scripts/desktop-release.mjs assemble "--version=$version" "--commit=${{ github.sha }}" "--installer=artifact/desktop/RPGmap-Setup-$version.exe" --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
           if ($LASTEXITCODE -ne 0) { throw 'Three-file candidate assembly failed.' }
+      - name: Prepare local tests from the same installer and unpacked application
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node scripts/desktop-test-manifest.mjs
+      - name: Retain the isolated test download for main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-test-${{ github.sha }}
+          path: artifact/test/
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain the isolated Windows preview
         if: github.base_ref == 'develop/v4.0.0'
         uses: actions/upload-artifact@v7
@@ -115,9 +132,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Only the v4.0.1 release build immediately following PR #91 skips the cross-version matrix.
   windows-upgrade:
-    if: github.base_ref != 'develop/v4.0.0' && (github.event.before != '5b4b63578b20253c50f2234f8cf78c5f856d53ca' || !startsWith(github.event.head_commit.message, 'Build RPGmap v4.0.1 desktop release'))
+    if: github.base_ref != 'develop/v4.0.0'
     name: Clean Windows upgrade from ${{ matrix.previous }}
     needs: desktop-candidate
     runs-on: windows-latest
@@ -136,6 +152,8 @@ jobs:
             commit: be2c7796240c5392a09785ba50c12daeeb143c85
           - previous: '4.0.0'
             commit: 63e415476b13ccae240f43077b5f52e594629025
+          - previous: '4.0.1'
+            commit: 5dbfb2de3263793be0bfea022940250a076b96df
     steps:
       - uses: actions/checkout@v7
         with:
@@ -189,6 +207,9 @@ jobs:
             if ($old.sourceCommit -ne $env:PREVIOUS_COMMIT -or $old.sourceDirty -ne $false -or $old.version -ne $env:PREVIOUS_VERSION) { throw 'Historical rebuild identity mismatch.' }
             $previousInstaller = 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe'
             $previousHash = $old.installer.sha256
+          } elseif ($env:PREVIOUS_VERSION -eq '4.0.1') {
+            $previousInstaller = 'RPGmap-Setup-4.0.1.exe'
+            $previousHash = '7216d5e7df859e461fece37900780a8e205004a9009d7e285bf0bdc4425f533c'
           } elseif ($env:PREVIOUS_VERSION -eq '4.0.0') {
             $previousInstaller = 'RPGmap-Setup-4.0.0.exe'
             $previousHash = '1983acce88d582f49b16e0486e501336ad0d123720173a66260a1f6b05948015'

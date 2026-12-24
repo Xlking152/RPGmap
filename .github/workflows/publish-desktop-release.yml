@@ -1,13 +1,10 @@
 name: Publish frozen RPGmap Desktop Release
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: Exact stable tag, for example v3.4.0
+        description: Exact stable tag, for example v4.1.0
         required: true
       commit:
         description: Full validated commit at current main HEAD
@@ -15,6 +12,14 @@ on:
       run_id:
         description: Successful main Desktop Candidate run containing the frozen files
         required: true
+      installer_sha256:
+        description: SHA-256 of the installer tested locally
+        required: true
+      accepted:
+        description: I tested this installer and approve publishing this exact build
+        required: true
+        type: boolean
+        default: false
       source:
         description: Promote the frozen artifact or verify an existing three-file draft
         required: true
@@ -32,16 +37,27 @@ concurrency:
 
 jobs:
   verify-and-publish:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      EVENT_NAME: ${{ github.event_name }}
-      INPUT_TAG: ${{ inputs.tag }}
-      INPUT_COMMIT: ${{ inputs.commit }}
-      INPUT_RUN_ID: ${{ inputs.run_id }}
-      INPUT_SOURCE: ${{ inputs.source }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_COMMIT: ${{ inputs.commit }}
+      CANDIDATE_RUN: ${{ inputs.run_id }}
+      CANDIDATE_SOURCE: ${{ inputs.source }}
+      TESTED_SHA256: ${{ inputs.installer_sha256 }}
     steps:
+      - name: Require explicit acceptance of the current main candidate
+        shell: bash
+        env:
+          ACCEPTED: ${{ inputs.accepted }}
+        run: |
+          set -euo pipefail
+          [[ "$ACCEPTED" == true ]] || { echo 'Local installer acceptance is required.' >&2; exit 1; }
+          [[ "$TESTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$RELEASE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$CANDIDATE_RUN" =~ ^[1-9][0-9]*$ ]]
+          test "$GITHUB_SHA" = "$RELEASE_COMMIT"
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -54,62 +70,10 @@ jobs:
         run: |
           npm install --global npm@11.17.0 --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
-      - name: Resolve release parameters and candidate run
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            RELEASE_TAG="${GITHUB_REF_NAME}"
-            git fetch origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
-            RELEASE_COMMIT="$(git rev-list -n 1 "$RELEASE_TAG")"
-            CANDIDATE_SOURCE="artifact"
-            CANDIDATE_RUN=""
-            for attempt in $(seq 1 40); do
-              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-candidate.yml/runs?branch=main&event=push&head_sha=$RELEASE_COMMIT&per_page=10" > "$RUNNER_TEMP/candidate-runs.json"
-              PROBE_RESULT=$(RELEASE_COMMIT="$RELEASE_COMMIT" node --input-type=module -e '
-                import fs from "node:fs";
-                const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/candidate-runs.json", "utf8"));
-                const runs = (data.workflow_runs || []).filter(r => r.head_sha === process.env.RELEASE_COMMIT && r.head_branch === "main" && r.event === "push");
-                const succeeded = runs.find(r => r.status === "completed" && r.conclusion === "success");
-                if (succeeded) { console.log("ok:" + succeeded.id); process.exit(0); }
-                const pending = runs.find(r => r.status !== "completed");
-                if (pending) { console.log("wait:" + pending.id); process.exit(0); }
-                console.log("none");
-              ')
-              if [[ "$PROBE_RESULT" == ok:* ]]; then
-                CANDIDATE_RUN="${PROBE_RESULT#ok:}"
-                break
-              elif [[ "$PROBE_RESULT" == wait:* ]]; then
-                echo "Waiting for desktop-candidate.yml run ${PROBE_RESULT#wait:} on $RELEASE_COMMIT (attempt $attempt/40)..."
-                sleep 15
-              elif [[ "$attempt" -le 4 ]]; then
-                echo "Waiting for desktop-candidate.yml run registration on $RELEASE_COMMIT (attempt $attempt/4)..."
-                sleep 15
-              else
-                echo "No successful desktop-candidate.yml run found on main for commit $RELEASE_COMMIT." >&2
-                exit 1
-              fi
-            done
-            if [[ -z "$CANDIDATE_RUN" ]]; then
-              echo "Timed out waiting for desktop-candidate.yml run on commit $RELEASE_COMMIT. Re-run after candidate completes or trigger manually via workflow_dispatch." >&2
-              exit 1
-            fi
-          else
-            RELEASE_TAG="$INPUT_TAG"
-            RELEASE_COMMIT="$INPUT_COMMIT"
-            CANDIDATE_RUN="$INPUT_RUN_ID"
-            CANDIDATE_SOURCE="$INPUT_SOURCE"
-          fi
-          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
-          echo "RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
-          echo "CANDIDATE_RUN=$CANDIDATE_RUN" >> "$GITHUB_ENV"
-          echo "CANDIDATE_SOURCE=$CANDIDATE_SOURCE" >> "$GITHUB_ENV"
       - name: Verify main identity and candidate provenance
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$RELEASE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
-          [[ "$CANDIDATE_RUN" =~ ^[1-9][0-9]*$ ]]
           VERSION=$(node -p "require('./package.json').version")
           [[ "$VERSION" =~ ^[34]\.[0-9]+\.[0-9]+$ ]]
           test "$RELEASE_TAG" = "v$VERSION"
@@ -119,6 +83,7 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; const r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/candidate-run.json")); if(r.head_sha!==process.env.RELEASE_COMMIT || r.head_branch!=="main" || r.event!=="push" || r.status!=="completed" || r.conclusion!=="success" || r.path!==".github/workflows/desktop-candidate.yml") throw new Error("Candidate must be the successful main desktop workflow for this exact commit");'
           gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name "RPGmap-desktop-$RELEASE_COMMIT" --dir candidate
           node scripts/desktop-release.mjs verify "--version=$VERSION" "--commit=$RELEASE_COMMIT" --directory=candidate/frozen/delivery --receipt=candidate/frozen/evidence/desktop-release-receipt.json --stage=candidate/desktop-stage
+          printf '%s  %s\n' "$TESTED_SHA256" "candidate/frozen/delivery/RPGmap-Setup-$VERSION.exe" | sha256sum --check --strict
           echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Prepare or verify the frozen draft
         shell: bash

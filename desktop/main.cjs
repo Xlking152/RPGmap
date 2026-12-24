@@ -11,11 +11,25 @@ const { pathToFileURL } = require('node:url');
 const { resolveDesktopPaths, isLocalApplicationUrl, redactLogLine, stopUtilityProcess, verifyInstalledPayload } = require('./runtime-paths.cjs');
 
 const preview = /^4\.\d+\.\d+-rc\.\d+$/.test(app.getVersion?.() || '');
+const candidateTest = !preview && process.env.RPGMAP_CANDIDATE_TEST === '1';
 app.setName(preview ? 'RPGmap Preview 4' : 'RPGmap');
 app.setAppUserModelId(preview ? 'org.rpgmap.desktop.preview4' : 'org.rpgmap.desktop');
-if (preview) {
+if (candidateTest) {
+  // Never let an incomplete test launch fall back to the installed profile.
+  const stable = path.join(process.env.LOCALAPPDATA || path.dirname(app.getPath('userData')), 'RPGmap');
+  for (const directory of [process.env.RPGMAP_DATA_DIR, process.env.RPGMAP_DISCOVERY_DIR]) {
+    if (!directory || !path.isAbsolute(directory) || directory !== directory.trim()) {
+      throw new Error('候选测试需要独立的数据目录和发现目录，均须为绝对路径。');
+    }
+    const relative = path.relative(stable, directory);
+    if (!path.isAbsolute(relative) && !relative.startsWith(`..${path.sep}`)) {
+      throw new Error('候选测试不能使用正式版数据目录。');
+    }
+  }
+}
+if (preview || candidateTest) {
   const profile = resolveDesktopPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath,
-    projectRoot: path.resolve(__dirname, '..'), electronUserData: app.getPath('userData'), preview });
+    projectRoot: path.resolve(__dirname, '..'), env: process.env, electronUserData: app.getPath('userData'), preview });
   mkdirSync(profile.configurationDir, { recursive: true });
   app.setPath('userData', profile.configurationDir);
   app.setPath('sessionData', profile.configurationDir);
@@ -212,6 +226,7 @@ function registerBridge() {
     return { closing: true };
   });
   handle('rpgmap:install-update', async () => {
+    if (candidateTest) throw new Error('候选测试期间不能从应用内运行安装器。');
     if (preview) throw new Error('试用版独立运行，请解压新的试用包到另一目录后启动。');
     const selection = await dialog.showOpenDialog(window, {
       title: '选择新版 RPGmap 安装器', properties: ['openFile'],
@@ -271,7 +286,7 @@ async function startServer(worldId, requestedPort) {
     stdio: 'pipe',
     env: {
       ...process.env,
-      HOST: '0.0.0.0', PORT: String(configuredPort),
+      HOST: candidateTest ? '127.0.0.1' : '0.0.0.0', PORT: String(configuredPort),
       RPGMAP_DESKTOP: '1',
       RPGMAP_DATA_DIR: paths.dataRoot,
       RPGMAP_STATIC_DIR: paths.staticDir,
