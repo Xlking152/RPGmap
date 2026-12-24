@@ -49,6 +49,7 @@ try {
   [IO.File]::WriteAllText("$fixture\installer\$exe", 'installer')
   [IO.File]::WriteAllText("$fixture\installer\README.md", '测试')
   $hash = Get-Digest "$fixture\installer\$exe"
+  if ($hash -cne '9c0d294c05fc1d88d698034609bb81c0c69196327594e4c69d2915c80fd9850c') { throw 'Incorrect SHA-256 for installer fixture' }
   [IO.File]::WriteAllLines("$fixture\installer\SHA256SUMS.txt", [string[]]@("$hash *$exe", "$(Get-Digest "$fixture\installer\README.md") *README.md"))
   [IO.File]::WriteAllText("$fixture\portable\RPGmap.exe", 'dummy')
   $payload = @{appId='org.rpgmap.desktop';version='4.1.0';source=@{commit=$sha;sourceDirty=$false}}

@@ -45,25 +45,76 @@ function Get-TestCandidate {
 }
 
 function Save-Artifact($Candidate, [string]$Path) {
-  # Windows PowerShell 5.1 redirects binary output through text encoding. Copy the stream directly.
-  $start = [Diagnostics.ProcessStartInfo]::new()
-  $start.FileName = (Get-Command gh.exe -CommandType Application | Select-Object -First 1).Source
-  $start.Arguments = "api --hostname github.com repos/$repository/actions/artifacts/$($Candidate.artifactId)/zip"
-  $start.UseShellExecute = $false
-  $start.RedirectStandardOutput = $true
-  $stream = [IO.File]::Open($Path, 'CreateNew', 'Write', 'None')
+  # Pipe bytes directly. Windows PowerShell's normal redirection decodes binary output as text.
+  $cli = (Get-Command gh.exe -CommandType Application | Select-Object -First 1).Source
+  $output = [IO.File]::Open($Path, 'CreateNew', 'Write', 'None')
+  $pending = [Collections.Queue]::new()
+  $offset = 0L
+  $received = 0L
+  $chunk = 8MB
+  $retries = @{}
   try {
-    $download = [Diagnostics.Process]::Start($start)
-    try {
-      $download.StandardOutput.BaseStream.CopyTo($stream)
-      $download.WaitForExit()
-      if ($download.ExitCode) { throw '下载失败，请检查网络、GitHub 登录或 Actions 读取权限。' }
-    } finally { $download.Dispose() }
-  } finally { $stream.Dispose() }
+    while ($offset -lt $Candidate.bytes -or $pending.Count) {
+      while ($pending.Count -lt 4 -and $offset -lt $Candidate.bytes) {
+        $last = [Math]::Min([long]($Candidate.bytes - 1), [long]($offset + $chunk - 1))
+        $start = [Diagnostics.ProcessStartInfo]::new()
+        $start.FileName = $cli
+        $start.Arguments = "api --hostname github.com repos/$repository/actions/artifacts/$($Candidate.artifactId)/zip -H " + ('"Range: bytes={0}-{1}"' -f $offset,$last)
+        $start.UseShellExecute = $false
+        $start.RedirectStandardOutput = $true
+        $start.CreateNoWindow = $true
+        $process = [Diagnostics.Process]::Start($start)
+        $buffer = [IO.MemoryStream]::new([byte[]]::new(($last - $offset + 1)))
+        $pending.Enqueue(@{start=$start; size=$buffer.Length; process=$process; buffer=$buffer; copy=$process.StandardOutput.BaseStream.CopyToAsync($buffer); offset=$offset})
+        $offset = $last + 1
+      }
+      $part = $pending.Dequeue()
+      try {
+        $ok = $false
+        try {
+          $ok = $part.copy.Wait(120000) -and $part.process.WaitForExit(5000) -and $part.process.ExitCode -eq 0 -and
+                $part.buffer.Position -eq $part.buffer.Length
+        } catch { $ok = $false }
+        if (!$ok) {
+          $key = [string]$part.offset
+          $retries[$key] = 1 + [int]$retries[$key]
+          if ($retries[$key] -gt 2) { throw '分段下载失败，请检查网络和 GitHub Actions 读取权限。' }
+          Write-Host "正在重试下载分段 $key …"
+          Close-DownloadPart $part
+          $part.buffer = [IO.MemoryStream]::new([byte[]]::new($part.size))
+          $part.process = [Diagnostics.Process]::Start($part.start)
+          $part.copy = $part.process.StandardOutput.BaseStream.CopyToAsync($part.buffer)
+          $pending.Enqueue($part)
+          $part = $null
+          continue
+        }
+        $output.Position = $part.offset
+        $part.buffer.WriteTo($output)
+        $received += $part.buffer.Length
+        Write-Host ('下载  {0:N0}%   {1:N1} / {2:N1} MiB' -f (100 * $received / $Candidate.bytes), ($received / 1MB), ($Candidate.bytes / 1MB))
+      } finally {
+        if ($part) { Close-DownloadPart $part }
+      }
+    }
+  } finally {
+    $output.Dispose()
+    foreach ($part in $pending) { Close-DownloadPart $part }
+  }
+}
+
+function Close-DownloadPart($Part) {
+  if (!$Part.process.HasExited) { $Part.process.Kill() }
+  $Part.process.Dispose()
+  $Part.buffer.Dispose()
 }
 
 function Get-Digest([string]$Path) {
-  return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+  $hash = [Security.Cryptography.SHA256]::Create()
+  try {
+    $source = [IO.File]::OpenRead($Path)
+    try { return [BitConverter]::ToString($hash.ComputeHash($source)).Replace('-', '').ToLowerInvariant() }
+    finally { $source.Dispose() }
+  } finally { $hash.Dispose() }
 }
 
 function Expand-TestArtifact($Candidate, [string]$Directory) {
