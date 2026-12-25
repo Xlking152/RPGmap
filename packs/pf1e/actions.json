@@ -331,7 +331,7 @@
     {
       "id": "pf1e-power-attack",
       "name": "猛力攻击",
-      "description": "战斗专长：近战攻击承受 -1 减值换取 +2 伤害（双手武器通常为 +3；BAB 每 +4 递增）。",
+      "description": "长剑示例。按基础攻击加值与持用方式自动结算猛力攻击。同一专长只计算一次。",
       "category": "attack",
       "icon": "sem:combat.melee.slash",
       "rangeMeters": 1.5,
@@ -351,7 +351,7 @@
       "check": {
         "kind": "attack",
         "attackType": "melee",
-        "bonusFormula": "@combat.meleeAttack-1",
+        "bonusFormula": "@combat.meleeAttack",
         "critThreatMin": 19,
         "critMultiplier": 2,
         "confirmCrit": true,
@@ -368,7 +368,7 @@
       "effects": {
         "damage": [
           {
-            "formula": "1d8+@abilities.str.mod+2",
+            "formula": "1d8+@abilities.str.mod",
             "damageType": "挥砍",
             "woundType": "L",
             "label": "猛力攻击伤害",

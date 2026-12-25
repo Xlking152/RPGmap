@@ -375,6 +375,7 @@ test('Module 1c: server authoritative actor.edit.request / actor.edit.review enf
         ...process.env,
         RPGMAP_DATA_DIR: root,
         RPGMAP_MANAGER_SECRET: 'c7a-mgr',
+        RPGMAP_MCP_ENABLED: '1', RPGMAP_MCP_ALLOW_LOOPBACK: '1', RPGMAP_MCP_READONLY: '0',
         RPGMAP_GM_SECRET: 'c7a-gm',
         PORT: '0',
         NODE_ENV: 'test',
@@ -555,6 +556,118 @@ test('Module 1c: server authoritative actor.edit.request / actor.edit.review enf
       snap = await fetchGmSnapshot();
       assert.equal(snap.preferences.worldV2.actors.find(a => a.id === 'pc-alice').system.attributes.str, 18);
 
+      // A rule card is reviewed by the same GM path over MCP, not by trusting client labels.
+      const mcp = async (name, args, error = null) => {
+        const response = await fetch(`http://127.0.0.1:${s2.port}/mcp`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+        });
+        const { result } = await response.json();
+        const data = JSON.parse(result.content[0].text);
+        if (error) assert.equal(data.code, error, JSON.stringify(data));
+        else assert.ok(!result.isError, JSON.stringify(data));
+        return data;
+      };
+      const card = { version: 1, ruleset: 'pf1e', source: 'feat', name: '沉着出手', enabled: true, when: 'always',
+        changes: [{ mode: 'add', value: 1, target: 'system.combat.attack', bonusType: 'morale' }] };
+      const operation = { type: 'ruleCard.upsert', card, cardId: 'card-test-alice', create: true };
+      const changes = { actorId: 'pc-alice', patch: { operations: [operation] }, summaryLines: ['无变更'] };
+      const pending = await sendEditReq(alice, changes);
+      assert.equal(pending.status, 'pending');
+      const queue = await mcp('review_actor_edit', { action: 'list', actorId: 'pc-alice' });
+      assert.equal(queue.requests.length, 1);
+      assert.match(queue.requests[0].diffLines.join(' '), /沉着出手.*近战攻击/);
+      assert.doesNotMatch(queue.requests[0].diffLines.join(' '), /无变更/);
+      const sheetAlice = () => mcp('get_actor_sheet', { actorId: 'pc-alice' });
+      assert.equal((await sheetAlice()).combat.attackBonus, 0);
+      const decide = { action: 'approve', requestId: pending.requestId, expectedRevision: queue.revision };
+      await mcp('review_actor_edit', { ...decide, actorId: 'pc-bob' }, 'edit_request_not_found');
+      await mcp('review_actor_edit', { ...decide, expectedRevision: queue.revision - 1 }, 'stale_preview');
+      assert.equal((await mcp('review_actor_edit', decide)).status, 'approved');
+      assert.equal((await sheetAlice()).combat.attackBonus, 1);
+      await mcp('review_actor_edit', decide, 'edit_request_already_finalized');
+      // The same mixed pack must take the player review path. A generic action
+      // write cannot overwrite the reviewed ability or skip its per-cast rules.
+      const active = { mode: 'active', type: 'ability', id: 'rc-ward', name: '灵光护甲', rangeMeters: 0,
+        targeting: { mode: 'self' }, check: { kind: 'none' }, effects: {
+          modifier: { trigger: 'always', rounds: 2, changes: [
+            { target: 'system.defense.ac', mode: 'add', value: 2, bonusType: 'deflection' },
+          ] },
+        } };
+      const svc = pf1eRuleset.actor.ruleCards.pack;
+      const mixed = svc.operation(svc.wrap([svc.asPassive(card), active,
+        { mode: 'active', type: 'weapon', ref: 'pf1e-longsword' }]));
+      const offered = await sendEditReq(alice, { actorId: changes.actorId, patch: { operations: [mixed] },
+        summaryLines: ['客户端伪造的空摘要'] });
+      assert.equal(offered.status, 'pending', JSON.stringify(offered));
+      const review = await mcp('review_actor_edit', { action: 'get', requestId: offered.requestId });
+      const summary = review.request.diffLines.join(' ');
+      assert.match(summary, /灵光护甲.*AC \+2.*2 轮/);
+      assert.match(summary, /长剑/);
+      assert.doesNotMatch(summary, /伪造/);
+      assert.ok(!(await sheetAlice()).actions.some(a => a.id === active.id));
+      assert.equal((await mcp('review_actor_edit', { action: 'approve', requestId: offered.requestId,
+        expectedRevision: review.revision })).status, 'approved');
+      const reviewed = await sheetAlice();
+      assert.equal(reviewed.actions.find(a => a.id === active.id).activeType, 'ability');
+      assert.equal(reviewed.combat.attackBonus, 1);
+      const tokenId = 'tok-alice-card';
+      assert.equal((await sendOp(gm, [
+        { type: 'world.settings.patch', payload: { patch: { combatResolutionMode: 'auto' } } },
+        { type: 'token.create', payload: { sceneId, token: { id: tokenId, actorId: changes.actorId,
+          actorLink: true, name: '爱丽丝', placement: 'map', x: 3, y: 3, diameterMeters: 1, hidden: false } } },
+      ])).type, 'world.operation.ack');
+      const directWrite = await sendOp(alice, [{ type: 'actor.runtime.perform', payload: {
+        sceneId, tokenId, operation: mixed,
+      } }]);
+      assert.equal(directWrite.code, 'actor_runtime_operation_forbidden');
+      const bypass = await sendOp(alice, [{ type: 'actor.action.remove', payload: { sceneId, tokenId, actionId: active.id } }]);
+      assert.equal(bypass.code, 'card_edit_required');
+      const payload = { sceneId, casterTokenId: tokenId, action: 'resolve', actionId: active.id, resolutionId: 'player-ward' };
+      const ward = { type: 'scene.ability', payload };
+      const played = await sendOp(alice, [ward]);
+      assert.equal(played.type, 'world.operation.ack', JSON.stringify(played));
+      assert.equal((await sheetAlice()).ac, reviewed.ac + 2);
+      assert.equal((await sendOp(alice, [ward])).code, 'duplicate_resolution');
+      const reverse = { type: 'scene.ability', payload: { sceneId, action: 'undo', resolutionId: payload.resolutionId } };
+      assert.equal((await sendOp(alice, [reverse])).code, 'action_undo_gm_only');
+      assert.equal((await sendOp(gm, [reverse])).type, 'world.operation.ack');
+      assert.equal((await sheetAlice()).ac, reviewed.ac);
+
+      const toggle = { type: 'ruleCard.upsert', cardId: operation.cardId, expectedCard: card, card: { ...card, enabled: false } };
+      const rejectReq = await sendEditReq(alice, { actorId: changes.actorId, patch: { operations: [toggle] } });
+      const detail = await mcp('review_actor_edit', { action: 'get', requestId: rejectReq.requestId });
+      assert.equal(detail.request.patch.operations[0].card.enabled, false);
+      assert.equal((await mcp('review_actor_edit', { action: 'reject', requestId: rejectReq.requestId,
+        expectedRevision: detail.revision, note: '暂时保留' })).status, 'rejected');
+      assert.equal((await sheetAlice()).combat.attackBonus, 1);
+
+      const remove = { type: 'ruleCard.delete', cardId: operation.cardId, expectedCard: card };
+      const delRequest = await sendEditReq(alice, { ...changes, patch: { operations: [remove] } });
+      assert.equal(delRequest.status, 'pending');
+      const pendingDelete = await mcp('review_actor_edit', { action: 'get', requestId: delRequest.requestId });
+      assert.match(pendingDelete.request.diffLines.join(' '), /删除规则卡.*攻击命中 1 → 0/);
+      assert.doesNotMatch(pendingDelete.request.diffLines.join(' '), /无变更/);
+      const controller = createdClaim.user.id;
+      const controls = async controllerUserIds => sendOp(gm, [{ type: 'token.access.patch',
+        payload: { sceneId, tokenId: 'tok-goblin-1', patch: { controllerUserIds } } }]);
+      await controls([controller]);
+      const tokChanges = { ...changes, actorId: goblin.id, tokenId: 'tok-goblin-1' };
+      const lostControl = await sendEditReq(alice, tokChanges);
+      assert.equal(lostControl.status, 'pending', JSON.stringify(lostControl));
+      await controls([]);
+      const list = await mcp('review_actor_edit', { action: 'list', tokenId: tokChanges.tokenId });
+      assert.equal(list.requests[0].requestId, lostControl.requestId);
+      await mcp('review_actor_edit', { action: 'approve', requestId: lostControl.requestId,
+        expectedRevision: list.revision }, 'actor_edit_forbidden');
+      await sendEditReview(gm, { requestId: lostControl.requestId, decision: 'reject' });
+      await controls([controller]);
+      const tokReq = await sendEditReq(alice, tokChanges);
+      assert.equal((await sendEditReview(gm, { requestId: tokReq.requestId, decision: 'approve' })).status, 'approved');
+      assert.equal((await mcp('get_actor_sheet', { tokenId: tokChanges.tokenId })).combat.attackBonus, 1);
+      assert.equal((await mcp('get_actor_sheet', { actorId: goblin.id })).combat.attackBonus, 0);
+      await controls([]);
+
       // 6) Switch to direct mode -> Alice's edit applies immediately, but editing Bob is still forbidden
       const modeAck = await sendOp(gm, [{ type: 'world.settings.patch', payload: { patch: { playerSheetEditMode: 'direct' } } }]);
       assert.equal(modeAck.type, 'world.operation.ack');
@@ -567,6 +680,20 @@ test('Module 1c: server authoritative actor.edit.request / actor.edit.review enf
       assert.equal(directOk.status, 'applied');
       snap = await fetchGmSnapshot();
       assert.equal(snap.preferences.worldV2.actors.find(a => a.id === 'pc-alice').system.attributes.str, 16);
+
+      const directRule = await sendEditReq(alice, { actorId: changes.actorId, patch: { operations: [toggle] } });
+      assert.equal(directRule.status, 'applied');
+      const current = await mcp('review_actor_edit', { action: 'list', actorId: changes.actorId });
+      await mcp('review_actor_edit', { action: 'approve', requestId: delRequest.requestId,
+        expectedRevision: current.revision }, 'document_field_conflict');
+      await sendEditReview(gm, { requestId: delRequest.requestId, decision: 'reject' });
+      const staleDelete = { type: 'feature.delete', featureId: operation.cardId };
+      assert.equal((await sendEditReq(alice, { ...changes, patch: { operations: [staleDelete] } })).code, 'document_field_conflict');
+      const freshDelete = { ...remove, expectedCard: toggle.card };
+      assert.equal((await sendEditReq(alice, { ...changes, patch: { operations: [freshDelete] } })).status, 'applied');
+      assert.ok(!(await sheetAlice()).features.some(f => f.id === operation.cardId));
+      assert.equal((await sheetAlice()).combat.attackBonus, 0);
+      assert.equal((await sendEditReq(alice, { ...changes, actorId: 'pc-bob' })).code, 'actor_edit_forbidden');
 
       const bobForbidden = await sendEditReq(alice, {
         actorId: 'pc-bob',
@@ -588,6 +715,7 @@ test('Module 1c: server authoritative actor.edit.request / actor.edit.review enf
       assert.equal(snap.preferences.worldV2.actors.find(a => a.id === 'npc-goblin').system.attributes.str, 10);
       const tokGoblin = snap.preferences.worldV2.scenes.find(s => s.id === sceneId).tokens.find(t => t.id === 'tok-goblin-1');
       assert.equal(tokGoblin.actorDelta.system.attributes.str, 15);
+      assert.equal((await mcp('get_actor_sheet', { tokenId: tokChanges.tokenId })).combat.attackBonus, 1);
     } finally {
       sockets.forEach(ws => { try { ws.close(); } catch {} });
       await s2.stop();

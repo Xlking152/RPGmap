@@ -5,7 +5,20 @@ const spellIndex = new Map();
 export function pf1eSpellIndexItem(item) {
   const { id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance } = item;
   return { id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance,
+    ...(item.materialGp && {materialGp:item.materialGp}), ...(item.focusGp && {focusGp:item.focusGp}),
+    ...(item.materialOrDivine && {materialOrDivine:true}),
+    ...(item.components && { components:item.components }), ...(item.castingTime && {castingTime:item.castingTime}),
+    ...(item.widenable || /爆发|发散|扩散|弥漫/.test(item.areaText || '') ? { widenable:true } : {}),
+    ...(item.instantaneous || /^(?:立即|瞬间|瞬时|即时)/.test(item.duration || '') ? {instantaneous:true} : {}),
+    ...(item.untimed || /^(立即|瞬间|永久|专注)/.test(item.duration || '') && !/轮|分钟|小时/.test(item.duration) ? { untimed:true } : {}),
+    ...(item.damageSpell || item.effects?.damage?.length ? { damageSpell: true } : {}),
     ...(item.minClassLevels ? { minClassLevels:item.minClassLevels } : {}) };
+}
+
+function freezeRule(value) {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return;
+  Object.freeze(value);
+  for (const child of Object.values(value)) freezeRule(child);
 }
 
 export function registerPf1eSpells(items) {
@@ -14,7 +27,7 @@ export function registerPf1eSpells(items) {
     const record = structuredClone(pf1eSpellIndexItem(item));
     if (!record.id || !record.name || validated.has(record.id)) throw new Error('法术索引缺少标识或重名 ' + record.id);
     if (record.spellRule && !['automatic', 'assisted', 'manual'].includes(record.spellMode)) throw new Error('法术结算类型无效 ' + record.id);
-    if (record.spellRule) Object.freeze(record.spellRule);
+    freezeRule(record.spellRule);
     if (record.spellLevels) Object.freeze(record.spellLevels);
     if (record.minClassLevels) Object.freeze(record.minClassLevels);
     if (record.spellNotes) Object.freeze(record.spellNotes);
@@ -29,6 +42,10 @@ const legacyPresetIds = new Map([
   ['pf1e-cure-moderate-wounds', 'pf1e-spell-cure-moderate-wounds'],
 ]);
 export const pf1eSpellMetadata = id => spellIndex.get(legacyPresetIds.get(id) || id) || null;
+
+export function pf1eSpellEntries() {
+  return spellIndex.values();
+}
 
 export function pf1eSpellClasses() {
   const keys = new Set();

@@ -2,7 +2,7 @@ import http from 'node:http';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { readFile, stat, writeFile, rename, copyFile, readdir, rm, open } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import path from 'node:path';
 import { MapPackageStore } from './package-store.mjs';
 import { seedSceneTriggers } from './trigger-presets.mjs';
@@ -107,6 +107,7 @@ import { createAuraPackStore, resolveDefaultAuraPacksDir } from './aura-pack-sto
 import { createAudioPackStore, resolveDefaultAudioPacksDir } from './audio-pack-store.mjs';
 import { createSmtcBridge } from './smtc-bridge.mjs';
 import { createCompendiumStore, resolveDefaultBuiltinCompendiumsDir, resolveDefaultCompendiumsDir } from './compendium-store.mjs';
+import { registerPf1eActions } from '../../src/rulesets/pf1e/action-index.js';
 import { registerPf1eSpells } from '../../src/rulesets/pf1e/spell-index.js';
 import { clearRuntimeEndpoint, writeRuntimeEndpoint } from './runtime-discovery.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
@@ -121,7 +122,7 @@ import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/ind
 import {
   applyActionResolutionToState,
   buildActionResolutionData,
-  consumeCasterResourceInState,
+  consumeCasterResourceInState, spendAttackCharges,
   executeActionPipeline,
   formatActionSummaryText,
   normalizeSituationalModifiers,
@@ -1017,8 +1018,8 @@ function projectResultsForSession(results, projectedState, session) {
       if (result.chatId && !projectedState.preferences.chatSystem?.messages?.some(m => m.id === result.chatId)) return false;
       if ([...(result.tokenIds || []), ...(result.targetIds || [])].some(id => !visible.tokens.has(String(id)))) return false;
     }
-    if (result?.action === 'scene.spell.undo' || result?.action === 'scene.maneuver') return false;
-    if (result?.action === 'scene.spell.cast' && !visible.tokens.has(result.casterTokenId)) return false;
+    if (result?.action === 'scene.spell.undo' || result?.action === 'scene.maneuver' || result?.action === 'scene.weapon' || result?.action === 'scene.groupCheck') return false;
+    if (['scene.spell.cast', 'scene.ability'].includes(result?.action) && !visible.tokens.has(result.casterTokenId)) return false;
     if (result?.partyId && String(result?.action || '').startsWith('scene.fog.')
       && !(projectedState?.preferences?.audienceVision?.partyIds || []).includes(String(result.partyId))) return false;
     if (result?.tokenId && !visible.tokens.has(String(result.tokenId))) return false;
@@ -1027,6 +1028,10 @@ function projectResultsForSession(results, projectedState, session) {
     if (result?.journalId && !visible.journals.has(String(result.journalId))) return false;
     return true;
   }).map(result => {
+    if (result?.action === 'scene.ability') {
+      const { action, sceneId, resolutionId, status, casterTokenId, actionId } = result;
+      return { action, sceneId, resolutionId, status, casterTokenId, actionId };
+    }
     if (result?.action !== 'scene.spell.cast') return structuredClone(result);
     const { action, sceneId, resolutionId, status, casterTokenId, spellId } = result;
     return { action, sceneId, resolutionId, status, casterTokenId, spellId };
@@ -1429,6 +1434,37 @@ function sameSceneAudience(viewer, sceneId) {
   if (viewer.role !== 'gm' && viewer.identityStatus !== 'active') return false;
   return resolveSceneContext(world.state.preferences.worldV2, viewer).sceneId === sceneId;
 }
+// Both the desktop GM and the MCP GM must review the original stored patch. Recheck
+// the requester's current control and scene at commit, including after reconnect.
+function reviewActorEdit({ requestId, decision, note }, reviewer, now) {
+  const deny = (code, msg) => { throw Object.assign(new Error(msg), { code }); };
+  if (reviewer?.role !== 'gm') deny('actor_edit_review_gm_only', '只有 GM 可审批');
+  if (!['approve', 'reject'].includes(decision)) deny('invalid_decision', '请批准或驳回申请');
+  const pending = world.state.preferences?.chatSystem?.messages?.find(m =>
+    m?.data?.kind === 'actor-edit-request' && m.data.requestId === requestId);
+  if (!pending) deny('edit_request_not_found', '未找到角色卡修改申请');
+  if (pending.data.status !== 'pending') deny('edit_request_already_finalized', '该申请已处理');
+  const { sceneId, requester, tokenId, actorId, patch } = pending.data;
+  const approving = decision === 'approve';
+  if (approving && requester?.role === 'player') {
+    const viewer = { role: 'player', identityStatus: 'active', userId: requester.id };
+    const user = findUser(requester.id);
+    if (!user || user.disabled || (sceneId && !sameSceneAudience(viewer, sceneId))
+        || (tokenId ? !sessionControlsToken(viewer, tokenId) : user.ownership?.[actorId] !== OWNERSHIP.OWNER)) {
+      deny('actor_edit_forbidden', '申请人的场景或角色权限已变化，请重新申请');
+    }
+  }
+  const state = approving
+    ? applyActorEditPatchToState(world.state, { sceneId, actorId, tokenId, patch }, { ruleset: serverRuleset }).state
+    : structuredClone(world.state);
+  const message = state.preferences.chatSystem.messages.find(m => m.id === pending.id);
+  const status = approving ? 'approved' : 'rejected';
+  Object.assign(message.data, { status, reviewedAt: now, reviewedBy: reviewer, ...(note ? { reviewNote: note } : {}) });
+  message.text = `GM ${reviewer.name} 已${approving ? '批准' : '驳回'}【${message.data.actorName || '角色'}】的角色卡修改申请`;
+  return { state, operations: [{ type: 'actor.edit.review', payload: { requestId, decision } }],
+    results: [{ action: 'actor.edit.review', sceneId, requestId, decision, status }] };
+}
+
 function explorationSourcesForScene(sceneId) {
   return [...sessions.values()].filter(viewer => viewer.visionSourceTokenId && sameSceneAudience(viewer, sceneId)
     && sessionControlsToken(viewer, viewer.visionSourceTokenId)).map(viewer => viewer.visionSourceTokenId);
@@ -1538,8 +1574,12 @@ function authorizeOperations(session, operations, scope) {
   return operations.map(operation => {
     const value = structuredClone(operation);
     const payload = value.payload || {};
+    if (value.type === 'scene.groupCheck') operationDenied('group_check_gm_only', '仅 GM 可发起团检');
+    if (value.type === 'scene.weapon' && (payload.action !== 'resolve' || (payload.fullAttack !== true && !payload.followMode)))
+      operationDenied('weapon_gm_only', '玩家只能从已学武器发起连击');
     if (value.type === 'scene.spell.undo') operationDenied('action_undo_gm_only', '仅 GM 可撤回法术');
-    if (value.type === 'scene.spell.cast') {
+    if (value.type === 'scene.spell.cast' || value.type === 'scene.ability' || value.type === 'scene.weapon') {
+      if (value.type === 'scene.ability' && payload.action !== 'resolve') operationDenied('action_undo_gm_only', '仅 GM 可撤回主动卡');
       if (operations.length !== 1) operationDenied('spell_batch_forbidden', '请单独提交施法操作');
       authorizeMovedToken(String(payload.casterTokenId || ''), 'action_caster_forbidden');
       if (payload.terrainEnabled || payload.areaId) operationDenied('spell_gm_only', '仅 GM 可使用保存的范围或破坏地形');
@@ -1609,6 +1649,9 @@ function authorizeOperations(session, operations, scope) {
       return value;
     }
     if (value.type === 'actor.action.upsert' || value.type === 'actor.action.remove') {
+      if (serverRuleset?.actor?.ruleCards?.pack && /^(?:rc-|pf1e-power-)/.test(String(payload.action?.id ?? payload.actionId ?? '').trim())) {
+        operationDenied('card_edit_required', '请通过角色规则卡编辑或删除该技能');
+      }
       const tokenId = String(payload.tokenId || '');
       const actorId = String(payload.actorId || '');
       if (tokenId) {
@@ -2033,7 +2076,10 @@ const compendiumStore = createCompendiumStore({
   readBody: (req, limit) => requestBody(req, limit),
 });
 
-if (serverRuleset?.id === 'pf1e') registerPf1eSpells(await compendiumStore.store.pf1eSpellIndex());
+if (serverRuleset?.id === 'pf1e') {
+  registerPf1eSpells(await compendiumStore.store.pf1eSpellIndex());
+  registerPf1eActions(await compendiumStore.store.pf1eActionIndex());
+}
 
 async function requestBody(req, limit = 256 * 1024 * 1024) {
   if (Number(req.headers['content-length']) > limit) throw Object.assign(new Error('request_too_large'), { code: 'request_too_large' });
@@ -2045,13 +2091,18 @@ async function requestBody(req, limit = 256 * 1024 * 1024) {
   }
   return Buffer.concat(chunks);
 }
+// In the desktop layout the server and mcp directories are siblings.
+// The absolute path is only exposed through the authenticated manager API.
+const mcpStdioPath = ['../mcp/src/stdio.mjs', '../../mcp/src/stdio.mjs']
+  .map(file => path.resolve(ROOT, file)).find(file => existsSync(file));
+
 function managementConnection() {
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : PORT;
   const hash = new URLSearchParams({ 'rpgmap-host': '1', gmSecret: GM_SECRET });
   const localUrl = `http://127.0.0.1:${port}/#${hash}`;
   return { localUrl, hostUrl: localUrl, port, lanUrls: listNetworkUrls(port), joinCode: PLAYER_JOIN_CODE,
-    mcpUrl: `http://127.0.0.1:${port}/mcp`, mcpEnabled: MCP_ENABLED, mcpReadOnly: MCP_READONLY,
+    mcpUrl: `http://127.0.0.1:${port}/mcp`, mcpEnabled: MCP_ENABLED, mcpReadOnly: MCP_READONLY, mcpStdioPath,
     dataDirectory: MANAGEMENT_ROOT, version: packageVersion };
 }
 function managementTransaction(task) {
@@ -2220,6 +2271,14 @@ const mcpHandler = createMcpHttpHandler({
   appVersion: packageVersion,
   getWorld: () => world,
   getWorldInfo: () => ({ worldId: WORLD_ID }),
+  getAudienceState({ userId, focus, view, onPointVisibility, onControl }) {
+    const player = view === 'player' && access.users.find(u => u.id === userId && !u.disabled && u.role === 'player');
+    if (view === 'player' && !player) return null;
+    if (view === 'public' && world.state?.preferences?.worldV2?.sceneRouting) return null;
+    const session = { role: 'player', userId: player?.id || null, identityStatus: 'active', visionSourceTokenId: focus || null };
+    if (player) onControl?.(tokenId => sessionControlsToken(session, tokenId));
+    return audienceStateFor(session, world.state, { onPointVisibility });
+  },
   getPartyUsers: () => access.users.filter(user => !user.disabled && user.role === 'player')
     .map(({ id, name }) => ({ id, name, online: onlineForUser(id) })),
   getEncounterUsers: () => access.users.filter(user => !user.disabled && user.role === 'player'),
@@ -2268,6 +2327,9 @@ const mcpHandler = createMcpHttpHandler({
       }
       const scope = resolveSceneContext(world.state.preferences?.worldV2, { role: 'gm', userId: 'mcp-agent' });
       assertSceneOrigin(world.worldId, scope, sceneOrigin);
+      if (sceneOrigin?.expectedRevision !== undefined && world.revision !== sceneOrigin.expectedRevision) {
+        throw Object.assign(new Error('世界已更新，请重新预览。'), { code: 'stale_preview' });
+      }
       for (const op of operations) if (op.type === 'scene.party') validatePartyRequest(op.payload);
       const pendingUpserts = new Map(
         operations
@@ -2285,7 +2347,9 @@ const mcpHandler = createMcpHttpHandler({
         ruleset: serverRuleset, mapForScene: visionMapForScene, describeVision: describeServerVision,
       });
       const mapPackage = visionMapForScene(scope.scene);
-      const applied = await applyWorldOperationsAsync(world.state, operations, {
+      const applied = operations.length === 1 && operations[0].type === 'actor.edit.review'
+        ? reviewActorEdit(operations[0].payload, { id: 'mcp-agent', name: sourceLabel, role: 'gm' }, now)
+        : await applyWorldOperationsAsync(world.state, operations, {
         now,
         seedSceneTriggers,
         isCanonicalData: assertCanonicalWorldState.isImmutableData,
@@ -3326,6 +3390,10 @@ server.on('upgrade', (req, socket) => {
       const explicitTargetIds = Array.isArray(message.targetIds)
         ? message.targetIds.map(String).slice(0, 64)
         : (message.targetId ? [String(message.targetId)] : []);
+      if (serverRuleset?.actor?.ruleCards?.pack && /^(?:rc-|pf1e-power-)/.test(actionDef.id) &&
+          serverRuleset.actor.ruleCards.pack.active.fromAction(casterActor?.system?.actions?.find(a => a.id === actionDef.id) || actionDef)?.type === 'ability') {
+        return denyCast('card_cast_required', '请用主动卡入口释放，系统将自动核对消耗和目标');
+      }
       const maneuver = serverRuleset.actions?.maneuverProfile?.(actionDef, casterActor);
       if (maneuver) {
         if (!casterToken || explicitTargetIds.length !== 1)
@@ -3395,7 +3463,10 @@ server.on('upgrade', (req, socket) => {
         if (quickSpell) {
           const applied = applySpellCastToState(castState, {
             sceneId: scope.sceneId, casterTokenId, spellId: actionDef.id, resolutionId, targetIds: explicitTargetIds,
-            castingSourceId: message.castingSourceId, preparedSlotId: message.preparedSlotId,
+            castingSourceId: message.castingSourceId, preparedSlotId: message.preparedSlotId, energyType: message.energyType, effectChoice:message.effectChoice,
+            repeatOf:message.repeatOf, projectiles:message.projectiles, meteors:message.meteors, sharpDiscs:message.sharpDiscs,
+            focusedTargetId:message.focusedTargetId,excludedTargetIds:message.excludedTargetIds,
+            metamagic: message.metamagic, slotLevel: message.slotLevel, heighten: message.heighten, prepareOnCast: message.prepareOnCast,
             targetPoint: castTargetPoint, headingDeg: castHeadingDeg,
             terrainEnabled: message.terrainEnabled === true, includeAllies: message.includeAllies,
           }, { ruleset: serverRuleset, mapPackage: activeMap, now, spellModifiers: situationalModifiers,
@@ -3419,6 +3490,7 @@ server.on('upgrade', (req, socket) => {
             baseState = consumed.state;
             resourceConsumed = consumed.resourceConsumed;
           }
+          const protectionLedger = new Map();
           const pipelineResult = executeActionPipeline({
             action: actionDef,
             casterToken,
@@ -3435,8 +3507,13 @@ server.on('upgrade', (req, socket) => {
             mapPackage: activeMap,
             terrainEnabled: typeof message.terrainEnabled === 'boolean' ? message.terrainEnabled : undefined,
             situationalModifiers,
-            context: { role: session.role, userId: session.userId },
+            context: { role: session.role, userId: session.userId, protectionLedger },
           });
+          if (consumeResource && protectionLedger.has('strike')) {
+            const paid = {state:baseState,resourceConsumed};
+            spendAttackCharges(paid,casterToken?.id,protectionLedger,serverRuleset);
+            resourceConsumed = paid.resourceConsumed;
+          }
           const pendingData = buildActionResolutionData(pipelineResult, {
             resolutionId,
             status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
@@ -3914,7 +3991,8 @@ server.on('upgrade', (req, socket) => {
           finalState = structuredClone(world.state);
           requestId = `edit-${randomUUID()}`;
           finalStatus = 'pending';
-          const diffLines = summarizeActorEditPatch(patch, message.summaryLines);
+          const diffLines = [...summarizeActorEditPatch(patch, message.summaryLines, serverRuleset),
+            ...(preview.cardLines || [])].slice(0, 80);
           finalState.preferences ||= {};
           finalState.preferences.chatSystem = finalState.preferences.chatSystem && typeof finalState.preferences.chatSystem === 'object'
             ? finalState.preferences.chatSystem
@@ -4034,76 +4112,16 @@ server.on('upgrade', (req, socket) => {
         return denyReview('invalid_decision', 'decision 必须为 approve 或 reject');
       }
 
-      const existingMessages = world.state.preferences?.chatSystem?.messages || [];
-      const targetMessageIndex = existingMessages.findIndex(item => (
-        item?.data?.kind === 'actor-edit-request'
-        && String(item?.data?.requestId || '') === requestId
-      ));
-      if (targetMessageIndex < 0) {
-        return denyReview('edit_request_not_found', `未找到角色卡修改申请：${requestId}`);
-      }
-      const targetMessage = existingMessages[targetMessageIndex];
-      if (targetMessage.data?.status !== 'pending') {
-        return denyReview('edit_request_already_finalized', `该申请已处理（当前状态：${targetMessage.data?.status}），禁止重复审批`);
-      }
-
       const now = new Date().toISOString();
-      const gmInfo = {
-        id: session.userId || session.id,
-        name: publicSession(session).name,
-        role: 'gm',
-      };
-
-      let finalState;
-      let finalData;
+      let finalState, opResults;
       try {
-        if (decision === 'approve') {
-          const { sceneId, requester, tokenId, actorId } = targetMessage.data;
-          if (sceneId && requester?.role === 'player') {
-            const viewer = { role: 'player', identityStatus: 'active', userId: requester.id };
-            const user = findUser(requester.id);
-            if (!user || user.disabled || !sameSceneAudience(viewer, sceneId)
-              || (tokenId ? !sessionControlsToken(viewer, tokenId) : user.ownership?.[actorId] !== OWNERSHIP.OWNER))
-              return denyReview('actor_edit_forbidden', '申请人的场景或角色权限已变化，请重新申请');
-          }
-          const applied = applyActorEditPatchToState(world.state, {
-            sceneId,
-            actorId: targetMessage.data.actorId,
-            tokenId: targetMessage.data.tokenId || null,
-            patch: targetMessage.data.patch,
-          }, { ruleset: serverRuleset });
-          finalState = applied.state;
-          const msg = finalState.preferences.chatSystem.messages.find(item => String(item?.id) === String(targetMessage.id));
-          finalData = {
-            ...structuredClone(targetMessage.data),
-            status: 'approved',
-            reviewedAt: now,
-            reviewedBy: gmInfo,
-            ...(note ? { reviewNote: note } : {}),
-          };
-          if (msg) {
-            msg.data = finalData;
-            msg.text = `GM ${gmInfo.name} 已批准【${finalData.actorName || '角色'}】的角色卡修改申请`;
-          }
-        } else {
-          finalState = structuredClone(world.state);
-          const msg = finalState.preferences.chatSystem.messages[targetMessageIndex];
-          finalData = {
-            ...structuredClone(msg.data),
-            status: 'rejected',
-            reviewedAt: now,
-            reviewedBy: gmInfo,
-            ...(note ? { reviewNote: note } : {}),
-          };
-          msg.data = finalData;
-          msg.text = `GM ${gmInfo.name} 已驳回【${finalData.actorName || '角色'}】的角色卡修改申请`;
-        }
+        const gmInfo = { id: session.userId || session.id, name: publicSession(session).name, role: 'gm' };
+        ({ state: finalState, results: opResults } = reviewActorEdit({ requestId, decision, note }, gmInfo, now));
         assertCanonicalWorldState(finalState);
       } catch (error) {
         return denyReview(error?.code || 'actor_edit_review_failed', error?.message || '角色卡审批处理失败');
       }
-
-      const opResults = [{ action: 'actor.edit.review', sceneId: finalData.sceneId, requestId, decision, status: finalData.status }];
+      const [finalData] = opResults;
       const nextRevision = world.revision + 1;
       const nextWorld = {
         schemaVersion: 1,
@@ -4232,7 +4250,7 @@ server.on('upgrade', (req, socket) => {
           mapPackage,
           mapForScene: visionMapForScene,
           userId: session.userId,
-          ...(operations[0]?.type === 'scene.spell.cast' ? spellContextForSession(session, operations[0].payload.casterTokenId) : {}),
+          ...(['scene.spell.cast', 'scene.ability', 'scene.weapon'].includes(operations[0]?.type) ? spellContextForSession(session, operations[0].payload.casterTokenId) : {}),
           sessionId: session.id,
           source: { role: session.role, userId: session.userId },
           movementHistory,

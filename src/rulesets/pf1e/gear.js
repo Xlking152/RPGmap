@@ -1,3 +1,7 @@
+import { classRules } from './class-library.js';
+import { featureLibrary } from './feature-library.js';
+import { skillKey } from './careers.js';
+
 // Rule IDs are code-owned. Prose and imported modifier guesses are not used
 // to decide whether a conditional feat or a consumable may run.
 const feats = new Map();
@@ -13,10 +17,13 @@ for (const [name, target, amount, hint] of [
 ]) feat(name, hint, [mod(target, amount)]);
 feat('闪避','可保留敏捷加值时，AC 获得 +1 闪避加值。',[mod('defense.ac',1,'dodge')]);
 feat('健壮','生命上限增加角色等级，最低增加 3 点。',[],{ toughness: true });
+feat('法术升阶','准备或施放时可选择更高的有效环级。只代付高环位时不提高 DC。');
 feat('灵巧武艺','战技检定改用敏捷修正。');
 feat('防御式战斗训练','战技防御计算中以生命骰数代替基础攻击加值。');
 feat('近距射击','30 尺内的远程武器攻击和伤害各 +1。');
-feat('猛力攻击','启用时，近战攻击减值随基础攻击加值提升。副手和双手武器倍率由 GM 核对。',[],{ mode: 'assisted', toggle: true });
+feat('猛力攻击','随基础攻击加值提升。按主手、双手或副手计算，战技例外由 GM 核对。',[],{ mode: 'assisted', toggle: true });
+feat('武器专攻','需选择具体武器，使用该武器的攻击检定 +1。', [], { weapon: true, attack: 1 });
+feat('精准射击','远程攻击勾选射入近战时免除通常的 −4 减值。');
 feat('致命瞄准','启用时，远程武器攻击承受减值并提高伤害。接触攻击不适用。',[],{ toggle: true });
 feat('寓守于攻','启用防御战术时按基础攻击加值扣近战命中并提高闪避 AC。',[],{ toggle: true });
 for (const [name, skills] of Object.entries({
@@ -30,24 +37,69 @@ for (const name of ['摔绊','冲撞','缴械','擒抱','击破','闯越','阴�
 }
 for (const [name, hint, modifiers] of [
   ['应变者','先攻获得 +2 背景加值。',[mod('combat.initiative',2,'trait')]],
-  ['自制力','先攻获得 +1 背景加值。专注加值由 GM 核对。',[mod('combat.initiative',1,'trait')]],
+  ['自制力','先攻与专注各获得 +1 背景加值。',[mod('combat.initiative',1,'trait')]],
   ['战术家','先攻获得 +1 背景加值。每日借机攻击奖励需单独声明。',[mod('combat.initiative',1,'trait')]],
   ['解剖师','仅在确认重击时获得 +1 背景加值。',[]],
   ['甲胄士','穿着盔甲的防具检定减值减少 1，最低降到 0。',[]],
 ]) {
   const id = 'chm-trait-' + name;
-  feats.set(id, { id, name, hint, category:'trait', modifiers, mode: ['战术家','自制力'].includes(name) ? 'assisted' : 'automatic' });
+  feats.set(id, { id, name, hint, category:'trait', modifiers, mode: name === '战术家' ? 'assisted' : 'automatic',
+    ...(name === '自制力' && { concentration: 1 }), ...(name === '解剖师' && { confirmation: 1 }) });
 }
 const aliases = new Map([['preset-improved-init','精通先攻'],['preset-iron-will','钢铁意志'],
   ['preset-lightning-reflexes','闪电反射'],['preset-great-fortitude','强韧加强'],
   ['preset-dodge','闪避'],['preset-toughness','健壮'],['preset-power-attack','猛力攻击']]);
-export function featureRule(id) { return feats.get(aliases.has(id) ? 'chm-feat-' + aliases.get(id) : id); }
+// Explicit aliases for published class options. A free-form title is not a rule.
+for (const [id, name] of [
+  ['feat-dodge', '闪避'], ['feat-power-attack', '猛力攻击'], ['feat-point-blank', '近距射击'],
+  ['fighter-feat-8', '武器专攻'], ['feat-weapon-focus', '武器专攻'],
+  ['fighter-feat-10', '精准射击'], ['feat-precise-shot', '精准射击'],
+  ['fighter-feat-1', '猛力攻击'], ['fighter-feat-3', '闪避'], ['fighter-feat-4', '健壮'],
+  ['fighter-feat-5', '寓守于攻'], ['fighter-feat-6', '精通先攻'], ['fighter-feat-9', '近距射击'],
+]) aliases.set(id, name);
+
+export function featureRule(feature) {
+  const id = typeof feature === 'string' ? feature : feature?.ruleId || feature?.id;
+  return feats.get(aliases.has(id) ? 'chm-feat-' + aliases.get(id) : id) || featureLibrary.get(id) || classRules.get(id);
+}
+
+export function reviewedRuleId(name, category) {
+  if (category === 'drawback') category = 'trait';
+  if (!['feat', 'trait'].includes(category)) return '';
+  return featureRule(`chm-${category}-${name}`)?.id || '';
+}
+
+export const BRAVERY_IDS = Object.freeze(['ftr-bravery', 'fighter-6-2', 'fighter-10-2', 'fighter-14-2', 'fighter-18-2']);
+export const ARMOR_TRAINING_IDS = Object.freeze(['ftr-armor-training-1', 'fighter-7-1', 'fighter-11-1', 'fighter-15-1']);
+
+export function trainingRank(actor, ids) {
+  const active = new Set(actor?.system?.features?.filter(f => f.enabled !== false).map(f => f.id));
+  return ids.reduce((rank, id, i) => active.has(id) ? i + 1 : rank, 0);
+}
+export function featureCatalogue() { return [...feats.values(), ...featureLibrary.values()]; }
+export function featureKey(entry, rule = featureRule(entry)) {
+  return rule ? rule.id + (rule.weapon ? ':' + (entry.weaponActionId || '') : rule.select && !['investments','recovery'].includes(rule.select) ? ':' + (entry.choice || '') : '') : entry.id;
+}
+export function activeFeatures(system) {
+  const used = new Set(), result = [];
+  for (const entry of system?.features || []) {
+    if (entry.enabled === false || entry.ruleCard || entry.invalidRuleCard) continue;
+    const rule = featureRule(entry);
+    if (!rule) continue;
+    const key = featureKey(entry, rule);
+    if (used.has(key)) continue;
+    used.add(key);
+    result.push({ rule, entry });
+  }
+  return result;
+}
+// The public book generator has a separate, deliberately limited allowlist.
 export function reviewedFeatures() { return [...feats.values()]; }
 export const hasFeat = (actor, name) => actor?.system?.features?.some(entry =>
-  entry.enabled !== false && featureRule(entry.id)?.name === name);
+  entry.enabled !== false && featureRule(entry)?.name === name);
 export const tacticalStep = system => 1 + Math.floor(Math.max(0, system?.combat?.bab || 0) / 4);
 export function featModifiers(system, entry) {
-  const rule = featureRule(entry.id);
+  const rule = featureRule(entry);
   if (!rule) return /^(?:chm-feat-|chm-trait-)/.test(entry.id) ? [] : entry.modifiers;
   if (rule.toughness) return [mod('health.max', Math.max(3, system.identity.level))];
   if (rule.name === '寓守于攻') return [mod('defense.ac', tacticalStep(system), 'dodge'), mod('combat.meleeAttack', -tacticalStep(system), 'penalty')];
@@ -118,32 +170,64 @@ export function equipmentModifiers(item) {
   return /^(chm-item-|gear-chm-weapon-)/.test(item.id) ? [] : item.modifiers;
 }
 export function equipmentLimits(actor) {
-  let maxDex = Infinity, penalty = 0;
+  let maxDex = Infinity, penalty = 0, shieldPenalty = 0;
+  let armorWeight = 0, hasShield = (actor.system.defense?.shieldBonus || 0) > 0;
+  const armorTraining = trainingRank(actor, ARMOR_TRAINING_IDS);
   for (const item of actor.system.inventory) {
     if (!item.equipped || !item.quantity) continue;
     const key = armorId(item.id);
     const row = armor.get(key);
+    const shield = item.slot === '盾牌' || key.startsWith('chm-armor-') && key.includes('盾');
+    if (shield) hasShield = true;
+    else if (row || key.startsWith('chm-armor-') || item.slot === '护甲') {
+      const weight = /^(?:preset-chain-shirt|chm-armor-(?:皮甲|镶嵌皮甲|链甲衫|棉甲))$/.test(key) ? 1
+        : /^chm-armor-(?:胸甲|链甲|鳞甲|兽皮甲)$/.test(key) ? 2 : 3;
+      armorWeight = Math.max(armorWeight, weight);
+    }
     if (!row) continue;
-    maxDex = Math.min(maxDex, row[0] ?? Infinity);
-    const relief = item.slot !== '盾牌' && hasFeat(actor,'甲胄士') ? 1 : 0;
+    const training = shield ? 0 : armorTraining;
+    maxDex = Math.min(maxDex, (row[0] ?? Infinity) + training);
+    const relief = training + (!shield && hasFeat(actor, '甲胄士') ? 1 : 0);
+    if (shield) shieldPenalty += Math.min(0, row[1]);
     penalty += Math.min(0, row[1] + relief);
   }
-  return { maxDex, penalty };
+  if (!armorWeight && actor.system.defense?.armorBonus > 0) armorWeight = 3; // weight not specified
+  return { maxDex, penalty, shieldPenalty, armor: armorWeight, shield: hasShield };
 }
-export function skillSources(actor, skill, penalty) {
+const skillMatches = (name, key) => name === key || name.startsWith(key + '（');
+export function skillBenefits(active, skill, abilities, penalty) {
   const sources = [];
-  const seen = new Set();
+  const name = skillKey(skill.name);
+  const trained = new Set();
+  let ability = skill.ability;
+  let allowUntrained = false;
+  for (const { rule, entry } of active) {
+    const spec = rule.skill;
+    if (spec?.minRanks && skill.ranks<spec.minRanks) continue;
+    const selected = entry.choice && (entry.choice === skill.id || name === skillKey(entry.choice));
+    if (spec?.trained?.some(key => skillMatches(name, key))) trained.add(rule.name);
+    if (rule.select === 'skill') {
+      if (!selected || (rule.ability && !rule.ability.includes(skill.ability)) ||
+          (rule.families && !rule.families.some(key => skillMatches(name, key)))) continue;
+      if (rule.makeClass) trained.add(rule.name);
+    } else if (spec) {
+      if (spec.choice && selected && rule.options.includes(skillKey(entry.choice))) trained.add(rule.name);
+      if (spec.choice === 'one' && (!selected || !rule.options.includes(skillKey(entry.choice)))) continue;
+      if (spec.matches && !spec.matches.some(key => skillMatches(name, key))) continue;
+      if (spec.ability && skill.ability !== spec.ability || spec.untrained && skill.ranks) continue;
+    } else if (!rule.skills?.includes(name)) continue;
+    if (rule.substitute && abilities[rule.substitute].mod > abilities[ability].mod) ability = rule.substitute;
+    if (rule.allowUntrained) allowUntrained = true;
+    const value = rule.skills ? (skill.ranks >= 10 ? 4 : 2)
+      : spec?.values && Object.hasOwn(spec.values, name) ? spec.values[name]
+      : spec?.expert && skill.ranks >= 10 ? spec.expert : spec?.amount;
+    if (value) sources.push({ sourceId: 'feature:' + rule.id, label: rule.name, mode: 'add', value,
+      bonusType: value < 0 ? 'penalty' : rule.category === 'trait' ? 'trait' : spec?.bonusType || 'untyped', enabled: true });
+  }
   if (penalty && ['str','dex'].includes(skill.ability)) {
     sources.push({ sourceId: 'armor:check', label:'防具检定减值', mode:'add', value:penalty, bonusType:'penalty', enabled:true });
   }
-  for (const feat of actor.system.features) {
-    const rule = featureRule(feat.id);
-    if (!feat.enabled || !rule?.skills?.includes(skill.name) || seen.has(rule.id)) continue;
-    seen.add(rule.id);
-    sources.push({ sourceId:'feature:' + rule.id, label:rule.name, mode:'add', value:skill.ranks >= 10 ? 4 : 2,
-      bonusType:'untyped', enabled:true });
-  }
-  return sources;
+  return { sources, ability, allowUntrained, classSkill: skill.classSkill || trained.size > 0, trained: [...trained] };
 }
 function equipSlot(item) {
   const slot = gearRule(item.id)?.slot || item.slot;

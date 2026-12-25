@@ -1,5 +1,7 @@
+import { MAX_STATUS_DURATION } from './limits.js';
 import { escapeHtml as escapeStatusHtml } from '../ui/html.js';
-import { STATUS_SCHEMA_VERSION } from './model.js';
+import { MAX_STATUS_CHANGES, STATUS_SCHEMA_VERSION } from './model.js';
+import { normalizeBonusType, STATUS_CHANGE_MODES } from './bonus-stacking.js';
 import { openInputDialog } from '../ui/input-dialog.js';
 import { getActiveRuleset } from '../ruleset/index.js';
 import { renderIconBadge } from '../ui/icon-badge.js';
@@ -164,14 +166,27 @@ function statusTitle(status) {
   if (status.enabled === false) pieces.push('已停用');
   if (status.stacks > 1) pieces.push(`${status.stacks} 层`);
   if (status.note) pieces.push(`备注：${status.note}`);
-  if (status.duration) pieces.push(`剩余 ${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}`);
+  const pool = status.source?.pool;
+  if (pool?.kind === 'repeat') pieces.push(pool.unlimited ? '可续用' : '续用 ' + pool.remaining + '/' + pool.initial);
+  else if (['strike','aid-defense'].includes(pool?.kind) && pool.against) pieces.push(pool.all?'整轮协助':pool.remaining?'下次生效':'已消耗');
+  else if (pool?.kind === 'strike') pieces.push(pool.remaining ? '下次攻击生效' : '已消耗');
+  else if (pool?.kind === 'images') pieces.push('镜像 ' + pool.remaining + '/' + pool.initial);
+  else if (pool?.kind === 'smite') pieces.push(pool.remaining ? '首击加成待用' : '制裁生效中');
+  else if (pool) pieces.push((pool.kind === 'temp' ? '临时生命 ' : '吸收余量 ') + pool.remaining + '/' + pool.initial);
+  if (status.indefinite) pieces.push('直到解除');
+  if (status.duration) pieces.push(`仅战斗计时 · 剩余 ${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}`);
   if (status.description) pieces.push(status.description);
   if (status.derived) pieces.push('由 Actor 数据自动派生');
   return pieces.join(' · ');
 }
 
+function spent(status) {
+  const pool = status.source?.pool;
+  return pool?.remaining === 0 && ['strike','stone','energy','images','repeat'].includes(pool.kind);
+}
+
 export function renderStatusStrip(statuses, { limit = Infinity, emptyText = '', className = '' } = {}) {
-  const sorted = sortStatuses(statuses);
+  const sorted = sortStatuses(statuses).filter(s => !spent(s));
   if (!sorted.length) return emptyText ? `<span class="status-empty-inline">${escapeStatusHtml(emptyText)}</span>` : '';
   const shown = sorted.slice(0, limit);
   const remaining = Math.max(0, sorted.length - shown.length);
@@ -184,7 +199,7 @@ export function renderStatusStrip(statuses, { limit = Infinity, emptyText = '', 
 }
 
 export function renderTokenStatusBadges(statuses, { limit = 4 } = {}) {
-  const sorted = sortStatuses(statuses);
+  const sorted = sortStatuses(statuses).filter(s => !spent(s));
   if (!sorted.length) return '';
   const safeLimit = Math.max(1, Math.min(4, Math.floor(Number(limit) || 4)));
   const shown = sorted.slice(0, safeLimit);
@@ -335,9 +350,9 @@ function statusCards(statuses, { canManage, pendingKeys, scope, targetId, defini
       <button type="button" class="small-button" data-status-action="details" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-label="${escapeStatusHtml(status.label)}" data-status-max="${status.maxStacks}" data-status-stacks="${status.stacks}" data-status-enabled="${status.enabled !== false}" data-status-note="${escapeStatusHtml(status.note || '')}" data-status-duration="${escapeStatusHtml(JSON.stringify(status.duration || null))}" ${pending ? 'disabled' : ''}>详情</button>
       <button type="button" class="small-button danger" data-status-action="remove" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" ${pending ? 'disabled' : ''}>移除</button>
     </span>` : `<small class="status-readonly">${status.derived ? '自动派生' : '仅 GM 可修改'}</small>`;
-    return `<article class="status-card${pending ? ' pending' : ''}${status.enabled === false ? ' disabled' : ''}" style="--status-color:${safeColor(status.color)}" data-active-status-card="${escapeStatusHtml(status.definitionId)}">
+    return `<article class="status-card${pending ? ' pending' : ''}${status.enabled === false || spent(status) ? ' disabled' : ''}" style="--status-color:${safeColor(status.color)}" data-active-status-card="${escapeStatusHtml(status.definitionId)}">
       <span class="status-card-icon" aria-hidden="true">${statusIconHtml(status, { size: 30 })}</span>
-      <span class="status-card-copy"><strong>${escapeStatusHtml(status.label)}${status.stacks > 1 ? ` <em class="status-stack-pill">×${status.stacks}</em>` : ''}${sourceBadge}${status.enabled === false ? ' · 已暂停' : ''}</strong><small>${escapeStatusHtml(briefDesc)}${status.duration ? ` · 剩余 ${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}` : ''}${status.note ? ` · 备注：${escapeStatusHtml(status.note)}` : ''}</small>${modTagsHtml}${pending ? '<em>正在等待服务器确认…</em>' : ''}</span>
+      <span class="status-card-copy"><strong>${escapeStatusHtml(status.label)}${status.stacks > 1 ? ` <em class="status-stack-pill">×${status.stacks}</em>` : ''}${sourceBadge}${status.enabled === false ? ' · 已暂停' : ''}</strong><small>${escapeStatusHtml(briefDesc)}${status.indefinite ? ' · 直到解除' : status.duration ? ` · ${status._counting || status.enabled === false ? '' : '战斗外暂停 · '}剩余 ${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}` : ''}${status.note ? ` · 备注：${escapeStatusHtml(status.note)}` : ''}</small>${modTagsHtml}${pending ? '<em>正在等待服务器确认…</em>' : ''}</span>
       ${controls}
     </article>`;
   }).join('')}</div>`;
@@ -445,7 +460,7 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
       <h3>快捷状态库（一键施加）</h3>
       <div class="status-lib-controls">
         <input type="search" class="sheet-search-input" data-status-lib-search value="${escapeStatusHtml(libraryQuery)}" placeholder="搜索状态或 Buff…">
-        <label class="status-lib-dur">持续轮数<input type="number" min="0" max="999" value="" placeholder="永久" data-status-lib-duration></label>
+        <label class="status-lib-dur">战斗轮数<input type="number" min="0" max="${MAX_STATUS_DURATION}" value="" placeholder="默认，0 为直到解除" data-status-lib-duration></label>
         ${canManageDefinitions ? `<button type="button" class="small-button primary" data-status-action="definition-new" ${pendingDefinition ? 'disabled' : ''}>+ 自定义状态</button>` : ''}
       </div>
     </div>
@@ -474,17 +489,27 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
     }).join('')}</div></details>` : ''}
   </details>` : '<section class="entity-section"><p class="entity-help">状态为服务器权威数据。当前会话只读，只有 GM 可以施加、调整或移除机械状态。</p></section>';
 
+  const combat = api?.getState?.()?.preferences?.combatSystem?.combat;
+  const inCombat = new Set(combat?.state === 'active' ? combat.combatants?.map(c => c.tokenId) : []);
+  const participating = tokens.some(t => t.actorLink !== false && inCombat.has(t.id));
+  for (const status of unifiedActive) {
+    status._counting = status._scope === 'actor' ? participating : inCombat.has(status._targetId);
+  }
   return `<section class="entity-section status-target-section status-active-compact"><h3>当前生效状态${unifiedActive.length ? ` <span class="status-lib-count">${unifiedActive.length}</span>` : ''}</h3>${statusCards(unifiedActive, { canManage: canManage && !independent, pendingKeys, scope: 'actor', targetId: actor?.id, definitionsById })}</section>${quickLibrary}${palette}`;
 }
 
 export function parseStatusDefinitionChanges(value) {
-  const modes = new Set(['add', 'set', 'multiply', 'min', 'max']);
-  return String(value || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map((line, index) => {
-    const [targetPart, modePart = 'add', valuePart] = line.split('|').map(part => part.trim());
+  const lines = String(value || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length > MAX_STATUS_CHANGES) throw new Error(`每个状态最多填写 ${MAX_STATUS_CHANGES} 项数值变化`);
+  return lines.map((line, index) => {
+    const [targetPart, modePart = 'add', valuePart, type, ...extra] = line.split('|').map(part => part.trim());
     const mode = modePart || 'add';
     const numericValue = Number(valuePart);
-    if (!targetPart || !modes.has(mode) || !Number.isFinite(numericValue)) throw new Error(`数值变化第 ${index + 1} 行无效；请使用“目标 | 方式 | 数值”。`);
-    return { target: targetPart, mode, value: numericValue };
+    const bonusType = normalizeBonusType(type);
+    if (!targetPart || !valuePart || !STATUS_CHANGE_MODES.has(mode) || !Number.isFinite(numericValue) || (type && !bonusType) || extra.length) {
+      throw new Error(`数值变化第 ${index + 1} 行无效，请填写“目标 | 方式 | 数值 | 加值类型”，最后一列可省略。`);
+    }
+    return { target: targetPart, mode, value: numericValue, ...(bonusType ? { bonusType } : {}) };
   });
 }
 
@@ -499,7 +524,7 @@ export function renderStatusDetailEditor(actionNode) {
   const duration = parseDurationData(actionNode?.dataset?.statusDuration);
   return `<div class="status-definition-backdrop" data-status-detail-editor><form class="status-definition-dialog status-detail-dialog" data-status-detail-form data-status-scope="${escapeStatusHtml(actionNode?.dataset?.statusScope || 'actor')}" data-status-target="${escapeStatusHtml(actionNode?.dataset?.statusTarget || '')}" data-status-definition="${escapeStatusHtml(actionNode?.dataset?.statusDefinition || '')}" role="dialog" aria-modal="true">
     <header><div><h2>${escapeStatusHtml(actionNode?.dataset?.statusLabel || '状态详情')}</h2><p>修改层数、启用状态、备注和持续时间。</p></div><button type="button" class="small-button" data-status-action="detail-close">关闭</button></header>
-    <div class="status-definition-grid"><label>层数<input name="stacks" type="number" min="1" max="${Math.max(1, Number(actionNode?.dataset?.statusMax) || 1)}" value="${Math.max(1, Number(actionNode?.dataset?.statusStacks) || 1)}"></label><label>状态<select name="enabled"><option value="true" ${actionNode?.dataset?.statusEnabled !== 'false' ? 'selected' : ''}>启用</option><option value="false" ${actionNode?.dataset?.statusEnabled === 'false' ? 'selected' : ''}>停用</option></select></label><label>持续单位<select name="durationUnit"><option value="">保持现状</option><option value="turns" ${duration?.unit === 'turns' ? 'selected' : ''}>回合</option><option value="rounds" ${duration?.unit === 'rounds' ? 'selected' : ''}>轮</option></select></label><label>剩余数量<input name="durationValue" type="number" min="1" max="10000" value="${duration?.remaining || ''}"></label></div>
+    <div class="status-definition-grid"><label>层数<input name="stacks" type="number" min="1" max="${Math.max(1, Number(actionNode?.dataset?.statusMax) || 1)}" value="${Math.max(1, Number(actionNode?.dataset?.statusStacks) || 1)}"></label><label>状态<select name="enabled"><option value="true" ${actionNode?.dataset?.statusEnabled !== 'false' ? 'selected' : ''}>启用</option><option value="false" ${actionNode?.dataset?.statusEnabled === 'false' ? 'selected' : ''}>停用</option></select></label><label>持续单位<select name="durationUnit"><option value="">保持现状</option><option value="indefinite">直到解除</option><option value="turns" ${duration?.unit === 'turns' ? 'selected' : ''}>回合</option><option value="rounds" ${duration?.unit === 'rounds' ? 'selected' : ''}>轮</option></select></label><label>剩余数量<input name="durationValue" type="number" min="1" max="${MAX_STATUS_DURATION}" value="${duration?.remaining || ''}"></label></div>
     <label>备注<textarea name="note" maxlength="4000" rows="3">${escapeStatusHtml(actionNode?.dataset?.statusNote || '')}</textarea></label>
     <footer><button type="button" class="small-button danger" data-status-action="detail-remove">移除</button><button type="submit" class="small-button primary">保存并等待服务器确认</button></footer>
   </form></div>`;
@@ -656,7 +681,10 @@ export function createStatusUiController({ api, documentNode, getContext, render
     }
     if (action === 'quick-apply') {
       const sheet = actionNode.closest?.('.entity-sheet');
-      const durVal = Math.floor(Number(sheet?.querySelector?.('[data-status-lib-duration]')?.value || 0));
+      const rawDuration = sheet?.querySelector?.('[data-status-lib-duration]')?.value;
+      const durVal = Number(rawDuration || 0);
+      if (!Number.isInteger(durVal) || durVal < 0 || durVal > MAX_STATUS_DURATION) return notify('请填写有效的战斗轮数');
+      if (rawDuration === '0') payload.indefinite = true;
       method = 'apply';
       payload.stacks = 1;
       if (durVal > 0) payload.duration = { unit: 'rounds', initial: durVal, remaining: durVal };
@@ -781,7 +809,8 @@ export function createStatusUiController({ api, documentNode, getContext, render
       };
       const durationUnit = String(values.get('durationUnit') || '');
       const durationValue = Math.floor(Number(values.get('durationValue')) || 0);
-      if (durationUnit && durationValue > 0) payload.duration = { unit: durationUnit, initial: durationValue, remaining: durationValue };
+      if (durationUnit === 'indefinite') payload.indefinite = true;
+      else if (durationUnit && durationValue > 0) payload.duration = { unit: durationUnit, initial: durationValue, remaining: durationValue };
       void perform(statusMutationKey(scope, targetId, definitionId), () => statusApiCall(api, 'setStacks', payload), '状态详情已保存').then(result => {
         if (result) closeDetailEditor();
       });

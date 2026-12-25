@@ -10,7 +10,8 @@ export function extractCopy(code) {
     if (!dictionary.has(value)) dictionary.set(value,dictionary.size);
     return '__rpgText['+dictionary.get(value)+']';
   }
-  const isCopy = val => typeof val==='string' && /[\u3400-\u9fff]{4}/.test(val) && val.length>=7;
+  // Include short mixed labels such as “命中 +1”. Leave standalone keys and tiny captions inline.
+  const isCopy = val => typeof val==='string' && /[\u3400-\u9fff]{2}/.test(val) && val.length>=5;
   function visit(n,parent) {
     if (!n || typeof n!=='object') return;
     if (n.type==='Literal' && isCopy(n.value) && parent.key!==n && parent.source!==n && parent.type!=='ImportExpression') {

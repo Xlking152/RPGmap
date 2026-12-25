@@ -140,7 +140,8 @@ test('PF1e ruleset is registered alongside infinite-horror and supports world cr
     );
     assert.equal(world.schemaVersion, 4);
     assert.equal(world.settings.distanceUnit, 'ft');
-    assert.equal(world.statusDefinitions.length, 18);
+    assert.deepEqual(world.statusDefinitions.map(d => d.id).sort(), pf1eRuleset.statuses.definitions.map(d => d.id).sort());
+    for (const id of ['pf1e-dazed', 'pf1e-slow', 'pf1e-haste']) assert.ok(world.statusDefinitions.some(d => d.id === id));
     assert.ok(world.statusDefinitions.some(def => def.id === 'pf1e-grappled'));
     assertPersistedWorldV2(world);
     assertWorldRuleset(world, pf1eRuleset);
@@ -337,12 +338,13 @@ test('PF1e action pipeline resolves crit confirm, sneak attack, trip prone, pron
     casterToken: scene.tokens[0], casterActor: fighter,
     explicitTargetIds: ['t-goblin'], scene, actorsById,
     statusDefinitions: pf1eRuleset.statuses.definitions, ruleset: pf1eRuleset,
-    rng: sequenceRng([19, 18, 5]), // attack=19, confirm=18, 1d8=5 (+3=8 -> ×2=16)
+    rng: sequenceRng([19, 18, 5, 7]), // (5 + 3) + (7 + 3) = 18
   });
   assert.equal(critHit.targets[0].check.critThreat, true);
   assert.equal(critHit.targets[0].check.critConfirmed, true);
   assert.equal(critHit.targets[0].check.isCrit, true);
-  assert.equal(critHit.targets[0].totalDamage, 16);
+  assert.deepEqual(critHit.targets[0].damageSegments[0].criticalTotals, [8, 10]);
+  assert.equal(critHit.targets[0].totalDamage, 18);
 
   // 长剑自然 19 威胁 + 确认骰自然 2 未命中 -> 普通命中 ×1
   const unconfirmedCrit = executeActionPipeline({
@@ -357,7 +359,7 @@ test('PF1e action pipeline resolves crit confirm, sneak attack, trip prone, pron
   assert.equal(unconfirmedCrit.targets[0].check.critConfirmed, false);
   assert.equal(unconfirmedCrit.targets[0].totalDamage, 8);
 
-  // 2) 偷袭条件触发：目标正常无偷袭额外伤害；目标带 措手不及 / 倒地 触发额外 2d6
+  // 2) 偷袭条件触发：目标正常或仅倒地没有额外伤害，措手不及触发 2d6
   const sneakNormal = executeActionPipeline({
     action: byId.get('pf1e-sneak-attack'),
     casterToken: scene.tokens[1], casterActor: rogue,
@@ -378,10 +380,18 @@ test('PF1e action pipeline resolves crit confirm, sneak attack, trip prone, pron
     casterToken: proneScene.tokens[1], casterActor: rogue,
     explicitTargetIds: ['t-goblin'], scene: proneScene, actorsById,
     statusDefinitions: pf1eRuleset.statuses.definitions, ruleset: pf1eRuleset,
-    rng: sequenceRng([18, 3, 4, 5]), // hit, 1d4=3, 2d6=4+5=9 -> total 12
+    rng: sequenceRng([18, 3]), // 倒地本身不触发偷袭
   });
-  assert.equal(sneakProne.targets[0].conditionalTriggers.length, 1);
-  assert.equal(sneakProne.targets[0].totalDamage, 12);
+  assert.equal(sneakProne.targets[0].conditionalTriggers.length, 0);
+  assert.equal(sneakProne.targets[0].totalDamage, 3);
+  const sneakFlat = executeActionPipeline({
+    action: byId.get('pf1e-sneak-attack'), casterToken: scene.tokens[1], casterActor: rogue,
+    explicitTargetIds: ['t-goblin'], scene: { ...scene, tokens: [...scene.tokens.slice(0, 3),
+      { ...proneGoblinToken, actorDelta: { effects: statusEffectsByIds(['pf1e-flat-footed']) } }] }, actorsById,
+    statusDefinitions: pf1eRuleset.statuses.definitions, ruleset: pf1eRuleset, rng: sequenceRng([18, 3, 4, 5]),
+  });
+  assert.equal(sneakFlat.targets[0].conditionalTriggers.length, 1);
+  assert.equal(sneakFlat.targets[0].totalDamage, 12);
 
   // 3) 绊摔（CMB vs CMD）命中挂 倒地
   const tripResult = executeActionPipeline({

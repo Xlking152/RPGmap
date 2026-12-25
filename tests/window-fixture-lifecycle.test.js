@@ -11,6 +11,8 @@ import { normalizeSceneLight } from '../src/vision/lighting-model.js';
 import { sceneVisionContext } from '../src/vision/context.js';
 import { applyWorldOperations, projectWorldOperationState } from '../src/world/operations.js';
 
+import { interactionsForToken, listSceneDoors, audienceSummary } from '../mcp/src/map-inspection.mjs';
+
 function fixture() {
   const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   const window = (id, x) => ({
@@ -189,4 +191,47 @@ test('an upstairs blast breaks the slab and creates a drop without destroying th
   assert.equal(game.spatial('L4-2').lights.length, 1);
   assert.equal(deriveSceneState(game.scene().sceneEvents).floorSlabHits.length, 0);
   assert.equal(canWalk('L4-2'), true);
+});
+
+test('MCP discovers operable doors by capabilities and distinguishes reach from window traversal', async () => {
+  const { scene, map, shutter, traverse, actions } = fixture();
+  map.features.push(
+    { id: 'paint', floorId: 'L4-1', name: '侧门', category: 'door', center: [8, 11] },
+    { id: 'latch', floorId: 'L4-1', name: '木栅', center: [8, 12], capabilities: { actions: { open: true, close: true } } },
+  );
+  assert.deepEqual(listSceneDoors(scene(), map).map(d => d.featureId), ['latch']);
+  const inspect = () => interactionsForToken(scene(), map, scene().tokens[0]);
+  const { windows, doors } = inspect();
+  assert.equal(doors[0].available, true);
+  assert.equal(windows.find(w => w.featureId === 'east').canToggleShutter, false);
+  const near = windows.find(w => w.featureId === 'west');
+  assert.equal(near.available, true);
+  assert.equal(near.canToggleShutter, true);
+  shutter('west', true);
+  const closed = inspect().windows.find(w => w.featureId === 'west');
+  assert.equal(closed.canToggleShutter, true);
+  assert.equal(closed.available, false);
+  assert.equal(closed.code, 'window_shuttered');
+  assert.throws(traverse, { code: 'window_shuttered' });
+  assert.equal((await actions.damage('west')).ok, true);
+  const broken = inspect().windows.find(w => w.featureId === 'west');
+  assert.equal(broken.canToggleShutter, false);
+  assert.equal(broken.available, true);
+});
+
+test('MCP projected view never includes GM details, secret triggers, or the identity of vague silhouettes', () => {
+  const projection = { preferences: { worldV2: { activeSceneId: 's', scenes: [{ id: 's',
+    triggers: [{ id: 'secret-trigger' }],
+    tokens: [
+      { id: 'known', name: '旅者', x: 1, y: 2, placement: 'map', gmNotes: 'secret-notes' },
+      { id: 'secret-gm', hidden: true, placement: 'map' },
+      { id: 'secret-id', name: 'secret-name', x: 3, y: 5, placement: 'map', audienceVisibility: 'vague' },
+    ],
+  }] } } };
+  const result = audienceSummary(projection, 'player', 7);
+  assert.equal(result.tokens.length, 2);
+  assert.equal(result.tokens[0].tokenId, 'known');
+  assert.equal(result.tokens[1].visibility, 'vague');
+  assert.doesNotMatch(JSON.stringify(result), /secret/);
+  assert.throws(() => audienceSummary(null, 'public', 7), { code: 'audience_unavailable' });
 });

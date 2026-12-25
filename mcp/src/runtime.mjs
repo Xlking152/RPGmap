@@ -1,4 +1,18 @@
-import { previewSpellCast } from '../../src/actions/spell-cast.js';
+import { MAX_STATUS_DURATION } from '../../src/status/limits.js';
+import { packPlan, useCardPlan, cardReceipt } from './card-operations.mjs';
+import { affiliationTool, affiliationPlan } from './affiliation.mjs';
+import { listProfile, profileInstructions } from './tool-profiles.mjs';
+import { listSceneDoors, interactionsForToken, audienceSummary, doorFeatures, playerInteractions } from './map-inspection.mjs';
+import { READ_QUERIES, validQuery, readOnlyTool } from './read-only.mjs';
+import { resolvePrimaryWeaponAction } from '../../src/actions/primary-weapon.js';
+import { inspectActionResourceCost } from '../../src/actions/resolution.js';
+import { isWeaponAction, previewWeaponAttack } from '../../src/actions/weapon-attack.js';
+import { spellTargetFields, castingFields, ruleCardTools, planCard, previewKey, requirePreview, weaponRequest, weaponReplay, weaponTool, spellPlan, spellOutcomes, reviewTool, reviewRequest } from './rules-tools.mjs';
+import { normalizeBonusType, STATUS_BONUS_TYPES, STATUS_CHANGE_MODES } from '../../src/status/bonus-stacking.js';
+import { MAX_STATUS_CHANGES } from '../../src/status/model.js';
+import { validateStatusDefinitionForActors } from '../../src/status/target-validation.js';
+import { activeEffects, actorNumbers } from './actor-rules.mjs';
+import { describeLearnedSpell, isSupportedSpell, previewSpellCast } from '../../src/actions/spell-cast.js';
 import { careerContext, loadCareerCatalog } from '../../src/progression/career-catalog.js';
 import { buildProperties, buildNewPlayer } from './character-builder.mjs';
 import { revertPf1eLastLevelUp } from '../../src/rulesets/pf1e/progression.js';
@@ -19,7 +33,6 @@ import {
 } from '../../src/actor/weapon-ammo.js';
 import { isAlly } from '../../src/actions/targeting.js';
 import { resolveSceneContext } from '../../src/world/scene-context.js';
-import { groupCheck } from '../../src/dice/group-check.js';
 import { mergeActorDelta } from '../../src/token/actor.js';
 import { attackAreaToPolygon, pointInPolygon } from '../../src/engine/geometry.js';
 import { areaContainsToken, previewSceneArea } from '../../src/scene/area-resolution.js';
@@ -84,6 +97,8 @@ const TOKEN_VISIBILITY_MODES = ['public', 'gm', 'party'];
 export const READONLY_TOOLS = Object.freeze([
   'get_map_state',
   'get_actor_sheet',
+  'preview_rule_card',
+  ...Object.keys(READ_QUERIES),
   'query_area_targets',
   'preview_move_path',
   'roll_dice',
@@ -577,40 +592,6 @@ function applyTempBuffPolicyToList(list, { policy, deltaRounds, targetType, targ
   return { changed, next };
 }
 
-function listSceneDoors(scene, map) {
-  const featureStates = scene?.featureStates || {};
-  const doors = [];
-  const seen = new Set();
-  const isDoorLike = feature => {
-    if (!feature || typeof feature !== 'object') return false;
-    if (feature.door === true) return true;
-    const meta = [feature.kind, feature.type, feature.category, feature.subtype, feature.name].filter(Boolean).join(' ').toLowerCase();
-    if (/door|gate|portal|门/.test(meta)) return true;
-    if (Array.isArray(feature.tags) && feature.tags.some(tag => /door|gate|portal|门/i.test(String(tag)))) return true;
-    const state = featureStates[String(feature.id)];
-    return Boolean(state && typeof state.open === 'boolean');
-  };
-  for (const feature of map?.features || []) {
-    if (!isDoorLike(feature)) continue;
-    const fid = String(feature.id);
-    seen.add(fid);
-    const state = featureStates[fid] || {};
-    doors.push({
-      featureId: fid,
-      name: feature.name || feature.label || fid,
-      open: Boolean(state.open),
-      center: Array.isArray(feature.center) && feature.center.length >= 2
-        ? { x: Number(feature.center[0]), y: Number(feature.center[1]) }
-        : null,
-    });
-  }
-  for (const [fid, state] of Object.entries(featureStates)) {
-    if (seen.has(fid) || !state || typeof state.open !== 'boolean') continue;
-    doors.push({ featureId: fid, name: fid, open: Boolean(state.open), center: null });
-  }
-  return doors;
-}
-
 function tokenPosition(token, map) {
   if (token.placement === 'map' && Number.isFinite(Number(token.x)) && Number.isFinite(Number(token.y))) {
     return { x: Number(token.x), y: Number(token.y), elevationMeters: Number(token.elevationMeters) || 0 };
@@ -624,13 +605,13 @@ function tokenPosition(token, map) {
   return null;
 }
 
-function extractHealthSummary(actor, token, activeRuleset = null) {
+function extractHealthSummary(actor, token, activeRuleset = null, resolved = null) {
   const deltaSystem = token?.actorLink === false ? token?.actorDelta?.system : null;
   const baseSystem = actor?.system && typeof actor.system === 'object' ? actor.system : null;
 
-  if (actor && typeof activeRuleset?.actor?.derive === 'function' && token?.actorLink !== false) {
+  if (actor && typeof activeRuleset?.actor?.derive === 'function' && (resolved || token?.actorLink !== false)) {
     try {
-      const derived = activeRuleset.actor.derive(actor);
+      const derived = resolved || activeRuleset.actor.derive(actor);
       const h = derived?.health;
       if (h && typeof h === 'object' && (h.current !== undefined || h.max !== undefined)) {
         return {
@@ -726,11 +707,11 @@ function extractHealthSummary(actor, token, activeRuleset = null) {
   };
 }
 
-function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettings = null } = {}) {
+function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettings = null, includeSources = false, fear = false } = {}) {
   let derived = null;
   if (actor && typeof activeRuleset?.actor?.derive === 'function') {
     try {
-      derived = activeRuleset.actor.derive(actor);
+      derived = activeRuleset.actor.derive(actor, { effects: activeEffects(actor, token, activeRuleset, byId), fear });
     } catch {
       derived = null;
     }
@@ -748,6 +729,9 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
         name: entry.label || entry.name || id,
         score: Number(entry.score ?? entry.value ?? 0),
         ...(entry.mod !== undefined ? { mod: Number(entry.mod) } : {}),
+        ...(entry.checkMod !== undefined && { checkMod: Number(entry.checkMod) }),
+        ...(entry.damage && { damage: Number(entry.damage) }),
+        ...(entry.drain && { drain: Number(entry.drain) }),
       });
     }
   } else if (Array.isArray(derived?.attributes)) {
@@ -795,6 +779,15 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     }
   }
 
+  // Keep the default response short. Explicit source review must include late
+  // additions to a large inventory, feat list, skill list or spellbook.
+  const omitted = {};
+  const section = (key, list, limit) => {
+    if (!Array.isArray(list)) return [];
+    if (includeSources || list.length <= limit) return list;
+    omitted[key] = list.length - limit;
+    return list.slice(0, limit);
+  };
   // Skills
   const skills = [];
   const rawSkills = Array.isArray(derived?.skills)
@@ -802,13 +795,14 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     : (Array.isArray(derived?.checks?.skills)
       ? derived.checks.skills
       : (Array.isArray(system.skills) ? system.skills : []));
-  for (const entry of rawSkills.slice(0, 60)) {
+  for (const entry of section('skills', rawSkills, 60)) {
     if (!entry || typeof entry !== 'object') continue;
     skills.push({
       id: String(entry.id || entry.name || ''),
       name: entry.name || entry.label || String(entry.id || ''),
       total: Number(entry.total ?? entry.value ?? entry.checkValue ?? entry.bonus ?? 0),
       ...(entry.ranks !== undefined ? { ranks: Number(entry.ranks) } : {}),
+      ...(entry.uses?.length && {uses:entry.uses.map(({id,label,total})=>({id,label,total}))}),
     });
   }
 
@@ -869,13 +863,15 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
 
   // Inventory & Charges
   const rawInventory = Array.isArray(system.inventory) ? system.inventory : [];
-  const inventory = rawInventory.slice(0, 80).map(item => ({
+  const inventory = section('inventory', rawInventory, 80).map(item => ({
     id: String(item.id || ''),
     name: item.name || String(item.id || '未命名物品'),
     ...(item.category ? { category: String(item.category) } : {}),
     quantity: Number(item.quantity ?? 1),
     ...(Number(item.weight) > 0 ? { weight: Number(item.weight) } : {}),
     equipped: Boolean(item.equipped),
+    ...(includeSources && item.modifiers?.length ? { modifiers: item.modifiers } : {}),
+    ...(item.weaponActionId ? { weaponActionId: item.weaponActionId } : {}),
     ...(item.unlimited === true ? { unlimited: true } : {}),
     ...(item.isPrimary === true ? { isPrimary: true } : {}),
     ...(item.charges && Number(item.charges.max) > 0
@@ -884,9 +880,27 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
   }));
   const primaryItem = findPrimaryWeaponItem(actor);
   const primaryWeapon = primaryItem ? buildWeaponSummary(primaryItem, actor, { worldSettings }) : null;
-  const ammo = rawInventory
-    .filter(item => item && String(item.category) === 'ammo')
-    .slice(0, 40)
+  let primaryAttack;
+  if (activeRuleset?.id === 'pf1e') {
+    const primary = resolvePrimaryWeaponAction(actor, { ruleset: activeRuleset, worldSettings });
+    if (isWeaponAction(primary)) {
+      const resource = inspectActionResourceCost(primary, actor, { ruleset: activeRuleset, worldSettings });
+      primaryAttack = {
+        id: primary.id, name: primary.name, attackType: primary.check.attackType, rangeMeters: primary.rangeMeters,
+        ...(primaryItem ? { itemId: primaryItem.id } : { unarmed: true }),
+        ...(resource ? { resource } : {}),
+      };
+      if (primaryWeapon) Object.assign(primaryWeapon, {
+        attackType: primary.check.attackType, rangeMeters: primary.rangeMeters,
+        damageType: primary.effects.damage[0].damageType, damageFormula: primary.effects.damage[0].formula,
+      });
+      if (primaryWeapon && resource?.type === 'ammo') Object.assign(primaryWeapon, {
+        ammoItemId: resource.itemId, ammoName: resource.itemName, ammoPerShot: resource.amount,
+        ammoRemaining: resource.current, infiniteAmmo: resource.infinite, ammoSufficient: resource.sufficient,
+      });
+    }
+  }
+  const ammo = section('ammo', rawInventory.filter(item => item && String(item.category) === 'ammo'), 40)
     .map(item => {
       const qty = Math.max(0, Number(item.quantity ?? 0));
       const w = Math.max(0, Number(item.weight ?? 0));
@@ -909,7 +923,17 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     : null;
 
   // Features
-  const features = (Array.isArray(system.features) ? system.features : []).slice(0, 60).map(feat => ({
+  const cards = activeRuleset?.actor?.ruleCards;
+  const traits = derived?.features || system.features || [];
+  const features = section('features', traits, 60).map(feat => ({
+    ...(cards ? {
+      enabled: feat.enabled !== false,
+      ...(feat.ruleId ? { ruleId: feat.ruleId } : {}),
+      ...(feat.weaponActionId ? { weaponActionId: feat.weaponActionId } : {}),
+      ...(feat.choice ? { choice: feat.choice } : {}),
+      ...(feat.ruleId && cards.pack?.builtIn ? { card: cards.pack.builtIn.reference(feat) } : {}),
+      ...(feat.ruleCard ? { card: cards.export(feat) } : feat.modifiers?.length ? { modifiers: feat.modifiers } : {}),
+    } : {}),
     id: String(feat.id || ''),
     name: feat.name || String(feat.id || '未命名专长'),
     ...(feat.category || feat.type ? { category: feat.category || feat.type } : {}),
@@ -917,17 +941,24 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
 
   // Actions & Spells
   const rawActions = Array.isArray(system.actions) ? system.actions : actor?.actions;
-  const actions = (Array.isArray(rawActions) ? rawActions : []).slice(0, 128).map(action => ({
+  const actions = section('actions', rawActions, 128).map(action => {
+    const spell = action.category === 'spell' && isSupportedSpell(action, activeRuleset)
+      ? describeLearnedSpell(action, derived?.spellcasting) : null;
+    const display = spell?.action || action;
+    const activeCard = cards?.pack?.active.fromAction(action);
+    return {
     id: String(action.id || ''),
     name: action.name || String(action.id || '未命名动作'),
+    ...(activeCard ? { activeType: activeCard.type, ...(includeSources && { activeCard }) } : {}),
+    ...(activeRuleset?.id === 'pf1e' && activeCard?.type !== 'ability' && isWeaponAction(action) ? { weaponAttack: true, attackType: action.check.attackType } : {}),
     ...(action.category || action.kind ? { category: action.category || action.kind } : {}),
-    ...(action.cost?.spellLevel !== undefined && action.cost?.spellLevel !== null
-      ? { spellLevel: Number(action.cost.spellLevel) }
-      : {}),
-    ...(action.cost?.actionType ? { actionType: action.cost.actionType } : {}),
-    ...((action.rangeMeters ?? action.targeting?.rangeMeters) != null
-      ? { rangeMeters: Number(action.rangeMeters ?? action.targeting.rangeMeters) } : {}),
-  }));
+    ...(spell ? { mode: spell.mode, casting: spell.choices, hint: spell.hint } : {}),
+    ...(display.cost?.spellLevel != null ? { spellLevel: Number(display.cost.spellLevel) } : {}),
+    ...(display.cost?.actionType ? { actionType: display.cost.actionType } : {}),
+    ...((display.rangeMeters ?? display.targeting?.rangeMeters) != null
+      ? { rangeMeters: Number(display.rangeMeters ?? display.targeting.rangeMeters) } : {}),
+    };
+  });
 
   const actorEffects = token?.actorLink === false
     ? (token?.actorDelta?.effects || [])
@@ -940,7 +971,11 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     type: actor.type || 'other',
     actorType: actor.type || 'other',
     disposition: resolveActorDisposition(actor, token),
-    health: extractHealthSummary(actor, token, activeRuleset),
+    health: extractHealthSummary(actor, token, activeRuleset, derived),
+    ...actorNumbers(derived, includeSources),
+    ...(includeSources && cards ? { featureReview: cards.review(actor) } : {}),
+    ...(traits.length > features.length ? { featureCount: traits.length } : {}),
+    ...(Object.keys(omitted).length ? { omitted, truncated: true } : {}),
     ...(derived?.combat?.ac !== undefined ? { ac: derived.combat.ac } : {}),
     ...(derived?.combat?.initiative !== undefined ? { initiative: derived.combat.initiative } : {}),
     attributes,
@@ -953,6 +988,7 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
     resources,
     inventory,
     primaryWeapon,
+    ...(primaryAttack ? { primaryAttack } : {}),
     ammo,
     ...(encumbrance ? { encumbrance } : {}),
     ...(worldSettings?.infiniteAmmo === true ? { infiniteAmmoMode: true } : {}),
@@ -990,6 +1026,9 @@ function formatEffects(effects = [], byId = new Map()) {
       category: def?.category || 'status',
       stacks: Number(effect.stacks) || 1,
       enabled: effect.enabled !== false,
+      ...(effect.indefinite && { indefinite: true }),
+      ...(effect.duration ? { duration: effect.duration } : {}),
+      ...(effect.expiredAt ? { expiredAt: effect.expiredAt } : {}),
       note: effect.note || '',
     };
   });
@@ -1202,18 +1241,35 @@ function findTokensInArea(state, scene, map, area, {
   };
 }
 
-function slugifyStatusId(name) {
+function slugifyStatusId(name, byId) {
   const normalized = String(name || '').trim();
   const ascii = normalized
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  if (ascii) return `mcp-${ascii}`;
+  const legacy = ascii && 'mcp-' + ascii;
+  if (legacy && byId.get(legacy)?.name === normalized) return legacy;
+  if (legacy && /^[a-zA-Z0-9 -]+$/.test(normalized) && !byId.has(legacy)) return legacy;
   const digest = createHash('sha256').update(normalized || 'custom').digest('hex').slice(0, 10);
   return `mcp-buff-${digest}`;
 }
 
-function buildBuffOperations(state, scene, args, draftState = null) {
+function buffTiming(args) {
+  const duration = buffDuration(args.remainingRounds);
+  if (args.indefinite !== undefined && (typeof args.indefinite !== 'boolean' || args.indefinite && duration))
+    throw fail('持续时间请选择剩余轮数或直到解除', 'invalid_arguments');
+  return args.indefinite ? { indefinite: true } : duration ? { duration } : {};
+}
+
+function buffDuration(rounds) {
+  if (rounds === undefined || rounds === null) return undefined;
+  if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_STATUS_DURATION) {
+    throw fail('remainingRounds 必须是 1 到 ' + MAX_STATUS_DURATION + ' 的整数。要立即停用请传 enabled: false。', 'invalid_arguments');
+  }
+  return { unit: 'rounds', initial: rounds, remaining: rounds };
+}
+
+function buildBuffOperations(state, scene, args, draftState, ruleset) {
   const target = resolveBuffTarget(state, scene, args, draftState);
   const { byId } = resolveStatusCatalog(state, draftState);
   const ops = [];
@@ -1223,18 +1279,25 @@ function buildBuffOperations(state, scene, args, draftState = null) {
 
   if (!definition) {
     const name = asString(args.name || statusId, 'name', { maxLength: 120 });
-    statusId = statusId || slugifyStatusId(name);
+    statusId = statusId || slugifyStatusId(name, byId);
     definition = byId.get(statusId);
     if (!definition) {
       const category = STATUS_CATEGORIES.includes(args.category) ? args.category : 'buff';
       const icon = STATUS_ICONS.includes(args.icon) ? args.icon : (category === 'debuff' ? 'flame' : 'sparkles');
       const color = safeHexColor(args.color, category === 'debuff' ? '#d63d32' : '#258a83');
+      if (args.changes !== undefined && (!Array.isArray(args.changes) || args.changes.length > MAX_STATUS_CHANGES)) {
+        throw fail(`changes 须为不超过 ${MAX_STATUS_CHANGES} 项的数组`);
+      }
       const changes = Array.isArray(args.changes)
-        ? args.changes.map(item => ({
-          target: asString(item?.target ?? item?.attribute, 'changes[].target', { maxLength: 240 }),
-          mode: ['add', 'set', 'multiply', 'min', 'max'].includes(item?.mode) ? item.mode : 'add',
-          value: asFiniteNumber(Number(item?.value), 'changes[].value'),
-        }))
+        ? args.changes.map(item => {
+          const raw = asString(item?.target ?? item?.attribute, 'changes[].target', { maxLength: 240 });
+          const target = ruleset?.ui?.canonicalizeModifierTarget?.(raw) || raw;
+          const bonusType = normalizeBonusType(item?.bonusType);
+          if (item?.bonusType != null && !bonusType) throw fail('未知的加值类型', 'invalid_arguments');
+          const mode = item?.mode ?? 'add';
+          if (!STATUS_CHANGE_MODES.has(mode)) throw fail('未知的修正模式', 'invalid_arguments');
+          return { target, mode, value: asFiniteNumber(Number(item?.value), 'changes[].value'), ...(bonusType ? { bonusType } : {}) };
+        })
         : [];
       const hasNonAdditiveChange = changes.some(item => item.mode !== 'add');
       const maxStacks = hasNonAdditiveChange
@@ -1268,17 +1331,17 @@ function buildBuffOperations(state, scene, args, draftState = null) {
     }
   }
 
+  if (ruleset?.id === 'pf1e' && definition?.changes?.length && target.actor) {
+    const instance = target.token?.actorLink === false ? mergeActorDelta(target.actor, target.token.actorDelta) : target.actor;
+    validateStatusDefinitionForActors(definition, [instance], ruleset);
+  }
   const maxAllowedStacks = Math.max(1, Number(definition?.maxStacks) || 99);
   const requestedStacks = args.stacks !== undefined
     ? Math.round(asFiniteNumber(Number(args.stacks), 'stacks', { min: 1, max: 99 }))
     : 1;
   const stacks = Math.min(requestedStacks, maxAllowedStacks);
-  const noteParts = [];
-  if (args.remainingRounds !== undefined && args.remainingRounds !== null) {
-    noteParts.push(`剩余 ${args.remainingRounds} 轮`);
-  }
-  if (args.note) noteParts.push(asString(args.note, 'note', { required: false, maxLength: 1000 }));
-  const note = noteParts.join(' · ');
+  const timing = buffTiming(args);
+  const note = asString(args.note ?? '', 'note', { required: false, maxLength: 1000 });
 
   ops.push({
     type: 'status.apply',
@@ -1287,6 +1350,7 @@ function buildBuffOperations(state, scene, args, draftState = null) {
       targetId: target.targetId,
       statusId,
       stacks,
+      ...timing,
       ...(note ? { note } : {}),
       ...(args.sourceName ? { source: { label: asString(args.sourceName, 'sourceName', { required: false, maxLength: 120 }) } } : {}),
     },
@@ -1296,6 +1360,10 @@ function buildBuffOperations(state, scene, args, draftState = null) {
 }
 
 export const MCP_TOOLS = [
+  ...ruleCardTools(ACTOR_TARGET_PROPERTIES, ACTOR_TARGET_REQUIRED),
+  weaponTool,
+  reviewTool,
+  affiliationTool,
   {
     name: 'get_map_state',
     description: '读取当前 RPGmap 世界与活动场景的完整态势：地图尺寸与比例尺、场景列表、角色目录、所有棋子（坐标/生命值/当前 Buff 状态）、当前战斗回合与先攻顺序、可交互门列表、现有范围攻击覆盖层以及可用状态定义目录。执行移动、攻击、召唤、开门或回合推进前应先调用此工具获取准确 ID。',
@@ -1303,7 +1371,11 @@ export const MCP_TOOLS = [
       type: 'object',
       additionalProperties: false,
       properties: {
-        sceneId: { type: 'string', description: '可选，指定查询的场景 ID；省略时查询当前活动场景。' },
+        sceneId: { type: 'string', description: 'GM 查询场景。其他视角只看其所在场景。' },
+        compact: { type: 'boolean', description: 'GM 精简为棋子、位置、战斗和焦点交互，省略完整目录。' },
+        focusTokenId: { type: 'string', description: 'GM 查询该棋子可用的门窗、门户、机关与同层目标。玩家视角仅可选其可控制的视野来源。' },
+        view: { type: 'string', enum: ['gm', 'public', 'player'], description: '默认 gm 全图。公开和指定玩家视角只返回服务器投影中的地图棋子。' },
+        viewerUserId: { type: 'string', description: 'player 视角必填，取自 manage_party 的 list。' },
       },
     },
   },
@@ -1348,6 +1420,9 @@ export const MCP_TOOLS = [
       type: 'object',
       additionalProperties: false,
       properties: {
+        ...ACTOR_TARGET_PROPERTIES,
+        skillId: {type:'string',description:'传角色或棋子和 get_actor_sheet 返回的技能 ID，自动读取 PF1e 加值。与骰子表达式互斥。'},
+        skillUse: {type:'string',description:'可选，技能指定用途 uses[].id，如 jump。仅能选择角色当前已有的用途。'},
         expression: { type: 'string', description: '单条骰子表达式，例如 "1d20+5"、"2d20kh1+7" 或 "8d10cs>=7"。与 expressions 二选一。' },
         expressions: {
           type: 'array',
@@ -1434,19 +1509,24 @@ export const MCP_TOOLS = [
   },
   {
     name: 'cast_spell',
-    description: '按当前场景施法者已学法术结算，提供 spellId 和 casterTokenId。使用单体目标或模板坐标，自动检定、扣法术位并处理效果。preview 仅预览，undo 以 resolutionId 撤销并默认返还资源。请读取 gmNotes 裁定剩余部分，不再额外扣费。',
+    description: '按当前场景施法者已学法术结算，提供 spellId 和 casterTokenId。使用单体目标或模板坐标，自动检定、扣法术位并处理效果。先 preview，再原样传入 previewId 改用 cast 防止误扣。undo 以 resolutionId 撤销并默认返还资源。请读取 gmNotes 裁定剩余部分，不再额外扣费。',
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
         action: { type: 'string', enum: ['cast', 'preview', 'undo', 'learn', 'prepare', 'unprepare'], default: 'cast' },
         castingSourceId: { type: 'string', description: '取自 get_actor_sheet 的 castingSources，兼职必填。learn 将已学动作登记到所选法术表。' },
+        ...castingFields, ...spellTargetFields,
         preparedSlotId: { type: 'string', description: '选用或取消准备位，取自该职业的 preparedSlots。' },
+        effectChoice: { type:'string', description:'选择本次法术的生效方式，取自 effectOptions。' },
+        energyType: { type: 'string', enum: ['fire', 'cold', 'electricity', 'acid', 'sonic'], description: '抵抗能量伤害时选择，取自预览的 energyOptions。' },
         poolId: { type: 'string', description: '准备专属法术时才指定，如领域位。' },
         casterTokenId: { type: 'string' }, spellId: { type: 'string' }, sceneId: { type: 'string' },
-        targetIds: { type: 'array', items: { type: 'string' }, maxItems: 64, uniqueItems: true },
+        targetIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 64, uniqueItems: true },
         targetPoint: { type: 'object', required: ['x', 'y'], properties: { x: { type: 'number' }, y: { type: 'number' } } },
         headingDeg: { type: 'number' }, areaId: { type: 'string' }, terrainEnabled: { type: 'boolean' },
-        resolutionId: { type: 'string', description: '可选的结算标识，重试请使用同一个。撤销时必填。' },
+        includeAllies: { type: 'boolean', description: '攻击范围法术是否波及友军。预览和实际施放必须一致。' },
+        previewId: { type: 'string', description: '单独施放时传预览返回值。保持原参数，重复请求可读回同一战报。' },
+        resolutionId: { type: 'string', description: '可选的结算标识。自定时从预览开始使用同一个。撤销时必填。' },
         refundResources: { type: 'boolean', default: true },
       },
     },
@@ -1544,7 +1624,7 @@ export const MCP_TOOLS = [
             icon: { type: 'string', enum: STATUS_ICONS },
             color: { type: 'string' },
             stacks: { type: 'integer', minimum: 1, maximum: 99 },
-            remainingRounds: { type: 'integer', minimum: 0 },
+            remainingRounds: { type: 'integer', minimum: 1, maximum: MAX_STATUS_DURATION },
             note: { type: 'string' },
           },
         },
@@ -1590,10 +1670,12 @@ export const MCP_TOOLS = [
         color: { type: 'string', description: '可选状态颜色（#RRGGBB）。' },
         stacks: { type: 'integer', minimum: 1, maximum: 99, description: '添加层数，默认 1。' },
         maxStacks: { type: 'integer', minimum: 1, maximum: 99, description: '新状态最大叠层数，默认 99。' },
-        remainingRounds: { type: 'integer', minimum: 0, description: '可选，记录在状态备注中的剩余轮数。' },
+        indefinite: { type: 'boolean', description: '直到解除，不能同时指定 remainingRounds。' },
+        remainingRounds: { type: 'integer', minimum: 1, maximum: MAX_STATUS_DURATION, description: '仅参战时按轮倒计时，归零停用。' },
         note: { type: 'string', description: '可选，附加说明或来源备注。' },
         changes: {
           type: 'array',
+          maxItems: MAX_STATUS_CHANGES,
           description: '可选，新状态的数值修正项列表 [{ target, mode, value }]（兼容旧字段名 attribute）。若包含非 add 模式，maxStacks 将自动限制为 1。',
           items: {
             type: 'object',
@@ -1601,6 +1683,7 @@ export const MCP_TOOLS = [
             properties: {
               target: { type: 'string', description: '目标属性路径（如 system.health.max、system.attributes.str）。' },
               attribute: { type: 'string', description: '兼容旧写法，等同于 target。' },
+              bonusType: { type: 'string', enum: STATUS_BONUS_TYPES },
               mode: { type: 'string', enum: ['add', 'set', 'multiply', 'min', 'max'] },
               value: { type: 'number' },
             },
@@ -1616,7 +1699,7 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['statusId', 'stacks'],
+      required: ['statusId'],
       properties: {
         sceneId: { type: 'string' },
         tokenId: { type: 'string', description: '目标棋子 ID（与 actorId 二选一）。' },
@@ -1625,7 +1708,8 @@ export const MCP_TOOLS = [
         statusId: { type: 'string', description: '已存在的状态定义 ID。' },
         stacks: { type: 'integer', minimum: 1, maximum: 99, description: '更新后的目标层数。' },
         enabled: { type: 'boolean', description: '可选，是否启用该状态。' },
-        remainingRounds: { type: 'integer', minimum: 0, description: '可选，新的剩余轮数（写入备注）。' },
+        indefinite: { type: 'boolean', description: '改为直到解除，不能同时指定 remainingRounds。' },
+        remainingRounds: { type: 'integer', minimum: 1, maximum: MAX_STATUS_DURATION, description: '重设剩余轮数。要重新启用已到期的状态，同时传 enabled: true。' },
         note: { type: 'string', description: '可选，新的状态备注。' },
       },
     },
@@ -1833,6 +1917,8 @@ export const MCP_TOOLS = [
       additionalProperties: false,
       properties: {
         query: { type: 'string', description: '可选，按名称、ID、效果描述或伤害类型匹配的关键词。' },
+        includeIndex: { type: 'boolean', description: '附带去重的分类与子类数量。多武器组可交叉，子类数量不可直接相加。' },
+        group: { type: 'string', description: '分类下的子类名，如背景特质、重刃或战技。可先用 includeIndex 查询。' },
         cr: { type:'string', description:'精确匹配挑战等级，例如 1/3、5，未评级用 unrated。' },
         creatureType: { type:'string', description:'生物类型，如动物、虫类、类人生物。' },
         bestiaryKind: { type:'string', enum:['creature','companion'] },
@@ -1878,6 +1964,9 @@ export const MCP_TOOLS = [
       properties: {
         ...ACTOR_TARGET_PROPERTIES,
         itemId: { type: 'string', description: '要赋予的合集条目 ID（与 customItem 二选一）。' },
+        choice: { type: 'string', description: '内置被动的选项，如技能名称、塑能、火焰、法术 ID 或施法来源 ID。' },
+        weaponActionId: { type: 'string', description: '武器专攻、专精等选择的武器动作 ID。' },
+        castingSourceId: { type: 'string', description: '多职业时指定登记该法术的施法来源。' },
         packId: { type: 'string', description: '可选，条目所属合集包 ID。' },
         rulesetId: { type: 'string', description: '可选，必须与当前世界的规则集相同。' },
         category: {
@@ -1891,7 +1980,15 @@ export const MCP_TOOLS = [
           properties: {
             id: { type: 'string' },
             name: { type: 'string' },
-            category: { type: 'string', enum: ['spells', 'actions', 'items', 'features'] },
+            category: { type: 'string', description: '指定子类时，请同时传外层 category，例如 items 配 ammo、features 配 feat。' },
+            equipped: { type: 'boolean' }, enabled: { type: 'boolean' },
+            weaponActionId: { type: 'string', description: '背包武器相应的武器动作 ID。' },
+            modifiers: { type: 'array', description: '装备或特性自带的静态修正。条件被动请用 preview_rule_card 试算。', items: {
+              type: 'object', required: ['target', 'value'], properties: {
+                id: { type: 'string' }, label: { type: 'string' }, target: { type: 'string' }, value: { type: 'number' },
+                mode: { type: 'string', enum: ['add', 'set', 'multiply', 'min', 'max'] }, bonusType: { type: 'string' },
+              },
+            } },
             description: { type: 'string' },
             quantity: { type: 'number' },
             charges: {
@@ -1914,7 +2011,10 @@ export const MCP_TOOLS = [
       type: 'object',
       additionalProperties: false,
       anyOf: ACTOR_TARGET_REQUIRED,
-      properties: { ...ACTOR_TARGET_PROPERTIES },
+      properties: { ...ACTOR_TARGET_PROPERTIES,
+        includeSources: { type: 'boolean', description: '返回数值来源与覆盖情况，并展开全部技能、物品、特性和动作。摘要中 omitted 是各部分省略的条数。' },
+        fear: { type: 'boolean', description: '按恐惧豁免条件读取。' },
+      },
     },
   },
   {
@@ -2002,7 +2102,7 @@ export const MCP_TOOLS = [
       type: 'object', additionalProperties: false, required: ['tokenIds'],
       oneOf: [{ required: ['check'] }, { required: ['formula'] }],
       properties: {
-        sceneId: { type: 'string' }, formula: { type: 'string' }, check: { type: 'string' },
+        sceneId: { type: 'string' }, formula: { type: 'string' }, check: { type: 'string' }, fear: { type: 'boolean' },
         dc: { type: 'number' },
         tokenIds: { type: 'array', minItems: 1, maxItems: 32, uniqueItems: true, items: { type: 'string' } },
       },
@@ -2289,7 +2389,7 @@ export const MCP_TOOLS = [
         activateTargetScene: { type: 'boolean', description: '是否同步切换当前活动场景到目标场景，默认 true。' },
         endSourceCombat: { type: 'boolean', description: 'scope="party" 且源场景有进行中战斗时是否自动结束战斗，默认 true。' },
         tempBuffPolicy: { type: 'string', enum: ['keep', 'clear_encounter', 'advance_minutes'], description: '临时 Buff 处理策略：keep（默认保留）/ clear_encounter（清理单场/短时与残余光环）/ advance_minutes（按时间推进轮数）。' },
-        travelMinutes: { type: 'number', description: 'tempBuffPolicy="advance_minutes" 时推进的分钟数（1 分钟 = 10 轮）。' },
+        travelMinutes: { type: 'number', description: 'PF1e 跨图不扣持续轮数。其他规则可按分钟推进。' },
         narration: { type: 'string', description: '可选，写入聊天栏的转场剧情描述。' },
       },
     },
@@ -2321,7 +2421,7 @@ export const MCP_TOOLS = [
         targetSceneId: { type: 'string', description: '可选，显式覆盖跨场景传送门的目标场景 ID。' },
         formation: { type: 'string', enum: ['compact', 'spread'], description: '跨场景迁团队形间距。' },
         tempBuffPolicy: { type: 'string', enum: ['keep', 'clear_encounter', 'advance_minutes'], description: '跨场景临时 Buff 策略，默认 keep。' },
-        travelMinutes: { type: 'number', description: 'tempBuffPolicy="advance_minutes" 时推进的分钟数。' },
+        travelMinutes: { type: 'number', description: 'PF1e 跨图不扣持续轮数。其他规则可按分钟推进。' },
         narration: { type: 'string', description: '可选，写入聊天栏的过门/换层描述。' },
       },
     },
@@ -2363,7 +2463,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'traverse_window',
-    description: '控制角色主动翻越可翻越窗户（climbable: true 或已破坏）进出室内或跨场景。',
+    description: '控制同层、近处的棋子翻窗。完整窗板关闭时先用 set_window_shutter 开窗，破窗按破口处理。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -2387,16 +2487,19 @@ function toolJsonResult(data, isError = false) {
 function spellPayload(args, scene) {
   const sceneId = scene.id;
   const id = key => asString(args[key], key, { maxLength: 160 });
-  for (const key of ['terrainEnabled', 'refundResources']) {
+  for (const key of ['terrainEnabled', 'refundResources', 'includeAllies']) {
     if (args[key] !== undefined && typeof args[key] !== 'boolean') throw fail(key + ' 必须是布尔值');
   }
   if (args.action === 'undo') return { sceneId, resolutionId: id('resolutionId'), refundResources: args.refundResources !== false };
   if (args.action !== undefined && !['cast', 'preview'].includes(args.action)) throw fail('无效的施法操作');
   const payload = { sceneId, casterTokenId: id('casterTokenId'), spellId: id('spellId'),
     resolutionId: args.resolutionId === undefined ? 'spell-' + randomUUID() : id('resolutionId') };
-  for (const key of ['castingSourceId', 'preparedSlotId']) if (args[key] !== undefined) payload[key] = id(key);
+  for (const key of [...Object.keys(castingFields), ...Object.keys(spellTargetFields)]) if (args[key] !== undefined) payload[key] = args[key];
+  for (const key of ['castingSourceId', 'preparedSlotId', 'energyType', 'effectChoice']) if (args[key] !== undefined) payload[key] = id(key);
   if (args.targetIds !== undefined) {
-    if (!Array.isArray(args.targetIds) || args.targetIds.length > 64) throw fail('目标应为最多 64 个棋子 ID');
+    if (!Array.isArray(args.targetIds) || !args.targetIds.length || args.targetIds.length > 64 || new Set(args.targetIds).size !== args.targetIds.length) {
+      throw fail('targetIds 请指定 1 到 64 个不同的棋子。使用自动范围或自身时请省略此字段。', 'invalid_spell_target');
+    }
     payload.targetIds = [...new Set(args.targetIds.map(v => asString(v, 'targetId', { maxLength: 160 })))];
   }
   if (args.targetPoint !== undefined) {
@@ -2406,12 +2509,18 @@ function spellPayload(args, scene) {
   if (args.headingDeg !== undefined) payload.headingDeg = asFiniteNumber(args.headingDeg, 'headingDeg');
   if (args.areaId !== undefined) payload.areaId = id('areaId');
   if (args.terrainEnabled !== undefined) payload.terrainEnabled = args.terrainEnabled;
+  if (args.includeAllies !== undefined) payload.includeAllies = args.includeAllies;
   return payload;
 }
 
-function withDamageResult(summary, committed) {
+function withCommittedResult(summary, committed, operationIndex = 0) {
+  if (summary.tool === 'next_turn') {
+    const advanced = committed.results?.[operationIndex];
+    return advanced?.action === 'combat.advance' ? { ...summary, expiredCount: advanced.expiredCount,
+      round: advanced.round, turnIndex: advanced.turnIndex } : summary;
+  }
   const result = summary.resolutionId && committed.results?.find(r => r.resolutionId === summary.resolutionId);
-  if (['cast_spell','combat_maneuver'].includes(summary.tool)) return { ...summary, ...result };
+  if (['cast_spell','combat_maneuver','group_check'].includes(summary.tool)) return { ...summary, ...result };
   return result ? { ...summary, damageAmount: result.amount,
     ...(result.targetIds.length ? { affectedTokenIds: result.targetIds } : {}),
     appliedStatuses: summary.appliedStatuses.filter(s => result.targetIds.includes(s.tokenId)),
@@ -2422,6 +2531,7 @@ export function createMcpRuntime({
   getWorld,
   getEncounterUsers = () => [],
   getPartyUsers = () => [],
+  getAudienceState = null,
   getUndoMove = () => null,
   getMapForScene,
   getMapById = null,
@@ -2438,7 +2548,7 @@ export function createMcpRuntime({
 }) {
   const isReadOnly = readOnly === true;
   const exposedTools = isReadOnly
-    ? MCP_TOOLS.filter(tool => READONLY_TOOL_SET.has(tool.name))
+    ? MCP_TOOLS.filter(tool => READONLY_TOOL_SET.has(tool.name)).map(readOnlyTool)
     : MCP_TOOLS;
   let fallbackCompendiumStore = null;
   const activeHandouts = [];
@@ -2480,12 +2590,13 @@ export function createMcpRuntime({
       return { ops:[{ type:'scene.maneuver', payload }], summary:{ tool:toolName, ...payload } };
     }
     if (toolName === 'cast_spell') {
-      if (args.action === 'preview') throw fail('预览须单独调用');
+      if (args.action === 'preview' || args.previewId !== undefined) throw fail('法术预览与带 previewId 的施放须单独调用');
       if (['learn','prepare','unprepare'].includes(args.action)) {
         const id = key => asString(args[key], key, { maxLength: 160 });
         const operation = { type: 'casting.' + args.action, castingSourceId: id('castingSourceId') };
         if (args.action === 'unprepare') operation.preparedSlotId = id('preparedSlotId');
         else operation.spellId = id('spellId');
+        if (args.action === 'prepare') for (const key of Object.keys(castingFields)) if (args[key] !== undefined) operation[key] = args[key];
         if (args.action === 'prepare' && args.poolId !== undefined) operation.poolId = id('poolId');
         const payload = { sceneId: scene.id, tokenId: id('casterTokenId'), operation };
         return { ops: [{ type: 'actor.runtime.perform', payload }],
@@ -2552,25 +2663,17 @@ export function createMcpRuntime({
       return { ops, summary: { tool: toolName, tokenId, moveId } };
     }
     if (toolName === 'group_check') {
-      const world = activeWorldV2(state);
       if (!Array.isArray(args.tokenIds) || !args.tokenIds.length || args.tokenIds.length > 32) throw fail('需指定 1 至 32 个棋子');
       const tokenIds = args.tokenIds.map(id => asString(id, 'tokenIds[]'));
       if (new Set(tokenIds).size !== tokenIds.length) throw fail('棋子不能重复');
-      const participants = tokenIds.map(tokenId => {
-        const token = findToken(scene, tokenId, draftState);
-        const base = findActor(world, token.actorId, draftState);
-        if (!base) throw fail('找不到棋子角色', 'actor_not_found');
-        const actor = token.actorLink === false ? mergeActorDelta(base, token.actorDelta) : base;
-        return { tokenId, actor, name: token.name || actor.name || tokenId };
-      });
+      const dc = args.dc == null ? null : asFiniteNumber(args.dc, 'dc');
+      if (args.fear !== undefined && typeof args.fear !== 'boolean') throw fail('fear 须为布尔值');
       const formula = args.formula == null ? '' : asString(args.formula, 'formula', { maxLength: 256 });
       const check = args.check == null ? '' : asString(args.check, 'check', { maxLength: 128 });
-      const dc = args.dc == null ? null : asFiniteNumber(args.dc, 'dc');
-      let rolled;
-      try { rolled = groupCheck(participants, getRuleset(), { formula, check, dc }); }
-      catch (error) { throw fail(error.message); }
-      ops.push({ type: 'chat.append', payload: { event: 'roll', text: rolled.text, data: { tokenIds } } });
-      return { ops, summary: { tool: toolName, ...rolled } };
+      if (Boolean(formula) === Boolean(check)) throw fail('请填写一项检定名称或一个骰式');
+      const resolutionId = 'check-' + randomUUID();
+      ops.push({ type: 'scene.groupCheck', payload: { sceneId: scene.id, tokenIds, resolutionId, check, formula, dc, fear: args.fear === true } });
+      return { ops, summary: { tool: toolName, resolutionId } };
     }
 
     if (toolName === 'move_token') {
@@ -2712,7 +2815,7 @@ export function createMcpRuntime({
       // Build a custom definition once. The same resolution owns every HP, status and terrain delta.
       let status = null;
       if (args.applyStatus && targetIds.length) {
-        const built = buildBuffOperations(state, scene, { ...args.applyStatus, tokenId: targetIds[0] }, draftState);
+        const built = buildBuffOperations(state, scene, { ...args.applyStatus, tokenId: targetIds[0] }, draftState, getRuleset());
         const { statusId, stacks, note } = built.ops.pop().payload;
         ops.push(...built.ops);
         const rounds = Number(args.applyStatus.remainingRounds);
@@ -2792,7 +2895,7 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'add_buff') {
-      const built = buildBuffOperations(state, scene, args, draftState);
+      const built = buildBuffOperations(state, scene, args, draftState, getRuleset());
       ops.push(...built.ops);
       if (args.narration) {
         ops.push({ type: 'chat.append', payload: { event: 'combat', text: asString(args.narration, 'narration') } });
@@ -2810,24 +2913,16 @@ export function createMcpRuntime({
     if (toolName === 'update_buff') {
       const target = resolveBuffTarget(state, scene, args, draftState);
       const statusId = asString(args.statusId, 'statusId');
-      const stacks = Math.round(asFiniteNumber(Number(args.stacks), 'stacks', { min: 1, max: 99 }));
-      const noteParts = [];
-      if (args.remainingRounds !== undefined && args.remainingRounds !== null) {
-        noteParts.push(`剩余 ${args.remainingRounds} 轮`);
-      }
-      if (args.note !== undefined) noteParts.push(asString(args.note, 'note', { required: false, maxLength: 1000 }));
-      ops.push({
-        type: 'status.setStacks',
-        payload: {
-          scope: target.scope,
-          targetId: target.targetId,
-          statusId,
-          stacks,
-          ...(args.enabled !== undefined ? { enabled: Boolean(args.enabled) } : {}),
-          ...(noteParts.length ? { note: noteParts.join(' · ') } : {}),
-        },
-      });
-      summary = { tool: 'update_buff', scope: target.scope, targetId: target.targetId, statusId, stacks };
+      if (args.enabled !== undefined && typeof args.enabled !== 'boolean') throw fail('enabled 必须为布尔值', 'invalid_arguments');
+      const patch = {
+        ...(args.stacks !== undefined ? { stacks: Math.round(asFiniteNumber(Number(args.stacks), 'stacks', { min: 1, max: 99 })) } : {}),
+        ...(args.enabled !== undefined ? { enabled: args.enabled } : {}),
+        ...buffTiming(args),
+        ...(args.note !== undefined ? { note: asString(args.note, 'note', { required: false, maxLength: 1000 }) } : {}),
+      };
+      if (!Object.keys(patch).length) throw fail('请指定层数、开关、剩余轮数或备注', 'invalid_arguments');
+      ops.push({ type: 'status.setStacks', payload: { scope: target.scope, targetId: target.targetId, statusId, ...patch } });
+      summary = { tool: 'update_buff', scope: target.scope, targetId: target.targetId, statusId, ...patch };
       return { ops, summary };
     }
 
@@ -3252,6 +3347,7 @@ export function createMcpRuntime({
 
     if (toolName === 'use_door') {
       const featureId = asString(args.featureId, 'featureId');
+      if (!doorFeatures(scene, map).has(featureId)) throw fail('找不到可开关的门', 'door_not_openable');
       const action = args.action === 'open' || args.action === 'close' ? args.action : null;
       if (!action) throw fail('action 必须是 open 或 close');
       let tokenId = null;
@@ -3321,7 +3417,8 @@ export function createMcpRuntime({
       const travelMinutes = tempBuffPolicy === 'advance_minutes'
         ? Math.max(0, asFiniteNumber(Number(args.travelMinutes ?? 0), 'travelMinutes', { min: 0 }))
         : undefined;
-      const deltaRounds = tempBuffPolicy === 'advance_minutes'
+      const combatOnly = state.preferences.worldV2?.ruleset?.id === 'pf1e';
+      const deltaRounds = !combatOnly && tempBuffPolicy === 'advance_minutes'
         ? Math.max(0, Math.round((travelMinutes || 0) * 10))
         : 0;
       const spawnPoint = resolveTransitionSpawnPoint(targetMap, args);
@@ -3688,7 +3785,8 @@ export function createMcpRuntime({
         formation,
         activated: activateTargetScene,
         endedSourceCombat,
-        tempBuffPolicy,
+        tempBuffPolicy: combatOnly && tempBuffPolicy === 'advance_minutes' ? 'keep' : tempBuffPolicy,
+        ...(combatOnly && { durationPolicy: 'combat_only' }),
         ...(travelMinutes !== undefined ? { travelMinutes } : {}),
         migratedTokens,
         leftBehindTokenIds,
@@ -3996,7 +4094,7 @@ export function createMcpRuntime({
       const mapPackage = map;
       const token = findToken(scene, tokenId, draftState);
       const feature = (mapPackage.features || []).find(f => String(f?.id ?? '') === featureId) || null;
-      const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: { role: 'gm' } });
+      const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: { role: 'player' } });
       if (!resolved.valid) throw fail(resolved.reason, resolved.code);
       ops.push({ type: 'window.traverse', payload: { sceneId, featureId, tokenId } });
       return { ops, summary: { tool: 'traverse_window', sceneId, featureId, tokenId, kind: resolved.kind, direction: resolved.direction, ...(resolved.to ? { to: resolved.to } : {}), ...(resolved.portal ? { portal: resolved.portal } : {}) } };
@@ -4447,16 +4545,17 @@ export function createMcpRuntime({
   }
 
   async function callTool(name, rawArgs = {}) {
-    if (isReadOnly && !READONLY_TOOL_SET.has(name)) {
+    if (isReadOnly && (!READONLY_TOOL_SET.has(name) || !validQuery(name, rawArgs))) {
       throw fail(`当前 MCP 处于只读模式（RPGMAP_MCP_READONLY=1），拒绝执行写入工具：${name}`, 'mcp_readonly');
     }
 
     // Capture the origin before any await. The server checks it again inside
     // the serialized commit. A switch in the batch changes only its draft.
-    const worldSnapshot = name === 'roll_dice' && !rawArgs?.postToChat ? null : getWorld();
+    const worldSnapshot = name === 'roll_dice' && !rawArgs?.postToChat && rawArgs?.skillId === undefined ? null : getWorld();
     const state = worldSnapshot?.state;
     const sceneOrigin = { worldId: worldSnapshot?.worldId, activeSceneId: state?.preferences?.worldV2?.activeSceneId };
     const commit = async request => {
+      if (isReadOnly) throw fail('只读模式禁止写入', 'mcp_readonly');
       const operationId = `mcp-${randomUUID()}`;
       const result = await commitOperations({ ...request, operationId, sceneOrigin });
       return { ...result, operationId };
@@ -4469,7 +4568,26 @@ export function createMcpRuntime({
         throw fail('当前 MCP 处于只读模式（RPGMAP_MCP_READONLY=1），不允许将掷骰结果写入聊天栏（请将 postToChat 设为 false）', 'mcp_readonly');
       }
       const items = [];
-      if (Array.isArray(args.expressions) && args.expressions.length > 0) {
+      const skillCheck = args.skillId !== undefined;
+      if (!skillCheck && args.skillUse !== undefined) throw fail('选择检定用途时需要 skillId','invalid_argument');
+      if (skillCheck) {
+        if (args.expression != null || args.expressions != null || args.mode && !['auto','d20'].includes(args.mode))
+          throw fail('技能检定由系统计算，请勿混用骰式或其他检定模式','invalid_argument');
+        const rules = getRuleset?.();
+        if (rules?.id !== 'pf1e') throw fail('技能检定当前支持 PF1e','unsupported_ruleset');
+        const {actor, token} = actorTarget(activeWorldV2(state),findScene(state,args.sceneId),args);
+        const { byId } = resolveStatusCatalog(state);
+        const effects = activeEffects(actor,token,rules,byId);
+        const skills = rules.actor.derive(actor,{effects}).checks.skills;
+        const row = skills.find(skill=>skill.id===args.skillId);
+        if (!row) throw fail('请从角色当前技能中选取 skillId','invalid_argument');
+        const use = args.skillUse == null ? row : row.uses?.find(u=>u.id===args.skillUse);
+        if (!use) throw fail('该技能当前没有此用途，请重新读取角色卡','invalid_argument');
+        const bonus = use.total;
+        items.push({label: row.name + (use === row ? '检定':' · '+use.label),
+          expression:'1d20'+(bonus>0?'+'+bonus:bonus<0?String(bonus):'')});
+        sceneOrigin.expectedRevision = worldSnapshot.revision;
+      } else if (Array.isArray(args.expressions) && args.expressions.length > 0) {
         if (args.expressions.length > 16) throw fail('单次最多支持 16 组掷骰表达式');
         for (let i = 0; i < args.expressions.length; i += 1) {
           const entry = args.expressions[i];
@@ -4615,9 +4733,11 @@ export function createMcpRuntime({
       const rulesetId = resolveCompendiumRulesetId(args.rulesetId, state);
       const store = resolveCompendiumStore();
       const offset = Math.floor(asFiniteNumber(args.offset ?? 0, 'offset', { min: 0 }));
-      const filters = Object.fromEntries(['spellClass', 'spellMode', 'school', 'element', 'book', 'cr', 'creatureType', 'bestiaryKind'].filter(key => args[key] != null)
+      const filters = Object.fromEntries(['group', 'spellClass', 'spellMode', 'school', 'element', 'book', 'cr', 'creatureType', 'bestiaryKind'].filter(key => args[key] != null)
         .map(key => [key, asString(args[key], key, { maxLength: 64 })]));
-      const found = await store.search({ rulesetId, packId, category, spellLevel, q: query, limit, offset, ...filters });
+      if (args.includeIndex !== undefined && typeof args.includeIndex !== 'boolean') throw fail('includeIndex 必须为布尔值');
+      const found = await store.search({ rulesetId, packId, category, spellLevel, q: query, limit, offset,
+        ...(args.includeIndex ? { includeIndex: true } : {}), ...filters });
       const compactItems = (found.items || []).slice(0, limit).map(entry => {
         const rawSummary = String(entry.summary || '');
         const summary = rawSummary.length > COMPENDIUM_SUMMARY_MAX_LENGTH
@@ -4642,6 +4762,7 @@ export function createMcpRuntime({
         total: found.total,
         offset,
         returned: compactItems.length,
+        ...(found.categoryIndex ? { categoryIndex: found.categoryIndex } : {}),
         items: compactItems,
       });
     }
@@ -4663,8 +4784,81 @@ export function createMcpRuntime({
         source: found.source,
         category: found.category,
         spellLevel: found.spellLevel ?? null,
+        ...(getRuleset()?.id === rulesetId && { binding: getRuleset()?.actor?.ruleCards?.binding?.(found.category, found.item) || undefined }),
         item: found.item,
       });
+    }
+
+    if (name === 'manage_affiliation') {
+      const args = asObject(rawArgs, 'arguments');
+      const scene = findScene(state, args.sceneId, null, true);
+      const plan = affiliationPlan({ args, scene, world: activeWorldV2(state), revision: worldSnapshot.revision,
+        users: getEncounterUsers(), map: getMapForScene(scene) });
+      if (!plan.operation) return toolJsonResult(plan.summary);
+      sceneOrigin.expectedRevision = worldSnapshot.revision;
+      const receipt = await commit({ operations: [plan.operation], sourceLabel: 'MCP · 附属物' });
+      return toolJsonResult({ ...plan.summary, status: 'committed', operationId: receipt.operationId, revision: receipt.revision });
+    }
+
+    if (name === 'review_actor_edit') {
+      const plan = reviewRequest(worldSnapshot, asObject(rawArgs, 'arguments'));
+      if (plan.summary) return toolJsonResult(plan.summary);
+      sceneOrigin.expectedRevision = worldSnapshot.revision;
+      const receipt = await commit({ operations: [plan.operation], sourceLabel: 'MCP · 改卡审批' });
+      return toolJsonResult({ ...receipt.results[0], operationId: receipt.operationId, revision: receipt.revision });
+    }
+
+    if (name === 'weapon_attack') {
+      const args = asObject(rawArgs, 'arguments');
+      const scene = findScene(state, args.sceneId, null, true);
+      const request = weaponRequest(args, scene.id);
+      const previewId = previewKey(worldSnapshot, ['weapon', request]);
+      if (args.action === 'preview') {
+        const preview = previewWeaponAttack(state, request, {
+          mapPackage: getMapForScene(scene), ruleset: getRuleset(), source: MCP_VIEWER,
+        });
+        return toolJsonResult({ status: 'preview', revision: worldSnapshot.revision, ...preview, previewId });
+      }
+      const payload = { ...request };
+      if (args.action === 'resolve') {
+        const prior = weaponReplay(worldSnapshot, args, request);
+        if (prior) return toolJsonResult(prior);
+        requirePreview(args, previewId);
+        Object.assign(payload, { action: 'resolve', resolutionId: 'weapon-' + previewId, previewRevision: worldSnapshot.revision });
+      }
+      sceneOrigin.expectedRevision = worldSnapshot.revision;
+      const receipt = await commit({ operations: [{ type: 'scene.weapon', payload }], sourceLabel: 'MCP · 武器攻击' });
+      const result = receipt.results?.find(row => row.resolutionId === payload.resolutionId);
+      return toolJsonResult({ ...payload, ...result, operationId: receipt.operationId, revision: receipt.revision });
+    }
+
+    if (name === 'preview_rule_card' || name === 'apply_rule_card') {
+      const args = asObject(rawArgs, 'arguments');
+      const applying = name === 'apply_rule_card';
+      const ruleset = getRuleset();
+      const scene = findScene(state, args.sceneId);
+      const { actor, token, target } = actorTarget(activeWorldV2(state), scene, args);
+      const effects = activeEffects(actor, token, ruleset, resolveStatusCatalog(state).byId);
+      const use = ['use', 'undo'].includes(args.action);
+      const bulk = ['import', 'export', 'replace', 'remove', 'catalog'].includes(args.action);
+      if (args.action !== 'catalog' && ['kind','query','ref','offset','limit'].some(key => args[key] !== undefined))
+        throw fail('检索参数仅用于 catalog');
+      if (!use && !bulk && ['pack', 'part', 'energyType', 'effectChoice', 'actionId', 'resolutionId', 'targetIds', 'targetPoint', 'headingDeg', 'castingSourceId', 'preparedSlotId', ...Object.keys(castingFields), ...Object.keys(spellTargetFields)]
+        .some(key => args[key] !== undefined)) throw fail('请指定对应的卡包或主动卡操作');
+      const input = { args, applying, snapshot: worldSnapshot, service: ruleset?.actor?.ruleCards, actor, token, target, effects };
+      const plan = use ? useCardPlan({ ...input, context: { ruleset, mapPackage: getMapForScene(scene), source: MCP_VIEWER } })
+        : bulk ? packPlan(input) : planCard(input);
+      if (!applying || plan.replay) return toolJsonResult(plan.summary);
+      sceneOrigin.expectedRevision = worldSnapshot.revision;
+      const receipt = await commit({ operations: [plan.operation], sourceLabel: 'MCP · 规则卡' });
+      if (use) {
+        const current = getWorld();
+        const id = plan.operation.payload.resolutionId;
+        const outcome = current.worldId === worldSnapshot.worldId ? cardReceipt(current, id) : {};
+        return toolJsonResult({ ...receipt.results.find(r => r.resolutionId === id), ...outcome,
+          operationId: receipt.operationId, revision: receipt.revision });
+      }
+      return toolJsonResult({ ...plan.summary, status: 'committed', operationId: receipt.operationId, revision: receipt.revision });
     }
 
     if (name === 'get_actor_sheet') {
@@ -4679,8 +4873,10 @@ export function createMcpRuntime({
         t.actorLink !== false && String(t.actorId) === String(actor.id)) || null;
       const summary = buildActorSheetSummary(actor, token, activeRuleset, byId, {
         worldSettings: worldV2?.settings || null,
+        includeSources: args.includeSources === true, fear: args.fear === true,
       });
       return toolJsonResult({
+        revision: worldSnapshot.revision,
         worldId: worldSnapshot.worldId,
         rulesetId: worldV2?.ruleset?.id || activeRuleset?.id || null,
         ...summary,
@@ -4721,6 +4917,14 @@ export function createMcpRuntime({
         if (rawCustom.category === catCandidate) delete rawCustom.category;
         if (catCandidate === 'spells') rawCustom.category = 'spell';
         if (catCandidate === 'actions') rawCustom.category ??= 'ability';
+        if (rulesetId === 'pf1e' && ['items', 'features'].includes(catCandidate) && rawCustom.modifiers !== undefined) {
+          if (!Array.isArray(rawCustom.modifiers) || rawCustom.modifiers.some(m => !m || typeof m.target !== 'string'
+              || !Number.isFinite(m.value) || !STATUS_CHANGE_MODES.has(m.mode ?? 'add')
+              || (m.bonusType !== undefined && !normalizeBonusType(m.bonusType)))) {
+            throw fail('请核对 modifiers 中的目标属性、数值、方式和加值类型');
+          }
+          rawCustom.modifiers = validateStatusDefinitionForActors({ changes: rawCustom.modifiers }, [actor], getRuleset()).changes;
+        }
         payloadItem = rawCustom;
       } else {
         const itemId = asString(args.itemId, 'itemId', { maxLength: 160 });
@@ -4741,7 +4945,14 @@ export function createMcpRuntime({
       }
 
       const ops = [];
-      if (resolvedCategory === 'spells' || resolvedCategory === 'actions') {
+      const options = Object.fromEntries(['choice','weaponActionId','castingSourceId'].filter(key => args[key] !== undefined)
+        .map(key => [key, asString(args[key], key, { maxLength: 180 })]));
+      const grant = resolvedPackId && getRuleset()?.actor?.ruleCards?.grant?.(actor, resolvedCategory, payloadItem, options);
+      if (!grant && Object.keys(options).length) throw fail('只有内置规则卡可指定这些选项', 'invalid_rule_card');
+      if (grant) {
+        if (!grant.changed) throw fail('角色已拥有相同规则，未重复添加', 'duplicate_rule_card');
+        ops.push({ type: 'actor.runtime.perform', payload: { ...target, operation: grant.operation } });
+      } else if (resolvedCategory === 'spells' || resolvedCategory === 'actions') {
         ops.push({
           type: 'actor.action.upsert',
           payload: { ...target, action: payloadItem },
@@ -4778,6 +4989,7 @@ export function createMcpRuntime({
         itemName: resolvedItemName,
         category: resolvedCategory,
         custom: resolvedPackId === null,
+        ...(grant && { ruleCards: grant.pack, summary: grant.rows }),
         operationType: ops[0].type,
       });
     }
@@ -5058,16 +5270,34 @@ export function createMcpRuntime({
       return toolJsonResult({ status: 'ok', tool: 'ping_map', ping });
     }
 
+    if (name === 'cast_spell' && rawArgs?.action !== 'preview' && rawArgs?.previewId !== undefined) {
+      if ((rawArgs.action ?? 'cast') !== 'cast') throw fail('仅施放法术时可指定 previewId');
+      const scene = findScene(state, rawArgs.sceneId, null, true);
+      const { payload, replay } = spellPlan(worldSnapshot, rawArgs, spellPayload(rawArgs, scene));
+      if (replay) return toolJsonResult(replay);
+      sceneOrigin.expectedRevision = worldSnapshot.revision;
+      const receipt = await commit({ operations: [{ type: 'scene.spell.cast', payload }], sourceLabel: 'MCP · 施法' });
+      const result = receipt.results.find(r => r.resolutionId === payload.resolutionId);
+      const current = getWorld();
+      const entry = current.worldId === worldSnapshot.worldId && current.state?.preferences.chatSystem?.messages
+        ?.find(m => m.data?.resolutionId === payload.resolutionId && m.data?.spellPreviewId === payload.spellPreviewId)?.data;
+      return toolJsonResult({ tool: 'cast_spell', ...result, operationId: receipt.operationId, revision: receipt.revision,
+        ...(entry?.quickSpell ? { results: spellOutcomes(entry) } : {}) });
+    }
     if (name === 'cast_spell' && rawArgs?.action === 'preview') {
       const scene = findScene(state, rawArgs.sceneId, null, true);
       const payload = spellPayload(rawArgs, scene);
-      const { targetIds, area, gmNotes, resource, terrainEnabled, errors, mode,
-        selection, spellLevel, casterLevel, sourceName, dc, choices } = previewSpellCast(state, payload, {
+      const { action, targetIds, area, gmNotes, resource, terrainEnabled, errors, mode,
+        selection, spellLevel, slotLevel, effectiveLevel, slotOptions, casterLevel, sourceName, dc, choices, definition, components, effectOptions, effectChoice, energyOptions, energyType, volley, meteors, repeat, pool, benefits, scalingLevel, penetration } = previewSpellCast(state, payload, {
         mapPackage: getMapForScene(scene), ruleset: getRuleset(), source: MCP_VIEWER,
       });
       return toolJsonResult({ status: 'preview', sceneId: scene.id, revision: worldSnapshot.revision, spellId: payload.spellId,
-        targetIds, area, resource, gmNotes, terrainEnabled, errors, mode,
-        ...selection, spellLevel, casterLevel, sourceName, dc, choices });
+        ...spellPlan(worldSnapshot, rawArgs, payload),
+        targetIds, area, resource, gmNotes, terrainEnabled, errors, mode, definition, components, effectOptions, effectChoice, energyOptions, energyType, volley, meteors, repeat,
+        applyStatuses: action.effects.applyStatuses, removeStatuses: action.effects.removeStatuses,
+        damage: action.effects.damage.map(({ formula, damageType }) => ({ formula, damageType })),
+        includeAllies: action.targeting.includeAllies,
+        ...selection, spellLevel, slotLevel, effectiveLevel, slotOptions, casterLevel, sourceName, dc, choices, pool, benefits, scalingLevel, penetration });
     }
     if (name === 'manage_party' && rawArgs?.action === 'list') {
       const world = activeWorldV2(state);
@@ -5087,12 +5317,40 @@ export function createMcpRuntime({
     }
     if (name === 'get_map_state') {
       const args = asObject(rawArgs || {}, 'arguments');
+      const view = args.view ?? (args.viewerUserId !== undefined ? 'player' : 'gm');
+      if (!['gm', 'public', 'player'].includes(view)) throw fail('未知的地图视角');
+      const focus = args.focusTokenId == null ? null : asString(args.focusTokenId, 'focusTokenId', { maxLength: 160 });
+      if (view !== 'player' && args.viewerUserId !== undefined) throw fail('指定玩家时请使用 player 视角');
+      if (view !== 'gm') {
+        if (args.sceneId != null || (view === 'public' && focus)) throw fail('所选视角不支持指定场景或公开视野来源');
+        const userId = view === 'player' ? asString(args.viewerUserId, 'viewerUserId', { maxLength: 160 }) : null;
+        let canSee, controls;
+        const projected = getAudienceState?.({ userId, focus, view,
+          onPointVisibility: probe => { canSee = probe; }, onControl: check => { controls = check; } });
+        const summary = audienceSummary(projected, view, worldSnapshot.revision);
+        if (focus && summary.visionSourceTokenId !== focus) throw fail('无法使用该视野来源', 'vision_source_forbidden');
+        if (userId && controls) {
+          for (const token of summary.tokens) if (token.tokenId) token.controlled = controls(token.tokenId);
+          if (focus && canSee && summary.tokens.some(t => t.tokenId === focus && t.controlled)) {
+            const scene = projected.preferences.worldV2.scenes.find(s => s.id === summary.sceneId);
+            const map = getMapForScene(scene);
+            if (map) summary.interactions = playerInteractions(scene, map, focus, canSee);
+          }
+        }
+        return toolJsonResult(summary);
+      }
       const worldV2 = activeWorldV2(state);
       const scene = findScene(state, args.sceneId);
       const receipt = isReadOnly ? null : getUndoMove();
       const map = getMapForScene(scene) || {};
+      const interactions = focus ? interactionsForToken(scene, map, findToken(scene, focus)) : null;
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       const { definitions, byId } = resolveStatusCatalog(state);
+      function effectiveHealth(actor, token) {
+        const resolved = actor && token?.actorLink === false ? mergeActorDelta(actor, token.actorDelta) : actor;
+        const derived = resolved && activeRuleset?.actor?.derive?.(resolved, { effects: activeEffects(resolved, token, activeRuleset, byId) });
+        return extractHealthSummary(resolved, token, activeRuleset, derived);
+      }
       const tokens = (scene.tokens || []).map(token => {
         const actor = findActor(worldV2, token.actorId);
         const pos = tokenPosition(token, map);
@@ -5105,21 +5363,27 @@ export function createMcpRuntime({
           name: token.name || actor?.name || '未命名棋子',
           actorType: actor?.type || null,
           disposition: resolveActorDisposition(actor, token),
-          floorId: token.floorId || 'L4-1',
+          floorId: resolveTokenFloorId(token, map),
           ...(token.affiliationType ? { affiliationType: token.affiliationType, ownerActorId: token.ownerActorId ?? null,
             followOnTransition: token.followOnTransition === true } : {}),
           actorLink: token.actorLink !== false,
           placement: token.placement || 'map',
           visibility: token.visibility?.mode || 'public',
           position: pos,
-          health: extractHealthSummary(actor, token, activeRuleset),
+          health: effectiveHealth(actor, token),
           statuses: [
             ...formatEffects(actorEffects, byId),
             ...formatEffects(token.effects || [], byId),
           ],
         };
       });
+      if (args.compact === true) return toolJsonResult({
+        view, worldId: worldSnapshot.worldId, revision: worldSnapshot.revision, sceneId: scene.id,
+        metersPerUnit: map.metersPerUnit || 1, tokens, interactions,
+        combat: formatCombatSummary(scene.id === worldV2.activeSceneId ? state?.preferences?.combatSystem?.combat : null, scene, worldV2),
+      });
       return toolJsonResult({
+        view, ...(interactions ? { interactions } : {}),
         worldId: worldSnapshot.worldId,
         worldName: worldV2.name || worldSnapshot.worldId,
         revision: worldSnapshot.revision,
@@ -5154,7 +5418,7 @@ export function createMcpRuntime({
           type: actor.type || 'other',
           actorType: actor.type || 'other',
           disposition: resolveActorDisposition(actor),
-          health: extractHealthSummary(actor, null, activeRuleset),
+          health: effectiveHealth(actor, null),
         })),
         combat: formatCombatSummary(scene.id === worldV2.activeSceneId ? state?.preferences?.combatSystem?.combat : null, scene, worldV2),
         ambientMode: resolveSceneAmbientMode(scene),
@@ -5185,6 +5449,7 @@ export function createMcpRuntime({
           };
         }),
         doors: listSceneDoors(scene, map),
+        portals: listScenePortals({ mapPackage: map, scene }),
         windows: listSceneWindows(scene, map),
         markers: (scene.markers || []).map(marker => ({
           markerId: String(marker.id),
@@ -5434,8 +5699,8 @@ export function createMcpRuntime({
         try {
           if (!WRITE_TOOLS.includes(stepTool)) throw fail(`此工具不支持批量执行：${stepTool}`);
           const compiled = compileSingleAction(state, stepTool, step.arguments, draftState);
+          summaries.push({ summary: compiled.summary, operationIndex: allOps.length });
           allOps.push(...compiled.ops);
-          summaries.push(compiled.summary);
         } catch (error) {
           throw fail(`第 ${i + 1} 步 (${stepTool}) 参数校验失败：${error.message}`, error.code || 'mcp_batch_failed');
         }
@@ -5453,7 +5718,7 @@ export function createMcpRuntime({
         operationId: committed.operationId,
         sceneId: draftState.activeSceneId,
         revision: committed.revision,
-        steps: summaries.map(summary => withDamageResult(summary, committed)),
+        steps: summaries.map(({ summary, operationIndex }) => withCommittedResult(summary, committed, operationIndex)),
       });
     }
 
@@ -5469,14 +5734,14 @@ export function createMcpRuntime({
         sceneId: compiled.ops.findLast(op => op.type === 'scene.activate')?.payload.sceneId
           ?? rawArgs?.sceneId?.trim() ?? sceneOrigin.activeSceneId,
         revision: committed.revision,
-        ...withDamageResult(compiled.summary, committed),
+        ...withCommittedResult(compiled.summary, committed),
       });
     }
 
     throw fail(`未知工具：${name}`, 'mcp_tool_not_found');
   }
 
-  async function handleRpcMessage(message) {
+  async function handleRpcMessage(message, profile = 'all') {
     if (!message || typeof message !== 'object' || Array.isArray(message)) {
       return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid JSON-RPC request' } };
     }
@@ -5506,9 +5771,9 @@ export function createMcpRuntime({
             name: 'rpgmap-mcp',
             version: appVersion,
           },
-          instructions: isReadOnly
+          instructions: profile !== 'all' ? profileInstructions(profile, isReadOnly) : isReadOnly
             ? `RPGmap 只读模式。当前开放 ${READONLY_TOOLS.join('、')}。roll_dice 只计算结果，不能写入聊天。`
-            : '先用 get_map_state 和 get_actor_sheet 确认场景、目标及角色。用 search_compendium、get_compendium_item 查资料，按需 grant_compendium_item。用 manage_party 查询玩家、分队或归队，跨图搬运棋子可用 transition_scene_tokens。用 manage_trigger 管理场景机关，post_narration 指定聊天频道。行动前用 preview_move_path 或 query_area_targets 预演。已学法术用 cast_spell 预览和结算，读取 gmNotes，避免重复扣费。只对未结算消耗使用 spend_resource。用 rest_actor 休息。关联写入可通过 execute_operations 原子提交。',
+            : '先用 get_map_state 和 get_actor_sheet 确认场景、目标及角色。单体武器用 weapon_attack 先预览再确认。规则卡先 preview_rule_card，再带 previewId 调用 apply_rule_card。action=import 导入卡包，action=use 释放已学主动卡，undo 撤销。用 search_compendium、get_compendium_item 查资料，按需 grant_compendium_item。用 manage_party 查询玩家、分队或归队，跨图搬运棋子可用 transition_scene_tokens。用 manage_trigger 管理场景机关，post_narration 指定聊天频道。行动前用 preview_move_path 或 query_area_targets 预演。已学法术用 cast_spell 预览和结算，读取 gmNotes，避免重复扣费。只对未结算消耗使用 spend_resource。用 rest_actor 休息。关联写入可通过 execute_operations 原子提交。',
         },
       };
     }
@@ -5517,7 +5782,7 @@ export function createMcpRuntime({
       return {
         jsonrpc: '2.0',
         id,
-        result: { tools: exposedTools },
+        result: { tools: listProfile(exposedTools, profile) ?? [] },
       };
     }
 

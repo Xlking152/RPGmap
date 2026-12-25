@@ -196,7 +196,7 @@ const RAW_PRESETS = [
         { id: 'perception', name: '察觉', ability: 'wis', ranks: 3, classSkill: true, misc: 2 },
       ],
       senses: { normalVisionFeet: 120, lowLightVision: false, darkvisionFeet: 0, blindsenseFeet: 0, blindsightFeet: 0, tremorsenseFeet: 0 },
-      notes: '半身人全豁免 +1、潜行 +4、察觉 +2；目标带「措手不及」或「倒地」时偷袭触发额外 2d6 精确伤害。',
+      notes: '半身人全豁免 +1、潜行 +4、察觉 +2；目标失去敏捷加值或确认夹击时，偷袭动作触发额外 2d6 精确伤害。',
       tokenAppearance: { color: '#b45309', diameterMeters: 1 },
       actions: [
         cloneAction('pf1e-sneak-attack', { check: { bonusFormula: '@combat.bab+@abilities.dex.mod+@combat.attack+1' } }),

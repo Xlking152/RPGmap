@@ -103,7 +103,7 @@ export function createSceneAreaSystem() {
         cachedAreas = clone(scene?.attackAreas || state?.attackAreas || []);
         cachedMarkers = clone(scene?.markers || state?.markers || []);
       };
-      const selected = () => areas().find(area => String(area.id) === String(selectedAreaId)) || null;
+      const selected = () => placingShape ? null : areas().find(area => String(area.id) === String(selectedAreaId)) || null;
       const showOperationError = (error, prefix = '场景操作未完成') => {
         const message = `${prefix}：${error?.message || String(error)}`;
         refreshAreas();
@@ -224,6 +224,8 @@ export function createSceneAreaSystem() {
           const tooltipText = sizeLabel ? `${area.name || area.id} · ${sizeLabel}` : (area.name || area.id);
           polygon.bindTooltip(tooltipText, { sticky: true, className: 'marker-tooltip' });
           polygon.on('click', event => {
+            // During placement let the click reach the map, including over other templates.
+            if (placingShape) return;
             L.DomEvent.stopPropagation(event.originalEvent);
             selectedAreaId = area.id;
             api.setTool?.('aoe');
@@ -463,8 +465,9 @@ export function createSceneAreaSystem() {
         placingShape = ['circle', 'sector', 'rectangle'].includes(shape) ? shape : 'circle';
         clearPreview();
         api.setActivePanel?.('areas');
-        status('范围放置：点击地图设置起点；Esc 取消');
+        status('点击地图内设置起点，按 Esc 取消');
         renderPanel();
+        api.sceneAreaHandles?.render?.();
         return true;
       }
 
@@ -565,7 +568,7 @@ export function createSceneAreaSystem() {
         const newButton = event.target.closest?.('[data-new-area-shape]');
         if (newButton) { void beginPlacement(newButton.dataset.newAreaShape); return; }
         const selectButton = event.target.closest?.('[data-select-area]');
-        if (selectButton) { api.setTool?.('aoe'); selectedAreaId = selectButton.dataset.selectArea; clearPreview(); render(); return; }
+        if (selectButton) { placingShape = null; api.setTool?.('aoe'); selectedAreaId = selectButton.dataset.selectArea; clearPreview(); render(); return; }
         const action = event.target.closest?.('[data-area-action]');
         if (!action) return;
         const areaId = action.dataset.areaId;
@@ -676,7 +679,11 @@ export function createSceneAreaSystem() {
       const mapClick = event => {
         if (api.getTool?.() !== 'aoe' || !placingShape) return;
         const point = { x: Number(event.latlng.lng), y: Number(api.mapPackage.height - event.latlng.lat) };
-        if (point.x < 0 || point.y < 0 || point.x > api.mapPackage.width || point.y > api.mapPackage.height) return;
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+          point.x < 0 || point.y < 0 || point.x > api.mapPackage.width || point.y > api.mapPackage.height) {
+          status('起点超出地图，请在地图内重新点击');
+          return;
+        }
         const next = clone(areas());
         const area = defaultArea(placingShape, point, next.length, api.mapPackage);
         next.push(area);
@@ -697,6 +704,7 @@ export function createSceneAreaSystem() {
         placingShape = null;
         api.setTool?.('pan');
         renderPanel();
+        api.sceneAreaHandles?.render?.();
         status('范围放置已取消');
       }
       const keydown = event => {
@@ -735,7 +743,10 @@ export function createSceneAreaSystem() {
         }));
       }
       for (const name of ['floor:change', 'tool:change', 'token:move', 'token:delete', 'marker:move', 'scene:activate']) {
-        off.push(api.on?.(name, () => { if (preview) { clearPreview(); renderPanel(); } }));
+        off.push(api.on?.(name, () => {
+          if (name === 'tool:change' && api.getTool?.() !== 'aoe') api.sceneAreas?.cancelPlacement();
+          if (preview) { clearPreview(); renderPanel(); }
+        }));
       }
       off.push(api.on?.('scene:content-change', event => {
         if (event.detail?.types?.some(type => ['AttackArea', 'Marker'].includes(type))) { refreshAreas(); render(); }
@@ -754,7 +765,12 @@ export function createSceneAreaSystem() {
         canonicalTokenAnchors: true,
         getPreview: () => preview,
         pendingShape: () => placingShape,
-        cancelPlacement() { placingShape = null; },
+        cancelPlacement() {
+          if (!placingShape) return;
+          placingShape = null;
+          renderPanel();
+          api.sceneAreaHandles?.render?.();
+        },
         resolvedList: () => areas().filter(area => area.visible !== false).map(resolvedArea),
         newDraft(shape, point) { return defaultArea(shape, point, areas().length, api.mapPackage); },
         previewDraft(area, fields) { return buildAttackDraft(area, api.mapPackage, fields); },
@@ -786,7 +802,7 @@ export function createSceneAreaSystem() {
         preview: previewArea,
         apply: applyArea,
         update: patchArea,
-        select(areaId) { selectedAreaId = areaId; clearPreview(); render(); return selected(); },
+        select(areaId) { placingShape = null; selectedAreaId = areaId; clearPreview(); render(); return selected(); },
         list() { return clone(areas()); },
         getSelected() { return clone(selected()); },
         render,

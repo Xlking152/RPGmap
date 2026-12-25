@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "ruleset": "pf1e",
+  "cards": [
+    {
+      "mode": "passive", "source": "feat", "name": "沉着出手", "enabled": true, "when": "always",
+      "changes": [
+        { "target": "system.combat.attack", "mode": "add", "value": 1, "bonusType": "morale" }
+      ]
+    },
+    { "mode": "active", "type": "weapon", "ref": "pf1e-longsword" },
+    { "mode": "active", "type": "maneuver", "ref": "pf1e-trip" },
+    { "mode": "active", "type": "spell", "ref": "pf1e-spell-bulls-strength" },
+    { "mode": "active", "type": "spell", "ref": "pf1e-spell-resist-energy" },
+    {
+      "mode": "active", "type": "ability", "id": "rc-guard", "name": "护佑", "rangeMeters": 6,
+      "targeting": { "mode": "single", "includeSelf": true, "includeAllies": true },
+      "check": { "kind": "none" },
+      "effects": {
+        "modifier": {
+          "trigger": "always", "rounds": 3,
+          "changes": [
+            { "target": "system.defense.ac", "mode": "add", "value": 2, "bonusType": "deflection" }
+          ]
+        }
+      }
+    },
+    {
+      "mode": "active", "type": "ability", "id": "rc-strike", "name": "震慑打击", "rangeMeters": 1.5,
+      "targeting": { "mode": "single" },
+      "check": { "kind": "attack", "attackType": "melee", "bonus": 1 },
+      "scaling": { "damage": { "ability": "str" } },
+      "effects": {
+        "damage": [{ "formula": "1d8+1", "damageType": "挥砍" }],
+        "applyStatuses": [{ "statusId": "pf1e-shaken", "trigger": "onHit", "rounds": 2 }]
+      }
+    },
+    {
+      "mode": "active", "type": "ability", "id": "rc-burst", "name": "热浪", "rangeMeters": 12,
+      "targeting": { "mode": "circle", "sizeMeters": 3 },
+      "check": { "kind": "save", "saveAbility": "ref", "dc": 10, "saveOutcome": "half" },
+      "scaling": { "dc": { "ability": "int", "level": "half" } },
+      "effects": {
+        "damage": [{ "formula": "2d6", "damageType": "火焰" }],
+        "applyStatuses": [{ "statusId": "pf1e-blinded", "trigger": "onSaveFail", "rounds": 1 }]
+      }
+    }
+  ]
+}

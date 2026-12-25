@@ -40,27 +40,54 @@ function archive(prefix) {
   return { entries, add };
 }
 
-function featBlocks(html, file, book, output) {
-  const lines = textLines(html);
-  for (let i = 0; i < lines.length; i++) {
-    const anchor = lines[i].match(/^¶feat-([a-z0-9-]+)/i)?.[1];
-    if (!anchor) continue;
-    const title = lines[i + 1];
-    let name = simpleName(title);
-    if (!name) continue;
-    let end = i + 2;
-    while (end < lines.length && !lines[end].startsWith('¶feat-')) end++;
-    const body = lines.slice(i + 2, end).filter(line => !line.startsWith('¶'));
-    const effect = body.findIndex(line => /^(?:专长效果|效果|好处|利益|收益|益处|获益|能力):/.test(line));
-    if (effect < 0) continue;
-    if (book === 'MA') name += '（神话）';
-    const prerequisites = body.find(line => /^(?:先决条件|前提|前置条件|前置要求|需求):/.test(line))?.split(':').slice(1).join(':') || '';
-    const prior = output.entries.get(name);
-    if (prior?.anchor) continue;
-    output.add({ name, category: 'feat', featureType: 'feat', source: book, sourceFile: file,
-      enabled: true, anchor, prerequisites, description: body.slice(effect).join('\n').slice(0,3500),
-      featType: title.match(/〔([^〕]+)〕/)?.[1] || '通用' }, true);
+// Anchors inside a prerequisite often point at an entirely different feat.
+// Keep them inline until the line has been reconstructed. A real title may
+// have no anchor at all, or the English title on the next line.
+const benefit = /^(?:专长效果|效果|好处|利益|收益|益处|获益|能力|受益|效果与利益|效益|优点|专长收益)\s*:/;
+const prerequisite = /^(?:先决条件|先决要求|前提|前提条件|前置条件|前置要求|需求)\s*:/;
+function featTitle(row,next) {
+  const {text,id} = row;
+  const name = simpleName(text.replaceAll('[','(')) || (text.startsWith('烧!烧!烧!') ? '烧烧烧' : '');
+  if (!name || /^(?:来源|出自|先决条件|前置条件|需求|前提|特殊|备注|通常|能力|受益|见|来自|效果|说明|一般情况)$/.test(name)
+    || text.length > 125 || /[。?？]/.test(text) || text.includes(':') && !id) return;
+  const separate = /^[A-Za-z][A-Za-z'’ .()!+“”,\-:*/]+/.test(next?.text || '');
+  if (!id && !separate && !/[A-Za-z]|[（(〔](?:战斗|怪物|团队|专长|通用|超魔)/.test(text)) return;
+  const englishName = (separate ? next.text : text).match(/[A-Za-z][A-Za-z'’ .!+“”,\-]*/)?.[0]?.trim();
+  const featType = text.match(/[〔[(]((?:战斗|超魔|造物|团队|重击|流派|砂砾|勇毅|神话|种族|怪物|演武|魔法|通用)[^〕\])]{0,18})[〕\])]/)?.[1] || '通用';
+  return {name,featType,...(englishName && {englishName}),...(id && {anchor:id})};
+}
+
+export function featEntries(html, file, book) {
+  const raw = html.replace(/<hr\b[^>]*>/gi,'<br>')
+    .replace(/<a\b[^>]*?\b(?:name|id)=["']?([^"'\s>]+)[^>]*>/gi,
+      (_,key)=>/^feat-[a-z0-9_-]+$/i.test(key) ? '⟦'+key.slice(5)+'⟧' : '');
+  const lines = textLines(raw).map(row=>{
+    const id = row.match(/^⟦([0-9a-z_-]+)⟧/i)?.[1];
+    return {text:row.replace(/⟦[0-9a-z_-]+⟧/gi,'').trim(),id};
+  }).filter(r=>r.text);
+  const entries = [];
+  let previous = -1;
+  for (let i=0;i<lines.length;i++) {
+    if (!benefit.test(lines[i].text)) continue;
+    let chosen;
+    for (let k=i-1;k>Math.max(previous,i-11);k--) {
+      const title = featTitle(lines[k],lines[k+1]);
+      if (!title) continue;
+      if (!chosen || title.anchor) chosen = {title,start:k,effect:i};
+      if (title.anchor) break;
+    }
+    if (chosen) entries.push(chosen);
+    previous=i;
   }
+  if (!entries.length) return parseChmFeatsPage(html, {filePath:file,sourceBook:book});
+  return entries.map(({title,start,effect},i)=>{
+    const end = entries[i+1]?.start ?? lines.length;
+    const requirement = lines.slice(start+1,effect).find(row=>prerequisite.test(row.text));
+    return {...title,name:title.name+(book === 'MA' ? '（神话）' : ''),
+      category:'feat',featureType:'feat',source:book,sourceFile:file,enabled:true,
+      prerequisites:requirement?.text.replace(prerequisite,'').trim() || '',
+      description:lines.slice(effect,end).map(r=>r.text).join('\n').slice(0,3500)};
+  });
 }
 
 function traitBlocks(html, page, output) {
@@ -135,8 +162,7 @@ export async function parseGear(dir) {
   const featPages = [...TOC_FEAT_PAGES, { file: 'page_624.html', book: 'MA' }, { file: 'page_1564.html', book: 'Style' }];
   for (const { file, book } of featPages) {
     const html = await read(file);
-    for (const entry of parseChmFeatsPage(html, { filePath: file, sourceBook: book })) feats.add(entry);
-    featBlocks(html, file, book, feats);
+    for (const entry of featEntries(html,file,book)) feats.add(entry);
   }
   for (const page of TOC_TRAIT_PAGES) {
     const html = await read(page.file);

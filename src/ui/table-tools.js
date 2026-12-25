@@ -18,7 +18,8 @@ export function currentParticipants(api, selectedOnly = false) {
     if (!actor || (!selectedOnly && actor.type !== 'pc')) continue;
     if (token.actorLink && linked.has(actor.id)) continue;
     if (token.actorLink) linked.add(actor.id);
-    result.push({ actor, name: token.name || actor.name, tokenId: token.id });
+    const effects = api.status?.resolve?.({ actorId: actor.id, tokenId: token.id })?.statuses;
+    result.push({ actor, name: token.name || actor.name, tokenId: token.id, ...(effects ? { effects } : {}) });
   }
   return result;
 }
@@ -188,7 +189,7 @@ export function installTableTools(api, shell, toolbar, doc) {
     spec.onchange = () => { formula.hidden = Boolean(spec.value); };
     scope.onchange = () => {
       const members = participants();
-      const checks = members.map(({ actor }) => actorChecks(actor, api.ruleset));
+      const checks = members.map(({ actor, effects }) => actorChecks(actor, api.ruleset, { effects }));
       names.textContent = members.map(p => p.name).join('、') || '没有可参与的棋子';
       submit.disabled = !members.length;
       spec.replaceChildren();

@@ -1,5 +1,9 @@
 import { normalizeActionDefinition } from '../../actions/model.js';
+import { checkSight } from './attack-sight.js';
+import { monkWeapon } from './attack-series.js';
+import { sharesSubtype } from './creatures.js';
 import { hasFeat } from './gear.js';
+import { rollMounted } from './reactions.js';
 import { rollDice } from '../../dice/evaluator.js';
 import { derivePf1eActor } from './actor.js';
 
@@ -139,7 +143,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
   preset({
     id: 'pf1e-power-attack',
     name: '猛力攻击',
-    description: '战斗专长：近战攻击承受 -1 减值换取 +2 伤害（双手武器通常为 +3；BAB 每 +4 递增）。',
+    description: '长剑示例。按基础攻击加值与持用方式自动结算猛力攻击。同一专长只计算一次。',
     category: 'attack',
     icon: 'sem:combat.melee.axe',
     iconTone: 'martial',
@@ -149,20 +153,20 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
     check: {
       kind: 'attack',
       attackType: 'melee',
-      bonusFormula: '@combat.meleeAttack-1',
+      bonusFormula: '@combat.meleeAttack',
       critThreatMin: 19,
       critMultiplier: 2,
       confirmCrit: true,
       defenseStat: 'ac',
     },
     effects: {
-      damage: [{ formula: '1d8+@abilities.str.mod+2', damageType: '挥砍', woundType: 'L', label: '猛力攻击伤害' }],
+      damage: [{ formula: '1d8+@abilities.str.mod', damageType: '挥砍', woundType: 'L', label: '猛力攻击伤害' }],
     },
   }),
   preset({
     id: 'pf1e-sneak-attack',
     name: '偷袭',
-    description: '目标处于「措手不及」或「倒地」等状态时，额外造成 2d6 精确伤害（重击不翻倍）。',
+    description: '目标失敏或确认夹击时追加偷袭伤害，按职业等级条目取骰，示例卡默认 2d6，重击不翻倍。',
     category: 'attack',
     icon: 'sem:combat.melee.pierce',
     iconTone: 'shadow',
@@ -182,7 +186,7 @@ export const PF1E_ACTION_PRESETS = Object.freeze([
       damage: [{ formula: '1d4+@abilities.str.mod', damageType: '穿刺', woundType: 'L', label: '基础武器伤害' }],
       conditionalEffects: [{
         label: '偷袭额外伤害',
-        whenTargetHasStatus: ['pf1e-flat-footed', '措手不及', 'pf1e-prone', '倒地'],
+        whenTargetHasStatus: ['pf1e-flat-footed', '措手不及'],
         extraDamage: [{ formula: '2d6', damageType: '精确', woundType: 'L', label: '偷袭伤害', multiplyOnCrit: false }],
       }],
     },
@@ -608,7 +612,8 @@ export function resolvePf1eActionModifier(request = {}) {
   const { kind, bonusFormula, casterActor, targetActor, saveAbility } = request;
   if (kind === 'save') {
     if (!targetActor || !saveAbility) return null;
-    const derived = derivePf1eActor(targetActor, { effects: hydratedEffects(request, targetActor, 'targetEffects') });
+    const derived = request.targetDerived || derivePf1eActor(targetActor, { effects: hydratedEffects(request, targetActor, 'targetEffects'), fear: request.context?.fear === true,
+      saveTags: request.context?.saveTags, lighting: request.context?.lighting });
     return derived?.saves?.[saveAbility] ?? null;
   }
   if (kind === 'save_dc') {
@@ -621,7 +626,7 @@ export function resolvePf1eActionModifier(request = {}) {
     const casterEffects = hydratedEffects(request, casterActor, 'casterEffects');
     if (!raw || /^[+-]?0$/.test(raw)) {
       if (!casterActor) return 0;
-      const derived = derivePf1eActor(casterActor, { effects: casterEffects });
+      const derived = derivePf1eActor(casterActor, { effects: casterEffects, attackType: request.context?.attackType, meters: request.context?.meters });
       if (!derived) return 0;
       const attackType = request.action?.check?.attackType || 'melee';
       const defenseStat = request.action?.check?.defenseStat || 'ac';
@@ -633,7 +638,7 @@ export function resolvePf1eActionModifier(request = {}) {
     if (/^[+-]?\d+$/.test(raw)) {
       const base = Number(raw);
       if (!casterActor) return base;
-      const derived = derivePf1eActor(casterActor, { effects: casterEffects });
+      const derived = derivePf1eActor(casterActor, { effects: casterEffects, attackType: request.context?.attackType, meters: request.context?.meters });
       if (!derived) return base;
       const attackType = request.action?.check?.attackType || 'melee';
       const defenseStat = request.action?.check?.defenseStat || 'ac';
@@ -662,7 +667,7 @@ export function evaluatePf1eActionCheck(request = {}) {
   let targetDefense = Number.isFinite(Number(request.targetValue)) ? Number(request.targetValue) : 10;
   let effectiveDefenseLabel = 'AC';
   if (request.targetActor) {
-    const targetDerived = derivePf1eActor(request.targetActor, {
+    const targetDerived = request.targetDerived || derivePf1eActor(request.targetActor, {
       effects: hydratedEffects(request, request.targetActor, 'targetEffects'),
     });
     if (targetDerived) {
@@ -686,11 +691,28 @@ export function evaluatePf1eActionCheck(request = {}) {
   }
 
   const modifier = Math.trunc(Number(request.modifier) || 0);
+  const confirmSources = [['重击专攻', 4]].filter(([name]) => hasFeat(request.casterActor, name));
+  if (monkWeapon(request.action?.id) && hasFeat(request.casterActor, '秘册使')) confirmSources.push(['秘册使',2]);
+  else if (hasFeat(request.casterActor, '解剖师')) confirmSources.unshift(['解剖师',1]);
+  else if (hasFeat(request.casterActor, '创痕裔') && sharesSubtype(request.casterActor, request.targetActor)) confirmSources.unshift(['创痕裔',1]);
+  if (request.confirmBonus) confirmSources.push([request.confirmBonus.name,request.confirmBonus.value]);
+  const confirmBonus = confirmSources.reduce((sum, [, amount]) => sum + amount, 0);
+  if (request.context?.previewAttack === true) {
+    return { kind: 'attack', attackType, modifier, targetValue: targetDefense, defenseStat,
+      ...(request.context.sight?.chance && { missChance:request.context.sight.chance }),
+      defenseLabel: effectiveDefenseLabel, critThreatMin, critMultiplier, confirmCrit,
+      ...(confirmCrit ? { confirmModifier: modifier + confirmBonus, ...(confirmBonus ? { confirmSource: confirmSources.map(([name]) => name).join('、') } : {}) } : {}) };
+  }
   const attack = rollD20WithModifier(modifier, { rng: request.rng });
   const nat1 = attack.natural === 1;
   const nat20 = attack.natural === 20;
   const critThreat = critMultiplier > 1 && !nat1 && (nat20 || (attack.natural !== null && attack.natural >= critThreatMin));
-  const hit = !nat1 && (nat20 || attack.total >= targetDefense);
+  const onTarget = !nat1 && (nat20 || attack.total >= targetDefense);
+  const sight = checkSight(request.context?.sight,request.context?.protectionLedger,onTarget,attack.total-targetDefense,request.rng);
+  const ride=onTarget && !sight.miss && rollMounted(request.context?.sight?.ride,attack.total,
+    request.context?.protectionLedger,request.rng);
+  if (ride?.avoided) sight.miss='骑乘战斗 · 骑术检定 '+ride.total+' 高于攻击 '+attack.total;
+  const hit = onTarget && !sight.miss;
 
   let confirmRoll = null;
   let confirmNatural = null;
@@ -700,7 +722,7 @@ export function evaluatePf1eActionCheck(request = {}) {
   let isCrit = false;
   if (hit && critThreat) {
     if (confirmCrit) {
-      const confirm = rollD20WithModifier(modifier + (hasFeat(request.casterActor, '解剖师') ? 1 : 0), { rng: request.rng });
+      const confirm = rollD20WithModifier(modifier + confirmBonus, { rng: request.rng });
       confirmRoll = confirm.roll;
       confirmNatural = confirm.natural;
       confirmTotal = confirm.total;
@@ -714,13 +736,13 @@ export function evaluatePf1eActionCheck(request = {}) {
   }
 
   const vsLabel = `${attack.total} vs ${effectiveDefenseLabel} ${targetDefense}`;
-  const label = !hit
+  const label = sight.miss || (!hit
     ? (nat1 ? '自然 1 · 未命中' : `未命中（${vsLabel}）`)
     : isCrit
       ? `重击命中 ×${critMultiplier}（${vsLabel}）`
       : critThreat && !critConfirmed
         ? `命中（重击未确认 · ${vsLabel}）`
-        : `命中（${vsLabel}）`;
+        : `命中（${vsLabel}）`);
 
   return {
     kind: 'attack',
@@ -732,6 +754,9 @@ export function evaluatePf1eActionCheck(request = {}) {
     critMultiplier: isCrit ? critMultiplier : 1,
     saveSucceeded: false,
     damageMultiplier: hit ? 1 : 0,
+    ...(ride && {ride}),
+    ...(sight.image && { image:sight.image }),
+    ...(sight.concealment && { concealment:sight.concealment }),
     natural: attack.natural,
     total: attack.total,
     modifier: attack.modifier,

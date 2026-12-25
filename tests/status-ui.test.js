@@ -212,3 +212,15 @@ test('status UI is wired into live Actor cards, Token inspector and app startup'
   assert.match(hostedRuntime, /map-runtime-base\.js/);
   assert.match(mapRuntime, /createEntitySystem[\s\S]*createStatusSystem\(\)[\s\S]*createStatusUiSystem\(\)[\s\S]*createAppShellUi\(\)/);
 });
+
+test('status editor retains the fourth column and refuses missing values or unregistered types', async () => {
+  const { renderStatusDefinitionEditor } = await import('../src/status/definition-editor.js');
+  const changes = [{ target:'system.combat.attack', value:2, mode:'add', bonusType:'morale' }];
+  const html = renderStatusDefinitionEditor({ id:'morale', name:'士气', changes });
+  const text = html.match(/<textarea name="changes"[^>]*>([^<]+)<\/textarea>/)[1];
+  assert.deepEqual(parseStatusDefinitionChanges(text), changes);
+  assert.equal(parseStatusDefinitionChanges('ac | add | 2 | natural')[0].bonusType, 'naturalArmor');
+  for (const input of ['ac|add||dodge','ac|add|1|bogus','ac|add|1|dodge|ignored']) {
+    assert.throws(() => parseStatusDefinitionChanges(input), /第 1 行/);
+  }
+});

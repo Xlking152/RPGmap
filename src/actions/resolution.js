@@ -1,8 +1,9 @@
+import { poolDeltas, restoreProtection, spendProtection } from '../rulesets/pf1e/wards.js';
 import { performActorOperation } from '../actor/model.js';
 import { findActorAmmoItem, isInfiniteAmmoEnabled, normalizeAmmoSpec } from '../actor/weapon-ammo.js';
 import { describeHealth } from '../health/model.js';
 import { commitDamageEvent, createDamagePreview, undoLastSceneEvent } from '../engine/state.js';
-import { getStatusDefinitions, reduceStatusOperation } from '../status/model.js';
+import { getStatusDefinitions, reduceStatusOperation, resolveActorEffects } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { prepareManeuver, settleManeuver, undoManeuver } from './maneuver-effects.js';
 
@@ -27,6 +28,7 @@ function compactRoll(roll) {
     total: Number.isFinite(Number(roll.total)) ? Number(roll.total) : 0,
     rolls: Array.isArray(roll.rolls) ? roll.rolls.slice(0, 100) : [],
     keptRolls: Array.isArray(roll.keptRolls) ? roll.keptRolls.slice(0, 100) : [],
+    ...(roll.metamagic && { metamagic: clone(roll.metamagic) }),
     evaluation: roll.evaluation ? clone(roll.evaluation) : null,
   };
 }
@@ -36,11 +38,13 @@ function compactCheck(check) {
   return {
     kind: String(check.kind || 'none'),
     ...(check.attackType ? { attackType: String(check.attackType) } : {}),
+    ...(check.hand && {hand:check.hand,weaponName:check.weaponName}),
     ...(check.saveAbility ? { saveAbility: String(check.saveAbility) } : {}),
     ...(check.saveOutcome ? { saveOutcome: String(check.saveOutcome) } : {}),
     ...(check.saveSucceeded !== undefined ? { saveSucceeded: check.saveSucceeded === true } : {}),
     hit: check.hit === true,
     isCrit: check.isCrit === true,
+    ...(check.criticalEffects?.length && {criticalEffects:clone(check.criticalEffects)}),
     critThreat: check.critThreat === true,
     critConfirmed: check.critConfirmed === true,
     ...(Number.isFinite(Number(check.critMultiplier)) ? { critMultiplier: Number(check.critMultiplier) } : {}),
@@ -64,9 +68,16 @@ function compactCheck(check) {
     ...(check.dc !== undefined && check.dc !== null ? { dc: Number(check.dc) } : {}),
     ...(check.confirmNatural !== undefined && check.confirmNatural !== null ? { confirmNatural: Number(check.confirmNatural) } : {}),
     ...(Number.isFinite(Number(check.confirmTotal)) ? { confirmTotal: Number(check.confirmTotal) } : {}),
+    ...(check.riderSaves?.length && {riderSaves:clone(check.riderSaves)}),
     ...(Number.isFinite(Number(check.confirmModifier)) ? { confirmModifier: Number(check.confirmModifier) } : {}),
     outcome: String(check.outcome || ''),
     label: String(check.label || ''),
+    ...(check.initialSave && {initialSave:clone(check.initialSave)}),
+    ...(check.manyshot && { manyshot:true }),
+    ...(check.image && { image:clone(check.image) }),
+    ...(check.ride && {ride:clone(check.ride)}),
+    ...(check.aidDefense && {aidDefense:clone(check.aidDefense)}),
+    ...(check.concealment && { concealment:clone(check.concealment) }),
     roll: compactRoll(check.roll),
     confirmRoll: compactRoll(check.confirmRoll),
   };
@@ -135,19 +146,33 @@ export function buildActionResolutionData(pipelineResult, {
       targetName: String(target.targetName || target.targetId),
       actorLink: target.actorLink !== false,
       check: compactCheck(target.check),
+      ...(target.tacticalSources ? { tacticalSources: clone(target.tacticalSources) } : {}),
+      ...(target.tacticalNotes?.length ? { tacticalNotes: target.tacticalNotes.map(String) } : {}),
+      ...(target.unresolvedDR?.length ? { unresolvedDR: target.unresolvedDR.map(String) } : {}),
+      ...(target.nonlethalDamage ? { nonlethalDamage: Number(target.nonlethalDamage) } : {}),
       ...(target.maneuver ? { maneuver:clone(target.maneuver) } : {}),
+      ...(target.attackChecks ? { attackChecks: target.attackChecks.map(compactCheck) } : {}),
       ...(target.spellChecks ? { spellChecks: target.spellChecks.map(compactCheck) } : {}),
-      ...(target.srCheck ? { srCheck: { natural: Number(target.srCheck.natural), total: Number(target.srCheck.total), passed: target.srCheck.passed === true } } : {}),
+      ...(target.immune && { immune: target.immune }),
+      ...(target.srCheck ? { srCheck: { natural: Number(target.srCheck.natural), total: Number(target.srCheck.total), passed: target.srCheck.passed === true,
+        ...(target.srCheck.penetration && { penetration: target.srCheck.penetration }) } } : {}),
       damageSegments: (target.damageSegments || []).map(seg => ({
         label: String(seg.label || '伤害'),
         formula: String(seg.formula || ''),
         damageType: String(seg.damageType || ''),
         woundType: VALID_WOUND_TYPES.has(seg.woundType) ? seg.woundType : 'L',
         rawTotal: Number(seg.rawTotal) || 0,
+        ...(seg.criticalTotals ? { criticalTotals: seg.criticalTotals.map(Number) } : {}),
+        ...(seg.criticalDice ? { criticalDice: seg.criticalDice.map(dice => dice.map(Number)) } : {}),
+        ...(seg.protection && { protection: clone(seg.protection) }),
+        ...(seg.smite && { smite: clone(seg.smite) }),
+        ...(seg.reduced ? { reduced: Number(seg.reduced) } : {}),
+        ...(seg.minimumDamage ? { minimumDamage: true } : {}),
         ...(Number.isFinite(Number(seg.baseTotal)) ? { baseTotal: Number(seg.baseTotal) } : {}),
         ...(Number.isFinite(Number(seg.situationalBonus)) ? { situationalBonus: Number(seg.situationalBonus) } : {}),
         ...(seg.situationalLabel ? { situationalLabel: String(seg.situationalLabel) } : {}),
         ...(Number.isFinite(Number(seg.statusDamageBonus)) && Number(seg.statusDamageBonus) !== 0 ? { statusDamageBonus: Number(seg.statusDamageBonus) } : {}),
+        ...(seg.criticalExtra && { criticalExtra: seg.criticalExtra }),
         critMultiplier: Number(seg.critMultiplier) || 1,
         saveMultiplier: Number(seg.saveMultiplier) || 1,
         ...(seg.resisted ? { resisted: Number(seg.resisted) } : {}),
@@ -169,6 +194,7 @@ export function buildActionResolutionData(pipelineResult, {
         roll: compactRoll(target.healing.roll),
       } : null,
       totalHealing: Number(target.totalHealing) || 0,
+      ...(target.clearNonlethal && { clearNonlethal: true }),
       conditionalTriggers: (target.conditionalTriggers || []).map(item => clone(item)),
       applyStatuses: (target.applyStatuses || []).map(op => clone(op)),
       removeStatuses: (target.removeStatuses || []).map(op => clone(op)),
@@ -205,6 +231,12 @@ export function formatActionSummaryText(resolutionData) {
       : status === 'reverted'
         ? (resolutionData?.resourcesRefunded ? '（已撤回 · 已返还资源）' : '（已撤回）')
         : '（已结算）';
+  if (resolutionData.stabilization) return `${casterName} · ${targets[0]?.check?.label || '稳定检定'}${statusText}`;
+  if (resolutionData.directWeapon) {
+    const strikes = targets[0]?.attackChecks;
+    const summary = strikes ? ` · ${strikes.length} 击命中 ${strikes.filter(c => c.hit).length}` : '';
+    return `${casterName}${targetPart} · 【${actionName}】${statusText}${summary}`;
+  }
   if (targets[0]?.maneuver) {
     const note = status === 'applied' && !targets[0].skipped ? targets[0].maneuver.note : '';
     return `${casterName}${targetPart} · 【${actionName}】${statusText} ${note}`.trim();
@@ -473,6 +505,83 @@ export function consumeCasterResourceInState(rawState, {
   return { state, resourceConsumed };
 }
 
+// Reserve "next attack" effects along with ammunition / spell slots when
+// the die is rolled. A GM-pending attack cannot be used to repeat the bonus.
+function changeAttackCharges(state, receipt, ruleset, refund) {
+  const world = state.preferences.worldV2;
+  const scene = world.scenes.find(s => s.id === world.activeSceneId);
+  const token = scene?.tokens.find(t => t.id === receipt.casterTokenId);
+  const conflict = () => { throw Object.assign(new Error('攻击者或下一击状态已经改变，请核对后重试'), {code:'attack_charge_conflict'}); };
+  if (!token || token.actorId !== receipt.casterActorId || (token.actorLink !== false) !== receipt.actorLink) conflict();
+  const actor = clone(resolveTokenActor(world, token.id, {ruleset}).actor);
+  for (const {effectId, resolutionId} of receipt.attackCharges) {
+    const fx = actor.effects.find(item => item.id === effectId && item.source?.resolutionId === resolutionId);
+    // Never resurrect an expired or manually removed effect on refund.
+    if (refund && (!fx || fx.duration?.remaining === 0)) continue;
+    const pool = fx?.source?.pool;
+    if (pool?.kind !== 'strike' || pool.remaining !== (refund ? 0 : 1)) conflict();
+    pool.remaining = refund ? 1 : 0;
+  }
+  if (!writeResolvedActorBack({world, scene, token, actor, ruleset})) conflict();
+  syncEntitySystemMirror(state, world, scene);
+}
+
+export function spendAttackCharges(paid, casterTokenId, ledger, ruleset) {
+  const charges = ledger?.get('strike');
+  if (!charges?.length || ruleset?.id !== 'pf1e') return;
+  const world = paid.state.preferences.worldV2;
+  const token = world.scenes.find(s => s.id === world.activeSceneId).tokens.find(t => t.id === casterTokenId);
+  paid.resourceConsumed ||= { type:'strike', label:'下一次攻击', amount:1, beforeCurrent:1, afterCurrent:0,
+    casterTokenId, casterActorId:token.actorId, actorLink:token.actorLink !== false };
+  paid.resourceConsumed.attackCharges = charges;
+  changeAttackCharges(paid.state, paid.resourceConsumed, ruleset, false);
+}
+
+// Continuations use the original caster effect. Reserve a charge or time
+// immediately, just like a slot. Only the latest use can be refunded.
+export function spendRepeat(state, tokenId, use, targets, ruleset, refund = false) {
+  const world = state.preferences.worldV2;
+  const scene = world.scenes.find(s => s.id === world.activeSceneId);
+  const token = scene?.tokens.find(t => t.id === tokenId);
+  const conflict = () => { throw Object.assign(new Error('续用次数或施法者已经变化，请先撤回后续使用'), {code:'spell_repeat_conflict'}); };
+  if (!token || refund && (token.actorId !== use.casterActorId || (token.actorLink !== false) !== use.actorLink)) conflict();
+  const actor = clone(resolveTokenActor(world,token.id,{ruleset}).actor);
+  const fx = actor.effects.find(e => e.id === use.id && e.source?.resolutionId === use.repeatOf);
+  if (refund && (!fx || fx.duration?.remaining === 0 && !use.spentRounds)) return;
+  const pool = fx?.source?.pool;
+  if (pool?.kind !== 'repeat' || pool.remaining !== (refund ? use.afterCurrent : use.remaining)) conflict();
+  const cost = pool.unlimited ? 0 : 1;
+  if (pool.unlimited && (pool.serial||0) !== use.serial + Number(refund)) conflict();
+  const spentRounds = pool.timeCost && fx.duration ? Math.min(pool.timeCost,fx.duration.remaining) : 0;
+  if (refund && use.spentRounds && !fx.duration) conflict();
+  const receipt = { type:'repeat', label:pool.unlimited?'续用':'续用次数', amount:cost, casterTokenId:tokenId, casterActorId:token.actorId,
+    actorLink:token.actorLink !== false, id:use.id, repeatOf:use.repeatOf, beforeCurrent:pool.remaining,
+    afterCurrent:pool.remaining-cost, lastRound:pool.lastRound, ...(pool.unique && { used:pool.used || [] }),
+    ...(pool.priorTarget && {priorTarget:pool.priorTarget}), ...(spentRounds && {spentRounds}),
+    ...(pool.unlimited && {serial:pool.serial||0}) };
+  if (refund) {
+    pool.remaining = use.beforeCurrent;
+    pool.lastRound = use.lastRound;
+    if (pool.unique) pool.used = use.used;
+    if (use.priorTarget) pool.priorTarget = use.priorTarget;
+    if (pool.unlimited) pool.serial--;
+    if (use.spentRounds) fx.duration.remaining = Math.min(fx.duration.initial,fx.duration.remaining+use.spentRounds);
+  } else {
+    pool.remaining -= cost;
+    if (pool.unlimited) pool.serial=(pool.serial||0)+1;
+    if (pool.priorTarget) pool.priorTarget = targets[0];
+    if (spentRounds) {
+      fx.duration.remaining-=spentRounds;
+      if (!fx.duration.remaining) pool.remaining=receipt.afterCurrent=0;
+    }
+    pool.lastRound = use.round;
+    if (pool.unique) pool.used = [...(pool.used || []),...targets];
+  }
+  if (!writeResolvedActorBack({world,scene,token,actor,ruleset})) conflict();
+  syncEntitySystemMirror(state,world,scene);
+  return receipt;
+}
+
 export function refundCasterResourceInState(rawState, resourceConsumed, { ruleset = null } = {}) {
   const state = clone(rawState);
   if (!plainObject(resourceConsumed)) return { state, refunded: false, refundAmount: 0 };
@@ -481,6 +590,14 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   const scene = world.scenes.find(item => String(item?.id) === String(world.activeSceneId)) || world.scenes[0];
   if (!scene) return { state, refunded: false, refundAmount: 0 };
 
+  if (resourceConsumed.attackCharges?.length) {
+    changeAttackCharges(state, resourceConsumed, ruleset, true);
+    if (resourceConsumed.type === 'strike') return { state, refunded: true, refundAmount: 1 };
+  }
+  if (resourceConsumed.type === 'repeat') {
+    spendRepeat(state,resourceConsumed.casterTokenId,resourceConsumed,null,ruleset,true);
+    return {state, refunded:true, refundAmount:1};
+  }
   if (resourceConsumed.infinite === true) return { state, refunded: true, refundAmount: 0 };
   const actualSpent = Math.max(0, Number(resourceConsumed.beforeCurrent) - Number(resourceConsumed.afterCurrent));
   const requested = Number.isFinite(actualSpent)
@@ -491,7 +608,7 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   const token = resourceConsumed.casterTokenId
     ? (scene.tokens || []).find(item => String(item?.id) === String(resourceConsumed.casterTokenId)) || null
     : null;
-  if (resourceConsumed.quickSpell && (!token || token.actorId !== resourceConsumed.casterActorId
+  if ((resourceConsumed.quickSpell || resourceConsumed.activeCard) && (!token || token.actorId !== resourceConsumed.casterActorId
     || (token.actorLink !== false) !== resourceConsumed.actorLink)) throw new Error('施法者已变化，无法返还法术位');
   let actor = null;
   if (token) {
@@ -660,8 +777,18 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   const scene = world.scenes[activeSceneIndex];
   const resolution = clone(rawResolution);
   const overrides = normalizeTargetOverrides(targetOverrides);
-  if (resolution.quickSpell && resolution.sceneId !== scene.id) throw new Error('请返回施法场景后再结算');
+  if ((resolution.quickSpell || resolution.activeCard) && resolution.sceneId !== scene.id) throw new Error('请返回施法场景后再结算');
   const maneuver = prepareManeuver(resolution, world, scene, overrides, ruleset);
+  if (ruleset?.id === 'pf1e') {
+    // Old saves may predate a built-in condition. Never replace a GM's definition.
+    const defs = world.statusDefinitions ||= [];
+    const known = new Set(defs.map(d=>d.id));
+    for (const target of resolution.targets) for (const op of target.applyStatuses || []) {
+      if (known.has(op.statusId)) continue;
+      const def = ruleset.statuses?.definitions?.find(d=>d.id === op.statusId);
+      if (def) { defs.push(clone(def)); known.add(def.id); }
+    }
+  }
   const statusDefs = getStatusDefinitions({ statusDefinitions: world.statusDefinitions || [] });
   const defById = new Map(statusDefs.map(def => [String(def.id), def]));
 
@@ -704,7 +831,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       continue;
     }
     const token = scene.tokens[tokenIndex];
-    if (resolution.quickSpell && (token.actorId !== targetEntry.actorId || (token.actorLink !== false) !== targetEntry.actorLink))
+    if ((resolution.quickSpell || resolution.activeCard) && (token.actorId !== targetEntry.actorId || (token.actorLink !== false) !== targetEntry.actorLink))
       throw new Error('法术目标已变化，请重新施放');
     let resolved;
     try {
@@ -719,8 +846,23 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       continue;
     }
     const actor = clone(resolved.actor);
+    const healthContext = { ruleset, resolvingAction:true, effects: resolveActorEffects(actor, world.statusDefinitions) };
+    if (resolution.stabilization && ruleset?.id === 'pf1e') {
+      const {health} = ruleset.actor.derive(actor,healthContext);
+      if (!health.dying || health.current !== resolution.stabilization.current) {
+        throw Object.assign(new Error('稳定检定后伤势已改变，请取消旧检定'), {code:'stabilization_changed'});
+      }
+    }
+    const checks = targetEntry.attackChecks || targetEntry.spellChecks || [targetEntry.check];
+    const spent = ruleset?.id === 'pf1e' && spendProtection(actor, [
+      ...(override.damage === undefined ? targetEntry.damageSegments || [] : []),
+      ...checks.filter(c => c?.image).map(c => ({ image:c.image })),
+      ...checks.filter(c=>c?.ride?.use).map(c=>({ride:c.ride.use})),
+      ...checks.flatMap(c => (c?.aidDefense || []).map(aid=>({aid}))),
+    ]);
     const woundType = override.woundType || (VALID_WOUND_TYPES.has(targetEntry.primaryWoundType) ? targetEntry.primaryWoundType : 'L');
     const desiredDamage = override.damage !== undefined ? override.damage : finiteNonNegativeInt(targetEntry.totalDamage, 0);
+    const oldStable = actor.system?.runtime?.health?.stabilizedAt;
     const desiredHealing = override.healing !== undefined ? override.healing : finiteNonNegativeInt(targetEntry.totalHealing, 0);
 
     let healthChanged = false;
@@ -743,7 +885,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
             type: 'health.damage',
             amount,
             damageType: slot,
-          }, { ruleset });
+          }, healthContext);
           beforeHealth ||= dmgRes.before || null;
           afterHealth = dmgRes.value || afterHealth;
           appliedDamage += Number(dmgRes.applied) || 0;
@@ -757,7 +899,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
           type: 'health.damage',
           amount: desiredDamage,
           damageType: singleType,
-        }, { ruleset });
+        }, healthContext);
         beforeHealth ||= dmgRes.before || null;
         afterHealth = dmgRes.value || afterHealth;
         appliedDamage = Number(dmgRes.applied) || 0;
@@ -771,14 +913,21 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         type: 'health.healing',
         amount: desiredHealing,
         damageType: healType,
-      }, { ruleset });
+      }, healthContext);
       beforeHealth ||= healRes.before || null;
       afterHealth = healRes.value || afterHealth;
       appliedHealing = Number(healRes.applied) || 0;
       healthChanged ||= Boolean(healRes.changed);
+      if (resolution.quickSpell && targetEntry.clearNonlethal && afterHealth?.nonlethal > 0) {
+        const rest = performActorOperation(actor, { type: 'health.runtime',
+          operation: { type: 'set-nonlethal', value: 0 } }, healthContext);
+        afterHealth = rest.value || afterHealth;
+        healthChanged ||= Boolean(rest.changed);
+      }
     }
 
-    if (healthChanged) {
+    const pools = ruleset?.id === 'pf1e' ? poolDeltas(resolved.actor, actor) : [];
+    if (healthChanged || spent) {
       writeResolvedActorBack({ world, scene, token, actor, ruleset });
     }
 
@@ -808,8 +957,10 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       }
       if (!woundDelta) {
         healthDelta = {
+          ...(ruleset?.id === 'pf1e' && oldStable !== actor.system.runtime.health.stabilizedAt && { stableBefore:oldStable ?? null,stableAfter:actor.system.runtime.health.stabilizedAt ?? null }),
           current: (Number(afterHealth.current) || 0) - (Number(beforeHealth.current) || 0),
-          temp: (Number(afterHealth.temp) || 0) - (Number(beforeHealth.temp) || 0),
+          temp: (Number(afterHealth.temp) || 0) - (Number(beforeHealth.temp) || 0)
+            - (afterHealth.tempFromEffects || 0) + (beforeHealth.tempFromEffects || 0),
           nonlethal: (Number(afterHealth.nonlethal) || 0) - (Number(beforeHealth.nonlethal) || 0),
         };
       }
@@ -827,8 +978,38 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     summary.totalHealingApplied += appliedHealing;
 
     // 同步 Buff 增删（复用 reduceStatusOperation，自动带 duration 接入 combat.advance）
-    const applyOps = override.applyStatuses !== undefined ? override.applyStatuses : (targetEntry.applyStatuses || []);
+    const applyOps = override.applyStatuses !== undefined ? override.applyStatuses : (targetEntry.applyStatuses || []).filter(op => {
+      if (!op.grantedByTargets) return true;
+      const trigger = resolving.find(row => op.grantedByTargets.includes(row.tokenId) &&
+        !(overrides.get(row.tokenId)?.skip ?? row.skipped));
+      if (!trigger) return false;
+      if (op.drainCap && op.pool?.kind === 'temp') {
+        const amount = Math.min(op.drainCap,trigger.appliedDamage ?? trigger.totalDamage);
+        if (!(amount > 0)) return false;
+        op.pool.initial = op.pool.remaining = amount;
+      }
+      return true;
+    });
     const removeOps = override.removeStatuses !== undefined ? override.removeStatuses : (targetEntry.removeStatuses || []);
+    if (ruleset?.id === 'pf1e' && healthDelta?.current && override.removeStatuses === undefined &&
+        actor.effects?.some(fx=>fx.definitionId === 'pf1e-stabilized') && !removeOps.some(op=>op.statusId === 'pf1e-stabilized')) {
+      removeOps.push({statusId:'pf1e-stabilized',trigger:'always'});
+      targetEntry.removeStatuses = removeOps;
+    }
+    if (ruleset?.id==='pf1e' && appliedHealing>0 && (resolution.quickSpell || resolution.activeCard) &&
+        override.removeStatuses===undefined) {
+      for (const id of ['pf1e-bleed','pf1e-bleeding-critical','pf1e-ongoing-deadly-finale','pf1e-spike-wound']) {
+        if (actor.effects?.some(fx=>fx.definitionId===id) && !removeOps.some(op=>op.statusId===id))
+          removeOps.push({statusId:id,trigger:'always'});
+      }
+      targetEntry.removeStatuses=removeOps;
+    }
+    if (ruleset?.id === 'pf1e' && appliedDamage > 0 && override.removeStatuses === undefined &&
+        actor.effects?.some(fx => fx.definitionId === 'pf1e-sleeping' && fx.enabled !== false) &&
+        !removeOps.some(op => op.statusId === 'pf1e-sleeping')) {
+      removeOps.push({statusId:'pf1e-sleeping',trigger:'always'});
+      targetEntry.removeStatuses = removeOps;
+    }
     const warnings = [];
     const appliedStatuses = [];
     const removedStatuses = [];
@@ -864,37 +1045,64 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       }
       const existingBefore = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
       const stacksBefore = existingBefore ? Math.max(1, Math.floor(Number(existingBefore.stacks) || 1)) : 0;
+      if (statusId==='pf1e-bleed' && existingBefore && existingBefore.enabled!==false && op.stacks<=stacksBefore) continue;
       const durationBefore = existingBefore?.duration ? clone(existingBefore.duration) : null;
       const duration = op.duration && Number(op.duration.value) > 0
         ? { unit: op.duration.unit === 'turns' ? 'turns' : 'rounds', initial: Math.floor(Number(op.duration.value)), remaining: Math.floor(Number(op.duration.value)) }
         : undefined;
       try {
+        if (duration && op.note === '恶心重击' && durationBefore?.remaining) {
+          duration.initial = duration.remaining += durationBefore.remaining;
+        }
+        const periodic = (resolution.quickSpell || resolution.activeCard) && override.applyStatuses === undefined && {
+          ...(resolution.metamagic?.includes('encouraging') && {encouraging:true}),
+          ...(resolution.metamagic?.includes('brisk') && {brisk:true}),
+          ...(op.pulse && { pulse:op.pulse }), ...(op.followRoot && {followRoot:op.followRoot}), ...(op.effectChoice && { effectChoice:op.effectChoice, effectLevel:op.effectLevel, ...(op.effectDc && {effectDc:op.effectDc}) }),
+        };
+        const pool = (resolution.quickSpell || resolution.activeCard) && override.applyStatuses === undefined && op.pool
+          ? clone(op.pool) : null;
+        // A fresh application of the same spell never adds a second copy.
+        if (pool?.kind === 'temp' && existingBefore?.source?.pool?.remaining > pool.remaining) {
+          Object.assign(pool, existingBefore.source.pool);
+        }
         const reduced = reduceStatusOperation(entityState, {
           type: 'status.apply',
           target: targetSpec,
           statusId,
-          stacks: Math.max(1, Math.min(99, Math.floor(Number(op.stacks) || 1))),
-          ...(duration ? { duration } : {}),
+          stacks: statusId==='pf1e-bleed' && existingBefore && existingBefore.enabled!==false ?
+            Math.max(0,(op.stacks || 1)-stacksBefore) : Math.max(1, Math.min(99, Math.floor(Number(op.stacks) || 1))),
+          ...(op.indefinite === true ? { indefinite: true } : duration ? { duration } : {}),
           ...(op.note ? { note: String(op.note) } : {}),
-          source: { ...source, actionId: resolution.action?.id || null, resolutionId: resolution.resolutionId || null },
+          source: { ...source, actionId: resolution.action?.id || null, resolutionId: resolution.resolutionId || null,
+            ...(resolution.quickSpell && override.applyStatuses === undefined && op.ward && { ward: op.ward }), ...periodic, ...(pool && { pool }) },
         }, { now, source });
         entityState = reduced.state;
         world.actors = entityState.actors;
         scene.tokens = entityState.tokens;
         const afterEffect = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
-        if ((resolution.quickSpell || maneuver) && existingBefore && afterEffect) {
-          if (duration && duration.remaining >= (afterEffect.duration?.remaining || 0)) afterEffect.duration = duration;
-          afterEffect.source = { ...source, actionId: resolution.action.id, resolutionId: resolution.resolutionId };
+        if ((resolution.quickSpell || resolution.activeCard || maneuver || op.trigger === 'onCrit') && existingBefore && afterEffect) {
+          if (!afterEffect.indefinite && duration && duration.remaining >= (afterEffect.duration?.remaining || 0)) afterEffect.duration = duration;
+          afterEffect.source = { ...source, actionId: resolution.action.id, resolutionId: resolution.resolutionId,
+            ...(resolution.quickSpell && override.applyStatuses === undefined && op.ward && { ward: op.ward }), ...periodic, ...(pool && { pool }) };
         }
         const stacksAfter = afterEffect ? Math.max(1, Math.floor(Number(afterEffect.stacks) || 1)) : stacksBefore;
+        if (resolution.quickSpell && override.applyStatuses === undefined && op.independent &&
+            duration && afterEffect?.duration && durationBefore?.remaining > 0) {
+          const prior = existingBefore.source?.stackRounds;
+          const old = Array.isArray(prior) && prior.length===stacksBefore && prior.every(Number.isSafeInteger)
+            ? prior : Array(stacksBefore).fill(durationBefore.remaining);
+          afterEffect.source.stackRounds = old.concat(Array(Math.max(0,stacksAfter-stacksBefore)).fill(duration.remaining));
+        }
         undoAppliedStatusIds.push({
           scope: targetSpec.scope,
           targetId: targetSpec.targetId,
           statusId,
           effectId: afterEffect?.id ? String(afterEffect.id) : null,
+          ...(pool && { poolRemaining: pool.remaining, ...(pool.unlimited && {serial:pool.serial}) }),
           resolutionId: resolution.resolutionId || null,
           createdNew: !existingBefore,
-          ...((resolution.quickSpell || maneuver) && existingBefore ? { previous: clone(existingBefore) } : {}),
+          ...((resolution.quickSpell || resolution.activeCard || maneuver) && existingBefore ? { previous: clone(existingBefore) } : {}),
+          ...(resolution.quickSpell && def.maxStacks > 1 && {stacksAfter}),
           stackedDelta: Math.max(0, stacksAfter - stacksBefore),
           stacksBefore,
           ...(durationBefore ? { durationBefore } : {}),
@@ -902,8 +1110,9 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         appliedStatuses.push({
           statusId,
           label: def.label || def.name || statusId,
+          ...(pool && { pool: clone(pool) }),
           stacks: Math.max(1, Math.floor(Number(op.stacks) || 1)),
-          ...(duration ? { duration: { unit: duration.unit, remaining: duration.remaining } } : {}),
+          ...(afterEffect?.indefinite ? { indefinite: true } : duration ? { duration: { unit: duration.unit, remaining: duration.remaining } } : {}),
         });
         summary.statusesApplied += 1;
       } catch (error) {
@@ -922,8 +1131,12 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       if (!targetSpec) continue;
       const existingBefore = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
       try {
+        if (!existingBefore || op.fromResolution && existingBefore.source?.resolutionId!==op.fromResolution) continue;
+        const partial = resolution.quickSpell && override.removeStatuses === undefined &&
+          Number.isInteger(op.restoreStacks) && op.restoreStacks > 0;
+        const left = partial ? (existingBefore.stacks || 1) - op.restoreStacks : 0;
         const reduced = reduceStatusOperation(entityState, {
-          type: 'status.remove',
+          ...(left > 0 ? { type:'status.setStacks', stacks:left } : { type: 'status.remove' }),
           target: targetSpec,
           statusId,
         }, { now, source });
@@ -932,17 +1145,20 @@ export function applyActionResolutionToState(rawState, rawResolution, {
         scene.tokens = entityState.tokens;
         if (existingBefore) {
           undoRemovedStatuses.push({
+            ...(left > 0 && {remainingAfter:left}),
             scope: targetSpec.scope,
             targetId: targetSpec.targetId,
             statusId,
             stacks: Math.max(1, Math.floor(Number(existingBefore.stacks) || 1)),
+            ...(existingBefore.indefinite && { indefinite: true }),
             ...(existingBefore.duration ? { duration: clone(existingBefore.duration) } : {}),
             ...(existingBefore.note ? { note: String(existingBefore.note) } : {}),
             ...(existingBefore.source ? { source: clone(existingBefore.source) } : {}),
             effectId: existingBefore.id ? String(existingBefore.id) : null,
           });
         }
-        removedStatuses.push({ statusId, label: def.label || def.name || statusId });
+        removedStatuses.push({ statusId, label: def.label || def.name || statusId,
+          ...(partial && {restored:Math.min(existingBefore.stacks || 1,op.restoreStacks),remaining:Math.max(0,left)}) });
         summary.statusesRemoved += 1;
       } catch (error) {
         warnings.push(`移除状态 ${statusId} 失败：${error?.message || error}`);
@@ -959,7 +1175,9 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       appliedDamage: targetEntry.appliedDamage,
       appliedHealing: targetEntry.appliedHealing,
       woundBreakdown: plainObject(targetEntry.woundBreakdown) ? clone(targetEntry.woundBreakdown) : { B: 0, L: 0, A: 0 },
+      ...(resolution.directWeapon ? { healthAfter: weaponHealth(actor) } : {}),
       ...(healthDelta ? { healthDelta } : {}),
+      ...(pools.length && { pools }),
       ...(woundDelta ? { woundDelta } : {}),
       appliedStatusIds: undoAppliedStatusIds,
       removedStatuses: undoRemovedStatuses,
@@ -1004,8 +1222,8 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     resolution.terrain.applied = false;
   }
 
-  if (resolution.quickSpell) {
-    if (resolution.targets.some(t => t.statusWarnings?.length)) throw new Error('法术目标或状态已变化，无法完整结算');
+  if (resolution.quickSpell || resolution.activeCard) {
+    if (resolution.targets.some(t => t.statusWarnings?.length)) throw new Error('动作目标或状态已变化，无法完整结算');
     if (!resolution.targets.length && resolution.automation !== 'manual' && !summary.terrainApplied) throw new Error('范围内没有可破坏的地形');
     undoSnapshot.spellSceneId = scene.id;
     if (undoSnapshot.terrainEventId) undoSnapshot.terrainCreatedAt = scene.sceneEvents.at(-1)?.createdAt;
@@ -1028,6 +1246,11 @@ export function applyActionResolutionToState(rawState, rawResolution, {
  * - 若存在 terrainEventId，从 scene.sceneEvents / state.sceneEvents（及兼容 damageEvents）移除对应事件；
  * - 若 refundResources === true 且存在 resourceConsumed，返还施放者资源（上限不超过有效 max）。
  */
+function weaponHealth(actor) {
+  const hp = actor?.system?.runtime?.health || {};
+  return ['current', 'temp', 'nonlethal'].map(key => hp[key] ?? null);
+}
+
 export function revertActionResolutionInState(rawState, rawResolution, {
   refundResources = true,
   now = new Date().toISOString(),
@@ -1050,6 +1273,25 @@ export function revertActionResolutionInState(rawState, rawResolution, {
 
   const resolution = clone(rawResolution);
   const undo = plainObject(resolution.undoSnapshot) ? resolution.undoSnapshot : {};
+  if (resolution.directWeapon) {
+    const conflict = () => { throw Object.assign(new Error('攻击后场景、棋子、生命或已用资源发生变化，请先撤回后续结算'), { code: 'weapon_undo_conflict' }); };
+    if (scene.id !== resolution.sceneId) conflict();
+    const read = (id, actorId, link) => {
+      const token = scene.tokens.find(t => t.id === id);
+      if (!token || token.actorId !== actorId || (token.actorLink !== false) !== link) conflict();
+      return resolveTokenActor(world, token.id, { ruleset }).actor;
+    };
+    for (const snap of undo.targets) {
+      const health = weaponHealth(read(snap.tokenId, snap.actorId, snap.actorLink));
+      if (health.some((value, i) => value !== snap.healthAfter?.[i])) conflict();
+    }
+    const paid = undo.resourceConsumed;
+    if (refundResources && paid && !paid.infinite && paid.type !== 'strike') {
+      const caster = read(paid.casterTokenId, paid.casterActorId, paid.actorLink);
+      const current = inspectActionResourceCost({ cost: { type: paid.type, itemId: paid.itemId, resourceId: paid.resourceId } }, caster, { ruleset });
+      if (!current || current.current !== paid.afterCurrent) conflict();
+    }
+  }
   if (undo.maneuver) {
     for (const snap of undo.targets) {
       const token = scene.tokens.find(t => t.id === snap.tokenId);
@@ -1101,6 +1343,10 @@ export function revertActionResolutionInState(rawState, rawResolution, {
     if (!resolved?.actor) continue;
     const actor = clone(resolved.actor);
     let actorDirty = false;
+    if (snap.pools?.length) {
+      restoreProtection(actor, snap.pools);
+      actorDirty = true;
+    }
 
     const rtHealth = actor.system?.runtime?.health;
     if (rtHealth && plainObject(rtHealth)) {
@@ -1125,7 +1371,8 @@ export function revertActionResolutionInState(rawState, rawResolution, {
           let maxHp = Number(actor.system?.runtime?.health?.maxOverride ?? actor.system?.health?.max);
           if (typeof ruleset?.actor?.derive === 'function') {
             try {
-              const derivedMax = ruleset.actor.derive(actor, { effects: actor.effects || [] })?.health?.max;
+              const derived = ruleset.actor.derive(actor, { effects: resolveActorEffects(actor, world.statusDefinitions) })?.health;
+            const derivedMax = derived?.max - (derived?.conHp || 0);
               if (Number.isFinite(Number(derivedMax))) maxHp = Number(derivedMax);
             } catch { /* keep fallback max */ }
           }
@@ -1133,6 +1380,10 @@ export function revertActionResolutionInState(rawState, rawResolution, {
           const capHp = Number.isFinite(maxHp) ? maxHp : 10_000;
           if (dCur !== 0) {
             rtHealth.current = Math.max(minHp, Math.min(capHp, (Number(rtHealth.current) || 0) - dCur));
+          }
+          if (snap.healthDelta.stableBefore !== undefined && (rtHealth.stabilizedAt ?? null) === snap.healthDelta.stableAfter) {
+            if (snap.healthDelta.stableBefore === null) delete rtHealth.stabilizedAt;
+            else rtHealth.stabilizedAt = snap.healthDelta.stableBefore;
           }
           if (rtHealth.temp !== undefined && dTemp !== 0) {
             rtHealth.temp = Math.max(0, (Number(rtHealth.temp) || 0) - dTemp);
@@ -1179,6 +1430,11 @@ export function revertActionResolutionInState(rawState, rawResolution, {
         if (idx >= 0 && (undo.spellSceneId || undo.maneuver)) throw new Error('同一状态已重新施放，请先撤销后续法术或战技');
       }
       if (idx < 0) continue;
+      if (appliedFx.poolRemaining != null && (effects[idx].source?.pool?.remaining !== appliedFx.poolRemaining ||
+          appliedFx.serial!=null && effects[idx].source?.pool?.serial !== appliedFx.serial))
+        throw new Error('防护余量已变化，请先撤销后续操作');
+      if (appliedFx.stacksAfter && effects[idx].stacks !== appliedFx.stacksAfter)
+        throw new Error('效果层数已变化，请先撤销后续操作');
       if (appliedFx.previous) {
         effects[idx] = clone(appliedFx.previous);
         summary.statusesRestored += 1;
@@ -1196,7 +1452,14 @@ export function revertActionResolutionInState(rawState, rawResolution, {
     for (const removedFx of (Array.isArray(snap.removedStatuses) ? snap.removedStatuses : [])) {
       const effects = getEffectsArray(removedFx.scope, removedFx.targetId);
       if (!effects) continue;
-      const already = effects.some(fx => String(fx?.definitionId || fx?.statusId) === String(removedFx.statusId));
+      const already = effects.find(fx => String(fx?.definitionId || fx?.statusId) === String(removedFx.statusId));
+      if (removedFx.remainingAfter) {
+        if (!already || already.id !== removedFx.effectId || already.stacks !== removedFx.remainingAfter)
+          throw new Error('剩余层数已改变，请先撤销后续操作');
+        already.stacks = removedFx.stacks;
+        summary.statusesRestored += 1;
+        continue;
+      }
       if (already) continue;
       effects.push({
         id: removedFx.effectId || `effect-restored-${removedFx.statusId}-${resolutionId || Date.now()}`,
@@ -1206,6 +1469,7 @@ export function revertActionResolutionInState(rawState, rawResolution, {
         note: removedFx.note || '',
         source: removedFx.source ? clone(removedFx.source) : { role: 'gm', restoredFromUndo: resolutionId },
         createdAt: String(now),
+        ...(removedFx.indefinite && { indefinite: true }),
         ...(removedFx.duration ? { duration: clone(removedFx.duration) } : {}),
       });
       summary.statusesRestored += 1;

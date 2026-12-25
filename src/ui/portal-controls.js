@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { validateDoorInteraction } from '../interaction/door-authority.js';
+import { isDoorOpenable, validateDoorInteraction } from '../interaction/door-authority.js';
 import { effectiveFeatureOpen } from '../world/feature-states.js';
 import { worldToLatLng } from '../engine/geometry.js';
 import { readRuntimeState } from '../engine/state-access.js';
@@ -8,56 +8,6 @@ import { listSceneWindows, resolveWindowTraversal, WINDOW_TRAVERSE_MAX_RANGE_MET
 import { deriveSceneState } from '../engine/state.js';
 import { primaryFloorId } from '../engine/floors.js';
 import { resolvePitMove } from '../movement/pit.js';
-
-const STYLE_ID = 'rpgmap-portal-controls-style';
-
-function installStyles(doc) {
-  if (!doc?.head || doc.getElementById(STYLE_ID)) return;
-  const style = doc.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-    .rpgmap-portal-icon-host { background:transparent; border:0; overflow:visible; }
-    .rpgmap-portal-anchor {
-      position:absolute; left:-4px; top:-4px; width:8px; height:8px;
-      border-radius:50%; background:#65d3c1; border:1px solid #102f33;
-      box-shadow:0 0 0 2px #e3faf4b0; pointer-events:none;
-    }
-    .rpgmap-portal-marker,.rpgmap-window-capsule-group {
-      position:absolute; left:0; top:0; transform:translate(-50%,var(--portal-offset-y,24px));
-      display:inline-flex; align-items:center; white-space:nowrap;
-      border:1px solid #abd4cf99; border-radius:8px;
-      background:#152d34f5; box-shadow:0 2px 8px #06191f50;
-    }
-    .rpgmap-portal-marker {
-      gap:6px; padding:6px 10px; color:#f5faf9; cursor:pointer;
-      font:600 12px/1.2 "Microsoft YaHei",system-ui,sans-serif;
-      transition:background 120ms; user-select:none;
-    }
-    .rpgmap-portal-marker span:first-child { color:#94e2cf; font:700 14px/1 system-ui; }
-    .rpgmap-portal-marker.kind-breach,.rpgmap-portal-marker.kind-pit { background:#6c341c; border-color:#edb276; }
-    .rpgmap-portal-marker.is-locked { opacity:.75; cursor:not-allowed; }
-    .rpgmap-window-capsule-group .rpgmap-portal-marker {
-      position:relative; transform:none; border:0; background:transparent; box-shadow:none;
-    }
-    .rpgmap-window-capsule-group .rpgmap-portal-marker + button { border-left:1px solid #ffffff45; }
-    .rpgmap-portal-icon-host button:is(:hover,:focus-visible) { background:#176b63; color:white; }
-    .rpgmap-template-pin-wrap {
-      position:absolute; right:14px; bottom:116px; z-index:1621; pointer-events:auto;
-    }
-    .rpgmap-template-pin-btn {
-      display:inline-flex; align-items:center; gap:6px;
-      padding:5px 11px; border-radius:999px;
-      border:1px solid rgba(36,60,62,.28);
-      background:rgba(248,250,247,.95);
-      color:#274044;
-      font:700 11px/1.2 "Microsoft YaHei",system-ui,sans-serif;
-      box-shadow:0 4px 12px rgba(16,32,34,.18);
-      cursor:pointer;
-    }
-    .rpgmap-template-pin-btn.active { background:#8a5a10; color:#fff; border-color:#694309; }
-  `;
-  doc.head.append(style);
-}
 
 function escapeHtml(text) {
   return String(text || '')
@@ -96,7 +46,6 @@ export function createPortalControlsSystem() {
     register(api) {
       if (!api?.map || !api?.portals) return;
       const doc = api.map.getContainer().ownerDocument || document;
-      installStyles(doc);
 
       let pane = api.map.getPane('portalPane');
       if (!pane) {
@@ -143,6 +92,18 @@ export function createPortalControlsSystem() {
         }
       };
 
+      const dismissWindows = event => {
+        for (const entry of pane.querySelectorAll('.rpgmap-window-capsule-group[open]')) {
+          if (event.type === 'keydown') {
+            if (event.key !== 'Escape' || !entry.contains(event.target)) continue;
+            entry.querySelector('summary')?.focus();
+          } else if (entry.contains(event.target)) continue;
+          entry.open = false;
+        }
+      };
+      doc.addEventListener('pointerdown', dismissWindows, true);
+      doc.addEventListener('keydown', dismissWindows, true);
+
       const render = () => {
         layer.clearLayers();
         const activeFloorId = api.floors?.getActiveFloorId?.() || null;
@@ -156,7 +117,9 @@ export function createPortalControlsSystem() {
         const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
         const sourceId = api.vision?.getSource?.();
         const activeToken = available.find(t => selectedIds.includes(t.id) && canUse(t))
-          || available.find(t => t.id === sourceId && canUse(t)) || available.find(canUse);
+          || available.find(t => t.id === sourceId && canUse(t))
+          || available.find(t => canUse(t) && world?.actors?.find(a => a.id === t.actorId)?.type === 'pc')
+          || available.find(canUse);
         // Keep both the actor and visible targets free for selection. Prefer
         // the nearest unoccupied slot on either side before stacking labels.
         let occupied;
@@ -217,17 +180,19 @@ export function createPortalControlsSystem() {
           if (activeToken) {
             const metersPerUnit = Math.max(1e-6, Number(api.mapPackage?.metersPerUnit) || 1);
             for (const feature of api.mapPackage.features) {
-              if (!feature.capabilities?.openable && !feature.capabilities?.actions?.open) continue;
+              if (!isDoorOpenable(feature)) continue;
               if (feature.floorId && feature.floorId !== activeFloorId) continue;
               const action = effectiveFeatureOpen(activeScene.featureStates?.[feature.id], feature) ? 'close' : 'open';
               const door = validateDoorInteraction({ scene: activeScene, token: activeToken, feature,
                 mapPackage: api.mapPackage, action, source: { role:'player' } });
-              if (!door.valid) continue;
+              const locked = door.code === 'door_locked';
+              if (!door.valid && !locked) continue;
               const latlng = worldToLatLng(door.target, api.mapPackage.height);
               const icon = L.divIcon({ className:'rpgmap-portal-icon-host', iconSize:[0,0],
-                html: `<button type="button" class="rpgmap-portal-marker" data-door-id="${escapeHtml(feature.id)}" style="${offsetFor(latlng,82)}" title="${escapeHtml(feature.name)}"><span aria-hidden="true">↪</span><span>${action === 'open' ? '开门' : '关门'}</span></button>` });
-              L.marker(latlng, { pane:'portalPane', icon }).on('click', async event => {
+                html: `<button type="button" class="rpgmap-portal-marker${locked ? ' is-locked' : ''}" ${locked ? 'disabled' : ''} data-door-id="${escapeHtml(feature.id)}" style="${offsetFor(latlng,82)}" title="${escapeHtml(feature.name)}"><span aria-hidden="true">↪</span><span>${locked ? '已上锁' : action === 'open' ? '开门' : '关门'}</span></button>` });
+              L.marker(latlng, { pane:'portalPane', icon, keyboard:false }).on('click', async event => {
                 L.DomEvent.stopPropagation(event);
+                if (locked) return;
                 try {
                   await api.world.performOperations([{ type:'scene.door.use', payload:{
                     sceneId: activeScene.id, featureId:feature.id, tokenId:activeToken.id, action,
@@ -244,23 +209,26 @@ export function createPortalControlsSystem() {
               if (!feature) continue;
               const distMeters = distanceTokenToWindowMeters(activeToken, feature, metersPerUnit);
               if (!Number.isFinite(distMeters) || distMeters > WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6) continue;
-              const resolved = win.climbable ? resolveWindowTraversal({
+              const resolved = resolveWindowTraversal({
                 scene: activeScene,
                 token: activeToken,
                 feature,
                 mapPackage: api.mapPackage,
                 source: { role: isGm ? 'gm' : 'player' },
                 maxRangeMeters: WINDOW_TRAVERSE_MAX_RANGE_METERS,
-              }) : { valid: false };
+              });
               if (!resolved.valid && win.destroyed) continue;
 
               const latlng = worldToLatLng(win.center, api.mapPackage.height);
-              const style = offsetFor(latlng, 186);
+              const style = offsetFor(latlng, 220);
+              const stateLabel = win.destroyed ? '破窗' : win.shuttered ? '窗已关' : '窗已开';
+              const title = escapeHtml(`${win.name} · ${activeToken.name || '当前棋子'} · ${distMeters.toFixed(1)} m${resolved.valid ? '' : ' · ' + resolved.reason}`);
               const groupParts = [];
               if (resolved.valid) {
                 const label = resolved.direction === 'exit' ? '翻窗退出' : resolved.direction === 'enter' ? '翻窗进入' : '翻窗';
                 groupParts.push(`<button type="button" class="rpgmap-portal-marker kind-window" data-window-traverse-id="${escapeHtml(win.id)}" data-window-direction="${escapeHtml(resolved.direction)}" title="${escapeHtml(win.name)}"><span aria-hidden="true">⇄</span><span>${escapeHtml(label)}</span></button>`);
               }
+              if (!resolved.valid) groupParts.push(`<span class="window-reason" title="${escapeHtml(resolved.reason)}">${resolved.code === 'window_shuttered' ? '先开窗板' : '无法翻越'}</span>`);
               if (!win.destroyed) {
                 const nextShuttered = !win.shuttered;
                 const shutterLabel = win.shuttered ? '开窗板' : '关窗板';
@@ -271,9 +239,9 @@ export function createPortalControlsSystem() {
               const winIcon = L.divIcon({
                 className: 'rpgmap-portal-icon-host',
                 iconSize: [0, 0],
-                html: `<span class="rpgmap-portal-anchor" aria-hidden="true"></span><div class="rpgmap-window-capsule-group" style="${style}">${groupParts.join('')}</div>`,
+                html: `<span class="rpgmap-portal-anchor" aria-hidden="true"></span><details class="rpgmap-window-capsule-group" style="${style}" data-window-id="${escapeHtml(win.id)}"><summary title="${title}" aria-label="${title} · ${stateLabel}"><span class="window-icon" aria-hidden="true">⊞</span><span class="window-state">${stateLabel}</span></summary><span class="window-actions">${groupParts.join('')}</span></details>`,
               });
-              const winMarker = L.marker(latlng, { pane: 'portalPane', interactive: true, icon: winIcon, keyboard: true });
+              const winMarker = L.marker(latlng, { pane: 'portalPane', interactive: true, icon: winIcon, keyboard: false });
               winMarker.on('click', async (event) => {
                 L.DomEvent.stopPropagation(event);
                 const rawTarget = event.originalEvent?.target;
@@ -358,6 +326,8 @@ export function createPortalControlsSystem() {
         layer.clearLayers();
         api.map.off('moveend resize', render);
         api.map.removeLayer(layer);
+        doc.removeEventListener('pointerdown', dismissWindows, true);
+        doc.removeEventListener('keydown', dismissWindows, true);
         pinWrap.remove();
       }));
     },

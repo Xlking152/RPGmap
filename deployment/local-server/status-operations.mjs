@@ -1,6 +1,9 @@
+import { MAX_STATUS_DURATION } from '../../src/status/limits.js';
 import { randomUUID } from 'node:crypto';
 import {
   STATUS_SCHEMA_VERSION,
+  MAX_STATUS_CHANGES,
+  MAX_DEFINITIONS,
   STATUS_BONUS_TYPE_SET,
   normalizeEntityStatusState,
   reduceStatusOperation,
@@ -10,9 +13,9 @@ import {
 export { STATUS_SCHEMA_VERSION };
 
 export const STATUS_LIMITS = Object.freeze({
-  maxDefinitions: 128,
+  maxDefinitions: MAX_DEFINITIONS,
   maxEffectsPerTarget: 64,
-  maxChangesPerDefinition: 16,
+  maxChangesPerDefinition: MAX_STATUS_CHANGES,
   maxBatchOperations: 64,
   maxStacks: 99,
   maxTextLength: 4_000,
@@ -183,7 +186,7 @@ export function assertStatusDefinition(value, label = 'status definition') {
   if (definition.defaultDuration !== undefined && definition.defaultDuration !== null) {
     const duration = object(definition.defaultDuration, `${label}.defaultDuration`);
     if (!['turns', 'rounds'].includes(String(duration.unit))) fail(`${label}.defaultDuration.unit is invalid`);
-    integer(duration.value, `${label}.defaultDuration.value`, 1, 10_000);
+    integer(duration.value, `${label}.defaultDuration.value`, 1, MAX_STATUS_DURATION);
   }
   if (capabilities.collisionBypassGroups !== undefined) {
     const groups = array(capabilities.collisionBypassGroups, `${label}.capabilities.collisionBypassGroups`, 4);
@@ -225,7 +228,7 @@ export function assertStatusInstance(value, label, { definitions, scope, legacy 
   if (effect.duration !== undefined) {
     const duration = object(effect.duration, `${label}.duration`);
     if (!['turns', 'rounds'].includes(String(duration.unit))) fail(`${label}.duration.unit is invalid`);
-    const initial = integer(duration.initial, `${label}.duration.initial`, 1, 10_000);
+    const initial = integer(duration.initial, `${label}.duration.initial`, 1, MAX_STATUS_DURATION);
     integer(duration.remaining, `${label}.duration.remaining`, 0, initial);
   }
   return effect;
@@ -301,6 +304,7 @@ function normalizedDefinition(input) {
     target: text(change?.target, 'definition.change.target', { required: true, max: 240 }),
     mode: text(change?.mode || 'add', 'definition.change.mode', { max: 20 }),
     value: Number(change?.value),
+    ...(change?.bonusType ? { bonusType: change.bonusType } : {}),
   }));
   value.capabilities = structuredClone(value.capabilities ?? {});
   assertStatusDefinition(value);

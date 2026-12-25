@@ -1,5 +1,9 @@
+import { MAX_STATUS_DURATION } from './limits.js';
+import { stableHash } from './stable-hash.js';
+export { stableHash };
 import { getCompatibilityRuleset } from '../ruleset/active-compat.js';
 import {
+  STATUS_CHANGE_MODES,
   STATUS_BONUS_TYPES,
   STATUS_BONUS_TYPE_SET,
   STACKABLE_BONUS_TYPES,
@@ -25,11 +29,11 @@ export {
 
 export const STATUS_SCHEMA_VERSION = 4;
 export const MAX_STACKS = 99;
+export const MAX_STATUS_CHANGES = 64;
 
 const STATUS_SCOPES = new Set(['actor', 'token']);
 const STATUS_TARGET_SCOPES = new Set(['actor', 'token', 'syntheticActor']);
 const STATUS_CATEGORIES = new Set(['buff', 'debuff', 'neutral']);
-const STATUS_CHANGE_MODES = new Set(['add', 'set', 'multiply', 'min', 'max']);
 const BOOLEAN_CAPABILITIES = Object.freeze(['canMove', 'canInteract', 'canActInCombat']);
 export const STATUS_ICON_NAMES = new Set([
   'activity', 'anchor', 'ban', 'bomb', 'building', 'building-2', 'circle-alert',
@@ -38,7 +42,7 @@ export const STATUS_ICON_NAMES = new Set([
   'shield', 'shield-alert', 'skull', 'snowflake', 'sparkles', 'swords',
   'star', 'triangle-alert', 'unlock', 'unlock-keyhole', 'waves',
 ]);
-const MAX_DEFINITIONS = 128;
+export const MAX_DEFINITIONS = 1024;
 const MAX_EFFECTS_PER_TARGET = 64;
 const MAX_BATCH_OPERATIONS = 64;
 
@@ -97,13 +101,14 @@ function normalizeScopes(value, fallback = ['actor']) {
 }
 function normalizeChanges(value, { token = false } = {}) {
   if (token || !Array.isArray(value)) return [];
-  return value.slice(0, 16).flatMap(change => {
+  return value.slice(0, MAX_STATUS_CHANGES).flatMap(change => {
     if (!plainObject(change)) return [];
     const target = cleanText(change.target, '', 240);
     const mode = STATUS_CHANGE_MODES.has(String(change.mode || 'add')) ? String(change.mode || 'add') : 'add';
     const amount = Number(change.value);
     if (!target || !Number.isFinite(amount)) return [];
     const normalized = { target, mode, value: amount };
+    if (typeof change.when === 'string' && change.when) normalized.when = cleanText(change.when, '', 48);
     const bonusType = normalizeBonusType(change.bonusType);
     if (bonusType) normalized.bonusType = bonusType;
     return [normalized];
@@ -123,7 +128,7 @@ function normalizeDurationDefinition(value) {
   if (value == null) return null;
   if (!plainObject(value) || !['turns', 'rounds'].includes(String(value.unit))) return null;
   const amount = Math.floor(Number(value.value));
-  return Number.isInteger(amount) && amount > 0 && amount <= 10_000
+  return Number.isInteger(amount) && amount > 0 && amount <= MAX_STATUS_DURATION
     ? { unit: String(value.unit), value: amount }
     : null;
 }
@@ -134,7 +139,7 @@ function normalizeInstanceDuration(value, fallback = null) {
   if (!['turns', 'rounds'].includes(unit)) return null;
   const initial = Math.floor(Number(source?.initial ?? fallback?.value));
   const remaining = Math.floor(Number(source?.remaining ?? initial));
-  if (!Number.isInteger(initial) || initial <= 0 || initial > 10_000) return null;
+  if (!Number.isInteger(initial) || initial <= 0 || initial > MAX_STATUS_DURATION) return null;
   if (!Number.isInteger(remaining) || remaining < 0 || remaining > initial) return null;
   return { unit, initial, remaining };
 }
@@ -217,48 +222,6 @@ export function getStatusDefinitions(entityState) {
   }).map(definitionView);
 }
 
-function stableValue(value) {
-  if (Array.isArray(value)) return value.map(stableValue);
-  if (!plainObject(value)) return value;
-  return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]));
-}
-function stableStringify(value) { return JSON.stringify(stableValue(value)); }
-const stableHashMemo = new Map();
-let stableHashMemoCharacters = 0;
-const HASH_MEMO_MIN_CHARACTERS = 2_048;
-const HASH_MEMO_MAX_CHARACTERS = 65_536;
-const HASH_MEMO_MAX_ENTRIES = 32;
-const HASH_MEMO_CHARACTER_BUDGET = 524_288;
-
-export function stableHash(value) {
-  const source = typeof value === 'string' ? value : stableStringify(value);
-  // Rebuild the exact input on every call, including mutable values and getter
-  // results. Only the final string's hash is reusable; no status result or
-  // Ruleset derivation is retained. Limits count UTF-16 units, as does FNV.
-  const memoizable = source.length >= HASH_MEMO_MIN_CHARACTERS && source.length <= HASH_MEMO_MAX_CHARACTERS;
-  if (memoizable) {
-    const existing = stableHashMemo.get(source);
-    if (existing !== undefined) {
-      stableHashMemo.delete(source);
-      stableHashMemo.set(source, existing);
-      return existing;
-    }
-  }
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < source.length; index += 1) { hash ^= source.charCodeAt(index); hash = Math.imul(hash, 0x01000193); }
-  const result = (hash >>> 0).toString(16).padStart(8, '0');
-  if (memoizable) {
-    while (stableHashMemo.size >= HASH_MEMO_MAX_ENTRIES
-      || stableHashMemoCharacters + source.length > HASH_MEMO_CHARACTER_BUDGET) {
-      const oldest = stableHashMemo.keys().next().value;
-      stableHashMemo.delete(oldest);
-      stableHashMemoCharacters -= oldest.length;
-    }
-    stableHashMemo.set(source, result);
-    stableHashMemoCharacters += source.length;
-  }
-  return result;
-}
 function idSlug(value) {
   return cleanText(value).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'legacy';
 }
@@ -305,7 +268,8 @@ function normalizeInstance(effect, { definition, targetId, index, usedIds }) {
   ]) delete instance[key];
   if (plainObject(effect?.source)) instance.source = clone(effect.source);
   if (cleanText(effect?.createdAt)) instance.createdAt = cleanText(effect.createdAt);
-  const duration = normalizeInstanceDuration(effect?.duration, definition.defaultDuration);
+  if (instance.indefinite !== true) delete instance.indefinite;
+  const duration = instance.indefinite ? null : normalizeInstanceDuration(effect?.duration, definition.defaultDuration);
   if (duration) instance.duration = duration;
   else delete instance.duration;
   if (plainObject(effect?.expiredAt) && duration?.remaining === 0) {
@@ -488,7 +452,7 @@ function statusError(message, code = 'invalid_status') { const error = new Error
 function requiredId(value, label) { const result = cleanText(value); if (!result) throw statusError(`${label} is required`); return result; }
 function safeChangeTarget(value) {
   const target = cleanText(value);
-  if (!target || !/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(target)) return false;
+  if (!target || !/^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*$/u.test(target)) return false;
   return !target.split('.').some(segment => ['__proto__', 'prototype', 'constructor'].includes(segment.toLowerCase()));
 }
 function strictDefinition(value) {
@@ -500,6 +464,7 @@ function strictDefinition(value) {
   const rawScopes = normalizeScopes(value.scopes ?? value.scope, []);
   if (!rawScopes.length) throw statusError('definition.scopes must include actor or token');
   const rawChanges = Array.isArray(value.changes) ? value.changes : [];
+  if (rawChanges.length > MAX_STATUS_CHANGES) throw statusError('Too many status changes', 'status_limit');
   if (rawChanges.some(change => !plainObject(change) || !safeChangeTarget(change.target) || !STATUS_CHANGE_MODES.has(String(change.mode || 'add')) || !Number.isFinite(Number(change.value)))) throw statusError('definition.changes contains an invalid change');
   if (rawChanges.some(change => change.bonusType !== undefined && change.bonusType !== null && change.bonusType !== '' && !isValidBonusType(change.bonusType))) {
     throw statusError('definition.changes contains an invalid bonusType', 'invalid_status_bonus_type');
@@ -613,14 +578,25 @@ function applySingleOperation(entityState, message, context) {
   if (scope === 'token' && definition.changes.length) throw statusError('Token statuses cannot modify Actor numeric values', 'status_scope_forbidden');
   const index = target.effects.findIndex(effect => String(effect?.definitionId) === definitionId);
   if (type === 'status.apply') {
+    const indefinite = message.indefinite === true;
+    const duration = indefinite ? null : normalizeInstanceDuration(message.duration, definition.defaultDuration);
+    if (message.duration !== undefined && !duration) throw statusError('duration must use valid turns or rounds');
     const amount = integer(message.stacks, 1);
     if (index >= 0) {
-      target.effects[index].stacks = Math.min(definition.maxStacks, (Number(target.effects[index].stacks) || 1) + amount);
-      target.effects[index].enabled = true;
-      if (target.effects[index].expiredAt) {
-        const reset = normalizeInstanceDuration(message.duration, definition.defaultDuration);
-        if (reset) target.effects[index].duration = reset;
-        delete target.effects[index].expiredAt;
+      const effect = target.effects[index];
+      const expired = effect.expiredAt || effect.duration?.remaining === 0;
+      effect.stacks = Math.min(definition.maxStacks, (expired ? 0 : (Number(effect.stacks) || 1)) + amount);
+      effect.enabled = true;
+      if (indefinite || effect.indefinite) {
+        effect.indefinite = true;
+        delete effect.expiredAt;
+        delete effect.duration;
+      } else if (expired) {
+        const reset = duration || normalizeInstanceDuration(null, { ...effect.duration, value: effect.duration?.initial });
+        if (reset) effect.duration = reset;
+        delete effect.expiredAt;
+      } else if (duration && (!effect.duration || duration.remaining >= effect.duration.remaining)) {
+        effect.duration = duration;
       }
       if (message.note !== undefined) target.effects[index].note = cleanText(message.note);
     } else {
@@ -631,8 +607,8 @@ function applySingleOperation(entityState, message, context) {
         source: plainObject(message.source) ? clone(message.source) : clone(context.source || { role: 'offline' }),
         createdAt: cleanText(context.now) || new Date().toISOString(),
       };
-      const duration = normalizeInstanceDuration(message.duration, definition.defaultDuration);
       if (duration) instance.duration = duration;
+      if (indefinite) instance.indefinite = true;
       target.effects.push(instance);
     }
     return { action: 'apply', scope, targetId, definitionId };
@@ -640,20 +616,30 @@ function applySingleOperation(entityState, message, context) {
   if (type === 'status.remove') { if (index >= 0) target.effects.splice(index, 1); return { action: 'remove', scope, targetId, definitionId }; }
   if (type === 'status.setStacks') {
     if (index < 0) throw statusError('Status is not applied to this target', 'status_not_applied');
-    target.effects[index].stacks = integer(message.stacks, 1, 1, definition.maxStacks);
+    // Explicit edits replace the individual stack timers with the GM's value.
+    if (message.stacks !== undefined || message.duration !== undefined || message.indefinite)
+      delete target.effects[index].source?.stackRounds;
+    if (message.stacks !== undefined) target.effects[index].stacks = integer(message.stacks, 1, 1, definition.maxStacks);
     if (message.enabled !== undefined) {
       if (typeof message.enabled !== 'boolean') throw statusError('enabled must be boolean');
       target.effects[index].enabled = message.enabled;
-      if (message.enabled && target.effects[index].expiredAt) {
-        const reset = normalizeInstanceDuration(message.duration, definition.defaultDuration);
+      if (message.enabled && (target.effects[index].expiredAt || target.effects[index].duration?.remaining === 0)) {
+        const prior = target.effects[index].duration;
+        const reset = normalizeInstanceDuration(message.duration, definition.defaultDuration || { unit: prior?.unit, value: prior?.initial });
         if (reset) target.effects[index].duration = reset;
         delete target.effects[index].expiredAt;
       }
     }
-    if (message.duration !== undefined) {
+    if (message.indefinite === true) {
+      if (message.duration !== undefined) throw statusError('请在持续轮数和直到解除中选择一种');
+      target.effects[index].indefinite = true;
+      delete target.effects[index].duration;
+      delete target.effects[index].expiredAt;
+    } else if (message.duration !== undefined) {
       const duration = normalizeInstanceDuration(message.duration, definition.defaultDuration);
       if (!duration) throw statusError('duration must use valid turns or rounds');
       target.effects[index].duration = duration;
+      delete target.effects[index].indefinite;
       delete target.effects[index].expiredAt;
     }
     if (message.note !== undefined) target.effects[index].note = cleanText(message.note);
@@ -701,28 +687,42 @@ function cloneStatusOperationInput(rawEntityState, message) {
   return state;
 }
 
-function statusEffectCollections(entityState) {
+// A linked actor may have several tokens in initiative. Count it once.
+// An independent token owns its effects and never advances its template.
+function statusEffectCollections(entityState, combatantTokenIds) {
+  const tokens = (entityState.tokens || []).filter(t => !combatantTokenIds || combatantTokenIds.has(t.id));
+  const linked = combatantTokenIds && new Set(tokens.filter(t => t.actorLink !== false).map(t => t.actorId));
   return [
-    ...(entityState.actors || []).map(actor => actor.effects),
-    ...(entityState.tokens || []).flatMap(token => [token.effects, token.actorDelta?.effects]),
+    ...(entityState.actors || []).filter(a => !linked || linked.has(a.id)).map(a => a.effects),
+    ...tokens.flatMap(t => [t.effects, ...(!combatantTokenIds || t.actorLink === false ? [t.actorDelta?.effects] : [])]),
   ].filter(Array.isArray);
 }
 
 export function advanceStatusDurations(rawEntityState, {
   roundAdvanced = false,
+  combatantTokenIds,
   now = new Date().toISOString(),
   round = 0,
   turn = 0,
 } = {}) {
   const state = normalizeEntityStatusState(rawEntityState);
   const expiredEffectIds = [];
-  for (const effects of statusEffectCollections(state)) {
+  for (const effects of statusEffectCollections(state, combatantTokenIds)) {
     for (const effect of effects) {
       if (effect?.enabled === false || !effect?.duration || effect.duration.remaining <= 0) continue;
       const shouldTick = effect.duration.unit === 'turns'
         || (effect.duration.unit === 'rounds' && roundAdvanced);
       if (!shouldTick) continue;
       effect.duration.remaining = Math.max(0, Number(effect.duration.remaining) - 1);
+      const timers = effect.source?.stackRounds;
+      if (Array.isArray(timers) && timers.length === effect.stacks &&
+          timers.every(n=>Number.isSafeInteger(n) && n>0 && n<=effect.duration.initial)) {
+        const left = timers.map(n=>n-1).filter(Boolean);
+        if (left.length) effect.stacks = left.length;
+        effect.duration.remaining = left.length ? Math.max(...left) : 0;
+        if (left.length>1) effect.source.stackRounds = left;
+        else delete effect.source.stackRounds;
+      }
       if (effect.duration.remaining > 0) continue;
       effect.enabled = false;
       effect.expiredAt = {

@@ -1,3 +1,4 @@
+import { isFeatureOnFloor, resolveTokenFloorId } from '../engine/floors.js';
 import { deriveSceneState } from '../engine/state.js';
 import { effectiveFeatureOpen } from '../world/feature-states.js';
 import {
@@ -20,7 +21,7 @@ function closestPointOnSegment(point, first, second) {
   return { x: Number(first[0]) + t * dx, y: Number(first[1]) + t * dy };
 }
 
-function nearestPointOnPolygon(point, polygon) {
+export function nearestPointOnPolygon(point, polygon) {
   if (polygon.length < 3) return null;
   let inside = false;
   for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index, index += 1) {
@@ -56,20 +57,25 @@ function failure(code, reason = code) {
   return Object.freeze({ valid: false, code, reason });
 }
 
+export function isDoorOpenable(feature) {
+  return feature?.capabilities?.openable === true || feature?.capabilities?.actions?.open === true
+    || feature?.capabilities?.actions?.close === true;
+}
+
 export function validateDoorInteraction({ scene, token, feature, mapPackage, action, source = {} } = {}) {
   if (!scene || !feature || !mapPackage) return failure('door_target_invalid');
   if (!['open', 'close'].includes(String(action))) return failure('door_action_invalid');
   const isGm = ['gm', 'offline'].includes(String(source.role || '').toLowerCase());
   if (!isGm && !token) return failure('door_actor_required');
   if (!isGm && token.placement !== 'map') return failure('door_actor_not_on_map');
-  const openable = feature.capabilities?.openable === true
-    || feature.capabilities?.actions?.open === true
-    || feature.capabilities?.actions?.close === true;
-  if (!openable) return failure('door_not_openable');
+  if (!isDoorOpenable(feature)) return failure('door_not_openable');
+  if (!isGm && !isFeatureOnFloor(feature, resolveTokenFloorId(token, mapPackage), mapPackage)) {
+    return failure('door_wrong_floor', '棋子和门不在同一楼层');
+  }
   const state = scene.featureStates?.[String(feature.id)] || {};
   const derived = deriveSceneState(scene.sceneEvents || []);
   if ((derived.destroyedObjectIds || []).map(String).includes(String(feature.id))) return failure('door_destroyed');
-  if (!isGm && (state.locked === true || (state.locked !== false && feature.interaction?.locked === true))) return failure('door_locked');
+  const locked = state.locked === true || (state.locked !== false && feature.interaction?.locked === true);
   if (!isGm) {
     const visibility = feature.visibility || {};
     if (feature.hidden === true || visibility.mode === 'gm') return failure('door_not_visible');
@@ -95,7 +101,8 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
   const diameterMeters = Math.max(0, Number(token.diameterMeters) || 0);
   const distanceMeters = Math.max(0, nearestDistanceUnits - diameterMeters / (2 * metersPerUnit)) * metersPerUnit;
   if (!Number.isFinite(distanceMeters) || distanceMeters > rangeMeters + 1e-9) {
-    return failure('door_out_of_range', `Door is ${distanceMeters.toFixed(2)} m away`);
+    return Object.freeze({ valid: false, code: 'door_out_of_range', distanceMeters, rangeMeters,
+      reason: `距离门过远（当前 ${distanceMeters.toFixed(2)} m，需 ≤ ${rangeMeters} m）` });
   }
   if (!isGm) {
     const occluders = deriveVisionOccluders(mapPackage, scene, derived);
@@ -104,6 +111,8 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
       excludedFeatureIds: [String(feature.id)], applySourceHostExemption: true,
     });
     if (!sight.clear) return failure('door_line_of_sight_blocked');
+    // Only show a lock to someone close enough to see and use this door.
+    if (locked) return Object.freeze({ valid: false, code: 'door_locked', reason: '门已上锁', distanceMeters, rangeMeters, target });
   }
   return Object.freeze({ valid: true, code: 'ok', distanceMeters, rangeMeters, target });
 }

@@ -160,7 +160,7 @@ export function createActionHotbarSystem() {
 
       const triggerCast = (ctx, action) => {
         if (!ctx || !action) return;
-        if (api.actions?.quickSpell?.(action)) {
+        if (api.actions?.quickSpell?.(action) || api.actions?.activeAbility?.(action, ctx.actor)) {
           api.actions.beginCast({ action, casterTokenId: ctx.token.id, casterActorId: ctx.actor.id });
           return;
         }

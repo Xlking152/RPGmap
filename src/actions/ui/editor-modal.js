@@ -1,3 +1,4 @@
+import { MAX_STATUS_DURATION } from '../../status/limits.js';
 import { escapeHtml } from '../../ui/html.js';
 import {
   convertDisplayToMeters,
@@ -147,7 +148,7 @@ function applyStatusRowHtml(op = {}, statusDefinitions = [], index = 0) {
     <select data-st-id aria-label="状态">${statusOptionsHtml(statusDefinitions, op.statusId || '')}</select>
     <select data-st-trigger aria-label="触发时机">${optionsHtml(ACTION_TRIGGER_LABELS, op.trigger || 'onHit')}</select>
     <input type="number" min="1" max="99" step="1" data-st-stacks value="${escapeHtml(String(op.stacks || 1))}" aria-label="层数" title="层数">
-    <input type="number" min="0" max="10000" step="1" data-st-dur value="${escapeHtml(dur?.value ? String(dur.value) : '')}" placeholder="轮数" aria-label="持续数量">
+    <input type="number" min="0" max="${MAX_STATUS_DURATION}" step="1" data-st-dur value="${escapeHtml(dur?.value ? String(dur.value) : '')}" placeholder="轮数" aria-label="持续数量">
     <select data-st-dur-unit aria-label="持续单位">
       <option value="rounds"${durUnit === 'rounds' ? ' selected' : ''}>轮</option>
       <option value="turns"${durUnit === 'turns' ? ' selected' : ''}>回合</option>

@@ -8,6 +8,7 @@
  * Usage:
  *   node mcp/src/stdio.mjs [--url http://127.0.0.1:30000/mcp] [--secret <GM_SECRET>]
  */
+import { once } from 'node:events';
 import readline from 'node:readline';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,9 +28,10 @@ export function parseStdioArgs(argv, env = process.env) {
       secret = arg.slice('--secret='.length);
     }
   }
-  if (!url.endsWith('/mcp')) {
-    url = `${url.replace(/\/+$/, '')}/mcp`;
-  }
+  const endpoint = new URL(url);
+  const base = endpoint.pathname.replace(/\/+$/, '');
+  endpoint.pathname = base.endsWith('/mcp') ? base : base + '/mcp';
+  url = endpoint.href;
   return { url, secret };
 }
 
@@ -135,15 +137,16 @@ export function startStdioBridge({
     queue = queue.then(async () => {
       const reply = await forwardStdioLine(line, { endpointUrl, secret, fetchImpl });
       if (reply !== null) {
-        output.write(`${JSON.stringify(reply)}\n`);
+        if (output.write(`${JSON.stringify(reply)}\n`) === false) await once(output, 'drain');
       }
     });
   });
 
-  rl.on('close', () => {
-    queue.finally(() => {
-      if (exitOnClose) process.exit(0);
-    });
+  // On Windows, forcing process.exit() while fetch is releasing its handles
+  // can abort libuv, or truncate a large card pack still in the stdout pipe.
+  // The CLI naturally exits once queued replies and active I/O have drained.
+  if (exitOnClose) rl.once('close', () => {
+    queue.then(() => { process.exitCode ??= 0; });
   });
 
   return { rl, getQueue: () => queue };

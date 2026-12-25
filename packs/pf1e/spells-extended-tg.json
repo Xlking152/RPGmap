@@ -32,7 +32,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "10尺",
       "components": "语言、姿势、材料",
-      "description": "防护系 · 1个标准动作 · 10尺",
+      "description": "防护系 · 1个标准动作 · 10尺 · 以你为中心的10尺半径 · 1分钟/等级 · 豁免 强韧部分 · 抗力 可",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -41,6 +41,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -55,7 +56,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -67,7 +68,11 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "duration": "1分钟/等级",
+      "targetText": "以你为中心的10尺半径",
+      "saveText": "强韧部分",
+      "spellResistance": "可"
     },
     {
       "id": "pf1e-spell-destroy-robot",
@@ -93,7 +98,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "近距(25尺+5尺/等级)",
       "components": "语言、姿势、材料、法器",
-      "description": "变化系 · 1个标准动作 · 近距(25尺+5尺/等级)",
+      "description": "变化系 · 1个标准动作 · 近距(25尺+5尺/等级) · 一个机体生物(见下文) · 立即 · 豁免 强韧部分 · 抗力 可",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -102,6 +107,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -116,7 +122,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -128,7 +134,11 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "duration": "立即",
+      "targetText": "一个机体生物(见下文)",
+      "saveText": "强韧部分",
+      "spellResistance": "可"
     },
     {
       "id": "pf1e-spell-detect-radiation",
@@ -173,6 +183,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -187,7 +198,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -231,7 +242,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "中距(100尺+10尺/等级)",
       "components": "语言、姿势",
-      "description": "防护系 · 1个标准动作 · 中距(100尺+10尺/等级)",
+      "description": "防护系 · 1个标准动作 · 中距(100尺+10尺/等级) · 一个生物或一个科技物体 · 立即 · 豁免 强韧,通过则无效 · 抗力 不可",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -240,6 +251,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -254,7 +266,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -266,7 +278,11 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "duration": "立即",
+      "targetText": "一个生物或一个科技物体",
+      "saveText": "强韧,通过则无效",
+      "spellResistance": "不可"
     },
     {
       "id": "pf1e-spell-discharge-greater",
@@ -295,7 +311,7 @@
       "listSources": {
         "导魂者": "page_1376.html"
       },
-      "description": "防护系",
+      "description": "防护系 · 1个标准动作 · 中距(100尺+10尺/等级) · 一个生物或一个科技物体 · 立即 · 豁免 强韧,通过则无效 · 抗力 不可",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -304,6 +320,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -318,7 +335,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -330,7 +347,14 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "1个标准动作",
+      "duration": "立即",
+      "targetText": "一个生物或一个科技物体",
+      "rangeText": "中距(100尺+10尺/等级)",
+      "saveText": "强韧,通过则无效",
+      "spellResistance": "不可",
+      "components": "语言、姿势"
     },
     {
       "id": "pf1e-spell-infuse-robot",
@@ -355,7 +379,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "中距(100尺+10尺/等级)",
       "components": "语言、姿势",
-      "description": "变化系 · 1个标准动作 · 中距(100尺+10尺/等级)",
+      "description": "变化系 · 1个标准动作 · 中距(100尺+10尺/等级) · 一个机体生物 · 10分钟/等级 · 豁免 意志无效 · 抗力 可",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -364,6 +388,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -378,7 +403,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -390,7 +415,11 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "duration": "10分钟/等级",
+      "targetText": "一个机体生物",
+      "saveText": "意志无效",
+      "spellResistance": "可"
     },
     {
       "id": "pf1e-spell-irradiate",
@@ -437,6 +466,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -451,7 +481,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -500,6 +530,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -514,7 +545,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -526,7 +557,8 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-greater-makewhole",
@@ -556,30 +588,32 @@
       "castingTime": "1个标准动作",
       "rangeText": "10尺",
       "components": "语言、姿势",
-      "description": "变化系 · 1个标准动作 · 10尺",
-      "spellMode": "manual",
+      "description": "变化系 · 1个标准动作 · 10尺 · 一个重量最多5磅/等级的物体 · 立即 · 豁免 意志无效(无害,物体) · 抗力 可(无害,物体)",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "选择需要修理的构装生物。物品耐久、魔法属性与已摧毁物品是否可修复由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 3,
+        "die": 6,
+        "cap": 10,
+        "boost": true,
+        "requires": "construct",
+        "repair": 1
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 3,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 4,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -587,11 +621,16 @@
       },
       "effects": {
         "damage": [],
+        "healing": "1d6+1",
         "removeStatuses": [],
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "duration": "立即",
+      "targetText": "一个重量最多5磅/等级的物体",
+      "saveText": "意志无效(无害,物体)",
+      "spellResistance": "可(无害,物体)"
     },
     {
       "id": "pf1e-spell-memory-of-function",
@@ -614,7 +653,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势",
-      "description": "变化系 · 1个标准动作 · 接触",
+      "description": "变化系 · 1个标准动作 · 接触 · 一个接触到的物体或构造体 · 立即 · 豁免 意志无效 · 抗力 可",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -623,6 +662,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -637,7 +677,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -649,7 +689,11 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "duration": "立即",
+      "targetText": "一个接触到的物体或构造体",
+      "saveText": "意志无效",
+      "spellResistance": "可"
     },
     {
       "id": "pf1e-spell-protection-from-technology",
@@ -677,30 +721,32 @@
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势、材料",
-      "description": "防护系 · 1个标准动作 · 接触",
-      "spellMode": "manual",
+      "description": "防护系 · 1个标准动作 · 接触 · 一个接触到的生物 · 1分钟/等级(可解消) · 豁免 意志无效(无害),见下文 · 抗力 无,见下文",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": 1.5,
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-protection-from-technology",
+        "perRound": 10
       },
       "spellGlyph": 35,
-      "rangeMeters": 0,
+      "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -709,10 +755,23 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-protection-from-technology",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "duration": "1分钟/等级(可解消)",
+      "targetText": "一个接触到的生物",
+      "saveText": "意志无效(无害),见下文",
+      "spellResistance": "无,见下文"
     },
     {
       "id": "pf1e-spell-rebuke-technology",
@@ -738,7 +797,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "中距(100尺+10尺/等级)",
       "components": "语言、姿势、材料、法器",
-      "description": "防护系 · 1个标准动作 · 中距(100尺+10尺/等级)",
+      "description": "防护系 · 1个标准动作 · 中距(100尺+10尺/等级) · 一个科技物体或构造体 · 1轮/等级 · 豁免 强韧无效(物体) · 抗力 可(物体)",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -747,6 +806,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -761,7 +821,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -773,7 +833,12 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "duration": "1轮/等级",
+      "targetText": "一个科技物体或构造体",
+      "saveText": "强韧无效(物体)",
+      "spellResistance": "可(物体)",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-recharge",
@@ -806,7 +871,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势、材料",
-      "description": "变化系 · 1个标准动作 · 接触",
+      "description": "变化系 · 1个标准动作 · 接触 · 一个接触到的物体 · 立即 · 豁免 强韧无效(物体) · 抗力 可(物体)",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -815,6 +880,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -829,7 +895,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -841,7 +907,12 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "duration": "立即",
+      "targetText": "一个接触到的物体",
+      "saveText": "强韧无效(物体)",
+      "spellResistance": "可(物体)",
+      "materialGp": 500
     },
     {
       "id": "pf1e-spell-remove-radioactivity",
@@ -877,7 +948,7 @@
       "castingTime": "1个标准动作",
       "rangeText": "接触",
       "components": "语言、姿势",
-      "description": "咒法系(医疗) · 1个标准动作 · 接触",
+      "description": "咒法系(医疗) · 1个标准动作 · 接触 · 一个接触到的物体或生物 · 立即 · 豁免 强韧无效(物体) · 抗力 可(物体)",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -886,6 +957,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -900,7 +972,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -912,7 +984,11 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.holy.heal"
+      "icon": "sem:spell.holy.heal",
+      "duration": "立即",
+      "targetText": "一个接触到的物体或生物",
+      "saveText": "强韧无效(物体)",
+      "spellResistance": "可(物体)"
     },
     {
       "id": "pf1e-spell-greater-remove-radioactivity",
@@ -931,7 +1007,7 @@
       "spellLevel": 8,
       "school": "咒法系(医疗)",
       "element": "",
-      "description": "咒法系(医疗)",
+      "description": "咒法系(医疗) · 1个标准动作 · 接触 · 一个接触到的物体或生物 · 立即 · 豁免 强韧无效(物体) · 抗力 可(物体)",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -940,6 +1016,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -954,7 +1031,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -966,7 +1043,14 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.holy.heal"
+      "icon": "sem:spell.holy.heal",
+      "castingTime": "1个标准动作",
+      "duration": "立即",
+      "targetText": "一个接触到的物体或生物",
+      "rangeText": "接触",
+      "saveText": "强韧无效(物体)",
+      "spellResistance": "可(物体)",
+      "components": "语言、姿势"
     },
     {
       "id": "pf1e-spell-technomancy",
@@ -1002,6 +1086,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -1016,7 +1101,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {

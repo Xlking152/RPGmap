@@ -3,6 +3,9 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { featureRule } from '../../src/rulesets/pf1e/gear.js';
+import { weaponGroupLabels } from '../../src/rulesets/pf1e/weapon-training.js';
+import { referenceSpellRules } from './pf1e-reference-spells.mjs';
 import { pf1eSpellIndexItem } from '../../src/rulesets/pf1e/spell-index.js';
 import {
   COMPENDIUM_PACK_CATEGORIES,
@@ -155,6 +158,30 @@ export function buildItemSummary(item, maxLength = COMPENDIUM_SUMMARY_MAX_LENGTH
   return `${text.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
 }
 
+const groupLabels = new Map(Object.entries({
+  feat:'专长', trait:'背景特质', background:'背景', classFeature:'职业特性',
+  magic:'魔法物品', consumable:'消耗品', ammo:'弹药', gear:'装备',
+  core:'核心职业', base:'基础职业', hybrid:'混合职业', unchained:'解放职业',
+  occult:'秘学职业', npc:'NPC 职业', mythic:'神话道途', prestige:'进阶职业',
+  automatic:'自动', assisted:'辅助', manual:'手动',
+}));
+
+function entryGroups(category, item, rulesetId) {
+  if (category === 'features') return [groupLabels.get(item.featureType || item.category) || '其他特性'];
+  if (category === 'classes') return [groupLabels.get(item.kind) || '其他职业'];
+  if (category === 'archetypes') return [cleanString(item.baseClassName, '其他变体').slice(0, 48)];
+  if (category === 'spells') return [groupLabels.get(item.spellMode) || '手动'];
+  if (category === 'monsters') return [cleanString(item.creatureType, '未分类生物').slice(0, 48)];
+  if (category === 'items' && item.category !== 'weapon') return [groupLabels.get(item.category) || '其他物品'];
+  if (category !== 'actions' && category !== 'items') return [];
+  if (item.check?.defenseStat === 'cmd') return ['战技'];
+  const actionId = category === 'items' ? item.actionId : item.id;
+  const weapons = rulesetId === 'pf1e' ? weaponGroupLabels(actionId) : [];
+  if (weapons.length) return weapons;
+  if (category === 'items' || String(actionId).startsWith('chm-weapon-')) return ['其他武器'];
+  return [item.category === 'attack' ? '其他攻击' : '其他动作'];
+}
+
 function classifySingleItem(packCategory, item) {
   if (packCategory && packCategory !== 'mixed' && CATEGORY_SET.has(packCategory)) {
     return packCategory;
@@ -226,6 +253,19 @@ function normalizePackEntries(pack, { source, readonly }) {
     if (!item.id) item.id = id;
     const name = cleanString(item.name, id);
     const category = classifySingleItem(pack.category, item);
+    if (pack.rulesetId === 'pf1e' && source !== 'user') {
+      if (category === 'features') {
+        const rule = featureRule(id);
+        if (rule) Object.assign(item, { automation:rule.mode, ruleSummary:rule.hint, enabled:!rule.toggle,
+          modifiers:structuredClone(rule.modifiers || []) });
+      }
+      if (category === 'classes' && Array.isArray(item.classFeatures)) {
+        for (const row of item.classFeatures) {
+          const rule = featureRule(row?.id);
+          if (rule?.category === 'classFeature') Object.assign(row, {automation:rule.mode, ruleSummary:rule.hint});
+        }
+      }
+    }
     if (pack.rulesetId === 'pf1e' && source === 'user' && category === 'spells') {
       // Imported text is searchable, never a source of built-in recipes.
       delete item.spellRule;
@@ -234,6 +274,8 @@ function normalizePackEntries(pack, { source, readonly }) {
       delete item.spellMode;
       delete item.automation;
     }
+    if (pack.rulesetId === 'pf1e' && category === 'monsters' && typeof item.creatureType === 'string' &&
+        isPlainObject(item.system?.identity) && !item.system.identity.creatureType) item.system.identity.creatureType = item.creatureType;
     const stats = category === 'monsters' ? monsterStats(item) : null;
     const spellLevel = extractSpellLevel(item);
     if (spellLevel !== null) hasSpellLevels = true;
@@ -349,6 +391,7 @@ export class CompendiumStore {
         if (!isValidCompendiumSegment(parsed.packId)) continue;
         const pack = normalizePackEntries(parsed.pack, { source, readonly });
         if (source === 'builtin' && safeRuleset === 'pf1e' && /^spells(?:-extended-[\w-]+)?\.json$/.test(entry.name)) pack.pf1eSpells = true;
+        if (source === 'builtin' && safeRuleset === 'pf1e' && /^actions(?:-extra)?\.json$/.test(entry.name)) pack.pf1eActions = true;
         if (this.cache.size >= 160) this.cache.delete(this.cache.keys().next().value);
         this.cache.set(fullPath,{stamp,pack});
         loaded.push(pack);
@@ -367,13 +410,36 @@ export class CompendiumStore {
     return this.builtinPacks.get(rulesetId);
   }
 
+  async _pf1eReference(builtin) {
+    if (!this.includeLocal) return null;
+    const root = path.join(this.userDir, '.reference');
+    const active = await readFile(path.join(root, 'active.json'), 'utf8').then(JSON.parse).catch(() => null);
+    if (!/^[a-f0-9-]{36}$/.test(active?.current || '')) return null;
+    const local = await this._readPacksFromDir(path.join(root, active.current), 'pf1e', { source: 'local', readonly: true });
+    const previous = this.reference;
+    if (previous && previous.local.length === local.length && local.every((p, i) => p === previous.local[i])) return previous;
+    this.originalEntries ??= new Map(builtin.flatMap(p => p.entries.map(e => [e.id,e])));
+    this.referenceCache = new WeakMap();
+    this.reference = { local, spells: referenceSpellRules(local, this.originalEntries) };
+    return this.reference;
+  }
+
   async pf1eSpellIndex() {
-    // The merged view allows local overrides. Only ship the immutable
-    // installation's spell packs as the authoritative cast registry.
+    // The merged search view allows overrides. The registry accepts only
+    // installation records and the checked mechanical fields of a known book.
     const packs = await this._loadBuiltinPacks('pf1e');
     this.spellIndex ||= packs.filter(pack => pack.pf1eSpells).flatMap(pack =>
       pack.entries.filter(entry => entry.category === 'spells').map(entry => pf1eSpellIndexItem(entry.item)));
-    return this.spellIndex;
+    const reference = await this._pf1eReference(packs);
+    if (!reference?.spells.size) return this.spellIndex;
+    return reference.index ||= this.spellIndex.concat([...reference.spells.values()].map(pf1eSpellIndexItem));
+  }
+
+  async pf1eActionIndex() {
+    const packs = await this._loadBuiltinPacks('pf1e');
+    this.actionIndex ||= packs.filter(pack => pack.pf1eActions).flatMap(pack =>
+      pack.entries.filter(entry => entry.category === 'actions').map(entry => entry.item));
+    return this.actionIndex;
   }
 
   async _loadMergedPacks(rulesetId) {
@@ -388,16 +454,19 @@ export class CompendiumStore {
       byPackId.set(pack.packId, pack);
     }
     if (safeRuleset === 'pf1e' && this.includeLocal) {
-      const root = path.join(this.userDir, '.reference');
-      const active = await readFile(path.join(root,'active.json'),'utf8').then(JSON.parse).catch(()=>null);
-      if (/^[a-f0-9-]{36}$/.test(active?.current || '')) {
-        const local = await this._readPacksFromDir(path.join(root,active.current),safeRuleset,{source:'local',readonly:true});
-        this.originalEntries ??= new Map(builtinPacks.flatMap(p => p.entries.map(e => [e.id,e])));
+      const reference = await this._pf1eReference(builtinPacks);
+      if (reference) {
+        const { local } = reference;
         for (const pack of local) {
           if (byPackId.has(pack.packId)) continue;
           const cached=this.referenceCache.get(pack);
           if (cached) { byPackId.set(pack.packId,cached); continue; }
           const entries = pack.entries.map(e => {
+            const compiled = e.category === 'spells' && reference.spells.get(e.id);
+            if (compiled) {
+              const item = { ...e.item, ...compiled };
+              return { ...e, facets: indexFacets(item, e.packId), item };
+            }
             const trusted = this.originalEntries.get(e.id);
             if (!trusted || trusted.category!==e.category) return e;
             // Keep reviewed mechanics; a source annotation cannot change an action.
@@ -463,6 +532,8 @@ export class CompendiumStore {
     bestiaryKind = '',
     packId = '',
     category = '',
+    group = '',
+    includeIndex = false,
     spellLevel = null,
     spellClass = '',
     school = '',
@@ -506,6 +577,8 @@ export class CompendiumStore {
     // Since _loadMergedPacks places user packs before builtin packs, first seen wins!
     const seenItemIds = new Set();
     const matched = [];
+    const categoryIndex = new Map();
+    const subgroup = cleanString(group);
     let total = 0;
     let hasSpellLevels = false;
 
@@ -539,6 +612,19 @@ export class CompendiumStore {
         if (targetSpellLevel !== null && (spellClass || !spellLevels
           ? level !== targetSpellLevel : !Object.values(spellLevels).includes(targetSpellLevel))) continue;
         if (queryTerms.length && !queryTerms.every(term => entry.searchTokens.includes(term))) continue;
+        // Count each visible ID once after applying pack precedence and search.
+        // A dagger belongs to multiple weapon groups, so the category count
+        // cannot be computed by summing its subgroups.
+        if (includeIndex || subgroup) {
+          const groups = entryGroups(entry.category, entry.item, safeRuleset);
+          if (includeIndex) {
+            const section = categoryIndex.get(entry.category) || { total: 0, counts: new Map() };
+            section.total++;
+            for (const key of groups) section.counts.set(key, (section.counts.get(key) || 0) + 1);
+            categoryIndex.set(entry.category, section);
+          }
+          if (subgroup && !groups.includes(subgroup)) continue;
+        }
         if (total++ < safeOffset || matched.length >= safeLimit) continue;
         matched.push({
           packId: entry.packId,
@@ -563,6 +649,8 @@ export class CompendiumStore {
     return {
       rulesetId: safeRuleset,
       total,
+      ...(includeIndex ? { categoryIndex: Object.fromEntries([...categoryIndex].map(([id, section]) =>
+        [id, { total: section.total, groups: Object.fromEntries(section.counts) }])) } : {}),
       offset: safeOffset,
       limit: safeLimit,
       hasSpellLevels,
@@ -749,7 +837,7 @@ export function createCompendiumStore({
       const store = (method === 'GET' || method === 'HEAD') &&
         !(typeof authenticate === 'function' && authenticate(req)) ? publicStore : privateStore;
       if (rawPathname === '/api/compendiums/pf1e-spell-index') {
-        if (method === 'GET' || method === 'HEAD') sendJson(res, 200, { spells: await store.pf1eSpellIndex() });
+        if (method === 'GET' || method === 'HEAD') sendJson(res, 200, { spells: await store.pf1eSpellIndex(), actions: await store.pf1eActionIndex() });
         else sendJson(res, 405, { error: 'method_not_allowed' });
         return true;
       }
@@ -779,6 +867,8 @@ export function createCompendiumStore({
           bestiaryKind: url.searchParams.get('bestiaryKind') || '',
           packId: url.searchParams.get('packId') || '',
           category: url.searchParams.get('category') || '',
+          group: url.searchParams.get('group') || '',
+          includeIndex: url.searchParams.get('includeIndex') === '1',
           spellLevel: url.searchParams.get('spellLevel'),
           spellClass: url.searchParams.get('spellClass') || '',
           spellMode: url.searchParams.get('spellMode') || '',

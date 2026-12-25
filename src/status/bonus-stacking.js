@@ -14,6 +14,9 @@ export const STATUS_BONUS_TYPES = Object.freeze([
   'armor',
   'shield',
   'naturalArmor',
+  'naturalEnhancement',
+  'naturalIncrease',
+  'racial',
   'sacred',
   'profane',
   'insight',
@@ -47,6 +50,9 @@ export const BONUS_TYPE_LABELS = Object.freeze({
   armor: '护甲',
   shield: '盾牌',
   naturalArmor: '天生护甲',
+  naturalEnhancement: '天生护甲增强',
+  naturalIncrease: '天生护甲增量',
+  racial: '种族',
   sacred: '神圣',
   profane: '亵渎',
   insight: '洞察',
@@ -66,9 +72,12 @@ function cleanText(value, fallback = '') {
   return text || fallback;
 }
 
+export const STATUS_CHANGE_MODES = new Set(['add', 'set', 'multiply', 'min', 'max']);
+
 export function normalizeBonusType(value) {
   if (value === undefined || value === null || value === '') return null;
   const text = cleanText(value);
+  if (text === 'natural') return 'naturalArmor';
   return STATUS_BONUS_TYPE_SET.has(text) ? text : null;
 }
 

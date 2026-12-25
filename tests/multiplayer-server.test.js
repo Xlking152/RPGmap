@@ -3339,7 +3339,7 @@ test('LAN house requests require GM review, revalidate movers, and return to the
   Object.assign(enemy, { x: 23.7, y: 12.5, floorId: portal.floorId });
   state.preferences.entitySystem.tokens = structuredClone(seed.tokens);
   state.preferences.worldV2 = maps.completeRegionWorld(state.preferences.worldV2);
-  const runtime = await startServer({}, dir);
+  const runtime = await startServer({ RPGMAP_MCP_ENABLED:'1', RPGMAP_MCP_READONLY:'1', RPGMAP_MCP_SECRET:'test-map-view' }, dir);
   let gm, player;
   t.after(async () => { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); });
   gm = await openAndHello(runtime.url, { name: 'Portal GM', requestedRole: 'gm' });
@@ -3348,7 +3348,17 @@ test('LAN house requests require GM review, revalidate movers, and return to the
   assert.equal((await ready).type, 'world.snapshot');
   const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
   gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Scout', defaultActorId: scout.actorId, ownership: { [scout.actorId]: 'owner' } }));
-  player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
+  const scoutAccess = await claim;
+  player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: scoutAccess.claimCode });
+  async function playerView(focusTokenId, refused = false) {
+    const response = await fetch(runtime.httpUrl + '/mcp', { method: 'POST', headers: {
+      'Content-Type': 'application/json', Authorization: 'Bearer test-map-view' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call',
+        params: { name: 'get_map_state', arguments: { view: 'player', viewerUserId: scoutAccess.user.id, focusTokenId } } }) });
+    const reply = await response.json();
+    assert.equal(Boolean(reply.result?.isError), refused);
+    return JSON.parse(reply.result.content[0].text);
+  }
   const source = waitForMessage(player.ws, m => m.type === 'vision.source.ack');
   player.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: scout.id }));
   await source;
@@ -3372,6 +3382,16 @@ test('LAN house requests require GM review, revalidate movers, and return to the
   for (const shuttered of [true, false, true, false]) {
     await mutate('scene.window.shutter', { featureId: 'market-east-win-south', shuttered });
     assert.equal(await visible(), !shuttered, 'enemy visibility behind the east courtyard window');
+    const result = await playerView(scout.id);
+    assert.equal(result.tokens.some(t => t.tokenId === enemy.id), !shuttered);
+    assert.equal(result.tokens.find(t => t.tokenId === scout.id).controlled, true);
+    assert.equal(result.interactions.windows.length, 1);
+    const nearby = result.interactions.windows[0];
+    assert.equal(nearby.featureId, 'market-east-win-south');
+    assert.equal(nearby.canToggleShutter, true);
+    assert.equal(nearby.available, !shuttered);
+    assert.ok(!('triggers' in result.interactions) && !('targets' in result.interactions));
+    assert.equal((await playerView(enemy.id, true)).code, 'vision_source_forbidden');
   }
   const result = (client, message) => {
     const done = waitForMessage(client.ws, m => m.type === 'portal.result');

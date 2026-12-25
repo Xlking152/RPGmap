@@ -1,5 +1,6 @@
 // Regenerate from the local extraction. Only explicitly selected source books and
 // structured mechanical fields enter the distribution. No book prose or images.
+import { spellComponents } from './pf1e-spell-fields.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,8 +39,7 @@ for (const item of scan.spells) {
     const value=item[field]?.split(/[。；;]/)[0].trim();
     if (value && value.length<=42 && !/[<>{}·]|译者|原文|https?|PFS/.test(value)) record[field]=value;
   }
-  const components=['语言','姿势','材料','器材','法器','神术器材'].filter(c=>item.components?.includes(c));
-  if (components.length) record.components=components.join('、');
+  Object.assign(record,spellComponents(item.components));
   if (old) {
     const updated=compilePf1eSpell({...old,...record,name:old.name,aliases:[name]});
     entries.set(id,updated);

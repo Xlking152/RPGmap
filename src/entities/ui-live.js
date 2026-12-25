@@ -149,6 +149,20 @@ export function createEntityUiTool(options = {}) {
       let actorSearch = '';
       let actorScope = 'all';
       let directoryTab = 'world';
+      let categoryIndex = null;
+      let catalogGeneration = 0;
+      async function refreshCategoryIndex() {
+        const generation = ++catalogGeneration;
+        if (directoryTab !== 'compendium' || !api.ruleset?.id || !windowNode.fetch) return;
+        const params = new URLSearchParams({ rulesetId: api.ruleset.id, limit: '1', includeIndex: '1' });
+        try {
+          const response = await windowNode.fetch(`/api/compendiums/search?${params}`, { cache: 'no-store' });
+          const data = response.ok ? await response.json() : null;
+          if (generation !== catalogGeneration || destroyed || data?.rulesetId !== api.ruleset.id) return;
+          categoryIndex = data.categoryIndex || null;
+          if (directoryTab === 'compendium') renderPanel();
+        } catch { /* Offline mode still offers the built-in shortcuts. */ }
+      }
       const foldStorageKey = `rpgmap.ui.directory-folds.v1.${worldStorageId(api)}`;
       const foldedDirectoryKeys = new Set();
       try {
@@ -603,12 +617,20 @@ export function createEntityUiTool(options = {}) {
 
       function collectModifiersFromForm(form) {
         const rows = [...form.querySelectorAll('[data-mod-row]')];
+        const ids = new Set(rows.map(row => row.dataset.modId).filter(Boolean));
         return rows.map((row, idx) => {
           const target = String(row.querySelector('[data-mod-target]')?.value || '').trim();
           const value = Number(row.querySelector('[data-mod-value]')?.value || 0);
           const bonusType = String(row.querySelector('[data-mod-bonus-type]')?.value || 'untyped').trim();
           if (!target || !Number.isFinite(value)) return null;
-          return { id: `mod-${idx + 1}`, target, value, bonusType, mode: 'add' };
+          let modId = row.dataset.modId;
+          if (!modId) {
+            let i = idx + 1;
+            while (ids.has(`mod-${i}`)) i++;
+            modId = `mod-${i}`;
+            ids.add(modId);
+          }
+          return { id: modId, target, value, bonusType, mode: row.dataset.modMode || 'add', label: row.dataset.modLabel || '' };
         }).filter(Boolean);
       }
       function requireRuntimeEdit(actor, record) {
@@ -719,6 +741,7 @@ export function createEntityUiTool(options = {}) {
         if (!canControl) return null;
         return {
           token,
+          actor: api.tokens?.resolveActor?.(token.id)?.actor || null,
           actorId: String(token.actorId || ''),
           synthetic: token.actorLink === false,
           sceneId: activeSceneId(api),
@@ -770,7 +793,7 @@ export function createEntityUiTool(options = {}) {
           hasPresets: actorPresets.length > 0,
           legacyMarkerCount,
           worldModel,
-          compendiumModel,
+          compendiumModel, categoryIndex,
           renderActorCard: (actor, subfolders) => renderActorDirectoryCard(actor, subfolders, counts, canManageStructure),
           foldedKeys: foldedDirectoryKeys,
           unit,
@@ -1004,6 +1027,10 @@ export function createEntityUiTool(options = {}) {
             canEdit: canEditActions,
             canCast: canCastActions,
             quickSpell: api.actions?.quickSpell,
+            cardPack: api.ruleset?.actor?.ruleCards?.pack,
+            derived,
+            canEditCards: canEditActions && actorSheet.context.editable,
+            spellcasting: derived?.spellcasting,
             activeCategory: actionFilters.get(record.key) || 'all',
           })}`;
         }
@@ -1380,6 +1407,7 @@ export function createEntityUiTool(options = {}) {
           const nextTab = tabButton.dataset.directoryTab === 'compendium' ? 'compendium' : 'world';
           if (directoryTab !== nextTab) {
             directoryTab = nextTab;
+            if (nextTab === 'compendium') { categoryIndex = null; void refreshCategoryIndex(); }
             renderPanelNow();
           }
           return;
@@ -1464,8 +1492,11 @@ export function createEntityUiTool(options = {}) {
           } catch (error) { setStatus(`删除子文件夹失败：${error?.message || error}`); }
           return;
         }
-        if (event.target.closest('[data-compendium-open-browser]')) {
-          void import('../ui/compendium-browser.js').then(({ openCompendiumBrowser }) => openCompendiumBrowser(api));
+        const openCatalog = event.target.closest('[data-compendium-open-browser]');
+        if (openCatalog) {
+          const category = openCatalog.dataset.compendiumOpenBrowser || 'all';
+          void import('../ui/compendium-browser.js').then(({ openCompendiumBrowser }) =>
+            openCompendiumBrowser(api, { category, query: category === 'all' ? actorSearch : '' }));
           return;
         }
         if (event.target.closest('[data-compendium-pack-import]')) {
@@ -1578,7 +1609,14 @@ export function createEntityUiTool(options = {}) {
             ? { actorId: selected.actorId, tokenId: selected.token.id, sceneId: selected.sceneId, action: structuredClone(action) }
             : { actorId: selected.actorId, action: structuredClone(action) };
           try {
-            await api.world.performOperations([{ type: 'actor.action.upsert', payload }], { source: 'directory:action.grant' });
+            const grant = isCompendium && selected.actor && api.ruleset?.actor?.ruleCards?.grant?.(selected.actor, 'spells', action);
+          if (grant && !grant.changed) return setStatus('角色已拥有此法术');
+          if (grant) {
+            if (!await performCanonicalRuntimeOperation(grant.operation, {
+              source: 'compendium:spell.grant', actorId: selected.actorId,
+              tokenId: selected.synthetic ? selected.token.id : null, sceneId: selected.sceneId,
+            })) return;
+          } else await api.world.performOperations([{ type: 'actor.action.upsert', payload }], { source: 'directory:action.grant' });
             setStatus(`已将「${action.name}」添加到选中角色`);
           } catch (error) { setStatus(`添加技能失败：${error?.message || error}`); }
           return;
@@ -1609,7 +1647,9 @@ export function createEntityUiTool(options = {}) {
           const feature = allCompendiumFeatures().find(entry => String(entry?.id || entry?.name) === String(featId));
           if (!feature) return;
           try {
-            if (!await performCanonicalRuntimeOperation({ type: 'feature.upsert', feature: structuredClone(feature) }, {
+            const grant = selected.actor && api.ruleset?.actor?.ruleCards?.grant?.(selected.actor, 'features', feature);
+            if (grant && !grant.changed) return setStatus('角色已拥有此项专长或特性');
+            if (!await performCanonicalRuntimeOperation(grant?.operation || { type: 'feature.upsert', feature: structuredClone(feature) }, {
               source: 'compendium:feature.grant',
               actorId: selected.actorId,
               tokenId: selected.synthetic ? selected.token.id : null,
@@ -1886,6 +1926,10 @@ export function createEntityUiTool(options = {}) {
           if (!requireRuntimeEdit(actor, record)) return;
           const operation = decodeEntityData(operationNode.dataset.actorOperation);
           if (!operation) return;
+          if (operation.type === 'casting.prepare') {
+            const options = operationNode.closest('[data-prepare-options]');
+            if (options) operation.metamagic = Array.from(options.querySelectorAll('[data-prepare-meta]:checked'), node => node.value);
+          }
           const confirmation = operationNode.dataset.operationConfirm;
           if (confirmation && !windowNode.confirm?.(confirmation)) return;
           const prompts = decodeEntityData(operationNode.dataset.operationPrompts);
@@ -1946,7 +1990,7 @@ export function createEntityUiTool(options = {}) {
             const match = actorActions.find(item => String(item?.id) === targetActionId);
             if (!match) return;
             if (!targetToken) { setStatus('请从地图上的具体棋子角色卡施放技能'); return; }
-            if (api.actions?.quickSpell?.(match)) {
+            if (api.actions?.quickSpell?.(match) || api.actions?.activeAbility?.(match, actor)) {
               api.actions.beginCast({ action: match, casterTokenId: targetToken.id, casterActorId: actor.id });
               return;
             }
@@ -2428,6 +2472,71 @@ export function createEntityUiTool(options = {}) {
           renderSheetRecord(record);
           return;
         }
+        const cards = api.ruleset?.actor?.ruleCards;
+        if (cards?.pack && event.target.closest('[data-sheet-card-export]')) {
+          const { pack, unsupported } = cards.pack.exportActor(previewActor);
+          if (!pack.cards.length) { setStatus('尚无可导出的规则卡。旧自定义动作可用「导出 JSON」保存。'); return; }
+          if (unsupported.length && !windowNode.confirm?.(`${unsupported.length} 个旧动作或无效卡片无法转换为规则卡，包括「${unsupported.slice(0, 3).join('、')}」。可用原有导出功能另存。继续导出其余 ${pack.cards.length} 张？`)) return;
+          const { downloadCardPack } = await import('../ui/rule-card-dialog.js');
+          const count = downloadCardPack(pack, documentNode);
+          setStatus(count === 1 ? `已导出 ${pack.cards.length} 张规则卡` : `卡包较大，请分别下载 ${count} 份`);
+          return;
+        }
+        const cardEditor = event.target.closest('[data-sheet-rule-card-new], [data-sheet-feature-edit], [data-sheet-active-card], [data-sheet-card-remove]');
+        const cardFeatureId = cardEditor?.dataset.sheetFeatureEdit;
+        const featureToEdit = cardFeatureId && previewActor.system.features?.find(f => f.id === cardFeatureId);
+        if (cards && cardEditor && (!cardFeatureId || featureToEdit?.ruleCard)) {
+          event.preventDefault();
+          const sheet = createLiveActorSheet(actor, context.token, record, { canRuntimeEdit: true });
+          if (!sheet.context.editable) return;
+          const snapshot = resolveStatusUiSnapshot(api, { actorId: actor.id, ...(context.token ? { tokenId: context.token.id } : {}) });
+          try {
+            const actionId = cardEditor.dataset.sheetActiveCard || cardEditor.dataset.sheetCardRemove;
+            const savedAction = actionId && previewActor.system.actions?.find(a => a.id === actionId);
+            const activeCard = savedAction && cards.pack?.active.fromAction(savedAction);
+            if (actionId && activeCard?.type !== 'ability') return;
+            if (cardEditor.dataset.sheetCardRemove) {
+              if (!windowNode.confirm?.('确定移除规则卡「' + activeCard.name + '」？')) return;
+              const op = cards.pack.operation(cards.pack.wrap([activeCard]), { expected: activeCard, remove: true });
+              await stageOrApplyEdit(record, context, { operation: op, source: 'entities:ruleCard.remove',
+                summaryLine: '移除主动卡「' + activeCard.name + '」' });
+              return;
+            }
+            const { openRuleCardDialog } = await import('../ui/rule-card-dialog.js');
+            openRuleCardDialog({
+              activeCard, startActive: cardEditor.dataset.sheetRuleCardNew === 'active',
+              onPack: async (operation, preview) => {
+                const current = resolveSheetRecord(record);
+                if (!current?.actor || current.actor.id !== actor.id || current.token?.id !== context.token?.id) return false;
+                actionFilters.set(record.key, 'all');
+                featFilterMap.set(record.key, 'all');
+                const summaryLine = preview.rows.length === 1 ? (preview.rows[0].mode === 'passive' ? '被动卡' : '主动卡') +
+                  '「' + preview.rows[0].name + '」 · ' + preview.rows[0].detail
+                  : `导入 ${preview.changed} 张规则卡，跳过 ${preview.skipped} 张相同卡片`;
+                return stageOrApplyEdit(record, current, { operation, source: 'entities:ruleCard.import', summaryLine });
+              },
+              service: cards, actor: previewActor, effects: snapshot.statuses, feature: featureToEdit,
+              documentNode, requiresApproval: sheet.context.requiresApproval,
+              onSave: async (card, cardId, original) => {
+                const current = resolveSheetRecord(record);
+                if (!current?.actor || current.actor.id !== actor.id || current.token?.id !== context.token?.id) return false;
+                const operation = { type: 'ruleCard.upsert', card };
+                if (cardId) Object.assign(operation, { cardId, expectedCard: original });
+                else if (sheet.context.requiresApproval) {
+                  // Draft operations must point to the same instance across local replays and approval.
+                  operation.cardId = 'card-' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
+                  operation.create = true;
+                }
+                featFilterMap.set(record.key, 'all');
+                return stageOrApplyEdit(record, current, {
+                  operation, source: 'entities:ruleCard.upsert',
+                  summaryLine: `规则卡「${card.name}」 · ${cards.describe(card, previewActor)}`,
+                });
+              },
+            });
+          } catch (error) { setStatus('无法打开规则卡 · ' + error.message); }
+          return;
+        }
         if (event.target.closest('[data-sheet-feature-new]')) {
           editingFeatureMap.set(record.key, { id: '', name: '', category: 'feat', enabled: true, description: '', modifiers: [] });
           renderSheetRecord(record);
@@ -2452,7 +2561,9 @@ export function createEntityUiTool(options = {}) {
           if (!match) return;
           const nextEnabled = match.enabled === false;
           await stageOrApplyEdit(record, context, {
-            operation: { type: 'feature.upsert', feature: { ...match, enabled: nextEnabled } },
+            operation: match.ruleCard && cards
+              ? { type: 'ruleCard.upsert', cardId: match.id, expectedCard: cards.export(match), card: { ...cards.export(match), enabled: nextEnabled } }
+              : { type: 'feature.upsert', feature: { ...match, enabled: nextEnabled } },
             summaryLine: `${nextEnabled ? '启用' : '停用'}特质「${match.name}」`,
             source: 'entities:feature.toggle',
           });
@@ -2463,8 +2574,10 @@ export function createEntityUiTool(options = {}) {
           const featId = featDelBtn.dataset.sheetFeatureDelete;
           const match = (previewActor.system?.features || []).find(f => String(f.id) === String(featId));
           await stageOrApplyEdit(record, context, {
-            operation: { type: 'feature.delete', featureId: featId },
-            summaryLine: `删除特质「${match?.name || featId}」`,
+            operation: match?.ruleCard && cards
+              ? { type: 'ruleCard.delete', cardId: featId, expectedCard: cards.export(match) }
+              : { type: 'feature.delete', featureId: featId },
+            summaryLine: `删除${match?.ruleCard ? '规则卡' : '特质'}「${match?.name || featId}」`,
             source: 'entities:feature.delete',
           });
           return;
@@ -2577,7 +2690,10 @@ export function createEntityUiTool(options = {}) {
               }
             : null;
           const hasValuePoints = fd.has('valuePoints');
+          const priorItem = editingItemMap.get(record.key);
           const item = {
+            ...(priorItem?.category === category && priorItem.actionId ? { actionId: priorItem.actionId } : {}),
+            ...(priorItem?.category === category && priorItem.slot ? { slot: priorItem.slot } : {}),
             id: itemId,
             name,
             category,
@@ -2616,13 +2732,15 @@ export function createEntityUiTool(options = {}) {
           const featId = featForm.dataset.featureId || `feat_${Date.now().toString(36)}`;
           const feature = {
             id: featId,
+            ...(fd.has('choice') ? { choice: String(fd.get('choice') || '') } : {}),
+            ...(fd.has('weaponActionId') ? { weaponActionId: String(fd.get('weaponActionId') || '') } : {}),
             name,
             category: String(fd.get('category') || 'feat'),
             ...(String(fd.get('icon') || '').trim() ? { icon: String(fd.get('icon')).trim() } : {}),
             ...(String(fd.get('iconTone') || '').trim() ? { iconTone: String(fd.get('iconTone')).trim() } : {}),
             enabled: fd.get('enabled') === 'on',
             description: String(fd.get('description') || '').trim(),
-            modifiers: collectModifiersFromForm(featForm),
+            ...(featForm.querySelector('[data-sheet-mod-rows]') ? { modifiers: collectModifiersFromForm(featForm) } : {}),
           };
           editingFeatureMap.delete(record.key);
           await stageOrApplyEdit(record, context, {
@@ -2811,7 +2929,12 @@ export function createEntityUiTool(options = {}) {
         if (event.target.matches('[data-sheet-skill-field]')) {
           const skillId = event.target.dataset.skillId;
           const field = event.target.dataset.sheetSkillField;
-          const existing = (previewActor.system?.skills || []).find(s => String(s.id || s.key) === String(skillId));
+          let existing = (previewActor.system?.skills || []).find(s => String(s.id || s.key) === String(skillId));
+          if (!existing && String(skillId).startsWith('granted-')) {
+            const skill = api.ruleset?.actor?.derive(previewActor)?.checks?.skills?.find(s => s.id === skillId && s.granted);
+            if (skill) existing = { id: skill.id, name: skill.name, ability: skill.baseAbility || skill.ability,
+              classSkill: skill.baseClassSkill ?? skill.classSkill, ranks: 0, misc: 0 };
+          }
           if (!existing) return;
           const nextVal = event.target.type === 'checkbox' ? event.target.checked : Math.trunc(Number(event.target.value) || 0);
           const updated = { ...existing, [field]: nextVal };
@@ -3229,6 +3352,7 @@ export function createEntityUiTool(options = {}) {
           }
         });
       }
+      api.on('compendium:packs-change', refreshCategoryIndex);
       api.on('measurement:unit-change', () => {
         renderAllSheets();
       });

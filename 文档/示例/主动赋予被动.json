@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "ruleset": "pf1e",
+  "cards": [
+    {
+      "mode": "active", "type": "ability", "id": "rc-stance", "name": "稳住架势",
+      "rangeMeters": 0, "targeting": { "mode": "self" }, "check": { "kind": "none" },
+      "effects": {
+        "modifier": {
+          "name": "专注近战", "when": "melee", "trigger": "always", "rounds": 3,
+          "changes": [
+            { "target": "system.combat.attack", "mode": "add", "value": 1, "bonusType": "competence" }
+          ]
+        }
+      }
+    },
+    {
+      "mode": "active", "type": "ability", "id": "rc-weaken", "name": "扰乱心神",
+      "rangeMeters": 9, "targeting": { "mode": "single" },
+      "check": { "kind": "save", "saveAbility": "will", "dc": 15, "saveOutcome": "negates" },
+      "effects": {
+        "modifier": {
+          "name": "失去专注", "trigger": "onSaveFail", "rounds": null,
+          "changes": [
+            { "target": "system.combat.attack", "mode": "add", "value": -1, "bonusType": "untyped" }
+          ]
+        }
+      }
+    }
+  ]
+}

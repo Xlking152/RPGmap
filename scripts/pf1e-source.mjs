@@ -1,3 +1,4 @@
+import { inheritSpellFields, spellComponents } from './pf1e-spell-fields.mjs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -60,8 +61,8 @@ export function readLevels(text) {
   }
   return result;
 }
-const label = /^(派系|系别|学派|法术等级|等级|环位|环阶|施法时间|施法动作|成分|法术成分|构成|施法成分|范围|距离|射程|目标|区域|效果|作用范围|持续时间|持续|豁免检定|豁免|法术抗力|抗力|领域|子域|血脉|奥秘|描述|法术描述)\s*[:;]?\s*(.*)$/;
-const fields = { 施法时间:'castingTime', 施法动作:'castingTime', 成分:'components', 法术成分:'components', 构成:'components', 施法成分:'components', 范围:'rangeText', 距离:'rangeText', 射程:'rangeText', 目标:'targetText', 区域:'areaText', 作用范围:'areaText', 效果:'effectText', 持续时间:'duration', 持续:'duration', 豁免检定:'saveText', 豁免:'saveText', 法术抗力:'spellResistance', 抗力:'spellResistance' };
+const label = /^(派系|系别|学派|法术等级|等级|环位|环阶|施法时间|施放时间|施法动作|动作(?=\s*:)|成分|法术成分|构成|施法成分|材料成分|组成部分|范围|距离|射程|目标或区域|法术目标|目标|区域|效果|作用范围|持续时间|持续|豁免检定|豁免|法术抗力|抗力|领域|子域|血脉|奥秘|描述|法术描述)\s*[:;]?\s*(.*)$/;
+const fields = { 施放时间:'castingTime', 动作:'castingTime', 材料成分:'components', 组成部分:'components', 目标或区域:'targetText', 法术目标:'targetText', 施法时间:'castingTime', 施法动作:'castingTime', 成分:'components', 法术成分:'components', 构成:'components', 施法成分:'components', 范围:'rangeText', 距离:'rangeText', 射程:'rangeText', 目标:'targetText', 区域:'areaText', 作用范围:'areaText', 效果:'effectText', 持续时间:'duration', 持续:'duration', 豁免检定:'saveText', 豁免:'saveText', 法术抗力:'spellResistance', 抗力:'spellResistance' };
 const slug = s => s.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const digest = v => createHash('sha256').update(v).digest('hex').slice(0,16);
 
@@ -96,6 +97,9 @@ export function scanSpells(lines, file, source, audit = []) {
       clean.match(/^([^a-zA-Z]{1,30}?)\s*([A-Za-z][A-Za-z ,’'.-]{1,85})$/);
     let name = (match?.[1] || clean).trim();
     const englishName = (match?.[2] || '').trim();
+    // A heading can start before the HTML anchor (e.g. 目盲/ + 耳聋术).
+    const prefix = sourceAnchor && rows[start-1];
+    if (englishName.includes('/') && /^[\u3400-\u9fff]{1,10}\/$/.test(prefix) && !name.includes('/')) name = prefix + name;
     if (/^power word[, ]/i.test(englishName) && !name.includes('真言术')) name='真言术:'+name;
     if (!/[\u3400-\u9fff]/.test(name) || name.length>26 || /[。;，,]|https?|[()]/.test(name) || !Object.keys(spellLevels).length || !school) {
       audit.push({file,sourceAnchor,title,school,levels,reason:'核对名称、学派或法表'}); continue;
@@ -107,8 +111,10 @@ export function scanSpells(lines, file, source, audit = []) {
     let k = levelAt+1;
     if (rows[k] === levels) k++;
     for (; k < Math.min(rows.length,levelAt+20); k++) {
-      const part = label.exec(rows[k]);
-      if (!part || part[1].includes('描述') || rows[k].includes('。') || rows[k].length > 160) break;
+      if (/^(施法|法术效果)$/.test(rows[k])) continue;
+      if (k===levelAt+1 && /^(?:圣武士|牧师|法师|术士|游侠|德鲁伊)\s*\d/.test(rows[k]) && label.test(rows[k+1] || '')) continue;
+      const part = label.exec(rows[k].replace(/。$/,''));
+      if (!part || part[1].includes('描述') || rows[k].slice(0,-1).includes('。') || rows[k].length > 160) break;
       const field = fields[part[1]];
       let value = part[2];
       if (!value && rows[k+1] && !label.test(rows[k+1]) && !rows[k+1].startsWith('¶')) value = rows[++k];
@@ -280,6 +286,11 @@ export async function scanBook(dir, starter = []) {
     if (prefix) { item.school=prefix[1]+'系'; item.name=item.name.slice(prefix[0].length); continue; }
     const base = slug(item.englishName).replace(/-(greater|lesser|mass|communal)$/,'');
     item.school=schools.get(base) || item.school;
+  }
+  inheritSpellFields(spells);
+  for (const spell of spells) {
+    const {components, ...costs}=spellComponents(spell.components);
+    Object.assign(spell,costs);
   }
   const spellLists=await reconcileLists(dir,pages,spells);
   for (const {id,role,rank,current,file} of spellLists.conflicts) {

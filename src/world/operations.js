@@ -12,7 +12,11 @@ import { normalizeStatusDefinition, stableHash } from '../status/model.js';
 import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
 import { applyPartyRequest, playerSceneId, routeMessage, validateGroups } from './scene-parties.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
-import { applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
+import { dueSpellEffects, applySpellRounds, stabilizeParticipant } from '../actions/spell-round.js';
+import { applyAbilityCastToState, applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
+import { groupCheck } from '../dice/group-check.js';
+import { resolveActorEffects, resolveStatuses } from '../status/model.js';
+import { applySceneWeapon } from '../actions/weapon-attack.js';
 import { applySceneManeuver } from '../actions/combat-maneuver.js';
 import { createDefaultActor, normalizeActorDocument, performActorOperation } from '../actor/model.js';
 import { normalizeActorPublicProfile } from '../actor/public-profile.js';
@@ -63,7 +67,7 @@ import { isCurrentRuntimeOperationInput } from '../engine/state-access.js';
 import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
 import { registeredInfiniteHorrorRuleset } from '../ruleset/index.js';
 import { createDefaultSceneSettings } from './scene-defaults.js';
-import { validateActionDefinition } from '../actions/model.js';
+import { MAX_ACTOR_ACTIONS, validateActionDefinition } from '../actions/model.js';
 import {
   DEFAULT_LIGHT_COLOR,
   MAX_SCENE_LIGHTS,
@@ -154,6 +158,9 @@ const OPERATION_TYPES = new Set([
   'scene.area.undo',
   'scene.spell.cast',
   'scene.maneuver',
+  'scene.weapon',
+  'scene.ability',
+  'scene.groupCheck',
   'scene.spell.undo',
   'scene.reset',
   'scene.environment.reset',
@@ -984,6 +991,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
   }
 
   if (type === 'actor.action.upsert' || type === 'actor.action.remove') {
+    const requestedId = String(type === 'actor.action.upsert' ? payload.action?.id : payload.actionId).trim();
+    if (context.ruleset?.id === 'pf1e' && requestedId.startsWith('pf1e-power-'))
+      fail('资源授予的能力随来源更新，请调整对应特性', 'card_edit_required');
     const tokenId = payload.tokenId == null || payload.tokenId === '' ? null : identifier(payload.tokenId, 'tokenId');
     const scene = tokenId ? (payload.sceneId ? sceneById(world, payload.sceneId) : activeScene(world)) : null;
     const tokenRecord = tokenId ? tokenById(scene, tokenId) : null;
@@ -1049,7 +1059,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       if (!validated.valid) fail(validated.errors.join('; '), 'invalid_action');
       const idx = targetContainer.list.findIndex(item => String(item?.id) === validated.action.id);
       if (idx < 0) {
-        if (targetContainer.list.length >= 128) fail('Actor actions limit reached (128)', 'actor_action_limit');
+        if (targetContainer.list.length >= MAX_ACTOR_ACTIONS) fail('角色动作数量超过 ' + MAX_ACTOR_ACTIONS, 'actor_action_limit');
         targetContainer.list.push(validated.action);
       } else {
         targetContainer.list[idx] = validated.action;
@@ -1206,6 +1216,10 @@ function applyCanonicalOperation(state, operation, context = {}) {
   if (type === 'actor.runtime.perform') {
     const scene = sceneById(world, payload.sceneId);
     const runtimeOperation = object(payload.operation, 'actor.runtime.perform.operation');
+    // Resolve the current scoped actor after prior operations in this transaction.
+    const applyRuntime = (actor, token) => performActorOperation(actor, runtimeOperation, {
+      ...context, actor, token, effects: resolveActorEffects(actor, world.statusDefinitions),
+    });
     if (payload.tokenId != null) {
       const { index, token } = tokenById(scene, payload.tokenId);
       const baseRecord = actorById(world, token.actorId);
@@ -1213,7 +1227,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
         if (!context.ruleset) fail('Actor runtime operation requires Ruleset', 'ruleset_required');
         const currentDelta = normalizeActorDelta(baseRecord.actor, token.actorDelta, { ruleset: context.ruleset });
         const resolved = normalizeActorDocument(mergeActorDelta(baseRecord.actor, currentDelta), { ruleset: context.ruleset });
-        const applied = performActorOperation(resolved, runtimeOperation, { ...context, token, actor: resolved });
+        const applied = applyRuntime(resolved, token);
         if (!applied.changed) fail('Actor runtime operation was rejected', applied.blocked || 'actor_operation_blocked');
         scene.tokens[index] = {
           ...token,
@@ -1224,7 +1238,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
         };
         return { action: type, sceneId: String(scene.id), tokenId: String(token.id), actorId: String(token.actorId), synthetic: true };
       }
-      const applied = performActorOperation(baseRecord.actor, runtimeOperation, { ...context, token, actor: baseRecord.actor });
+      const applied = applyRuntime(baseRecord.actor, token);
       if (!applied.changed) fail('Actor runtime operation was rejected', applied.blocked || 'actor_operation_blocked');
       world.actors[baseRecord.index] = baseRecord.actor;
       return { action: type, sceneId: String(scene.id), tokenId: String(token.id), actorId: String(token.actorId), synthetic: false };
@@ -1234,7 +1248,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       fail('Monster, NPC, and summon runtime operations require tokenId', 'instance_target_required');
     }
     if (!context.ruleset) fail('Actor runtime operation requires Ruleset', 'ruleset_required');
-    const applied = performActorOperation(record.actor, runtimeOperation, { ...context, actor: record.actor });
+    const applied = applyRuntime(record.actor);
     if (!applied.changed) fail('Actor runtime operation was rejected', applied.blocked || 'actor_operation_blocked');
     world.actors[record.index] = record.actor;
     return { action: type, actorId: String(record.actor.id), synthetic: false };
@@ -1611,9 +1625,33 @@ function applyCanonicalOperation(state, operation, context = {}) {
       resetScope: type === 'scene.clear' ? 'scene' : 'environment' };
   }
 
-  if (type === 'scene.maneuver') {
+  if (type === 'scene.groupCheck') {
+    // Resolve on the transaction draft, after preceding buffs, movements or equipment changes.
+    if (!['gm', 'offline'].includes(context.source?.role)) fail('仅 GM 可以发起团检', 'group_check_gm_only');
+    const scene = activeScene(world);
+    if (scene.id !== payload.sceneId) fail('当前场景已切换', 'scene_content_conflict');
+    const { tokenIds, check, formula, dc, fear } = payload;
+    const { ruleset, rng } = context;
+    if (!Array.isArray(tokenIds) || !tokenIds.length || tokenIds.length > 32 || new Set(tokenIds).size !== tokenIds.length) {
+      fail('请选择 1 至 32 个不同的棋子', 'invalid_group_check');
+    }
+    const members = tokenIds.map(tokenId => {
+      const { token } = tokenById(scene, tokenId);
+      const actor = resolveTokenActor(world, token.id, { ruleset }).actor;
+      const { statuses: effects } = resolveStatuses({ schemaVersion: 4, actors: [actor], tokens: [token],
+        statusDefinitions: world.statusDefinitions || [] }, { actor, token, ruleset });
+      return { tokenId, actor, effects, name: token.name || actor.name || tokenId };
+    });
+    const rolled = groupCheck(members, ruleset, { formula, check, dc, rng, fear: fear === true });
+    applyCanonicalOperation(state, { type: 'chat.append', payload: {
+      event: 'roll', text: rolled.text, data: { tokenIds },
+    } }, context);
+    return { action: type, resolutionId: identifier(payload.resolutionId, 'resolutionId'), ...rolled };
+  }
+  if (type === 'scene.maneuver' || type === 'scene.weapon' || type === 'scene.ability') {
     const mapPackage = operationMapForScene(context, activeScene(world));
-    const applied = applySceneManeuver(state, payload, { ...context, mapPackage });
+    const apply = type === 'scene.ability' ? applyAbilityCastToState : type === 'scene.weapon' ? applySceneWeapon : applySceneManeuver;
+    const applied = apply(state, payload, { ...context, mapPackage });
     Object.assign(state, applied.state);
     return applied.result;
   }
@@ -2092,6 +2130,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const scene = activeScene(world);
     const current = scene.tokens?.find(token => token.id === combat.combatants[combat.turnIndex]?.tokenId);
     setCombatTurnOrigin(combat, current?.placement === 'map' && !current.hidden ? current : null);
+    const due = combat.round > previousRound ? dueSpellEffects(world, scene, combat, context.ruleset) : [];
     const advanced = advanceStatusDurations({
       schemaVersion: 4,
       actors: world.actors || [],
@@ -2099,6 +2138,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       statusDefinitions: world.statusDefinitions || [],
     }, {
       roundAdvanced: combat.round > previousRound,
+      ...(world.ruleset?.id === 'pf1e' && { combatantTokenIds: new Set(combat.combatants.map(c => c.tokenId)) }),
       now: String(context.now || new Date().toISOString()),
       round: combat.round,
       turn: combat.turnIndex,
@@ -2111,7 +2151,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
     } else world.actors = advanced.state.actors;
     scene.tokens = advanced.state.tokens;
     world.statusDefinitions = advanced.state.statusDefinitions;
+    const check = stabilizeParticipant(state,combat,context);
+    const receipts = due.length ? applySpellRounds(state, due, context) : [];
+    if (check) receipts.unshift(check);
     return {
+      ...(receipts.length && { ongoing: receipts }),
       action: type,
       round: combat.round,
       turnIndex: combat.turnIndex,
@@ -2265,7 +2309,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
       }
       results.push(applyCanonicalOperation(state, operation, operationContext));
       if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.') || operation.type.startsWith('scene.spell.')
-        || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear', 'scene.maneuver'].includes(operation.type)) {
+        || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear', 'scene.maneuver', 'scene.weapon', 'scene.ability'].includes(operation.type)) {
         entityProjectionDirty = true;
       }
       if (generated.length) {
@@ -2287,6 +2331,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
   }
   const shouldRecheckMovement = operations.some(operation => operation.type.startsWith('actor.')
     || operation.type.startsWith('scene.spell.')
+    || operation.type === 'scene.weapon' || operation.type === 'scene.ability'
     || operation.type.startsWith('status.')
     || ['token.actorDelta.replace', 'token.upsert', 'token.create'].includes(operation.type));
   const movementAdjudicationChanged = shouldRecheckMovement

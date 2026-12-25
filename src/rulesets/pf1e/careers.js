@@ -16,12 +16,55 @@ const skillAttributes = {
 };
 export function careerSkill(skillId) {
   const name = Object.hasOwn(skillLabels,skillId)?skillLabels[skillId]:skillId;
-  const ability = Object.keys(skillAttributes).find(k=>skillAttributes[k].includes(name)) || 'int';
+  const ability = Object.keys(skillAttributes).find(k=>skillAttributes[k].includes(name?.split?.(/[（(]/)[0])) || 'int';
   return { id:skillId,name,ability };
 }
-function skillKey(s) {
+export function skillKey(s) {
   return (careerSkill(s).name||'').replaceAll('(','（').replaceAll(')','）').replace('手艺','工艺')
-    .replace('辨识法术','法术辨识').replace('奥术','奥秘').replace('逃脱','脱逃');
+    .replace('辨识法术','法术辨识').replace('奥术','奥秘').replace('逃脱','脱逃')
+    .replace('体操','特技').replace('杂技','特技').replace('潜行','隐匿').replace('欺骗','唬骗')
+    .replace('知识（神秘）','知识（奥秘）').replace('知识（地城）','知识（地下城）')
+    .replace(/知识（(?:本地|当地)）/,'知识（地方）').replace('工艺（炼金）','工艺（炼金术）');
+}
+const knowledge = '奥秘 地下城 工程 地理 历史 地方 自然 贵族 位面 宗教'.split(' ').map(area => `知识（${area}）`);
+const fields = ['Arcana','Dungeons','Engineering','Geography','History','Local','Nature','Nobility','Planes','Religion'];
+export const standardSkills = Object.freeze({...skillLabels,...Object.fromEntries(fields.map((area,i)=>['knowledge'+area,knowledge[i]]))});
+const standard = Object.values(standardSkills);
+export function selectableSkills(system) {
+  const all = [...(system?.skills || [])];
+  const existing = new Set(all.map(s => skillKey(s.name)));
+  for (const name of standard) if (!existing.has(name)) all.push(careerSkill(name));
+  return all;
+}
+
+// Show a granted bonus even on a sheet which has never invested in the skill.
+// Zero-rank rows disappear with the last source. Training them makes them real.
+export function grantedSkills(system, active, named) {
+  const additions = new Set();
+  const add = name => name === '知识' ? knowledge.forEach(k => additions.add(k)) : additions.add(name);
+  for (const { rule, entry } of active) {
+    const spec = rule.skill;
+    if (rule.select === 'skill' && entry.choice && standard.includes(entry.choice)) add(entry.choice);
+    if (spec?.choice && rule.options.includes(entry.choice)) add(entry.choice);
+    if (spec?.choice !== 'one') spec?.matches?.forEach(add);
+    spec?.trained?.forEach(add);
+    rule.skills?.forEach(add);
+    if (spec?.values) Object.keys(spec.values).forEach(add);
+  }
+  if (named) for (const item of named.values()) add(item.name);
+  if (!additions.size) return system.skills;
+  const result = [...system.skills];
+  const existing = new Set(system.skills.map(s => skillKey(s.name)));
+  const known = new Set(system.classes.flatMap(c => c.classSkills || []).map(skillKey));
+  for (const name of additions) {
+    const key = skillKey(name);
+    if (existing.has(key)) continue;
+    existing.add(key);
+    const id = 'granted-' + key;
+    if (system.skills.some(s => s.id === id)) continue;
+    result.push({ ...careerSkill(key), id, ranks: 0, misc: 0, classSkill: known.has(key), granted: true });
+  }
+  return result;
 }
 export function findSkill(skills,key) {
   return skills.find(s=>s.id===key || skillKey(s.name)===skillKey(key) || skillKey(s.id)===skillKey(key));
@@ -174,25 +217,34 @@ const pools = {
 export function careerPool(def,level,archetypes,attributes) {
   const p = pools[def.id] || pools[def.id.replace(/^unchained-/,'')];
   if (!p || level<p[2]) return null;
-  const [name,label,,ability,rate,base] = p;
+  const label = p[1];
   const feature = def.classFeatures?.find(f=>f.level===p[2] && (f.ruleKey||f.name).startsWith(label));
   if (!feature || archetypes.replaces.some(f=>(f.id||f)===feature.id)) return null;
+  return poolForCareer(def.id, level, attributes, p);
+}
+export function careerPoolForGranted(system, id) {
+  const level = system.classes.find(c => (c.classPackId || c.id) === id)?.level;
+  const p = pools[id] || pools[id?.replace(/^unchained-/, '')];
+  return p && level >= p[2] ? poolForCareer(id, level, system.attributes, p) : null;
+}
+function poolForCareer(id, level, attributes, [name,,,ability,rate,base]) {
   const mod = ability ? Math.floor((attributes[ability]-10)/2) : 0;
-  const min = ['gunslinger','swashbuckler','investigator'].includes(def.id)?1:0;
-  const max = Math.max(min,Math.max(def.id==='magus'?1:0,Math.floor(level*rate))+base+mod);
-  return {id:'career-'+def.id,name,max, ...(def.id==='arcanist'?{initial:3+Math.floor(level/2)}:{})};
+  const min = ['gunslinger','swashbuckler','investigator'].includes(id)?1:0;
+  const max = Math.max(min,Math.max(id==='magus'?1:0,Math.floor(level*rate))+base+mod);
+  return {id:'career-'+id,name,max, ...(id==='arcanist'?{initial:3+Math.floor(level/2)}:{})};
 }
 export function grantPool(sys,pool) {
   if (!pool) return null;
-  const {id,name,max,initial=max} = pool;
+  const {name,max,initial=max} = pool;
+  const id = pool.id === 'career-cleric' && sys.resources.some(r => r.id === 'channel-energy') ? 'channel-energy' : pool.id;
   const previous = sys.resources.find(r=>r.id===id);
   const runtime = sys.runtime.resources[id];
   const delta = previous ? max-previous.max : initial;
-  const current = Math.max(0,Math.min(max,(runtime?.current??previous?.current??0)+delta));
+  const current = Math.max(0,Math.min(max + (runtime?.featCapacity || 0),(runtime?.current??previous?.current??0)+delta));
   const audit = { id, previous:previous?structuredClone(previous):null, runtime:runtime?structuredClone(runtime):null };
   if (previous) Object.assign(previous,{max,current});
   else sys.resources.push({id,name,max,current});
-  sys.runtime.resources[id]={ current,maxOverride:runtime?.maxOverride??null };
+  sys.runtime.resources[id]={ ...runtime, current,maxOverride:runtime?.maxOverride??null };
   return audit;
 }
 export function restorePool(sys,audit) {

@@ -42,16 +42,19 @@
       "spellResistance": "否",
       "components": "语言、姿势",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级 · 豁免 反射,通过则无效(见后文) · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-adhesive-blood",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -64,7 +67,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -73,7 +76,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-adhesive-blood",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -109,16 +121,17 @@
       "spellResistance": "否",
       "components": "语言、姿势",
       "description": "咒法系(创造) · 标准动作 · 15尺 · 一个生物 · 1轮/等级 或 直至耗散(见后文) · 豁免 反射,通过则部分生效 · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "按反射豁免部分生效检定。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 4.5,
-        "boost": true,
+        "boost": false,
         "noSr": true,
-        "manual": true
+        "save": "ref",
+        "saveOutcome": "partial"
       },
       "spellGlyph": 36,
       "rangeMeters": 4.5,
@@ -131,11 +144,14 @@
         "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": true,
-        "includeSelf": true
+        "includeAllies": false,
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 11,
+        "saveOutcome": "partial"
       },
       "effects": {
         "damage": [],
@@ -190,16 +206,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "幻术系(五官幻觉) · 标准动作 · 个人 · 自己 · 10分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-adjustable-disguise",
+        "perRound": 100
       },
       "spellGlyph": 40,
       "rangeMeters": 0,
@@ -212,7 +231,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -221,7 +240,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-adjustable-disguise",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.illusion.*"
@@ -266,16 +294,19 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料",
       "description": "变化系(变形) · 标准动作 · 个人 · 自己 · 1分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-adjustable-polymorph",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -288,7 +319,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -297,7 +328,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-adjustable-polymorph",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -333,41 +373,56 @@
       "spellResistance": "可",
       "components": "语言、姿势、材料、法器",
       "description": "塑能系[电] · 标准动作 · 中距 · 1轮/等级 · 豁免 反射,通过则无效 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "每轮选择球体碰到的生物，路径与障碍物请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "medium",
+        "save": "ref",
+        "negate": true,
+        "element": "电击",
+        "formula": "3d6",
+        "repeat": {
+          "byDuration": true
+        }
       },
       "spellGlyph": 46,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 12,
+        "saveOutcome": "negates"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "3d6",
+            "damageType": "电击",
+            "label": "雷云侵袭",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.lightning.bolt"
+      "icon": "sem:spell.lightning.bolt",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-aggressive-thundercloud-greater",
@@ -394,42 +449,62 @@
       },
       "saveText": "反射,通过则无效和强韧,通过则无效(见后文)",
       "spellResistance": "可",
-      "description": "塑能系[电,音波] · 豁免 反射,通过则无效和强韧,通过则无效(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "description": "塑能系[电,音波] · 标准动作 · 中距 · 1轮/等级 · 豁免 反射,通过则无效和强韧,通过则无效(见后文) · 抗力 可",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "每轮选择球体碰到的生物，路径与障碍物请核对。第一个受伤者另作强韧，失败震慑 1 轮。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "medium",
+        "save": "ref",
+        "negate": true,
+        "element": "电击",
+        "formula": "6d6",
+        "repeat": {
+          "byDuration": true
+        }
       },
       "spellGlyph": 46,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 4,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 14,
+        "saveOutcome": "negates"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "6d6",
+            "damageType": "电击",
+            "label": "高等雷云侵袭",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.lightning.bolt"
+      "icon": "sem:spell.lightning.bolt",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "effectText": "直径5尺的球体",
+      "rangeText": "中距",
+      "components": "语言、姿势、材料、法器",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-air-geyser",
@@ -464,36 +539,46 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "塑能系[气] · 标准动作 · 近距 · 一个体型至多为大型的生物或物体 · 立即 · 豁免 反射,通过则部分生效(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "仅计算气流冲击，请核对体型以及碰撞、飞行、坠落。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "element": "钝击",
+        "formula": "2d6",
+        "save": "ref"
       },
       "spellGlyph": 39,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 13,
+        "saveOutcome": "half"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "2d6",
+            "damageType": "钝击",
+            "label": "气泉喷升",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
@@ -542,16 +627,19 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料",
       "description": "变化系[气] · 标准动作 · 个人 · 自己 · 1分钟/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-air-step",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -564,7 +652,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -573,7 +661,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-air-step",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.air.*"
@@ -609,29 +706,38 @@
       "spellResistance": "可(无害,物体)",
       "components": "语言、姿势、法器",
       "description": "变化系[见后文] · 标准动作 · 接触 · 接触到的武器或弹药 · 1分钟/等级 · 豁免 意志,通过则无效(无害,物体) · 抗力 可(无害,物体)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "先选择持有者，再选择武器。单件武器按全部时长，分给多件时请核对时长。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 1.5,
+        "boost": true,
+        "marker": true,
+        "status": "spell-align-weapon-communal",
+        "weaponBuff": {
+          "options": [
+            "善良",
+            "邪恶",
+            "守序",
+            "混乱"
+          ]
+        },
+        "perRound": 10
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -640,7 +746,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-align-weapon-communal",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -686,6 +801,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -700,7 +816,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -749,16 +865,19 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 10分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-anchored-step",
+        "perRound": 100
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -771,7 +890,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -780,7 +899,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-anchored-step",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -833,6 +961,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -847,7 +976,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -891,38 +1020,52 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "附魔系(胁迫)[影响心灵] · 标准动作 · 近距 · 每等级1个生物,任意两者之间的距离不超过30尺 · 永久(见后文) · 豁免 意志,通过则无效 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按意志豁免无效检定，记录至手动解除。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "mode": "multi",
+        "spread": 9,
+        "boost": false,
+        "noSr": false,
+        "save": "will",
+        "marker": true,
+        "status": "spell-anonymous-interaction",
+        "indefinite": true
       },
       "spellGlyph": 43,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "multi",
         "angleDeg": 90,
-        "maxTargets": null,
+        "maxTargets": 1,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "will",
+        "dc": 12,
+        "saveOutcome": "negates"
       },
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-anonymous-interaction",
+            "trigger": "onSaveFail",
+            "indefinite": true
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.enchant.*"
@@ -963,7 +1106,7 @@
       "description": "防护系 · 1轮 · 10尺 · 以你为中心,10尺半径发散区域 · 1分钟/等级(可解消) · 豁免 无 · 抗力 可",
       "spellMode": "assisted",
       "spellNotes": [
-        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
+        "辅助定位初始范围。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
       "automation": "assisted",
       "spellRule": {
@@ -971,7 +1114,8 @@
         "mode": "circle",
         "size": 3,
         "centered": true,
-        "noSr": true
+        "boost": false,
+        "noSr": false
       },
       "spellGlyph": 35,
       "rangeMeters": 3,
@@ -1043,16 +1187,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "预言系 · 标准动作 · 个人 · 自己 · 1分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-aura-sight",
+        "perRound": 10
       },
       "spellGlyph": 37,
       "rangeMeters": 0,
@@ -1065,7 +1212,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1074,7 +1221,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-aura-sight",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.divination.detect"
@@ -1110,14 +1266,20 @@
       "description": "死灵系[死亡,恐惧,影响心灵,音波] · 标准动作 · 30尺 · 锥形爆发区域 · 立即 和 1轮/等级(见后文) · 豁免 反射,通过则减半 和 意志,通过则无效(见后文) · 抗力 可",
       "spellMode": "assisted",
       "spellNotes": [
-        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
+        "反射失败才进行抗恐惧意志豁免，逃离路线请核对。"
       ],
       "automation": "assisted",
       "spellRule": {
         "range": 9,
         "mode": "cone",
         "size": 9,
-        "noSr": true
+        "element": "无类型",
+        "die": 4,
+        "cap": 15,
+        "save": "ref",
+        "extraSave": "will",
+        "status": "panicked",
+        "perRound": 1
       },
       "spellGlyph": 47,
       "rangeMeters": 9,
@@ -1135,12 +1297,31 @@
         "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 16,
+        "saveOutcome": "half"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "1d4",
+            "damageType": "无类型",
+            "label": "音爆哀鸣",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-panicked",
+            "trigger": "onSaveFail",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.sonic.*"
@@ -1178,6 +1359,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -1192,7 +1374,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1232,16 +1414,19 @@
       "rangeText": "个人",
       "components": "姿势、法器",
       "description": "预言系 · 标准动作 · 个人 · 自己 · 10分钟/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-beastspeak",
+        "perRound": 100
       },
       "spellGlyph": 37,
       "rangeMeters": 0,
@@ -1254,7 +1439,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1263,7 +1448,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-beastspeak",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.divination.detect"
@@ -1291,16 +1485,18 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "防护系 · 标准动作 · 近距 · 一个生物 · 1分钟/等级(可解消) · 豁免 意志,通过则无效(无害) · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": "close",
         "boost": true,
-        "noSr": true,
-        "manual": true
+        "noSr": false,
+        "marker": true,
+        "status": "spell-bestow-auras",
+        "perRound": 10
       },
       "spellGlyph": 35,
       "rangeMeters": 7.5,
@@ -1322,7 +1518,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-bestow-auras",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.abjuration.ward"
@@ -1358,6 +1563,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -1372,7 +1578,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1420,6 +1626,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -1434,7 +1641,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1477,16 +1684,18 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "变化系[善良] · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 无 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 1.5,
         "boost": true,
-        "noSr": true,
-        "manual": true
+        "noSr": false,
+        "marker": true,
+        "status": "spell-blessed-fist",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 1.5,
@@ -1508,7 +1717,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-blessed-fist",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.holy.bless"
@@ -1545,16 +1763,15 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "死灵系[酸蚀,死亡] · 标准动作 · 接触 · 接触到的活物 · 立即 和 1分钟/等级(见后文) · 豁免 强韧,通过则无效 或 反射,通过则减半(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "检定法术抗力。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 1.5,
         "boost": true,
-        "noSr": true,
-        "manual": true
+        "noSr": false
       },
       "spellGlyph": 41,
       "rangeMeters": 1.5,
@@ -1616,16 +1833,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-blood-armor",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -1638,7 +1858,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1647,7 +1867,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-blood-armor",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -1690,6 +1919,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -1704,7 +1934,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1716,7 +1946,8 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "materialGp": "variable"
     },
     {
       "id": "pf1e-spell-blurred-movement",
@@ -1759,16 +1990,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "幻术系(五官幻觉) · 标准动作 · 个人 · 自己 · 1分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-blurred-movement",
+        "perRound": 10
       },
       "spellGlyph": 40,
       "rangeMeters": 0,
@@ -1781,7 +2015,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1790,7 +2024,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-blurred-movement",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.illusion.*"
@@ -1823,16 +2066,19 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料",
       "description": "变化系[电] · 标准动作 · 个人 · 自己 · 1分钟/等级 或 直至耗散(见后文)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-body-capacitance",
+        "perRound": 10
       },
       "spellGlyph": 46,
       "rangeMeters": 0,
@@ -1845,7 +2091,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1854,7 +2100,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-body-capacitance",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.lightning.bolt"
@@ -1898,16 +2153,19 @@
       "rangeText": "个人",
       "components": "语言、姿势、器材",
       "description": "防护系 · 标准动作 · 个人 · 自己 · 10分钟/等级 或直至耗散",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-bullet-ward",
+        "perRound": 100
       },
       "spellGlyph": 35,
       "rangeMeters": 0,
@@ -1920,7 +2178,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -1929,10 +2187,20 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-bullet-ward",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "focusGp": "variable"
     },
     {
       "id": "pf1e-spell-buoyancy",
@@ -1976,6 +2244,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -1990,7 +2259,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2025,21 +2294,21 @@
       "duration": "1分钟/等级(见后文)",
       "areaText": "以你为中心,半径10尺发散区域内的盟友",
       "rangeText": "5尺",
-      "description": "幻术系(五官幻觉) · 5尺 · 以你为中心,半径10尺发散区域内的盟友 · 1分钟/等级(见后文)",
+      "description": "幻术系(五官幻觉) · 标准动作 · 5尺 · 以你为中心,半径10尺发散区域内的盟友 · 1分钟/等级(见后文)",
       "spellMode": "assisted",
       "spellNotes": [
         "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
       ],
       "automation": "assisted",
       "spellRule": {
-        "range": 1.5,
+        "range": 3,
         "mode": "circle",
         "size": 3,
         "centered": true,
         "noSr": true
       },
       "spellGlyph": 40,
-      "rangeMeters": 1.5,
+      "rangeMeters": 3,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
@@ -2062,7 +2331,9 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.illusion.*"
+      "icon": "sem:spell.illusion.*",
+      "castingTime": "标准动作",
+      "components": "语言、姿势、法器"
     },
     {
       "id": "pf1e-spell-climbing-beanstalk",
@@ -2097,6 +2368,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -2111,7 +2383,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2164,6 +2436,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -2178,7 +2451,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2190,7 +2463,8 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.necro.*"
+      "icon": "sem:spell.necro.*",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-contingent-action",
@@ -2222,29 +2496,31 @@
       "spellResistance": "可(无害)",
       "components": "语言、姿势",
       "description": "塑能系 · 1分钟 · 近距 · 一个自愿的生物 · 1分钟/等级(可解消)或直至耗散 · 豁免 意志,通过则无效(无害) · 抗力 可(无害)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "boost": true,
+        "noSr": false,
+        "marker": true,
+        "status": "spell-contingent-action",
+        "perRound": 10
       },
       "spellGlyph": 39,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2253,7 +2529,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-contingent-action",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.fire.*"
@@ -2290,16 +2575,19 @@
       "spellResistance": "可(无害)",
       "components": "语言、姿势、材料、器材",
       "description": "塑能系 · 10分钟 · 个人 · 自己 · 10分钟/等级(可解消)或直至耗散 · 豁免 意志,通过则无效(无害) · 抗力 可(无害)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-contingent-scroll",
+        "perRound": 100
       },
       "spellGlyph": 39,
       "rangeMeters": 0,
@@ -2312,7 +2600,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2321,10 +2609,21 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-contingent-scroll",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.fire.*"
+      "icon": "sem:spell.fire.*",
+      "materialGp": "variable",
+      "focusGp": 100
     },
     {
       "id": "pf1e-spell-creeping-ice",
@@ -2366,6 +2665,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -2380,7 +2680,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2433,6 +2733,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -2447,7 +2748,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2493,16 +2794,16 @@
       "spellResistance": "可",
       "components": "语言、姿势、材料",
       "description": "变化系[诅咒,火] · 标准动作 · 近距 · 一个生物 · 永久,直至被触发为止(见后文) · 豁免 意志,通过则无效(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "按意志豁免无效检定。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": "close",
-        "boost": true,
-        "noSr": true,
-        "manual": true
+        "boost": false,
+        "noSr": false,
+        "save": "will"
       },
       "spellGlyph": 44,
       "rangeMeters": 7.5,
@@ -2515,11 +2816,14 @@
         "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": true,
-        "includeSelf": true
+        "includeAllies": false,
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "will",
+        "dc": 14,
+        "saveOutcome": "negates"
       },
       "effects": {
         "damage": [],
@@ -2569,6 +2873,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -2583,7 +2888,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2628,38 +2933,55 @@
       "spellResistance": "否",
       "components": "语言、姿势",
       "description": "变化系 · 标准动作 · 接触 · 接触到的构装体 · 1轮/等级(可解消) · 豁免 意志,通过则无效 · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按意志豁免无效检定，记录持续时间，非自愿目标需先接触命中。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": 1.5,
+        "boost": false,
         "noSr": true,
-        "manual": true
+        "attack": "touch",
+        "afterAttack": "will",
+        "negate": true,
+        "marker": true,
+        "status": "spell-disable-construct",
+        "perRound": 1
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.meleeAttack"
       },
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-disable-construct",
+            "trigger": "onHit",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -2706,16 +3028,16 @@
       "spellResistance": "可",
       "components": "语言、姿势、器材",
       "description": "预言系[影响心灵] · 标准动作 · 60尺 · 一个生物 · 专注,至多1分钟/等级(可解消) · 豁免 意志,通过则无效(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "按意志豁免无效检定。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 18,
-        "boost": true,
-        "noSr": true,
-        "manual": true
+        "boost": false,
+        "noSr": false,
+        "save": "will"
       },
       "spellGlyph": 37,
       "rangeMeters": 18,
@@ -2728,11 +3050,14 @@
         "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": true,
-        "includeSelf": true
+        "includeAllies": false,
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "will",
+        "dc": 11,
+        "saveOutcome": "negates"
       },
       "effects": {
         "damage": [],
@@ -2790,6 +3115,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -2804,7 +3130,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2859,16 +3185,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "防护系 · 标准动作 · 个人 · 自己 · 1小时/等级(见后文)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-enchantment-foil",
+        "perRound": 600
       },
       "spellGlyph": 35,
       "rangeMeters": 0,
@@ -2881,7 +3210,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -2890,7 +3219,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-enchantment-foil",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 600
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.abjuration.ward"
@@ -2929,6 +3267,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -2943,7 +3282,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3000,6 +3339,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -3014,7 +3354,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3026,7 +3366,8 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.acid.cloud"
+      "icon": "sem:spell.acid.cloud",
+      "materialGp": 5
     },
     {
       "id": "pf1e-spell-extreme-flexibility",
@@ -3063,16 +3404,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-extreme-flexibility",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -3085,7 +3429,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3094,7 +3438,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-extreme-flexibility",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -3130,16 +3483,19 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-eyes-of-the-void",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -3152,7 +3508,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3161,7 +3517,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-eyes-of-the-void",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -3198,6 +3563,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -3212,7 +3578,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3240,7 +3606,7 @@
       "spellLevel": 7,
       "school": "幻术系(幽影幻觉)",
       "element": "",
-      "description": "幻术系(幽影幻觉)",
+      "description": "幻术系(幽影幻觉) · 标准动作 · 中距 · 1轮/等级 (可解消) · 豁免 意志, 通过则不信 (如果有互动) · 抗力 否",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -3249,6 +3615,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -3263,7 +3630,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3275,7 +3642,15 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.illusion.*"
+      "icon": "sem:spell.illusion.*",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级 (可解消)",
+      "effectText": "一个幽影复制体",
+      "rangeText": "中距",
+      "saveText": "意志, 通过则不信 (如果有互动)",
+      "spellResistance": "否",
+      "components": "语言、姿势、材料",
+      "materialGp": 5
     },
     {
       "id": "pf1e-spell-feast-on-fear",
@@ -3321,6 +3696,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -3335,7 +3711,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3376,42 +3752,63 @@
       },
       "saveText": "反射,通过则无效(见后文)",
       "spellResistance": "可",
-      "description": "塑能系[火] · 豁免 反射,通过则无效(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "description": "塑能系[火] · 标准动作 · 中距 · 1轮/等级 · 豁免 反射,通过则无效(见后文) · 抗力 可",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "每轮选择球体碰到的生物，路径与障碍物请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "medium",
+        "save": "ref",
+        "negate": true,
+        "element": "火焰",
+        "formula": "6d6",
+        "repeat": {
+          "byDuration": true
+        },
+        "ongoing": "failed"
       },
       "spellGlyph": 44,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 4,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 14,
+        "saveOutcome": "negates"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "6d6",
+            "damageType": "火焰",
+            "label": "高等炽焰法球",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.fire.*"
+      "icon": "sem:spell.fire.*",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "effectText": "直径5尺的球体",
+      "rangeText": "中距",
+      "components": "语言、姿势、材料、法器",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-flexible-fury",
@@ -3434,16 +3831,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1轮/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-flexible-fury",
+        "perRound": 1
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -3456,7 +3856,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3465,7 +3865,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-flexible-fury",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.fire.*"
@@ -3507,16 +3916,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "预言系 · 标准动作 · 个人 · 自己 · 10分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-focused-scrutiny",
+        "perRound": 100
       },
       "spellGlyph": 37,
       "rangeMeters": 0,
@@ -3529,7 +3941,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3538,7 +3950,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-focused-scrutiny",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.divination.detect"
@@ -3601,7 +4022,8 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.conjuration.*"
+      "icon": "sem:spell.conjuration.*",
+      "materialGp": 50
     },
     {
       "id": "pf1e-spell-gentle-breeze",
@@ -3634,29 +4056,31 @@
       "spellResistance": "可(无害)",
       "components": "语言、姿势",
       "description": "塑能系(气) · 标准动作 · 近距 · 一个生物或物体 · 1小时(可解消) · 豁免 意志,通过则无效(无害) · 抗力 可(无害)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "boost": true,
+        "noSr": false,
+        "marker": true,
+        "status": "spell-gentle-breeze",
+        "rounds": 600
       },
       "spellGlyph": 39,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 1,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3665,7 +4089,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-gentle-breeze",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 600
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.air.*"
@@ -3712,6 +4145,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -3726,7 +4160,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3769,29 +4203,31 @@
       "spellResistance": "否",
       "components": "语言、姿势、材料",
       "description": "防护系[见后文] · 标准动作 · 近距 · 一个盟友 · 1分钟/等级 · 豁免 意志,通过则无效(无害) · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": "close",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-guardian-of-faith",
+        "perRound": 10
       },
       "spellGlyph": 35,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 4,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3800,7 +4236,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-guardian-of-faith",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.abjuration.ward"
@@ -3837,29 +4282,38 @@
       "spellResistance": "否",
       "components": "语言、姿势、材料",
       "description": "变化系[土] · 标准动作 · 近距 · 每等级一个武器 · 1分钟/等级(见后文) · 豁免 无 · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "先选择持有者，再选择武器。按选定材质克服伤害减免。材料、其他武器和物体硬度请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "boost": true,
+        "marker": true,
+        "status": "spell-heart-of-the-metal",
+        "weaponBuff": {
+          "options": [
+            "精金",
+            "寒铁",
+            "银"
+          ]
+        },
+        "perRound": 10,
+        "noSr": true
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3868,10 +4322,20 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-heart-of-the-metal",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.earth.*"
+      "icon": "sem:spell.earth.*",
+      "materialGp": "variable"
     },
     {
       "id": "pf1e-spell-heightened-awareness",
@@ -3921,16 +4385,25 @@
       "rangeText": "个人",
       "components": "语言、材料、法器",
       "description": "预言系 · 标准动作 · 个人 · 自己 · 10分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "察觉与已受训知识 +2。选择提前解除换取先攻 +4 时请由 GM 核实。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
+        "status": "spell-heightened-awareness",
+        "boost": true,
         "mode": "self",
-        "noSr": true,
-        "manual": true
+        "perRound": 100,
+        "modifiers": [
+          {
+            "target": "system.checks.skill.perception",
+            "mode": "add",
+            "value": 2,
+            "bonusType": "competence"
+          }
+        ]
       },
       "spellGlyph": 37,
       "rangeMeters": 0,
@@ -3943,7 +4416,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -3952,10 +4425,20 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "card-effect-2587fc17",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.divination.detect"
+      "icon": "sem:spell.divination.detect",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-heightened-reflexes",
@@ -4035,7 +4518,7 @@
       "element": "",
       "saveText": "见后文",
       "spellResistance": "否(物体)和可(见后文)",
-      "description": "防护系 · 豁免 见后文 · 抗力 否(物体)和可(见后文)",
+      "description": "防护系 · 10分钟 · 接触 · 接触到的物体 或 至多每等级5平方尺的区域 · 永久 直至能量发散 (可解消) · 豁免 见后文 · 抗力 否(物体)和可(见后文)",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -4044,6 +4527,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -4058,7 +4542,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4070,7 +4554,13 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "10分钟",
+      "duration": "永久 直至能量发散 (可解消)",
+      "targetText": "接触到的物体 或 至多每等级5平方尺的区域",
+      "rangeText": "接触",
+      "components": "语言、姿势、材料",
+      "materialGp": 200
     },
     {
       "id": "pf1e-spell-hex-glyph-greater",
@@ -4088,7 +4578,7 @@
       "school": "防护系",
       "element": "",
       "components": "语言、姿势、材料",
-      "description": "防护系",
+      "description": "防护系 · 10分钟 · 接触 · 接触到的物体 或 至多每等级5平方尺的区域 · 永久 直至能量发散 (可解消) · 豁免 见后文 · 抗力 否(物体)和可(见后文)",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -4097,6 +4587,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -4111,7 +4602,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4123,7 +4614,14 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "10分钟",
+      "duration": "永久 直至能量发散 (可解消)",
+      "targetText": "接触到的物体 或 至多每等级5平方尺的区域",
+      "rangeText": "接触",
+      "saveText": "见后文",
+      "spellResistance": "否(物体)和可(见后文)",
+      "materialGp": 400
     },
     {
       "id": "pf1e-spell-hex-vulnerability",
@@ -4148,16 +4646,19 @@
       "spellResistance": "可",
       "components": "语言、姿势、材料",
       "description": "死灵系[诅咒] · 标准动作 · 近距 · 一个生物 · 1轮/等级 · 豁免 意志,通过则无效 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "按意志豁免无效检定，记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": "close",
-        "boost": true,
-        "noSr": true,
-        "manual": true
+        "boost": false,
+        "noSr": false,
+        "save": "will",
+        "marker": true,
+        "status": "spell-hex-vulnerability",
+        "perRound": 1
       },
       "spellGlyph": 41,
       "rangeMeters": 7.5,
@@ -4170,16 +4671,28 @@
         "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": true,
-        "includeSelf": true
+        "includeAllies": false,
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "will",
+        "dc": 11,
+        "saveOutcome": "negates"
       },
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-hex-vulnerability",
+            "trigger": "onSaveFail",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.necro.*"
@@ -4223,6 +4736,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -4237,7 +4751,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4249,7 +4763,8 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.frost.*"
+      "icon": "sem:spell.frost.*",
+      "materialGp": "variable"
     },
     {
       "id": "pf1e-spell-investigative-mind",
@@ -4290,16 +4805,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "附魔系(胁迫)[影响心灵] · 标准动作 · 个人 · 自己 · 10分钟/等级 或直至耗散",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-investigative-mind",
+        "perRound": 100
       },
       "spellGlyph": 43,
       "rangeMeters": 0,
@@ -4312,7 +4830,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4321,7 +4839,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-investigative-mind",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.enchant.*"
@@ -4359,30 +4886,32 @@
         "吸血鬼猎人": "page_1209.html"
       },
       "duration": "10分钟/等级",
-      "description": "防护系 · 10分钟/等级",
-      "spellMode": "manual",
+      "description": "防护系 · 标准动作 · 近距 · 以空间中的一点为中心, 20尺半径发散区域 · 10分钟/等级 · 豁免 无 · 抗力 否",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "mode": "circle",
+        "size": 6,
+        "centered": false,
+        "noSr": true
       },
       "spellGlyph": 35,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 1,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "circle",
+        "sizeMeters": 6,
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4394,7 +4923,13 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "标准动作",
+      "areaText": "以空间中的一点为中心, 20尺半径发散区域",
+      "rangeText": "近距",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势、器材、法器"
     },
     {
       "id": "pf1e-spell-life-pact",
@@ -4433,29 +4968,33 @@
       "spellResistance": "有",
       "components": "语言、姿势、材料、法器",
       "description": "死灵系 · 标准动作 · 近距 · 每等级一名自愿的活物,任意两者之间的距离不超过30尺 · 1分钟/等级 · 豁免 意志无效(无害) · 抗力 有",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "mode": "multi",
+        "spread": 9,
+        "boost": true,
+        "noSr": false,
+        "marker": true,
+        "status": "spell-life-pact",
+        "perRound": 10
       },
       "spellGlyph": 41,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "multi",
         "angleDeg": 90,
-        "maxTargets": null,
-        "includeAllies": false,
+        "maxTargets": 1,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4464,10 +5003,20 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-life-pact",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.necro.*"
+      "icon": "sem:spell.necro.*",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-line-in-the-sand",
@@ -4569,16 +5118,18 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "自动计时。近战攻击触及增加 5 尺。特殊肢体请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
+        "status": "spell-long-arm",
+        "marker": true,
+        "boost": true,
         "mode": "self",
-        "noSr": true,
-        "manual": true
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -4591,7 +5142,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4600,7 +5151,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-long-arm",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -4627,17 +5187,26 @@
       "duration": "1小时/等级(可解消)",
       "targetText": "自己",
       "rangeText": "个人",
-      "description": "变化系 · 个人 · 自己 · 1小时/等级(可解消)",
-      "spellMode": "manual",
+      "description": "变化系 · 标准动作 · 个人 · 自己 · 1小时/等级(可解消)",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "其他已有的移动方式按法术另计。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
+        "status": "spell-longstrider-greater",
+        "boost": true,
         "mode": "self",
-        "noSr": true,
-        "manual": true
+        "perRound": 600,
+        "modifiers": [
+          {
+            "target": "system.combat.speedFeet",
+            "mode": "add",
+            "value": 20,
+            "bonusType": "enhancement"
+          }
+        ]
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -4650,7 +5219,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4659,10 +5228,21 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "card-effect-78ef3cdf",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 600
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "castingTime": "标准动作",
+      "components": "语言、姿势、材料"
     },
     {
       "id": "pf1e-spell-magnifying-chime",
@@ -4688,36 +5268,53 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "变化系[音波] · 10分钟 · 接触 · 一个无主物体 或 一个你随身携带的物体 · 1轮/等级 · 豁免 强韧,通过则减半(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "从第一声开始结算，续用时每轮半径增加 5 尺、伤害增加 1d6。以被施法的物品为中心。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 1.5,
+        "mode": "circle",
+        "size": 1.5,
+        "repeat": {
+          "byDuration": true
+        },
+        "save": "fort",
+        "formula": "1d6",
+        "element": "音波",
+        "growing": true
       },
       "spellGlyph": 47,
-      "rangeMeters": 0,
+      "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 6,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "circle",
+        "sizeMeters": 1.5,
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "fort",
+        "dc": 16,
+        "saveOutcome": "half"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "音波",
+            "label": "渐强钟鸣",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
@@ -4761,16 +5358,19 @@
       "spellResistance": "否 和 可(见后文)",
       "components": "语言、姿势、法器",
       "description": "附魔系(胁迫,情绪,影响心灵) · 标准动作 · 个人 · 自己 · 1轮/等级(可解消) · 豁免 无 和 意志,通过则无效(见后文) · 抗力 否 和 可(见后文)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-mantle-of-calm",
+        "perRound": 1
       },
       "spellGlyph": 43,
       "rangeMeters": 0,
@@ -4783,7 +5383,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4792,7 +5392,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-mantle-of-calm",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.enchant.*"
@@ -4829,27 +5438,28 @@
       "description": "变化系 · 1分钟 · 近距 · 每等级一个生物 · 专注 · 豁免 意志,通过则无效(无害) · 抗力 可(无害)",
       "spellMode": "manual",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
       ],
       "automation": "manual",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": "close",
+        "mode": "multi",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "multi",
         "angleDeg": 90,
-        "maxTargets": null,
-        "includeAllies": false,
+        "maxTargets": 1,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -4891,16 +5501,21 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "预言系[诅咒] · 标准动作 · 接触 · 接触到的生物 · 1天/等级 · 豁免 意志,通过则无效 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "按意志豁免无效检定，记录持续时间，非自愿目标需先接触命中。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 1.5,
-        "boost": true,
-        "noSr": true,
-        "manual": true
+        "boost": false,
+        "noSr": false,
+        "attack": "touch",
+        "afterAttack": "will",
+        "negate": true,
+        "marker": true,
+        "status": "spell-mark-of-obvious-ethics",
+        "perRound": 14400
       },
       "spellGlyph": 37,
       "rangeMeters": 1.5,
@@ -4913,16 +5528,28 @@
         "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": true,
-        "includeSelf": true
+        "includeAllies": false,
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.meleeAttack"
       },
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-mark-of-obvious-ethics",
+            "trigger": "onHit",
+            "duration": {
+              "unit": "rounds",
+              "value": 14400
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.necro.*"
@@ -5038,29 +5665,31 @@
       "spellResistance": "可(无害)",
       "components": "语言、姿势",
       "description": "附魔系(胁迫)[依赖语言,影响心灵] · 10分钟 · 近距 · 一个自愿的活物 · 永久 直至 耗散(见后文) · 豁免 意志,通过则无效(无害) · 抗力 可(无害)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录至手动解除。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "boost": true,
+        "noSr": false,
+        "marker": true,
+        "status": "spell-mindlocked-messenger",
+        "indefinite": true
       },
       "spellGlyph": 43,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5069,7 +5698,13 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-mindlocked-messenger",
+            "trigger": "always",
+            "indefinite": true
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.enchant.*"
@@ -5115,6 +5750,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -5129,7 +5765,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5181,6 +5817,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -5195,7 +5832,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5251,6 +5888,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -5265,7 +5903,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5306,36 +5944,46 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "塑能系(土,火) · 标准动作 · 近距 · 立即 · 豁免 无 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "自动结算直击，溅射与落点请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "attack": "ranged_touch",
+        "element": "火焰",
+        "formula": "2d6"
       },
       "spellGlyph": 44,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "ranged_touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.rangedAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "2d6",
+            "damageType": "火焰",
+            "label": "熔融铁球",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
@@ -5377,16 +6025,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-monkey-fish",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -5399,7 +6050,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5408,7 +6059,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-monkey-fish",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"
@@ -5450,29 +6110,39 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "幻术系(五官幻觉) · 1轮 · 近距 · 每等级一个盟友 · 1分钟/等级(可解消) · 豁免 意志,通过则无效 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "选择盟友。语言成分的失败率与聆听检定请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "status": "spell-muffle-sound",
+        "boost": true,
+        "perRound": 10,
+        "modifiers": [
+          {
+            "target": "system.checks.skill.stealth",
+            "mode": "add",
+            "value": 4,
+            "bonusType": "untyped"
+          }
+        ],
+        "mode": "multi",
+        "spread": 9
       },
       "spellGlyph": 40,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "multi",
         "angleDeg": 90,
-        "maxTargets": null,
-        "includeAllies": false,
+        "maxTargets": 1,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5481,7 +6151,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "card-effect-657066b2",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.illusion.*"
@@ -5513,38 +6192,64 @@
       "spellResistance": "否",
       "components": "姿势、法器",
       "description": "咒法系(创造)[毒素] · 标准动作 · 近距 · 立即 · 豁免 强韧,通过则部分生效(见后文) · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "毒刺对正常 AC，强韧仅免反胃。自动识别已登记的毒素免疫。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": "close",
+        "attack": "ranged",
+        "afterAttack": "fort",
+        "fullDamage": true,
+        "physical": true,
         "noSr": true,
-        "manual": true
+        "formula": "1d2",
+        "element": "穿刺",
+        "status": "nauseated",
+        "rounds": 1,
+        "poisonRider": true
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 1,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "ranged",
+        "defenseStat": "ac",
+        "bonusFormula": "@combat.rangedAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "1d2",
+            "damageType": "穿刺",
+            "label": "毒针吹刺",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-nauseated",
+            "trigger": "onHit",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.acid.*"
@@ -5583,29 +6288,31 @@
       "spellResistance": "否",
       "components": "语言、姿势、材料",
       "description": "咒法系(创造)[毒素] · 标准动作 · 中距 · 一个自愿生物 · 1轮/等级 · 豁免 无 和 强韧,通过则无效(见后文) · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": "medium",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-nauseating-trail",
+        "perRound": 1
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5614,7 +6321,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-nauseating-trail",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.acid.*"
@@ -5657,6 +6373,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -5671,7 +6388,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5707,7 +6424,7 @@
       "listSources": {
         "导魂者": "page_1376.html"
       },
-      "description": "咒法系(医疗)",
+      "description": "咒法系(医疗) · 标准动作 · 接触 · 每等级4个5尺方格(见后文) · 1轮/等级 · 豁免 无 · 抗力 否",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -5716,6 +6433,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -5730,7 +6448,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5742,7 +6460,14 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.holy.heal"
+      "icon": "sem:spell.holy.heal",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "areaText": "每等级4个5尺方格(见后文)",
+      "rangeText": "接触",
+      "saveText": "无",
+      "spellResistance": "否",
+      "components": "语言、姿势"
     },
     {
       "id": "pf1e-spell-persistent-vigor",
@@ -5779,16 +6504,19 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料、法器",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1轮/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-persistent-vigor",
+        "perRound": 1
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -5801,7 +6529,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5810,10 +6538,20 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-persistent-vigor",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-phantom-blood",
@@ -5845,16 +6583,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "死灵系 · 标准动作 · 个人 · 自己 · 10分钟/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-phantom-blood",
+        "perRound": 100
       },
       "spellGlyph": 41,
       "rangeMeters": 0,
@@ -5867,7 +6608,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5876,7 +6617,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-phantom-blood",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 100
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.necro.*"
@@ -5917,16 +6667,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "预言系 · 标准动作 · 个人 · 自己 · 1分钟/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-pierce-disguise",
+        "perRound": 10
       },
       "spellGlyph": 37,
       "rangeMeters": 0,
@@ -5939,7 +6692,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -5948,7 +6701,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-pierce-disguise",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.divination.detect"
@@ -5995,6 +6757,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -6009,7 +6772,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6061,6 +6824,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -6075,7 +6839,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6138,6 +6902,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -6152,7 +6917,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6197,6 +6962,7 @@
       "automation": "assisted",
       "spellRule": {
         "range": 1.5,
+        "requires": "negative",
         "boost": true,
         "wounds": 1,
         "cap": 5
@@ -6264,6 +7030,7 @@
         "range": "close",
         "mode": "multi",
         "spread": 9,
+        "requires": "negative",
         "boost": true,
         "wounds": 1,
         "cap": 20
@@ -6328,6 +7095,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -6342,7 +7110,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6378,16 +7146,19 @@
       "spellResistance": "否",
       "components": "语言、姿势",
       "description": "预言系 · 标准动作 · 个人 · 自己 · 24小时 · 豁免 无 · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-sense-spirit-magic",
+        "rounds": 14400
       },
       "spellGlyph": 37,
       "rangeMeters": 0,
@@ -6400,7 +7171,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6409,7 +7180,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-sense-spirit-magic",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 14400
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.divination.detect"
@@ -6456,6 +7236,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -6470,7 +7251,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6518,16 +7299,18 @@
       "spellResistance": "可(无害)",
       "components": "语言、姿势、法器",
       "description": "防护系 · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 强韧,通过则无效(无害) · 抗力 可(无害)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 1.5,
         "boost": true,
-        "noSr": true,
-        "manual": true
+        "noSr": false,
+        "marker": true,
+        "status": "spell-shield-of-fortification",
+        "perRound": 10
       },
       "spellGlyph": 35,
       "rangeMeters": 1.5,
@@ -6549,7 +7332,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-shield-of-fortification",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.abjuration.ward"
@@ -6580,30 +7372,32 @@
         "导魂者": "page_1376.html",
         "吸血鬼猎人": "page_1209.html"
       },
-      "description": "防护系",
-      "spellMode": "manual",
+      "description": "防护系 · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级 · 豁免 强韧,通过则无效(无害) · 抗力 可(无害)",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 1.5,
+        "boost": true,
+        "noSr": false,
+        "marker": true,
+        "status": "spell-shield-of-fortification-greater",
+        "perRound": 10
       },
       "spellGlyph": 35,
-      "rangeMeters": 0,
+      "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6612,10 +7406,26 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-shield-of-fortification-greater",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级",
+      "targetText": "接触到的生物",
+      "rangeText": "接触",
+      "saveText": "强韧,通过则无效(无害)",
+      "spellResistance": "可(无害)",
+      "components": "语言、姿势、法器"
     },
     {
       "id": "pf1e-spell-sickening-entanglement",
@@ -6639,30 +7449,32 @@
       },
       "saveText": "反射,通过则部分生效 和 强韧,通过则无效(见后文)",
       "spellResistance": "否",
-      "description": "变化系[毒素] · 豁免 反射,通过则部分生效 和 强韧,通过则无效(见后文) · 抗力 否",
-      "spellMode": "manual",
+      "description": "变化系[毒素] · 标准动作 · 远距 · 半径40尺扩散区域内的植物 · 1分钟/等级 (可解消) · 豁免 反射,通过则部分生效 和 强韧,通过则无效(见后文) · 抗力 否",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "far",
+        "mode": "circle",
+        "size": 12,
+        "centered": false,
+        "noSr": true
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 132,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "circle",
+        "sizeMeters": 12,
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6674,7 +7486,12 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.acid.*"
+      "icon": "sem:spell.acid.*",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级 (可解消)",
+      "areaText": "半径40尺扩散区域内的植物",
+      "rangeText": "远距",
+      "components": "语言、姿势、法器"
     },
     {
       "id": "pf1e-spell-silent-table",
@@ -6724,6 +7541,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -6738,7 +7556,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -6781,14 +7599,19 @@
       "description": "咒法系(创造) · 标准动作 · 15尺 · 锥形爆发区域 · 立即 · 豁免 反射,通过则减半 · 抗力 可",
       "spellMode": "assisted",
       "spellNotes": [
-        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
+        "护甲或天生护甲达到 +4 时伤害再减半。临时特例请核对。"
       ],
       "automation": "assisted",
       "spellRule": {
         "range": 4.5,
         "mode": "cone",
         "size": 4.5,
-        "noSr": true
+        "element": "穿刺/银",
+        "die": 6,
+        "cap": 10,
+        "physical": true,
+        "silverDarts": true,
+        "save": "ref"
       },
       "spellGlyph": 36,
       "rangeMeters": 4.5,
@@ -6806,10 +7629,20 @@
         "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 13,
+        "saveOutcome": "half"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "穿刺/银",
+            "label": "银镖闪",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
@@ -6843,38 +7676,55 @@
       "spellResistance": "可",
       "components": "语言、姿势、材料",
       "description": "咒法系(创造) · 标准动作 · 近距 · 每等级一个生物,任意两者之间的距离不超过30尺 · 1轮/等级(见后文) · 豁免 强韧,通过则无效 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按强韧豁免无效检定，记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "mode": "multi",
+        "spread": 9,
+        "boost": false,
+        "noSr": false,
+        "save": "fort",
+        "marker": true,
+        "status": "spell-slowing-mud",
+        "perRound": 1
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 4,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "multi",
         "angleDeg": 90,
-        "maxTargets": null,
+        "maxTargets": 1,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "fort",
+        "dc": 14,
+        "saveOutcome": "negates"
       },
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-slowing-mud",
+            "trigger": "onSaveFail",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.conjuration.*"
@@ -6909,36 +7759,50 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料",
       "description": "变化系(变形)[音波] · 标准动作 · 个人 · 自己 · 1轮/等级",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按接触攻击结算，虚体、音波压制、移动与变形结束由 GM 确认。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 1.5,
+        "attack": "touch",
+        "repeat": {
+          "free": true,
+          "unlimited": true
+        },
+        "formula": "1d6+CL",
+        "element": "音波"
       },
       "spellGlyph": 47,
-      "rangeMeters": 0,
+      "rangeMeters": 1.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 6,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.meleeAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "1d6+1",
+            "damageType": "音波",
+            "label": "音波形态",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
@@ -6979,14 +7843,20 @@
       "description": "塑能系[音波] · 标准动作 · 15尺 · 锥形爆发区域 · 1轮/等级 或 直至耗尽(见后文) · 豁免 反射,通过则减半(见后文) · 抗力 可",
       "spellMode": "assisted",
       "spellNotes": [
-        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
+        "三次分别掷 4、2、1 个伤害骰，需在持续期间逐次选择方向。"
       ],
       "automation": "assisted",
       "spellRule": {
         "range": 4.5,
         "mode": "cone",
         "size": 4.5,
-        "noSr": true
+        "save": "ref",
+        "element": "音波",
+        "formula": "4d4",
+        "repeat": {
+          "shots": 3,
+          "descending": 4
+        }
       },
       "spellGlyph": 47,
       "rangeMeters": 4.5,
@@ -7004,10 +7874,20 @@
         "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 12,
+        "saveOutcome": "half"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "4d4",
+            "damageType": "音波",
+            "label": "音爆狂嚎",
+            "multiplyOnCrit": false
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
@@ -7066,6 +7946,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -7080,7 +7961,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7120,30 +8001,29 @@
         "异能者": "page_309.html",
         "导魂者": "page_1376.html"
       },
-      "description": "防护系",
-      "spellMode": "manual",
+      "description": "防护系 · 标准动作 · 中距 · 一个生物 · 1轮/等级 · 豁免 意志,通过则无效,见下 · 抗力 可",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "检定法术抗力。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "medium",
+        "boost": true,
+        "noSr": false
       },
       "spellGlyph": 35,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 6,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7155,7 +8035,14 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "一个生物",
+      "rangeText": "中距",
+      "saveText": "意志,通过则无效,见下",
+      "spellResistance": "可",
+      "components": "语言、姿势"
     },
     {
       "id": "pf1e-spell-spellcrash-greater",
@@ -7176,30 +8063,29 @@
       "spellLevel": 8,
       "school": "防护系",
       "element": "",
-      "description": "防护系",
-      "spellMode": "manual",
+      "description": "防护系 · 标准动作 · 中距 · 一个生物 · 1轮/等级 · 豁免 意志,通过则无效,见下 · 抗力 可",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "检定法术抗力。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "medium",
+        "boost": true,
+        "noSr": false
       },
       "spellGlyph": 35,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 8,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7211,7 +8097,14 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级",
+      "targetText": "一个生物",
+      "rangeText": "中距",
+      "saveText": "意志,通过则无效,见下",
+      "spellResistance": "可",
+      "components": "语言、姿势"
     },
     {
       "id": "pf1e-spell-spellcrash-lesser",
@@ -7249,16 +8142,15 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "防护系 · 标准动作 · 中距 · 一个生物 · 1轮/等级 · 豁免 意志,通过则无效,见下 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "检定法术抗力。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": "medium",
         "boost": true,
-        "noSr": true,
-        "manual": true
+        "noSr": false
       },
       "spellGlyph": 35,
       "rangeMeters": 33,
@@ -7313,38 +8205,53 @@
       "spellResistance": "可",
       "components": "语言、姿势、法器",
       "description": "变化系 · 标准动作 · 中距 · 一个生物(见后文) · 1分钟/等级 · 豁免 强韧,通过则无效(见后文) · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按强韧豁免无效检定，记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "medium",
+        "boost": false,
+        "noSr": false,
+        "save": "fort",
+        "marker": true,
+        "status": "spell-stench-of-prey",
+        "perRound": 10
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "fort",
+        "dc": 13,
+        "saveOutcome": "negates"
       },
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-stench-of-prey",
+            "trigger": "onSaveFail",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.air.*"
@@ -7381,36 +8288,54 @@
       "spellResistance": "否",
       "components": "语言、姿势、材料",
       "description": "咒法系(创造)[土] · 标准动作 · 近距 · 立即 · 豁免 无 · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "默认钝击，可以逐枚改成挥砍。每枚石盘各自承受伤害减免。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": "close",
+        "attack": "ranged",
+        "element": "钝击",
+        "formula": "4d6",
+        "rayLevels": [
+          7,
+          11
+        ],
+        "spread": 9,
+        "discs": true,
         "noSr": true,
-        "manual": true
+        "physical": true
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "ranged",
+        "defenseStat": "ac",
+        "bonusFormula": "@combat.rangedAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "4d6",
+            "damageType": "钝击",
+            "label": "石盘术",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
@@ -7456,16 +8381,19 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "死灵系[死亡] · 标准动作 · 接触 · 接触到的生物 · 立即 · 豁免 无 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "免疫精确伤害者免疫恍惚，重击延长为 10 轮。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 1.5,
-        "boost": true,
-        "noSr": true,
-        "manual": true
+        "attack": "touch",
+        "element": "负能量",
+        "formula": "2d6",
+        "status": "staggered",
+        "rounds": 1,
+        "critRounds": 10
       },
       "spellGlyph": 41,
       "rangeMeters": 1.5,
@@ -7478,16 +8406,35 @@
         "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": true,
-        "includeSelf": true
+        "includeAllies": false,
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.meleeAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "2d6",
+            "damageType": "负能量",
+            "label": "剜心手",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-staggered",
+            "trigger": "onHit",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.necro.*"
@@ -7529,16 +8476,19 @@
       "spellResistance": "否 和 可(见后文)",
       "components": "语言、姿势",
       "description": "防护系 · 标准动作 · 个人 · 自己 · 1轮/等级 或 直至耗散 · 豁免 无 和 意志,通过则无效(见后文) · 抗力 否 和 可(见后文)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-stunning-barrier",
+        "perRound": 1
       },
       "spellGlyph": 35,
       "rangeMeters": 0,
@@ -7551,7 +8501,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7560,7 +8510,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-stunning-barrier",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.abjuration.ward"
@@ -7595,17 +8554,20 @@
         "吸血鬼猎人": "page_1209.html"
       },
       "duration": "1轮/等级 或 直至耗散",
-      "description": "防护系 · 1轮/等级 或 直至耗散",
-      "spellMode": "manual",
+      "description": "防护系 · 标准动作 · 个人 · 自己 · 1轮/等级 或 直至耗散 · 豁免 无 和 意志,通过则无效(见后文) · 抗力 否 和 可(见后文)",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-stunning-barrier-greater",
+        "perRound": 1
       },
       "spellGlyph": 35,
       "rangeMeters": 0,
@@ -7618,7 +8580,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7627,10 +8589,25 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-stunning-barrier-greater",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.abjuration.ward"
+      "icon": "sem:spell.abjuration.ward",
+      "castingTime": "标准动作",
+      "targetText": "自己",
+      "rangeText": "个人",
+      "saveText": "无 和 意志,通过则无效(见后文)",
+      "spellResistance": "否 和 可(见后文)",
+      "components": "语言、姿势"
     },
     {
       "id": "pf1e-spell-sunder-breaker",
@@ -7661,16 +8638,18 @@
       "spellResistance": "可(无害)和 见后文",
       "components": "语言、姿势",
       "description": "防护系[力场] · 标准动作 · 接触 · 接触到的生物 · 1分钟/等级(可解消)或直至耗散 · 豁免 意志,通过则无效(无害)和 见后文 · 抗力 可(无害)和 见后文",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 1.5,
         "boost": true,
-        "noSr": true,
-        "manual": true
+        "noSr": false,
+        "marker": true,
+        "status": "spell-sunder-breaker",
+        "perRound": 10
       },
       "spellGlyph": 50,
       "rangeMeters": 1.5,
@@ -7692,7 +8671,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-sunder-breaker",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.force.shield"
@@ -7740,6 +8728,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -7754,7 +8743,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7798,7 +8787,7 @@
       "saveText": "意志,通过则无效",
       "spellResistance": "可",
       "components": "语言、姿势、材料",
-      "description": "附魔系(魅惑)[影响心灵] · 豁免 意志,通过则无效 · 抗力 可",
+      "description": "附魔系(魅惑)[影响心灵] · 10分钟 · 0尺 · 见后文 · 豁免 意志,通过则无效 · 抗力 可",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -7807,6 +8796,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -7821,7 +8811,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7833,7 +8823,12 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.enchant.charm"
+      "icon": "sem:spell.enchant.charm",
+      "castingTime": "10分钟",
+      "duration": "见后文",
+      "effectText": "一个徽记",
+      "rangeText": "0尺",
+      "materialGp": "variable"
     },
     {
       "id": "pf1e-spell-thorn-javelin",
@@ -7871,6 +8866,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -7885,7 +8881,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -7924,34 +8920,42 @@
       "saveText": "反射,通过则部分生效(见后文)",
       "spellResistance": "否",
       "components": "语言、姿势、法器",
-      "description": "变化系 · 标准动作 · 豁免 反射,通过则部分生效(见后文) · 抗力 否",
-      "spellMode": "manual",
+      "description": "变化系 · 标准动作 · 远距 · 半径40尺扩散区域内的植物 · 1分钟/等级 (可解消) · 豁免 反射,通过则部分生效(见后文) · 抗力 否",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "辅助定位初始范围，按反射豁免部分生效检定。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
+        "range": "far",
+        "mode": "circle",
+        "size": 12,
+        "centered": false,
+        "boost": false,
         "noSr": true,
-        "manual": true
+        "save": "ref",
+        "saveOutcome": "partial"
       },
       "spellGlyph": 42,
-      "rangeMeters": 0,
+      "rangeMeters": 132,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "circle",
+        "sizeMeters": 12,
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "ref",
+        "dc": 13,
+        "saveOutcome": "partial"
       },
       "effects": {
         "damage": [],
@@ -7959,7 +8963,10 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.nature.entangle"
+      "icon": "sem:spell.nature.entangle",
+      "duration": "1分钟/等级 (可解消)",
+      "areaText": "半径40尺扩散区域内的植物",
+      "rangeText": "远距"
     },
     {
       "id": "pf1e-spell-thunderstomp",
@@ -7993,16 +9000,15 @@
       "spellResistance": "可",
       "components": "语言、姿势",
       "description": "塑能系[土] · 标准动作 · 近距 · 一个生物 · 立即 · 豁免 无 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "登记目标与消耗，检定、抗力及效果请由 GM 裁定。"
+        "检定法术抗力。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": "close",
         "boost": true,
-        "noSr": true,
-        "manual": true
+        "noSr": false
       },
       "spellGlyph": 39,
       "rangeMeters": 7.5,
@@ -8063,14 +9069,15 @@
       "description": "塑能系[土] · 标准动作 · 60尺 · 60尺线形区域 · 立即 · 豁免 无 · 抗力 可",
       "spellMode": "assisted",
       "spellNotes": [
-        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
+        "辅助定位初始范围。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
       "automation": "assisted",
       "spellRule": {
         "range": 18,
         "mode": "line",
         "size": 18,
-        "noSr": true
+        "boost": false,
+        "noSr": false
       },
       "spellGlyph": 39,
       "rangeMeters": 18,
@@ -8134,7 +9141,7 @@
       "description": "变化系 · 标准动作 · 30尺 · 以你为中心,半径30尺发散区域 · 1轮 · 豁免 无 · 抗力 可",
       "spellMode": "assisted",
       "spellNotes": [
-        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
+        "辅助定位初始范围。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
       "automation": "assisted",
       "spellRule": {
@@ -8142,7 +9149,8 @@
         "mode": "circle",
         "size": 9,
         "centered": true,
-        "noSr": true
+        "boost": false,
+        "noSr": false
       },
       "spellGlyph": 42,
       "rangeMeters": 9,
@@ -8200,42 +9208,63 @@
         "财运先知": "page_782.html"
       },
       "duration": "1日/等级 或 直至耗散",
-      "description": "附魔系(胁迫)[依赖语言,影响心灵] · 1日/等级 或 直至耗散",
-      "spellMode": "manual",
+      "description": "附魔系(胁迫)[依赖语言,影响心灵] · 标准动作 · 近距 · 一个活物 · 1日/等级 或 直至耗散 · 豁免 意志, 通过则无效 · 抗力 可",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按意志豁免无效检定，记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": "close",
+        "boost": false,
+        "noSr": false,
+        "save": "will",
+        "marker": true,
+        "status": "spell-triggered-suggestion",
+        "perRound": 14400
       },
       "spellGlyph": 43,
-      "rangeMeters": 0,
+      "rangeMeters": 7.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 3,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "save",
+        "saveAbility": "will",
+        "dc": 13,
+        "saveOutcome": "negates"
       },
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-triggered-suggestion",
+            "trigger": "onSaveFail",
+            "duration": {
+              "unit": "rounds",
+              "value": 14400
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.enchant.*"
+      "icon": "sem:spell.enchant.*",
+      "castingTime": "标准动作",
+      "targetText": "一个活物",
+      "rangeText": "近距",
+      "saveText": "意志, 通过则无效",
+      "spellResistance": "可",
+      "components": "语言、材料"
     },
     {
       "id": "pf1e-spell-twilight-haze",
@@ -8280,6 +9309,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -8294,7 +9324,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8343,29 +9373,31 @@
       "spellResistance": "否 和 可(见后文)",
       "components": "语言、姿势",
       "description": "塑能系[光亮] · 标准动作 · 个人 和 30尺(见后文) · 以你为中心,半径30尺发散区域 · 1轮/等级 · 豁免 无 和 反射,通过则部分生效(见后文) · 抗力 否 和 可(见后文)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "仅辅助定位范围。目标资格、豁免、抗力与效果请由 GM 裁定。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 9,
+        "mode": "circle",
+        "size": 9,
+        "centered": true,
+        "noSr": true
       },
       "spellGlyph": 39,
-      "rangeMeters": 0,
+      "rangeMeters": 9,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 4,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "circle",
+        "sizeMeters": 9,
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8403,7 +9435,7 @@
         "吸血鬼猎人": "page_1209.html"
       },
       "components": "语言、姿势、材料",
-      "description": "变化系[寒冷,邪恶,水]",
+      "description": "变化系[寒冷,邪恶,水] · 标准动作 · 0尺 · 1分钟/等级(可解消) · 豁免 无 · 抗力 否",
       "spellMode": "manual",
       "spellNotes": [
         "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
@@ -8412,6 +9444,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -8426,7 +9459,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8438,7 +9471,14 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.frost.*"
+      "icon": "sem:spell.frost.*",
+      "castingTime": "标准动作",
+      "duration": "1分钟/等级(可解消)",
+      "effectText": "一件冰造武器",
+      "rangeText": "0尺",
+      "saveText": "无",
+      "spellResistance": "否",
+      "materialGp": "variable"
     },
     {
       "id": "pf1e-spell-unliving-rage",
@@ -8484,6 +9524,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -8498,7 +9539,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8539,16 +9580,19 @@
       "rangeText": "个人",
       "components": "语言、姿势",
       "description": "死灵系 · 标准动作 · 个人 · 自己 · 1轮/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-vampiric-shadow-shield",
+        "perRound": 1
       },
       "spellGlyph": 41,
       "rangeMeters": 0,
@@ -8561,7 +9605,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8570,14 +9614,23 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-vampiric-shadow-shield",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.necro.*"
     },
     {
       "id": "pf1e-spell-wall-of-blindness-deafness",
-      "name": "耳聋之墙",
+      "name": "目盲/耳聋之墙",
       "englishName": "Wall of Blindness/Deafness",
       "category": "spell",
       "source": "ACG",
@@ -8617,6 +9670,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -8631,7 +9685,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8685,6 +9739,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -8699,7 +9754,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8744,16 +9799,19 @@
       "rangeText": "个人",
       "components": "语言",
       "description": "防护系[水] · 直觉动作 · 个人 · 自己 · 1轮 或 直至耗散",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-wave-shield",
+        "rounds": 1
       },
       "spellGlyph": 35,
       "rangeMeters": 0,
@@ -8766,7 +9824,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -8775,7 +9833,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-wave-shield",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 1
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.abjuration.ward"
@@ -8807,42 +9874,64 @@
         "猎人": "page_103.html",
         "解放召唤师": "page_248.html"
       },
-      "description": "咒法系(召唤)",
-      "spellMode": "manual",
+      "description": "咒法系(召唤) · 标准动作 · 0尺 · 1轮/等级(可解消 · 豁免 无 · 抗力 可",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按中型生物长鞭触及范围结算。集群的毒素、扰乱心神与释放集群请参照相应生物。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 4.5,
+        "attack": "touch",
+        "repeat": {
+          "free": true,
+          "unlimited": true
+        },
+        "formula": "3d6",
+        "element": "集群"
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 4.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 6,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.meleeAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "3d6",
+            "damageType": "集群",
+            "label": "兵蚁长鞭",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.conjuration.summon"
+      "icon": "sem:spell.conjuration.summon",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级(可解消",
+      "effectText": "鞭子形状的集群",
+      "rangeText": "0尺",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料、法器",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-whip-of-centipedes",
@@ -8871,42 +9960,64 @@
         "猎人": "page_103.html",
         "解放召唤师": "page_248.html"
       },
-      "description": "咒法系(召唤)",
-      "spellMode": "manual",
+      "description": "咒法系(召唤) · 标准动作 · 0尺 · 1轮/等级(可解消 · 豁免 无 · 抗力 可",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按中型生物长鞭触及范围结算。集群的毒素、扰乱心神与释放集群请参照相应生物。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 4.5,
+        "attack": "touch",
+        "repeat": {
+          "free": true,
+          "unlimited": true
+        },
+        "formula": "2d6",
+        "element": "集群"
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 4.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 5,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.meleeAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "2d6",
+            "damageType": "集群",
+            "label": "蜈蚣长鞭",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.conjuration.summon"
+      "icon": "sem:spell.conjuration.summon",
+      "castingTime": "标准动作",
+      "duration": "1轮/等级(可解消",
+      "effectText": "鞭子形状的集群",
+      "rangeText": "0尺",
+      "saveText": "无",
+      "spellResistance": "可",
+      "components": "语言、姿势、材料、法器",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-whip-of-spiders",
@@ -8943,41 +10054,56 @@
       "spellResistance": "可",
       "components": "语言、姿势、材料、法器",
       "description": "咒法系(召唤) · 标准动作 · 0尺 · 1轮/等级(可解消 · 豁免 无 · 抗力 可",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "按中型生物长鞭触及范围结算。集群的毒素、扰乱心神与释放集群请参照相应生物。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "noSr": true,
-        "manual": true
+        "range": 4.5,
+        "attack": "touch",
+        "repeat": {
+          "free": true,
+          "unlimited": true
+        },
+        "formula": "1d6",
+        "element": "集群"
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 4.5,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single",
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": false,
-        "includeSelf": true
+        "includeSelf": false
       },
       "check": {
-        "kind": "none"
+        "kind": "attack",
+        "attackType": "touch",
+        "defenseStat": "touchAc",
+        "bonusFormula": "@combat.meleeAttack"
       },
       "effects": {
-        "damage": [],
+        "damage": [
+          {
+            "formula": "1d6",
+            "damageType": "集群",
+            "label": "蜘蛛长鞭",
+            "multiplyOnCrit": true
+          }
+        ],
         "removeStatuses": [],
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.conjuration.summon"
+      "icon": "sem:spell.conjuration.summon",
+      "materialOrDivine": true
     },
     {
       "id": "pf1e-spell-widen-auras",
@@ -9000,16 +10126,19 @@
       "rangeText": "个人",
       "components": "语言",
       "description": "变化系 · 标准动作 · 个人 · 自己 · 1分钟/等级(可解消)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-widen-auras",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -9022,7 +10151,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -9031,7 +10160,16 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-widen-auras",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
       "icon": "sem:spell.transmutation.*"

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { mcpEndpoint, mcpProfiles } from '../src/ui/mcp-endpoint.js';
 
 const source = await readFile(new URL('../src/app/desktop-setup.js', import.meta.url), 'utf8');
 const script = `${source.replace(/^import .*;\r?\n/gm, '').replace('export async function startDesktopSetup', 'async function startDesktopSetup')}\nmodule.exports = { startDesktopSetup };`;
@@ -46,13 +47,13 @@ function fixture() {
   };
 }
 
-async function setup({ catalog = fixture(), storage = new Map(), desktop, post, confirm = () => true } = {}) {
+async function setup({ catalog = fixture(), storage = new Map(), desktop, post, confirm = () => true, clipboard } = {}) {
   const container = new Element('div'), requests = [];
   const context = {
     document: { createElement: tag => new Element(tag), title: '' },
     location: { origin: 'http://127.0.0.1:30000', port: '30000', assign() {} },
-    URL, module: { exports: {} }, confirm,
-    globalThis: { localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) } },
+    URL, module: { exports: {} }, confirm, mcpProfiles, mcpEndpoint,
+    globalThis: { navigator: { clipboard }, localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) } },
   };
   vm.runInNewContext(script, context);
   const api = await context.module.exports.startDesktopSetup({ container, desktop, fetchImpl: async (url, options) => {
@@ -228,4 +229,20 @@ test('management requests render server text safely and preserve the last valid 
   assert.match(status.textContent, /备份失败.*world-a/);
   assert.equal(status.dataset.error, 'true');
   assert.equal(descendants(ui.panel('worlds')).filter(node => hasClass(node, 'setup-world-row')).length, 2);
+});
+
+test('management copies the selected MCP profile and quotes the installed Stdio path across refresh', async () => {
+  const catalog = fixture(), copied = [];
+  catalog.connection.mcpStdioPath = 'D:\\TRPG\\RPG map\\resources\\mcp\\src\\stdio.mjs';
+  const ui = await setup({ catalog, clipboard: { writeText: async value => copied.push(value) } });
+  const control = name => fieldByLabel(ui.panel('settings'), name);
+  const profile = control('MCP 工具组');
+  assert.equal(profile.value, 'all');
+  profile.value = 'rules';
+  profile.event('change');
+  await control('复制 MCP 地址').click();
+  assert.equal(control('MCP 工具组').value, 'rules');
+  await control('复制 MCP Stdio 命令').click();
+  const url = catalog.connection.mcpUrl + '?profile=rules';
+  assert.deepEqual(copied, [url, 'node "' + catalog.connection.mcpStdioPath + '" --url "' + url + '"']);
 });

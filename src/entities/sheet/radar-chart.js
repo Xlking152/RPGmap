@@ -76,7 +76,9 @@ export function buildRadarAxes(actor, derived = {}, { rulesetId = '', ruleset = 
       const base = Number.isFinite(Number(entry.base)) ? Number(entry.base) : score;
       const mod = Number.isFinite(Number(entry.mod)) ? Number(entry.mod) : Math.floor((score - 10) / 2);
       const adjustment = Number(entry.adjustment) || 0;
-      const expression = mod === 0 ? '1d20' : `1d20${signed(mod)}`;
+      const check = entry.checkMod ?? mod;
+      const expression = check === 0 ? '1d20' : `1d20${signed(check)}`;
+      const injuries = [entry.damage && '伤害 ' + entry.damage, entry.drain && '吸取 ' + entry.drain].filter(Boolean).join(' · ');
       return {
         key: def.key,
         short: def.short || String(def.key).toUpperCase(),
@@ -85,7 +87,9 @@ export function buildRadarAxes(actor, derived = {}, { rulesetId = '', ruleset = 
         base,
         mod,
         adjustment,
-        tooltip: formatBreakdown(`${def.label || def.key} (${def.short || def.key})`, base, score, adjustment, entry.calculation),
+        ...(injuries && {injuries}),
+        tooltip: [formatBreakdown(`${def.label || def.key} (${def.short || def.key})`, base, score, adjustment, entry.calculation),
+          injuries, check !== mod && '检定 ' + signed(check)].filter(Boolean).join(' · '),
         roll: entry.roll || { expression, label: `${def.label || def.key}检定`, kind: 'ability', ability: def.key },
       };
     });

@@ -327,8 +327,53 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     return 'url(#' + id + ')';
   }
 
+  // Keep hit tests, line of sight and movement on the exact original polygon.
+  // Sample a bounded number of points for a few translucent, inset shorelines.
+  // The outer clip also protects concavities. No filters over the whole map.
+  function softenTerrain(maskNode, polygons, id, widthMeters, entry = null) {
+    const unit = 1 / (mapPackage.metersPerUnit || 1);
+    for (const [index, rings] of polygons.entries()) {
+      const bounds = ruinsBounds([rings]);
+      const width = bounds && Math.min(widthMeters * unit, (bounds.maxX - bounds.minX) * .16, (bounds.maxY - bounds.minY) * .16);
+      const ring = rings[0];
+      if (!(width > 0) || rings.length !== 1 || ring.length > 256 || ring.length < 3) {
+        appendPolygonPaths(maskNode, [rings], '#fff');
+        continue;
+      }
+      const shapeId = `${id}-edge-${index}`;
+      const clip = svgNode('clipPath', { id: shapeId + '-clip' });
+      clip.append(svgNode('use', { href: '#' + shapeId }));
+      const edge = svgNode('path', { id: shapeId, d: ruinsPath(rings), fill: '#fff', opacity: .09 });
+      const taper = svgNode('g', { 'clip-path': `url(#${shapeId}-clip)` });
+      const random = makeRng(id + '-' + index);
+      const vertices = [];
+      let twiceArea = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const [x, y] = ring[i], [x2, y2] = ring[(i + 1) % ring.length];
+        const length = Math.hypot(x2 - x, y2 - y);
+        if (length < 1e-8) continue;
+        twiceArea += x * y2 - x2 * y;
+        const steps = Math.min(Math.ceil(length / (unit * .24)), Math.max(1, Math.floor(256 / ring.length)));
+        for (let n = 0; n < steps; n++) vertices.push([x + (x2 - x) * n / steps, y + (y2 - y) * n / steps]);
+      }
+      const points = vertices.map(([x, y], i) => {
+        const [ax, ay] = vertices[(i + vertices.length - 1) % vertices.length];
+        const [bx, by] = vertices[(i + 1) % vertices.length];
+        const inlet = entry ? Math.min(1, Math.hypot(x - entry[0], y - entry[1]) / (unit * 1.25)) : 1;
+        const depth = Math.sign(twiceArea) * inlet * width * (.23 + .77 * random()) / Math.max(1e-8, Math.hypot(bx - ax, by - ay));
+        return [x, y, (ay - by) * depth, (bx - ax) * depth];
+      });
+      for (const [scale, opacity] of [[.22, .25], [.5, .42], [.76, .64], [1, 1]]) {
+        taper.append(svgNode('polyline', { fill: '#fff', opacity,
+          points: points.map(([x, y, dx, dy]) => `${(x + dx * scale).toFixed(4)},${(y + dy * scale).toFixed(4)}`).join(' ') }));
+      }
+      maskNode.append(edge, clip, taper);
+    }
+  }
+
   function appendCraterRimVfx(parent, eventId, poly, damageType, isSlab = false) {
-    const fill = materialFill(damageType || (isSlab && 'slabBreach'));
+    const fill = materialFill(damageType || (isSlab && 'slabBreach'))
+      || ({ fire: '#833c24', acid: '#797e38', cold: '#b1d7df', lightning: '#776990', force: '#817699', bludgeoning: '#695342' })[damageType];
     if (!fill) return;
     const g = svgNode('g', { 'data-rim-event': eventId, 'data-damage-type': damageType || 'slab',
       class: damageType === 'fire' ? 'scene-rim-ember' : '', opacity: .5 });
@@ -338,17 +383,22 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
   function updateCraters(craters, depthBands = [], l1Regions = []) {
     const l1Sig = JSON.stringify(l1Regions.map((r) => ({ id: r.eventId, dt: r.damageType || '', polygon: r.polygon })));
     if (l1Record?.signature !== l1Sig) {
-      l1Record?.group.remove(); l1Record = null;
+      l1Record?.group.remove(); l1Record?.edge.remove(); l1Record = null;
       if (l1Regions.length) {
         const g = svgNode('g', { class: 'scene-scorch-l1', 'data-layer-tier': 'L1', 'data-scorch-regions': l1Regions.length });
         if (mapPackage.liquidBodies?.length) g.setAttribute('mask', 'url(#scene-land)');
         const fill = baseSvg.querySelector('#standard-l1-scorch') ? 'url(#standard-l1-scorch)' : 'url(#scene-l1-scorch-texture)';
-        for (const r of l1Regions) {
-          appendPolygonPaths(g, ruinsPolygons(r.polygon), fill);
-          appendCraterRimVfx(g, r.eventId, r.polygon, r.damageType);
+        const edge = mask('scene-scorch-edge', { minX: 0, minY: 0, maxX: mapPackage.width, maxY: mapPackage.height }, '#000');
+        const surface = svgNode('g', { mask: 'url(#scene-scorch-edge)' });
+        for (const [i, r] of l1Regions.entries()) {
+          softenTerrain(edge, ruinsPolygons(r.polygon), 'scorch-' + i, .45);
+          appendPolygonPaths(surface, ruinsPolygons(r.polygon), fill);
+          appendCraterRimVfx(surface, r.eventId, r.polygon, r.damageType);
         }
+        g.append(surface);
+        runtimeDefs.append(edge);
         ruinsLayer.insertBefore(g, runtimeDefs.nextSibling);
-        l1Record = { signature: l1Sig, group: g };
+        l1Record = { signature: l1Sig, group: g, edge };
       }
     }
     const signature = JSON.stringify({
@@ -361,7 +411,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     // One map-aligned image and one union mask prevent overlapping crater decals from darkening.
     const bounds = { minX: 0, minY: 0, maxX: mapPackage.width, maxY: mapPackage.height };
     const displayMask = mask('scene-craters-mask', bounds, '#000');
-    for (const crater of craters) appendPolygonPaths(displayMask, ruinsPolygons(crater.polygon), '#fff');
+    for (const [i, crater] of craters.entries()) softenTerrain(displayMask, ruinsPolygons(crater.polygon), 'crater-' + i, .46);
     for (const body of mapPackage.liquidBodies || []) appendPolygonPaths(displayMask, ruinsPolygons(body.polygon), '#000');
     const group = svgNode('g', { class: 'scene-crater', 'data-layer-tier': 'L0', 'data-crater-regions': craters.length,
       mask: 'url(#scene-craters-mask)' });
@@ -425,11 +475,35 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       const [x, y] = region.entry;
       let reach = 0;
       if (region.mouth) appendPolygonPaths(group, region.mouth, fill);
-      for (const rings of ruinsPolygons(region.polygon)) {
-        if (rings.length === 1) group.append(svgNode('polygon', { points: rings[0].map(p => p.join(',')).join(' '), fill }));
-        else appendPolygonPaths(group, [rings], fill);
+      const polygons = ruinsPolygons(region.polygon);
+      const bounds = ruinsBounds(polygons);
+      const water = svgNode('g');
+      const shoreId = 'shore-' + hashSeed(String(region.id));
+      group.append(water);
+      if (bounds) {
+        const edge = mask(shoreId, bounds, '#000');
+        softenTerrain(edge, polygons, shoreId, 1.05, region.entry);
+        // The shared seam with the mouth is open water. Allow the texture to
+        // reach it, while the original surface still clips at the riverbank.
+        for (const rings of region.mouth || []) edge.append(svgNode('path', {
+          d: ruinsPath(rings), stroke: '#fff', 'stroke-width': 1.9 / (mapPackage.metersPerUnit || 1), fill: '#fff',
+        }));
+        const gradient = svgNode('linearGradient', { id: shoreId + '-flow', gradientUnits: 'userSpaceOnUse',
+          x1: x, y1: y, x2: bounds.maxX + bounds.minX - x, y2: bounds.maxY + bounds.minY - y });
+        for (const [offset, color, opacity] of [[0, '#346779', 0], [.46, '#194655', .15], [1, '#bad4bc', .29]]) {
+          gradient.append(svgNode('stop', { offset, 'stop-color': color, 'stop-opacity': opacity }));
+        }
+        const defs = svgNode('defs');
+        defs.append(edge, gradient);
+        water.setAttribute('mask', `url(#${shoreId})`);
+        group.append(defs);
+      }
+      for (const rings of polygons) {
+        if (rings.length === 1) water.append(svgNode('polygon', { points: rings[0].map(p => p.join(',')).join(' '), fill }));
+        else appendPolygonPaths(water, [rings], fill);
         for (const [u, v] of rings[0]) reach = Math.max(reach, Math.hypot(u - x, v - y));
       }
+      if (bounds) appendPolygonPaths(water, polygons, `url(#${shoreId}-flow)`);
       if (animate) group.setAttribute('style',
         `--source:${x}px ${y}px;--reach:${reach + .01}px;--delay:${Math.min(region.phase, 8) * 280}ms`);
       if (animate && region.flowLine) group.append(svgNode('path', {

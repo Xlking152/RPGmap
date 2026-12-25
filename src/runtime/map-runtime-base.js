@@ -10,6 +10,8 @@ import '../ui/panels.css';
 import '../ui/vision-panel.css';
 import '../ui/dice-tray.css';
 import '../entities/sheet/presentation.css';
+import '../ui/portal-controls.css';
+import '../ui/rule-card-dialog.css';
 
 import { createRpgMapRuntime } from '../engine/runtime.js';
 import { createAppLifecycleSystem } from '../engine/lifecycle.js';
@@ -46,16 +48,20 @@ import { createPerformanceDiagnosticsSystem } from '../diagnostics/runtime.js';
 import { createTemplateLibrarySystem } from '../library/runtime.js';
 import { createJournalSystem } from '../journal/runtime.js';
 import { resolveRulesetReference, setActiveRuleset } from '../ruleset/index.js';
+import { registerPf1eActions } from '../rulesets/pf1e/action-index.js';
 import { registerPf1eSpells } from '../rulesets/pf1e/spell-index.js';
 
 async function loadSpellIndex() {
   try {
     const response = await fetch('/api/compendiums/pf1e-spell-index', { cache: 'no-cache' });
     if (!response.ok) throw new Error(String(response.status));
-    registerPf1eSpells((await response.json()).spells);
+    const { spells, actions } = await response.json();
+    registerPf1eSpells(spells);
+    registerPf1eActions(actions || []);
   } catch (error) {
     registerPf1eSpells([]);
-    console.warn('未载入 PF1e 扩展法术索引，仅可使用基础法术', error);
+    registerPf1eActions([]);
+    console.warn('未载入 PF1e 规则卡索引，仅可使用基础动作和法术', error);
   }
 }
 

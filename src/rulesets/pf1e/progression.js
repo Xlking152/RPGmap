@@ -1,4 +1,6 @@
+import { featureRule, reviewedRuleId } from './gear.js';
 import { advanceCasting, previewCasting, revertCasting } from './casting.js';
+import { syncPowers } from './granted-powers.js';
 import { abilityModifier, derivePf1eActor, normalizePf1eSystem, PF1E_ABILITY_IDS } from './actor.js';
 import { MAX_LEVEL_HISTORY } from '../../progression/level-up-engine.js';
 
@@ -532,13 +534,15 @@ function grantLevelGrowth(sys, preview, context) {
   // 5. Auto features, chosen features & chosen feats
   const pushFeature = (feat) => {
     const fid = cleanText(feat.id, `feat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
-    if (sys.features.some(existing => existing.id === fid)) return;
+    const rule = featureRule(fid) || featureRule(reviewedRuleId(feat.name, feat.category));
+    if (sys.features.some(existing => existing.id === fid || (rule && featureRule(existing)?.id === rule.id))) return;
     sys.features.push({
       id: fid,
+      ...(rule ? { ruleId: rule.id } : {}),
       category: cleanText(feat.category, 'classFeature'),
       name: cleanText(feat.name, fid),
       description: cleanText(feat.description),
-      enabled: true,
+      enabled: !rule?.toggle,
       modifiers: Array.isArray(feat.modifiers) ? clone(feat.modifiers) : [],
     });
     addedFeatureIds.push(fid);
@@ -557,9 +561,10 @@ function grantLevelGrowth(sys, preview, context) {
   }
   for (const ref of preview.chosenFeatures) {
     const opt = choiceOptionMap.get(ref);
+    const group = preview.choices.find(g => g.options?.includes(opt));
     pushFeature({
       id: cleanText(opt?.id, `choice-${ref}`),
-      category: 'classFeature',
+      category: group?.kind === 'feat' ? 'feat' : 'classFeature',
       name: cleanText(opt?.name, ref),
       description: cleanText(opt?.description),
       modifiers: Array.isArray(opt?.modifiers) ? opt.modifiers : [],
@@ -659,7 +664,7 @@ export function applyPf1eLevelUp(actor, plan = {}, context = {}) {
     levelHistory: [...prevHistory, audit].slice(-MAX_LEVEL_HISTORY),
   };
 
-  nextActor.system = sys;
+  nextActor.system = syncPowers(sys);
   return {
     ok: true,
     changed: true,
@@ -768,7 +773,7 @@ export function revertPf1eLastLevelUp(actor, options={}) {
     levelHistory: history,
   };
 
-  nextActor.system = sys;
+  nextActor.system = syncPowers(sys);
   return {
     ok: true,
     changed: true,

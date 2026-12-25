@@ -1,6 +1,6 @@
 import { assertStatusState, STATUS_SCHEMA_VERSION } from './status-operations.mjs';
 import { assertFeatureStatePatch, assertTemplateLibrary, isPlainObject } from './world-operations.mjs';
-import { validateActionDefinition } from '../../src/actions/model.js';
+import { MAX_ACTOR_ACTIONS, validateActionDefinition } from '../../src/actions/model.js';
 
 const ACTOR_TYPES = new Set(['pc', 'monster', 'npc', 'summon', 'other']);
 const ACTOR_DISPOSITIONS = new Set(['friendly', 'neutral', 'hostile']);
@@ -249,7 +249,7 @@ function validateWorldV2(value, documentCache = null) {
       }
       if (actor.system?.actions !== undefined) {
         const actorActions = array(actor.system.actions, `worldV2.actors[${index}].system.actions`);
-        if (actorActions.length > 128) fail(`worldV2.actors[${index}].system.actions exceeds maximum length`, 'world_limit');
+        if (actorActions.length > MAX_ACTOR_ACTIONS) fail(`worldV2.actors[${index}].system.actions exceeds maximum length`, 'world_limit');
         const seenActionIds = new Set();
         for (let actionIndex = 0; actionIndex < actorActions.length; actionIndex += 1) {
           const checked = validateActionDefinition(actorActions[actionIndex]);
@@ -311,7 +311,7 @@ function validateWorldV2(value, documentCache = null) {
       if (token.actorLink === false && token.actorDelta) {
         if (token.actorDelta.system?.actions !== undefined) {
           const deltaActions = array(token.actorDelta.system.actions, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].actorDelta.system.actions`);
-          if (deltaActions.length > 128) fail(`token.actorDelta.system.actions exceeds maximum length`, 'world_limit');
+          if (deltaActions.length > MAX_ACTOR_ACTIONS) fail(`token.actorDelta.system.actions exceeds maximum length`, 'world_limit');
           const seenDeltaActionIds = new Set();
           for (let actionIndex = 0; actionIndex < deltaActions.length; actionIndex += 1) {
             const checked = validateActionDefinition(deltaActions[actionIndex]);

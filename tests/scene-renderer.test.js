@@ -484,9 +484,11 @@ test('preview and commit use the same clipped, ring-free bed for all blast shape
     assert.equal(f.svg.querySelector('.scene-crater'), null);
   }
   f.setPreview({ event: damage('scorch', { craterPolygon: ring(), destructionTier: 'L1' }) }); f.renderer.render();
+  assert.equal(f.svg.querySelector('#scene-scorch-edge').querySelectorAll('polyline').length, 4);
   assert.equal(f.svg.querySelector('.scene-scorch-l1').querySelector('path').getAttribute('fill'), 'url(#standard-l1-scorch)');
   f.setPreview(null); f.renderer.render();
   assert.equal(f.svg.querySelector('.scene-scorch-l1'), null);
+  assert.equal(f.svg.querySelector('#scene-scorch-edge'), null);
 });
 
 test('previewing a dam breach starts the river texture at the inlet, then removal restores the dry map', t => {
@@ -505,6 +507,11 @@ test('previewing a dam breach starts the river texture at the inlet, then remova
   const basin = f.svg.querySelector('.scene-flood-depression');
   assert.match(inlet.getAttribute('style'), /--delay:0ms/);
   assert.match(basin.getAttribute('style'), /--delay:280ms/);
+  const shore = basin.querySelector('mask');
+  const rim = shore.querySelector('polyline').getAttribute('points');
+  assert.doesNotMatch(rim, /NaN|Infinity/);
+  assert.ok(shore.querySelectorAll('polyline').length >= 4);
+  assert.equal(basin.querySelector('linearGradient').querySelectorAll('stop').length, 3);
   for (const group of [inlet, basin]) {
     const poly = group.querySelector('polygon');
     assert.equal(poly.getAttribute('fill'), 'url(#standard-l2-water-1)');
@@ -512,7 +519,10 @@ test('previewing a dam breach starts the river texture at the inlet, then remova
   }
   f.setPreview(null); f.renderer.render();
   assert.equal(f.svg.querySelector('.scene-flood'), null);
+  assert.equal(f.svg.querySelector('#' + shore.getAttribute('id')), null);
   assert.equal(f.original('dam').classList.contains('scene-destroyed'), false);
+  f.setPreview({ event }); f.renderer.render();
+  assert.equal(f.svg.querySelector('.scene-flood-depression').querySelector('polyline').getAttribute('points'), rim);
 });
 
 test('floods retain inlet geometry, animation polygon nodes and remain independent of the ruins cache', (t) => {

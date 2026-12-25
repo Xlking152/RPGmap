@@ -1,5 +1,8 @@
 import { encodeEntityData, escapeEntityHtml as html } from '../sheet-renderer.js';
-import { spellLevelFor } from '../../rulesets/pf1e/casting.js';
+import { spellMetamagic } from '../../rulesets/pf1e/spells.js';
+import { spellAdjustments } from '../../rulesets/pf1e/casting-benefits.js';
+import { METAMAGIC, metamagicLabel } from '../../rulesets/pf1e/metamagic.js';
+import { freePreparations, spellLevelFor } from '../../rulesets/pf1e/casting.js';
 
 const mode = { prepared: '每日准备', hybrid: '准备后自发施法', spontaneous: '自发施法' };
 const ability = { int: '智力', cha: '魅力', wis: '感知' };
@@ -80,7 +83,7 @@ export function renderCastingList(actor, sc, { editable, runtimeInteractive, can
       ${source.legacy && !spontaneous ? '<small>沿用原卡已学法术，首次准备后只可施放准备清单内的法术。</small>' : ''}
       ${spontaneous ? '' : `<details open><summary>每日准备 · ${source.preparedSlots.filter(slot => !slot.spent).length} 可用</summary>
         ${source.preparedSlots.map(slot => `<div class="sheet-spell-meta">
-          <span>${slot.level} 环 · ${html(names.get(slot.spellId) || slot.spellId)} ${html(pools.find(p => p.id === slot.poolId)?.name || '')}</span>
+          <span>${slot.level} 环${slot.metamagic ? ' · ' + html(metamagicLabel(slot.metamagic)) : ''}${slot.heighten ? ' · 升阶' : ''} · ${html(names.get(slot.spellId) || slot.spellId)} ${html(pools.find(p => p.id === slot.poolId)?.name || '')}</span>
           ${slot.spent ? '<small>已使用</small>' : canEdit ? button('取消准备', { ...sourceId, type: 'casting.unprepare', preparedSlotId: slot.id }) : ''}
         </div>`).join('') || '<small>在下方登记并准备法术。每点一次准备一份，长休恢复已用法术位。</small>'}</details>`}
       <details${!known.length || !spontaneous && !source.preparedSlots.length ? ' open' : ''}>
@@ -89,12 +92,29 @@ export function renderCastingList(actor, sc, { editable, runtimeInteractive, can
           const id = action.id;
           const isKnown = known.includes(id);
           const prepare = { ...sourceId, spellId: id, type: 'casting.prepare' };
+          const allowed = !spontaneous && isKnown && canEdit ? spellMetamagic(id, source.metamagic) : [];
+          const {perfect,discount} = allowed.length ? spellAdjustments(id,source) : {};
+          const sameRank = allowed.some(k=>!METAMAGIC[k][1]) || perfect || discount;
+          const higher = !spontaneous && isKnown && canEdit ? [source, ...pools.filter(p => p.spellIds.includes(id))].flatMap(pool =>
+            pool.spellSlots.filter(row => row.level > level && freePreparations(source, row.level, pool)).map(row => {
+              const operation = { ...prepare, slotLevel: row.level, ...(source !== pool && { poolId: pool.id }) };
+              const label = (source === pool ? '' : pool.name + ' · ') + row.level + ' 环';
+              return button(label + '准备', operation) +
+                (source.canHeighten ? button(label + '升阶', { ...operation,heighten:true }) : '');
+            })).join('') : '';
+          const choices = allowed.length ? `<div data-prepare-options>
+            <small>超魔费用计入所选环位，剩余环级可升阶。${perfect ? '完全法术可免一项。' : ''}${discount ? '魔法裔减免 1 环。' : ''}</small>
+            ${allowed.map(key => `<label><input type="checkbox" data-prepare-meta value="${key}">${html(METAMAGIC[key][0])} +${METAMAGIC[key][1]}</label>`).join('')}
+            ${sameRank ? [source,...pools.filter(p=>p.spellIds.includes(id))].map(p=>button(level + ' 环准备' + (p === source ? '' : ' · ' + p.name),{...prepare,...(p !== source && {poolId:p.id})})).join('') : ''}
+            ${higher}
+          </div>` : higher;
           const limit = spontaneous ? source.knownLimit?.[level] : source.preparedLimit?.[level];
           return `<div class="sheet-spell-meta">
             <span>${level} 环 · ${html(action.name)}${isKnown ? ' ✓' : ''}${limit != null ? ' · 本环上限 ' + limit : ''}</span>
             ${!canEdit ? '' : !isKnown ? button(spontaneous ? '登记已知' : '记入法术书', { ...sourceId, spellId: id, type: 'casting.learn' })
               : (spontaneous ? '' : button('准备', prepare) + pools.filter(p => p.spellIds.includes(id)).map(p =>
                 button('准备 · ' + p.name, { ...prepare, poolId: p.id })).join('')) +
+                ((higher || sameRank) ? `<details><summary>${allowed.length ? '高环与超魔准备' : '高环准备'}</summary>${choices}</details>` : '') +
               (manage ? button('移出', { ...sourceId, spellId: id, type: 'casting.forget' }) : '')}
           </div>`;
         }).join('') || '<small>请先从合集学习本职业法术。</small>'}

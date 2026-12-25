@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { mcpProfiles, mcpEndpoint } from '../src/ui/mcp-endpoint.js';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFile, mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -486,7 +487,7 @@ test('setup distinguishes built-in rules and handles reference-protected externa
   const context = {
     document: { createElement: tag => new Element(tag), title: '' },
     location: { href: 'http://127.0.0.1:30000/setup', origin: 'http://127.0.0.1:30000', port: '30000' },
-    URL, globalThis: {}, module: { exports: {} }, confirm: () => true,
+    URL, mcpProfiles, mcpEndpoint, globalThis: {}, module: { exports: {} }, confirm: () => true,
   };
   vm.runInNewContext(`${source.replace(/^import .*;\r?\n/gm, '').replace('export async function startDesktopSetup', 'async function startDesktopSetup')}\nmodule.exports = { startDesktopSetup };`, context);
   await context.module.exports.startDesktopSetup({ container, fetchImpl: async (url, options) => {
@@ -517,7 +518,7 @@ test('setup distinguishes built-in rules and handles reference-protected externa
     '/api/manage/rulesets?id=minimal-test&version=1.0.0',
   ]);
   assert.equal(row('测试规则'), undefined, 'successful removal refreshes the package catalog');
-  assert.equal(status.dataset.error, 'false');
+  assert.equal(status.dataset.error, 'false', status.textContent);
 });
 
 test('browser package import requires an inspected preview and cancellation never installs the archive', async () => {
@@ -537,7 +538,7 @@ test('browser package import requires an inspected preview and cancellation neve
   const context = {
     document: { createElement: tag => new Element(tag), title: '' },
     location: { href: 'http://127.0.0.1:30000/setup', origin: 'http://127.0.0.1:30000', port: '30000' },
-    URL, globalThis: {}, module: { exports: {} }, confirm: message => { dialogs.push(message); return accepted; },
+    URL, mcpProfiles, mcpEndpoint, globalThis: {}, module: { exports: {} }, confirm: message => { dialogs.push(message); return accepted; },
   };
   vm.runInNewContext(`${source.replace(/^import .*;\r?\n/gm, '').replace('export async function startDesktopSetup', 'async function startDesktopSetup')}\nmodule.exports = { startDesktopSetup };`, context);
   await context.module.exports.startDesktopSetup({ container, fetchImpl: async (url, options) => {

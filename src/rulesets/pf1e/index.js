@@ -1,9 +1,14 @@
+import { createPf1eCards } from './action-cards.js';
 import { prepareRuleset } from '../../ruleset/contract.js';
 import { evaluateDiceCheck } from '../../dice/modes.js';
 import { feetToMeters } from '../../measurement/units.js';
-import { PF1E_ACTOR_BASE, derivePf1eActor, copyPf1eTemplateSystem } from './actor.js';
+import { PF1E_ACTOR_BASE, canonicalizePf1eAttributePath, derivePf1eActor, copyPf1eTemplateSystem } from './actor.js';
 import { PF1E_HEALTH } from './health.js';
-import { contextualAttack, maneuverOutcome, maneuverProfile } from './maneuvers.js';
+import { resolveWeaponRiders } from './weapon-spells.js';
+import { attackSight } from './attack-sight.js';
+import { weaponSeries, followOptions } from './attack-series.js';
+import { mitigateWeaponDamage, weaponDamageTypes } from './damage.js';
+import { contextualAttack, weaponRange, maneuverOutcome, maneuverProfile } from './maneuvers.js';
 import { PF1E_STATUS_DEFINITIONS, derivePf1eStatuses } from './statuses.js';
 import {
   PF1E_ACTION_PRESETS,
@@ -16,6 +21,8 @@ import { PF1E_CHARACTER_BUILDER } from './character-builder.js';
 import { PF1E_UI_CONFIG } from './ui-config.js';
 import { parsePf1eDnnActorSheets, importPf1eDnnActorXlsx } from './importers/xlsx.js';
 
+const ruleCards = createPf1eCards(derivePf1eActor);
+
 export const pf1eRuleset = prepareRuleset({
   apiVersion: 1,
   id: 'pf1e',
@@ -23,6 +30,11 @@ export const pf1eRuleset = prepareRuleset({
   version: '1.0.0',
   actor: {
     ...PF1E_ACTOR_BASE,
+    ruleCards,
+    applyRuntimeOperation(actor, operation, context) {
+      if (operation?.type === 'ruleCard.import') return ruleCards.pack.apply(actor, operation);
+      return PF1E_ACTOR_BASE.applyRuntimeOperation(actor, operation, context);
+    },
     templates: {
       copySystem: copyPf1eTemplateSystem,
       presets: PF1E_ACTOR_PRESETS,
@@ -33,6 +45,7 @@ export const pf1eRuleset = prepareRuleset({
   statuses: {
     definitions: PF1E_STATUS_DEFINITIONS,
     derive: derivePf1eStatuses,
+    canonicalizeChangeTarget: (_actor, target) => canonicalizePf1eAttributePath(target),
     bonusStacking: true,
   },
   vision: {
@@ -54,7 +67,8 @@ export const pf1eRuleset = prepareRuleset({
   },
   movement: {
     describe(actor, context = {}) {
-      const derived = derivePf1eActor(actor, context);
+      const derived = derivePf1eActor(actor, { ...context,movementMode:context.movementMode || context.token?.movement?.mode,
+        effects:context.effects || context.status?.statuses });
       const granted = context.token?.movement?.capabilities || {};
       const speedFeet = derived?.combat?.speedFeet ?? 30;
       const speedMeters = feetToMeters(speedFeet);
@@ -85,13 +99,17 @@ export const pf1eRuleset = prepareRuleset({
     },
   },
   actions: {
-    contextualAttack, maneuverOutcome, maneuverProfile,
+    contextualAttack, resolveWeaponRiders, attackSight, weaponRange, weaponSeries, followOptions, maneuverOutcome, maneuverProfile, mitigateWeaponDamage, weaponDamageTypes,
+    rerollCriticalDamage: true,
     presets: PF1E_ACTION_PRESETS,
     resolveActionModifier: resolvePf1eActionModifier,
     evaluateActionCheck: evaluatePf1eActionCheck,
   },
   progression: { ...PF1E_PROGRESSION, characterBuilder:PF1E_CHARACTER_BUILDER },
-  ui: PF1E_UI_CONFIG,
+  ui: {
+    ...PF1E_UI_CONFIG,
+    canonicalizeModifierTarget: canonicalizePf1eAttributePath,
+  },
   importers: {
     xlsx: {
       id: 'dnn-pf1e-v2',

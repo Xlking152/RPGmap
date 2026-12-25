@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS, CATEGORY_TABS } from './compendium-categories.js';
 import { escapeHtml } from './html.js';
 import { careerDetails } from './career-details.js';
 import { renderUiIcon } from './icons.js';
@@ -11,31 +12,6 @@ import { encounterFiltersHtml, mountEncounterEditor } from './encounter-editor.j
 const STYLE_ID = 'rpgmap-compendium-browser-style';
 const PAGE_SIZE = 50;
 const spellModeNames = { automatic: '自动', assisted: '辅助', manual: '手动' };
-
-const CATEGORY_TABS = Object.freeze([
-  { id: 'all', label: '全部' },
-  { id: 'spells', label: '法术' },
-  { id: 'actions', label: '动作' },
-  { id: 'items', label: '物品' },
-  { id: 'features', label: '专长' },
-  { id: 'classes', label: '职业' },
-  { id: 'archetypes', label: '变体' },
-  { id: 'actors', label: '角色' },
-  { id: 'monsters', label: '怪物' },
-  { id: 'statuses', label: '状态' },
-]);
-
-const CATEGORY_LABELS = Object.freeze({
-  spells: '法术',
-  actions: '动作',
-  items: '物品',
-  features: '专长',
-  statuses: '状态',
-  classes: '职业',
-  archetypes: '变体',
-  actors: '角色',
-  monsters: '怪物',
-});
 
 const TARGETING_MODE_LABELS = Object.freeze({
   single: '单体目标',
@@ -172,6 +148,8 @@ function installCompendiumBrowserStyles(documentNode) {
       gap: 8px;
       flex-wrap: wrap;
     }
+    .rpg-cb-select[data-cb-group] { min-width:120px; max-width:min(200px,100%); }
+    .rpg-cb-select[data-cb-group][hidden] { display:none; }
     .rpg-cb-select {
       height: 30px;
       min-width: 180px;
@@ -636,7 +614,7 @@ function buildFallbackLocalItems(api) {
   return items;
 }
 
-function renderItemDetailsHtml(record, { unit, spell }) {
+function renderItemDetailsHtml(record, { unit, spell, supportsCards }) {
   const item = record.item || {};
   const categoryLabel = CATEGORY_LABELS[record.category] || record.category || '条目';
   const spellTag = !item.spellLevels && record.spellLevel !== null && record.spellLevel !== undefined
@@ -701,6 +679,16 @@ function renderItemDetailsHtml(record, { unit, spell }) {
   }
   if (item.quantity !== undefined && item.quantity !== null) {
     stats.push({ label: '数量', value: String(item.quantity) });
+  }
+  if (record.category === 'features' && item.ruleSummary) {
+    stats.push({label:'规则卡',value:(item.automation === 'automatic' ? '自动结算' : '辅助结算') + ' · ' + item.ruleSummary});
+  }
+  if (record.category === 'features' && !item.ruleSummary && supportsCards) {
+    stats.push({label:'规则卡',value:'自动效果待做。可自行创建主动或被动卡，也可导入 JSON。'});
+  }
+  if (record.category === 'classes' && Array.isArray(item.classFeatures)) {
+    const linked = item.classFeatures.filter(f=>f?.ruleSummary);
+    if (linked.length) stats.push({label:'升级时自动绑定',value:linked.map(f=>f.name).join('、')});
   }
   if (item.featureType || item.source) {
     stats.push({ label: '类型 / 来源', value: [item.featureType, item.source].filter(Boolean).join(' · ') });
@@ -772,7 +760,7 @@ function renderItemDetailsHtml(record, { unit, spell }) {
       </div>
     </div>
     ${['classes', 'archetypes'].includes(record.category) ? careerDetails(item) : ''}
-    ${spell ? `<div class="spell-guide">${spellModeNames[spell.mode]}结算 · ${escapeHtml(spell.gmNotes?.join(' ') || '选中施法者，瞄准时按职业和施法者等级计算实际效果。')}</div>` : ''}
+    ${spell ? `<div class="spell-guide">${spell.mode === 'manual' ? '自动效果待做 · GM 裁定' : spellModeNames[spell.mode] + '结算'} · ${escapeHtml(spell.gmNotes?.join(' ') || '选中施法者，瞄准时按职业和施法者等级计算实际效果。')}</div>` : ''}
     ${item.spellLevels ? `<div class="rpg-cb-detail-meta">${Object.entries(item.spellLevels).map(([name, level]) =>
       `<span class="rpg-cb-badge spell">${escapeHtml(name)} ${escapeHtml(String(level))} 环${item.minClassLevels?.[name] ? '（职业 ' + escapeHtml(item.minClassLevels[name]) + ' 级起）' : ''}</span>`).join('')}</div>` : ''}
     ${stats.length ? `
@@ -835,6 +823,7 @@ export function createCompendiumBrowser(api) {
         <select class="rpg-cb-select" data-cb-pack aria-label="选择合集包">
           <option value="">全部合集包</option>
         </select>
+        <select class="rpg-cb-select" data-cb-group aria-label="筛选子类" hidden></select>
         <div class="rpg-cb-search-wrap">
           ${renderUiIcon('search', { size: 14 })}
           <input type="search" class="rpg-cb-search" data-cb-search placeholder="实时搜索名称、效果、伤害类型或 ID…" autocomplete="off" />
@@ -888,6 +877,7 @@ export function createCompendiumBrowser(api) {
         <div data-encounter-panel hidden></div>
         <div class="rpg-cb-actions-bar" data-cb-actions hidden>
           <div class="rpg-cb-actions-group">
+            <select class="rpg-cb-btn" data-cb-rule-choice hidden aria-label="导入规则选项"></select>
             <button type="button" class="rpg-cb-btn primary" data-cb-grant>复制到选中角色</button>
             <button type="button" class="rpg-cb-btn" data-cb-copy-json>复制 JSON 模板</button>
           </div>
@@ -905,6 +895,7 @@ export function createCompendiumBrowser(api) {
   documentNode.body?.append(root);
 
   const packSelect = root.querySelector('[data-cb-pack]');
+  const groupSelect = root.querySelector('[data-cb-group]');
   const searchInput = root.querySelector('[data-cb-search]');
   const categoryBar = root.querySelector('[data-cb-categories]');
   const spellLevelsBar = root.querySelector('[data-cb-spell-levels]');
@@ -917,6 +908,7 @@ export function createCompendiumBrowser(api) {
   const nextBtn = root.querySelector('[data-cb-next]');
   const detailEl = root.querySelector('[data-cb-detail]');
   const actionsBar = root.querySelector('[data-cb-actions]');
+  const bindingSelect = root.querySelector('[data-cb-rule-choice]');
   const grantBtn = root.querySelector('[data-cb-grant]');
   const copyJsonBtn = root.querySelector('[data-cb-copy-json]');
   const importWorldBtn = root.querySelector('[data-cb-import-world]');
@@ -933,6 +925,7 @@ export function createCompendiumBrowser(api) {
   let offset = 0;
   let selectedPackId = '';
   let selectedCategory = 'all';
+  let selectedGroup = '';
   let selectedSpellLevel = '';
   let searchQuery = '';
   let selectedKey = '';
@@ -1017,7 +1010,21 @@ export function createCompendiumBrowser(api) {
     grantBtn.hidden = !isGrantable;
     importWorldBtn.hidden = !(gm && (isActionLike || isActorLike));
     const spell = isActionLike && api.actions?.quickSpell?.(activeDetail.item);
-    const target = spell && resolveSelectedActorContext(api);
+    const target = (spell || cat === 'features' || cat === 'spells') && resolveSelectedActorContext(api);
+    const resource = api.ruleset?.actor?.ruleCards?.binding?.(cat, activeDetail.item, target?.actor);
+    const choice = resource?.choice;
+    if (bindingSelect) {
+      bindingSelect.hidden = !choice;
+      if (choice) {
+        const key = [activeDetail.item.id, target?.actorId, target?.token?.id].join('|');
+        const previous = bindingSelect.dataset.for === key && bindingSelect.value;
+        bindingSelect.dataset.for = key;
+        bindingSelect.name = choice.key;
+        bindingSelect.innerHTML = `<option value="">${escapeHtml(choice.label)} · 稍后选择</option>` +
+          choice.options.map(([id, name]) => `<option value="${escapeHtml(id)}"${previous === id ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('');
+      }
+    }
+    grantBtn.textContent = resource ? '导入规则卡' : '复制到选中角色';
     const learned = target?.actor?.system?.actions?.some(a => a.id === activeDetail.item.id);
     castNowBtn.hidden = !(gm && isActionLike || spell && api.multiplayer?.canControlToken?.(target?.token?.id));
     castNowBtn.textContent = !spell ? '直接施放' : learned ? '瞄准施放'
@@ -1106,6 +1113,7 @@ export function createCompendiumBrowser(api) {
     }
     detailEl.innerHTML = renderItemDetailsHtml(activeDetail, {
       unit: resolveActiveDistanceUnit(api), spell: api.actions?.quickSpell?.(activeDetail.item),
+      supportsCards: Boolean(api.ruleset?.actor?.ruleCards?.pack?.builtIn),
     });
     syncActionButtons();
   }
@@ -1145,6 +1153,15 @@ export function createCompendiumBrowser(api) {
     }
   }
 
+  function renderGroups(categoryIndex = {}) {
+    const groups = Object.entries(categoryIndex[selectedCategory]?.groups || {});
+    groupSelect.hidden = selectedCategory === 'all' || (!groups.length && !selectedGroup);
+    if (selectedGroup && !groups.some(([key]) => key === selectedGroup)) groups.push([selectedGroup, 0]);
+    groupSelect.innerHTML = '<option value="">全部子类</option>' + groups.map(([key, count]) =>
+      `<option value="${escapeHtml(key)}">${escapeHtml(key)}（${Number(count)}）</option>`).join('');
+    groupSelect.value = selectedGroup;
+  }
+
   async function loadSearch({ resetOffset = false } = {}) {
     encounterFilters.hidden = selectedCategory !== 'monsters' || offlineFallback;
     const generation = ++searchGeneration;
@@ -1154,6 +1171,8 @@ export function createCompendiumBrowser(api) {
     if (resetOffset) offset = 0;
     const rulesetId = currentRulesetId();
     if (offlineFallback) {
+      selectedGroup = '';
+      renderGroups();
       const q = searchQuery.trim().toLocaleLowerCase();
       const filtered = fallbackItemsCache.filter(entry => {
         if (selectedPackId && entry.packId !== selectedPackId) return false;
@@ -1180,6 +1199,8 @@ export function createCompendiumBrowser(api) {
       offset: String(offset),
     });
     if (selectedPackId) params.set('packId', selectedPackId);
+    if (selectedCategory !== 'all') params.set('includeIndex', '1');
+    if (selectedGroup) params.set('group', selectedGroup);
     if (!encounterFilters.hidden) {
       for (const select of encounterFilters.querySelectorAll('[data-encounter-filter]')) {
         if (select.value) params.set(select.dataset.encounterFilter, select.value);
@@ -1197,6 +1218,7 @@ export function createCompendiumBrowser(api) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (generation !== searchGeneration) return;
+      renderGroups(data.categoryIndex);
       total = Number(data.total) || 0;
       items = Array.isArray(data.items) ? data.items : [];
       const anyPackHasSpells = packs.some(p => p.hasSpellLevels) || data.hasSpellLevels === true;
@@ -1254,7 +1276,14 @@ export function createCompendiumBrowser(api) {
     const cat = activeDetail.category;
 
     try {
-      if (cat === 'spells' || cat === 'actions') {
+      const selection = bindingSelect && !bindingSelect.hidden && bindingSelect.value ? { [bindingSelect.name]: bindingSelect.value } : {};
+      const grant = target.actor && api.ruleset?.actor?.ruleCards?.grant?.(target.actor, cat, itemClone, selection);
+      if (grant && !grant.changed) {
+        setStatus('角色已持有相同规则，未重复添加');
+        api.showToast?.('已有相同规则', 'info');
+        return;
+      }
+      if (!grant && (cat === 'spells' || cat === 'actions')) {
         const payload = target.synthetic
           ? { actorId: target.actorId, tokenId: target.token.id, sceneId: target.sceneId, action: itemClone }
           : { actorId: target.actorId, action: itemClone };
@@ -1276,10 +1305,10 @@ export function createCompendiumBrowser(api) {
         return true;
       }
 
-      const op = cat === 'items'
+      const op = grant ? grant.operation : cat === 'items'
         ? { type: 'item.upsert', item: itemClone, grant: true }
         : { type: 'feature.upsert', feature: itemClone };
-      const label = cat === 'items' ? '物品' : '专长/特性';
+      const label = grant ? '规则卡' : cat === 'items' ? '物品' : '专长/特性';
 
       if (mpConnected && !gm && typeof api.multiplayer?.requestActorEdit === 'function') {
         await api.multiplayer.requestActorEdit({
@@ -1300,7 +1329,8 @@ export function createCompendiumBrowser(api) {
         ? { actorId: target.actorId, tokenId: target.token.id, sceneId: target.sceneId, operation: op }
         : { actorId: target.actorId, operation: op };
       await api.world.performOperations([{ type: 'actor.runtime.perform', payload }], { source: `compendium-browser:grant-${cat}` });
-      setStatus(`已将${label}「${activeDetail.name}」复制到选中角色`);
+      const note = grant?.rows[0]?.notes?.join(' · ');
+      setStatus(`已将${label}「${activeDetail.name}」复制到选中角色` + (note ? ' · ' + note : ''));
       api.showToast?.(`已复制「${activeDetail.name}」到选中角色`, 'success');
     } catch (error) {
       setStatus(`复制到选中角色失败：${error?.message || error}`);
@@ -1454,7 +1484,9 @@ export function createCompendiumBrowser(api) {
       selectedPackId = '';
       activeDetail = null;
       selectedKey = '';
+      selectedGroup = '';
       await loadPacks();
+      api.emit?.('compendium:packs-change');
       await loadSearch({ resetOffset: true });
       renderDetail();
       setStatus(`已删除外置合集包「${selectedPack.name}」`);
@@ -1495,7 +1527,9 @@ export function createCompendiumBrowser(api) {
       if (!res.ok || !data?.ok) {
         throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
       }
+      selectedGroup = '';
       await loadPacks();
+      api.emit?.('compendium:packs-change');
       selectedPackId = data.pack?.packId || '';
       packSelect.value = selectedPackId;
       syncPermissions();
@@ -1510,7 +1544,12 @@ export function createCompendiumBrowser(api) {
   exportPackBtn.addEventListener('click', () => void handleExportCurrentPack());
   deletePackBtn.addEventListener('click', () => void handleDeleteUserPack());
 
+  groupSelect.addEventListener('change', () => {
+    selectedGroup = groupSelect.value;
+    void loadSearch({ resetOffset: true });
+  });
   packSelect.addEventListener('change', () => {
+    selectedGroup = '';
     selectedPackId = packSelect.value;
     syncPermissions();
     void loadSearch({ resetOffset: true });
@@ -1526,6 +1565,8 @@ export function createCompendiumBrowser(api) {
     const btn = event.target.closest('[data-cb-category]');
     if (!btn) return;
     selectedCategory = btn.dataset.cbCategory || 'all';
+    selectedGroup = '';
+    renderGroups();
     if (selectedCategory !== 'spells') {
       selectedSpellLevel = '';
       for (const filter of spellLevelsBar.querySelectorAll('[data-cb-filter]')) filter.value = '';
@@ -1573,7 +1614,23 @@ export function createCompendiumBrowser(api) {
   importWorldBtn.addEventListener('click', () => void handleImportToWorld());
   castNowBtn.addEventListener('click', () => handleCastNow());
 
-  async function open() {
+  async function open(filter) {
+    if (filter && Object.hasOwn(CATEGORY_LABELS, filter.category)) {
+      if (searchTimer) windowNode.clearTimeout(searchTimer);
+      selectedCategory = filter.category;
+      selectedGroup = '';
+      selectedPackId = '';
+      selectedSpellLevel = '';
+      searchInput.value = searchQuery = String(filter.query || '');
+      for (const select of root.querySelectorAll('[data-cb-filter],[data-encounter-filter]')) select.value = '';
+      for (const pill of spellLevelsBar.querySelectorAll('[data-cb-spell-level]')) pill.classList.toggle('active', !pill.dataset.cbSpellLevel);
+      for (const tab of categoryBar.querySelectorAll('[data-cb-category]')) {
+        const active = tab.dataset.cbCategory === selectedCategory;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', String(active));
+      }
+      renderGroups();
+    }
     positionCenter();
     root.hidden = false;
     syncPermissions();
@@ -1606,7 +1663,7 @@ export function createCompendiumBrowser(api) {
   return { open, close, destroy, element: root };
 }
 
-export async function openCompendiumBrowser(api) {
+export async function openCompendiumBrowser(api, filter) {
   const mapElement = api.map.getContainer();
   const documentNode = mapElement.ownerDocument || document;
   let controller = controllersByDocument.get(documentNode);
@@ -1614,6 +1671,6 @@ export async function openCompendiumBrowser(api) {
     controller = createCompendiumBrowser(api);
     controllersByDocument.set(documentNode, controller);
   }
-  await controller.open();
+  await controller.open(filter);
   return controller;
 }

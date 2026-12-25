@@ -219,7 +219,7 @@ button { color: inherit; }
   body:not([data-reduced-effects="true"]):not(.reduced-effects) .scene-flood-new {
     animation: flood-spread 460ms var(--delay) ease-out backwards;
   }
-  .scene-flood-new .scene-flood-flow-line { animation: flood-flow 460ms var(--delay) ease-out; }
+  body:not([data-reduced-effects="true"]):not(.reduced-effects) .scene-flood-new .scene-flood-flow-line { animation: flood-flow 460ms var(--delay) ease-out; }
 }
 @keyframes flood-spread {
   from { clip-path: circle(0 at var(--source)) view-box; }

@@ -97,3 +97,44 @@ test('PF1e import revisions remain private, searchable and reversible',async t=>
   assert.equal(await count(true),1);
   await assert.rejects(changeBook({userDir,op:'rollback'}));
 });
+
+test('component labels preserve the M/DF choice and keep uncertain prices out of fixed costs',async()=>{
+  const {spellComponents,inheritSpellFields}=await import('../scripts/pf1e-spell-fields.mjs');
+  assert.deepEqual(spellComponents('V, S, M/DF'),{components:'语言、姿势、材料、法器',materialOrDivine:true});
+  assert.deepEqual(spellComponents('M (1,000 gp), F (50 gp)'),{components:'材料、器材',materialGp:1000,focusGp:50});
+  assert.equal(spellComponents('材料（每级 5 gp）').materialGp,'variable');
+  assert.equal(spellComponents('材料（10 sp）').materialGp,1);
+  const base={id:'b',englishName:"Bear's Endurance",school:'变化',components:'V, S, M',rangeText:'接触',duration:'1分钟/等级',targetText:'一个生物'};
+  const variant={id:'v',englishName:"Bears Endurance Mass",rangeText:'近距',areaText:'圆形',duration:'2分钟'};
+  inheritSpellFields([variant,base]);
+  assert.equal(variant.components,base.components);
+  assert.equal(variant.duration,'2分钟');
+  assert.equal(variant.targetText,undefined);
+});
+
+const referenceDir=process.env.RPGMAP_PF1E_SOURCE;
+test('reference import matches the shipped mechanics index and rejects changed ranks', {skip:!referenceDir},async()=>{
+  const {referenceSpellRules}=await import('../deployment/local-server/pf1e-reference-spells.mjs');
+  const {CompendiumStore}=await import('../deployment/local-server/compendium-store.mjs');
+  const builtIn=await new CompendiumStore({includeLocal:false}).pf1eSpellIndex();
+  const ids=new Set(builtIn.map(s=>s.id));
+  const first=JSON.parse(await readFile(new URL('../packs/pf1e/spells.json',import.meta.url))).items;
+  const {spells}=await scanBook(referenceDir,first);
+  const entries=spells.map(item=>({category:'spells',id:item.id,item}));
+  const extra=referenceSpellRules([{entries}],ids);
+  assert.equal(extra.size,604);
+  const example=extra.get('pf1e-spell-invoke-deity');
+  assert.equal(example.materialGp,1000);
+  assert.equal(example.focusGp,2500);
+  assert.doesNotMatch(example.components,/\d/);
+  assert.equal(example.description,undefined);
+  entries.find(e=>!ids.has(e.id)).item.spellLevel=-1;
+  assert.equal(referenceSpellRules([{entries}],ids).size,0);
+});
+
+test('dual spell titles keep the part preceding the anchor',()=>{
+  const [item]=scanSpells(bookLines('<p>目盲/<a name="spell-blindness-deafness"></a>耳聋术 (Blindness/Deafness)</p>'+
+    '<p>学派 死灵系</p><p>环位 法师 2</p>'),'test.html','fixture');
+  assert.equal(item.name,'目盲/耳聋术');
+  assert.equal(item.id,'pf1e-spell-blindness-deafness');
+});

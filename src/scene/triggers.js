@@ -1,3 +1,4 @@
+import { resolveActorEffects } from '../status/model.js';
 import { actorChecks } from '../dice/group-check.js';
 import { rollWithRules } from '../dice/index.js';
 import { normalizeActorDocument, performActorOperation } from '../actor/model.js';
@@ -94,7 +95,7 @@ function damage(actor, effect, context, notices) {
   let amount = effect.amount;
   const ruleset = context.ruleset;
   if (effect.save) {
-    const spec = actorChecks(actor, ruleset).get(effect.save.replace(/(检定|豁免)$/u, '').toLowerCase());
+    const spec = actorChecks(actor, ruleset, { effects: context.effects }).get(effect.save.replace(/(检定|豁免)$/u, '').toLowerCase());
     if (!spec) {
       notices.push({ text: '缺少' + effect.save + '检定，请主持人裁定' });
       return;
@@ -105,7 +106,7 @@ function damage(actor, effect, context, notices) {
     notices.push({ text: effect.save + (passed ? '成功，伤害减半' : '失败') });
   }
   if (amount) performActorOperation(actor, { type: 'health.damage', amount,
-    damageType: ruleset?.id === 'infinite-horror' ? 'L' : 'physical' }, { ruleset });
+    damageType: ruleset?.id === 'infinite-horror' ? 'L' : 'physical' }, { ruleset, effects: context.effects });
 }
 
 export function applyMovementTriggers(world, scene, motion, context) {
@@ -143,7 +144,7 @@ export function applyMovementTriggers(world, scene, motion, context) {
         const notices = [];
         for (const effect of trigger.effects) {
           if (effect.type === 'damage') {
-            damage(actor, effect, context, notices);
+            damage(actor, effect, { ...context, effects: resolveActorEffects(actor, world.statusDefinitions) }, notices);
             changed = true;
           } else if (effect.type === 'reveal') {
             const target = scene.tokens.find(t => t.id === effect.tokenId);

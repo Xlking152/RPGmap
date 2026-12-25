@@ -999,6 +999,27 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     if (tokenVisionPrecision(entry.token, entry.actor, definitions) === 'vague') vagueObservers.push(entry);
     else preciseObservers.push(entry);
   }
+  function perceive(rawToken, invisible, lineOfSightCache) {
+    let level = replaceSight ? 'none' : detectionLevel(rawToken, vision, metersPerUnit, {
+      invisible, lineOfSightEnabled: lineOfSightEnabled && !visionIgnoresOcclusion(vision),
+      occluders, sourceOccluders, lights, ambient: ambientModeToSceneLighting(resolveSceneAmbientMode(currentScene)),
+      lineOfSightCache,
+    });
+    if (observers.length && rawToken.placement === 'map' && level !== 'precise') {
+      const target = invisible ? { ...rawToken, invisible: true } : rawToken;
+      const canSee = group => group.length && isTargetVisibleToObservers({
+        observers: group, target, ambientMode: resolveSceneAmbientMode(currentScene), lights, occluders, metersPerUnit,
+      }).visible;
+      if (canSee(preciseObservers)) level = 'precise';
+      else if (!invisible && canSee(vagueObservers)) level = 'vague';
+    }
+    return level;
+  }
+  // Optional server-side query, valid only while inspecting this projection.
+  // Geometry, lighting and shared observers stay inside the audience service.
+  if (vision && typeof context.onPointVisibility === 'function') {
+    context.onPointVisibility(point => perceive({ ...point, placement: 'map' }, false, null) === 'precise');
+  }
   const sourceUnchanged = !observers.length && !previousPolicies?.sharedSight && movementCache
     && JSON.stringify(previousProjection?.preferences?.audienceVision?.source || null)
     === JSON.stringify(vision);
@@ -1133,19 +1154,7 @@ export function projectStateForAudience(rawState, rawContext = {}) {
       const requiresDetection = !authorized && !visibilityOverride;
       let level = 'precise';
       if (requiresDetection && isActive) {
-        level = replaceSight ? 'none' : detectionLevel(rawToken, vision, metersPerUnit, {
-          invisible, lineOfSightEnabled: lineOfSightEnabled && !visionIgnoresOcclusion(vision),
-          occluders, sourceOccluders, lights, ambient: ambientModeToSceneLighting(resolveSceneAmbientMode(currentScene)),
-          lineOfSightCache: policyCacheable ? rayContext?.cache : null,
-        });
-        if (observers.length && rawToken.placement === 'map' && level !== 'precise') {
-          const target = invisible ? { ...rawToken, invisible: true } : rawToken;
-          const canSee = group => group.length && isTargetVisibleToObservers({
-            observers: group, target, ambientMode: resolveSceneAmbientMode(currentScene), lights, occluders, metersPerUnit,
-          }).visible;
-          if (canSee(preciseObservers)) level = 'precise';
-          else if (!invisible && canSee(vagueObservers)) level = 'vague';
-        }
+        level = perceive(rawToken, invisible, policyCacheable ? rayContext?.cache : null);
       }
       if (requiresDetection && (!isActive || level === 'none')) { rememberSelection(rawToken); continue; }
       let token;

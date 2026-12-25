@@ -1,4 +1,5 @@
 import './desktop-setup.css';
+import { mcpEndpoint, mcpProfiles } from '../ui/mcp-endpoint.js';
 import { createElement, Layers, BookOpen, Check, Copy, Download, ExternalLink, FolderOpen, Globe, History, Map as MapIcon, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Trash2, Upload, X } from 'lucide';
 
 const displayName = item => item?.name || item?.title || item?.manifest?.name || item?.id || '未命名';
@@ -46,6 +47,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
   document.title = 'RPGmap · 世界管理';
   let catalog = null, busy = false, selectedWorldId = null, backupWorldId = null, openDialog = null;
   let activeView = 'worlds';
+  let mcpProfile = 'all';
   try { activeView = globalThis.localStorage?.getItem('rpgmap:management:view') || activeView; } catch { /* Storage can be disabled. */ }
   if (!views.some(([id]) => id === activeView)) activeView = 'worlds';
   const status = element('p', { className: 'setup-status', role: 'status', 'aria-live': 'polite', text: '正在读取世界与内容包…' });
@@ -426,7 +428,18 @@ export async function startDesktopSetup({ container = document.getElementById('a
     const connection = catalog.connection || {};
     const portNumber = connection.port || location.port || 30000;
     const mcpUrl = connection.mcpUrl || `http://127.0.0.1:${portNumber}/mcp`;
-    const mcpStdioCmd = `node mcp/src/stdio.mjs --url ${mcpUrl}`;
+    const mcpAddress = element('code'), mcpCommand = element('code');
+    const mcpSelector = element('select', { 'aria-label': 'MCP 工具组' }, Object.entries(mcpProfiles)
+      .map(([value, text]) => element('option', { value, text })));
+    mcpSelector.value = mcpProfile;
+    const showEndpoint = () => {
+      mcpProfile = mcpSelector.value;
+      mcpAddress.textContent = mcpEndpoint(mcpUrl, mcpProfile);
+      const bridge = connection.mcpStdioPath ? `"${connection.mcpStdioPath}"` : 'mcp/src/stdio.mjs';
+      mcpCommand.textContent = `node ${bridge} --url "${mcpAddress.textContent}"`;
+    };
+    showEndpoint();
+    mcpSelector.addEventListener('change', showEndpoint);
     const copy = async value => {
       if (!globalThis.navigator?.clipboard?.writeText) throw new Error('当前环境不支持复制，请选择地址手动复制。');
       await globalThis.navigator.clipboard.writeText(value);
@@ -450,11 +463,12 @@ export async function startDesktopSetup({ container = document.getElementById('a
     const mcpReadOnly = connection.mcpReadOnly === true;
     const mcpSection = mcpEnabled
       ? element('div', { className: 'setup-connection' }, [
-        ...(mcpReadOnly ? [element('p', { className: 'setup-warning', text: '当前为只读模式（RPGMAP_MCP_READONLY=1），仅开放查询与纯掷骰工具。' })] : []),
+        ...(mcpReadOnly ? [element('p', { className: 'setup-warning', text: '当前为只读模式（RPGMAP_MCP_READONLY=1），仅开放查询、预览与纯掷骰工具。' })] : []),
+        field('工具组（仅改变列表，权限不变）', mcpSelector),
         element('h3', { text: '原生 MCP 端点（Streamable HTTP）' }),
-        element('div', { className: 'setup-copy-row' }, [element('code', { text: mcpUrl }), button('', () => copy(mcpUrl), { symbol: () => Copy, title: '复制 MCP 地址', message: '已复制 MCP 地址。' })]),
+        element('div', { className: 'setup-copy-row' }, [mcpAddress, button('', () => copy(mcpAddress.textContent), { symbol: () => Copy, title: '复制 MCP 地址', message: '已复制 MCP 地址。' })]),
         element('h3', { text: '本地 Stdio 启动命令' }),
-        element('div', { className: 'setup-copy-row' }, [element('code', { text: mcpStdioCmd }), button('', () => copy(mcpStdioCmd), { symbol: () => Copy, title: '复制 MCP Stdio 命令', message: '已复制 MCP Stdio 命令。' })]),
+        element('div', { className: 'setup-copy-row' }, [mcpCommand, button('', () => copy(mcpCommand.textContent), { symbol: () => Copy, title: '复制 MCP Stdio 命令', message: '已复制 MCP Stdio 命令。' })]),
       ])
       : element('p', { className: 'setup-warning', text: '原生 MCP 服务已禁用（RPGMAP_MCP_ENABLED=0）。' });
     group('AI MCP 接入', [mcpSection]);

@@ -27,7 +27,9 @@ export const PF1E_BONUS_TYPE_OPTIONS = [
   ['enhancement', '增强'],
   ['armor', '护甲'],
   ['shield', '盾牌'],
-  ['natural', '天生护甲'],
+  ['naturalArmor', '天生护甲'],
+  ['naturalEnhancement', '天生护甲增强'],
+  ['naturalIncrease', '天生护甲增量'],
   ['deflection', '偏斜'],
   ['dodge', '闪避（可叠加）'],
   ['resistance', '抗力'],
@@ -286,6 +288,12 @@ export const PF1E_RADAR_AXIS_DEFS = [
 ];
 
 export const PF1E_STATUS_CHANGE_LABELS = {
+  ...Object.fromEntries(PF1E_MODIFIER_TARGET_OPTIONS.filter(([k]) => k.startsWith('abilities.'))
+    .map(([k, name]) => ['system.' + k.replace('abilities.', 'attributes.'), name.split(' ')[0]])),
+  ...Object.fromEntries(PF1E_RESISTANCE_OPTIONS.map(([k, name]) => ['system.defense.resistances.' + k, name + '抗力'])),
+  'system.defense.sr': '法术抗力',
+  'system.defense.dr': '物理减伤',
+  'system.checks.skills': '全技能',
   'system.abilities.str': '力量',
   'system.abilities.dex': '敏捷',
   'system.abilities.con': '体质',
@@ -302,6 +310,7 @@ export const PF1E_STATUS_CHANGE_LABELS = {
   'system.combat.meleeAttack': '近战攻击',
   'system.combat.rangedAttack': '远程攻击',
   'system.combat.damage': '伤害',
+  'system.combat.weaponDamage': '武器伤害',
   'system.combat.initiative': '先攻',
   'system.combat.speedFeet': '移速(ft)',
   'system.combat.cmb': '战技 CMB',

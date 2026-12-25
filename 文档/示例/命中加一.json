@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "ruleset": "pf1e",
+  "name": "沉着出手",
+  "source": "feat",
+  "enabled": true,
+  "when": "always",
+  "changes": [
+    {
+      "target": "system.combat.attack",
+      "mode": "add",
+      "value": 1,
+      "bonusType": "morale"
+    }
+  ]
+}

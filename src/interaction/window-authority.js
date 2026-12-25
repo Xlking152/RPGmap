@@ -89,6 +89,8 @@ export function resolveWindowTraversal({
     return fail('window_out_of_range', `距离窗户过远（${distanceMeters.toFixed(2)} m > ${maxRangeMeters} m）`);
   }
 
+  if (shuttered && !isDestroyed) return fail('window_shuttered', '请先打开窗板');
+
   // Bound cross-scene or explicit portal window
   const portalRef = feature.portal || feature.interaction?.portal || null;
   if (portalRef && (portalRef.portalId || portalRef.targetSceneId || portalRef.spawnPointId)) {

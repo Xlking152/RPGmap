@@ -239,7 +239,7 @@
         "conditionalEffects": [],
         "applyStatuses": [
           {
-            "statusId": "pf1e-stunned",
+            "statusId": "pf1e-dazed",
             "stacks": 1,
             "duration": {
               "unit": "rounds",
@@ -409,7 +409,7 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "飞弹集中命中一名目标。分配给其他目标或护盾术阻挡由 GM 裁定。"
+        "按选中顺序分配飞弹，护盾术会阻挡。完全掩蔽或隐蔽请核对。"
       ],
       "automation": "assisted"
     },
@@ -1061,7 +1061,8 @@
       "spellNotes": [
         "记录发光状态。物品附着、实际照明和光暗抵消由 GM 处理。"
       ],
-      "automation": "assisted"
+      "automation": "assisted",
+      "materialOrDivine": true
     },
     {
       "id": "chm-spell-稳定伤势",
@@ -1166,7 +1167,7 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "请确认目标正在濒死，并在其伤势变化后移除稳定标记。"
+        "使濒死目标稳定，生命变化后重新判定。"
       ],
       "automation": "assisted"
     },
@@ -1277,7 +1278,7 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "默认治疗活物。对不死生物的反转效果由 GM 裁定。"
+        "治疗活物，对登记的不死生物转为接触攻击和意志减半。特殊亲和请核对。"
       ],
       "automation": "assisted"
     },
@@ -1490,7 +1491,8 @@
         "导师": "page_862.html",
         "导魂者": "page_1376.html",
         "吸血鬼猎人": "page_1209.html"
-      }
+      },
+      "materialOrDivine": true
     },
     {
       "id": "chm-spell-灼热射线",
@@ -1589,7 +1591,7 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "各条射线分别进行远程接触攻击，默认集中在同一目标。"
+        "每道射线单独检定远程接触攻击，同一目标只检查一次法术抗力。"
       ],
       "automation": "assisted"
     },
@@ -1715,7 +1717,8 @@
       "spellNotes": [
         "攻击导致隐形提前结束时请移除状态。"
       ],
-      "automation": "assisted"
+      "automation": "assisted",
+      "materialOrDivine": true
     },
     {
       "id": "chm-spell-镜影术",
@@ -1818,7 +1821,7 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "记录持续时间，镜像数量、击中与消散由 GM 裁定。"
+        "自动生成至多 8 个镜像。单体攻击命中或差 5 点以内时检定，特殊视觉由 GM 核对。"
       ],
       "automation": "assisted"
     },
@@ -2020,11 +2023,9 @@
       "aliases": [
         "树肤术"
       ],
-      "spellMode": "assisted",
-      "spellNotes": [
-        "使用规则包树肤状态，请核对高施法者等级的额外加值。"
-      ],
-      "automation": "assisted"
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "chm-spell-火球术",
@@ -2238,7 +2239,7 @@
         "label": "2 环法术位"
       },
       "targeting": {
-        "mode": "single",
+        "mode": "multi",
         "sizeMeters": 9,
         "widthMeters": 0,
         "angleDeg": 60,
@@ -2335,11 +2336,9 @@
       "aliases": [
         "加速术"
       ],
-      "spellMode": "assisted",
-      "spellNotes": [
-        "目标数受施法者等级限制，额外攻击由 GM 确认。"
-      ],
-      "automation": "assisted"
+      "spellMode": "automatic",
+      "spellNotes": [],
+      "automation": "automatic"
     },
     {
       "id": "chm-spell-飞行术",
@@ -2454,7 +2453,7 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "记录飞行状态。高度、飞行速度和法术结束后的下降由 GM 处理。"
+        "允许飞行，按护甲和负重确定平飞速度并修正飞行检定。高度、爬升、俯冲和下降由 GM 处理。"
       ],
       "automation": "assisted"
     },
@@ -2518,7 +2517,7 @@
       "school": "防护系",
       "classLevels": "反圣武士 3, 吟游诗人 3, 牧师/先知 3, 德鲁伊 4, 审判者 3, 魔战士 3, 圣武士 3, 术士/法师 3, 召唤师 3, 女巫 3",
       "castingTime": "标准动作",
-      "components": "语言, 姿势",
+      "components": "语言、姿势",
       "rangeText": "中距 目标或区域 一个施法者, 生物或物体",
       "duration": "立即",
       "saveText": "无",
@@ -2579,7 +2578,8 @@
       "spellNotes": [
         "请由 GM 逐项核对解除检定、目标效果与施法者等级。"
       ],
-      "automation": "manual"
+      "automation": "manual",
+      "targetText": "一个施法者, 生物或物体"
     },
     {
       "id": "chm-spell-任意门",
@@ -2768,11 +2768,11 @@
       "classLevels": "炼金术师 4, 反圣武士 4, 吟游诗人 4, 审判者 4, 魔战士 4, 术士/法师 4, 召唤师 3",
       "castingTime": "1 标准动作",
       "components": "语言、姿势",
-      "rangeText": "",
+      "rangeText": "个人 或 接触",
       "areaText": "自己 或 接触到的生物",
       "duration": "1轮/等级 (可解消)",
       "saveText": "意志, 通过则无效 (无害)",
-      "spellResistance": "",
+      "spellResistance": "可 (无害) 或 可 (无害, 物体)",
       "source": "CRB",
       "sourceFile": "Spell CRB.html",
       "icon": "sem:spell.illusion.invis",
@@ -2929,9 +2929,10 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "请由 GM 跟踪减伤总量、精金穿透与材料消耗。"
+        "自动跟踪 DR 10/精金及剩余额度。材料与未标记的武器材质由 GM 核对。"
       ],
-      "automation": "assisted"
+      "automation": "assisted",
+      "materialGp": 250
     },
     {
       "id": "chm-spell-传送术",
@@ -3242,7 +3243,8 @@
       "spellNotes": [
         "远程接触命中后进行强韧豁免。物体和化灰后果由 GM 裁定。"
       ],
-      "automation": "assisted"
+      "automation": "assisted",
+      "materialOrDivine": true
     },
     {
       "id": "chm-spell-高等传送术",
@@ -3304,9 +3306,9 @@
       "school": "咒法系 (传送)",
       "classLevels": "术士/法师 7, 召唤师 5, 女巫 7",
       "castingTime": "1 标准动作",
-      "rangeText": "",
-      "saveText": "",
-      "spellResistance": "",
+      "rangeText": "个人 和 接触",
+      "saveText": "无 和 意志, 通过则无效 (物体)",
+      "spellResistance": "否 和 可 (物体)",
       "source": "CRB",
       "sourceFile": "Spell CRB.html",
       "icon": "sem:spell.conjuration.teleport",
@@ -3332,7 +3334,10 @@
       "spellNotes": [
         "请由 GM 确认目的地描述、同行者与跨图移动。"
       ],
-      "automation": "manual"
+      "automation": "manual",
+      "duration": "立即",
+      "targetText": "自己和接触到的物品或其它接触到的自愿生物",
+      "components": "语言"
     },
     {
       "id": "chm-spell-虹光喷射",
@@ -3421,11 +3426,11 @@
       "aliases": [
         "虹光喷射"
       ],
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "请由 GM 逐个掷骰决定光线颜色、豁免及附加效果。"
+        "逐个目标掷 d8，结算目盲、各色伤害和豁免。毒素后续、异界落点与疯狂行为请 GM 核对。"
       ],
-      "automation": "manual"
+      "automation": "assisted"
     },
     {
       "id": "chm-spell-阳炎爆",
@@ -3529,9 +3534,10 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "特殊生物、光敏及不死生物的额外效果由 GM 裁定。"
+        "按类型与亚种区分不死生物、胶质、真菌与阳光易伤，摧毁及驱散黑暗由 GM 裁定。"
       ],
-      "automation": "assisted"
+      "automation": "assisted",
+      "materialOrDivine": true
     },
     {
       "id": "chm-spell-心灵屏障",
@@ -3620,7 +3626,7 @@
       ],
       "spellMode": "assisted",
       "spellNotes": [
-        "记录 24 小时持续时间，侦测与心灵防护由 GM 裁定。"
+        "影响心灵豁免自动获得 +8 抗力加值。预言系探知阻断由 GM 核对。"
       ],
       "automation": "assisted"
     },
@@ -3709,11 +3715,11 @@
       "aliases": [
         "真言术:死"
       ],
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "请由 GM 核对目标是否为生命值不超过 100 的活物及是否免疫，再裁定死亡。"
+        "自动核对活物、当前生命与死亡免疫。防死结界下按强韧豁免，死亡记录为可移除状态。"
       ],
-      "automation": "manual"
+      "automation": "assisted"
     }
   ]
 }

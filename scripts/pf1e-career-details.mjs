@@ -1,3 +1,4 @@
+import { WEAPON_GROUP_LABELS } from '../src/rulesets/pf1e/weapon-training.js';
 import corePack from '../packs/pf1e/classes.json' with {type:'json'};
 
 const unique = values => [...new Set(values.filter(Boolean))];
@@ -37,7 +38,7 @@ function optionNames(toc) {
     element:['以太','气','土','火','水','木','虚空'], heroes:titles(421,/./).slice(1),
     implements:schools.map(n=>n+'灵器'), discipline:titles(434,/./).slice(1), amplifications:options(435),
     phantoms:titles(440,/.+灵$/), mesmerist:options(425), social:options(447), vigilante:options(449),
-    specialization:['复仇者','潜伏者'], fighter:'斧 弓 近身武器 弩 双头武器 连枷 重刃 轻刃 天生武器 长柄武器 矛 投掷武器 锤'.split(' '),
+    specialization:['复仇者','潜伏者'], fighter:[...WEAPON_GROUP_LABELS],
     enemy:'异怪 动物 构装体 龙 精类 类人生物 魔法兽 人形怪物 泥怪 异界生物 植物 不死生物 虫类'.split(' '),
     terrain:'寒冷 沙漠 森林 丛林 山地 平原 位面 沼泽 地下 城市 水域'.split(' '),
     style:'箭术流派 双武器流派 剑盾流派 双手武器流派 弩流派 天生武器流派'.split(' '),

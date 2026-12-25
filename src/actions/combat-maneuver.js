@@ -1,12 +1,20 @@
 import { executeActionPipeline } from './pipeline.js';
 import { buildActionResolutionData, applyActionResolutionToState, revertActionResolutionInState,
-  formatActionSummaryText } from './resolution.js';
+  consumeCasterResourceInState, spendAttackCharges, formatActionSummaryText } from './resolution.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 
 function fail(code, message) { throw Object.assign(new Error(message), { code }); }
 
+export function previewSceneManeuver(state, payload, context) {
+  return resolveSceneManeuver(state, { ...payload, action: 'resolve', resolutionId: 'preview' }, context, true);
+}
+
 export function applySceneManeuver(state, payload, context) {
+  return resolveSceneManeuver(state, payload, context, false);
+}
+
+function resolveSceneManeuver(state, payload, context, preview) {
   const world = state.preferences.worldV2;
   const scene = world.scenes.find(s => s.id === world.activeSceneId);
   const { source, ruleset, mapPackage, now = new Date().toISOString() } = context;
@@ -26,7 +34,7 @@ export function applySceneManeuver(state, payload, context) {
     record.text = formatActionSummaryText(record.data);
     return { ...reverted, result: { ...result, status:'reverted' } };
   }
-  if (previous) fail('duplicate_resolution','本次战技已经结算');
+  if (!preview && previous) fail('duplicate_resolution','本次战技已经结算');
   if (action !== 'resolve' || typeof maneuver !== 'string') fail('invalid_maneuver','战技无效');
   const casterToken = scene.tokens.find(token => token.id === casterTokenId);
   const targetToken = scene.tokens.find(token => token.id === targetTokenId);
@@ -37,15 +45,19 @@ export function applySceneManeuver(state, payload, context) {
   const casterActor = resolveTokenActor(world, casterTokenId, { ruleset }).actor;
   const profile = ruleset?.actions?.maneuverProfile?.({ id:'chm-combat-' + maneuver }, casterActor);
   if (!profile) fail('invalid_maneuver','当前规则集不支持此战技');
+  const protectionLedger = new Map();
   const pipeline = executeActionPipeline({ action:profile, casterToken, casterActor, origin:casterToken,
     scene, mapPackage, actorsById:new Map(world.actors.map(actor => [actor.id, actor])),
-    explicitTargetIds:[targetTokenId], statusDefinitions:world.statusDefinitions, ruleset, rng:context.rng });
+    explicitTargetIds:[targetTokenId], statusDefinitions:world.statusDefinitions, ruleset, rng:context.rng, context: { previewAttack: preview, protectionLedger } });
   if (pipeline.targets.length !== 1 || pipeline.targets[0].tokenId !== targetTokenId)
     fail('invalid_maneuver_target','战技目标不在触及范围内');
+  if (preview) return { check: pipeline.targets[0].check, targetIds: [targetTokenId], gmNotes: [profile.description], errors: [] };
   const data = buildActionResolutionData(pipeline, { resolutionId, mode:'auto', status:'applied' });
-  Object.assign(data, { sceneId, directManeuver:true });
+  const paid = consumeCasterResourceInState(state, {casterTokenId,action:profile,ruleset});
+  spendAttackCharges(paid, casterTokenId, protectionLedger, ruleset);
+  Object.assign(data, { sceneId, directManeuver:true, resourceConsumed:paid.resourceConsumed });
   const sender = { id:source.userId || context.userId || 'offline', role:'gm', name:source.label || 'GM' };
-  const applied = applyActionResolutionToState(state, data, { ruleset, now, mapPackage,
+  const applied = applyActionResolutionToState(paid.state, data, { ruleset, now, mapPackage,
     source:{ ...source, authoritativeAction:true }, resolvedBy:sender });
   const chat = applied.state.preferences.chatSystem ||= { schemaVersion:1, messages:[] };
   (chat.messages ||= []).push({ id:context.randomId?.() || globalThis.crypto.randomUUID(), type:'combat',

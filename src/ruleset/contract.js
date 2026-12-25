@@ -204,6 +204,14 @@ function prepareActions(raw = {}) {
     maneuverProfile: optionalFunction(raw.maneuverProfile),
     maneuverOutcome: optionalFunction(raw.maneuverOutcome),
     contextualAttack: optionalFunction(raw.contextualAttack),
+    resolveWeaponRiders: optionalFunction(raw.resolveWeaponRiders),
+    attackSight: optionalFunction(raw.attackSight),
+    mitigateWeaponDamage: optionalFunction(raw.mitigateWeaponDamage),
+    weaponDamageTypes: optionalFunction(raw.weaponDamageTypes),
+    weaponRange: optionalFunction(raw.weaponRange),
+    weaponSeries: optionalFunction(raw.weaponSeries),
+    followOptions: optionalFunction(raw.followOptions),
+    rerollCriticalDamage: raw.rerollCriticalDamage === true,
   });
 }
 
@@ -342,6 +350,7 @@ function prepareUiConfig(raw = {}) {
     }),
     dice: prepareDiceUiConfig(source.dice),
     hud: prepareHudConfig(source.hud),
+    canonicalizeModifierTarget: optionalFunction(source.canonicalizeModifierTarget),
     modifierTargetOptions: frozenArray(source.modifierTargetOptions),
     bonusTypeOptions: frozenArray(source.bonusTypeOptions),
     resistanceOptions: frozenArray(source.resistanceOptions),
@@ -442,6 +451,7 @@ export function prepareRuleset(raw = {}) {
       })),
       attributePaths: actorFunction(actor.attributePaths, () => []),
       resolveAttribute: actorFunction(actor.resolveAttribute, () => null),
+      ...(actor.ruleCards ? { ruleCards: actor.ruleCards } : {}),
       applyRuntimeOperation: actorFunction(actor.applyRuntimeOperation, () => ({
         changed: false,
         blocked: 'unknown_actor_operation',

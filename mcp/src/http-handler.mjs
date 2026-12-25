@@ -1,3 +1,4 @@
+import { listProfile } from './tool-profiles.mjs';
 import { createMcpRuntime } from './runtime.mjs';
 
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -62,7 +63,9 @@ export function createMcpHttpHandler({
   allowedOrigins = [],
   appVersion = '3.8.2',
   getWorld,
+  getEncounterUsers,
   getPartyUsers,
+  getAudienceState,
   getMapForScene,
   getMapById = null,
   commitOperations,
@@ -80,7 +83,9 @@ export function createMcpHttpHandler({
 }) {
   const runtime = createMcpRuntime({
     getWorld,
+    getEncounterUsers,
     getPartyUsers,
+    getAudienceState,
     getMapForScene,
     getMapById,
     commitOperations,
@@ -129,6 +134,12 @@ export function createMcpHttpHandler({
       sendWithCors(req, res, 403, { error: 'mcp_auth_required', message: 'MCP 访问需要本机连接或提供有效的 GM/MCP 密钥' });
       return true;
     }
+    const profile = url.searchParams?.get('profile') ?? 'all';
+    const tools = listProfile(runtime.tools, profile);
+    if (!tools) {
+      sendWithCors(req, res, 400, { error: 'invalid_tool_profile', message: '请选择 all、play、rules 或 scene 工具组' });
+      return true;
+    }
     if (req.method === 'GET') {
       const worldSnapshot = getWorld?.();
       const extraInfo = typeof getWorldInfo === 'function' ? getWorldInfo() : {};
@@ -140,7 +151,7 @@ export function createMcpHttpHandler({
         readOnly: runtime.readOnly,
         worldId: extraInfo.worldId ?? worldSnapshot?.worldId ?? null,
         worldInitialized: Boolean(worldSnapshot?.state),
-        tools: runtime.tools.map(tool => tool.name),
+        tools: tools.map(tool => tool.name),
       });
       return true;
     }
@@ -163,7 +174,7 @@ export function createMcpHttpHandler({
       }
       const responses = [];
       for (const item of payload) {
-        const reply = await runtime.handleRpcMessage(item);
+        const reply = await runtime.handleRpcMessage(item, profile);
         if (reply !== null) responses.push(reply);
       }
       if (!responses.length) {
@@ -175,7 +186,7 @@ export function createMcpHttpHandler({
       sendWithCors(req, res, 200, responses);
       return true;
     }
-    const reply = await runtime.handleRpcMessage(payload);
+    const reply = await runtime.handleRpcMessage(payload, profile);
     if (reply === null) {
       const cors = corsHeadersFor(req, allowedOrigins);
       res.writeHead(202, cors || undefined);

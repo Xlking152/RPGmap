@@ -334,8 +334,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "先攻获得 +1 背景加值。专注加值由 GM 核对。",
-      "automation": "assisted",
+      "description": "先攻与专注各获得 +1 背景加值。",
+      "automation": "automatic",
       "modifiers": [
         {
           "target": "combat.initiative",
@@ -378,8 +378,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "近战因隐蔽失手时重掷一次，抵消隐形敌人的近战优势。移动速度另计。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -388,8 +388,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "每轮借机次数为 1 + 敏捷加值，措手不及时仍可借机。触发机会请确认。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -398,8 +398,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "授予相应制作卡，计算材料成本、工时、检定 DC 与新制充能。可选技能检定，先决条件和入库由 GM 核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -408,8 +408,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "授予相应制作卡，计算材料成本、工时、检定 DC 与新制充能。可选技能检定，先决条件和入库由 GM 核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -418,8 +418,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "授予相应制作卡，计算材料成本、工时、检定 DC 与新制充能。可选技能检定，先决条件和入库由 GM 核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -428,8 +428,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "授予相应制作卡，计算材料成本、工时、检定 DC 与新制充能。可选技能检定，先决条件和入库由 GM 核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -438,8 +438,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "负生命时自动稳定。可选择保持清醒并按瘫痪限制行动，剧烈行动损失由 GM 核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -448,8 +448,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "法术可变数值增加一半，占用高 2 环法术位。请在准备或施放时选择。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -458,8 +458,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "施法时自动免除价值不超过 1 gp 的材料。贵重、变价材料和器材仍需核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -468,8 +468,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "持续时间加倍，占用高 1 环法术位。请在准备或施放时选择。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -478,8 +478,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "远程攻击每超出一个射程增量仅 −1。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -488,8 +488,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "授予相应制作卡，计算材料成本、工时、检定 DC 与新制充能。可选技能检定，先决条件和入库由 GM 核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -498,8 +498,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "顺势斩可连续追击相邻目标。每个目标至多一次，失手停止。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -508,8 +508,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "所选学派的豁免 DC +1。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -518,8 +518,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "克服法术抗力的施法者等级检定 +2。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -528,8 +528,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "所选武器的攻击 +1，可与武器专攻叠加。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -538,8 +538,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "所选武器伤害 +2。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -548,8 +548,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "准备或施放时可选择更高的有效环级。只代付高环位时不提高 DC。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -558,8 +558,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "所选武器的基础重击威胁范围翻倍，同类效果不叠加。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -568,8 +568,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "远程攻击忽略朦胧等非全隐蔽的失手率。地图实体掩蔽另计。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -578,8 +578,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "用登记的盾牌猛击后仍保留盾牌 AC 加值。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -588,8 +588,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "徒手攻击可选择致命伤害。是否引发借机和威胁范围请核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -598,8 +598,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "授予领导力计算卡，部属及随从分别考虑情境修正，部属等级不超过自身等级减 2。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -608,8 +608,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "使用弓全回合攻击时首击发射两支箭。只计算一次重击和精确伤害。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -618,8 +618,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "法术可变数值取最大值，占用高 3 环法术位。请在准备或施放时选择。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -628,8 +628,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "由移动引发借机攻击时获得 +4 闪避 AC，失去敏捷时一并失效。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -638,8 +638,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "骑乘远程射击的命中减值减半。倍速移动 −2，奔跑 −4。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -648,8 +648,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "预先指定坐骑，每轮首次被命中时自动以骑术对抗攻击总值，严格大于才无效。请核实骑乘和直觉动作可用。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -658,8 +658,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "在德鲁伊荒野变形中保留语言、姿势和原有施法材料、器材的使用能力。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -668,8 +668,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "施法改用迅捷动作，加 4 环。每轮行动次数请确认。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -678,8 +678,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "指定手弩或轻弩可自由装填并进行多次射击，重弩改为移动装填。仍会引发借机。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -688,8 +688,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "使用已登记盾牌时盾牌加值提高 1。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -698,8 +698,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "无需语言成分，加 1 环。吟游诗人不可用。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -708,8 +708,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "所选技能 +3，投入 10 级时提高到 +6。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -718,8 +718,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "克服法术抗力的施法者等级检定 +2。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -728,8 +728,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "按实时速度核对攻击前至少 10 尺及全程移动上限。本轮移动不受指定对手借机，路线和单次近战攻击请确认。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -738,8 +738,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "无需姿势成分，加 1 环。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -756,11 +756,18 @@
       "id": "chm-feat-双武器防御",
       "name": "双武器防御",
       "category": "feat",
-      "enabled": true,
+      "enabled": false,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
-      "modifiers": []
+      "description": "启用表示正使用双武器，AC 获得 +1 盾牌加值，防御时提高到 +2。启用表示正持两把武器，AC +1 盾牌。防御式战斗与全防御请核对。",
+      "automation": "assisted",
+      "modifiers": [
+        {
+          "target": "system.defense.ac",
+          "value": 1,
+          "bonusType": "shield",
+          "mode": "add"
+        }
+      ]
     },
     {
       "id": "chm-feat-武器专攻",
@@ -768,8 +775,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "需选择具体武器，使用该武器的攻击检定 +1。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -778,8 +785,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "所选武器伤害 +2。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -788,8 +795,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "狂暴中使用猛力攻击时可额外消耗 3 轮狂暴。近战和投掷伤害加体质加值，双手持用取 1.5 倍，重击不翻倍。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -798,8 +805,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "对不死生物借机攻击时命中和伤害 +1。持盾防御另计。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -808,8 +815,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "指定敌人，用感知检定对抗其先攻结果。本场对该敌人免于措手不及，结束时请解除。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -818,8 +825,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "负生命的稳定检定仅计一半减值。阵营先决条件请核对。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -828,8 +835,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "协助他人成功时，普通协助加值改为 +3。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -838,8 +845,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "撤退动作开始时前两格不受可见敌人威胁。请在移动借机时指定格数。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -848,8 +855,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "标明仅自己威胁目标时，伤害 +1 背景加值。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -858,9 +865,16 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
-      "modifiers": []
+      "description": "反射 +1 背景加值。",
+      "automation": "automatic",
+      "modifiers": [
+        {
+          "target": "saves.ref",
+          "value": 1,
+          "bonusType": "trait",
+          "mode": "add"
+        }
+      ]
     },
     {
       "id": "chm-trait-好搭档",
@@ -868,8 +882,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "夹击时武器伤害 +1。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -878,8 +892,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "突袭轮使用轻型武器命中 +1 背景加值。隐藏武器检定另计。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -888,8 +902,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "特技 +1，特技视为本职。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -898,8 +912,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "工艺（炼金术）、工艺（武器） +1。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -908,8 +922,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "察言观色 +1。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -918,9 +932,16 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
-      "modifiers": []
+      "description": "先攻 +1 背景加值。",
+      "automation": "automatic",
+      "modifiers": [
+        {
+          "target": "combat.initiative",
+          "value": 1,
+          "bonusType": "trait",
+          "mode": "add"
+        }
+      ]
     },
     {
       "id": "chm-trait-医护师",
@@ -928,8 +949,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "医疗 +1，医疗视为本职。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -938,8 +959,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "交涉 +1，交涉视为本职。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -948,8 +969,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "正的幸运加值提高 1 点。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -958,8 +979,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "每日一次，选取属性或技能检定，掷两次取高。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -968,8 +989,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "威吓 +1，威吓视为本职。",
+      "automation": "assisted",
       "modifiers": []
     }
   ]

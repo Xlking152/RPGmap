@@ -15,6 +15,7 @@ import { createOperationId, parseTransportMessage, sendTransportMessage } from '
 import { hasWorldOperationRevisionGap, shouldApplyOwnServerSnapshot } from './revision.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { sourceAudienceSnapshotChanges } from './audience-snapshot.js';
+import { mcpEndpoint, mcpProfiles } from '../ui/mcp-endpoint.js';
 import { renderUiIcon } from '../ui/icons.js';
 
 const REVISION_CONFLICT_RETRY_LIMIT = 3;
@@ -241,15 +242,21 @@ export function createMultiplayerController() {
         }).join('');
       }
 
+      let mcpProfile = 'all';
       function currentMcpUrl() {
         const origin = String(documentNode.defaultView?.location?.origin || '').trim();
-        if (/^https?:\/\//i.test(origin)) return `${origin.replace(/\/+$/, '')}/mcp`;
-        return 'http://127.0.0.1:30000/mcp';
+        const base = /^https?:\/\//i.test(origin) ? origin.replace(/\/+$/, '') : 'http://127.0.0.1:30000';
+        return mcpEndpoint(base + '/mcp', mcpProfile);
       }
 
       function renderMcpEndpointCard() {
-        const mcpUrl = currentMcpUrl();
-        return `<div class="multiplayer-status-card" data-mp-mcp-card><div><b>MCP 地址</b>：<code data-mp-mcp-url>${escapeHtml(mcpUrl)}</code></div><button type="button" class="multiplayer-mini-button" data-mp-copy-mcp>复制 MCP 地址</button></div>`;
+        const options = Object.entries(mcpProfiles).map(([key, text]) =>
+          `<option value="${key}"${key === mcpProfile ? ' selected' : ''}>${text}</option>`).join('');
+        return `<div class="multiplayer-status-card" data-mp-mcp-card>
+          <div><b>MCP 地址</b> <code data-mp-mcp-url>${escapeHtml(currentMcpUrl())}</code></div>
+          <label>工具组 <select data-mp-mcp-profile title="仅精简工具列表，访问权限不变">${options}</select></label>
+          <button type="button" class="multiplayer-mini-button" data-mp-copy-mcp>复制 MCP 地址</button>
+        </div>`;
       }
 
       function renderLogin(message = '') {
@@ -1652,6 +1659,13 @@ export function createMultiplayerController() {
       }
 
       button.addEventListener('click', () => renderDialog(connected ? `当前已连接 · revision ${revision}` : ''));
+      overlay.addEventListener('change', event => {
+        if (!event.target.matches?.('[data-mp-mcp-profile]') || !Object.hasOwn(mcpProfiles, event.target.value)) return;
+        mcpProfile = event.target.value;
+        const card = event.target.closest('[data-mp-mcp-card]');
+        card.querySelector('[data-mp-mcp-url]').textContent = currentMcpUrl();
+        card.querySelector('[data-mp-copy-mcp]').textContent = '复制 MCP 地址';
+      });
       overlay.addEventListener('click', event => {
         if (event.target === overlay || event.target.closest?.('[data-mp-close]')) {
           if (joining && !connected) disconnect();

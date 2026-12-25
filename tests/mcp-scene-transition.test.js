@@ -373,7 +373,7 @@ test('selected split-party transition and includeCompanions=false leave unselect
   assert.ok(noComp.leftBehindTokenIds.includes('tok-wolf'));
 });
 
-test('tempBuffPolicy clear_encounter and advance_minutes handle durations and round-trip preserves scene A state', async () => {
+test('PF1e travel preserves duration until the next combat, explicit GM clear still applies', async () => {
   const { world, callTool } = makeBaseWorld();
   const sceneA = world.state.preferences.worldV2.scenes[0];
   const snapshotEvents = structuredClone(sceneA.sceneEvents);
@@ -381,7 +381,7 @@ test('tempBuffPolicy clear_encounter and advance_minutes handle durations and ro
   const snapshotFog = structuredClone(sceneA.fog);
   const snapshotMarkers = structuredClone(sceneA.markers);
 
-  // Move party A -> B while advancing 2 minutes (20 rounds): 15-round expires, 25-round drops to 5, permanent remains.
+  // Travel minutes do not count as combat rounds.
   const toB = await callTool('transition_scene_tokens', {
     targetSceneId: 'scene-b',
     spawnPointId: 'entry-b-hall',
@@ -389,10 +389,12 @@ test('tempBuffPolicy clear_encounter and advance_minutes handle durations and ro
     travelMinutes: 2,
   });
   const paladin = world.state.preferences.worldV2.actors.find(a => a.id === 'actor-p1');
-  assert.ok(!paladin.effects.some(e => e.id === 'eff-short'));
-  assert.equal(paladin.effects.find(e => e.id === 'eff-long').duration.remaining, 5);
+  assert.equal(toB.durationPolicy, 'combat_only');
+  assert.equal(toB.tempBuffPolicy, 'keep');
+  assert.equal(paladin.effects.find(e => e.id === 'eff-short').duration.remaining, 15);
+  assert.equal(paladin.effects.find(e => e.id === 'eff-long').duration.remaining, 25);
   assert.ok(paladin.effects.some(e => e.id === 'eff-perm'));
-  assert.ok(toB.clearedBuffs.some(b => b.effectId === 'eff-short' && b.reason === 'duration_expired'));
+  assert.ok(!toB.clearedBuffs.some(b => b.reason === 'duration_expired'));
 
   // Plant a linked marker token back on scene-a to verify reuse without duplicating actorId tokens on return.
   sceneA.tokens.push({

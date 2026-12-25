@@ -427,3 +427,27 @@ test('legacy handles retain detached draft commits only when no modern transacti
   assert.equal(value.status.textContent, '范围已更新');
   value.api.emit('app:destroy');
 });
+
+test('placing a new area temporarily hides old handles and allows retry after an off-map click', async () => {
+  const value = fixture();
+  const layer = value.enableHandles();
+  const areas = value.api.sceneAreas;
+  assert.equal(layer.layers.length, 2);
+  await areas.beginPlacement('rectangle');
+  assert.equal(layer.layers.length, 0);
+  assert.equal(areas.getSelected(), null);
+  value.mapListeners.get('click')({ latlng: { lng: -3, lat: 20 } });
+  assert.equal(value.pending.length, 0);
+  assert.equal(areas.pendingShape(), 'rectangle');
+  assert.match(value.status.textContent, /超出地图/);
+  areas.cancelPlacement();
+  assert.equal(areas.getSelected().id, 'area');
+  assert.equal(layer.layers.length, 2);
+  await areas.beginPlacement('sector');
+  value.mapListeners.get('click')({ latlng: { lng: 100, lat: 100 } });
+  await value.flush();
+  assert.equal(areas.pendingShape(), null);
+  assert.equal(areas.getSelected().shape, 'sector');
+  assert.equal(areas.list()[0].radius, 10);
+  value.api.emit('app:destroy');
+});

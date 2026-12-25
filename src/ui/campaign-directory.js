@@ -1,3 +1,4 @@
+import { CATEGORY_TABS } from './compendium-categories.js';
 import { escapeHtml } from './html.js';
 import { renderUiIcon } from './icons.js';
 import { renderIconBadge } from './icon-badge.js';
@@ -64,6 +65,9 @@ export function installDirectoryStyles(documentNode) {
     .directory-folder-select { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:var(--ui-muted,#64717e); }
     .directory-folder-select select { font-size:11px; padding:3px 6px; border-radius:var(--ui-radius-sm,4px); border:1px solid var(--ui-line,#dce3e8); max-width:128px; }
     .directory-compendium-avatar { width:34px; height:34px; border-radius:50%; overflow:hidden; display:grid; place-items:center; flex:0 0 34px; background:var(--ui-accent,#087e85); color:#fff; font-weight:700; font-size:13px; }
+    .directory-catalog { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:6px 0 10px; }
+    .directory-catalog button { display:flex; justify-content:space-between; align-items:center; gap:4px; min-height:32px; }
+    .directory-catalog button small { font-weight:500; color:var(--ui-muted,#617578); }
     .directory-compendium-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
     .directory-empty-note { padding:6px 4px; font-size:11px; color:var(--ui-muted,#64717e); text-align:center; }
     .directory-folder-actions { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:2px; }
@@ -490,7 +494,20 @@ function renderCompendiumFeatureCard(feature, { hasSelectedToken = false } = {})
   </article>`;
 }
 
+function catalogLinks(index) {
+  if (!index) return '';
+  const links = CATEGORY_TABS.flatMap(tab => {
+    const section = index[tab.id];
+    if (!section?.total) return [];
+    return [`<button type="button" class="small-button" data-compendium-open-browser="${tab.id}">
+      ${escapeHtml(tab.label)} <small>${Number(section.total)}</small></button>`];
+  });
+  return links.length ? `<strong>全部资料</strong><div class="directory-catalog">${links.join('')}</div>
+    <small class="sheet-muted">点分类查子类和详情。下方为可快速使用的预设。</small>` : '';
+}
+
 export function renderCompendiumHtml(model, {
+  categoryIndex = null,
   foldedKeys = new Set(),
   forceExpand = false,
   canManageStructure = false,
@@ -534,7 +551,9 @@ export function renderCompendiumHtml(model, {
     </details>`;
   }).join('');
 
-  return `<div class="directory-tree" data-compendium-list>${sections}</div>`;
+  return `<div class="directory-tree" data-compendium-list>
+    ${catalogLinks(categoryIndex)}
+    <strong>快捷预设</strong>${sections}</div>`;
 }
 
 export function renderDirectoryPanelHtml({
@@ -547,6 +566,7 @@ export function renderDirectoryPanelHtml({
   legacyMarkerCount = 0,
   worldModel = null,
   compendiumModel = null,
+  categoryIndex = null,
   renderActorCard = null,
   foldedKeys = new Set(),
   unit = 'm',
@@ -555,7 +575,7 @@ export function renderDirectoryPanelHtml({
   const isCompendium = activeTab === 'compendium';
   const hasQuery = String(search || '').trim().length > 0;
   const countText = isCompendium
-    ? `${compendiumModel?.totalItems ?? 0} 项合集`
+    ? `${compendiumModel?.totalItems ?? 0} 项快捷预设`
     : `${worldModel?.totalActors ?? 0} 个角色/怪物`;
   const emptySearch = isCompendium
     ? hasQuery && (compendiumModel?.totalItems ?? 0) === 0
@@ -581,11 +601,11 @@ export function renderDirectoryPanelHtml({
       ${!isCompendium ? '<button type="button" class="small-button" data-entity-action="markers">角色模板</button>' : ''}
       ${!isCompendium && canManageStructure && legacyMarkerCount ? `<button type="button" class="small-button" data-entity-action="migrate-markers">迁移 ${legacyMarkerCount} 个旧标记</button>` : ''}
     </div>
-    <label class="entity-directory-search">${renderUiIcon('search')}<span class="entity-visually-hidden">搜索目录</span><input type="search" data-entity-search placeholder="${isCompendium ? '搜索怪物图鉴 / PC 预设 / 技能法术' : '搜索人物 / NPC / 怪物 / 技能 / 标记'}" value="${escapeHtml(search)}" autocomplete="off"></label>
+    <label class="entity-directory-search">${renderUiIcon('search')}<span class="entity-visually-hidden">搜索目录</span><input type="search" data-entity-search placeholder="${isCompendium ? '搜索快捷预设，点上方合集库搜索全部' : '搜索人物 / NPC / 怪物 / 技能 / 标记'}" value="${escapeHtml(search)}" autocomplete="off"></label>
     ${!isCompendium && legacyMarkerCount ? `<div class="entity-help">检测到 ${legacyMarkerCount} 个旧标记，等待 GM 确认迁移。</div>` : ''}
     ${isCompendium
-      ? renderCompendiumHtml(compendiumModel, { foldedKeys, forceExpand: hasQuery, canManageStructure, unit, hasSelectedToken })
+      ? renderCompendiumHtml(compendiumModel, { categoryIndex, foldedKeys, forceExpand: hasQuery, canManageStructure, unit, hasSelectedToken })
       : renderCampaignDirectoryHtml(worldModel, { renderActorCard, foldedKeys, forceExpand: hasQuery, canManageStructure, unit, hasSelectedToken })}
-    <div class="entity-empty" data-entity-search-empty ${emptySearch ? '' : 'hidden'}>没有匹配的条目</div>
+    <div class="entity-empty" data-entity-search-empty ${emptySearch ? '' : 'hidden'}>${isCompendium ? '没有匹配的快捷预设，可到合集库搜索全部资料' : '没有匹配的条目'}</div>
   </div>`;
 }

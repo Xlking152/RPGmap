@@ -70,7 +70,11 @@ export function renderActorActionsTab({
   unit = 'm',
   canEdit = false,
   canCast = false,
+  cardPack = null,
+  derived,
+  canEditCards = false,
   quickSpell,
+  spellcasting,
   activeCategory = 'all',
 } = {}) {
   const actions = Array.isArray(actor?.system?.actions) ? actor.system.actions : [];
@@ -88,25 +92,35 @@ export function renderActorActionsTab({
 
   const cardsHtml = filtered.length
     ? filtered.map(item => {
-      const summary = summarizeActionCard(item, unit);
-      const spell = quickSpell?.(item);
+      const spell = quickSpell?.(item, spellcasting);
+      const card = cardPack?.active.fromAction(item);
+      const ability = card?.type === 'ability';
+      const current = ability && cardPack.active.scalingPreview?.(card, derived);
+      const summary = summarizeActionCard(spell?.action || item, unit);
+      const unresolved = spell?.hint && !spell.action;
+      const detail = spell?.effect || (card && !spell && cardPack.active.detail(item)) ||
+        summary.checkLabel + ' · ' + summary.effectSummary;
       const iconBadge = renderIconBadge(item, { size: spell ? 36 : 32, variant: 'action' });
       return `<article class="rpg-action-card" data-action-card-id="${escapeHtml(item.id)}">
         <div class="rpg-action-card-head">
           <div class="rpg-action-card-title">
             ${iconBadge}
             <strong>${escapeHtml(item.name)}</strong>
-            <span class="rpg-action-badge">${escapeHtml(summary.categoryLabel)}</span>
-            ${summary.costText ? `<span class="rpg-action-badge is-cost">${escapeHtml(summary.costText)}</span>` : ''}
+            ${card ? `<span class="rpg-action-badge">主动 · ${card.grantedBy ? '资源能力' : escapeHtml(cardPack.active.types[card.type])}</span>` : ''}
+            ${!card ? `<span class="rpg-action-badge">${escapeHtml(summary.categoryLabel)}</span>` : ''}
+            ${!unresolved && summary.costText ? `<span class="rpg-action-badge is-cost">${escapeHtml(summary.costText)}</span>` : ''}
           </div>
-          <span class="rpg-action-card-meta">${escapeHtml(summary.rangeText)} · ${escapeHtml(summary.targetingLabel)}</span>
+          ${unresolved ? '' : `<span class="rpg-action-card-meta">${escapeHtml(summary.rangeText)} · ${escapeHtml(summary.targetingLabel)}</span>`}
         </div>
-        <div class="rpg-action-card-meta">${escapeHtml(summary.checkLabel)} · ${escapeHtml(summary.effectSummary)}</div>
-        ${item.description ? `<div class="rpg-action-card-meta">${escapeHtml(item.description)}</div>` : ''}
+        ${unresolved ? '' : `<div class="rpg-action-card-meta">${escapeHtml(detail)}</div>`}
+        ${current ? `<div class="rpg-action-card-meta"><strong>${escapeHtml(current)}</strong></div>` : ''}
+        ${spell?.hint || item.description ? `<div class="rpg-action-card-meta">${escapeHtml(spell?.hint || item.description)}</div>` : ''}
         ${spell ? `<div class="spell-guide">${spell.mode === 'manual' ? '主持人裁定' : spell.mode === 'assisted' ? '辅助结算' : '自动结算'} · ${token ? '瞄准后按 Enter 释放，Esc 取消' : '从地图上的角色棋子施放'}</div>` : ''}
         <div class="rpg-action-card-ops">
           ${canCast && token ? `<button type="button" class="small-button primary" data-actor-action-btn="cast" data-action-id="${escapeHtml(item.id)}">${spell ? '瞄准施放' : '施放'}</button>` : ''}
-          ${canEdit ? `<button type="button" class="small-button" data-actor-action-btn="edit" data-action-id="${escapeHtml(item.id)}">编辑</button>
+          ${ability ? (canEditCards && !card.grantedBy ? `<button type="button" class="small-button" data-sheet-active-card="${escapeHtml(item.id)}">编辑规则卡</button>
+          <button type="button" class="small-button danger" data-sheet-card-remove="${escapeHtml(item.id)}">删除</button>` : '') :
+          canEdit ? `<button type="button" class="small-button" data-actor-action-btn="edit" data-action-id="${escapeHtml(item.id)}">编辑</button>
             <button type="button" class="small-button" data-actor-action-btn="duplicate" data-action-id="${escapeHtml(item.id)}">复制</button>
             <button type="button" class="small-button danger" data-actor-action-btn="delete" data-action-id="${escapeHtml(item.id)}">删除</button>` : ''}
         </div>
@@ -118,6 +132,8 @@ export function renderActorActionsTab({
     <div class="rpg-actions-toolbar">
       <div class="rpg-actions-filters">${filters}</div>
       <div class="button-row" style="margin-top:0;">
+        ${cardPack && canEditCards ? '<button type="button" class="small-button primary" data-sheet-rule-card-new="active">＋ 添加规则卡</button>' : ''}
+        ${cardPack && canEdit ? '<button type="button" class="small-button" data-sheet-card-export>导出规则卡包</button>' : ''}
         ${canEdit ? '<button type="button" class="small-button primary" data-actor-action-btn="create">+ 新建技能</button>' : ''}
         ${canEdit ? '<button type="button" class="small-button" data-actor-action-btn="presets">从预设库导入</button>' : ''}
         <button type="button" class="small-button" data-actor-action-btn="export">导出 JSON</button>

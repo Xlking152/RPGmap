@@ -178,13 +178,34 @@ test('published inventory, features and actions are reproducible, unique and omi
     }
   }
 });
-const localDir='../output/pf1e-source-232';
+const localDir = process.env.RPGMAP_PF1E_SOURCE || '../output/pf1e-source-232';
 test('local reference parser expands and deduplicates each category',{skip:!existsSync(localDir)},async()=>{
   const {parseGear}=await import('../scripts/pf1e-gear.mjs');
   const data=await parseGear(localDir);
   assert.deepEqual(data.report.missing,[]);
+  assert.ok(data.feats.some(f=>f.id==='chm-feat-感染法术'));
+  assert.ok(!data.feats.some(f=>f.name==='附魔系'));
+  assert.ok(data.feats.every(f=>f.description.split('\n').filter(t=>/^(?:专长效果|效果|好处|利益|收益|益处|获益|能力):/.test(t)).length===1));
   for(const [k,min] of Object.entries({feats:1500,traits:300,actions:220,items:1200})){
     assert.ok(data[k].length>min);
     assert.equal(data[k].length,new Set(data[k].map(x=>x.id)).size);
   }
+});
+
+test('local feat importer separates unanchored titles, inline prerequisite links and titles split over two lines',async()=>{
+  const {featEntries}=await import('../scripts/pf1e-gear.mjs');
+  const html=`<p><a name="feat-test-first"></a>示例甲(Test One)〔战斗〕</p>
+    <p>先决条件：<a name="feat-test-other"></a>示例丙(Test Three)，训练。</p>
+    <p>专长效果：第一个。</p><p>特殊：甲的限制。</p>
+    <p>示例乙(Test Two)〔超魔〕</p><p>专长效果：第二个。<hr>
+    <b><a name="feat-test-last"></a>示例丁</b><br>Test Last (Combat)<br>好处：第四个。</p>`;
+  const feats=featEntries(html,'test.html','test');
+  assert.deepEqual(feats.map(f=>f.name),['示例甲','示例乙','示例丁']);
+  assert.deepEqual(feats.map(f=>f.englishName),['Test One','Test Two','Test Last']);
+  assert.match(feats[0].prerequisites,/示例丙/);
+  assert.match(feats[0].description,/甲的限制/);
+  assert.doesNotMatch(feats[0].description,/示例乙|第二个/);
+  assert.equal(feats[1].featType,'超魔');
+  assert.equal(feats[2].anchor,'test-last');
+  assert.doesNotMatch(feats[1].description,/示例丁/);
 });

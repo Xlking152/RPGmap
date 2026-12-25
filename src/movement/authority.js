@@ -66,8 +66,8 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       try { resolvedActor = resolveTokenActor(actorWorld, token.id, { ruleset })?.actor || null; }
       catch { resolvedActor = null; }
     }
-    const movement = ruleset?.movement?.describe?.(resolvedActor, { token, scene, world, status: snapshot }) || {};
     const requestedMode = normalizeMovementMode(movementMode, token?.movement?.mode || 'walk');
+    const movement = ruleset?.movement?.describe?.(resolvedActor, { token, scene, world, status: snapshot, movementMode:requestedMode }) || {};
     const capabilityFailure = reposition ? null : movementCapabilityFailure(movement, requestedMode, verticalAction);
     if (capabilityFailure) return failure(capabilityFailure);
     // A validated breach connects two floors, not a walkable path across the hole.

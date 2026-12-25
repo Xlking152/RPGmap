@@ -31,6 +31,7 @@ export {
   normalizeTargetOverrides,
   inspectActionResourceCost,
   consumeCasterResourceInState,
+  spendAttackCharges,
   refundCasterResourceInState,
   applyActionResolutionToState,
   revertActionResolutionInState,

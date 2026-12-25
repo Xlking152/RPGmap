@@ -1,3 +1,4 @@
+import { isWeaponAction } from '../weapon-attack.js';
 import { escapeHtml } from '../../ui/html.js';
 import { normalizeActionDefinition } from '../model.js';
 import { inspectActionResourceCost } from '../resolution.js';
@@ -34,6 +35,8 @@ function writeSkipPreference(documentNode, enabled) {
 export function renderCastDialogHtml({
   action: rawAction,
   casterName = '施放者',
+  pf1e = false,
+  weaponDamageTypes = [], canFlurry = false, canLethal = false, canVital = false, offhands = [], criticalFeats = null,
   resourceInfo = null,
   isGm = false,
   canCastImmediate = false,
@@ -41,7 +44,10 @@ export function renderCastDialogHtml({
   skipDefault = false,
 } = {}) {
   const action = normalizeActionDefinition(rawAction || {});
+  const melee = pf1e && action.category === 'attack' && action.check?.attackType === 'melee';
+  const ranged = pf1e && action.category === 'attack' && action.check?.attackType === 'ranged';
   const presetOptions = SITUATIONAL_PRESETS
+    .filter(p => !pf1e || p.id !== 'power-attack')
     .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
     .join('');
   const isAmmo = resourceInfo?.type === 'ammo';
@@ -81,6 +87,31 @@ export function renderCastDialogHtml({
     </header>
     <div class="rpg-action-editor-body">
       <div class="rpg-action-card-meta">施放者：<strong>${escapeHtml(casterName)}</strong></div>
+      ${melee ? `<label class="field"><span>武器持用</span><select name="hand">
+        <option value="">按武器默认</option><option value="main">主手</option><option value="two">双手</option><option value="off">副手</option>
+      </select></label>` : ''}
+      ${weaponDamageTypes.length ? `<label class="field"><span>本次伤害类型</span><select name="weaponDamageType">
+        ${weaponDamageTypes.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`).join('')}
+      </select></label>` : ''}
+      ${(melee && action.id !== 'pf1e-power-attack') || ranged ? `<label class="field"><span>${melee ? '猛力攻击' : '致命瞄准'}</span>
+        <select name="${melee ? 'powerAttack' : 'deadlyAim'}"><option value="">按角色卡</option>
+        <option value="on">本次开启（按 BAB 计算）</option><option value="off">本次关闭</option></select></label>` : ''}
+      ${melee ? '<label><input type="checkbox" name="flanking"> 已确认夹击（命中 +2，应用相关被动）</label>' : ''}
+      ${(melee || ranged) && canVital ? '<label><input type="checkbox" name="vitalStrike"> 要害打击（单次攻击动作）</label>' : ''}
+      ${(melee || ranged) && criticalFeats?.options?.length ? `<fieldset><legend>重击效果 · 最多 ${criticalFeats.max} 项</legend>
+        ${criticalFeats.options.map((name,i) => `<label><input type="checkbox" name="criticalFeats" data-max="${criticalFeats.max}" value="${escapeHtml(name)}"${i<criticalFeats.max ? ' checked' : ''}> ${escapeHtml(name)}</label>`).join('')}</fieldset>` : ''}
+      ${melee && canLethal ? '<label><input type="checkbox" name="lethalUnarmed"> 徒手攻击造成致命伤害</label>' : ''}
+      ${melee && offhands.length ? `<label class="field"><span>双持全回合攻击</span><select name="offhandActionId"><option value="">不使用副手攻击</option>${offhands.map(w=>`<option value="${escapeHtml(w.id)}">副手 · ${escapeHtml(w.name)}</option>`).join('')}</select></label>` : ''}
+      ${canFlurry ? '<label><input type="checkbox" name="flurry"> 疾风连击（全回合攻击）</label>' : ''}
+      ${melee || ranged ? `<details><summary>战斗情境</summary>
+        ${melee ? '<label><input type="checkbox" name="opportunity"> 借机攻击（单击）</label><label><input type="checkbox" name="movingOpportunity"> 因移动引发借机（检查灵活移动）</label><label>撤退时离开第几格 <input name="movementSquare" type="number" min="1" step="1" placeholder="可选"></label>' : ''}
+        ${melee ? '<label><input type="checkbox" name="nonlethal"> 造成非致命伤害（按武器和特性计算）</label>' : ''}
+        ${ranged ? '<label class="field"><span>骑乘射击</span><select name="mounted"><option value="">未骑乘／正常移动</option><option value="double">坐骑倍速移动</option><option value="run">坐骑奔跑</option></select></label>' : ''}
+        <label><input type="checkbox" name="singleAdjacent"> 目标只邻接一个敌人（决斗专家）</label>
+        <label><input type="checkbox" name="duel"> 只有我威胁目标</label>
+        <label><input type="checkbox" name="surprise"> 突袭轮</label>
+      </details>` : ''}
+      ${ranged ? '<label><input type="checkbox" name="targetInMelee"> 射入近战（自动判断精准射击）</label>' : ''}
       <label class="field"><span>情境预设</span><select name="preset" data-cast-preset>${presetOptions}</select></label>
       <div class="field-grid">
         <label class="field"><span>临时命中/检定修正</span><input name="checkBonus" type="number" step="1" value="0"></label>
@@ -107,8 +138,28 @@ export function collectCastDialogOptions(form, { resourceInfo = null, isGm = fal
   const presetId = String(form.querySelector('[name="preset"]')?.value || 'standard');
   const preset = SITUATIONAL_PRESETS.find(item => item.id === presetId);
   const label = rawLabel || (preset && preset.id !== 'standard' && preset.id !== 'custom' ? preset.label.split(' (')[0] : '');
-  const situationalModifiers = (checkBonus !== 0 || damageBonus !== 0 || label)
-    ? { checkBonus, damageBonus, label: label || '临时修正' }
+  const hand = form.querySelector('[name="hand"]')?.value;
+  const weaponDamageType = form.querySelector('[name="weaponDamageType"]')?.value;
+  const targetInMelee = form.querySelector('[name="targetInMelee"]')?.checked === true;
+  const toggles = {};
+  for (const key of ['flanking','opportunity','duel','surprise','flurry','vitalStrike','lethalUnarmed','nonlethal','singleAdjacent','movingOpportunity']) {
+    if (form.querySelector(`[name="${key}"]`)?.checked) toggles[key] = true;
+  }
+  const mounted = form.querySelector('[name="mounted"]')?.value;
+  if (mounted) toggles.mounted = mounted;
+  const offhand = form.querySelector('[name="offhandActionId"]')?.value;
+  if (offhand) toggles.offhandActionId = offhand;
+  const critical = form.querySelectorAll?.('[name="criticalFeats"]');
+  if (critical?.length) toggles.criticalFeats = Array.from(critical).filter(c=>c.checked).map(c=>c.value);
+  const movementSquare=form.querySelector('[name="movementSquare"]')?.value;
+  if (movementSquare) { toggles.movementSquare=Number(movementSquare); toggles.movingOpportunity=true; }
+  if (toggles.movingOpportunity) toggles.opportunity = true;
+  for (const name of ['powerAttack', 'deadlyAim']) {
+    const value = form.querySelector(`[name="${name}"]`)?.value;
+    if (value === 'on' || value === 'off') toggles[name] = value === 'on';
+  }
+  const situationalModifiers = (checkBonus !== 0 || damageBonus !== 0 || label || hand || targetInMelee || weaponDamageType || Object.keys(toggles).length)
+    ? { checkBonus, damageBonus, ...(weaponDamageType ? { weaponDamageType } : {}), ...(hand ? { hand } : {}), ...(targetInMelee ? { targetInMelee } : {}), label: label || '临时修正', ...toggles }
     : null;
   const consumeBox = form.querySelector('[name="consumeResource"]');
   const consumeResource = resourceInfo ? (consumeBox ? consumeBox.checked === true : true) : true;
@@ -163,6 +214,10 @@ export function openCastDialog({
   template.innerHTML = renderCastDialogHtml({
     action,
     casterName: casterToken?.name || casterActor?.name || '施放者',
+    pf1e: ruleset?.id === 'pf1e',
+    ...(casterActor && ruleset?.actions?.weaponSeries?.(action, casterActor, {})),
+    offhands: (casterActor?.system?.actions || []).filter(a=>isWeaponAction(a) && a.check.attackType === 'melee' && !['resource','ammo'].includes(a.cost?.type)),
+    weaponDamageTypes: ruleset?.actions?.weaponDamageTypes?.(action) || [],
     resourceInfo,
     isGm,
     canCastImmediate,
@@ -242,6 +297,7 @@ export function openCastDialog({
     }
     if (event.target.closest('[data-cast-now]')) {
       const opts = collectCastDialogOptions(form, { resourceInfo, isGm });
+      if (opts.situationalModifiers?.flurry || opts.situationalModifiers?.offhandActionId) { form.requestSubmit(); return; }
       writeSkipPreference(documentNode, opts.skipDialog);
       close();
       onCastNow?.({
@@ -258,6 +314,23 @@ export function openCastDialog({
   form.addEventListener('submit', event => {
     event.preventDefault();
     const opts = collectCastDialogOptions(form, { resourceInfo, isGm });
+    const choice = opts.situationalModifiers || {};
+    const crit = form.querySelector('[name="criticalFeats"]');
+    if (crit && choice.criticalFeats?.length > Number(crit.dataset.max)) {
+      crit.setCustomValidity('本次重击至多选 ' + crit.dataset.max + ' 项效果');
+      crit.reportValidity();
+      crit.setCustomValidity('');
+      return;
+    }
+    if ((choice.flurry || choice.offhandActionId) && (choice.vitalStrike || choice.opportunity || choice.checkBonus ||
+        choice.damageBonus || choice.offhandActionId && choice.flurry || choice.hand && choice.hand !== 'main' ||
+        !opts.consumeResource || opts.forceConsume || opts.forceInfiniteAmmo)) {
+      const field = form.querySelector(choice.offhandActionId ? '[name="offhandActionId"]' : '[name="flurry"]');
+      field.setCustomValidity('双持和疾风连击只能选一项，使用主手全回合攻击，不能同时选择单击、临时修正或强制消耗');
+      field.reportValidity();
+      field.setCustomValidity('');
+      return;
+    }
     writeSkipPreference(documentNode, opts.skipDialog);
     close();
     onAim?.({
@@ -265,7 +338,7 @@ export function openCastDialog({
       consumeResource: opts.consumeResource,
       forceConsume: opts.forceConsume,
       forceInfiniteAmmo: opts.forceInfiniteAmmo,
-      perShotOverride: opts.perShotOverride,
+      perShotOverride: opts.perShotOverride === resourceInfo?.perShot ? null : opts.perShotOverride,
     });
   });
 

@@ -334,6 +334,10 @@ function formatCheckFormulaLines(check) {
       if (check.roll) parts.push(`检定 ${formatActionRollText(check.roll)}`);
       if (parts.length) lines.push(parts.join(' · '));
     }
+    if (check.ride) lines.push(`骑乘战斗 · 骑术 [${check.ride.natural}] → ${check.ride.total} vs ${check.total} · ${check.ride.avoided?'避开':'未避开'}`);
+    for (const save of check.riderSaves || []) {
+      lines.push(`${save.name} · ${SAVE_ABILITY_LABELS[save.ability] || '豁免'} d20 [${save.natural}] → ${save.total} vs DC ${save.dc} · ${save.passed?'成功':'失败'}`);
+    }
     if (check.confirmRoll) {
       const cNatural = check.confirmNatural ?? (Array.isArray(check.confirmRoll.rolls) ? check.confirmRoll.rolls[0] : null);
       const cTotal = check.confirmTotal ?? check.confirmRoll.total;
@@ -378,6 +382,11 @@ function formatCheckFormulaLines(check) {
   return lines;
 }
 
+function segmentDice(seg) {
+  if (Array.isArray(seg.criticalDice)) return seg.criticalDice.filter(Array.isArray).flat();
+  return Array.isArray(seg.roll?.rolls) ? seg.roll.rolls : [];
+}
+
 function formatDamageSegmentLine(seg) {
   const label = seg.label || '伤害';
   const formula = seg.roll?.normalized || seg.roll?.expression || seg.formula || '';
@@ -385,16 +394,23 @@ function formatDamageSegmentLine(seg) {
   const rawTotal = Number.isFinite(Number(seg.rawTotal)) ? Number(seg.rawTotal) : seg.roll?.total;
   const parts = [];
   const hasSit = Number.isFinite(Number(seg.situationalBonus)) && Number(seg.situationalBonus) !== 0;
-  if (formula || dice) {
+  const rerolls = Array.isArray(seg.criticalTotals) && seg.criticalTotals.length > 1;
+  if (rerolls) {
+    const amounts = seg.criticalTotals.map(Number);
+    parts.push(`${formula} · 重击分次 ${amounts.join(' + ')} = ${amounts.reduce((sum, n) => sum + n, 0)}`);
+  } else if (formula || dice) {
     const sitText = hasSit ? ` ${formatSignedMod(seg.situationalBonus)}(${seg.situationalLabel || '临时修正'})` : '';
     parts.push(`${formula}${dice}${sitText}${rawTotal !== undefined && rawTotal !== null ? ` = ${rawTotal}` : ''}`.trim());
   } else if (rawTotal !== undefined && rawTotal !== null) {
     parts.push(String(rawTotal));
   }
   const mults = [];
-  if (Number(seg.critMultiplier) > 1) mults.push(`×${seg.critMultiplier} 重击`);
+  if (!rerolls && Number(seg.critMultiplier) > 1) mults.push(`×${seg.critMultiplier} 重击`);
   if (Number(seg.saveMultiplier) !== 1 && Number.isFinite(Number(seg.saveMultiplier))) mults.push(`×${seg.saveMultiplier} 豁免`);
   if (mults.length) parts.push(mults.join(' '));
+  if (seg.minimumDamage) parts.push('最低 1 点非致命伤害');
+  if (seg.reduced) parts.push(`物理减伤 −${seg.reduced}`);
+  if (seg.resisted) parts.push(`能量抗力 −${seg.resisted}`);
   const tags = [seg.damageType, seg.woundType && seg.woundType !== 'L' ? seg.woundType : ''].filter(Boolean).join('/');
   const exprText = parts.join(' ');
   const finalAmount = seg.amount ?? rawTotal ?? 0;
@@ -451,14 +467,14 @@ function renderFvttDiceTrayHtml(rolls, sides, label = '各骰点数') {
   return `<div class="chat-fvtt-dice-tray" data-fvtt-dice-tray><span class="chat-fvtt-die-group-label">${escapeHtml(label)}</span>${diceHtml}</div>`;
 }
 
-function renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml) {
+function renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml, prefix = '') {
   if (!checkLines.length && !checkBreakdownHtml) return '';
   const natural = check.natural ?? (Array.isArray(check.roll?.rolls) ? check.roll.rolls[0] : null);
   const total = check.total ?? check.roll?.total;
   const isAttack = check.kind === 'attack';
   const isSave = check.kind === 'save';
   const rollTitle = isAttack
-    ? '攻击检定'
+    ? prefix + '攻击检定'
     : isSave
       ? `${SAVE_ABILITY_LABELS[check.saveAbility] || check.saveAbility || '豁免'}检定`
       : (check.label || '检定');
@@ -497,7 +513,7 @@ function renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml) {
 function formatDamageBreakdownHtml(seg) {
   if (!seg || typeof seg !== 'object') return '';
   const parts = [];
-  const dice = Array.isArray(seg.roll?.rolls) && seg.roll.rolls.length ? seg.roll.rolls : [];
+  const dice = segmentDice(seg);
   if (dice.length > 0) {
     parts.push(`<span class="chat-action-breakdown-chip">骰面 [${escapeHtml(dice.join(', '))}]</span>`);
   }
@@ -519,11 +535,11 @@ function renderFvttDamageRollHtml(seg) {
   const label = seg.label || '伤害';
   const formula = seg.roll?.normalized || seg.roll?.expression || seg.formula || '';
   const tags = [seg.damageType, seg.woundType && seg.woundType !== 'L' ? seg.woundType : ''].filter(Boolean).join('/');
-  const rolls = Array.isArray(seg.roll?.rolls) ? seg.roll.rolls : [];
+  const rolls = segmentDice(seg);
   const sides = inferDieSides(formula, null);
   const diceTray = renderFvttDiceTrayHtml(rolls, sides, '伤害骰面');
   const finalAmount = seg.amount ?? seg.rawTotal ?? seg.roll?.total ?? 0;
-  const multHint = Number(seg.critMultiplier) > 1 ? `×${seg.critMultiplier} 重击` : (Number(seg.saveMultiplier) !== 1 && Number.isFinite(Number(seg.saveMultiplier)) ? `×${seg.saveMultiplier} 豁免` : '');
+  const multHint = seg.criticalTotals?.length > 1 ? `重击分掷 ${seg.criticalTotals.length} 次` : Number(seg.critMultiplier) > 1 ? `×${seg.critMultiplier} 重击` : (Number(seg.saveMultiplier) !== 1 && Number.isFinite(Number(seg.saveMultiplier)) ? `×${seg.saveMultiplier} 豁免` : '');
   const subParts = [tags, multHint].filter(Boolean).join(' · ');
   return `<details class="chat-fvtt-roll" data-fvtt-roll="damage">
     <summary class="chat-fvtt-roll-summary" title="点击展开查看每颗骰子点数与伤害明细">
@@ -559,24 +575,32 @@ export function actionCardHtml(data, { isGm = false } = {}) {
     const targetId = escapeHtml(String(target.tokenId || target.targetId || ''));
     const targetDisplayName = escapeHtml(target.targetName || targetId);
     const check = target.check || {};
-    const checkLines = formatCheckFormulaLines(check);
-    const checkBreakdownHtml = formatCheckBreakdownHtml(check);
+    const strikes = Array.isArray(target.attackChecks) ? target.attackChecks.filter(Boolean) : [];
 
     const segments = Array.isArray(target.damageSegments) ? target.damageSegments : [];
     const damageHtml = segments.map(seg => renderFvttDamageRollHtml(seg)).join('');
 
     const conditionalLines = (Array.isArray(target.conditionalTriggers) ? target.conditionalTriggers : [])
       .map(item => `联动：${item.label || '触发'}（命中状态：${item.matchedStatusLabel || item.matchedStatusId}）`);
+    if (Array.isArray(target.tacticalNotes)) conditionalLines.push(...target.tacticalNotes);
     if (target.srCheck) {
       const { natural, total, passed } = target.srCheck;
       conditionalLines.push(`法术抗力检定 · d20 掷出 ${natural}，合计 ${total}，${passed ? '突破' : '被抵抗'}`);
     }
     for (const segment of segments) {
       if (segment.resisted) conditionalLines.push(segment.damageType + '抗力抵消 ' + segment.resisted);
+      if (segment.reduced) conditionalLines.push(`${segment.label} · 物理减伤 ${segment.reduced}`);
+    }
+    if (Array.isArray(target.unresolvedDR) && target.unresolvedDR.length) {
+      conditionalLines.push(`待 GM 裁定的减伤 · ${target.unresolvedDR.join('、')}`);
+    }
+    for (const source of Array.isArray(target.tacticalSources) ? target.tacticalSources : []) {
+      if (source.damage) conditionalLines.push(`${source.label} · 每击伤害 ${formatSignedMod(source.damage)}`);
     }
 
-    const applyList = status === 'applied' ? (target.appliedStatuses || []) : (target.applyStatuses || []);
-    const removeList = status === 'applied' ? (target.removedStatuses || []) : (target.removeStatuses || []);
+    const resolved = status === 'applied' || status === 'reverted';
+    const applyList = resolved ? (target.appliedStatuses || []) : (target.applyStatuses || []);
+    const removeList = resolved ? (target.removedStatuses || []) : (target.removeStatuses || []);
     const buffBadges = [
       ...applyList.map(op => {
         const dur = op.duration?.remaining ?? op.duration?.value;
@@ -594,7 +618,15 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       : '';
     const skipTag = target.skipped ? '<span class="chat-action-badge is-dismissed">已跳过</span>' : '';
     let outcomeBadge = '';
-    if (data.quickSpell && check.kind === 'none') {
+    if (strikes.length > 1) {
+      const hits = strikes.filter(roll => roll.hit).length;
+      const crits = strikes.filter(roll => roll.isCrit).length;
+      const cls = crits ? 'crit' : hits ? 'hit' : 'miss';
+      outcomeBadge = `<span class="chat-action-outcome-badge is-${cls}" data-action-outcome="${cls}">${strikes.length} 击命中 ${hits}${crits ? ` · 重击 ${crits}` : ''}</span>`;
+    } else if (check.kind==='skill') {
+      const verdict = check.targetValue==null?'': ' vs DC '+check.targetValue+(check.hit?' · 成功':' · 失败');
+      outcomeBadge = '<span class="chat-action-outcome-badge">'+escapeHtml(check.label+' '+check.total+verdict)+'</span>';
+    } else if ((data.quickSpell || data.activeCard) && check.kind === 'none') {
       outcomeBadge = '';
     } else if (check.isCrit) {
       outcomeBadge = `<span class="chat-action-outcome-badge is-crit" data-action-outcome="crit">重击 ×${escapeHtml(String(check.critMultiplier || 2))}</span>`;
@@ -624,7 +656,9 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       ? `<div class="chat-action-meta">${escapeHtml(target.statusWarnings.join(' · '))}</div>`
       : '';
 
-    const checkRollHtml = renderFvttCheckRollHtml(check, checkLines, checkBreakdownHtml)
+    const checkRollHtml = (strikes.length ? strikes : [check]).map((roll, index) =>
+      renderFvttCheckRollHtml(roll, formatCheckFormulaLines(roll), formatCheckBreakdownHtml(roll),
+        strikes.length > 1 ? `第 ${index + 1} 击 · ` : '')).join('')
       + (Array.isArray(target.spellChecks) ? target.spellChecks.slice(1).map(roll =>
         renderFvttCheckRollHtml(roll, formatCheckFormulaLines(roll), formatCheckBreakdownHtml(roll))).join('') : '');
     const hasDetailLines = Boolean(checkRollHtml) || Boolean(damageHtml);
@@ -689,7 +723,7 @@ export function actionCardHtml(data, { isGm = false } = {}) {
     reviewFooter = `<div class="chat-action-meta">结算者：${escapeHtml(data.resolvedBy.name)}</div>`;
   }
 
-  return `<details class="chat-action-card is-${escapeHtml(status)}" data-resolution-id="${resolutionId}"${data.quickSpell ? ' data-quick-spell' : ''} open>
+  return `<details class="chat-action-card is-${escapeHtml(status)}" data-resolution-id="${resolutionId}"${data.quickSpell ? ' data-quick-spell' : data.activeCard ? ' data-active-card' : ''} open>
     <summary class="chat-action-summary">
       ${data.quickSpell ? renderIconBadge(data.action, { size: 26 }) : ''}
       <span class="chat-action-badge is-${escapeHtml(status)}">${escapeHtml(statusLabel)}</span>
@@ -1088,12 +1122,13 @@ export function createChatController({ selection } = {}) {
           const refundResources = refundBox ? refundBox.checked === true : true;
           undoConfirm.disabled = true;
           const multiplayer = api.multiplayer?.getStatus?.();
-          const quick = card.hasAttribute('data-quick-spell');
+          const ability = card.hasAttribute('data-active-card');
+          const quick = ability || card.hasAttribute('data-quick-spell');
           if (quick || (multiplayer?.connected && typeof api.multiplayer?.undoAction === 'function')) {
             const request = quick
-              ? api.world.performOperations([{ type: 'scene.spell.undo', payload: {
-                sceneId: api.tokens.getActiveSceneId(), resolutionId, refundResources,
-              } }], { source: 'spell:undo' })
+              ? api.world.performOperations([{ type: ability ? 'scene.ability' : 'scene.spell.undo', payload: {
+                sceneId: api.tokens.getActiveSceneId(), resolutionId, refundResources, ...(ability && { action: 'undo' }),
+              } }], { source: ability ? 'ability:undo' : 'spell:undo' })
               : api.multiplayer.undoAction({ resolutionId, refundResources });
             void request
               .then(() => { status('已撤回战斗行为'); })

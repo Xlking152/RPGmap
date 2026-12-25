@@ -1,11 +1,15 @@
+import { METAMAGIC, adjustedFee, metamagicCost, metamagicSets, metamagicLabel, selectedMetamagic } from './metamagic.js';
+import { MAX_ACTOR_ACTIONS } from '../../actions/model.js';
 import { castingDefinition, starterLevels } from './casting-lists.js';
+import { castingBenefits, concentrationBonus, spellAdjustments } from './casting-benefits.js';
+import { hasFeat } from './gear.js';
 import * as catalog from './spells.js';
 
 const ranks = Array.from({ length: 10 }, (_, index) => index);
 const count = value => Number.isSafeInteger(Number(value)) ? Math.max(0, Number(value)) : 0;
 const valid = id => typeof id === 'string' && Boolean(id.trim()) && id.length <= 160;
 const array = value => Array.isArray(value) ? value : [];
-const ids = value => [...new Set(array(value).filter(valid))].slice(0, 256);
+const ids = value => [...new Set(array(value).filter(valid))].slice(0, MAX_ACTOR_ACTIONS);
 const table = row => Object.fromEntries(ranks.map(level => [level, count(row?.[level])]));
 const maxOf = slot => slot.maxOverride ?? slot.max;
 function requireRule(value, code, message) {
@@ -71,7 +75,9 @@ function normalizeSource(raw, system) {
     if (!valid(slot?.id) || !valid(slot.spellId) || !ranks.includes(slot.level)
       || source.preparedSlots.some(item => item.id === slot.id)) continue;
     source.preparedSlots.push({ id: slot.id, spellId: slot.spellId, level: slot.level,
-      ...(valid(slot.poolId) ? { poolId: slot.poolId } : {}), ...(slot.spent ? { spent: true } : {}) });
+      ...(slot.metamagic !== undefined && { metamagic: Array.isArray(slot.metamagic)
+        ? slot.metamagic.slice(0,Object.keys(METAMAGIC).length + 1).map(k => typeof k === 'string' && k.length < 20 ? k : '?') : ['?'] }),
+      ...(slot.heighten === true && { heighten: true }), ...(valid(slot.poolId) ? { poolId: slot.poolId } : {}), ...(slot.spent ? { spent: true } : {}) });
   }
   if (source.legacy) {
     const learned = learnedIds(system, source);
@@ -145,7 +151,7 @@ export function normalizeCasting(system, raw) {
   return system;
 }
 
-export function derivedCasting(system, abilities) {
+export function derivedCasting(system, abilities, concentration = concentrationBonus(system), negativeLevels = 0) {
   const { sources, migrationRequired, candidates } = system.spellcasting;
   if (migrationRequired) return { migrationRequired, candidates, sources: [] };
   if (!sources) return {};
@@ -154,7 +160,9 @@ export function derivedCasting(system, abilities) {
     const dc = Object.fromEntries(ranks.map(level => [level, 10 + level + abilityMod]));
     const rows = slots => ranks.map(level => ({ level, key: String(level), max: maxOf(slots[level]),
       current: slots[level].current, dc: dc[level] }));
-    return { ...source, abilityMod, dc, concentration: source.casterLevel + abilityMod + source.concentrationMisc,
+    const benefits = castingBenefits(system, source);
+    const casterLevel = Math.max(0,(benefits.casterLevel ?? source.casterLevel) - negativeLevels);
+    return { ...source, ...benefits, casterLevel, canHeighten: Boolean(hasFeat({ system }, '法术升阶')), abilityMod, dc, concentration: casterLevel + abilityMod + source.concentrationMisc + concentration,
       spellSlots: rows(source.spellSlots), pools: source.pools.map(pool => ({ ...pool, spellSlots: rows(pool.spellSlots) })) };
   }) };
 }
@@ -167,21 +175,100 @@ function choose(casting, id) {
   return source;
 }
 
-export function resolveCasting(casting, { castingSourceId, preparedSlotId, spellId }) {
+// The native rank, slot paid and effective rank are independent. The UI may
+// suggest alternatives, but a request without slotLevel can only use the native rank.
+function ranksFor(op, base, canHeighten, metamagic, benefits) {
+  const slotLevel = op.slotLevel === undefined ? base : op.slotLevel;
+  const fee = adjustedFee(metamagic,base,benefits,op.heighten ? slotLevel : null);
+  requireRule(ranks.includes(slotLevel) && slotLevel >= base &&
+    [op.heighten, op.prepareOnCast].every(v => v === undefined || typeof v === 'boolean'),
+    'invalid_spell_slot_level', '法术位必须是本环或更高环位');
+  requireRule(slotLevel >= base + fee, 'metamagic_level', '使用此超魔组合须至少 ' + (base + fee) + ' 环法术位');
+  requireRule(!op.heighten || (slotLevel > base + fee && canHeighten), 'heighten_unavailable', '请先启用法术升阶专长并选择高环位');
+  return { slotLevel, effectiveLevel: op.heighten ? slotLevel - fee : base };
+}
+
+// A free regular slot must remain after honoring all unspent reservations.
+// Domain/school slots are isolated even if they have the same rank.
+export function freePreparations(source, level, pool = source) {
+  const held = source.preparedSlots.filter(s => s.level === level && s.poolId === (pool === source ? undefined : pool.id));
+  const slot = pool.spellSlots[level];
+  if (source.type === 'hybrid') return Math.max(0, (source.preparedLimit?.[level] ?? maxOf(slot)) - held.length);
+  return Math.max(0, Math.min(maxOf(slot) - held.length, slot.current - held.filter(s => !s.spent).length));
+}
+
+export function resolveCasting(casting, op, canHeighten, knownMetamagic, featureSource) {
+  const { castingSourceId, preparedSlotId, spellId, heighten = false, prepareOnCast = false } = op;
   const source = choose(casting, castingSourceId);
   const level = spellLevelFor(source, spellId);
   requireRule(level != null, 'spell_class_forbidden', '该法术不在所选职业的法术表中');
   const known = source.type === 'spontaneous' ? source.knownSpellIds : source.spellbook;
   requireRule(known.includes(spellId), 'spell_not_known', '请先在该职业的法术书或已知法术中登记');
-  const choices = source.preparedSlots.filter(slot => !slot.spent && slot.spellId === spellId && slot.level === level);
-  const prepared = preparedSlotId ? choices.find(s => s.id === preparedSlotId) : choices[0];
+  canHeighten ??= Boolean(source.canHeighten);
+  const allowed = catalog.spellMetamagic(spellId, knownMetamagic ?? source.metamagic);
+  const modifiers = selectedMetamagic(op.metamagic, allowed);
+  const benefits = spellAdjustments(spellId,featureSource || source);
+  const { slotLevel, effectiveLevel } = ranksFor(op, level, canHeighten, modifiers,benefits);
+  const preparedCaster = !source.legacy && source.type === 'prepared';
   const needsPreparation = !source.legacy && source.type !== 'spontaneous';
-  const pool = prepared?.poolId ? source.pools.find(p => p.id === prepared.poolId) : null;
-  const blocked = preparedSlotId && !prepared || needsPreparation && !prepared
-    || prepared?.poolId && !pool?.spellIds.includes(spellId);
+  const bonusDc = benefits.dc;
+  const matching = source.preparedSlots.filter(s => s.spellId === spellId && !s.spent &&
+    (!s.poolId || source.pools.some(p => p.id === s.poolId && p.spellIds.includes(spellId))));
+  // Converting a preparation is opt-in: simply running out of slots never
+  // selects another spell. Specialist and domain slots remain protected.
+  const spare = preparedCaster && benefits.sacrifice ? source.preparedSlots.filter(s=>
+    !s.poolId && !s.spent && s.level > 0 && s.spellId !== spellId) : [];
+  const convert = spare.some(s=>s.id === preparedSlotId);
+  function option(rank, raised, fill, meta, fee, exchange) {
+    const canFill = preparedCaster && rank > level && freePreparations(source, rank) > 0;
+    const choices = exchange || (!needsPreparation || fill ? [] : matching.filter(s =>
+      (s.level === rank && !!s.heighten === raised && JSON.stringify(s.metamagic || []) === JSON.stringify(meta)) ||
+      (source.type === 'hybrid' && s.level === level && !s.heighten && !s.poolId && !s.metamagic?.length)));
+    const poolFor = s => s?.poolId ? source.pools.find(p => p.id === s.poolId) : null;
+    const current = s => (poolFor(s) || source).spellSlots[rank].current;
+    const selected = Boolean(exchange) === convert && rank === slotLevel && raised === heighten && fill === prepareOnCast && meta.join() === modifiers.join();
+    const requested = selected && preparedSlotId;
+    const prepared = requested ? choices.find(s => s.id === requested) : choices.find(s => current(s) > 0) || choices[0];
+    const blocked = Boolean(requested && !prepared || (fill ? !canFill : needsPreparation && !prepared));
+    const available = !blocked && (!rank || current(prepared) > 0);
+    const effective = raised ? rank - fee : level;
+    const flags = { slotLevel: rank, ...(meta.length && { metamagic: meta }), ...(raised && { heighten: true }), ...(fill && { prepareOnCast: true }) };
+    const payment = exchange && (catalog.pf1eSpellMetadata(prepared?.spellId)?.name || prepared?.spellId);
+    const label = rank + ' 环' + (rank === level ? ' · 本环' + (meta.length ? ' · ' + metamagicLabel(meta) : '') : (fill ? ' · 补准备' : '') + (meta.length ? ' · ' + metamagicLabel(meta) : '') + (raised ? ' · 升阶' : rank > level + fee ? ' · 代付' : ''))
+      + (payment ? ' · ' + benefits.sacrifice + ' · 消耗「' + payment + '」' : '')
+      + (metamagicCost(meta) > fee ? ' · 超魔减免 ' + (metamagicCost(meta)-fee) + ' 环' : '')
+      + (source.dc ? ' · DC ' + (source.dc[effective] + bonusDc) : '') + (!available ? ' · 不可用' : fill ? ' · 空位 ' + freePreparations(source, rank) : rank ? ' · 余 ' + current(prepared) : '');
+    return { selected, choices:exchange ? choices.map(s=>({...s,exchangeName:catalog.pf1eSpellMetadata(s.spellId)?.name || s.spellId})) : choices, prepared,
+      pool:poolFor(prepared), blocked, flags,
+      view:{ ...flags,effectiveLevel:effective,available,selected,label,
+        ...(exchange && prepared && {preparedSlotId:prepared.id,exchangeName:payment}) } };
+  }
+  const slotOptions = [];
+  let match;
+  const sets = metamagicSets(allowed, 9 - level + benefits.discount, modifiers, matching);
+  for (const rank of ranks.slice(level)) for (const meta of sets) {
+    for (const raised of canHeighten ? [false, true] : [false]) {
+      const fee = adjustedFee(meta,level,benefits,raised ? rank : null);
+      if (rank < level + fee + Number(raised)) continue;
+      const payments = spare.filter(s=>s.level === rank);
+      if (payments.length) {
+        const alt = option(rank,raised,false,meta,fee,payments);
+        if (alt.selected) match = alt;
+        if (alt.view.available || alt.selected) slotOptions.push(alt.view);
+      }
+      for (const fill of rank > level && preparedCaster ? [false, true] : [false]) {
+        const entry = option(rank, raised, fill, meta, fee);
+        if (entry.selected) match = entry;
+        if (entry.view.available || entry.selected || rank === level) slotOptions.push(entry.view);
+      }
+    }
+  }
+  requireRule(match, 'invalid_spell_preparation', '仅可用准备型职业的高环空位补准备');
+  const { choices, prepared, pool, blocked, flags } = match;
   const selection = { castingSourceId: source.id, ...(prepared ? { preparedSlotId: prepared.id } : {}),
-    ...(pool ? { poolId: pool.id } : {}), period: source.period };
-  return { source, level, selection, choices, blocked: Boolean(blocked), pool };
+    ...(convert && prepared && {replacedSpellId:prepared.spellId}),
+    ...(pool ? { poolId: pool.id } : {}), period: source.period, ...((slotLevel > level || modifiers.length) && flags) };
+  return { source, level, slotLevel, effectiveLevel, selection, choices, blocked, pool, slotOptions };
 }
 
 export function restCasting(system) {
@@ -239,7 +326,7 @@ function manageSpell(system, source, pool, op) {
     source.preparedSlots.splice(index, 1);
     return;
   }
-  const level = spellLevelFor(source, op.spellId);
+  let level = spellLevelFor(source, op.spellId);
   requireRule(level != null, 'spell_class_forbidden', '该法术不在所选职业的法术表中');
   const spontaneous = source.type === 'spontaneous';
   const known = spontaneous ? source.knownSpellIds : source.spellbook;
@@ -250,10 +337,10 @@ function manageSpell(system, source, pool, op) {
     delete source.legacy;
     return;
   }
-  requireRule(learnedIds(system, source).includes(op.spellId), 'spell_not_learned', '请先在动作中学习该法术');
+  requireRule(system.actions.some(a => a?.id === op.spellId && a.category === 'spell'), 'spell_not_learned', '请先在动作中学习该法术');
   if (op.type === 'casting.learn') {
     requireRule(!known.includes(op.spellId), 'spell_already_known', '已登记此法术');
-    requireRule(known.length < 256 && (!spontaneous || !source.knownLimit ||
+    requireRule(known.length < MAX_ACTOR_ACTIONS && (!spontaneous || !source.knownLimit ||
       known.filter(id => spellLevelFor(source, id) === level).length < source.knownLimit[level]),
     'spells_known_full', '已达该职业已知法术数上限');
     known.push(op.spellId);
@@ -261,6 +348,10 @@ function manageSpell(system, source, pool, op) {
   }
   requireRule(!spontaneous && known.includes(op.spellId), 'spell_not_known', '请先登记到该职业的法术书');
   requireRule(!op.poolId || pool.spellIds.includes(op.spellId), 'spell_pool_forbidden', '该法术不能使用所选专属位');
+  requireRule(!op.prepareOnCast, 'invalid_spell_preparation', '补准备仅用于施放时的空位确认');
+  const featureSource = castingBenefits(system, source);
+  const modifiers = selectedMetamagic(op.metamagic, catalog.spellMetamagic(op.spellId, featureSource.metamagic));
+  level = ranksFor(op, level, hasFeat({ system }, '法术升阶'), modifiers,spellAdjustments(op.spellId,featureSource)).slotLevel;
   const prepared = source.preparedSlots.filter(slot => slot.level === level && slot.poolId === op.poolId);
   const hybrid = source.type === 'hybrid';
   const capacity = hybrid && source.preparedLimit ? source.preparedLimit[level] : maxOf(pool.spellSlots[level]);
@@ -271,7 +362,7 @@ function manageSpell(system, source, pool, op) {
     'spell_already_prepared', '该法术准备一次即可重复使用');
   let id;
   do { id = 'prep-' + ++source.nextSlot; } while (source.preparedSlots.some(s => s.id === id));
-  source.preparedSlots.push({ id, spellId: op.spellId, level, ...(op.poolId ? { poolId: op.poolId } : {}) });
+  source.preparedSlots.push({ id, spellId: op.spellId, level, ...(modifiers.length && { metamagic:modifiers }), ...(op.heighten && { heighten: true }), ...(op.poolId ? { poolId: op.poolId } : {}) });
   delete source.legacy;
   return id;
 }
@@ -322,12 +413,14 @@ export function castingOperation(system, op, context = {}) {
     if (source.period !== op.period) return { changed: false, blocked: 'casting_period_changed' };
     const prepared = source.preparedSlots.find(s => s.id === op.preparedSlotId);
     if (!refund) {
-      const resolved = resolveCasting(casting, op);
-      requireRule(!resolved.blocked && resolved.level === level && resolved.selection.poolId === op.poolId &&
+      const benefits = castingBenefits(system,source);
+      const resolved = resolveCasting(casting, op, Boolean(hasFeat({ system }, '法术升阶')), benefits.metamagic || [], benefits);
+      requireRule(!resolved.blocked && resolved.slotLevel === level && resolved.selection.poolId === op.poolId &&
+        resolved.selection.replacedSpellId === op.replacedSpellId &&
         resolved.selection.preparedSlotId === op.preparedSlotId && slot.current >= 1,
       'spell_slot_conflict', '法术位已变化，请重新预览');
     } else if (slot.current >= maxOf(slot) || op.preparedSlotId && source.type === 'prepared' &&
-      (!prepared?.spent || prepared.level !== level || prepared.spellId !== op.spellId || prepared.poolId !== op.poolId)) {
+      (!prepared?.spent || prepared.level !== level || prepared.spellId !== (op.replacedSpellId || op.spellId) || prepared.poolId !== op.poolId)) {
       return { changed: false, blocked: 'spell_slot_conflict' };
     }
     if (prepared && source.type === 'prepared') {

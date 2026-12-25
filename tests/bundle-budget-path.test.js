@@ -86,12 +86,19 @@ test('desktop 3.3.0+ uses relaxed whole-app and bootstrap gates while still bloc
     for (const args of [[], ['--dist', 'app']]) {
       assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits33);
     }
-    for (const version of ['3.4.0', '3.5.0', '4.0.0']) {
+    for (const version of ['3.4.0', '3.5.0', '4.0.0', '4.0.1']) {
       await writeFile(project, JSON.stringify({ name: 'rpgmap', version }));
       for (const args of [[], ['--dist', 'app']]) {
         assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits34);
       }
     }
+    for (const version of ['4.1.0-rc.1', '4.1.0', '4.1.1']) {
+      await writeFile(project, JSON.stringify({ name: 'rpgmap', version }));
+      assert.deepEqual(JSON.parse((await check('--dist', 'app')).stdout).limits, { ...limits34, totalJsGzip: 930000 });
+    }
+    await writeFile(path.join(root, 'app/worker.js'), randomBytes(932000).toString('base64'));
+    await assert.rejects(check('--dist', 'app'), /exceeds budget 930000/);
+    await writeFile(path.join(root, 'app/worker.js'), '');
     await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.3.0' }));
     for (const [file, metric] of [['lazy.css', 'totalCssGzip'], ['worker.js', 'totalJsGzip'], ['index.js', 'initialJsGzip']]) {
       const target = path.join(root, 'app', file);

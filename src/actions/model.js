@@ -3,6 +3,9 @@
  * 兼容 PF1e（d20 攻击 / 重击威胁与确认 / 强韧反射意志豁免）与无限跑团（B/L/A 伤势槽 / d10 成功池）。
  */
 
+import { MAX_STATUS_DURATION } from '../status/limits.js';
+// A single player may maintain a large spellbook and multiple loadouts.
+export const MAX_ACTOR_ACTIONS = 4096;
 export const ACTION_CATEGORIES = Object.freeze(['attack', 'spell', 'ability', 'item']);
 export const ACTION_TARGETING_MODES = Object.freeze(['self', 'single', 'multi', 'circle', 'cone', 'line', 'rect']);
 export const ACTION_CHECK_KINDS = Object.freeze(['none', 'attack', 'save', 'ruleset_check']);
@@ -50,13 +53,13 @@ function nonNegative(value, fallback = 0) {
 function normalizeDuration(raw) {
   if (raw == null) return null;
   if (Number.isInteger(Number(raw)) && Number(raw) > 0 && typeof raw !== 'object') {
-    const val = Math.min(10_000, Math.floor(Number(raw)));
+    const val = Math.min(MAX_STATUS_DURATION, Math.floor(Number(raw)));
     return { unit: 'rounds', value: val };
   }
   if (!plainObject(raw)) return null;
   const unit = DURATION_UNIT_SET.has(String(raw.unit || 'rounds')) ? String(raw.unit || 'rounds') : null;
   const value = Math.floor(finite(raw.value ?? raw.initial, 0));
-  if (!unit || value <= 0 || value > 10_000) return null;
+  if (!unit || value <= 0 || value > MAX_STATUS_DURATION) return null;
   return { unit, value };
 }
 
@@ -131,7 +134,8 @@ function normalizeStatusOp(raw, defaultTrigger = 'onHit') {
   return {
     statusId,
     stacks,
-    duration: normalizeDuration(raw.duration),
+    duration: raw.indefinite === true ? null : normalizeDuration(raw.duration),
+    ...(raw.indefinite === true && { indefinite: true }),
     trigger,
     note: cleanText(raw.note, '', 240),
   };

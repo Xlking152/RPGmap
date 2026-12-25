@@ -51,6 +51,10 @@ body:has(> .rpg-aim-hud.is-spell) [data-combat-hud] { visibility: hidden; }
 .spell-aim-main strong { font-size: 15px; }
 .spell-aim-main small, .spell-aim-stats { color: #cce3f8; font-size: 12px; }
 .spell-aim-info { border-top: 1px solid #43566c; padding-top: 7px; }
+.spell-aim-info label:has([data-power-value]) { display:inline-flex; gap:5px; align-items:center; font-size:12px; }
+.spell-aim-info input[type="number"][data-power-value] {
+  width:78px; color:inherit; background:#172a41; border:1px solid #607692; padding:4px; border-radius:5px;
+}
 .spell-aim-info > span { margin-right: auto; }
 .spell-aim-info select,
 .spell-aim-info button,

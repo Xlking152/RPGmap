@@ -11,7 +11,8 @@ import {
   rollDiceExpression,
   READONLY_TOOLS,
 } from '../index.mjs';
-import { forwardStdioLine } from '../src/stdio.mjs';
+import { TOOL_PROFILES } from '../src/tool-profiles.mjs';
+import { parseStdioArgs, forwardStdioLine } from '../src/stdio.mjs';
 import { CompendiumStore } from '../../deployment/local-server/compendium-store.mjs';
 import { exportCompendiumPackJson } from '../../src/content/exchange-format.js';
 
@@ -82,7 +83,8 @@ function createHarness({ readOnly = false, compendiumStore = null, rulesetId = '
       height: 500,
       metersPerUnit: 0.5,
       features: [
-        { id: 'door-north', name: '北城门', kind: 'door', center: [100, 40] },
+        { id: 'door-north', name: '北城门', kind: 'door', center: [100, 40], capabilities: { openable: true } },
+        { id: 'gate-sign', name: '北城门牌', kind: 'door', center: [101, 40] },
       ],
     }),
     async commitOperations({ operations, operationId, sourceLabel, sceneOrigin }) {
@@ -189,9 +191,10 @@ test('MCP initialize and tools/list expose native map control and game tools', a
   for (const name of ['manage_party','manage_trigger','cast_spell']) assert.ok(init.result.instructions.includes(name));
   const listed = await runtime.handleRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = listed.result.tools.map(tool => tool.name);
-  assert.equal(names.length, 50);
-  assert.equal(READONLY_TOOLS.length, 10);
+  assert.equal(names.length, 55);
+  assert.equal(READONLY_TOOLS.length, 18);
   for (const required of [
+    'preview_rule_card', 'apply_rule_card', 'weapon_attack', 'manage_affiliation', 'review_actor_edit',
     'get_map_state', 'get_actor_sheet', 'query_area_targets', 'preview_move_path', 'roll_dice',
     'search_compendium', 'get_compendium_item', 'grant_compendium_item',
     'move_token', 'cast_area_attack', 'clear_area_attacks',
@@ -354,12 +357,14 @@ test('add_buff auto-creates custom definitions and update_buff/remove_buff targe
   assert.equal(added.targetId, 'actor-hero');
   assert.equal(commits[0].operations[0].type, 'status.definition.upsert');
   assert.equal(commits[0].operations[1].type, 'status.apply');
+  assert.deepEqual(commits[0].operations[1].payload.duration, { unit: 'rounds', initial: 3, remaining: 3 });
 
   await runtime.handleRpcMessage({
     jsonrpc: '2.0', id: 8, method: 'tools/call',
     params: { name: 'update_buff', arguments: { tokenId: 'tok-hero', statusId: added.statusId, stacks: 1, remainingRounds: 2 } },
   });
   assert.equal(commits[1].operations[0].type, 'status.setStacks');
+  assert.deepEqual(commits[1].operations[0].payload.duration, { unit: 'rounds', initial: 2, remaining: 2 });
 
   await runtime.handleRpcMessage({
     jsonrpc: '2.0', id: 9, method: 'tools/call',
@@ -605,7 +610,7 @@ test('preview_move_path, roll_dice, and readOnly mode work as expected', async (
   assert.equal(commits[0][0].type, 'chat.append');
   assert.equal(commits[0][0].payload.event, 'roll');
 
-  // Read-only mode exposes only 4 read-only tools and rejects write operations & postToChat
+  // Read-only mode exposes only safe queries and rejects write operations & postToChat
   const readonlyRuntime = createMcpRuntime({
     readOnly: true,
     getWorld: () => world,
@@ -675,7 +680,7 @@ test('createMcpHttpHandler handles auth, GET status, POST JSON-RPC, and disabled
   await handler.handleRequest({ method: 'GET', headers: { authorization: 'Bearer top-secret' }, socket: { remoteAddress: '10.0.0.5' } }, resGet, new URL('http://localhost/mcp'));
   assert.equal(resGet.status, 200);
   assert.equal(resGet.body.name, 'rpgmap-mcp');
-  assert.equal(resGet.body.tools.length, 50);
+  assert.equal(resGet.body.tools.length, 55);
   assert.equal(resGet.body.readOnly, false);
 
   const audio = makeRes();
@@ -1141,7 +1146,7 @@ test('MCP full story & combat loop tools: get_actor_sheet, post_narration, spend
   // 9. Read-only mode allows get_actor_sheet and preview_level_up and blocks all write tools
   const ro = createHarness({ readOnly: true, rulesetId: 'pf1e' });
   const roList = await ro.runtime.handleRpcMessage({ jsonrpc: '2.0', id: 416, method: 'tools/list' });
-  assert.equal(roList.result.tools.length, 10);
+  assert.equal(roList.result.tools.length, READONLY_TOOLS.length);
   assert.ok(roList.result.tools.some(t => t.name === 'get_actor_sheet'));
   assert.ok(roList.result.tools.some(t => t.name === 'preview_level_up'));
   assert.ok(roList.result.tools.some(t => t.name === 'list_audio_playlists'));
@@ -1620,7 +1625,9 @@ test('manage_trigger scopes GM reads and writes to the active scene and keeps hi
   await assert.rejects(call({ action: 'upsert', trigger: { ...trigger, rect: {} } }), /rect/);
   await assert.rejects(call({ action: 'reset' }), /triggerId/);
   const ro = createHarness({ readOnly: true });
-  await assert.rejects(ro.runtime.callTool('manage_trigger', { action: 'list' }), { code: 'mcp_readonly' });
+  assert.ok((await ro.runtime.callTool('manage_trigger', { action: 'list' })).content);
+  await assert.rejects(ro.runtime.callTool('manage_trigger', { action: 'reset' }), { code: 'mcp_readonly' });
+  assert.equal(ro.commits.length, 0);
   assert.equal(commits.length, 3);
 });
 
@@ -1655,8 +1662,9 @@ test('MCP GM controls validate movement receipts, scene scope, group checks and 
   await call('set_party_movement_locked', { locked: true });
   assert.deepEqual(commits.at(-1).operations[0].payload.patch, { partyMovementLocked: true });
   await call('group_check', { tokenIds: ['tok-hero', 'tok-e1'], formula: '1d20+3', dc: 12 });
-  assert.equal(commits.at(-1).operations[0].payload.event, 'roll');
-  assert.deepEqual(commits.at(-1).operations[0].payload.data.tokenIds, ['tok-hero', 'tok-e1']);
+  assert.equal(commits.at(-1).operations[0].type, 'scene.groupCheck');
+  assert.equal(commits.at(-1).operations[0].payload.formula, '1d20+3');
+  assert.deepEqual(commits.at(-1).operations[0].payload.tokenIds, ['tok-hero', 'tok-e1']);
   await call('rest_actor', { actorIds: ['actor-hero'], kind: 'short' });
   assert.equal(commits.at(-1).operations[0].payload.operation.type, 'rest.short');
   const item = { actorId: hero.id, itemId: 'wand' };
@@ -1724,4 +1732,108 @@ test('casting sources from a resolved actor sheet identify the same prepared slo
   assert.deepEqual(commits[1].operations[0].payload.operation, { type: 'casting.unprepare', preparedSlotId, castingSourceId: 'wizard' });
   await call('spend_resource', { actorId: actor.id, castingSourceId: 'wizard', spellLevel: 1, delta: -1 });
   assert.equal(commits[2].operations[0].payload.operation.castingSourceId, 'wizard');
+});
+
+test('profile discovery is per connection, keeps HTTP and Stdio aligned, and preserves read-only checks and roster access', async () => {
+  for (const readOnly of [true, false]) {
+    const handler = createMcpHttpHandler({
+      readOnly, getWorld: createFixtureWorld,
+      getEncounterUsers: () => [{ id: 'owner', name: '侦察员', role: 'player', ownership: { 'actor-hero':'owner' } }],
+      getMapForScene: () => ({ width: 500, height: 500, metersPerUnit: 0.5, features: [] }),
+      commitOperations: async () => assert.fail('discovery must never commit'),
+      readBody: async req => Buffer.from(JSON.stringify(req.payload)),
+      sendJson: (res, status, data) => Object.assign(res, { status, data }),
+    });
+    const request = async (profile, payload) => {
+      const suffix = profile ? '?profile=' + profile : '';
+      const url = 'http://127.0.0.1:30000/mcp' + suffix;
+      assert.equal(parseStdioArgs(['--url', url], {}).url, url);
+      assert.equal(parseStdioArgs(['--url', url.replace('/mcp', '/')], {}).url, url);
+      const res = {};
+      await handler.handleRequest({ method: payload ? 'POST' : 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' }, payload }, res, new URL(url));
+      return res;
+    };
+    const rpc = (method, params) => ({ jsonrpc:'2.0', id:1, method, params });
+    for (const [profile, names] of Object.entries(TOOL_PROFILES)) {
+      const listed = await request(profile, [rpc('initialize', {}), rpc('tools/list', {})]);
+      assert.match(listed.data[0].result.instructions, new RegExp(profile));
+      const actual = listed.data[1].result.tools.map(t => t.name).sort();
+      assert.deepEqual(actual, names.filter(n => !readOnly || READONLY_TOOLS.includes(n)).sort());
+      assert.deepEqual((await request(profile)).data.tools.sort(), actual);
+    }
+    assert.equal((await request('invalid')).status, 400);
+    const all = (await request('', rpc('tools/list', {}))).data.result.tools;
+    assert.equal(all.length, readOnly ? READONLY_TOOLS.length : 55);
+    const affiliation = action => request('scene', rpc('tools/call', { name: 'manage_affiliation', arguments: { action } }));
+    const list = (await affiliation('list')).data.result;
+    assert.deepEqual(JSON.parse(list.content[0].text).owners[0].controllers, [{ id:'owner', name:'侦察员' }]);
+    if (readOnly) assert.ok((await affiliation('bind')).data.result.isError);
+  }
+});
+
+test('stdio CLI flushes a large Chinese card export and finishes queued calls normally on EOF', async t => {
+  const { createServer } = await import('node:http');
+  const { once } = await import('node:events');
+  const { fileURLToPath } = await import('node:url');
+  const { execFile } = await import('node:child_process');
+  const calls = [];
+  const cards = Array.from({ length: 1500 }, (_, i) => ({ mode: 'active', type: 'ability',
+    id: 'rc-' + i, name: '火星散射与连锁治疗 · ' + i }));
+  const server = createServer(async (req, res) => {
+    let body = '';
+    req.setEncoding('utf8');
+    for await (const part of req) body += part;
+    const { id } = JSON.parse(body);
+    calls.push([req.url, id]);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ jsonrpc: '2.0', id, result: id === 1 ? { tools: ['preview_rule_card'] } : { cards } }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const entry = fileURLToPath(new URL('../src/stdio.mjs', import.meta.url));
+  const url = 'http://127.0.0.1:' + server.address().port + '/mcp?profile=play';
+  const command = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: {
+    name: 'preview_rule_card', arguments: { tokenId: 'hero', action: 'export' },
+  } };
+  const stdout = await new Promise((resolve, reject) => {
+    const child = execFile(process.execPath, [entry, '--url', url], {
+      encoding: 'utf8', timeout: 15000, maxBuffer: 2 * 1024 * 1024, windowsHide: true,
+      env: { ...process.env, RPGMAP_MCP_SECRET: 'test', RPGMAP_GM_SECRET: '' },
+    }, (error, output) => error ? reject(error) : resolve(output));
+    // Send EOF before the HTTP requests finish. The large reply must still arrive in full.
+    child.stdin.end([JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }), JSON.stringify(command), ''].join('\n'));
+  });
+  const lines = stdout.trim().split(/\r?\n/).map(s => JSON.parse(s));
+  assert.deepEqual(calls, [['/mcp?profile=play', 1], ['/mcp?profile=play', 2]]);
+  assert.deepEqual(lines.map(reply => reply.id), [1, 2]);
+  assert.equal(lines[1].result.cards.length, cards.length);
+  assert.deepEqual(lines[1].result.cards.at(-1), cards.at(-1));
+});
+
+test('roll_dice can select an actual PF1e skill use in one call and never silently drops an invalid context',async()=>{
+  const {pf1eRuleset}=await import('../../src/rulesets/pf1e/index.js');
+  const {runtime,world,commits}=createHarness({readOnly:true,getRuleset:()=>pf1eRuleset});
+  const h=world.state.preferences.worldV2.actors[0];
+  h.system.skills=[{id:'dance',name:'特技',ability:'dex',ranks:3,misc:0}];
+  h.system.attributes={dex:16};
+  h.system.features=[{id:'jump',name:'跳跃',enabled:true,modifiers:[{
+    target:'system.checks.skill.acrobatics.jump',mode:'add',value:20,bonusType:'enhancement',
+  }]}];
+  const call=(name,args)=>runtime.handleRpcMessage({jsonrpc:'2.0',id:1246,method:'tools/call',
+    params:{name,arguments:{actorId:h.id,...args}}});
+  const value=reply=>JSON.parse(reply.result.content[0].text);
+  const sheet=value(await call('get_actor_sheet',{}));
+  const actual=sheet.skills.find(s=>s.id==='dance');
+  assert.equal(actual.total,6);
+  assert.equal(actual.uses[0].total,26);
+  const used=value(await call('roll_dice',{skillId:actual.id,skillUse:'jump'}));
+  assert.equal(used.result.expression,'1d20+26');
+  const standard=value(await call('roll_dice',{skillId:actual.id}));
+  assert.equal(standard.result.expression,'1d20+6');
+  for (const wrong of [{skillUse:'forged'},{expression:'1d20+90'}]) {
+    const nope=await call('roll_dice',{skillId:actual.id,...wrong});
+    assert.ok(nope.error || nope.result.isError);
+  }
+  assert.equal(commits.length,0);
 });

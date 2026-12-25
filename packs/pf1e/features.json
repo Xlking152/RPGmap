@@ -109,7 +109,7 @@
       "category": "feat",
       "enabled": false,
       "icon": "sem:class.feat.combat",
-      "description": "启用时，近战攻击减值随基础攻击加值提升。副手和双手武器倍率由 GM 核对。",
+      "description": "随基础攻击加值提升。按主手、双手或副手计算，战技例外由 GM 核对。",
       "automation": "assisted",
       "modifiers": []
     },
@@ -119,8 +119,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.combat",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "匹配已登记的轻型武器或细剑等时，可用敏捷替换力量命中，并计盾牌检定减值。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -139,18 +139,18 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.combat",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "远程攻击勾选射入近战时免除通常的 −4 减值。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
       "id": "chm-feat-快速射击",
       "name": "快速射击",
       "category": "feat",
-      "enabled": true,
+      "enabled": false,
       "icon": "sem:class.feat.combat",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "启用后远程全力攻击多射一次，该轮所有射击命中 −2。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -159,8 +159,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.magic",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "防御式施法或被擒抱时，专注 +4。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -169,8 +169,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "依次选择两个相邻触及目标。命中才追击，使用后 AC −2 至下轮。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -179,8 +179,8 @@
       "category": "feat",
       "enabled": true,
       "icon": "sem:class.feat.magic",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "所选学派的豁免 DC +1。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -229,8 +229,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.trait.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "对抗恐惧时豁免 +2。",
+      "automation": "automatic",
       "modifiers": []
     },
     {
@@ -256,8 +256,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.trait.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "已登记的匕首或刀剑借机攻击时，命中 +1 背景加值。",
+      "automation": "assisted",
       "modifiers": []
     },
     {
@@ -266,8 +266,8 @@
       "category": "trait",
       "enabled": true,
       "icon": "sem:class.trait.*",
-      "description": "请 GM 核对先决条件、使用时机和适用对象。",
-      "automation": "reference",
+      "description": "徒手借机攻击命中 +1 背景加值。",
+      "automation": "automatic",
       "modifiers": []
     }
   ]

@@ -26,6 +26,7 @@ export function resolveSheetUiConfig({ ruleset = null, rulesetId = '', actor = n
   const isScoreMod = ui.sheetStyle ? ui.sheetStyle === 'score-mod' : Boolean(derived?.abilities?.str);
   const features = ui.features || {};
   const modifierTargetOptions = Array.isArray(ui.modifierTargetOptions) ? ui.modifierTargetOptions : [];
+  const canonicalize = ui.canonicalizeModifierTarget || (key => key);
   const bonusTypeOptions = Array.isArray(ui.bonusTypeOptions) && ui.bonusTypeOptions.length
     ? ui.bonusTypeOptions
     : DEFAULT_BONUS_TYPE_OPTIONS;
@@ -50,7 +51,8 @@ export function resolveSheetUiConfig({ ruleset = null, rulesetId = '', actor = n
     skillPresets: Array.isArray(ui.skillPresets) ? ui.skillPresets : [],
     itemPresets: Array.isArray(ui.itemPresets) ? ui.itemPresets : [],
     featPresets: Array.isArray(ui.featPresets) ? ui.featPresets : [],
-    targetLabelMap: Object.fromEntries(modifierTargetOptions),
+    canonicalize,
+    targetLabelMap: Object.fromEntries(modifierTargetOptions.flatMap(([key, label]) => [[key, label], [canonicalize(key), label]])),
     bonusLabelMap: Object.fromEntries(bonusTypeOptions.map(([k, v]) => [k, String(v).replace(/（.*）/, '')])),
   };
 }
@@ -132,7 +134,8 @@ export function renderModifierBadges(modifiers = [], uiConfig = null) {
   return `<div class="sheet-mod-tags">${list.map(mod => {
     const targetName = ui.targetLabelMap[mod.target] || mod.target;
     const val = Number(mod.value) || 0;
-    const valText = mod.mode === 'set' ? `=${val}` : signed(val);
+    const prefix = { set: '=', multiply: '×', min: '至多 ', max: '至少 ' }[mod.mode];
+    const valText = prefix ? prefix + val : signed(val);
     const typeName = mod.bonusType && mod.bonusType !== 'untyped' ? `（${ui.bonusLabelMap[mod.bonusType] || mod.bonusType}）` : '';
     const tone = val < 0 ? 'neg' : 'pos';
     return `<span class="sheet-mod-tag ${tone}">${escapeEntityHtml(`${targetName} ${valText}${typeName}`)}</span>`;
@@ -144,10 +147,16 @@ export function renderModifierRowsEditor(modifiers = [], uiConfig = null) {
   const ui = uiConfig || resolveSheetUiConfig();
   const targetOpts = ui.modifierTargetOptions;
   const bonusOpts = ui.bonusTypeOptions;
-  const rows = list.map((mod, idx) => `<div class="sheet-mod-edit-row" data-mod-row="${idx}">
-    <select data-mod-target>${targetOpts.map(([val, lbl]) => `<option value="${escapeEntityHtml(val)}" ${mod.target === val ? 'selected' : ''}>${escapeEntityHtml(lbl)}</option>`).join('')}</select>
-    <input type="number" step="1" data-mod-value value="${Number(mod.value) || 0}" placeholder="数值">
-    <select data-mod-bonus-type>${bonusOpts.map(([val, lbl]) => `<option value="${escapeEntityHtml(val)}" ${(mod.bonusType || 'untyped') === val ? 'selected' : ''}>${escapeEntityHtml(lbl)}</option>`).join('')}</select>
+  const options = (items, key, normalize = value => value) => {
+    const selected = items.find(([value]) => normalize(value) === normalize(key))?.[0] || key;
+    const choices = items.some(([value]) => value === selected) ? items : [[selected, `保留原值 · ${selected}`], ...items];
+    return choices.map(([value, label]) => `<option value="${escapeEntityHtml(value)}" ${selected === value ? 'selected' : ''}>${escapeEntityHtml(label)}</option>`).join('');
+  };
+  const rows = list.map((mod, idx) => `<div class="sheet-mod-edit-row" data-mod-row="${idx}"
+    data-mod-id="${escapeEntityHtml(mod.id || '')}" data-mod-mode="${escapeEntityHtml(mod.mode || 'add')}" data-mod-label="${escapeEntityHtml(mod.label || '')}">
+    <select data-mod-target>${options(targetOpts, mod.target, ui.canonicalize)}</select>
+    <input type="number" step="any" data-mod-value value="${Number(mod.value) || 0}" placeholder="数值" aria-label="${mod.mode === 'set' ? '设为' : '修正值'}">
+    <select data-mod-bonus-type>${options(bonusOpts, mod.bonusType || 'untyped')}</select>
     <button type="button" class="small-button danger" data-sheet-mod-remove="${idx}" title="移除此修正">×</button>
   </div>`).join('');
   return `<div class="sheet-mod-editor" data-sheet-mod-editor>
@@ -457,7 +466,7 @@ export function renderModernOverviewTab({
   const abilityCardsHtml = `<div class="sheet-ability-grid" data-sheet-ability-grid>${axes.map(axis => {
     const rollAttr = axis.roll ? `data-sheet-roll="${encodeEntityData(axis.roll)}"` : '';
     const bigText = isScoreMod ? signed(axis.mod) : `${axis.score}`;
-    const subText = isScoreMod ? `总值 ${axis.score}` : `基础 ${axis.base}`;
+    const subText = isScoreMod ? `总值 ${axis.score}${axis.injuries ? ' · ' + axis.injuries : ''}` : `基础 ${axis.base}`;
     return `<div class="sheet-ability-card" data-ability-key="${escapeEntityHtml(axis.key)}">
       <button type="button" class="sheet-ability-roll" ${rollAttr} title="${escapeEntityHtml(axis.tooltip)}">
         <span class="sheet-ability-name">${escapeEntityHtml(axis.label)} <small>${escapeEntityHtml(axis.short)}</small></span>
@@ -562,6 +571,9 @@ export function renderModernOverviewTab({
     <h4>核心资料与战斗数值编辑</h4>
     <div class="sheet-form-grid">
       <label>种族<input type="text" value="${escapeEntityHtml(identity.race || '')}" data-sheet-edit-field="identity.race"></label>
+      <label>生物类型<input type="text" value="${escapeEntityHtml(identity.creatureType || '')}" placeholder="如类人生物、不死生物" data-sheet-edit-field="identity.creatureType"></label>
+      <label>能量亲和<select data-sheet-edit-field="identity.negativeAffinity"><option value="false">按类型和种族</option><option value="true"${identity.negativeAffinity === true ? ' selected' : ''}>负能量亲和</option></select></label>
+      <label>亚种<input type="text" value="${escapeEntityHtml(identity.subtypes || '')}" placeholder="如邪恶、火系" data-sheet-edit-field="identity.subtypes"></label>
       <label>主职业显示<input type="text" value="${escapeEntityHtml(identity.className || '')}" data-sheet-edit-field="identity.className"></label>
       <label>等级<input type="number" min="1" max="40" value="${Number(identity.level) || 1}" data-sheet-edit-field="identity.level"></label>
       <label>挑战等级 CR<input type="text" value="${escapeEntityHtml(identity.cr ?? '')}" data-sheet-edit-field="identity.cr"></label>
@@ -734,11 +746,15 @@ export function renderModernChecksTab({
     const ranks = Number(sk.ranks ?? 0);
     const misc = Number(sk.misc ?? 0);
     const classSkill = Boolean(sk.classSkill);
+    const baseClassSkill = sk.baseClassSkill ?? classSkill;
+    const byFeature = sk.classSkillSources?.join('、');
+    const rules = sk.calculation?.sources?.filter(s => s.applied && s.value)
+      .map(s => s.label + ' ' + signed(s.value)).join(' · ');
     const rollSpec = sk.roll || (isD20
       ? { expression: total === 0 ? '1d20' : `1d20${signed(total)}`, label: `${label}检定`, kind: 'skill', skillId }
       : { expression: `${Math.max(1, total)}d10>=8`, label: `${label}检定`, kind: 'skill', skillId });
     const breakdown = isD20
-      ? `属性 ${signed(sk.abilityMod ?? 0)} · 等级 ${ranks}${classSkill && ranks > 0 ? ' · 本职 +3' : ''}${misc ? ` · 杂项 ${signed(misc)}` : ''}`
+      ? `属性 ${signed(sk.abilityMod ?? 0)} · 等级 ${ranks}${classSkill && ranks > 0 ? ' · 本职 +3' : ''}${misc ? ` · 杂项 ${signed(misc)}` : ''}${byFeature ? ' · 本职来源 ' + byFeature : ''}${rules ? ' · ' + rules : ''}`
       : (sk.breakdown || `总池 ${total}`);
 
     return `<div class="sheet-skill-row" data-skill-id="${escapeEntityHtml(skillId)}">
@@ -747,13 +763,18 @@ export function renderModernChecksTab({
         <div class="sheet-skill-copy">
           <strong>${escapeEntityHtml(label)} ${ability ? `<small class="sheet-ability-pill">${escapeEntityHtml(ability)}</small>` : ''}</strong>
           <small class="sheet-muted">${escapeEntityHtml(breakdown)}</small>
+          ${isD20 && sk.uses?.length ? `<div class="button-row">${sk.uses.map(use=>{
+            const roll = { expression:'1d20' + (use.total?signed(use.total):''), label:label+' · '+use.label, kind:'skill', skillId };
+            const detail = use.calculation.sources.filter(s=>s.applied && s.value).map(s=>s.label+' '+signed(s.value)).join(' · ');
+            return `<button type="button" class="small-button" title="${escapeEntityHtml(detail)}" data-sheet-roll="${encodeEntityData(roll)}">${escapeEntityHtml(use.label)} ${signed(use.total)}</button>`;
+          }).join('')}</div>` : ''}
         </div>
       </div>
       ${editable && isD20 ? `<div class="sheet-skill-edit" data-sheet-edit-only>
-        <label title="本职技能"><input type="checkbox" data-sheet-skill-field="classSkill" data-skill-id="${escapeEntityHtml(skillId)}" ${classSkill ? 'checked' : ''}>本职</label>
+        <label title="本职技能"><input type="checkbox" data-sheet-skill-field="classSkill" data-skill-id="${escapeEntityHtml(skillId)}" ${baseClassSkill ? 'checked' : ''}>基础本职</label>
         <label>等级<input type="number" min="0" max="40" value="${ranks}" data-sheet-skill-field="ranks" data-skill-id="${escapeEntityHtml(skillId)}"></label>
         <label>杂项<input type="number" min="-30" max="50" value="${misc}" data-sheet-skill-field="misc" data-skill-id="${escapeEntityHtml(skillId)}"></label>
-        <button type="button" class="small-button danger" data-sheet-skill-delete="${escapeEntityHtml(skillId)}" title="删除技能">删除</button>
+        <button type="button" class="small-button danger" data-sheet-skill-delete="${escapeEntityHtml(skillId)}" title="删除技能" ${sk.granted ? 'hidden disabled' : ''}>删除</button>
       </div>` : ''}
       <button type="button" class="small-button sheet-skill-roll-btn" data-sheet-roll="${encodeEntityData(rollSpec)}" title="点击掷 ${escapeEntityHtml(label)}">${isD20 ? signed(total) : `${total}d10`}</button>
     </div>`;
@@ -988,6 +1009,24 @@ export function renderModernFeaturesTab({
   const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
   const classes = Array.isArray(derived?.classes) ? derived.classes : (Array.isArray(actor?.system?.classes) ? actor.system.classes : []);
   const features = Array.isArray(derived?.features) ? derived.features : (Array.isArray(actor?.system?.features) ? actor.system.features : []);
+  const cards = ui.ruleset.actor?.ruleCards;
+  const review = cards?.review(actor) || [];
+  const reviewCount = review.filter(row => row.notes.length || row.kind === 'manual').length;
+  let focusOptions = null;
+  const selection = editingFeature && !cards?.requiresWeapon(editingFeature) && cards?.pack?.builtIn?.choice(actor, editingFeature);
+  if (cards?.requiresWeapon(editingFeature)) {
+    const weapons = new Map([...ui.ruleset.actions.presets, ...(actor.system.actions || [])]
+      .filter(action => action.category === 'attack' && action.check?.kind === 'attack' && action.check.defenseStat !== 'cmd')
+      .map(action => [action.id, action.name]));
+    const unarmed = ui.ruleset.ui?.hud?.defaultUnarmedAction;
+    if (unarmed) weapons.set(unarmed.id, unarmed.name);
+    for (const item of actor.system.inventory || []) {
+      if (item.category === 'weapon') weapons.set(item.actionId || 'weapon:' + item.id, item.name);
+    }
+    const previous = editingFeature.weaponActionId;
+    if (previous && !weapons.has(previous)) weapons.set(previous, '原武器未携带 · ' + previous);
+    focusOptions = [...weapons];
+  }
   const filteredFeatures = categoryFilter === 'all'
     ? features
     : features.filter(f => String(f.category || 'feat') === categoryFilter);
@@ -1087,7 +1126,17 @@ export function renderModernFeaturesTab({
         <button type="button" class="small-button" data-sheet-pick-icon="feature">选择图标与色板</button>
       </div>
     </div>
-    ${renderModifierRowsEditor(editingFeature.modifiers, ui)}
+    ${focusOptions ? `<label class="span-2">武器专攻对象<select name="weaponActionId">
+      <option value="">尚未选择，不加命中</option>
+      ${focusOptions.map(([id, name]) => `<option value="${escapeEntityHtml(id)}" ${editingFeature.weaponActionId === id ? 'selected' : ''}>${escapeEntityHtml(name)}</option>`).join('')}
+      </select></label>` : ''}
+    ${selection ? `<label class="span-2">${escapeEntityHtml(selection.label)}<select name="choice">
+      <option value="">尚未选择，相关效果暂停</option>
+      ${selection.options.map(([id, name]) => `<option value="${escapeEntityHtml(id)}" ${editingFeature.choice === id ? 'selected' : ''}>${escapeEntityHtml(name)}</option>`).join('')}
+    </select></label>` : ''}
+    ${cards && editingFeature.ruleId
+      ? '<small class="sheet-muted">本项使用内置计算规则。要另外添加修正，请新建规则卡。</small>'
+      : renderModifierRowsEditor(editingFeature.modifiers, ui)}
     <div class="sheet-inline-editor-actions">
       <button type="button" class="small-button" data-sheet-feature-cancel>取消</button>
       <button type="submit" class="small-button primary">保存特质</button>
@@ -1103,11 +1152,13 @@ export function renderModernFeaturesTab({
         ${feat.enabled === false ? '<span class="sheet-muted">（已停用）</span>' : ''}
       </div>
       ${feat.description ? `<details class="sheet-feature-desc"><summary>查看描述</summary><p>${escapeEntityHtml(feat.description)}</p></details>` : ''}
+      ${feat.ruleCard && cards ? `<small class="sheet-muted">规则卡 · ${escapeEntityHtml(cards.sources[feat.ruleCard.source])} · ${escapeEntityHtml(cards.conditions[feat.ruleCard.when])}</small>` : ''}
+      ${feat.ruleCard?.itemId && cards ? `<small class="sheet-muted">${escapeEntityHtml(cards.equipmentState(feat.ruleCard, actor).label)} · ${escapeEntityHtml(cards.equipmentState(feat.ruleCard, actor).reason || '已穿戴')}</small>` : ''}
       ${renderModifierBadges(feat.modifiers, ui)}
     </div>
     <div class="sheet-item-actions">
-      <button type="button" class="small-button${feat.enabled !== false ? ' active' : ''}" data-sheet-feature-toggle="${escapeEntityHtml(feat.id)}">${feat.enabled !== false ? '已启用' : '启用'}</button>
-      ${editable ? `<button type="button" class="small-button" data-sheet-feature-edit="${escapeEntityHtml(feat.id)}">编辑</button>
+      <button type="button" class="small-button${feat.enabled !== false ? ' active' : ''}" ${feat.invalidRuleCard ? 'disabled title="保留的旧数据暂不支持启用"' : ''} data-sheet-feature-toggle="${escapeEntityHtml(feat.id)}">${feat.enabled !== false ? '已启用' : '启用'}</button>
+      ${editable ? `<button type="button" class="small-button" ${feat.invalidRuleCard ? 'disabled' : ''} data-sheet-feature-edit="${escapeEntityHtml(feat.id)}">编辑</button>
       <button type="button" class="small-button danger" data-sheet-feature-delete="${escapeEntityHtml(feat.id)}">删除</button>` : ''}
     </div>
   </article>`).join('')}</div>` : '<div class="entity-empty">暂无专长或特质记录。</div>';
@@ -1117,12 +1168,20 @@ export function renderModernFeaturesTab({
     <section class="sheet-panel-card">
       <div class="sheet-card-head">
         <h3>专长、职业特性与背景特质</h3>
+        ${editable && cards ? '<button type="button" class="small-button primary" data-sheet-rule-card-new>＋ 添加规则卡</button>' : ''}
         ${editable ? '<button type="button" class="small-button primary" data-sheet-feature-new>+ 添加特质/专长</button>' : ''}
       </div>
       <div class="sheet-toolbar">
         <div class="sheet-filter-pills">${FEATURE_CATEGORIES.map(([cat, lbl]) => `<button type="button" class="small-button${categoryFilter === cat ? ' active' : ''}" data-sheet-feat-filter="${cat}">${lbl}</button>`).join('')}</div>
       </div>
       ${featureEditorHtml}
+      ${review.length ? `<details class="sheet-feature-desc" data-sheet-rule-review>
+        <summary>规则检查 · ${review.length} 项${reviewCount ? ` · ${reviewCount} 项待核对` : ''}</summary>
+        <p class="sheet-muted">这里只读检查当前角色。原有力量等修正按原值保留，无法反推当初选项。</p>
+        ${review.map(row => `<p><strong>${escapeEntityHtml(row.name)}</strong>${row.enabled ? '' : '（停用）'}
+          ${row.ruleId ? `<small>${escapeEntityHtml(row.id)} → ${escapeEntityHtml(row.ruleId)}</small>` : ''}
+          <br>${escapeEntityHtml(row.detail)}${row.notes.length ? `<br><strong>${escapeEntityHtml(row.notes.join(' · '))}</strong>` : ''}</p>`).join('')}
+      </details>` : ''}
       ${featuresListHtml}
     </section>
   </div>`;

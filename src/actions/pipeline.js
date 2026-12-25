@@ -1,9 +1,11 @@
-import { rollDice, rollWithRules } from '../dice/index.js';
+import { resolveCritical } from '../rulesets/pf1e/critical.js';
+import { rollEffectDice } from '../rulesets/pf1e/metamagic.js';
+import { parseDiceExpression, rollDice, rollWithRules } from '../dice/index.js';
 import { createDamagePreview } from '../engine/state.js';
 import { resolveStatuses } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { normalizeActionDefinition } from './model.js';
-import { resolveActionTargets } from './targeting.js';
+import { resolveActionTargets, isTargetInActionRange } from './targeting.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 
 function finite(value, fallback = 0) {
@@ -21,8 +23,19 @@ export function normalizeSituationalModifiers(raw) {
   const checkBonus = Math.trunc(finite(raw.checkBonus, 0));
   const damageBonus = Math.trunc(finite(raw.damageBonus, 0));
   const label = cleanText(raw.label, '', 60);
-  if (checkBonus === 0 && damageBonus === 0 && !label) return null;
+  const hand = ['main', 'off', 'two'].includes(raw.hand) ? raw.hand : null;
+  const toggles = {};
+  if (Number.isSafeInteger(raw.movementSquare) && raw.movementSquare>0) toggles.movementSquare=raw.movementSquare;
+  if (['double','run'].includes(raw.mounted)) toggles.mounted = raw.mounted;
+  if (raw.criticalFeats !== undefined) toggles.criticalFeats = raw.criticalFeats;
+  for (const key of ['powerAttack', 'deadlyAim', 'flanking', 'opportunity', 'duel', 'surprise', 'vitalStrike', 'lethalUnarmed','nonlethal','singleAdjacent','movingOpportunity']) if (typeof raw[key] === 'boolean') toggles[key] = raw[key];
+  const weaponDamageType = cleanText(raw.weaponDamageType);
+  if (checkBonus === 0 && damageBonus === 0 && !label && !hand && !raw.targetInMelee && !Object.keys(toggles).length && !weaponDamageType) return null;
   return {
+    ...(hand ? { hand } : {}),
+    ...toggles,
+    ...(weaponDamageType ? { weaponDamageType } : {}),
+    ...(raw.targetInMelee === true ? { targetInMelee: true } : {}),
     checkBonus: Math.max(-99, Math.min(99, checkBonus)),
     damageBonus: Math.max(-99, Math.min(99, damageBonus)),
     label: label || '临时修正',
@@ -40,12 +53,22 @@ function normalizeSignedFormula(expr) {
   return text.startsWith('+') ? text.slice(1) : text;
 }
 
-function resolveSimpleAttributePlaceholder(formula, actor, ruleset, effects = undefined) {
+function resolveSimpleAttributePlaceholder(formula, actor, ruleset, effects = undefined, context = {}) {
   const raw = String(formula ?? '').trim();
   if (!raw) return '0';
-  const ctx = Array.isArray(effects) ? { effects } : {};
-  const substituted = raw.replace(/@([a-zA-Z0-9_.-]+)/g, (_match, path) => {
-    if (!actor) return '0';
+  const ctx = { attackType: context.attackType, meters: context.meters, ...(Array.isArray(effects) ? { effects } : {}) };
+  const substituted = raw.replace(/@([\p{L}\p{N}_.]+(?:-[\p{L}\p{N}_.]+)*)/gu, (_match, identifier) => {
+    // Retain numeric suffixes in known skill IDs, resource IDs and direct
+    // attributes. In all other cases “-1” is an arithmetic operator and value.
+    let path = identifier;
+    while (/-\d+(?:d\d+)?$/i.test(path)) {
+      const skill = /^(?:system\.)?skills\.(.+)$/.exec(path);
+      if ((skill && actor?.system?.skills?.some(s => s.id === skill[1])) ||
+          Object.hasOwn(actor?.system?.attributes || {}, path.replace(/^(?:system\.)?attributes\./, ''))) break;
+      path = path.replace(/-\d+(?:d\d+)?$/i, '');
+    }
+    const suffix = identifier.slice(path.length);
+    if (!actor) return '0' + suffix;
     let value = null;
     if (typeof ruleset?.actor?.resolveAttribute === 'function') {
       try {
@@ -70,7 +93,10 @@ function resolveSimpleAttributePlaceholder(formula, actor, ruleset, effects = un
         value = Number(cursor);
       }
     }
-    return Number.isFinite(Number(value)) ? String(Number(value)) : '0';
+    if (context.previewAttack && (value == null || !Number.isFinite(Number(value)))) {
+      throw Object.assign(new Error(`无法解析攻击属性 @${path}`), { code: 'invalid_attack_formula' });
+    }
+    return (Number.isFinite(Number(value)) ? String(Number(value)) : '0') + suffix;
   });
   return normalizeSignedFormula(substituted);
 }
@@ -78,7 +104,11 @@ function resolveSimpleAttributePlaceholder(formula, actor, ruleset, effects = un
 function evaluateBonusValue(formula, { actor = null, ruleset = null, rng = undefined, context = {}, effects = undefined } = {}) {
   const text = cleanText(formula == null ? '' : String(formula), '0');
   if (/^[+-]?\d+$/.test(text)) return { value: Number(text), formula: text, roll: null };
-  const substituted = resolveSimpleAttributePlaceholder(text, actor, ruleset, effects);
+  const substituted = resolveSimpleAttributePlaceholder(text, actor, ruleset, effects, context);
+  if (context.previewAttack) {
+    parseDiceExpression(substituted);
+    if (/[dD]/.test(substituted)) throw Object.assign(new Error('命中加值含额外随机骰，需由 GM 确认'), { code: 'random_attack_bonus' });
+  }
   if (/^[+-]?\d+$/.test(substituted)) return { value: Number(substituted), formula: substituted, roll: null };
   try {
     const rolled = rollDice(substituted, rng ? { rng } : {});
@@ -140,14 +170,14 @@ function rollD20WithModifier(bonus, { rng = undefined } = {}) {
   return { roll, natural, total: finite(roll.total, 0), modifier: mod, expression: expr };
 }
 
-function evaluateFormulaValue(formula, { actor = null, ruleset = null, rng = undefined, effects = undefined } = {}) {
+function evaluateFormulaValue(formula, { actor = null, ruleset = null, rng = undefined, effects = undefined, context } = {}) {
   const raw = cleanText(formula == null ? '' : String(formula), '0');
-  const expr = resolveSimpleAttributePlaceholder(raw, actor, ruleset, effects);
-  const rolled = rollDice(expr || '0', rng ? { rng } : {});
+  const expr = resolveSimpleAttributePlaceholder(raw, actor, ruleset, effects, context);
+  const rolled = rollEffectDice(expr || '0', rng, context?.metamagic);
   return {
     expression: expr,
     roll: rolled,
-    total: Math.max(0, Math.round(finite(rolled.total, 0))),
+    total: context?.weaponDamage ? Math.round(finite(rolled.total, 0)) : Math.max(0, Math.round(finite(rolled.total, 0))),
   };
 }
 
@@ -244,13 +274,19 @@ function runCheckStage({
   targetToken,
   targetActor,
   targetEffects = [],
+  targetDerived = null,
   tactical = null,
   ruleset,
   rng,
   context,
   situationalModifiers = null,
 }) {
-  const checkCfg = action.check || { kind: 'none' };
+  const baseCheck = action.check || { kind: 'none' };
+  const normalMin = baseCheck.critThreatMin || 20;
+  const checkCfg = tactical?.keen || tactical?.falcon ? { ...baseCheck,
+    critThreatMin:Math.min(tactical.falcon ? 19 : normalMin,tactical.keen ? Math.max(2,21-2*(21-normalMin)) : normalMin),
+    critMultiplier:tactical.falcon ? Math.max(3,baseCheck.critMultiplier || 2) : baseCheck.critMultiplier,
+  } : baseCheck;
   const sitCheckBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.checkBonus, 0)) : 0;
   const sitLabel = situationalModifiers?.label || '';
   const customEval = typeof ruleset?.actions?.evaluateActionCheck === 'function'
@@ -259,12 +295,6 @@ function runCheckStage({
   const resolveModifier = typeof ruleset?.actions?.resolveActionModifier === 'function'
     ? ruleset.actions.resolveActionModifier
     : null;
-
-  let targetDerived = null;
-  if (targetActor && typeof ruleset?.actor?.derive === 'function') {
-    try { targetDerived = ruleset.actor.derive(targetActor, { effects: targetEffects }); }
-    catch { targetDerived = null; }
-  }
 
   if (checkCfg.kind === 'none') {
     return {
@@ -304,9 +334,10 @@ function runCheckStage({
     }
     const evaluatedBonus = modifierBonus !== null
       ? { value: modifierBonus, formula: String(modifierBonus), roll: null }
-      : evaluateBonusValue(checkCfg.bonusFormula || '0', { actor: casterActor, ruleset, rng, effects: casterEffects });
+      : evaluateBonusValue(checkCfg.bonusFormula || '0', { actor: casterActor, ruleset, rng, effects: casterEffects, context });
     const baseModifier = Math.trunc(finite(evaluatedBonus.value, 0));
-    const effectiveModifier = baseModifier + sitCheckBonus + (tactical?.attack || 0);
+    const iterative = context?.iterativePenalty || 0;
+    const effectiveModifier = baseModifier + sitCheckBonus + (tactical?.attack || 0) + iterative;
     const targetAc = readTargetDefense(targetActor, targetDerived, checkCfg.defenseStat || 'ac', 10);
 
     const rawBonusFormula = String(checkCfg.bonusFormula ?? '').trim();
@@ -319,7 +350,10 @@ function runCheckStage({
         : casterDerived?.combat?.calculations?.meleeAttack;
     const isFixedNumeric = Boolean(rawBonusFormula) && !/^[+-]?0$/.test(rawBonusFormula) && /^[+-]?\d+$/.test(rawBonusFormula);
     const extraModSources = [];
-    if (tactical?.attack) extraModSources.push({ label: '战技与专长', value: tactical.attack });
+    if (iterative) extraModSources.push({ label: '连续攻击', value: iterative });
+    if (tactical?.sources) {
+      for (const source of tactical.sources) if (source.attack) extraModSources.push({ label: source.label, value: source.attack });
+    } else if (tactical?.attack) extraModSources.push({ label: '战技与专长', value: tactical.attack });
     if (sitCheckBonus !== 0) extraModSources.push({ label: sitLabel || '临时修正', value: sitCheckBonus });
     let modifierSources = [];
     if (isFixedNumeric) {
@@ -348,14 +382,15 @@ function runCheckStage({
         casterActor,
         casterEffects,
         targetActor,
-        targetEffects,
+        targetEffects, targetDerived,
         targetToken,
         modifier: effectiveModifier,
         targetValue: targetAc,
         defenseBonus: tactical?.defense || 0,
         critThreatMin: checkCfg.critThreatMin,
         critMultiplier: checkCfg.critMultiplier,
-        confirmCrit: checkCfg.confirmCrit,
+        confirmCrit: tactical?.blessed ? false : checkCfg.confirmCrit,
+        confirmBonus: tactical?.confirmBonus,
         rng,
         ruleset,
         context,
@@ -379,7 +414,7 @@ function runCheckStage({
     const attack = rollD20WithModifier(effectiveModifier, { rng });
     const nat1 = attack.natural === 1;
     const nat20 = attack.natural === 20;
-    const critThreat = !nat1 && (nat20 || (attack.natural !== null && attack.natural >= checkCfg.critThreatMin));
+    const critThreat = !targetDerived?.defense?.immuneCrit && !nat1 && (nat20 || (attack.natural !== null && attack.natural >= checkCfg.critThreatMin));
     const hit = !nat1 && (nat20 || attack.total >= targetAc);
 
     let confirmRoll = null;
@@ -468,6 +503,8 @@ function runCheckStage({
       dc = checkCfg.dc === null ? 10 : evaluateBonusValue(String(checkCfg.dc), { actor: casterActor, ruleset, rng, effects: casterEffects }).value;
     }
 
+    if (context.chainPrimary && context.chainPrimary !== targetToken.id) dc -= 2;
+    if (context.focusedTargetId && context.focusedTargetId === targetToken.id) dc += 2;
     let saveBonus = null;
     if (resolveModifier) {
       const resolvedSave = resolveModifier({
@@ -477,7 +514,7 @@ function runCheckStage({
         casterActor,
         casterEffects,
         targetActor,
-        targetEffects,
+        targetEffects, targetDerived,
         targetToken,
         ruleset,
         context,
@@ -487,10 +524,19 @@ function runCheckStage({
     }
     if (saveBonus === null) saveBonus = readTargetSaveBonus(targetActor, targetDerived, ability);
 
-    const rolled = rollD20WithModifier(saveBonus, { rng });
-    const saveSucceeded = rolled.natural === 20 || (rolled.natural !== 1 && rolled.total >= dc);
+    const savePenalty = context.savePenalty?.targetId && context.savePenalty.targetId!==targetToken.id
+      ? null : context.savePenalty;
+    if (savePenalty) saveBonus += savePenalty.value;
+    const passed = roll => roll.natural === 20 || (roll.natural !== 1 && roll.total >= dc);
+    const initial = rollD20WithModifier(saveBonus, { rng });
+    const repeat = passed(initial) && context.metamagic?.includes('persistent');
+    const rolled = repeat ? rollD20WithModifier(saveBonus, { rng }) : initial;
+    const saveSucceeded = passed(rolled);
     const saveOutcome = checkCfg.saveOutcome || 'negates';
-    const damageMultiplier = !saveSucceeded
+    const evasion = ability === 'ref' && saveOutcome === 'half' ? targetDerived?.defense?.evasion || 0 : 0;
+    const avoids = evasion > 0 && saveSucceeded;
+    const reduces = evasion === 2 && !saveSucceeded;
+    const damageMultiplier = avoids ? 0 : reduces ? 0.5 : !saveSucceeded
       ? 1
       : saveOutcome === 'half'
         ? 0.5
@@ -498,20 +544,25 @@ function runCheckStage({
           ? checkCfg.partialMultiplier
           : 0;
     const hit = !saveSucceeded || damageMultiplier > 0;
-    const outcome = saveSucceeded
+    const outcome = avoids ? 'save_negated' : reduces ? 'save_half' : saveSucceeded
       ? (saveOutcome === 'negates' ? 'save_negated' : saveOutcome === 'half' ? 'save_half' : 'save_partial')
       : 'save_failed';
-    const label = saveSucceeded
+    const label = avoids || reduces
+      ? `${evasion === 2 ? '精通' : ''}反射闪避（${rolled.total} vs DC ${dc} · ${avoids ? '免伤' : '失败减半'}）`
+      : saveSucceeded
       ? `${abilityLabel}豁免成功（${rolled.total} vs DC ${dc} · ${saveOutcome === 'negates' ? '免伤' : saveOutcome === 'half' ? '减半' : '部分生效'}）`
       : `${abilityLabel}豁免失败（${rolled.total} vs DC ${dc}）`;
 
     const saveCalc = targetDerived?.saves?.details?.[ability]?.calculation || null;
     const saveModifierSources = extractModifierSources(saveCalc);
+    if (savePenalty) saveModifierSources.push({...savePenalty,applied:true});
     return {
       kind: 'save',
       saveAbility: ability,
       saveOutcome,
+      ...(avoids || reduces ? { evasion } : {}),
       saveSucceeded,
+      ...(repeat && { initialSave:{ natural:initial.natural, total:initial.total } }),
       hit,
       isCrit: false,
       critThreat: false,
@@ -524,7 +575,7 @@ function runCheckStage({
       dc,
       targetValue: dc,
       outcome,
-      label,
+      label: repeat ? `顽强法术 · 首次 ${initial.total} 通过，重掷 · ${label}` : label,
       roll: rolled.roll,
       confirmRoll: null,
     };
@@ -617,9 +668,21 @@ export function executeActionPipeline({
   const maneuver = ruleset?.actions?.maneuverProfile?.(rawAction, casterActor);
   const action = maneuver || normalizeActionDefinition(rawAction);
   const situationalModifiers = normalizeSituationalModifiers(rawSituational);
+  const choices = ruleset?.actions?.weaponDamageTypes?.(action) || [];
+  const selectedType = situationalModifiers?.weaponDamageType;
+  if (selectedType && !choices.includes(selectedType)) {
+    throw Object.assign(new Error('此武器不支持指定的伤害类型'), { code: 'invalid_weapon_options' });
+  }
+  if (choices.length) action.effects.damage[0].damageType = selectedType || choices[0];
+  // The previous PF1e dialog sent -1/+2 in addition to selecting the feat.
+  if (ruleset?.id === 'pf1e' && situationalModifiers?.powerAttack &&
+      situationalModifiers.checkBonus === -1 && situationalModifiers.damageBonus === 2) {
+    situationalModifiers.checkBonus = situationalModifiers.damageBonus = 0;
+  }
   const sitDamageBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.damageBonus, 0)) : 0;
+  const reach = ruleset?.actions?.weaponRange?.(action,casterActor);
   const targetStage = resolvedTargets || resolveActionTargets({
-    action,
+    action: reach != null && reach !== action.rangeMeters ? { ...action, rangeMeters: reach } : action,
     casterToken,
     casterActor,
     origin,
@@ -647,21 +710,19 @@ export function executeActionPipeline({
   const checkCfg = action.check;
   const effectsCfg = action.effects;
   const casterEffects = safeResolveTargetStatuses(casterToken, casterActor, statusDefinitions, ruleset);
-  let casterDerived = null;
-  let casterDamageBonus = 0;
-  if (casterActor && typeof ruleset?.actor?.derive === 'function') {
-    try {
-      casterDerived = ruleset.actor.derive(casterActor, { effects: casterEffects });
-      if (Number.isFinite(Number(casterDerived?.combat?.damageBonus))) {
-        casterDamageBonus = Math.trunc(Number(casterDerived.combat.damageBonus));
-      }
-    } catch {
-      casterDerived = null;
-      casterDamageBonus = 0;
+  const derivedByCondition = new Map();
+  function deriveCaster(attackType, meters) {
+    if (!casterActor || !ruleset?.actor?.derive) return null;
+    const key = attackType ? attackType + ':' + meters : 'base';
+    if (!derivedByCondition.has(key)) {
+      derivedByCondition.set(key, ruleset.actor.derive(casterActor, { effects: casterEffects, attackType, meters }));
     }
+    return derivedByCondition.get(key);
   }
 
-  const sharedRolls = [];
+  const sharedRolls = context.sharedVitality || [];
+  let sharedHealing;
+  const selfStatuses = new Set();
   const targetResults = targetStage.targets.map(targetToken => {
     const baseTargetActor = actorMap.get(String(targetToken.actorId)) || null;
     let targetActor = baseTargetActor;
@@ -698,8 +759,37 @@ export function executeActionPipeline({
     const meters = casterToken && mapPackage?.metersPerUnit > 0
       ? Math.hypot(casterToken.x - targetToken.x, casterToken.y - targetToken.y) * mapPackage.metersPerUnit
       : Infinity;
-    const tactical = ruleset?.actions?.contextualAttack?.(action, casterActor, targetActor, meters);
-    const check = runCheckStage({
+    const rider = p=>{
+      const token=scene?.tokens?.find(t=>t.id===p.rider && t.placement==='map' && t.actorId===p.actorId && (t.actorLink!==false)===p.linked);
+      if (!token || !mapPackage || resolveTokenFloorId(token,mapPackage)!==resolveTokenFloorId(targetToken,mapPackage)
+        || !isTargetInActionRange({origin:token,targetPoint:targetToken,casterToken:token,targetToken,rangeMeters:1.5,mapPackage}).inRange) return;
+      const linked={actors:[...actorMap.values()],scenes:[scene],activeSceneId:scene.id};
+      const actor=resolveTokenActor(linked,token.id,{ruleset}).actor;
+      const effects=safeResolveTargetStatuses(token,actor,statusDefinitions,ruleset);
+      return {actor,stats:ruleset.actor.derive(actor,{effects})};
+    };
+    const sight = ruleset?.actions?.attackSight?.(action,casterActor,targetActor,casterEffects,statuses,meters,
+      {...context,casterToken,targetToken,sceneId:scene?.id,rider});
+    let targetDerived = null;
+    if (targetActor && ruleset?.actor?.derive) {
+      targetDerived = ruleset.actor.derive(targetActor, { effects: statuses, fear: context.fear,
+        aidedDefense:sight?.aidDefense?.value, ignoreShield:sight?.opening,
+        singleAdjacent:situationalModifiers?.singleAdjacent, movingOpportunity:situationalModifiers?.opportunity && situationalModifiers?.movingOpportunity,
+        attackerToken:casterToken,attacker:casterActor, spellSave:action.category === 'spell', unseen:sight?.unseen, attackerEffects:casterEffects, defenderToken:targetToken, sceneId:scene?.id,
+        saveTags: context.saveTags, lighting: context.lighting || scene?.settings?.lighting });
+    }
+    const attackType = action.category === 'attack' && checkCfg.kind === 'attack' ? checkCfg.attackType : null;
+    const casterDerived = deriveCaster(attackType, meters);
+    const casterDamageBonus = Math.trunc(finite(casterDerived?.combat?.damageBonus, 0));
+    const damageContext = { ...context, attackType, meters, weaponDamage: !!attackType && !!ruleset?.actions?.mitigateWeaponDamage };
+    const tactical = ruleset?.actions?.contextualAttack?.(action, casterActor, targetActor, meters, {
+      ...situationalModifiers, sight, casterToken, casterEffects, targetEffects:statuses, sceneId:scene?.id, ledger:context.protectionLedger,
+      strMod: casterDerived?.abilities?.str?.mod, dexMod: casterDerived?.abilities?.dex?.mod,
+      shieldPenalty: casterDerived?.combat?.shieldPenalty, fullAttack: context.fullAttack, explain: true,
+      combat: casterDerived?.combat, defense: targetDerived?.defense,
+    });
+    const check = context.noSaveFor?.has(targetToken.id) ? {kind:'none',label:'无豁免',hit:true,damageMultiplier:1}
+      : context.pairedArrow ? { ...context.pairedArrow, isCrit:false, critConfirmed:false, critThreat:false } : runCheckStage({
       tactical,
       action,
       casterActor,
@@ -707,14 +797,65 @@ export function executeActionPipeline({
       casterEffects,
       targetToken,
       targetActor,
-      targetEffects: statuses,
+      targetEffects: statuses, targetDerived,
       ruleset,
       rng,
-      context,
+      context: { ...context, attackType, meters, sight },
       situationalModifiers,
     });
 
+    if (sight?.aidDefense?.uses?.length) check.aidDefense=sight.aidDefense.uses;
+    const damageRows = tactical?.weaponDice ? effectsCfg.damage.map((row, i) =>
+      i ? row : { ...row, formula: row.formula.replace(/^\d+d\d+/i, tactical.weaponDice) }) : effectsCfg.damage;
+    if (tactical?.selfStatus) selfStatuses.add(tactical.selfStatus);
+    if (tactical?.nonlethal && damageRows.length) damageRows[0] = { ...damageRows[0],woundType:'B' };
+    if (tactical?.lethalUnarmed && damageRows.length) {
+      damageRows[0] = { ...damageRows[0],woundType:'L',damageType:'钝击' };
+    }
+    const conditions = context.pairedArrow ? [] : tactical?.replaceSneak
+      ? effectsCfg.conditionalEffects.filter(row => row.label !== '偷袭额外伤害')
+      : [...effectsCfg.conditionalEffects];
+    for (const rider of tactical?.riders || []) {
+      if (rider.critOnly && !check.isCrit) continue;
+      conditions.push({ label:rider.label,auto:{id:'weapon-effect',label:rider.label},
+        extraDamage:[rider],applyStatuses:[],removeStatuses:[] });
+    }
+    if (!context.pairedArrow && tactical?.vitalDice) conditions.push({ label:'要害打击',auto:{id:'vital-strike',label:'攻击动作'},
+      extraDamage:[{...damageRows[0],formula:tactical.vitalDice,label:'要害打击',multiplyOnCrit:false}],
+      applyStatuses:[],removeStatuses:[] });
+    if (!context.pairedArrow && tactical?.precision && (!tactical.nonlethal || effectsCfg.damage[0]?.woundType==='B' && action.id==='pf1e-unarmed-strike')) conditions.push({ label: '偷袭额外伤害', auto: tactical.precision.trigger,
+      extraDamage: [{ formula: tactical.precision.formula, damageType: '精确', label: '偷袭伤害', woundType:damageRows[0]?.woundType, multiplyOnCrit: false }],
+      applyStatuses: [], removeStatuses: [] });
+    const firstDamageBonus = check.kind === 'attack' ? casterDamageBonus + (tactical?.damage || 0) : 0;
+    if (context.previewAttack) {
+      const segmentInfo = (segment, bonus = 0) => {
+        const formula = resolveSimpleAttributePlaceholder(segment.formula, casterActor, ruleset, casterEffects, damageContext);
+        parseDiceExpression(formula);
+        return { label: segment.label, formula, bonus, damageType: segment.damageType, multiplyOnCrit: segment.multiplyOnCrit !== false };
+      };
+      const damage = damageRows.map((segment, i) => segmentInfo(segment, i === 0 ? firstDamageBonus + sitDamageBonus : 0));
+      for (const condition of conditions) {
+        if (condition.auto || statuses.some(s => statusMatchesAny(s, condition.whenTargetHasStatus))) {
+          damage.push(...condition.extraDamage.map(seg => segmentInfo(seg)));
+        }
+      }
+      return { tokenId: targetToken.id, targetName, check, damage, meters, ...(tactical?.firstAttack && { firstAttack:tactical.firstAttack }), tacticalSources: tactical?.sources || [], tacticalNotes: tactical?.notes || [] };
+    }
     const damageSegments = [];
+    const damageRolls = (segment, first, factor, bonus) => {
+      const results = [first];
+      if (ruleset?.actions?.rerollCriticalDamage) {
+        for (let i = 1; i < factor; i++) results.push(evaluateFormulaValue(segment.formula, {
+          actor: casterActor, ruleset, rng, effects: casterEffects, context: damageContext,
+        }));
+      }
+      const totals = results.map(roll => roll.total + bonus);
+      const sum = results.length === 1 ? totals[0] * factor : totals.reduce((n, v) => n + v, 0);
+      return { sum, details: results.length > 1 ? {
+        criticalTotals: totals,
+        criticalDice: results.map(r => Array.isArray(r.roll?.rolls) ? [...r.roll.rolls] : []),
+      } : {} };
+    };
     const conditionalTriggers = [];
     const queuedApply = [];
     const queuedRemove = [];
@@ -725,16 +866,18 @@ export function executeActionPipeline({
 
     if (canDealDamage) {
       const mult = check.kind === 'save' ? check.damageMultiplier : 1;
-      for (const [segIndex, segment] of effectsCfg.damage.entries()) {
-        const rolled = sharedRolls[segIndex] || evaluateFormulaValue(segment.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
+      for (const [segIndex, segment] of damageRows.entries()) {
+        const rolled = sharedRolls[segIndex] || evaluateFormulaValue(segment.formula, { actor: casterActor, ruleset, rng, effects: casterEffects, context: damageContext });
         if (sharedAreaDamage) sharedRolls[segIndex] = rolled;
         const segSitBonus = segIndex === 0 ? sitDamageBonus : 0;
-        const segStatusDamageBonus = (segIndex === 0 && check.kind === 'attack') ? casterDamageBonus + (tactical?.damage || 0) : 0;
+        const segStatusDamageBonus = segIndex === 0 ? firstDamageBonus : 0;
         const critFactor = check.isCrit && segment.multiplyOnCrit !== false
           ? Math.max(1, finite(check.critMultiplier ?? checkCfg.critMultiplier, 2))
           : 1;
         const adjustedTotal = Math.max(0, rolled.total + segSitBonus + segStatusDamageBonus);
-        const preSaveAmount = adjustedTotal * critFactor;
+        const critical = damageRolls(segment, rolled, critFactor, segSitBonus + segStatusDamageBonus);
+        const criticalExtra = check.isCrit && !segIndex && tactical?.criticalBonus ? check.critMultiplier : 0;
+        const preSaveAmount = critical.sum + criticalExtra;
         const finalAmount = Math.max(0, Math.floor(preSaveAmount * mult));
         damageSegments.push({
           label: segment.label,
@@ -742,6 +885,8 @@ export function executeActionPipeline({
           damageType: segment.damageType,
           woundType: segment.woundType || 'L',
           rawTotal: adjustedTotal,
+          ...critical.details,
+          ...(criticalExtra && { criticalExtra }),
           ...(segSitBonus !== 0 ? {
             baseTotal: rolled.total,
             situationalBonus: segSitBonus,
@@ -760,8 +905,8 @@ export function executeActionPipeline({
     }
 
     // 条件 Buff 联动：目标带有指定 Buff ID / 名称 / 标签时触发额外伤害或附加状态
-    for (const conditional of effectsCfg.conditionalEffects) {
-      const matched = statuses.find(status => statusMatchesAny(status, conditional.whenTargetHasStatus));
+    for (const conditional of conditions) {
+      const matched = conditional.auto || statuses.find(status => statusMatchesAny(status, conditional.whenTargetHasStatus));
       if (!matched) continue;
       const triggerRecord = {
         label: conditional.label,
@@ -774,11 +919,12 @@ export function executeActionPipeline({
       if (canDealDamage) {
         const mult = check.kind === 'save' ? check.damageMultiplier : 1;
         for (const extra of conditional.extraDamage) {
-          const rolled = evaluateFormulaValue(extra.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
+          const rolled = evaluateFormulaValue(extra.formula, { actor: casterActor, ruleset, rng, effects: casterEffects, context: damageContext });
           const critFactor = check.isCrit && extra.multiplyOnCrit !== false
             ? Math.max(1, finite(check.critMultiplier ?? checkCfg.critMultiplier, 2))
             : 1;
-          const amount = Math.max(0, Math.floor(rolled.total * critFactor * mult));
+          const critical = damageRolls(extra, rolled, critFactor, 0);
+          const amount = Math.max(0, Math.floor(critical.sum * mult));
           triggerRecord.extraDamage += amount;
           damageSegments.push({
             label: extra.label || conditional.label,
@@ -786,6 +932,7 @@ export function executeActionPipeline({
             damageType: extra.damageType,
             woundType: extra.woundType || 'L',
             rawTotal: rolled.total,
+            ...critical.details,
             critMultiplier: critFactor,
             saveMultiplier: mult,
             amount,
@@ -811,7 +958,9 @@ export function executeActionPipeline({
     // 治疗效果
     let healing = null;
     if (effectsCfg.healing) {
-      const rolled = evaluateFormulaValue(effectsCfg.healing.formula, { actor: casterActor, ruleset, rng, effects: casterEffects });
+      const rolled = sharedHealing || context.sharedVitality?.[0] || evaluateFormulaValue(effectsCfg.healing.formula, { actor: casterActor, ruleset, rng, effects: casterEffects, context });
+      if (sharedAreaDamage) sharedHealing = rolled;
+      if (context.sharedVitality) context.sharedVitality[0] = rolled;
       healing = {
         label: effectsCfg.healing.label || '治疗',
         formula: rolled.expression,
@@ -832,7 +981,48 @@ export function executeActionPipeline({
     if (outcome?.status) queuedApply.push({ statusId: outcome.status, trigger:'onHit', stacks:1,
       ...(outcome.rounds ? { duration:{unit:'rounds',value:outcome.rounds} } : {}) });
 
+    if (tactical?.smite && check.hit && damageSegments.length) {
+      const mark = tactical.smite;
+      damageSegments[0].smite = mark;
+      context.protectionLedger?.set(mark.resolutionId + ':' + mark.effectId, 0);
+    }
+    const mitigation = ruleset?.actions?.mitigateWeaponDamage?.({
+      action, segments: damageSegments, check, damageTraits:tactical?.damageTraits, penetration:tactical?.penetration, bypassDR:tactical?.bypassDR, protectionLedger: context.protectionLedger,
+      activeAbility: context.activeAbility === true,
+      defense: targetActor && damageSegments.length && (action.category === 'attack' || context.activeAbility)
+        ? targetDerived?.defense : null,
+    });
+    if (tactical?.bloodthirsty && targetDerived?.health && check.hit) {
+      const key = 'remaining-hp:' + targetToken.id;
+      const before = context.protectionLedger?.get(key) ?? (targetDerived.health.current + (targetDerived.health.temp || 0));
+      let after = before - damageSegments.reduce((n,s) => n + (s.woundType !== 'B' ? s.amount : 0),0);
+      if (!check.isCrit && before >= 0 && after < 0 && damageSegments[0]?.woundType !== 'B') {
+        damageSegments[0].amount += 1;
+        damageSegments[0].bloodthirsty = true;
+        after--;
+      }
+      context.protectionLedger?.set(key,after);
+    }
     const totalDamage = damageSegments.reduce((sum, seg) => sum + finite(seg.amount, 0), 0);
+    if (tactical?.onHit?.length) ruleset.actions.resolveWeaponRiders?.({
+      effects:tactical.onHit,check,totalDamage,defense:targetDerived?.defense,applied:queuedApply,rng,
+      save:(ability,dc)=>runCheckStage({
+        action:{...action,check:{kind:'save',saveAbility:ability,dc,saveOutcome:'negates'}},
+        casterActor,casterDerived,casterEffects,targetToken,targetActor,targetEffects:statuses,
+        targetDerived,ruleset,rng,context:{},
+      }),
+    });
+    if (check.isCrit && tactical?.critical?.length) {
+      queuedApply.push(...resolveCritical({
+        selected:tactical.critical, check, action, target:targetActor, defense:targetDerived.defense,
+        effects:statuses, combat:casterDerived.combat, rng,
+        save:dc => runCheckStage({
+          action:{ ...action, check:{kind:'save',saveAbility:'fort',dc,saveOutcome:'negates'} },
+          casterActor, casterDerived, casterEffects, targetToken, targetActor, targetEffects:statuses,
+          targetDerived, ruleset, rng, context:{},
+        }),
+      }));
+    }
     const woundBreakdown = { B: 0, L: 0, A: 0 };
     for (const seg of damageSegments) {
       const slot = ['B', 'L', 'A'].includes(seg.woundType) ? seg.woundType : 'L';
@@ -849,6 +1039,9 @@ export function executeActionPipeline({
       ...(outcome ? { maneuver: outcome } : {}),
       check,
       damageSegments,
+      ...mitigation,
+      ...(tactical?.sources ? { tacticalSources: tactical.sources } : {}),
+      ...(tactical?.notes ? { tacticalNotes: tactical.notes } : {}),
       totalDamage,
       woundBreakdown,
       primaryWoundType,
@@ -860,6 +1053,13 @@ export function executeActionPipeline({
       skipped: false,
     };
   });
+
+  if (selfStatuses.size && !context.previewAttack && casterToken) {
+    const token = casterToken;
+    targetResults.push({tokenId:token.id,targetId:token.id,actorId:token.actorId,actorLink:token.actorLink !== false,
+      targetName:token.name || casterActor.name, check:{kind:'none',label:'攻击后的状态'},
+      applyStatuses:[...selfStatuses].map(statusId=>({statusId,stacks:1,trigger:'always',duration:{unit:'rounds',value:1}}))});
+  }
 
   // 第 4 段：Terrain（地形破坏预计算，复用 createDamagePreview）
   const shouldRunTerrain = terrainEnabled === false

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getStatusDefinitions, normalizeEntityStatusState, resolveActorEffects, resolveTokenEffects,
+import { MAX_DEFINITIONS, getStatusDefinitions, normalizeEntityStatusState, resolveActorEffects, resolveTokenEffects,
   resolveStatuses } from '../src/status/model.js';
 
 function freeze(value) {
@@ -123,7 +123,7 @@ test('legacy migration and scope extension use independent working definitions w
     .tokenStatuses[0].scopes, ['actor', 'token']);
 });
 
-test('duplicate definition precedence and legacy 128-entry cutoff remain identical to the uncached paths', () => {
+test('duplicate definition precedence and definition cutoff remain identical to the uncached paths', () => {
   const duplicate = freeze([
     { id: 'memo-dupe', name: 'First', scopes: ['actor'], capabilities: { canMove: true } },
     { id: 'memo-dupe', name: 'Last', scopes: ['actor'], capabilities: { canMove: false } },
@@ -132,13 +132,13 @@ test('duplicate definition precedence and legacy 128-entry cutoff remain identic
   assert.equal(getStatusDefinitions({ statusDefinitions: duplicate })[0].name, 'First');
   assert.equal(resolveActorEffects(actor, duplicate)[0].name, 'Last');
   assert.deepEqual(resolveActorEffects(actor, duplicate), resolveActorEffects(actor, structuredClone(duplicate)));
-  const values = [null, ...Array.from({ length: 129 }, (_, i) => ({
-    id: `memo-limit-${i}`, name: `Definition ${i}`, scopes: ['actor'], capabilities: { canMove: i < 127 },
+  const values = [null, ...Array.from({ length: MAX_DEFINITIONS + 1 }, (_, i) => ({
+    id: `memo-limit-${i}`, name: `Definition ${i}`, scopes: ['actor'], capabilities: { canMove: i < MAX_DEFINITIONS - 1 },
   }))];
-  const input = state(freeze(values), { actorEffects: [{ id: 'past-limit', definitionId: 'memo-limit-127' }] });
-  assert.equal(getStatusDefinitions(input).length, 129, 'public getter has no normalizer cutoff');
+  const input = state(freeze(values), { actorEffects: [{ id: 'past-limit', definitionId: 'memo-limit-' + (MAX_DEFINITIONS - 1) }] });
+  assert.equal(getStatusDefinitions(input).length, MAX_DEFINITIONS + 1, 'public getter has no normalizer cutoff');
   assert.deepEqual(resolve(input), mutableOracle(input), 'cutoff applies to input positions before invalid definitions are filtered');
-  assert.equal(normalizeEntityStatusState(input).statusDefinitions.length, 128); // Adds one migrated inline definition.
+  assert.equal(normalizeEntityStatusState(input).statusDefinitions.length, MAX_DEFINITIONS); // Adds one migrated inline definition.
 });
 
 test('shared immutable definitions never reuse another Actor or Token private status result or version', () => {

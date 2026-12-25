@@ -38,10 +38,13 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   await rm(stage, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   await mkdir(path.join(stage, 'resources', 'server'), { recursive: true });
   await mkdir(path.join(stage, 'application', 'desktop'), { recursive: true });
-  if (buildClient) await viteBuild();
-  await verifyCityClient(path.join(root, 'dist'));
-  await cp(path.join(root, 'dist'), path.join(stage, 'resources', 'app'), { recursive: true });
-  await rm(path.join(stage, 'resources', 'app', '.vite'), { recursive: true, force: true });
+  const appDir = path.join(stage, 'resources', 'app');
+  // A standalone desktop build needs only one web client. CI can still reuse
+  // the exact dist it already measured with --skip-client-build.
+  if (buildClient) await viteBuild({ build: { outDir: appDir } });
+  else await cp(path.join(root, 'dist'), appDir, { recursive: true });
+  await verifyCityClient(appDir);
+  await rm(path.join(appDir, '.vite'), { recursive: true, force: true });
   const entries = [
     ['deployment/local-server/server.mjs', 'server.mjs'],
     ['deployment/local-server/exploration-worker.mjs', 'exploration-worker.mjs'],
@@ -61,11 +64,12 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
       },
     });
   }
-  await mkdir(path.join(stage, 'resources', 'mcp'), { recursive: true });
-  for (const mcpItem of ['package.json', 'index.mjs', 'README.md', 'src']) {
-    await cp(path.join(root, 'mcp', mcpItem), path.join(stage, 'resources', 'mcp', mcpItem), { recursive: true });
+  await mkdir(path.join(stage, 'resources', 'mcp', 'src'), { recursive: true });
+  // The HTTP and Stdio entry points stay standalone. Runtime helpers, including
+  // the PF1e imports, are bundled below and must not require the source tree.
+  for (const mcpItem of ['package.json', 'index.mjs', 'README.md', 'src/http-handler.mjs', 'src/tool-profiles.mjs', 'src/stdio.mjs']) {
+    await cp(path.join(root, 'mcp', mcpItem), path.join(stage, 'resources', 'mcp', mcpItem));
   }
-  // 将零依赖 src/dice/ 内联进打包后的独立 mcp/src/runtime.mjs，确保 resources/mcp 可脱离仓库加载。
   await viteBuild({
     configFile: false,
     logLevel: 'warn',

@@ -1,3 +1,4 @@
+import { featureRule, reviewedRuleId } from '../gear.js';
 import { castingDefinition } from '../casting-lists.js';
 import { readXlsxCachedWorkbook } from '../../../entities/xlsx-lite.js';
 import { normalizeActionDefinition } from '../../../actions/model.js';
@@ -290,7 +291,7 @@ function parseMainStatsSheet(sheet) {
     attributes,
     saves: { baseFort, baseRef, baseWill },
     health: { max: maxHp, temp: tempHp, nonlethal },
-    defense: { armorBonus, shieldBonus, naturalArmor, deflection, dodge, dr },
+    defense: { armorBonus, shieldBonus, naturalArmorBonus: naturalArmor, deflectionBonus: deflection, dodgeBonus: dodge, dr },
     combat: { bab, speedFeet, reachFeet: 5, miscInitiative, miscCmb, miscCmd },
   };
 }
@@ -658,6 +659,16 @@ export function parsePf1eDnnActorSheets({
     combat: { bab: 0, speedFeet: 30, reachFeet: 5 },
   };
   const featData = parseFeaturesSheet(featuresSheet);
+  for (const feat of featData.features) {
+    const rule = featureRule(reviewedRuleId(feat.name, feat.category));
+    if (!rule) continue;
+    feat.ruleId = rule.id;
+    // Old spreadsheets may already include these effects in a manual total.
+    if (rule.toggle || rule.toughness || (rule.name === '闪避' && mainData.defense.dodgeBonus > 0)) {
+      feat.enabled = false;
+      feat.description = `导入时暂未启用，请核对开关或已计入的数值。 ${feat.description}`.trim();
+    }
+  }
   const itemData = parseItemsAndWeaponsSheet(itemsSheet);
   const spellData = parseSpellsSheet(spellsSheet);
 

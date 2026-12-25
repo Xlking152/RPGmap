@@ -46,6 +46,7 @@
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
         "manual": true
       },
@@ -60,7 +61,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -109,16 +110,17 @@
       "rangeText": "个人",
       "components": "语言、姿势、材料",
       "description": "变化系(变形) · 1标准动作 · 个人 · 自我 · 1分钟/等级(可消解)",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "选择新形态并确认受术者同意替换旧形态。自动换算体型、属性、天生护甲和装备。特殊肢体、天生武器和形态特有能力请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
-        "noSr": true,
-        "manual": true
+        "boost": true,
+        "form": true,
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -131,7 +133,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -171,17 +173,18 @@
       "listSources": {
         "猎人": "page_103.html"
       },
-      "description": "变化系(变形)",
-      "spellMode": "manual",
+      "description": "变化系(变形) · 1标准动作 · 个人 · 自我 · 1分钟/等级(可消解)",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "选择新形态并确认受术者同意替换旧形态。自动换算体型、属性、天生护甲和装备。特殊肢体、天生武器和形态特有能力请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
-        "noSr": true,
-        "manual": true
+        "boost": true,
+        "form": true,
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -194,7 +197,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -206,7 +209,12 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "castingTime": "1标准动作",
+      "duration": "1分钟/等级(可消解)",
+      "targetText": "自我",
+      "rangeText": "个人",
+      "components": "语言、姿势、材料"
     },
     {
       "id": "pf1e-spell-fey-form-iii",
@@ -233,17 +241,18 @@
       "listSources": {
         "猎人": "page_103.html"
       },
-      "description": "变化系(变形)",
-      "spellMode": "manual",
+      "description": "变化系(变形) · 1标准动作 · 个人 · 自我 · 1分钟/等级(可消解)",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "选择新形态并确认受术者同意替换旧形态。自动换算体型、属性、天生护甲和装备。特殊肢体、天生武器和形态特有能力请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
-        "noSr": true,
-        "manual": true
+        "boost": true,
+        "form": true,
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -256,7 +265,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -268,7 +277,12 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "castingTime": "1标准动作",
+      "duration": "1分钟/等级(可消解)",
+      "targetText": "自我",
+      "rangeText": "个人",
+      "components": "语言、姿势、材料"
     },
     {
       "id": "pf1e-spell-fey-form-iv",
@@ -289,17 +303,18 @@
       "spellLevel": 8,
       "school": "变化系(变形)",
       "element": "",
-      "description": "变化系(变形)",
-      "spellMode": "manual",
+      "description": "变化系(变形) · 1标准动作 · 个人 · 自我 · 1分钟/等级(可消解)",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "选择新形态并确认受术者同意替换旧形态。自动换算体型、属性、天生护甲和装备。特殊肢体、天生武器和形态特有能力请核对。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
-        "noSr": true,
-        "manual": true
+        "boost": true,
+        "form": true,
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -312,7 +327,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -324,7 +339,12 @@
         "applyStatuses": []
       },
       "terrain": null,
-      "icon": "sem:spell.transmutation.*"
+      "icon": "sem:spell.transmutation.*",
+      "castingTime": "1标准动作",
+      "duration": "1分钟/等级(可消解)",
+      "targetText": "自我",
+      "rangeText": "个人",
+      "components": "语言、姿势、材料"
     },
     {
       "id": "pf1e-spell-ironskin",
@@ -361,17 +381,20 @@
       "castingTime": "1个标准动作",
       "rangeText": "个人",
       "components": "语言、姿势、材料、法器",
-      "description": "变化系[土] · 1个标准动作 · 个人",
-      "spellMode": "manual",
+      "description": "变化系[土] · 1个标准动作 · 个人 · 你 · 1分钟/等级",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "记录持续时间。请核对目标资格，具体结果与提前终止条件由 GM 处理。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
         "range": 0,
         "mode": "self",
+        "boost": true,
         "noSr": true,
-        "manual": true
+        "marker": true,
+        "status": "spell-ironskin",
+        "perRound": 10
       },
       "spellGlyph": 42,
       "rangeMeters": 0,
@@ -384,7 +407,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": false,
+        "includeAllies": true,
         "includeSelf": true
       },
       "check": {
@@ -393,10 +416,21 @@
       "effects": {
         "damage": [],
         "removeStatuses": [],
-        "applyStatuses": []
+        "applyStatuses": [
+          {
+            "statusId": "pf1e-spell-ironskin",
+            "trigger": "always",
+            "duration": {
+              "unit": "rounds",
+              "value": 10
+            }
+          }
+        ]
       },
       "terrain": null,
-      "icon": "sem:spell.earth.*"
+      "icon": "sem:spell.earth.*",
+      "duration": "1分钟/等级",
+      "targetText": "你"
     }
   ]
 }

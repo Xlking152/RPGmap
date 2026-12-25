@@ -1,0 +1,99 @@
+dialog.pf-card-dialog {
+  box-sizing:border-box; background:var(--ui-surface,#fff); color:var(--ui-ink,#152d34);
+  border:1px solid var(--ui-border,#ccd7d5); border-radius:16px; width:min(550px,calc(100vw - 24px));
+  margin:auto; padding:0; font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif; max-height:calc(100dvh - 32px);
+  box-shadow:0 25px 90px #071d3052; overscroll-behavior:contain;
+  --card-line: var(--ui-border,#ced9d7); --card-tint:var(--ui-surface-alt,#f3f7f5);
+}
+.pf-card-dialog::backdrop {background:#0b1c29a3}
+.pf-card-dialog * {box-sizing:border-box; min-width:0}
+.pf-card-dialog [hidden] {display:none!important}
+.pf-card-dialog .rc-body {display:grid;gap:13px;padding:18px 20px}
+.pf-card-dialog h2 {font-size:18px;font-weight:700;line-height:1.3;color:inherit;margin:0}
+.pf-card-dialog .rc-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pf-card-dialog .rc-tabs {display:flex;gap:2px;background:var(--card-tint);padding:3px;border-radius:9px}
+.pf-card-dialog .rc-pair,.pf-card-dialog .rc-change {display:grid;grid-template-columns:1.3fr 1fr; gap:10px}
+.pf-card-dialog .rc-change {grid-template-columns:minmax(0,1.7fr) 75px minmax(0,1.05fr) auto;align-items:end}
+.pf-card-dialog label {display:grid;gap:4px;font:inherit;font-size:13px;margin:0;color:inherit}
+.pf-card-dialog :is(input:not([type=checkbox]),select,textarea) {
+  height:36px;font:inherit;border:1px solid var(--card-line);border-radius:7px;padding:6px 8px;
+  width:100%;margin:0;background:var(--ui-surface,#fff);color:inherit;
+}
+.pf-card-dialog textarea {min-height:230px;resize:vertical;font:13px/1.45 Consolas,monospace}
+.pf-card-dialog .rc-toggle {display:flex;align-items:center;gap:7px;cursor:pointer;padding:6px}
+.pf-card-dialog .rc-toggle input {appearance:auto;margin:0;width:17px;height:17px;accent-color:#096c5b}
+.pf-card-dialog button {
+  color:inherit;font:inherit;font-size:13px;font-weight:600;padding:6px 11px;border:1px solid var(--card-line);
+  border-radius:8px;background:var(--ui-surface,#fff);cursor:pointer;min-height:34px;white-space:nowrap;
+}
+.pf-card-dialog button:disabled {opacity:.5;cursor:default}
+.pf-card-dialog button:not(:disabled):hover {border-color:#1b9683;background:var(--card-tint)}
+.pf-card-dialog :focus-visible {outline:2px solid #1c9b86;outline-offset:2px}
+.pf-card-dialog .rc-tabs button {border:0;min-height:26px;padding:4px 10px}
+.pf-card-dialog button[aria-pressed=false] {background:transparent;font-weight:400}
+.pf-card-dialog .rc-tabs button[aria-pressed=true] {color:#087361;background:white;box-shadow:0 1px 3px #0b363221}
+.pf-card-dialog [data-act=save] {background:#096b59;color:white;border-color:#096b59;flex:1}
+.pf-card-dialog [data-act=save]:not(:disabled):hover {background:#045746}
+.pf-card-dialog [data-act=delete] {color:#b45336}
+.pf-card-dialog .rc-small {font-size:12px;opacity:.8;overflow-wrap:anywhere}
+.pf-card-dialog .rc-panel {border-radius:10px;background:var(--card-tint);border:1px solid var(--card-line);padding:11px}
+.pf-card-dialog .rc-stack {display:grid;gap:11px}
+.pf-card-dialog .rc-panel summary {cursor:pointer;font-weight:600;font-size:13px}
+.pf-card-dialog .rc-panel[open] summary {margin-bottom:8px}
+.pf-card-dialog .rc-preview {display:grid;gap:6px;font-size:13px;border-radius:9px;padding:10px 12px;
+  background:color-mix(in srgb,#10b981 10%,var(--ui-surface,#fff));overflow-wrap:anywhere}
+.pf-card-dialog [role=alert] {color:#af442c;background:#fff1e6;padding:8px 10px;border-radius:6px;overflow-wrap:anywhere}
+.pf-card-dialog .rc-footer {position:sticky;bottom:0;z-index:1;background:var(--ui-surface,#fff);
+  padding:10px 0;border-top:1px solid var(--card-line)}
+.pf-card-dialog {overflow:auto;scroll-padding-block:12px 72px}
+.pf-card-dialog .rc-body {padding-bottom:4px}
+@media(max-height:820px) {
+  .pf-card-dialog .rc-body,.pf-card-dialog .rc-stack {gap:8px}
+  .pf-card-dialog :is(input:not([type=checkbox]),select) {height:33px;padding-block:4px}
+}
+@media(max-width:550px) {
+  .pf-card-dialog {scroll-padding-bottom:108px}
+}
+.pf-card-dialog .rc-totals {display:flex;flex-wrap:wrap;gap:6px 16px}
+.pf-card-dialog .rc-totals span {font-variant-numeric:tabular-nums}
+.pf-card-dialog .rc-row .rc-trigger {flex:1}
+@media(max-width:550px) {
+  .pf-card-dialog .rc-body {padding:13px;gap:9px}
+  .pf-card-dialog .rc-stack {gap:8px}
+  .pf-card-dialog .rc-footer {padding:9px 0}
+  .pf-card-dialog .rc-change {grid-template-columns:1fr 1.25fr auto}
+  .pf-card-dialog .rc-change label:first-child {grid-column:1/-1}
+  .pf-card-dialog .rc-footer [data-act=save] {flex-basis:100%}
+}
+
+.pf-card-dialog .rc-mode {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--card-tint);border-radius:11px}
+.pf-card-dialog .rc-layer {grid-template-columns:repeat(4,minmax(0,1fr))}
+.pf-card-dialog .rc-layer button {padding-inline:4px}
+.pf-card-dialog label.rc-bound-toggle {display:flex;align-items:center;justify-content:flex-start;gap:6px}
+@media (max-width:480px) { .pf-card-dialog .rc-layer {grid-template-columns:repeat(2,minmax(0,1fr))} }
+.pf-card-dialog .rc-duration-field {display:grid;gap:6px}
+.pf-card-dialog .rc-mode button {border:1px solid transparent;font-size:14px}
+.pf-card-dialog .rc-mode [aria-pressed=true] {background:var(--ui-surface,#fff);border-color:#15977d;color:var(--ui-ink,#064f45);box-shadow:0 1px 3px #133e3720}
+.pf-card-dialog .rc-effect {display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:8px}
+.pf-card-dialog .rc-effect.rc-duration {grid-template-columns:1fr 1fr 76px auto}
+.pf-card-dialog .rc-buttons {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.pf-card-dialog .rc-items {display:grid;max-height:min(31dvh,320px);overflow:auto;gap:7px;overscroll-behavior:contain}
+.pf-card-dialog .rc-item {display:grid;gap:4px}
+.pf-card-dialog .rc-item + .rc-item {border-top:1px solid var(--card-line);padding-top:6px}
+.pf-card-dialog .rc-note {border-left:3px solid #ca9639;padding-left:7px}
+.pf-card-dialog [data-ac-part="source"]:empty {display:none}
+.pf-card-dialog [data-ac-remove] {color:#b45336}
+@media(max-width:450px) {
+  .pf-card-dialog .rc-effect.rc-duration {grid-template-columns:1fr 1fr auto}
+  .pf-card-dialog .rc-effect.rc-duration label:first-child {grid-column:1/-1}
+  .pf-card-dialog [data-part=active] .rc-pair {grid-template-columns:1fr 1fr}
+  .pf-card-dialog [data-part=active] .rc-pair .rc-pair {grid-column:1/-1}
+}
+
+.pf-card-dialog .rc-build button {min-height:28px;padding:4px 8px;font-size:13px}
+.pf-card-dialog [data-act=collect],.pf-card-dialog [data-act=more] {color:var(--ui-accent,#096b59);border-color:currentColor}
+.pf-card-dialog [data-act=omit] {padding:2px 7px;min-height:26px;font-size:12px;color:#9f442b}
+.pf-card-dialog .rc-item .rc-row b {margin-right:auto;overflow-wrap:anywhere}
+.pf-card-dialog .rc-item .rc-row {justify-content:flex-end}
+.pf-card-dialog .rc-dice {display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-items:end}
+.pf-card-dialog .rc-scale + .rc-scale {border-top:1px solid var(--card-line);padding-top:8px}
