@@ -1,5 +1,5 @@
 ﻿[CmdletBinding()]
-param([switch]$Check, [switch]$VerifyOnly, [switch]$Installer)
+param([switch]$Check, [switch]$VerifyOnly, [switch]$Installer, [ValidateNotNullOrEmpty()][string]$ArchivePath)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repository = 'Xlking152/RPGmap'
@@ -38,63 +38,98 @@ function Get-TestCandidate {
   if ($file.id -notmatch '^[1-9]\d*$' -or $file.digest -cnotmatch '^sha256:[0-9a-f]{64}$' -or
       $file.size_in_bytes -le 0 -or $file.size_in_bytes -gt 1GB) { throw '候选压缩包缺少有效的 GitHub 校验信息。' }
   Write-Host ('候选  v{0}  {1:N1} MiB' -f $version, ($file.size_in_bytes / 1MB))
+  Write-Host "浏览器下载  $web/actions/runs/$runId/artifacts/$($file.id)"
   return [pscustomobject]@{
     version=$version; commit=$commit; runId=$runId; artifactId=[string]$file.id
     bytes=$file.size_in_bytes; sha256=$file.digest.Substring(7)
   }
 }
 
+function New-DownloadRequest($Candidate, [long]$First, [long]$Last) {
+  $start = [Diagnostics.ProcessStartInfo]::new()
+  $start.FileName = (Get-Command gh.exe -CommandType Application | Select-Object -First 1).Source
+  $start.Arguments = "api --hostname github.com repos/$repository/actions/artifacts/$($Candidate.artifactId)/zip -H " + ('"Range: bytes={0}-{1}"' -f $First,$Last)
+  return $start
+}
+
+function Start-DownloadPart($Candidate, [long]$Offset, [int]$Size, $Clock, [int]$Attempt = 1) {
+  # Keep the pipe binary. Windows PowerShell's normal redirection decodes binary output as text.
+  $start = New-DownloadRequest $Candidate $Offset ($Offset + $Size - 1)
+  $start.UseShellExecute = $false
+  $start.RedirectStandardOutput = $true
+  $start.CreateNoWindow = $true
+  $part = @{offset=$Offset; size=$Size; attempt=$Attempt; process=$null; position=0L; updated=$Clock.ElapsedMilliseconds}
+  $part.buffer = [IO.MemoryStream]::new([byte[]]::new($Size))
+  try {
+    $part.process = [Diagnostics.Process]::Start($start)
+    $part.copy = $part.process.StandardOutput.BaseStream.CopyToAsync($part.buffer)
+    return $part
+  } catch {
+    Close-DownloadPart $part
+    throw
+  }
+}
+
+function Test-DownloadStalled($Part, [long]$Now) {
+  $position = $Part.buffer.Position
+  if ($position -gt $Part.position) {
+    $Part.position = $position
+    $Part.updated = $Now
+  }
+  return ($Now - $Part.updated) -ge 120000
+}
+
 function Save-Artifact($Candidate, [string]$Path) {
-  # Pipe bytes directly. Windows PowerShell's normal redirection decodes binary output as text.
-  $cli = (Get-Command gh.exe -CommandType Application | Select-Object -First 1).Source
   $output = [IO.File]::Open($Path, 'CreateNew', 'Write', 'None')
   $pending = [Collections.Queue]::new()
+  $clock = [Diagnostics.Stopwatch]::StartNew()
   $offset = 0L
   $received = 0L
-  $chunk = 8MB
-  $retries = @{}
+  $nextReport = 0L
   try {
     while ($offset -lt $Candidate.bytes -or $pending.Count) {
-      while ($pending.Count -lt 4 -and $offset -lt $Candidate.bytes) {
-        $last = [Math]::Min([long]($Candidate.bytes - 1), [long]($offset + $chunk - 1))
-        $start = [Diagnostics.ProcessStartInfo]::new()
-        $start.FileName = $cli
-        $start.Arguments = "api --hostname github.com repos/$repository/actions/artifacts/$($Candidate.artifactId)/zip -H " + ('"Range: bytes={0}-{1}"' -f $offset,$last)
-        $start.UseShellExecute = $false
-        $start.RedirectStandardOutput = $true
-        $start.CreateNoWindow = $true
-        $process = [Diagnostics.Process]::Start($start)
-        $buffer = [IO.MemoryStream]::new([byte[]]::new(($last - $offset + 1)))
-        $pending.Enqueue(@{start=$start; size=$buffer.Length; process=$process; buffer=$buffer; copy=$process.StandardOutput.BaseStream.CopyToAsync($buffer); offset=$offset})
-        $offset = $last + 1
+      # Keep at most 32 MiB of segment buffers. Poll all pipes so a slow one never blocks the others.
+      while ($pending.Count -lt 8 -and $offset -lt $Candidate.bytes) {
+        $size = [Math]::Min(4MB, [int]($Candidate.bytes - $offset))
+        $pending.Enqueue((Start-DownloadPart $Candidate $offset $size $clock))
+        $offset += $size
       }
-      $part = $pending.Dequeue()
-      try {
-        $ok = $false
+      $inFlight = 0L
+      for ($i = $pending.Count; $i -gt 0; $i--) {
+        $part = $pending.Dequeue()
         try {
-          $ok = $part.copy.Wait(120000) -and $part.process.WaitForExit(5000) -and $part.process.ExitCode -eq 0 -and
-                $part.buffer.Position -eq $part.buffer.Length
-        } catch { $ok = $false }
-        if (!$ok) {
-          $key = [string]$part.offset
-          $retries[$key] = 1 + [int]$retries[$key]
-          if ($retries[$key] -gt 2) { throw '分段下载失败，请检查网络和 GitHub Actions 读取权限。' }
-          Write-Host "正在重试下载分段 $key …"
-          Close-DownloadPart $part
-          $part.buffer = [IO.MemoryStream]::new([byte[]]::new($part.size))
-          $part.process = [Diagnostics.Process]::Start($part.start)
-          $part.copy = $part.process.StandardOutput.BaseStream.CopyToAsync($part.buffer)
-          $pending.Enqueue($part)
-          $part = $null
-          continue
+          if (!$part.copy.IsCompleted -and !(Test-DownloadStalled $part $clock.ElapsedMilliseconds)) {
+            $inFlight += $part.position
+            $pending.Enqueue($part)
+            $part = $null
+            continue
+          }
+          $ok = $part.copy.Status -eq [Threading.Tasks.TaskStatus]::RanToCompletion -and
+                $part.process.WaitForExit(5000) -and $part.process.ExitCode -eq 0 -and
+                $part.buffer.Position -eq $part.size
+          if (!$ok) {
+            if ($part.attempt -ge 3) { throw '分段下载失败，请检查网络和 GitHub Actions 读取权限。' }
+            Write-Host "正在重试下载分段 $($part.offset) …"
+            $retry = $part
+            $part = $null
+            Close-DownloadPart $retry
+            $pending.Enqueue((Start-DownloadPart $Candidate $retry.offset $retry.size $clock ($retry.attempt + 1)))
+            $retry = $null
+            continue
+          }
+          $output.Position = $part.offset
+          $part.buffer.WriteTo($output)
+          $received += $part.size
+        } finally {
+          if ($part) { Close-DownloadPart $part }
         }
-        $output.Position = $part.offset
-        $part.buffer.WriteTo($output)
-        $received += $part.buffer.Length
-        Write-Host ('下载  {0:N0}%   {1:N1} / {2:N1} MiB' -f (100 * $received / $Candidate.bytes), ($received / 1MB), ($Candidate.bytes / 1MB))
-      } finally {
-        if ($part) { Close-DownloadPart $part }
       }
+      if ($clock.ElapsedMilliseconds -ge $nextReport -or $received -eq $Candidate.bytes) {
+        $progress = $received + $inFlight
+        Write-Host ('下载  {0:N0}%   {1:N1} / {2:N1} MiB' -f (100 * $progress / $Candidate.bytes), ($progress / 1MB), ($Candidate.bytes / 1MB))
+        $nextReport = $clock.ElapsedMilliseconds + 5000
+      }
+      if ($pending.Count) { Start-Sleep -Milliseconds 200 }
     }
   } finally {
     $output.Dispose()
@@ -103,29 +138,40 @@ function Save-Artifact($Candidate, [string]$Path) {
 }
 
 function Close-DownloadPart($Part) {
-  if (!$Part.process.HasExited) { $Part.process.Kill() }
-  $Part.process.Dispose()
-  $Part.buffer.Dispose()
+  try {
+    if ($Part.process -and !$Part.process.HasExited) {
+      try { $Part.process.Kill() } catch [InvalidOperationException] { if (!$Part.process.HasExited) { throw } }
+    }
+  } finally {
+    if ($Part.process) { $Part.process.Dispose() }
+    $Part.buffer.Dispose()
+  }
+}
+
+function Get-StreamDigest([IO.Stream]$Source) {
+  $hash = [Security.Cryptography.SHA256]::Create()
+  try { return [BitConverter]::ToString($hash.ComputeHash($Source)).Replace('-', '').ToLowerInvariant() }
+  finally { $hash.Dispose() }
 }
 
 function Get-Digest([string]$Path) {
-  $hash = [Security.Cryptography.SHA256]::Create()
-  try {
-    $source = [IO.File]::OpenRead($Path)
-    try { return [BitConverter]::ToString($hash.ComputeHash($source)).Replace('-', '').ToLowerInvariant() }
-    finally { $source.Dispose() }
-  } finally { $hash.Dispose() }
+  $source = [IO.File]::OpenRead($Path)
+  try { return Get-StreamDigest $source } finally { $source.Dispose() }
 }
 
-function Expand-TestArtifact($Candidate, [string]$Directory) {
-  $zip = Join-Path $Directory 'candidate.zip'
-  if ((Get-Item -LiteralPath $zip).Length -ne $Candidate.bytes -or (Get-Digest $zip) -cne $Candidate.sha256) {
-    throw '下载的压缩包与 GitHub 记录的大小或 SHA-256 不符。'
-  }
+function Expand-TestArtifact($Candidate, [string]$Directory, [string]$ZipPath) {
   Add-Type -AssemblyName System.IO.Compression.FileSystem
-  $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+  Add-Type -AssemblyName System.IO.Compression
   $files = @{}
+  $archive = $null
+  $stream = [IO.File]::OpenRead($ZipPath)
   try {
+    if ($stream.Length -ne $Candidate.bytes -or (Get-StreamDigest $stream) -cne $Candidate.sha256) {
+      throw '压缩包与当前候选的大小或 SHA-256 不符。请使用上方链接下载 RPGmap-test 测试包。'
+    }
+    # Read the same bytes that were verified. Never copy, replace or delete a user-supplied ZIP.
+    $stream.Position = 0
+    $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Read, $true)
     $total = 0L
     foreach ($entry in $archive.Entries) {
       $name = $entry.FullName
@@ -140,7 +186,10 @@ function Expand-TestArtifact($Candidate, [string]$Directory) {
       [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $false)
       $files[$name] = $entry.Length
     }
-  } finally { $archive.Dispose() }
+  } finally {
+    if ($archive) { $archive.Dispose() }
+    $stream.Dispose()
+  }
   $manifest = [IO.File]::ReadAllText("$Directory\manifest.json") | ConvertFrom-Json
   $exe = "RPGmap-Setup-$($Candidate.version).exe"
   if ($manifest.schemaVersion -ne 1 -or $manifest.sourceCommit -cne $Candidate.commit -or
@@ -215,6 +264,13 @@ function Invoke-DesktopTest {
   }
   $candidate = Get-TestCandidate
   if ($Check) { return }
+  $provided = $null
+  if ($ArchivePath) {
+    $provided = Get-Item -LiteralPath $ArchivePath -Force -ErrorAction Stop
+    if ($provided -isnot [IO.FileInfo] -or $provided.Extension -ine '.zip' -or $provided.Length -ne $candidate.bytes) {
+      throw '请选择本次运行的 RPGmap-test 压缩包（.zip），无需解压。'
+    }
+  }
   if ($env:LOCALAPPDATA -notmatch '^[A-Za-z]:\\') { throw '无法确定本地数据目录。' }
   $root = [IO.DirectoryInfo]::new((Join-Path $env:LOCALAPPDATA 'RPGmap-CandidateTests'))
   for ($p = $root; $p; $p = $p.Parent) {
@@ -228,13 +284,19 @@ function Invoke-DesktopTest {
     $marker = @{schemaVersion=1;kind='rpgmap-desktop-test';sessionId=$id;version=$candidate.version;commit=$candidate.commit;runId=$candidate.runId}
     [IO.File]::WriteAllText("$directory\.rpgmap-test.json", ($marker | ConvertTo-Json))
     Write-Host "测试目录  $directory"
-    Write-Host '正在下载并校验候选包，请稍候…'
-    $zip = "$directory\candidate.zip"
-    try {
-      Save-Artifact $candidate $zip
-      $hash = Expand-TestArtifact $candidate $directory
-    } finally { [IO.File]::Delete($zip) }
-    if ((Read-GitHub 'git/ref/heads/main').object.sha -cne $candidate.commit) { throw '下载期间 main 已更新，请重新测试。' }
+    if ($provided) {
+      Write-Host "正在核验已有测试包，保留原文件  $($provided.FullName)"
+      $hash = Expand-TestArtifact $candidate $directory $provided.FullName
+    } else {
+      Write-Host '正在下载并校验候选包，请稍候…'
+      $zip = "$directory\candidate.zip"
+      try {
+        Save-Artifact $candidate $zip
+        Write-Host '下载完成，正在核验压缩包和每个文件…'
+        $hash = Expand-TestArtifact $candidate $directory $zip
+      } finally { [IO.File]::Delete($zip) }
+    }
+    if ((Read-GitHub 'git/ref/heads/main').object.sha -cne $candidate.commit) { throw '校验期间 main 已更新，请重新测试。' }
     $details = @(
       '候选包校验通过。以下是手动发布所需的参数，仍需人工验收。'
       "tag               v$($candidate.version)"
