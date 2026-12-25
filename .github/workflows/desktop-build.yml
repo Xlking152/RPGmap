@@ -1,4 +1,4 @@
-name: Build RPGmap Desktop Candidate
+name: Build and test RPGmap Desktop
 
 on:
   pull_request:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  desktop-candidate:
+  desktop-build:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -33,9 +33,6 @@ jobs:
       - run: npm audit --registry=https://registry.npmjs.org --audit-level=high
       - run: npm audit --registry=https://registry.npmjs.org --omit=dev --audit-level=high
       - run: npm test
-      - name: Exercise the local test launcher in Windows PowerShell
-        shell: pwsh
-        run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/desktop-test.ps1
       - name: Exercise isolated test cleanup in Windows PowerShell
         shell: pwsh
         run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/desktop-test-cleanup.ps1
@@ -57,16 +54,6 @@ jobs:
           RPGMAP_SOURCE_COMMIT: ${{ github.sha }}
       - name: Verify actual installed payload
         run: npm run check:desktop -- --installed=artifact/desktop/win-unpacked
-      - name: Exercise HTTP and Stdio against the packaged MCP server
-        run: npm run test:mcp:e2e -- --packaged
-      - name: Retain only the MCP acceptance report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: RPGmap-mcp-${{ github.sha }}
-          path: artifact/mcp-acceptance/packaged.json
-          if-no-files-found: warn
-          retention-days: 14
       - name: Exercise GM and two independent Chrome clients in the market
         run: node scripts/desktop-browser-smoke.mjs --affiliation-audit --expected-source=${{ github.sha }}
       - name: Retain the separate affiliation report
@@ -96,33 +83,29 @@ jobs:
           $version = node -p "require('./package.json').version"
           & ./scripts/desktop-installer-smoke.ps1 -Installer "artifact/desktop/RPGmap-Setup-$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Actual desktop installer smoke failed.' }
-      - name: Freeze three-file candidate
+      - name: Assemble the three release files using the tested installer
         if: github.base_ref != 'develop/v4.0.0'
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
           & node scripts/desktop-release.mjs assemble "--version=$version" "--commit=${{ github.sha }}" "--installer=artifact/desktop/RPGmap-Setup-$version.exe" --instructions=文档/操作指南.md --receipt=artifact/desktop-build-receipt.json --stage=artifact/desktop-stage --output=artifact/frozen/delivery --frozen-receipt=artifact/frozen/evidence/desktop-release-receipt.json
-          if ($LASTEXITCODE -ne 0) { throw 'Three-file candidate assembly failed.' }
-      - name: Prepare local tests from the same installer and unpacked application
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: node scripts/desktop-test-manifest.mjs
-      - name: Retain the isolated test download for main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v7
-        with:
-          name: RPGmap-test-${{ github.sha }}
-          path: artifact/test/
-          if-no-files-found: error
-          retention-days: 14
-      - name: Retain the isolated Windows preview
+          if ($LASTEXITCODE -ne 0) { throw 'Release assembly failed.' }
+      - name: Test HTTP and Stdio directly from the release installer
+        if: github.base_ref != 'develop/v4.0.0'
+        run: npm run test:mcp:e2e -- --release artifact/frozen/delivery
+      - name: Test the development branch unpacked application
         if: github.base_ref == 'develop/v4.0.0'
+        run: npm run test:mcp:e2e -- --packaged
+      - name: Retain only the MCP acceptance report
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: RPGmap-Preview-${{ github.sha }}
-          path: artifact/desktop/win-unpacked/
+          name: RPGmap-mcp-${{ github.sha }}
+          path: artifact/mcp-acceptance/${{ github.base_ref == 'develop/v4.0.0' && 'packaged' || 'release' }}.json
           if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v7
+          retention-days: 30
+      - name: Share the tested files and build evidence between jobs
+        uses: actions/upload-artifact@v7
         with:
           name: RPGmap-desktop-${{ github.sha }}
           path: |
@@ -145,7 +128,7 @@ jobs:
   windows-upgrade:
     if: github.base_ref != 'develop/v4.0.0'
     name: Clean Windows upgrade from ${{ matrix.previous }}
-    needs: desktop-candidate
+    needs: desktop-build
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
@@ -164,6 +147,8 @@ jobs:
             commit: 63e415476b13ccae240f43077b5f52e594629025
           - previous: '4.0.1'
             commit: 5dbfb2de3263793be0bfea022940250a076b96df
+          - previous: '4.1.0'
+            commit: 64cbffe73868d09a7ff64b31c7fbb23929857063
     steps:
       - uses: actions/checkout@v7
         with:
@@ -177,12 +162,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: RPGmap-desktop-${{ github.sha }}
-          path: candidate
-      - name: Verify the frozen candidate from this run
+          path: release-files
+      - name: Verify the release files from this run
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
-          node scripts/desktop-release.mjs verify "--version=$version" "--commit=$env:GITHUB_SHA" --directory=candidate/frozen/delivery --receipt=candidate/frozen/evidence/desktop-release-receipt.json --stage=candidate/desktop-stage
+          node scripts/desktop-release.mjs verify "--version=$version" "--commit=$env:GITHUB_SHA" --directory=release-files/frozen/delivery --receipt=release-files/frozen/evidence/desktop-release-receipt.json --stage=release-files/desktop-stage
       - name: Check out the historical 3.7.0 source in isolation
         if: matrix.previous == '3.7.0'
         uses: actions/checkout@v7
@@ -211,12 +196,15 @@ jobs:
           PREVIOUS_VERSION: ${{ matrix.previous }}
           PREVIOUS_COMMIT: ${{ matrix.commit }}
         run: |
-          $candidate = Get-Content -Raw candidate/frozen/evidence/desktop-release-receipt.json | ConvertFrom-Json
+          $releaseReceipt = Get-Content -Raw release-files/frozen/evidence/desktop-release-receipt.json | ConvertFrom-Json
           if ($env:PREVIOUS_VERSION -eq '3.7.0') {
             $old = Get-Content -Raw previous/artifact/desktop-build-receipt.json | ConvertFrom-Json
             if ($old.sourceCommit -ne $env:PREVIOUS_COMMIT -or $old.sourceDirty -ne $false -or $old.version -ne $env:PREVIOUS_VERSION) { throw 'Historical rebuild identity mismatch.' }
             $previousInstaller = 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe'
             $previousHash = $old.installer.sha256
+          } elseif ($env:PREVIOUS_VERSION -eq '4.1.0') {
+            $previousInstaller = 'RPGmap-Setup-4.1.0.exe'
+            $previousHash = '4b71f5c916984a1ebfff878d830edb8cebe00c15c421607e4044cd535073ff6a'
           } elseif ($env:PREVIOUS_VERSION -eq '4.0.1') {
             $previousInstaller = 'RPGmap-Setup-4.0.1.exe'
             $previousHash = '7216d5e7df859e461fece37900780a8e205004a9009d7e285bf0bdc4425f533c'
@@ -234,10 +222,10 @@ jobs:
             $previousHash = '22c16db4f26b16e37d263d0ac7932186905f2e5410b4979716fcb029f827d074'
           }
           $upgrade = @{
-            Installer = 'candidate/frozen/delivery/' + $candidate.build.installer.file
-            ExpectedInstallerSha256 = $candidate.build.installer.sha256
+            Installer = 'release-files/frozen/delivery/' + $releaseReceipt.build.installer.file
+            ExpectedInstallerSha256 = $releaseReceipt.build.installer.sha256
             ExpectedSourceCommit = $env:GITHUB_SHA
-            CandidateStage = 'candidate/desktop-stage'
+            ReleaseStage = 'release-files/desktop-stage'
             PreviousInstaller = $previousInstaller
             PreviousInstallerSha256 = $previousHash
             PreviousSourceCommit = $env:PREVIOUS_COMMIT
@@ -255,7 +243,7 @@ jobs:
           retention-days: 30
 
   backend-gates:
-    needs: desktop-candidate
+    needs: desktop-build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -273,10 +261,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: RPGmap-desktop-${{ github.sha }}
-          path: candidate
+          path: release-files
       - run: npm run benchmark
       - name: Assert local GM operation latency on the exact desktop payload
-        run: npm run benchmark:lan -- --assert --package=candidate/desktop-stage/resources --output=artifact/backend-local-gm.json
+        run: npm run benchmark:lan -- --assert --package=release-files/desktop-stage/resources --output=artifact/backend-local-gm.json
       - name: Retain backend measurements
         if: always()
         uses: actions/upload-artifact@v7

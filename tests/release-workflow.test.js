@@ -7,54 +7,55 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildTestManifest } from '../scripts/desktop-test-manifest.mjs';
+import { verifyReleaseFiles } from '../scripts/test-release-installer.mjs';
+import { selectBuild, verifyTestedInstaller } from '../scripts/release-run.mjs';
 
-const candidate = readFileSync(new URL('../.github/workflows/desktop-candidate.yml', import.meta.url), 'utf8');
+const workflow = readFileSync(new URL('../.github/workflows/desktop-build.yml', import.meta.url), 'utf8');
 const publish = readFileSync(new URL('../.github/workflows/publish-desktop-release.yml', import.meta.url), 'utf8');
 const workflows = readdirSync(new URL('../.github/workflows/', import.meta.url));
 const upgradeDriver = readFileSync(new URL('../scripts/desktop-release-acceptance.ps1', import.meta.url), 'utf8');
 
-test('main and pull requests build the Windows desktop candidate with the locked toolchain and existing gates', () => {
-  assert.match(candidate, /pull_request:\s*\n\s*branches: \[main, develop\/v4\.0\.0\]/);
-  assert.match(candidate, /Retain the isolated Windows preview\s+if: github.base_ref == 'develop\/v4\.0\.0'/);
-  assert.match(candidate, /windows-upgrade:\s+if: github.base_ref != 'develop\/v4\.0\.0'/);
-  assert.match(candidate, /push:\s*\n\s*branches: \[main\]/);
-  assert.match(candidate, /runs-on: windows-latest/);
-  for (const workflow of [candidate, publish]) {
-    assert.match(workflow, /node-version: '24\.19\.0'/);
-    assert.match(workflow, /npm install --global npm@11\.17\.0/);
+test('main and pull requests build the Windows desktop installer with the locked toolchain and existing gates', () => {
+  assert.match(workflow, /pull_request:\s*\n\s*branches: \[main, develop\/v4\.0\.0\]/);
+  assert.doesNotMatch(workflow, /RPGmap-Preview-|path: artifact\/desktop\/win-unpacked\//);
+  assert.match(workflow, /Test the development branch unpacked application[\s\S]*--packaged/);
+  assert.match(workflow, /windows-upgrade:\s+if: github.base_ref != 'develop\/v4\.0\.0'/);
+  assert.match(workflow, /push:\s*\n\s*branches: \[main\]/);
+  assert.match(workflow, /runs-on: windows-latest/);
+  for (const spec of [workflow, publish]) {
+    assert.match(spec, /node-version: '24\.19\.0'/);
+    assert.match(spec, /npm install --global npm@11\.17\.0/);
   }
   for (const command of ['npm ci --no-audit --no-fund', 'npm test', 'npm run test:mcp', 'npm run build', 'npm run check:bundle',
     'npm run package:desktop', 'npm run check:desktop',
-    'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/desktop-test.ps1',
     'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/desktop-test-cleanup.ps1',
-  ]) assert.ok(candidate.includes(command), command);
-  assert.doesNotMatch(candidate, /npm run export:maps|--map=/);
-  assert.equal((candidate.match(/npm audit --registry=https:\/\/registry\.npmjs\.org/g) || []).length, 2);
-  assert.match(candidate, /desktop-release\.mjs assemble/);
-  assert.match(candidate, /npm run check:desktop -- --installed=artifact\/desktop\/win-unpacked[\s\S]*npm run test:mcp:e2e -- --packaged[\s\S]*path: artifact\/mcp-acceptance\/packaged\.json[\s\S]*desktop-release\.mjs assemble/);
-  assert.match(candidate, /--receipt=artifact\/desktop-build-receipt\.json/);
-  assert.match(candidate, /artifact\/frozen\//);
-  assert.match(candidate, /artifact\/desktop-stage\//);
-  assert.match(candidate, /desktop-installer-smoke\.ps1 -Installer/);
-  assert.match(candidate, /desktop-browser-smoke\.mjs --affiliation-audit --expected-source=/);
-  assert.match(candidate, /desktop-browser-smoke\.mjs --slab-drop-audit --expected-source=/);
-  assert.match(candidate, /desktop-smoke\/evidence\/desktop-slab-drop\.json/);
-  assert.match(candidate, /desktop-smoke\/evidence\/desktop-affiliation-audit\.json/);
-  assert.match(candidate, /RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT: \$\{\{ github\.sha \}\}/);
-  assert.match(candidate, /node scripts\/vision-mask-raster-check\.mjs/);
-  assert.match(candidate, /RPGMAP_BENCHMARK_TMPDIR: \/dev\/shm/);
-  assert.match(candidate, /npm run benchmark:lan -- --assert/);
-  assert.match(candidate, /benchmark:lan -- --assert --package=candidate\/desktop-stage\/resources --output=artifact\/backend-local-gm\.json/);
-  assert.doesNotMatch(candidate, /occlusion-lan-benchmark\.mjs|--multiplayer|continue-on-error/);
-  assert.doesNotMatch(candidate, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
+  ]) assert.ok(workflow.includes(command), command);
+  assert.doesNotMatch(workflow, /npm run export:maps|--map=/);
+  assert.equal((workflow.match(/npm audit --registry=https:\/\/registry\.npmjs\.org/g) || []).length, 2);
+  assert.match(workflow, /desktop-release\.mjs assemble/);
+  assert.match(workflow, /npm run check:desktop -- --installed=artifact\/desktop\/win-unpacked[\s\S]*desktop-installer-smoke\.ps1[\s\S]*desktop-release\.mjs assemble[\s\S]*npm run test:mcp:e2e -- --release artifact\/frozen\/delivery/);
+  assert.match(workflow, /--receipt=artifact\/desktop-build-receipt\.json/);
+  assert.match(workflow, /artifact\/frozen\//);
+  assert.match(workflow, /artifact\/desktop-stage\//);
+  assert.match(workflow, /desktop-installer-smoke\.ps1 -Installer/);
+  assert.match(workflow, /desktop-browser-smoke\.mjs --affiliation-audit --expected-source=/);
+  assert.match(workflow, /desktop-browser-smoke\.mjs --slab-drop-audit --expected-source=/);
+  assert.match(workflow, /desktop-smoke\/evidence\/desktop-slab-drop\.json/);
+  assert.match(workflow, /desktop-smoke\/evidence\/desktop-affiliation-audit\.json/);
+  assert.match(workflow, /RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT: \$\{\{ github\.sha \}\}/);
+  assert.match(workflow, /node scripts\/vision-mask-raster-check\.mjs/);
+  assert.match(workflow, /RPGMAP_BENCHMARK_TMPDIR: \/dev\/shm/);
+  assert.match(workflow, /npm run benchmark:lan -- --assert/);
+  assert.match(workflow, /benchmark:lan -- --assert --package=release-files\/desktop-stage\/resources --output=artifact\/backend-local-gm\.json/);
+  assert.doesNotMatch(workflow, /occlusion-lan-benchmark\.mjs|--multiplayer|continue-on-error/);
+  assert.doesNotMatch(workflow, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
 });
 
-test('fresh Windows runners exercise all six upgrade paths against the exact frozen candidate', () => {
-  const upgrade = candidate.split('\n  windows-upgrade:')[1]?.split('\n  backend-gates:')[0];
+test('fresh Windows runners exercise all seven upgrade paths against the exact release installer', () => {
+  const upgrade = workflow.split('\n  windows-upgrade:')[1]?.split('\n  backend-gates:')[0];
   assert.ok(upgrade);
   for (const required of [
-    'needs: desktop-candidate', 'runs-on: windows-latest', 'fail-fast: false',
+    'needs: desktop-build', 'runs-on: windows-latest', 'fail-fast: false',
     "previous: '3.7.0'", 'c4c71f27a9f3c764ac83071e61cc0a06ccda4342',
     "previous: '3.8.0'", 'c1313deb3b65835a11075a78fc25df5c0bb184e0',
     "previous: '3.8.1'", '54b53bb7a5ba4b7dd97869bac6cc8482a02f2732',
@@ -64,15 +65,17 @@ test('fresh Windows runners exercise all six upgrade paths against the exact fro
     'RPGmap-Setup-4.0.0.exe', '1983acce88d582f49b16e0486e501336ad0d123720173a66260a1f6b05948015',
     "previous: '4.0.1'", '5dbfb2de3263793be0bfea022940250a076b96df',
     'RPGmap-Setup-4.0.1.exe', '7216d5e7df859e461fece37900780a8e205004a9009d7e285bf0bdc4425f533c',
+    "previous: '4.1.0'", '64cbffe73868d09a7ff64b31c7fbb23929857063',
+    'RPGmap-Setup-4.1.0.exe', '4b71f5c916984a1ebfff878d830edb8cebe00c15c421607e4044cd535073ff6a',
     'actions/download-artifact@', 'name: RPGmap-desktop-${{ github.sha }}',
-    'desktop-release.mjs verify', '--stage=candidate/desktop-stage',
+    'desktop-release.mjs verify', '--stage=release-files/desktop-stage',
     'ref: ${{ matrix.commit }}', 'working-directory: previous', 'RPGMAP_SOURCE_COMMIT: ${{ matrix.commit }}',
     'previous/artifact/desktop-build-receipt.json', 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe',
     'https://github.com/Xlking152/RPGmap/releases/download/v${{ matrix.previous }}/RPGmap-Setup-${{ matrix.previous }}.exe',
     '4b699cb08842fc006e31986997b10efb6fa47a141579ddad238759955bba0c61',
     '22c16db4f26b16e37d263d0ac7932186905f2e5410b4979716fcb029f827d074',
-    'ExpectedInstallerSha256 = $candidate.build.installer.sha256', 'ExpectedSourceCommit = $env:GITHUB_SHA',
-    "CandidateStage = 'candidate/desktop-stage'",
+    'ExpectedInstallerSha256 = $releaseReceipt.build.installer.sha256', 'ExpectedSourceCommit = $env:GITHUB_SHA',
+    "ReleaseStage = 'release-files/desktop-stage'",
     'PreviousInstallerSha256 = $previousHash', 'PreviousSourceCommit = $env:PREVIOUS_COMMIT',
     'desktop-release-acceptance.ps1 @upgrade', 'RPGmap-upgrade-${{ matrix.previous }}-${{ github.sha }}',
   ]) assert.ok(upgrade.includes(required), required);
@@ -83,7 +86,7 @@ test('fresh Windows runners exercise all six upgrade paths against the exact fro
   assert.doesNotMatch(upload, /UserData|\.log|desktop-release-acceptance\.json|\.png/);
   assert.match(upgradeDriver, /if \(\$LegacyDirectory\) \{\s*if \(-not \$UnpackedExecutable\)/);
   assert.match(upgradeDriver, /Assert-FileHash \$PreviousInstaller \$PreviousInstallerSha256[\s\S]*Install-IntoTestDirectory \$PreviousInstaller/);
-  assert.match(upgradeDriver, /Install-IntoTestDirectory \$Installer[\s\S]*verify-desktop-package\.mjs "--stage=\$CandidateStage" "--installed=\$installDirectory"[\s\S]*Assert-FixtureHashes \$fixtureHashes/);
+  assert.match(upgradeDriver, /Install-IntoTestDirectory \$Installer[\s\S]*verify-desktop-package\.mjs "--stage=\$ReleaseStage" "--installed=\$installDirectory"[\s\S]*Assert-FixtureHashes \$fixtureHashes/);
   assert.match(upgradeDriver, /Assert-FixtureHashes \$fixtureHashes[\s\S]*--reuse-data[\s\S]*--exercise-input[\s\S]*--verify-upgrade-fixture[\s\S]*Assert-PackageHashes \$fixturePackageHashes/);
   const summary = upgradeDriver.split('$summary = @{')[1].split('$summary |')[0];
   assert.doesNotMatch(summary, /\.error|\.Exception|\$fixtureUsers|\$dataDirectory|\$installDirectory/);
@@ -122,78 +125,99 @@ test('the Windows upgrade driver allows new maps only after startup and rejects 
 });
 
 test('Windows smoke, assembly and publication use the three-file bundled release contract', () => {
-  assert.doesNotMatch(candidate, /release-map\.mjs|--map-version|-Map \$env:RPGMAP_MAP_FILE|--map=\$env:RPGMAP_MAP_FILE/);
+  assert.doesNotMatch(workflow, /release-map\.mjs|--map-version|-Map \$env:RPGMAP_MAP_FILE|--map=\$env:RPGMAP_MAP_FILE/);
   assert.doesNotMatch(publish, /releaseMapFor|MAP_FILE|MAP_LABEL/);
-  assert.match(candidate, /Freeze three-file candidate/);
+  assert.match(workflow, /Assemble the three release files using the tested installer/);
   assert.match(publish, /three-file asset allowlist mismatch/);
   assert.match(publish, /releaseFiles\(process\.env\.RELEASE_VERSION\)/);
-  assert.match(publish, /candidate\/frozen\/delivery\/README\.md#使用说明\.md/);
+  assert.match(publish, /release-files\/frozen\/delivery\/README\.md#使用说明\.md/);
   assert.match(publish, /\[\["README\.md","使用说明\.md"\]\]/);
-  assert.doesNotMatch(candidate + publish, /(?:北宋兰州城|Lanzhou)-1\.1\.2\.rpgmap/);
+  assert.doesNotMatch(workflow + publish, /(?:北宋兰州城|Lanzhou)-1\.1\.2\.rpgmap/);
 });
 
-test('only main pushes upload a separate test download after the frozen delivery is assembled', () => {
-  const testDownload = candidate.slice(candidate.indexOf('      - name: Prepare local tests'), candidate.indexOf('      - name: Retain the isolated Windows preview'));
-  assert.equal((testDownload.match(/if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/g) || []).length, 2);
-  assert.ok(candidate.indexOf('desktop-release.mjs assemble') < candidate.indexOf('node scripts/desktop-test-manifest.mjs'));
-  assert.match(testDownload, /name: RPGmap-test-\$\{\{ github\.sha \}\}\s+path: artifact\/test\//);
-  assert.doesNotMatch(testDownload, /desktop-stage|evidence|UserData/);
+test('one Windows installer supplies the tests and release without a second download archive', () => {
+  assert.doesNotMatch(workflow, /RPGmap-test-|desktop-test-manifest|artifact\/test\/|tests\/desktop-test\.ps1/);
+  const primary = workflow.split('\n  windows-upgrade:')[0];
+  assert.equal(primary.match(/npm run package:desktop/g).length, 1);
+  assert.match(primary, /--installer=artifact\/desktop\/RPGmap-Setup-\$version\.exe/);
+  assert.match(primary, /--release artifact\/frozen\/delivery/);
+  assert.match(primary, /name: RPGmap-mcp-\$\{\{ github\.sha \}\}/);
+  const bat = readFileSync(new URL('../一键测试.bat', import.meta.url), 'utf8');
+  assert.match(bat, /mcp-acceptance\.mjs --release/);
+  assert.doesNotMatch(bat, /gh\.exe|desktop-test\.ps1|\.zip|npm ci/i);
 });
 
-test('the local test manifest binds both program trees and detects substituted or mixed builds', async t => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'rpgmap-test-manifest-'));
+test('release files are tested as supplied and mixed or changed files fail locally', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'rpgmap-release-check-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const identity = { version: '4.1.0', sourceCommit: 'a'.repeat(40), runId: '1234' };
-  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-  const fixtures = {
-    'installer/RPGmap-Setup-4.1.0.exe': 'installer',
-    'installer/README.md': '说明',
-    'installer/SHA256SUMS.txt': `${digest('说明')} *README.md\n${digest('installer')} *RPGmap-Setup-4.1.0.exe\n`,
-    'portable/RPGmap.exe': 'executable',
-    'portable/resources/INSTALL-MANIFEST.json': JSON.stringify({
-      appId: 'org.rpgmap.desktop', version: identity.version,
-      source: { commit: identity.sourceCommit, sourceDirty: false },
-    }),
-  };
-  for (const [name, bytes] of Object.entries(fixtures)) {
-    const file = path.join(directory, name);
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, bytes);
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  const name = 'RPGmap-Setup-4.1.0.exe';
+  const exe = path.join(directory, name);
+  const guide = path.join(directory, 'README.md');
+  const sums = path.join(directory, 'SHA256SUMS.txt');
+  await writeFile(exe, 'installer');
+  await writeFile(guide, '说明');
+  await writeFile(sums, hash('说明') + ' *README.md\n' + hash('installer') + ' *' + name + '\n');
+  for (const source of [exe, directory]) {
+    assert.deepEqual(await verifyReleaseFiles('4.1.0', source), { directory, name, bytes: 9, sha256: hash('installer') });
   }
-  assert.deepEqual(await buildTestManifest(directory, identity), {
-    schemaVersion: 1, ...identity, installerSha256: digest('installer'),
-    files: Object.keys(fixtures).sort().map(name => ({
-      path: name, bytes: Buffer.byteLength(fixtures[name]), sha256: digest(fixtures[name]),
-    })),
-  });
-  await assert.rejects(buildTestManifest(directory, { ...identity, runId: 'not-a-run' }), /identity/);
-  await assert.rejects(buildTestManifest(directory, { ...identity, sourceCommit: 'b'.repeat(40) }), /identity differ/);
-  await writeFile(path.join(directory, 'installer/RPGmap-Setup-4.1.0.exe'), 'other');
-  await assert.rejects(buildTestManifest(directory, identity), /SHA 清单不匹配/);
-  await writeFile(path.join(directory, 'installer/extra.zip'), 'extra');
-  await assert.rejects(buildTestManifest(directory, identity), /three frozen installer files/);
+  await assert.rejects(verifyReleaseFiles('4.1.1', exe), /请选择/);
+  await writeFile(guide, '改动');
+  await assert.rejects(verifyReleaseFiles('4.1.0', exe), /SHA 清单不匹配/);
+  await writeFile(guide, '说明');
+  await writeFile(exe, 'replaced');
+  await assert.rejects(verifyReleaseFiles('4.1.0', exe), /SHA 清单不匹配/);
 });
 
-test('only manual acceptance on main can publish the tested installer from a successful exact-commit run', () => {
+test('only the latest successful run of the exact push on main can be promoted', () => {
+  const commit = 'a'.repeat(40);
+  const run = { id: 1234, path: '.github/workflows/desktop-build.yml', event: 'push', head_branch: 'main',
+    head_sha: commit, status: 'completed', conclusion: 'success' };
+  assert.equal(selectBuild({ workflow_runs: [run] }, commit), run.id);
+  assert.throws(() => selectBuild({ workflow_runs: [] }, commit));
+  for (const change of [{ id: -1 }, { path: 'other.yml' }, { event: 'pull_request' }, { head_branch: 'develop' },
+    { head_sha: 'b'.repeat(40) }, { status: 'in_progress' }, { conclusion: 'failure' }]) {
+    assert.throws(() => selectBuild({ workflow_runs: [{ ...run, ...change }, run] }, commit));
+  }
+});
+
+test('publication matches the installer bytes and commit to the successful release test report', () => {
+  const commit = 'a'.repeat(40), version = '4.1.0';
+  const installer = { file: 'RPGmap-Setup-4.1.0.exe', bytes: 1234, sha256: '2'.repeat(64) };
+  const receipt = { version, sourceCommit: commit, sourceDirty: false, build: { installer } };
+  const report = { mode: 'release', version, passed: true, dirty: false, commit, steps: [{ passed: true }],
+    missing: [], installer: { ...installer, commit } };
+  const verify = (r, proof = receipt) => verifyTestedInstaller(r, proof, version, commit);
+  assert.equal(verify(report), installer.sha256);
+  for (const change of [{ mode: 'packaged' }, { mode: 'source' }, { version: '4.0.0' }, { passed: false }, { dirty: true },
+    { commit: 'b'.repeat(40) }, { missing: ['move_token'] }, { missing: '' }, { steps: [] },
+    { steps: [{ passed: false }] }, { installer: null }]) {
+    assert.throws(() => verify({ ...report, ...change }));
+  }
+  for (const change of [{ file: 'other.exe' }, { bytes: 123 }, { sha256: '3'.repeat(64) }, { commit: 'b'.repeat(40) }]) {
+    assert.throws(() => verify({ ...report, installer: { ...report.installer, ...change } }));
+  }
+  assert.throws(() => verify(report, { ...receipt, sourceDirty: true }));
+});
+
+test('manual publication on main locates the build and checks the draft and live release without rebuilding', () => {
   assert.match(publish, /workflow_dispatch:/);
   assert.doesNotMatch(publish, /\n  (?:release|push|workflow_run|schedule):/);
   assert.match(publish, /if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch'/);
-  assert.match(publish, /accepted:[^]*?type: boolean\s+default: false/);
-  assert.match(publish, /ACCEPTED: \$\{\{ inputs\.accepted \}\}/);
-  assert.match(publish, /\[\[ "\$ACCEPTED" == true \]\] \|\| .*exit 1/);
-  assert.match(publish, /TESTED_SHA256: \$\{\{ inputs\.installer_sha256 \}\}/);
-  assert.match(publish, /"\$TESTED_SHA256" =~ \^\[a-f0-9\]\{64\}\$/);
-  assert.match(publish, /"\$TESTED_SHA256" "candidate\/frozen\/delivery\/RPGmap-Setup-\$VERSION\.exe" \| sha256sum --check --strict/);
-  assert.ok(publish.indexOf('sha256sum --check') < publish.indexOf('gh release create'));
-  assert.match(publish, /test "\$GITHUB_SHA" = "\$RELEASE_COMMIT"/);
-  assert.match(publish, /\^\[a-f0-9\]\{40\}\$/);
+  assert.doesNotMatch(publish, /inputs\.(?:commit|run_id|installer_sha256|accepted)/);
+  assert.match(publish, /RELEASE_COMMIT: \$\{\{ github\.sha \}\}/);
+  assert.match(publish, /test "\$RELEASE_TAG" = "v\$VERSION"/);
   assert.match(publish, /test "\$\(git rev-parse HEAD\)" = "\$RELEASE_COMMIT"/);
-  for (const field of ['head_sha', 'head_branch', 'event', 'status', 'conclusion', 'path']) assert.ok(publish.includes(`r.${field}`));
-  assert.match(publish, /r\.path!=="\.github\/workflows\/desktop-candidate\.yml"/);
-  assert.match(publish, /gh run download "\$CANDIDATE_RUN"/);
-  assert.match(publish, /--name "RPGmap-desktop-\$RELEASE_COMMIT"/);
-  assert.match(publish, /desktop-release\.mjs verify[^\n]+--directory=candidate\/frozen\/delivery/);
-  assert.match(publish, /--stage=candidate\/desktop-stage/);
+  assert.equal(publish.match(/git ls-remote origin refs\/heads\/main/g).length, 2);
+  assert.match(publish, /desktop-build\.yml\/runs\?branch=main&event=push&head_sha=\$RELEASE_COMMIT&per_page=1/);
+  assert.match(publish, /BUILD_RUN=\$\(node scripts\/release-run\.mjs select/);
+  assert.match(publish, /gh run download "\$BUILD_RUN".*--name "RPGmap-desktop-\$RELEASE_COMMIT"/);
+  assert.match(publish, /gh run download "\$BUILD_RUN".*--name "RPGmap-mcp-\$RELEASE_COMMIT"/);
+  assert.match(publish, /TESTED_SHA256=\$\(node scripts\/release-run\.mjs verify report\/release\.json/);
+  assert.match(publish, /"\$TESTED_SHA256" "release-files\/frozen\/delivery\/RPGmap-Setup-\$VERSION\.exe" \| sha256sum --check --strict/);
+  assert.ok(publish.indexOf('sha256sum --check') < publish.indexOf('gh release create'));
+  assert.match(publish, /desktop-release\.mjs verify[^\n]+--directory=release-files\/frozen\/delivery/);
+  assert.match(publish, /--stage=release-files\/desktop-stage/);
   assert.match(publish, /r\.assets\.map\(a=>a\.name\)\.sort\(\)/);
   assert.match(publish, /desktop-release\.mjs verify[^\n]+--directory=downloaded-draft/);
   assert.match(publish, /desktop-release\.mjs verify[^\n]+--directory=downloaded-release/);
@@ -205,7 +229,7 @@ test('retired tag and ZIP workflows cannot publish a competing v3 release', () =
   for (const retired of ['multiplayer-test-package.yml', 'publish-local-candidate.yml', 'publish-local-server-release.yml']) {
     assert.equal(workflows.includes(retired), false, retired);
   }
-  assert.deepEqual(workflows.sort(), ['desktop-candidate.yml', 'publish-desktop-release.yml']);
+  assert.deepEqual(workflows.sort(), ['desktop-build.yml', 'publish-desktop-release.yml']);
 });
 
 test('deferring browser latency leaves the original runtime performance assertions intact', () => {

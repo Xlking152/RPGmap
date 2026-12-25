@@ -7,7 +7,7 @@
   [Parameter(Mandatory)][string]$PreviousInstallerSha256,
   [Parameter(Mandatory)][string]$PreviousSourceCommit,
   [string]$ExpectedPreviousVersion = '',
-  [string]$CandidateStage = '',
+  [string]$ReleaseStage = '',
   [string]$UnpackedExecutable = '',
   [string]$LegacyDirectory = '',
   [string]$MinimalMap = ''
@@ -72,7 +72,7 @@ function Install-IntoTestDirectory([string]$File) {
   Assert-NoOtherDesktop
   Assert-OwnedDirectory
   $process = Start-Process -FilePath $File -ArgumentList @('/S', ('/D=' + $installDirectory)) -WindowStyle Hidden -Wait -PassThru
-  if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $program)) { throw 'NSIS could not install the frozen candidate into the test directory.' }
+  if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $program)) { throw 'NSIS could not install the release payload into the test directory.' }
   Assert-RegisteredTarget
   $script:testInstallationStarted = $true
 }
@@ -160,7 +160,7 @@ try {
   $Installer = (Resolve-Path -LiteralPath $Installer).Path
   if ($Map) { $Map = (Resolve-Path -LiteralPath $Map).Path }
   $PreviousInstaller = (Resolve-Path -LiteralPath $PreviousInstaller).Path
-  if ($CandidateStage) { $CandidateStage = (Resolve-Path -LiteralPath $CandidateStage).Path }
+  if ($ReleaseStage) { $ReleaseStage = (Resolve-Path -LiteralPath $ReleaseStage).Path }
   if ($LegacyDirectory) {
     if (-not $UnpackedExecutable) { $UnpackedExecutable = Join-Path $artifactRoot 'desktop/win-unpacked/RPGmap.exe' }
     $UnpackedExecutable = (Resolve-Path -LiteralPath $UnpackedExecutable).Path
@@ -195,10 +195,10 @@ try {
   if (-not $fixtureUsers.Count) { throw 'The historical fixture must contain an approved Player identity.' }
   Install-IntoTestDirectory $Installer
   [void](Assert-InstalledSource $ExpectedSourceCommit $currentApplicationVersion)
-  if ($CandidateStage) {
-    & node scripts/verify-desktop-package.mjs "--stage=$CandidateStage" "--installed=$installDirectory"
+  if ($ReleaseStage) {
+    & node scripts/verify-desktop-package.mjs "--stage=$ReleaseStage" "--installed=$installDirectory"
     if ($LASTEXITCODE -ne 0) { throw 'Upgraded program files differ from the frozen stage or stale files remain.' }
-    Assert-Acceptance $true 'Upgraded program directory matches the frozen candidate before first launch'
+    Assert-Acceptance $true 'Upgraded program directory matches the release payload before first launch'
   }
   Assert-FixtureHashes $fixtureHashes
   Assert-Acceptance $true "Actual $previousApplicationVersion to $currentApplicationVersion installer upgrade preserves World, WAL, Player permissions, packages and catalogue bytes before the new runtime opens"

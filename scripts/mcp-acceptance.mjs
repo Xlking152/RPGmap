@@ -9,8 +9,9 @@ import { root, withScratch, withTestWorld } from './mcp-test-runtime.mjs';
 import { exerciseMaps } from './mcp-map-checks.mjs';
 
 const args = process.argv.slice(2);
-if (args.length > 1 || (args.length && !['--source', '--build', '--packaged', '--installer'].includes(args[0]))) {
-  throw new Error('用法  node scripts/mcp-acceptance.mjs [--source | --build | --packaged | --installer]');
+const release = args[0] === '--release';
+if (release ? args.length > 2 : args.length > 1 || (args.length && !['--source', '--build', '--packaged', '--installer'].includes(args[0]))) {
+  throw new Error('用法  node scripts/mcp-acceptance.mjs [--source | --build | --packaged | --installer | --release [目录或安装器]]');
 }
 const mode = args[0]?.slice(2) || 'source';
 const output = path.join(root, 'artifact', 'mcp-acceptance');
@@ -160,6 +161,24 @@ async function saveInstaller(installer, work) {
 async function run() {
   if (mode === 'source') return withTestWorld(null, checks);
   const { verifyDesktopStage, verifyDesktopInstallation } = await import('./verify-desktop-package.mjs');
+  if (release) {
+    const { verifyReleaseFiles, extractReleaseProgram } = await import('./test-release-installer.mjs');
+    return withScratch(output, 'release-', async work => {
+      let program;
+      await step('核验正式安装器、使用说明和 SHA-256，解包并检查程序文件', async () => {
+        const delivery = await verifyReleaseFiles(version, args[1]);
+        program = await extractReleaseProgram(delivery, work, version);
+        report.installer = { file: delivery.name, bytes: delivery.bytes, sha256: delivery.sha256, commit: program.commit };
+        if (process.env.GITHUB_ACTIONS === 'true') {
+          assert.equal(report.dirty, false);
+          assert.equal(program.commit, report.commit);
+          assert.equal(program.commit, process.env.GITHUB_SHA);
+        }
+        console.log('安装器 SHA-256  ' + delivery.sha256 + '\n安装器源码提交  ' + program.commit);
+      });
+      await withTestWorld(program.resources, checks);
+    });
+  }
   if (mode === 'packaged') {
     const install = path.join(root, 'artifact/desktop/win-unpacked');
     const resources = path.join(install, 'resources');

@@ -1,36 +1,21 @@
 @echo off
 setlocal DisableDelayedExpansion
 chcp 65001 >nul
-title RPGmap 候选版测试
-set "runner=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-set "script=%~dp0scripts\desktop-test.ps1"
-set "flags="
-set "archive="
-if not "%~3"=="" exit /b 2
-if /i "%~1"=="--check" set "flags=-Check"
-if /i "%~1"=="--verify-only" set "flags=-VerifyOnly"
-if /i "%~1"=="--installer" set "flags=-Installer"
-if defined flags goto options
+title RPGmap 正式安装器测试
 if not "%~2"=="" exit /b 2
-if "%~1"=="" goto run
-if /i not "%~x1"==".zip" exit /b 2
-set "archive=%~f1"
-goto localzip
-
-:options
-if "%~2"=="" goto run
-if /i "%~1"=="--check" exit /b 2
-if /i not "%~x2"==".zip" exit /b 2
-set "archive=%~f2"
-
-:localzip
-"%runner%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%script%" %flags% -ArchivePath "%archive%"
+set "releaseInput="
+if not "%~1"=="" set "releaseInput=%~f1"
+pushd "%~dp0" || exit /b 1
+if defined releaseInput goto supplied
+node scripts\mcp-acceptance.mjs --release
 goto finish
 
-:run
-"%runner%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%script%" %flags%
+:supplied
+node scripts\mcp-acceptance.mjs --release "%releaseInput%"
 
 :finish
 set "result=%errorlevel%"
-if not defined flags pause
+if not "%result%"=="0" echo 测试未通过。请核对安装器、README.md 和 SHA256SUMS.txt 是否来自同一版本。
+popd
+pause
 exit /b %result%

@@ -83,7 +83,7 @@ function Read-TestSession([IO.DirectoryInfo]$Directory, $Confirmed = $null) {
   $Directory.Delete()
 }
 
-Write-Host "候选版测试目录  $($root.FullName)"
+Write-Host "历史测试会话目录  $($root.FullName)"
 if (!$root.Exists) { Write-Host '没有可清理的测试记录。'; return }
 for ($parent = $root; $parent; $parent = $parent.Parent) { Assert-PlainPath $parent }
 $sessions = @(

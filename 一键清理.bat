@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title RPGmap 候选版测试清理
+title RPGmap 历史测试会话清理
 set "runner=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "script=%~dp0scripts\desktop-test-cleanup.ps1"
 if /i "%~1"=="--preview" goto preview
