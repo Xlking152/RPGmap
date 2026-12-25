@@ -196,7 +196,7 @@ mcp/
 | `play_audio` | 否 | 调整全桌音乐或环境音 |
 | `push_handout` | 否 | 向全员、指定玩家或主持人推送讲义 |
 | `ping_map` | 否 | 提示指定坐标或棋子位置，可选同步镜头 |
-| `manage_lights` | 否 | 操作场景光源，使用 get_map_state 返回的光源 ID |
+| `manage_lights` | 否 | 使用场景光源 ID。toggle 省略 state 时逐盏反转，回执 lightStates 列出新状态。指定 lit 或 extinguished 可统一开关。损毁的灯须先 repair |
 | `set_window_shutter` | 否 | 按 featureId 设置窗板 shuttered 布尔值 |
 | `traverse_window` | 否 | 使用 tokenId、featureId 翻窗 |
 | `list_scene_portals` | 是 | 查询楼梯及跨区入口 |
@@ -239,10 +239,25 @@ http://127.0.0.1:30000/mcp
 }
 ```
 
+## 本地 MCP 自动测试
+
+在已安装项目依赖的源码目录运行。脚本在本机随机端口启动独立服务，使用临时世界和一次性密钥。它通过管理接口新建和切换世界，其余操作通过 HTTP 和 Stdio 客户端向 MCP 发送请求。无需打开游戏、登录 GitHub、下载候选包或调用模型。
+
+| 用途 | 在仓库根目录运行 | 检查范围 |
+| --- | --- | --- |
+| 日常回归 | 双击 `一键MCP测试.bat` 或运行 `npm run test:mcp:e2e -- --build` | 临时构建桌面程序，核验发布清单的八个地图包，在打包后的服务和桥接程序上测试 |
+| 快速调试 | `npm run test:mcp:e2e` 或 `.\一键MCP测试.bat --source` | 直接运行源码服务，使用源码目录现有的地图归档 |
+| 本机生成安装器 | 双击 `本地打包.bat` | 使用本机 Electron 和打包工具，核验生成的程序目录并在该目录的服务上测试，成功后保留本地安装器 |
+| 候选构建 | `npm run test:mcp:e2e -- --packaged` | 核对干净工作区、提交、文件摘要、ASAR 和版本，在当前构建的 `artifact/desktop/win-unpacked` 上测试 |
+
+脚本核对上表的工具名、分组与只读范围。在酒馆和兰州实测开门、移动、撤销、机关、传送、灯光、翻窗、附属物和独立 NPC。PF1e 场景会建卡升级、导入和导出卡片、核对命中与豁免、区分高环代付和真正升阶、核对消耗和撤回，再跨重启检查脱战暂停、只读拦截和恢复计时。每个工具至少有一条成功路径，不代表所有参数组合或所有法术都已实战验证。分队和改卡审批只查询列表，音频只验证服务回执。界面显示、音效和安装升级仍由各自的验收流程检查。
+
+结束后清理本次的临时世界和构建文件。`artifact/mcp-acceptance/` 按模式覆盖一份 JSON 报告，记录源码提交、是否有未提交修改、步骤耗时、工具调用、拒绝原因和漏测清单。进程退出码 0 表示通过。失败时先查看对应报告的 `failure`，再用同一模式复测。维护工具时同步修改上表与 `scripts/mcp-*-checks.mjs` 中的调用场景。新增工具未被调用会导致验收失败。
+
 ## 维护、测试与删减
 
 - **运行独立测试**：`cd mcp && npm test`（或在仓库根目录运行 `npm run test:mcp`）。
-- **增减 AI 工具**：只需编辑 `mcp/src/runtime.mjs` 中的 `MCP_TOOLS` 与 `compileSingleAction`，无需修改主程序其他文件。
+- **增减 AI 工具**时，更新 `mcp/src/runtime.mjs` 中的登记与处理逻辑，核对分组、只读权限、文档和对应的自动测试。
 - **临时关闭 MCP**：启动服务时设置环境变量 `RPGMAP_MCP_ENABLED=0` 即可一键关闭 `/mcp` 端点。
 - **只读模式**下，设置环境变量 `RPGMAP_MCP_READONLY=1` 后，`/mcp` 仅开放上表标为“是”或“是*”的 18 个工具。标星工具只开放查询或预览。`roll_dice` 只能掷骰，禁止写聊天栏。
 - **鉴权与 Origin 保护**：默认允许本机回环非跨站连接，自动拒绝外部网页 `Origin` 的跨站预检与请求；如需密钥校验，可设置 `RPGMAP_MCP_SECRET=你的密钥`（及可选 `RPGMAP_MCP_ALLOW_LOOPBACK=0`），客户端通过 `Authorization: Bearer <密钥>` 或 `--secret <密钥>` 传入。

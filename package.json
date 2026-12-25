@@ -29,7 +29,8 @@
     "generate:lanzhou-runtime": "node scripts/generate-lanzhou-runtime-svg.mjs",
     "test": "node --test --test-concurrency=4 tests/*.test.js",
     "test:xlsx": "node scripts/test-xlsx-import.mjs",
-    "test:mcp": "node --test mcp/tests/mcp-server.test.mjs"
+    "test:mcp": "node --test mcp/tests/mcp-server.test.mjs",
+    "test:mcp:e2e": "node scripts/mcp-acceptance.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

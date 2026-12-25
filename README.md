@@ -113,6 +113,8 @@ RPGmap 的 MCP 服务端默认在本机提供 `/mcp` 接口。完整模式提供
 
 ## 本地开发
 
+已装开发依赖时，双击 **一键MCP测试.bat** 在本机临时构建并自动操作地图。需要安装器时双击 **本地打包.bat**，测试通过后保留一个本地安装器，手动运行才会安装。两种方式都无需下载 GitHub 候选包。详见 [MCP 自动测试](mcp/README.md#本地-mcp-自动测试)。
+
 验收 Windows 候选版只需要已登录的 GitHub CLI 和 Windows PowerShell。双击 `一键测试.bat`，退出后用 `一键清理.bat` 选择要删除的测试记录。详见[候选测试与发布](文档/候选测试与发布.md)。
 
 构建基线为 Node.js 24.19.0、npm 11.17.0，依赖严格使用 package-lock.json。
@@ -121,6 +123,7 @@ RPGmap 的 MCP 服务端默认在本机提供 `/mcp` 接口。完整模式提供
 npm ci
 npm test
 npm run test:mcp
+npm run test:mcp:e2e
 npm run dev
 npm run build
 npm run check:bundle

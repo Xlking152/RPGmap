@@ -57,6 +57,16 @@ jobs:
           RPGMAP_SOURCE_COMMIT: ${{ github.sha }}
       - name: Verify actual installed payload
         run: npm run check:desktop -- --installed=artifact/desktop/win-unpacked
+      - name: Exercise HTTP and Stdio against the packaged MCP server
+        run: npm run test:mcp:e2e -- --packaged
+      - name: Retain only the MCP acceptance report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-mcp-${{ github.sha }}
+          path: artifact/mcp-acceptance/packaged.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Exercise GM and two independent Chrome clients in the market
         run: node scripts/desktop-browser-smoke.mjs --affiliation-audit --expected-source=${{ github.sha }}
       - name: Retain the separate affiliation report

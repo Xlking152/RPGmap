@@ -27,7 +27,7 @@ export async function listPayloadFiles(directory, prefix = '') {
   return result.sort();
 }
 
-export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifact', 'desktop-stage'), buildClient = true } = {}) {
+export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifact', 'desktop-stage'), buildClient = true, logLevel } = {}) {
   const head = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
   const configuredCommit = process.env.RPGMAP_SOURCE_COMMIT || process.env.GITHUB_SHA;
   if (configuredCommit && configuredCommit.toLowerCase() !== head.toLowerCase()) throw new Error('构建源提交与实际检出的 HEAD 不一致。');
@@ -41,7 +41,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   const appDir = path.join(stage, 'resources', 'app');
   // A standalone desktop build needs only one web client. CI can still reuse
   // the exact dist it already measured with --skip-client-build.
-  if (buildClient) await viteBuild({ build: { outDir: appDir } });
+  if (buildClient) await viteBuild({ logLevel, build: { outDir: appDir } });
   else await cp(path.join(root, 'dist'), appDir, { recursive: true });
   await verifyCityClient(appDir);
   await rm(path.join(appDir, '.vite'), { recursive: true, force: true });

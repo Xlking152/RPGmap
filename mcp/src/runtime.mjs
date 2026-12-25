@@ -2448,7 +2448,8 @@ export const MCP_TOOLS = [
         dimRadiusMeters: { type: 'number', description: '自定义昏暗总半径（米，需 ≥ brightRadiusMeters）。' },
         brightCells: { type: 'number', description: '自定义明亮格数（1格=1.5m/5ft）。' },
         dimCells: { type: 'number', description: '自定义昏暗总格数（1格=1.5m/5ft，需 ≥ brightCells）。' },
-        state: { type: 'string', enum: ['lit', 'extinguished', 'destroyed'] },
+        state: { type: 'string', enum: ['lit', 'extinguished', 'destroyed'],
+          description: 'toggle 省略 state 时逐盏切换。指定 lit 或 extinguished 可统一开关。损毁和修复用 destroy 或 repair。' },
         color: { type: 'string', description: '可选十六进制色温，如 #ffcf7a。' },
       },
     },
@@ -2514,6 +2515,12 @@ function spellPayload(args, scene) {
 }
 
 function withCommittedResult(summary, committed, operationIndex = 0) {
+  if (summary.tool === 'manage_lights' && summary.action === 'toggle' && !summary.state) {
+    const states = committed.results?.[operationIndex]?.lightStates;
+    if (!states?.length) return summary;
+    const same = states.every(light => light.state === states[0].state);
+    return { ...summary, lightStates: states, ...(same && { state: states[0].state }) };
+  }
   if (summary.tool === 'next_turn') {
     const advanced = committed.results?.[operationIndex];
     return advanced?.action === 'combat.advance' ? { ...summary, expiredCount: advanced.expiredCount,
@@ -4154,9 +4161,12 @@ export function createMcpRuntime({
         return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds, state: 'lit' } };
       }
       if (action === 'toggle') {
-        const nextState = args.state === 'extinguished' || args.state === 'lit' ? args.state : 'lit';
-        ops.push({ type: 'light.update', payload: { sceneId, lightIds: rawIds, patch: { state: nextState } } });
-        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds, state: nextState } };
+        if (args.state !== undefined && !['lit', 'extinguished'].includes(args.state)) {
+          throw fail('toggle 只接受 lit 或 extinguished，损毁请用 destroy', 'invalid_argument');
+        }
+        const patch = args.state === undefined ? { toggle: true } : { state: args.state };
+        ops.push({ type: 'light.update', payload: { sceneId, lightIds: rawIds, patch } });
+        return { ops, summary: { tool: 'manage_lights', action, sceneId, lightIds: rawIds, state: args.state } };
       }
       if (action === 'update') {
         const patch = {};

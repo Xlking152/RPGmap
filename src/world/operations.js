@@ -1996,8 +1996,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
           delete next.fixtureAssetId;
         }
       }
-      if (patch.state !== undefined) {
-        const desiredState = normalizeLightState(patch.state, current.state);
+      if (patch.state !== undefined || patch.toggle === true) {
+        // Resolve a relative toggle here so earlier operations in the same batch are visible.
+        const desiredState = patch.state === undefined
+          ? (current.state === 'lit' ? 'extinguished' : 'lit')
+          : normalizeLightState(patch.state, current.state);
         // Destroyed lights cannot be re-lit by normal toggle; only GM repair or Undo restores them.
         if (current.state === 'destroyed' && desiredState !== 'destroyed') {
           if (!isGm || patch.repair !== true) {
@@ -2014,7 +2017,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
     }
     if (!updatedIds.length) fail('No matching lights found', 'light_not_found');
     scene.lights = lights;
-    return { action: type, sceneId: String(scene.id), lightIds: updatedIds };
+    return {
+      action: type, sceneId: String(scene.id), lightIds: updatedIds,
+      ...(patch.toggle === true && {
+        lightStates: lights.filter(light => targetIds.has(String(light?.id))).map(({ id, state }) => ({ id, state })),
+      }),
+    };
   }
 
   if (type === 'light.remove') {

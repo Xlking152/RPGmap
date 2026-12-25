@@ -388,6 +388,20 @@ test('7. 边境酒馆示范图已接入真实窗户且 MCP manage_lights / get_m
   assert.equal(mapState.defaultMaxVisionMeters, 18);
   assert.equal(mapState.lights.length, 2);
   assert.ok(mapState.lights.every(l => l.state === 'extinguished'));
+  const lights = async args => JSON.parse((await mcp.callTool('manage_lights', args)).content[0].text);
+  const toggle = { action: 'toggle', lightId: 'm1' };
+  assert.equal((await lights(toggle)).state, 'lit');
+  const mixed = await lights({ action: 'toggle', lightIds: ['m1', 'm2'] });
+  assert.deepEqual(mixed.lightStates, [{ id: 'm1', state: 'extinguished' }, { id: 'm2', state: 'lit' }]);
+  assert.equal(mixed.state, undefined);
+  await assert.rejects(lights({ ...toggle, state: 'destroyed' }), { code: 'invalid_argument' });
+  await lights({ action: 'destroy', lightId: 'm1' });
+  await assert.rejects(lights(toggle), { code: 'light_destroyed' });
+  await lights({ action: 'repair', lightId: 'm1' });
+  const batch = await mcp.callTool('execute_operations', {
+    calls: [1, 2].map(() => ({ tool: 'manage_lights', arguments: toggle })),
+  });
+  assert.deepEqual(JSON.parse(batch.content[0].text).steps.map(s => s.state), ['extinguished', 'lit']);
 });
 
 test('8. audience.js 暗房模式下敌方棋子可见性同步遵循 FVTT 无遮挡见光合成', () => {

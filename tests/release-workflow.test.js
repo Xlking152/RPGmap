@@ -32,6 +32,7 @@ test('main and pull requests build the Windows desktop candidate with the locked
   assert.doesNotMatch(candidate, /npm run export:maps|--map=/);
   assert.equal((candidate.match(/npm audit --registry=https:\/\/registry\.npmjs\.org/g) || []).length, 2);
   assert.match(candidate, /desktop-release\.mjs assemble/);
+  assert.match(candidate, /npm run check:desktop -- --installed=artifact\/desktop\/win-unpacked[\s\S]*npm run test:mcp:e2e -- --packaged[\s\S]*path: artifact\/mcp-acceptance\/packaged\.json[\s\S]*desktop-release\.mjs assemble/);
   assert.match(candidate, /--receipt=artifact\/desktop-build-receipt\.json/);
   assert.match(candidate, /artifact\/frozen\//);
   assert.match(candidate, /artifact\/desktop-stage\//);
