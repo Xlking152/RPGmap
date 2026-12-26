@@ -913,23 +913,10 @@ body:has(> .rpg-aim-confirm-bar) > .entity-sheet-window { visibility: hidden; }
   opacity: 0.14 !important;
 }
 
-@keyframes rpg-rim-ember {
-  0%, 100% { opacity: 0.72; }
-  50% { opacity: 0.98; }
-}
-.scene-rim-ember {
-  animation: rpg-rim-ember 2.8s ease-in-out infinite;
-}
-body[data-reduced-effects="true"] .scene-rim-ember,
-.reduced-effects .scene-rim-ember {
-  animation: none !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .rpg-hud-bar-fill,
   .rpg-hud-bar-fill::after,
-  .rpg-aim-reticle-ring,
-  .scene-rim-ember {
+  .rpg-aim-reticle-ring {
     animation: none !important;
   }
   .rpg-hud-bar-fill::after {

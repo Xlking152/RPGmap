@@ -203,6 +203,10 @@ button { color: inherit; }
 .grid-major { stroke: #827663; stroke-opacity: .42; }
 .grid-minor { stroke: #9f9584; stroke-opacity: .27; }
 
+/* Avoid repainting every static terrain texture when the visible floor changes. */
+svg[data-retain-floor-art] > :is(#layer-l2, #layer-l3, #layer-l4, #layer-l5, #layer-scene-ruins) {
+  will-change: transform;
+}
 .scene-feature.preview-hit { filter: drop-shadow(0 0 8px #ff5c2a); opacity: .72; }
 .scene-feature.scene-destroyed { display: none; }
 .scene-label-destroyed { display: none !important; }

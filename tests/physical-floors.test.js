@@ -26,6 +26,22 @@ const hit = (s,a,m=map) => previewSceneArea(s,m,a);
 const built = await buildStandardMapFromSource('maps/frontier-tavern-inn');
 const inn = prepareMapPackage({...built.data,svg:built.svg});
 
+test('rubble preview survives last-bit trig variation but still detects real geometry or target changes', t => {
+  const s = { id: 'inn', sceneEvents: [], tokens: [token(1, 8, 17)] };
+  const blast = { ...area('to_rubble'), origin: { x: 9, y: 18.7 }, radius: 4.5 };
+  const a = hit(s, blast, inn);
+  const sin = Math.sin;
+  // Chrome and Node give results one ULP apart for some bearings on this circle.
+  t.mock.method(Math, 'sin', angle => Math.abs(angle - 4 * Math.PI / 3) < 1e-12
+    ? sin(angle) + Number.EPSILON : sin(angle));
+  const b = hit(s, blast, inn);
+  assert.equal(b.guard, a.guard);
+  assert.deepEqual(b.event.craterPolygon, a.event.craterPolygon);
+  assert.deepEqual(b.event.floorSlabHits, a.event.floorSlabHits);
+  assert.notEqual(hit(s, { ...blast, radius: 4.501 }, inn).guard, a.guard);
+  assert.notEqual(hit({ ...s, tokens: [] }, blast, inn).guard, a.guard);
+});
+
 test('same attack opens only the crossed slabs, filters at pre-fall coordinates and leaves flyers aloft', () => {
   const s=scene();
   s.tokens.push({...token(3),id:'air',movement:{mode:'fly'},elevationMeters:7});

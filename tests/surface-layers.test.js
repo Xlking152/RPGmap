@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { buildStandardMapFromSource } from '../scripts/build-standard-map.mjs';
-import { STANDARD_BUNDLED_MAPS } from '../scripts/release-map.mjs';
+import { ORIGINAL_V4_MAPS } from '../scripts/release-map.mjs';
 import { validateMapSource } from '../scripts/validate-map-source.mjs';
 import { createNavigationGrid, inspectDirectNavigationPath, NAVIGATION_CELL_FLAGS } from '../src/engine/navigation.js';
 import { prepareMapPackage } from '../src/map-package/contract.js';
@@ -12,7 +12,7 @@ import { buildMapArchive, inspectMapArchive } from '../src/packages/map-archive.
 import { deriveVisionOccluders, inspectLineOfSight } from '../src/spatial/kernel.js';
 
 test('bundled tactical archives keep their release fingerprints and adapt decoration and stairs only at load', async () => {
-  for (const spec of STANDARD_BUNDLED_MAPS) {
+  for (const spec of ORIGINAL_V4_MAPS) {
     const built = await buildStandardMapFromSource(spec.sourceDir);
     const archived = inspectMapArchive(buildMapArchive({ ...built, metadata: { author: 'RPGmap' } }));
     assert.equal(archived.fingerprint, spec.fingerprint, spec.id);

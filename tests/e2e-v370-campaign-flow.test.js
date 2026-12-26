@@ -27,7 +27,7 @@ test('v3.8.1 end-to-end PF1e campaign flow with the five official bundled .rpgma
   t.after(() => rm(workDir, { recursive: true, force: true }));
 
   const exportDir = path.join(workDir, 'exported');
-  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--out', exportDir], {
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--all-bundled', '--app-version', '3.8.1', '--out', exportDir], {
     cwd: root,
     windowsHide: true,
     stdio: 'pipe',

@@ -13,6 +13,7 @@ description: RPGmap 标准战术地图制作与校验工作流。涵盖题材与
 2. **查阅公共素材索引**：
    - 打开 `素材库/资源索引.json`（`formatVersion: 2`，Schema 见 `素材库/schema/asset-index.v2.schema.json`）。
    - 旧素材库中的 L4/L3 配对仍指实体和对应残骸，沿用 `pairingMode: "paired"` 时确认像素尺寸一致。新图的废墟底纹填在 `L1`，优先用无缝贴图。留空 `assetId` 可自动生成占位图元和默认底纹。
+   - 新图优先按建筑和地块选不同的 L1 底纹，见 [分区废墟示例](../../../examples/ruin-surfaces/README.md) 和 [离线图鉴](../../../examples/ruin-surfaces/index.html)。用地表分块、土包或一楼结构的 `ruinAssetId` 沿用占地，整栋专属图用 `L1.patches[]` 加 `fit: "cover"`。检查跨墙爆破时屋内外不同，重叠破口的纹理连续。
    - **禁止把整个 `素材库/` 打包进地图包**，仅将本图实际引用的素材复制进 `.rpgmap` 的 `assets/`。
 3. **编写声明式 `map-source.json`**：
    - 在 `maps/<map-id>/map-source.json`（或临时制作目录）声明元信息。v4.2 新图使用 `surfaceLayerVersion: 2`，按下表填写 L0 至 L5，再添加楼层、出生点与视点。
@@ -24,6 +25,7 @@ description: RPGmap 标准战术地图制作与校验工作流。涵盖题材与
    # 装配、校验并打包为外置 .rpgmap 归档
    node scripts/build-standard-map.mjs maps/<map-id> --out artifact/content-packages/<id>-<version>.rpgmap
 
+   # 分区较多的图可在上面的装配命令加 --bake-l1，用本机 Chrome 预合成整图底纹。
    # 对已生成的 .rpgmap 归档复核
    node scripts/validate-map-source.mjs artifact/content-packages/<id>-<version>.rpgmap
    ```
@@ -36,7 +38,7 @@ description: RPGmap 标准战术地图制作与校验工作流。涵盖题材与
 | 层次 / 字段 | 职责与递进规则 | 关键必填 / 可选字段 |
 | --- | --- | --- |
 | **L0 坑洞** | 首次完全摧毁默认深度 0 米，再次摧毁可加深重叠区。困难地形，无视野遮挡 | 可选 `L0.assetId` 或 `L0.file` |
-| **L1 废墟** | 破坏范围整片显示，只有困难地形 | 可选 `L1.assetId` 或 `L1.file` |
+| **L1 废墟** | 按原位置显露，只算困难地形 | 默认 `L1.assetId` 或 `L1.file`，可用 `L1.patches[]` 分区、`L1.blendMeters` 过渡 |
 | **L2 地表** | 草地、碎石、土路等，默认普通地形 | `L2.patches[]` 内按需加 `difficultTerrain: true` |
 | **L3 流体** | 水、岩浆等静态区域 | `L3.liquidBodies[]`，如 `{ id, kind: "water", waterLevelMeters, polygon }` 或 `{ id, kind: "lava", polygon }` |
 | **L4 结构** | 楼板、墙、门窗、桥与树干。墙在其高度内阻挡移动和视线 | `L4[]` 填 `id`、`floorId`、`category`、`polygon` 或 `x,y,width,height`，可设 `blockingHeightMeters`、`doors[]` |

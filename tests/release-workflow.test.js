@@ -69,6 +69,8 @@ test('fresh Windows runners exercise all eight upgrade paths against the exact r
     'RPGmap-Setup-4.1.0.exe', '4b71f5c916984a1ebfff878d830edb8cebe00c15c421607e4044cd535073ff6a',
     "previous: '4.2.0'", 'e8a75bcf48399f6c490f71f9ce231cc69a9f1568',
     'RPGmap-Setup-4.2.0.exe', '6512328361c8df8bd0dc44386fb95d18bc6a7b6de6bc437c4ea3a2a53ee3c774',
+    "previous: '4.2.1'", '27552f05155eda1a502056924f0bdfa1e5c70241',
+    'RPGmap-Setup-4.2.1.exe', 'b0149e140f25836754b39afc97eb8ea457242eb6dc350f8c2b66940207e67906',
     'actions/download-artifact@', 'name: RPGmap-desktop-${{ github.sha }}',
     'desktop-release.mjs verify', '--stage=release-files/desktop-stage',
     'ref: ${{ matrix.commit }}', 'working-directory: previous', 'RPGMAP_SOURCE_COMMIT: ${{ matrix.commit }}',

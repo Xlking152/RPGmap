@@ -1,0 +1,17 @@
+{
+  "id": "l1-meadow",
+  "purpose": "草地 · 掀起的草皮和带根壤土",
+  "gridSize": [
+    4,
+    4
+  ],
+  "material": "ground",
+  "pairingMode": "material-tile",
+  "ruinTerrainTag": "rubble",
+  "seamlessTile": true,
+  "blocksVision": false,
+  "blocksMovement": false,
+  "blockingHeightFt": 0,
+  "defaultElevationFt": 0,
+  "source": "RPGmap · ImageGen 原创废墟图集"
+}

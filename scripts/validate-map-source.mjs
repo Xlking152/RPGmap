@@ -54,7 +54,7 @@ function segmentsIntersect(a, b, c, d) {
   return onSegment(a, b, c) || onSegment(a, b, d) || onSegment(c, d, a) || onSegment(c, d, b);
 }
 
-function checkPolygon(rawPoints, label, width, height, errors) {
+export function checkPolygon(rawPoints, label, width, height, errors) {
   const points = normalizePoints(rawPoints);
   if (!points || points.length < 3) {
     errors.push({ code: 'invalid_polygon_vertices', label, message: `${label} 顶点数必须 >= 3` });

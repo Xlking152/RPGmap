@@ -2,6 +2,7 @@ import { latLngToWorld, worldToLatLng, pointInPolygon, featureToPolygon } from '
 import { normalizeOcclusionShape, occlusionShapeFloor } from '../vision/occlusion-model.js';
 import { isFeatureOnFloor, primaryFloorId } from '../engine/floors.js';
 import { deriveSceneState } from '../engine/state.js';
+import { readRuntimeState } from '../engine/state-access.js';
 import { isDoorDestroyed } from './door-authority.js';
 import { createOcclusionDraft } from './occlusion-draft.js';
 import { availableOcclusionHostIds, featureForOcclusionDoor } from '../world/occlusion-config.js';
@@ -49,14 +50,14 @@ export function createOcclusionEditor(api) {
   let previousTool = 'pan', draggingBeforeBox = false, doorGeneration = 0;
   const off = [];
   const scene = () => {
-    const world = api.getState?.()?.preferences?.worldV2;
+    const world = readRuntimeState(api).preferences?.worldV2;
     return world?.scenes?.find(item => String(item.id) === String(world.activeSceneId)) || null;
   };
   const floorId = () => api.floors?.getActiveFloorId?.() || primaryFloorId(api.mapPackage);
   const features = () => (api.mapPackage.features || []).filter(feature => isFeatureOnFloor(feature, floorId(), api.mapPackage));
-  const shapeValues = () => {
+  const shapeValues = (current = scene()) => {
     const values = new Map((api.mapPackage.occlusionShapes || []).map(shape => [String(shape.id), shape]));
-    for (const shape of draft?.configuration.occlusionShapes || scene()?.occlusionShapes || []) values.set(shape.id, shape);
+    for (const shape of draft?.configuration.occlusionShapes || current?.occlusionShapes || []) values.set(shape.id, shape);
     const shapes = [...values.values()];
     return shapes.filter(shape => shape.enabled !== false && (api.mapPackage.floors?.length <= 1
       || !api.mapPackage.floors || occlusionShapeFloor(shape, api.mapPackage, shapes) === floorId()));
@@ -336,7 +337,7 @@ export function createOcclusionEditor(api) {
     const generation = ++doorGeneration;
     const current = scene();
     if (!current) return;
-    const doors = shapeValues().filter(shape => shape.kind === 'door');
+    const doors = shapeValues(current).filter(shape => shape.kind === 'door');
     if (!doors.length && !doorLayer) return;
     L ||= (await import('leaflet')).default;
     if (destroyed || generation !== doorGeneration || String(scene()?.id) !== String(current.id)) return;

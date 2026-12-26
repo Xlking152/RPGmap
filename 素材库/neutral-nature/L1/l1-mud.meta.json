@@ -1,0 +1,17 @@
+{
+  "id": "l1-mud",
+  "purpose": "泥洼与湿岸 · 深褐湿泥和浅水迹",
+  "gridSize": [
+    4,
+    4
+  ],
+  "material": "ground",
+  "pairingMode": "material-tile",
+  "ruinTerrainTag": "rubble",
+  "seamlessTile": true,
+  "blocksVision": false,
+  "blocksMovement": false,
+  "blockingHeightFt": 0,
+  "defaultElevationFt": 0,
+  "source": "RPGmap · ImageGen 原创废墟图集"
+}

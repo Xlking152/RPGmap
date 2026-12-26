@@ -17,7 +17,10 @@ export function structurePlan(area, features, map, eventId) {
   const layers = area.destructionLayers ?? 1;
   const mode = area.destructionMode || 'progressive';
   if (mode === 'progressive' && layers > start + 1) throw new Error('超出起始楼层可破坏的层数');
-  const ring = attackAreaToPolygon(area);
+  // Different JS engines can differ by a few ulps on sin/cos. Snap the
+  // generated outline at the geometry tolerance before clipping so the GM
+  // preview and server agree on the same cuts. Keep the original area exact.
+  const ring = attackAreaToPolygon(area).map(([x, y]) => [Math.round(x * 1e9) / 1e9, Math.round(y * 1e9) / 1e9]);
   const polygon = ring.map(([x,y]) => ({x,y}));
   const bridge = mode === 'progressive' && start === 0 && features.some(f =>
     f.bridgeOverWater && (f.floorId || floors[0].id) === source && pointInPolygon(area.origin, featureToPolygon(f)));

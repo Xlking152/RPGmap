@@ -1,0 +1,17 @@
+{
+  "id": "l1-grey-tile",
+  "purpose": "青瓦民居 · 筒瓦、瓦当和木椽碎片",
+  "gridSize": [
+    4,
+    4
+  ],
+  "material": "stone",
+  "pairingMode": "material-tile",
+  "ruinTerrainTag": "rubble",
+  "seamlessTile": true,
+  "blocksVision": false,
+  "blocksMovement": false,
+  "blockingHeightFt": 0,
+  "defaultElevationFt": 0,
+  "source": "RPGmap · ImageGen 原创废墟图集"
+}

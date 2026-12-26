@@ -1,0 +1,17 @@
+{
+  "id": "l1-inn-hall",
+  "purpose": "边境旅店整栋废墟 · 断梯、壁炉灰、客桌和吧台残片",
+  "gridSize": [
+    16,
+    9
+  ],
+  "material": "wood",
+  "pairingMode": "none",
+  "ruinTerrainTag": "rubble",
+  "seamlessTile": false,
+  "blocksVision": false,
+  "blocksMovement": false,
+  "blockingHeightFt": 0,
+  "defaultElevationFt": 0,
+  "source": "RPGmap · ImageGen 按边境酒馆旅店一楼绘制"
+}

@@ -9,7 +9,7 @@ import { createCityArt } from '../maps/lanzhou/city-art.js';
 import { withQuarterArt } from '../maps/lanzhou/quarter-art.js';
 import { cityViewpoints } from '../maps/lanzhou/viewpoints.js';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
-import { STANDARD_BUNDLED_MAPS, LANZHOU_REGION } from './release-map.mjs';
+import { STANDARD_BUNDLED_MAPS, ORIGINAL_V4_MAPS, LANZHOU_REGION, releaseMapsFor } from './release-map.mjs';
 import { buildStandardMapFromSource } from './build-standard-map.mjs';
 import { validateMapSource } from './validate-map-source.mjs';
 import { existsSync } from 'node:fs';
@@ -115,7 +115,15 @@ const assetIndex = existsSync(indexPath) ? JSON.parse(await readFile(indexPath, 
 const includeAllBundled = process.argv.includes('--all-bundled');
 const extraBundledPackages = [];
 if (includeAllBundled) {
-  for (const spec of STANDARD_BUNDLED_MAPS) {
+  // Some regression fixtures exercise an older, immutable map catalogue.
+  const versionAt = process.argv.indexOf('--app-version');
+  const catalogue = versionAt < 0 ? STANDARD_BUNDLED_MAPS : releaseMapsFor(process.argv[versionAt + 1])
+    .slice(1).map(item => {
+      const match = [...ORIGINAL_V4_MAPS, ...STANDARD_BUNDLED_MAPS].find(m => m.fingerprint === item.fingerprint);
+      if (!match) throw new Error('Missing historical source for ' + item.filename);
+      return match;
+    });
+  for (const spec of catalogue) {
     const built = await buildStandardMapFromSource(path.join(root, ...spec.sourceDir.split('/')), { repoRoot: root, assetIndex });
     extraBundledPackages.push({
       filename: spec.localized,

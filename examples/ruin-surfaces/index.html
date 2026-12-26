@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>废墟底纹图鉴 · RPGmap</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f5f2e9;--ink:#1a322e;--sage:#48615a;--line:#d6d5c6;--gold:#e8c687;--deep:#142e2b;--serif:"Source Han Serif SC","Songti SC",SimSun,serif}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Microsoft YaHei","PingFang SC",sans-serif}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font-family:var(--serif);line-height:1.25}
+button,a,input{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:0;padding:0}
+a{text-underline-offset:4px}
+button:focus-visible,a:focus-visible,input:focus-visible,figure:focus-within{outline:3px solid #ba792f;outline-offset:4px}
+img{display:block;width:100%}
+code,.edition{font:13px/1.6 Consolas,monospace}
+main,header>div,footer>div{width:min(1152px,92%);margin:auto}
+header,footer{background:var(--deep);color:#fffaf0}
+header>div,footer>div,.row,.filters,.tool,.sample-name{display:flex;align-items:center;justify-content:space-between;gap:15px}
+header>div{height:64px}
+.brand{display:flex;align-items:center;gap:13px;font:bold 21px Georgia,serif;letter-spacing:.02em}
+.brand svg{width:32px;color:var(--gold)}
+.brand span{font:13px "Microsoft YaHei",sans-serif;letter-spacing:.1em;border-left:1px solid #71827a;padding-left:16px;color:#d5dfd6}
+header a{color:var(--gold);text-decoration:none;font-size:14px}
+.lead{margin:38px 0 24px;align-items:end}
+h1{font-size:clamp(32px,4vw,46px);letter-spacing:.05em}
+.lead p{margin-top:10px;color:var(--sage);font-size:16px}
+.edition{letter-spacing:.1em;color:var(--sage)}
+.hero{display:grid;grid-template-columns:1fr 1fr;background:var(--deep);color:#f8f3e7;border-radius:12px;overflow:hidden}
+.compare{position:relative;aspect-ratio:564/480;isolation:isolate;--split:35%;background:#573a21;align-self:center}
+.compare img,.handle,.compare input{position:absolute;inset:0;width:100%;height:100%}
+#original{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.compare input{opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y;z-index:4}
+.handle{pointer-events:none;left:var(--split);width:2px;background:#fff4d6;box-shadow:0 0 5px #15231caf}
+.handle span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;padding:0;display:grid;place-items:center;background:#fff6dc;color:#253d35;box-shadow:0 2px 9px #160f0c6e;width:40px;height:40px;font:bold 21px Georgia,serif}
+.tag{position:absolute;top:16px;left:16px;font-size:13px;background:#102421d9;padding:4px 12px;border-radius:4px;color:#fffae9}
+#state{left:auto;right:16px;color:#ffe3aa}
+.info{padding:clamp(24px,3vw,41px);display:flex;flex-direction:column;justify-content:center;gap:15px}
+.info h2{font-size:clamp(22px,2.3vw,30px)}
+.kicker{font-size:12px;color:var(--gold);letter-spacing:.16em}
+.info p{color:#d7e2d8}
+.tool{justify-content:flex-start;gap:8px}
+.tool button,.filters button,.action{border:1px solid #6d847c;border-radius:5px;padding:6px 16px;font-size:14px}
+.tool button[aria-pressed=true]{background:var(--gold);color:#1b302c;border-color:var(--gold);font-weight:bold}
+.special{width:100%;position:relative;overflow:hidden;border:1px solid #64736a;border-radius:6px;text-align:left}
+.special img{aspect-ratio:3/1;object-fit:cover}
+.special .row{padding:7px 12px;background:#24413b;font-size:13px}
+.special .row span:last-child{color:var(--gold)}
+.special:hover{border-color:var(--gold)}
+#library{padding:40px 0}
+.library-title{margin-bottom:22px;align-items:end;flex-wrap:wrap}
+.library-title h2{font-size:27px;display:inline-block;margin-right:12px}
+.library-title p{margin-top:6px;font-size:14px;color:var(--sage)}
+.filters{gap:7px;flex-wrap:wrap}
+.filters button{border-color:#c4c8ba;padding:6px 13px}
+.filters button[aria-pressed=true],.action{background:var(--deep);color:#fff;border-color:var(--deep)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 18px}
+.card{min-width:0;background:#fffdf7;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.card:hover{box-shadow:0 5px 16px #243d2c14;border-color:#9aab96}
+.preview{width:100%;display:block;text-align:left;color:var(--ink)}
+.preview img{aspect-ratio:1/1;object-fit:cover}
+.sample-name{margin:14px 14px 8px;font-size:18px;font-weight:bold}
+.sample-name small{font-size:12px;font-weight:400;color:var(--sage)}
+.detail{display:block;min-height:42px;color:var(--sage);font-size:13px;margin:0 14px}
+.card>.row{margin:0 14px;padding:10px 0 13px;border-top:1px solid #e4e5db;gap:4px}
+.copy{font-size:12px;color:#285d50;white-space:nowrap}
+.copy:hover{text-decoration:underline}
+.guide{border-top:1px solid var(--line);padding:28px 0 45px;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.guide h2{font-size:24px;margin-bottom:12px}
+.guide p{color:var(--sage);margin-bottom:8px}
+pre{margin:0;overflow:auto;background:#e9eadf;padding:15px;border-radius:6px;align-self:center}
+footer>div{padding:16px 0;font-size:13px}
+dialog{padding:0;border:0;border-radius:10px;color:var(--ink);background:var(--paper);max-width:min(90vw,760px);width:100%;max-height:95dvh}
+dialog::backdrop{background:#071916ce}
+dialog>.row,dialog>p{padding:14px 20px}
+dialog h2{font-size:23px}
+#close{font:30px/1 Arial,sans-serif;padding:4px 8px}
+#full{display:grid;margin:auto;width:min(100%,58vh);grid-template-columns:1fr}
+#full.wide{width:100%}
+#full.repeated{grid-template-columns:1fr 1fr}
+#full img{min-width:0}
+dialog .row code{font-size:15px}
+dialog .row:last-child{flex-wrap:wrap;border-top:1px solid var(--line)}
+#repeat{text-decoration:underline;text-underline-offset:3px}
+#msg{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#132e29;color:white;border-radius:6px;padding:10px 20px;box-shadow:0 2px 6px #1114;z-index:8;max-width:90%}
+#msg:empty{display:none}
+@media(max-width:1000px){.cards{grid-template-columns:repeat(3,1fr)}.info{padding:20px;gap:10px}.info p{font-size:14px}.special img{aspect-ratio:4/1}.edition{display:none}}
+@media(max-width:780px){main{width:min(94%,570px)}.hero,.guide{grid-template-columns:1fr}.special img{aspect-ratio:2.5/1}.lead{margin:26px 0 18px}.info{gap:14px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.guide{gap:12px}.library-title{gap:12px}.brand span{display:none}}
+@media(max-width:510px){.card>.row,.sample-name{margin-left:9px;margin-right:9px;flex-wrap:wrap}.sample-name{font-size:16px;gap:3px}.detail{margin:0 9px;font-size:12px;min-height:48px}.filters button{padding:5px 9px;font-size:13px}.cards{gap:10px}.card code{font-size:11px}.card>.row{gap:8px}.lead p{font-size:14px}.sample-name small{display:none}.guide pre{font-size:11px}.guide code{font-size:12px}.tool button{padding:6px 12px}.action{padding:6px 11px}}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6">
+    <path d="m2 10 14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/><path d="m12 5 5 4-4 2 6 4"/>
+  </svg>RPGmap <span>战术地图素材库</span></div>
+  <nav><a href="#library">选底纹</a>　<a href="#guide">制图用法</a></nav>
+</div></header>
+<main>
+  <div class="row lead">
+    <div><h1>废墟底纹图鉴</h1><p>18 张通用底纹，1 张旅店专属图。把残骸铺在建筑和地表下，炸到哪里，就露出哪里。</p></div>
+    <span class="edition">L1　/　01 — 19</span>
+  </div>
+  <section class="hero" aria-labelledby="sample">
+    <figure class="compare">
+      <img id="damaged" src="after.png" alt="跨过西南角的破坏区里有木梁、墙石和翻土">
+      <img id="original" src="before.png" alt="边境旅店完好的西南角，有桌椅、石墙和院外木桶">
+      <span class="tag">原貌</span><span id="state" class="tag">L1 废墟</span>
+      <div class="handle" aria-hidden="true"><span>‹ ›</span></div>
+      <input type="range" min="0" max="100" value="35" aria-label="左右拖动比较破坏前后的旅店，数值为原貌占比">
+    </figure>
+    <div class="info">
+      <div class="kicker">边境旅店　/　4.2.1 实机截图</div>
+      <h2 id="sample">一道墙，两边留下不同的残骸</h2>
+      <p id="caption">拖动分隔线查看西南角。屋内能看见断木和碎餐盘，石墙下散落碎石，院子里翻起黄土。</p>
+      <div class="tool" aria-label="演示场景">
+        <button aria-pressed="true" data-shot="after">炸成废墟</button>
+        <button aria-pressed="false" data-shot="pit">继续炸出坑洞</button>
+      </div>
+      <button class="special" data-view="inn-hall">
+        <img src="../../素材库/classic-fantasy/L1/l1-inn-hall.webp" alt="边境旅店废墟全景局部">
+        <span class="row"><span>旅店专属图 · 16 × 9 格</span><span>查看全图 ↗</span></span>
+      </button>
+    </div>
+  </section>
+  <section id="library" aria-labelledby="lib">
+    <div class="row library-title">
+      <div><h2 id="lib">通用底纹</h2><span id="count" aria-live="polite">18 张</span>
+        <p>每张 512 × 512 像素，占 4 × 4 格。点开可预览连续平铺。</p></div>
+      <div class="filters" aria-label="按题材筛选">
+        <button data-theme="all" aria-pressed="true">全部</button>
+        <button data-theme="classic-fantasy" aria-pressed="false">奇幻建筑</button>
+        <button data-theme="neutral-nature" aria-pressed="false">自然地表</button>
+        <button data-theme="song-east" aria-pressed="false">宋风城建</button>
+      </div>
+    </div>
+    <div class="cards"></div>
+  </section>
+  <section id="guide" class="guide">
+    <div><h2>把底纹铺到地图里</h2>
+      <p>六层图先在 <code>L1.assetId</code> 里选默认底纹。再给院落、土包或一楼建筑写 <code>ruinAssetId</code>，沿用它的轮廓。</p>
+      <p>专属图放在 <code>L1.patches</code>，用 <code>fit: "cover"</code> 对齐整栋建筑。不同外观共用困难地形规则，都没有高度、视线遮挡或移动阻挡。</p>
+      <p>用 <code>--bake-l1</code> 导出时合成一张底图。<a href="README.md">详细制图说明</a></p>
+    </div>
+    <pre><code>"L1": {
+  "assetId": "l1-meadow",
+  "blendMeters": 0.32,
+  "patches": [{
+    "assetId": "l1-inn-hall", "fit": "cover",
+    "x": 6, "y": 6, "width": 24, "height": 13.5
+  }]
+}</code></pre>
+  </section>
+</main>
+<footer><div><span>RPGmap　/　L1 废墟</span><a href="#">返回顶部 ↑</a></div></footer>
+<dialog aria-labelledby="fullTitle">
+  <div class="row"><h2 id="fullTitle"></h2><button id="close" aria-label="关闭大图">×</button></div>
+  <div id="full"></div>
+  <p id="desc"></p>
+  <div class="row"><code id="id"></code><button id="repeat">预览 2 × 2 平铺</button><button class="action" id="copyCurrent">复制 ID</button></div>
+</dialog>
+<div id="msg" role="status"></div>
+<script>
+const items = [
+  ['inn', '木构旅店', '橡木断板、桶箍与红毯碎片'],
+  ['keep', '石堡城墙', '石灰岩方石和破碎灰浆'],
+  ['brick-house', '红砖民居', '红陶瓦、断砖和灰泥'],
+  ['thatch', '茅屋谷仓', '草束、断椽与编枝泥墙'],
+  ['wharf', '栈桥货仓', '灰褐旧木、绳缆和断梁'],
+  ['marble', '大理石神殿', '碎柱、雕花石和镶嵌砖'],
+  ['mound', '土包与土路', '翻开的黄褐土块、裸根和细砾'],
+  ['meadow', '草地', '掀起的草皮和带根壤土'],
+  ['scree', '岩坡崖壁', '深灰板岩、崩石与砾屑'],
+  ['forest', '林地', '断枝、树皮和混有落叶的腐殖土'],
+  ['mud', '泥洼与湿岸', '深褐湿泥和浅水迹'],
+  ['sand', '沙地', '浅色沙尘和砂岩薄片'],
+  ['grey-tile', '青瓦民居', '筒瓦、瓦当和木椽碎片'],
+  ['rampart', '青砖城防', '青灰长砖和灰浆碎块'],
+  ['pavilion', '琉璃楼阁', '碎绿釉瓦、朱漆梁和金饰'],
+  ['rammed-earth', '夯土城墙', '层状黄土碎块和草筋'],
+  ['market', '市集摊棚', '竹编、陶片、布料和车辐'],
+  ['paving', '石板街巷', '裂开的青石路面与石屑'],
+  ['inn-hall', '边境旅店整栋废墟', '断梯、壁炉灰、客桌和吧台残片。使用 cover 对齐一楼占地。']
+].map(([key, title, desc], i) => {
+  const group = i === 18 ? 0 : Math.floor(i / 6);
+  const theme = ['classic-fantasy', 'neutral-nature', 'song-east'][group];
+  const label = ['奇幻', '自然', '宋风'][group];
+  const id = 'l1-' + key;
+  return { key, title, desc, theme, label, id, file: '../../素材库/' + theme + '/L1/' + id + '.webp' };
+});
+const $ = selector => document.querySelector(selector);
+const buttons = (selector, selected) => document.querySelectorAll(selector).forEach(b => b.setAttribute('aria-pressed', b === selected));
+const slider = $('.compare input');
+slider.oninput = () => $('.compare').style.setProperty('--split', slider.value + '%');
+document.querySelectorAll('[data-shot]').forEach(button => button.onclick = () => {
+  buttons('[data-shot]', button);
+  const pit = button.dataset.shot === 'pit';
+  $('#state').textContent = pit ? 'L0 坑洞' : 'L1 废墟';
+  $('#damaged').src = button.dataset.shot + '.png';
+  $('#damaged').alt = pit ? '两处废墟叠加，交界处进一步炸成了坑洞' : '跨过西南角的破坏区里有木梁、墙石和翻土';
+  $('#caption').textContent = pit
+    ? '相邻两次爆破露出连贯的木板和泥土。再对墙角完全摧毁，坑洞只覆盖中央的小圆。'
+    : '拖动分隔线查看西南角。屋内能看见断木和碎餐盘，石墙下散落碎石，院子里翻起黄土。';
+  if (slider.value > 75) { slider.value = 35; slider.oninput(); }
+});
+const dialog = $('dialog');
+let current, timer;
+async function copy(id, button) {
+  try {
+    await navigator.clipboard.writeText(id);
+    if (dialog.open) { button.textContent = '已复制'; return; }
+    $('#msg').textContent = '已复制 ' + id;
+    clearTimeout(timer);
+    timer = setTimeout(() => $('#msg').textContent = '', 1800);
+  } catch {
+    const selection = getSelection();
+    selection.selectAllChildren(button.parentNode.querySelector('code'));
+    button.textContent = '按 Ctrl+C';
+  }
+}
+function paint(repeat) {
+  $('#full').className = current.key === 'inn-hall' ? 'wide' : repeat ? 'repeated' : '';
+  $('#full').replaceChildren(...Array.from({ length: repeat ? 4 : 1 }, () => {
+    const img = new Image();
+    img.alt = current.title;
+    img.src = current.file;
+    return img;
+  }));
+  $('#repeat').textContent = repeat ? '查看单张' : '预览 2 × 2 平铺';
+}
+function view(key) {
+  current = items.find(item => item.key === key);
+  $('#fullTitle').textContent = current.title;
+  $('#desc').textContent = current.desc;
+  $('#id').textContent = current.id;
+  $('#repeat').hidden = key === 'inn-hall';
+  $('#copyCurrent').textContent = '复制 ID';
+  paint(false);
+  dialog.showModal();
+}
+$('#close').onclick = () => dialog.close();
+$('#copyCurrent').onclick = e => copy(current.id, e.currentTarget);
+$('#repeat').onclick = () => paint(!$('#full').classList.contains('repeated'));
+$('.special').onclick = () => view('inn-hall');
+function display(theme) {
+  const shown = items.filter(item => item.key !== 'inn-hall' && (theme === 'all' || theme === item.theme));
+  $('#count').textContent = shown.length + ' 张';
+  $('.cards').replaceChildren(...shown.map(item => {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.innerHTML = `<button class="preview" data-view="${item.key}"><img src="${item.file}" alt="">
+      <span class="sample-name">${item.title}<small>${item.label}</small></span><span class="detail">${item.desc}</span></button>
+      <div class="row"><code>${item.id}</code><button class="copy" aria-label="复制${item.title} ID">复制 ID</button></div>`;
+    card.querySelector('.copy').onclick = e => copy(item.id, e.currentTarget);
+    card.querySelector('.preview').onclick = () => view(item.key);
+    return card;
+  }));
+}
+document.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => {
+  buttons('[data-theme]', b);
+  display(b.dataset.theme);
+});
+display('all');
+</script>
+</body>
+</html>

@@ -106,6 +106,29 @@ function isSeamlessEntry(entry) {
   return Boolean(entry && (entry.seamlessTile === true || entry.assetType === 'seamless_tile'));
 }
 
+// Only the artwork gets a broken edge. The hit polygon and all movement
+// geometry keep their exact authored shape. No SVG blur or runtime sampling.
+function ruinSurfacePatch(polygon, tileId, blend) {
+  const fill = `url(#${tileId})`;
+  if (!blend) return `<polygon points="${pointsToAttr(polygon)}" fill="${fill}"/>`;
+  const outline = [];
+  let seed = 9381;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) - .5;
+  for (let i = 0; i < polygon.length; i++) {
+    const [x, y] = polygon[i], [u, v] = polygon[(i + 1) % polygon.length];
+    const dx = u - x, dy = v - y, length = Math.hypot(dx, dy);
+    const steps = Math.min(160, Math.ceil(length / Math.max(.12, blend * .52)));
+    outline.push([x, y]);
+    for (let j = 1; j < steps; j++) {
+      const t = (j + random() * .6) / steps, d = random() * blend / length;
+      outline.push([x + dx * t - dy * d, y + dy * t + dx * d]);
+    }
+  }
+  const attrs = `points="${pointsToAttr(outline)}" stroke="${fill}" stroke-linejoin="round"`;
+  return `<polygon ${attrs} fill="none" stroke-width="${fmt(blend * 1.8)}" stroke-opacity=".24"/>`
+    + `<polygon ${attrs} fill="${fill}" stroke-width="${fmt(blend * .8)}" stroke-opacity=".42"/>`;
+}
+
 function shadowFilterForHeight(blockingHeightMeters, bridgeOverWater = false) {
   if (bridgeOverWater) return 'url(#std-shadow-bridge)';
   const h = Number(blockingHeightMeters ?? 0);
@@ -237,9 +260,9 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   const tileSizeMeters = Number((gridSizeMeters * 4).toFixed(3));
 
   const assets = new Map();
-  const patternDefs = [];
+  const patternDefs = new Map();
   const extraDefs = [];
-  const registeredPatterns = new Map();
+  const ruinPatches = [];
   let clipCounter = 0;
   const nextClipId = prefix => `${prefix}-clip-${++clipCounter}`;
 
@@ -252,12 +275,9 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   };
 
   const registerTilePattern = (patternId, href, size = tileSizeMeters) => {
-    const key = `${patternId}:${href}`;
-    if (registeredPatterns.has(key)) return registeredPatterns.get(key);
-    patternDefs.push(
+    patternDefs.set(patternId,
       `    <pattern id="${escapeXml(patternId)}" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><image href="${escapeXml(href)}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice"/></pattern>`,
     );
-    registeredPatterns.set(key, patternId);
     return patternId;
   };
 
@@ -423,6 +443,15 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     ? registerTilePattern('standard-l3-ruin', l3Tex, tileSizeMeters)
     : null;
 
+  // A patch may override its material's usual L1. Older L3 object pairings
+  // never supply a default for a ground patch.
+  const collectGroundRuin = (region, label, polygon) => {
+    if (!sixLayers) return;
+    const paired = indexById.get(region.assetId)?.ruinAssetId;
+    const assetId = region.ruinAssetId ?? (indexById.get(paired)?.layer === 'L1' ? paired : null);
+    if (assetId) ruinPatches.push({ label, assetId, polygon });
+  };
+
   // Optional L2 ground patches (feathered transition edges for organic ground blending)
   const l2PatchSvgParts = [];
   const rawPatches = Array.isArray(source.L2?.patches) ? source.L2.patches : [];
@@ -431,6 +460,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     const poly = resolveEntityPolygon(patch);
     const patchId = String(patch.id || `patch-${p + 1}`);
     if (patch.difficultTerrain === true) difficultTerrainZones.push({ id: 'patch-' + patchId, polygon: poly });
+    collectGroundRuin(patch, 'L2.' + patchId, poly);
     const loaded = await ensureAssetById(patch.assetId);
     const shouldFeather = patch.feather !== false;
     let fill = escapeXml(patch.fill || '#b9ae93');
@@ -482,6 +512,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     const zid = String(zone.id || `elev-zone-${z + 1}`);
     const pts = pointsToAttr(polygon);
     const box = polygonBox(polygon);
+    collectGroundRuin(zone, 'terrainElevationZones.' + zid, polygon);
     terrainElevationZones.push({
       id: zid,
       ...(zone.name ? { name: String(zone.name) } : {}),
@@ -681,9 +712,21 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
         ruinAssetId = String(assetLoaded.entry.ruinAssetId);
       }
     }
+    const rawEntityFloorId = typeof entity.floorId === 'string' && entity.floorId.trim()
+      ? entity.floorId.trim()
+      : (hasFloors ? primaryFloorId : undefined);
+    // A ground texture belongs to the shared L1 surface. Keep legacy object
+    // sprites in the per-feature registry, without duplicating L1 artwork there.
+    if (sixLayers && ruinAssetId && indexById.get(ruinAssetId)?.layer === 'L1') {
+      if (!rawEntityFloorId || rawEntityFloorId === primaryFloorId) {
+        ruinPatches.push({ label: 'L4.' + id, assetId: ruinAssetId, polygon });
+      }
+      ruinAssetId = undefined;
+    }
     let resolvedRuinLoaded = null;
     if (ruinAssetId) {
       resolvedRuinLoaded = await ensureAssetById(ruinAssetId);
+      if (sixLayers && entity.ruinAssetId && !resolvedRuinLoaded) throw new Error(`L4.${id}: unknown ruinAssetId ${ruinAssetId}`);
       if (resolvedRuinLoaded) {
         artAssets.ruins[ruinAssetId] = { normal: resolvedRuinLoaded.rel, severe: artAssets.scorchL1 };
       }
@@ -695,9 +738,6 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       };
     }
 
-    const rawEntityFloorId = typeof entity.floorId === 'string' && entity.floorId.trim()
-      ? entity.floorId.trim()
-      : (hasFloors ? primaryFloorId : undefined);
     const floorAttr = rawEntityFloorId ? ` data-floor-id="${escapeXml(rawEntityFloorId)}"` : '';
     if (entity.difficultTerrain === true) difficultTerrainZones.push({ id: 'feature-' + id,
       ...(rawEntityFloorId ? { floorId: rawEntityFloorId } : {}), polygon });
@@ -1260,12 +1300,94 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     ? `<image id="base-painted-l2" href="${escapeXml(effectiveBaseImage)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice"/>`
     : `<rect width="${width}" height="${height}" fill="${groundFill}"/>${l2PatchSvgParts.join('')}${elevSvgParts.join('')}${sixLayers ? '' : waterSvgParts.join('')}${primaryFloorInteriorDecors.join('')}${l2DecorParts.join('')}`;
 
+  // Compose one map-aligned paint server at authoring time. The v4.2.1 renderer
+  // fills any number of physical L1 cuts with this pattern, including on reload.
+  // Keep its historical id; ordinary maps retain their exact original SVG.
+  if (source.L1?.patches !== undefined) {
+    if (!sixLayers || !Array.isArray(source.L1.patches)) throw new TypeError('L1.patches requires a six-layer map and an array');
+    for (const [i, patch] of source.L1.patches.entries()) {
+      const label = 'L1.patches[' + i + ']';
+      if (!patch?.assetId) throw new TypeError(label + ': missing assetId');
+      if (patch.polygon !== undefined ? !Array.isArray(patch.polygon) || patch.polygon.length < 3
+        : ![patch.x, patch.y, patch.width, patch.height].every(Number.isFinite) || patch.width <= 0 || patch.height <= 0) {
+        throw new TypeError(label + ': expected polygon or x, y, width, height');
+      }
+      ruinPatches.push({ label, assetId: patch.assetId, fit: patch.fit, polygon: resolveEntityPolygon(patch) });
+    }
+  }
+  if (ruinPatches.length) {
+    const { checkPolygon } = await import('./validate-map-source.mjs');
+    const blend = source.L1?.blendMeters ?? 0;
+    if (!Number.isFinite(blend) || blend < 0 || blend > gridSizeMeters) {
+      throw new RangeError('L1.blendMeters must be between 0 and one grid cell');
+    }
+    if (source.L1?.assetId && (l3Entry?.layer !== 'L1' || !isSeamlessEntry(l3Entry)
+      || !(await ensureAssetById(source.L1.assetId)))) {
+      throw new Error('L1.assetId: expected a tileable L1 asset');
+    }
+    const existingFiles = new Set(assets.keys());
+    const detailIds = [];
+    const tiles = new Map([[l1Tex, 'standard-l1-scorch']]);
+    const regions = [`<rect width="${width}" height="${height}" fill="url(#standard-l1-scorch)"/>`];
+    for (const { label, assetId, polygon, fit = 'tile' } of ruinPatches) {
+      if (!['tile', 'cover'].includes(fit)) throw new Error(label + ': fit must be tile or cover');
+      const errors = [];
+      const points = polygon.map(pair => pair.map(fmt));
+      checkPolygon(points, label, width, height, errors);
+      if (errors.length) throw new Error(label + ': ' + errors[0].code);
+      const tile = await ensureAssetById(assetId);
+      if (tile?.entry.layer !== 'L1' || (fit === 'tile' && !isSeamlessEntry(tile.entry))) {
+        throw new Error(`${label}: expected ${fit === 'tile' ? 'a tileable' : 'an'} L1 asset, got ${assetId}`);
+      }
+      let patternId = tiles.get(tile.rel);
+      if (fit === 'cover') {
+        const box = polygonBox(points);
+        patternId = 'standard-l1-picture-' + (detailIds.length + 1);
+        detailIds.push(patternId);
+        const bleed = blend * .5;
+        patternDefs.set(patternId,
+          `    <pattern id="${patternId}" width="${width}" height="${height}" patternUnits="userSpaceOnUse">`
+          + `<image x="${fmt(box.x - bleed)}" y="${fmt(box.y - bleed)}" width="${fmt(box.width + 2 * bleed)}" height="${fmt(box.height + 2 * bleed)}" href="${escapeXml(tile.rel)}" preserveAspectRatio="xMidYMid slice"/></pattern>`);
+      } else if (!patternId) {
+        patternId = registerTilePattern('standard-l1-tile-' + tiles.size, tile.rel);
+        tiles.set(tile.rel, patternId);
+        detailIds.push(patternId);
+      }
+      regions.push(ruinSurfacePatch(points, patternId, blend));
+    }
+    const pattern = content => `    <pattern id="standard-l3-ruin" width="${width}" height="${height}" patternUnits="userSpaceOnUse" patternContentUnits="userSpaceOnUse">${content}</pattern>`;
+    let surface = pattern(regions.join(''));
+    // Published maps carry the approved WebP with their authoring source.
+    // CI must reproduce the same archive without a browser or a codec change.
+    if (options.bakeL1 === true || source.L1?.bakedFile) {
+      const file = 'assets/ruin-surface.webp';
+      if (assets.has(file)) throw new Error('L1 output file already in use: ' + file);
+      let bytes;
+      if (options.bakeL1 === true) {
+        const { bakeRuinSurface } = await import('./bake-ruin-surface.mjs');
+        const patterns = ['standard-l1-scorch', ...detailIds].map(id => patternDefs.get(id));
+        bytes = await bakeRuinSurface({ width, height, patterns: [...patterns, surface], assets });
+      } else {
+        if (source.L1.bakedFile !== file) throw new Error('L1.bakedFile must point to ' + file);
+        bytes = await readFile(path.join(absDir, file));
+        if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') {
+          throw new Error('Invalid baked L1 WebP');
+        }
+      }
+      for (const id of detailIds) patternDefs.delete(id);
+      for (const key of assets.keys()) if (!existingFiles.has(key)) assets.delete(key);
+      assets.set(file, bytes);
+      surface = pattern(`<image width="${width}" height="${height}" href="${file}" preserveAspectRatio="xMidYMid slice"/>`);
+    }
+    patternDefs.set('standard-l3-ruin', surface);
+  }
+
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `  <title>${escapeXml(source.name || source.id)}</title>`,
     '  <defs>',
     ...STANDARD_FILTER_DEFS,
-    ...patternDefs,
+    ...patternDefs.values(),
     ...extraDefs,
     '  </defs>',
     `  <g id="layer-l0" data-layer="L0"><rect width="${width}" height="${height}" fill="url(#standard-l0-crater)" opacity="0.01"/></g>`,
@@ -1416,11 +1538,11 @@ async function runCli() {
   const outIdx = process.argv.indexOf('--out');
   const outPath = outIdx >= 0 ? process.argv[outIdx + 1] : null;
   if (!sourceDir || !outPath) {
-    console.error('Usage: node scripts/build-standard-map.mjs <sourceDir> --out <output.rpgmap>');
+    console.error('Usage: node scripts/build-standard-map.mjs <sourceDir> --out <output.rpgmap> [--bake-l1]');
     process.exit(2);
   }
   const { validateMapSource } = await import('./validate-map-source.mjs');
-  const built = await buildStandardMapFromSource(sourceDir);
+  const built = await buildStandardMapFromSource(sourceDir, { bakeL1: process.argv.includes('--bake-l1') });
   const report = validateMapSource({ data: built.data, svg: built.svg, assets: built.assets });
   if (!report.ok) {
     console.error(JSON.stringify(report, null, 2));

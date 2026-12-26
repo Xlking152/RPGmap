@@ -200,6 +200,8 @@ test('physical rubble and pits cover liquid and static decoration only within th
   f.setPreview({ event: rubble });
   f.renderer.render();
   const mask = f.svg.querySelector('#scene-surface-cuts');
+  assert.equal(f.structures.getAttribute('mask'), 'url(#scene-surface-cuts)');
+  assert.equal(f.original('building').getAttribute('mask'), null, 'already clipped by parent artwork');
   assert.equal(mask.querySelector('path').getAttribute('d'), ruinsPath([polygon]));
   for (const id of [...layerIds, 'layer-flood', 'layer-labels']) {
     assert.equal(f.svg.querySelector('#' + id).getAttribute('mask'), 'url(#scene-surface-cuts)');
@@ -248,8 +250,9 @@ test('stacked holes reveal lower floor art and props only where the openings ove
     clipHits: [{ featureId: 'table-' + i, polygon }],
   });
   const events = [hole(3, ring(10, 10, 10, 10)), hole(2, ring(15, 10, 10, 10))];
+  let activeFloorId = 'L4-3';
   const renderer = createSceneRenderer({ baseSvg: f.svg, mapPackage: { ...f.mapPackage, floors },
-    getSceneEvents: () => events, getFloorViewState: () => ({ activeFloorId: 'L4-3' }) });
+    getSceneEvents: () => events, getFloorViewState: () => ({ activeFloorId }) });
   renderer.render();
   assert.equal(f.svg.querySelector('#scene-surface-cuts'), null);
   assert.equal(f.svg.querySelector('.scene-slab-breach-rim'), null);
@@ -259,6 +262,16 @@ test('stacked holes reveal lower floor art and props only where the openings ove
   assert.equal(f.original('table-1').getAttribute('clip-path'), 'url(#scene-breach-clip-L4-1)');
   assert.equal(f.svg.querySelector('#scene-breach-clip-L4-1').querySelector('path').getAttribute('d'),
     ruinsPath([ring(15, 10, 5, 10)]));
+  const bottom = f.svg.querySelector('#scene-breach-clip-L4-1');
+  const slab = f.svg.querySelector('#scene-slab-mask-L4-2');
+  activeFloorId = 'L4-1';
+  renderer.render();
+  assert.equal(f.svg.querySelector('#scene-breach-clip-L4-1'), null);
+  assert.equal(f.svg.querySelector('#layer-floor-L4-2').getAttribute('mask'), null);
+  activeFloorId = 'L4-3';
+  renderer.render();
+  assert.equal(f.svg.querySelector('#scene-breach-clip-L4-1'), bottom, 'cached intersection is restored');
+  assert.equal(f.svg.querySelector('#scene-slab-mask-L4-2'), slab, 'cached slab mask is restored');
   events.pop();
   renderer.render();
   assert.equal(f.svg.querySelector('#scene-breach-clip-L4-1'), null);

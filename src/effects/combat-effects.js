@@ -83,9 +83,13 @@ export function createCombatEffects({ api, doc, commands }) {
     select.title = reduced ? '已按减少动态效果设置暂停播放' : '仅在本机生效';
     [limit, sparks, fps] = levels.get(reduced ? 'off' : select.value);
   }
-  configure();
-  select.onchange = () => {
+  function applyLevel() {
     configure();
+    if (commands) doc.dispatchEvent(new win.Event('rpgmap:effects-level'));
+  }
+  applyLevel();
+  select.onchange = () => {
+    applyLevel();
     try { win.localStorage.setItem(storageKey, select.value); } catch {}
   };
 

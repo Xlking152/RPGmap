@@ -1,0 +1,17 @@
+{
+  "id": "l1-keep",
+  "purpose": "石堡城墙 · 石灰岩方石和破碎灰浆",
+  "gridSize": [
+    4,
+    4
+  ],
+  "material": "stone",
+  "pairingMode": "material-tile",
+  "ruinTerrainTag": "rubble",
+  "seamlessTile": true,
+  "blocksVision": false,
+  "blocksMovement": false,
+  "blockingHeightFt": 0,
+  "defaultElevationFt": 0,
+  "source": "RPGmap · ImageGen 原创废墟图集"
+}

@@ -72,7 +72,7 @@ const originalScenarios = Object.freeze([
   }),
 ]);
 
-export const STANDARD_BUNDLED_MAPS = Object.freeze([
+export const ORIGINAL_V4_MAPS = Object.freeze([
   ...originalScenarios,
   Object.freeze({
     id: 'harbor-warehouse', version: '1.0.0', sourceDir: 'maps/harbor-warehouse',
@@ -91,13 +91,22 @@ export const STANDARD_BUNDLED_MAPS = Object.freeze([
   }),
 ]);
 
+export const STANDARD_BUNDLED_MAPS = Object.freeze([
+  Object.freeze({
+    id: 'frontier-tavern-inn', version: '1.1.0', sourceDir: 'maps/frontier-tavern-inn/1.1.0',
+    filename: 'FrontierTavernInn-1.1.0.rpgmap', localized: '边境酒馆旅店-1.1.0.rpgmap',
+    fingerprint: 'e2db595d9485483906e48464f64e8a869522caffa6ab86ab3c9bd91c61f6e1f4',
+  }),
+  ...ORIGINAL_V4_MAPS.slice(1),
+]);
+
 export const LANZHOU_REGION = Object.freeze({
   id: 'lanzhou-region', version: '1.3.0', kind: 'region-bundle',
   filename: 'Lanzhou-1.3.0.rpgmap', localized: '北宋兰州城-1.3.0.rpgmap',
   fingerprint: 'e4008e5648cb2568e71e02bb039c086db87c6eec5e73d2adb687474589bae552',
 });
 
-// The 4.2 rules upgrade keeps the eight-map 4.0.1 catalogue. Review again for 4.3.
+// 4.2.2 updates only the inn. The earlier catalogue must remain reproducible.
 function usesV4Maps(version) {
   return ['4.0.0', '4.0.1'].includes(version) || /^4\.[12]\.(0|[1-9]\d*)$/.test(version);
 }
@@ -121,8 +130,10 @@ export function releaseMapFor(appVersion) {
 export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
+  const scenarios = baseVersion.startsWith('4.2.') && Number(baseVersion.split('.')[2]) >= 2
+    ? STANDARD_BUNDLED_MAPS : ORIGINAL_V4_MAPS;
   const extra = baseVersion === '3.7.0' ? historical370
-    : usesV4Maps(baseVersion) && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? STANDARD_BUNDLED_MAPS
+    : usesV4Maps(baseVersion) && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? scenarios
       : primary.kind === 'region-bundle' ? originalScenarios : [];
   return [primary, ...extra.map(({ sourceDir, ...item }) => item)];
 }

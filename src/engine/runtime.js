@@ -199,9 +199,9 @@ export function createRpgMapRuntime({
   let latestPeekPolygons = [];
 
   let slabEvents, slabHits;
-  function currentSlabHits() {
-    if (slabEvents !== state.sceneEvents || !slabHits) {
-      slabEvents = state.sceneEvents;
+  function currentSlabHits(events = state.sceneEvents) {
+    if (slabEvents !== events || !slabHits) {
+      slabEvents = events;
       slabHits = deriveSceneState(slabEvents || []).floorSlabHits;
     }
     return slabHits;
@@ -240,6 +240,7 @@ export function createRpgMapRuntime({
   }
 
   const sceneRenderer = createSceneRenderer({
+    map,
     baseSvg,
     mapPackage,
     getSceneEvents: () => state?.sceneEvents || [],
@@ -635,7 +636,7 @@ export function createRpgMapRuntime({
       list: () => listMapFloors(mapPackage),
       hasMultiFloor: () => hasMultiFloorStack(mapPackage),
       getActiveFloorId: () => activeFloorId,
-      getSlabHits: currentSlabHits,
+      getSlabHits: () => currentSlabHits(),
       getRoofMode: () => roofMode,
       getState: () => computeFloorViewState(),
       setActiveFloor(floorId) {
@@ -671,15 +672,15 @@ export function createRpgMapRuntime({
         }
       },
       getDynamicPortals() {
-        const sceneState = deriveSceneState(state?.sceneEvents || []);
-        return deriveDynamicSlabBreachPortals(sceneState.floorSlabHits || [], mapPackage);
+        return deriveDynamicSlabBreachPortals(currentSlabHits(), mapPackage);
       },
     }),
     portals: Object.freeze({
       list(floorId = null) {
         const world = state?.preferences?.worldV2;
         const scene = world?.scenes?.find((s) => String(s?.id) === String(world.activeSceneId)) || { sceneEvents: state?.sceneEvents || [] };
-        return listScenePortals({ mapPackage, scene, floorId });
+        const dynamicPortals = deriveDynamicSlabBreachPortals(currentSlabHits(scene.sceneEvents || []), mapPackage);
+        return listScenePortals({ mapPackage, scene, floorId, dynamicPortals });
       },
       get(portalId) {
         const world = state?.preferences?.worldV2;

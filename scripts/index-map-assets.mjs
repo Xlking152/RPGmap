@@ -215,7 +215,8 @@ async function visitThemedLayer(theme, layer, directory, prefix = '') {
       bridgeOverWater: Boolean(meta.bridgeOverWater),
       pairingMode,
       ruinAssetId: meta.ruinAssetId ?? null,
-      ruinTerrainTag: layer === 'L3' || layer === 'L4' ? (meta.ruinTerrainTag ?? 'rubble') : null,
+      ruinTerrainTag: layer === 'L1' ? (meta.ruinTerrainTag ?? null)
+        : layer === 'L3' || layer === 'L4' ? (meta.ruinTerrainTag ?? 'rubble') : null,
       seamlessTile: Boolean(meta.seamlessTile ?? (pairingMode === 'material-tile' || layer === 'L0' || layer === 'L1' || layer === 'L2')),
       ...(meta.outline ? { outline: meta.outline } : {}),
       ...(Array.isArray(meta.gridSpan) ? { gridSpan: meta.gridSpan } : {}),

@@ -1,0 +1,17 @@
+{
+  "id": "l1-wharf",
+  "purpose": "栈桥货仓 · 灰褐旧木、绳缆和断梁",
+  "gridSize": [
+    4,
+    4
+  ],
+  "material": "wood",
+  "pairingMode": "material-tile",
+  "ruinTerrainTag": "rubble",
+  "seamlessTile": true,
+  "blocksVision": false,
+  "blocksMovement": false,
+  "blockingHeightFt": 0,
+  "defaultElevationFt": 0,
+  "source": "RPGmap · ImageGen 原创废墟图集"
+}

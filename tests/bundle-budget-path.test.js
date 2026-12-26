@@ -113,7 +113,7 @@ test('desktop 3.3.0+ uses relaxed whole-app and bootstrap gates while still bloc
         assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits34);
       }
     }
-    for (const version of ['4.1.0-rc.1', '4.1.0', '4.1.1', '4.2.0', '4.2.1']) {
+    for (const version of ['4.1.0-rc.1', '4.1.0', '4.1.1', '4.2.0', '4.2.1', '4.2.2']) {
       await writeFile(project, JSON.stringify({ name: 'rpgmap', version }));
       assert.deepEqual(JSON.parse((await check('--dist', 'app')).stdout).limits, { ...limits34, totalJsGzip: 930000 });
     }

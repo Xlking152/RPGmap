@@ -21,11 +21,13 @@ export function installWorkspaceDisplay(api, shell, sidebar, commands) {
   display.innerHTML = `<legend>界面显示</legend>
     <label>界面缩放<select aria-label="界面缩放" name="scale">${SCALES.map(s => '<option value="'+s+'">'+s+'%</option>').join('')}</select></label>
     <label><input type="checkbox" name="contrast">高对比度</label>
-    <label><input type="checkbox" name="motion">减少动态效果</label>`;
+    <label><input type="checkbox" name="motion">减少动态效果</label>
+    <label title="关闭时保留静态火焰、电弧等痕迹"><input type="checkbox" name="rimMotion">动态破坏残留</label>`;
   commands.prepend(display);
-  const { scale, motion, contrast } = display.elements;
+  const { scale, motion, contrast, rimMotion } = display.elements;
   scale.value = SCALES.includes(prefs.scale) ? prefs.scale : 100;
   motion.checked = prefs.motion === true;
+  rimMotion.checked = prefs.rimMotion !== false;
   contrast.checked = prefs.contrast === true;
 
   const splitter = doc.createElement('div');
@@ -57,14 +59,16 @@ export function installWorkspaceDisplay(api, shell, sidebar, commands) {
     });
   }
   function apply() {
-    const changed = root.dataset.reduceMotion !== String(motion.checked);
+    const changed = root.dataset.reduceMotion !== String(motion.checked)
+      || root.dataset.rimMotion !== String(rimMotion.checked);
+    root.dataset.rimMotion = String(rimMotion.checked);
     root.dataset.reduceMotion = String(motion.checked);
     root.dataset.highContrast = String(contrast.checked);
     if (changed) doc.dispatchEvent(new win.Event('rpgmap:display-change'));
     resize();
   }
   display.addEventListener('change', () => {
-    prefs = { ...prefs, scale: Number(scale.value), motion: motion.checked, contrast: contrast.checked };
+    prefs = { ...prefs, scale: Number(scale.value), motion: motion.checked, rimMotion: rimMotion.checked, contrast: contrast.checked };
     apply();
     save();
   });
@@ -97,6 +101,7 @@ export function installWorkspaceDisplay(api, shell, sidebar, commands) {
     win.removeEventListener('resize', resize);
     if (frame != null) win.cancelAnimationFrame(frame);
     delete root.dataset.reduceMotion;
+    delete root.dataset.rimMotion;
     delete root.dataset.highContrast;
     display.remove();
     splitter.remove();

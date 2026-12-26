@@ -1,0 +1,17 @@
+{
+  "id": "l1-rampart",
+  "purpose": "青砖城防 · 青灰长砖和灰浆碎块",
+  "gridSize": [
+    4,
+    4
+  ],
+  "material": "stone",
+  "pairingMode": "material-tile",
+  "ruinTerrainTag": "rubble",
+  "seamlessTile": true,
+  "blocksVision": false,
+  "blocksMovement": false,
+  "blockingHeightFt": 0,
+  "defaultElevationFt": 0,
+  "source": "RPGmap · ImageGen 原创废墟图集"
+}

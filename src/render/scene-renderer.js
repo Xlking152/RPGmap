@@ -1,3 +1,4 @@
+import { createTerrainRims } from '../effects/terrain-rims.js';
 import { deriveFloodRegions, deriveSceneState } from '../engine/state.js';
 import { pointInPolygon, polygonIntersection, polygonUnion } from '../engine/geometry.js';
 import { resolveRuinsResource, ruinsBounds, ruinsImageLayout, ruinsPath, ruinsPolygons } from './ruins-geometry.js';
@@ -13,10 +14,13 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDamagePreview, getFloorViewState = null }) {
+export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneEvents, getDamagePreview, getFloorViewState = null }) {
   if (!baseSvg) throw new Error('场景渲染器缺少底图 SVG');
   if (!mapPackage) throw new Error('场景渲染器缺少地图包');
   const doc = baseSvg.ownerDocument;
+  // Until Leaflet's first view the SVG still belongs to a detached XML document.
+  const rims = map ? createTerrainRims({ doc: map.getContainer().ownerDocument, map, mapPackage }) : null;
+  let lastCommitted = [];
   const featureById = new Map((mapPackage.features || []).map((feature) => [feature.id, feature]));
   // SVG mask IDs use the package's stable feature order, independently of the
   // order in which damage events arrive or individual objects are restored.
@@ -121,6 +125,11 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     if (!floodLayer) {
       floodLayer = svgNode('g', { id: 'layer-flood', 'data-layer': 'flood' });
       ruinsLayer.parentNode.insertBefore(floodLayer, ruinsLayer.nextSibling);
+    }
+    // A small tactical map fits in a few independent compositor surfaces.
+    // Leave larger and regional maps under the browser's own memory policy.
+    if (hasMultiFloorStack(mapPackage) && mapPackage.width * mapPackage.height * (32 ** 2) <= 2_000_000) {
+      baseSvg.setAttribute('data-retain-floor-art', 'true');
     }
     runtimeDefs = svgNode('defs', { id: 'scene-runtime-defs' });
     ruinsLayer.append(runtimeDefs);
@@ -263,13 +272,20 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     return [...floorHits.filter(h => !cleared.has(h.eventId)), ...surfaceCuts];
   }
 
+  function coveredBySurfaceMask(featureId) {
+    for (let node = featureNode(featureId)?.parentNode; node && node !== baseSvg; node = node.parentNode) {
+      if (node.getAttribute?.('mask') === 'url(#scene-surface-cuts)') return true;
+    }
+    return false;
+  }
+
   function updateRuin(feature, damage, index) {
     // Event IDs identify authority history, not pixels. Whole ordinary damage
     // does not need its old ordinary local hits in the display signature.
     const hasRubbleDecal = resolveDecalUrl(feature?.material === 'wood' || feature?.material === 'fragile' ? 'rubbleWood' : 'rubbleStone');
     const signature = JSON.stringify({ damage: { whole: damage.whole, severeWhole: damage.severeWhole, cut: damage.cut,
       hits: damage.hits.filter(hit => !damage.whole || hit.severe)
-        .map(hit => ({ polygon: hit.polygon, severe: hit.severe, cut: hit.cut })) }, normal: resolveRuinsResource(feature, mapPackage.artAssets),
+        .map(hit => ({ polygon: hit.polygon, severe: hit.severe, cut: hit.cut, shared: hit.shared })) }, normal: resolveRuinsResource(feature, mapPackage.artAssets),
       severe: resolveRuinsResource(feature, mapPackage.artAssets, true), d: hasRubbleDecal });
     const existing = ruinRecords.get(feature.id);
     if (existing?.signature === signature) { reusedObjectCount++; return; }
@@ -282,7 +298,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       if (!cached.cut) ruinsLayer.append(cached.group);
       const node = featureNode(feature.id);
       if (cached.whole) node?.classList.add('scene-destroyed');
-      else node?.setAttribute('mask', `url(#${cached.originalMaskId})`);
+      else if (cached.originalMaskId) node?.setAttribute('mask', `url(#${cached.originalMaskId})`);
       if (cached.hideLabel) for (const label of featureLabels.get(feature.id) || []) label.classList.add('scene-label-destroyed');
       ruinRecords.set(feature.id, cached); reusedObjectCount++;
       return;
@@ -305,7 +321,11 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     }
     const skipRubble = feature.bridgeOverWater === true || cut;
     const normal = (damage.severeWhole || skipRubble) ? null : texture(feature, geometry.bounds);
-    if (!damage.whole) {
+    // Entire-column cuts are already applied to the parent artwork. A second
+    // map-sized luminance mask on every chair and wall makes floor changes
+    // disproportionately expensive, especially after a series of small hits.
+    const localHits = damage.hits.filter(hit => !hit.shared);
+    if (!damage.whole && localHits.length) {
       if (normal) {
         const displayMask = mask(prefix + '-damage', geometry.bounds, '#000');
         for (const hit of damage.hits) if (!hit.cut) appendPolygonPaths(displayMask, ruinsPolygons(hit.polygon), '#fff');
@@ -316,10 +336,10 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
         minX: -mapPackage.width * 4, minY: -mapPackage.height * 4,
         maxX: mapPackage.width * 5, maxY: mapPackage.height * 5,
       }, '#fff');
-      for (const hit of damage.hits) appendPolygonPaths(originalMask, ruinsPolygons(hit.polygon), '#000');
+      for (const hit of localHits) appendPolygonPaths(originalMask, ruinsPolygons(hit.polygon), '#000');
       definitions.push(originalMask);
       featureNode(feature.id)?.setAttribute('mask', `url(#${prefix}-original)`);
-    } else {
+    } else if (damage.whole) {
       featureNode(feature.id)?.classList.add('scene-destroyed');
     }
     if (normal) group.append(normal);
@@ -337,7 +357,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     runtimeDefs.append(...definitions);
     if (!cut) ruinsLayer.append(group);
     ruinRecords.set(feature.id, { signature, group, definitions, whole: damage.whole, cut, hideLabel,
-      originalMaskId: prefix + '-original' });
+      originalMaskId: localHits.length ? prefix + '-original' : null });
     maskBuildCount++;
   }
 
@@ -417,11 +437,12 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
   }
 
   function appendCraterRimVfx(parent, eventId, poly, damageType, isSlab = false) {
+    if (physicalIds.has(eventId)) return;
     const fill = materialFill(damageType || (isSlab && 'slabBreach'))
       || ({ fire: '#833c24', acid: '#797e38', cold: '#b1d7df', lightning: '#776990', force: '#817699', bludgeoning: '#695342' })[damageType];
     if (!fill) return;
     const g = svgNode('g', { 'data-rim-event': eventId, 'data-damage-type': damageType || 'slab',
-      class: damageType === 'fire' ? 'scene-rim-ember' : '', opacity: .5 });
+      opacity: .5 });
     appendPolygonPaths(g, ruinsPolygons(poly), fill);
     parent.append(g);
   }
@@ -637,13 +658,18 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     const maskId = `scene-slab-mask-${floorId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     const existing = slabMaskRecords.get(floorId);
     if (!slabHitsForFloor.length) {
-      if (existing) { existing.node.remove(); slabMaskRecords.delete(floorId); }
+      if (existing) {
+        existing.node.remove();
+        if (existing.sig !== latestBreachSignature) slabMaskRecords.delete(floorId);
+      }
       floorGroup.removeAttribute('mask');
       applyBreachRimOverlay('slab', floorGroup, floorId, []);
       return;
     }
-    const sig = JSON.stringify(slabHitsForFloor.map((h) => ({ id: h.id, p: h.polygon })));
-    if (existing?.sig !== sig) {
+    const sig = latestBreachSignature;
+    if (existing?.sig === sig) {
+      if (!existing.node.parentNode) runtimeDefs.append(existing.node);
+    } else {
       if (existing) existing.node.remove();
       const bounds = { minX: 0, minY: 0, maxX: mapPackage.width, maxY: mapPackage.height };
       const maskNode = mask(maskId, bounds, '#fff');
@@ -722,11 +748,15 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     const clipId = `scene-breach-clip-${floorId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     const existing = breachClipRecords.get(floorId);
     if (!polygons.length) {
-      if (existing) { existing.node.remove(); breachClipRecords.delete(floorId); }
+      if (existing) {
+        existing.node.remove();
+        if (existing.sig !== latestBreachSignature) breachClipRecords.delete(floorId);
+      }
       return null;
     }
-    const sig = JSON.stringify(polygons);
-    if (existing?.sig !== sig) {
+    if (existing?.polygons === polygons) {
+      if (!existing.node.parentNode) runtimeDefs.append(existing.node);
+    } else {
       if (existing) existing.node.remove();
       const clipNode = svgNode('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' });
       for (const poly of polygons) {
@@ -735,15 +765,61 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
         }
       }
       runtimeDefs.append(clipNode);
-      breachClipRecords.set(floorId, { sig, node: clipNode });
+      breachClipRecords.set(floorId, { sig: latestBreachSignature, node: clipNode, polygons });
     }
     return clipId;
+  }
+
+  // Column cuts expose the ground itself. Only actual floor apertures
+  // reveal lower stories. Their geometry stays fixed as observers move.
+  const apertureCache = new Map();
+  function floorApertures(activeFloorId, isViewingRoof, floors) {
+    if (apertureCache.has(activeFloorId)) return apertureCache.get(activeFloorId);
+    const cleared = new Set(surfaceCuts.map(c => c.eventId));
+    const openSlabs = latestFloorSlabHits.filter(h => !cleared.has(h.eventId));
+    const activeSlabHits = openSlabs.filter(h => h.floorId === activeFloorId);
+    const activeRoofBreaches = isViewingRoof ? latestRoofBreaches.filter(h => !cleared.has(h.eventId)) : [];
+    const revealedClipPolygons = new Map();
+    for (const hit of activeSlabHits) {
+      const target = hit?.createsDropTo;
+      if (!target || target === activeFloorId || !Array.isArray(hit.polygon)) continue;
+      if (!revealedClipPolygons.has(target)) revealedClipPolygons.set(target, []);
+      revealedClipPolygons.get(target).push(hit.polygon);
+    }
+    for (const breach of activeRoofBreaches) {
+      const target = breach?.belowFloorId;
+      if (!target || target === activeFloorId || !Array.isArray(breach.polygon)) continue;
+      if (!revealedClipPolygons.has(target)) revealedClipPolygons.set(target, []);
+      revealedClipPolygons.get(target).push(breach.polygon);
+    }
+    // Follow stacked holes in descending order. Only the intersection of
+    // apertures is visible, even when they were made on separate turns.
+    const ordered = [...floors].sort((a, b) => b.floorIndex - a.floorIndex);
+    for (const floor of ordered) {
+      const visible = revealedClipPolygons.get(floor.id);
+      if (!visible?.length) continue;
+      let aperture;
+      for (const hit of openSlabs) {
+        if (hit.floorId !== floor.id || !hit.createsDropTo || hit.createsDropTo === floor.id) continue;
+        const dest = floors.find(f => f.id === hit.createsDropTo);
+        if (!dest || dest.floorIndex >= floor.floorIndex) continue;
+        aperture ??= visible.reduce((a, b) => polygonUnion(a, b));
+        const intersection = polygonIntersection(aperture, hit.polygon);
+        if (!intersection.length) continue;
+        if (!revealedClipPolygons.has(dest.id)) revealedClipPolygons.set(dest.id, []);
+        revealedClipPolygons.get(dest.id).push(intersection);
+      }
+    }
+    apertureCache.set(activeFloorId, revealedClipPolygons);
+    if (apertureCache.size > 4) apertureCache.delete(apertureCache.keys().next().value);
+    return revealedClipPolygons;
   }
 
   function updateFloorLayers() {
     if (!hasMultiFloorStack(mapPackage)) return;
     const floorState = getFloorViewState?.() || {};
     const activeFloorId = floorState.activeFloorId || primaryFloorId(mapPackage);
+    rims?.setFloor(activeFloorId);
     const roofMode = floorState.roofMode || 'auto';
     const hiddenZoneIds = floorState.hiddenZoneIds instanceof Set
       ? floorState.hiddenZoneIds
@@ -763,39 +839,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     const mountedIds = computeMountedFloorIds(mapPackage, activeFloorId, 1);
     const zones = listRoofAutoHideZones(mapPackage);
     const primaryId = primaryFloorId(mapPackage);
-    const activeSlabHits = latestFloorSlabHits.filter((h) => h.floorId === activeFloorId);
-    const activeRoofBreaches = isViewingRoof ? latestRoofBreaches : [];
-    const revealedClipPolygons = new Map();
-    for (const hit of activeSlabHits) {
-      const target = hit?.createsDropTo;
-      if (!target || target === activeFloorId || !Array.isArray(hit.polygon)) continue;
-      if (!revealedClipPolygons.has(target)) revealedClipPolygons.set(target, []);
-      revealedClipPolygons.get(target).push(hit.polygon);
-    }
-    for (const breach of activeRoofBreaches) {
-      const target = breach?.belowFloorId;
-      if (!target || target === activeFloorId || !Array.isArray(breach.polygon)) continue;
-      if (!revealedClipPolygons.has(target)) revealedClipPolygons.set(target, []);
-      revealedClipPolygons.get(target).push(breach.polygon);
-    }
-    // Follow stacked holes in descending order. Only the intersection of
-    // apertures is visible, even when they were made on separate turns.
-    const ordered = onlyPeek ? [] : [...floors].sort((a, b) => b.floorIndex - a.floorIndex);
-    for (const floor of ordered) {
-      const visible = revealedClipPolygons.get(floor.id);
-      if (!visible?.length) continue;
-      let aperture;
-      for (const hit of latestFloorSlabHits) {
-        if (hit.floorId !== floor.id || !hit.createsDropTo || hit.createsDropTo === floor.id) continue;
-        const dest = floors.find(f => f.id === hit.createsDropTo);
-        if (!dest || dest.floorIndex >= floor.floorIndex) continue;
-        aperture ??= visible.reduce((a, b) => polygonUnion(a, b));
-        const intersection = polygonIntersection(aperture, hit.polygon);
-        if (!intersection.length) continue;
-        if (!revealedClipPolygons.has(dest.id)) revealedClipPolygons.set(dest.id, []);
-        revealedClipPolygons.get(dest.id).push(intersection);
-      }
-    }
+    const revealedClipPolygons = onlyPeek ? null : floorApertures(activeFloorId, isViewingRoof, floors);
     const revealedClipIds = new Map();
     for (const floor of onlyPeek ? [] : floors) {
       const polys = revealedClipPolygons.get(floor.id) || [];
@@ -906,11 +950,21 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     // During a commit the real event can arrive before the UI clears its draft.
     const events = pending && !committed.some(e => (e.id ?? e.eventId) === pending.id)
       ? [...committed, pending] : committed;
-    const unchanged = previousAssets === mapPackage.artAssets && (events === previousEvents || (previousEvents && events.length === previousEvents.length
+    const committedChanged = rims && (lastCommitted.length !== committed.length ||
+      !committed.every((event, index) => event === lastCommitted[index]));
+    const unchanged = !committedChanged && previousAssets === mapPackage.artAssets && (events === previousEvents || (previousEvents && events.length === previousEvents.length
       && events.every((event, index) => event === previousEvents[index])));
     if (!unchanged) {
       const scene = deriveSceneState(events);
       physicalIds = new Set(events.filter(e => e.areaSnapshot?.destructionVersion === 2).map(e => e.id ?? e.eventId));
+      if (committedChanged) {
+        const accepted = new Map();
+        committed.forEach((e, i) => {
+          if (e.areaSnapshot?.destructionVersion === 2) accepted.set(e.id ?? e.eventId, i);
+        });
+        rims.update(scene, accepted);
+        lastCommitted = [...committed];
+      }
       updateSurfaceCuts(scene.structuralCuts || []);
       const activeEventIds = new Set(scene.activeSceneEventIds);
       const severity = new Map(events.filter((event) => activeEventIds.has(event.id ?? event.eventId))
@@ -935,12 +989,14 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       for (const id of scene.destroyedObjectIds) damage.set(id, { whole: true, cut: wholeCuts.has(id),
         severeWhole: wholeSeverity.get(id) === true, hits: [] });
       const craterEventIds = new Set(scene.craterRegions.map((crater) => crater.eventId));
+      const columns = new Set(surfaceCuts.map(c => c.eventId));
       for (const hit of scene.clipHits) {
         const feature = featureById.get(hit.featureId);
         if (!feature || (feature.severeOnly && craterEventIds.has(hit.eventId))) continue;
         if (!damage.has(hit.featureId)) damage.set(hit.featureId, { whole: false, severeWhole: false, hits: [] });
         damage.get(hit.featureId).hits.push({ eventId: hit.eventId, polygon: hit.polygon,
           cut: physicalIds.has(hit.eventId),
+          shared: columns.has(hit.eventId) && coveredBySurfaceMask(hit.featureId),
           severe: feature.severeOnly === true || severity.get(hit.eventId) === true });
       }
       const punchPolygons = [
@@ -967,7 +1023,10 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
       // Rebuild floor apertures only when the cut history or floor changes.
       // Moving the observer updates just the lightweight roof peek.
       const breachSignature = JSON.stringify([latestFloorSlabHits, latestRoofBreaches, surfaceCutKey]);
-      if (breachSignature !== latestBreachSignature) previousFloorSignature = '';
+      if (breachSignature !== latestBreachSignature) {
+        previousFloorSignature = '';
+        apertureCache.clear();
+      }
       latestBreachSignature = breachSignature;
       previousEvents = [...events];
       previousAssets = mapPackage.artAssets;
@@ -984,6 +1043,9 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
   }
 
   function reset() {
+    rims?.reset();
+    baseSvg.removeAttribute('data-retain-floor-art');
+    lastCommitted = [];
     updateSurfaceCuts([]);
     physicalIds.clear();
     for (const id of [...ruinRecords.keys()]) removeRuin(id, false);
@@ -1002,6 +1064,7 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     latestFloorSlabHits = [];
     latestRoofBreaches = [];
     latestBreachSignature = '';
+    apertureCache.clear();
     for (const [fid, group] of detachedFloorGroups) {
       const parent = floorGroupAnchors.get(fid) || baseSvg;
       parent.append(group);
@@ -1036,8 +1099,8 @@ export function createSceneRenderer({ baseSvg, mapPackage, getSceneEvents, getDa
     featureGeometry = new WeakMap(); cachedFeatureGeometry = 0;
   }
 
-  function dispose() { reset(); destroyed = true; }
-  return { render, reset, dispose, getDiagnostics: () => ({ renders: renderCount,
+  function dispose() { reset(); rims?.dispose(); destroyed = true; }
+  return { render, reset, dispose, getDiagnostics: () => ({ renders: renderCount, rims: rims?.diagnostics(),
     ruinObjects: ruinRecords.size, craterObjects: craterRecord ? 1 : 0, floodObjects: floodRecords.size,
     maskBuilds: maskBuildCount, reusedObjects: reusedObjectCount, lastRenderMs, maxRenderMs, lastDamagedFeatureVisits,
     cachedFeatureGeometry, cachedNodes: featureNodes.size, ruinObjectsLimit: featureById.size,
