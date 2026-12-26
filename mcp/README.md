@@ -73,7 +73,7 @@ mcp/
 
 在 `play`、`rules` 或 `all` 组使用 `preview_rule_card` 与 `apply_rule_card`。只读连接可做预览与导出。以下示例中的棋子、动作、落点和资源 ID 需要换成本局的实际值。
 
-**RPGmap v4.2.0 通用规则卡 v3**　对应[通用规则卡](../文档/通用规则卡使用说明.md)。`tokenId` 选择角色所在的实际棋子。旧的 v1/v2 命令继续可用。下表使用同一对工具，写入同样需要原参数和预览编号。
+**RPGmap v4.2.1 通用规则卡 v3**　对应[通用规则卡](../文档/通用规则卡使用说明.md)。`tokenId` 选择角色所在的实际棋子。旧的 v1/v2 命令继续可用。下表使用同一对工具，写入同样需要原参数和预览编号。
 
 | 操作 | 参数与结果 |
 | --- | --- |
@@ -137,6 +137,28 @@ mcp/
 - 先按原环预览。环位不足时列出可用的 `slotOptions`，让玩家决定是否代付、升阶或放弃。玩家选定后按该行设置 `slotLevel`、`heighten`、`prepareOnCast`、`preparedSlotId` 和 `metamagic` 中适用的参数，重新预览。普通代付不会提高有效环级，补准备需要确认准备条件。
 - 用 `effectChoice` 选择预览列出的模式，用 `powerValues` 传入能力要求的数值。多枚飞弹可按 `targetIds` 顺序传 `projectiles`。有后续次数的法术用 `repeatOf` 续用，沿用原结算的环级和选择，不再传新环位。材料和器材见 `components`，金额仅供核对。
 - 赋予被动时，`effects.modifier.rounds` 填正整数，或填 `null` 持续到解除。`recipient` 取 `target` 或 `caster`。PF1e 的轮数只在持有者参战且进入下一轮时扣减，脱战保留剩余轮数。GM 可用 `remove_buff` 提前移除。
+
+## 预览楼板破坏和跨层命中
+
+先调用 `query_area_targets`。以下示例从二楼向下破坏一层，预览时已计入本次攻击打开的缺口。请用当前地图的实际楼层 ID 和坐标替换示例值。
+
+```json
+{
+  "shape": "circle",
+  "origin": { "x": 12, "y": 16 },
+  "radiusMeters": 1.5,
+  "floorId": "L4-2",
+  "destructionEnabled": true,
+  "destructionMode": "progressive",
+  "destructionLayers": 1,
+  "damageFloorMode": "auto"
+}
+```
+
+确认后将相同参数传给 `cast_area_attack`，按需补充 `damageAmount` 或 `damageFormula`。可用 `targetTokenIds` 限定受伤目标。即使排除了某枚棋子，失去支撑时它仍会下落，坠落伤害由 GM 另算。
+
+- `damageFloorMode` 默认 `auto`，逐个目标检查已有或本次产生的洞口。`local` 仅限起点楼层，`all` 供 GM 强制跨层。
+- `destructionMode` 可选 `none`、`progressive`、`to_rubble`、`obliterate`，对应无破坏、破坏指定层数、炸成废墟、完全摧毁。完全摧毁时，新坑深度为零，`deepenMeters` 只加深已有坑洞。按楼层破坏时省略旧版材质参数 `maxMaterialTier`。
 
 ## 常用工具（完整契约以 tools/list 为准）
 

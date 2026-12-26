@@ -427,6 +427,8 @@ export function normalizeActionDefinition(raw = {}) {
     : null;
   const environmentDestruction = rawEnvDestruct ? {
     ...(envMode ? { mode: envMode } : {}),
+    ...(envMode === 'obliterate' && Number.isFinite(rawEnvDestruct.pitDepthMeters)
+      ? { pitDepthMeters: Math.max(0, Math.min(1000, rawEnvDestruct.pitDepthMeters)) } : {}),
     ...(cleanText(rawEnvDestruct.damageType, '', 24) ? { damageType: cleanText(rawEnvDestruct.damageType, '', 24).toLowerCase() } : {}),
     ...(rawEnvDestruct.maxMaterialTier !== undefined && rawEnvDestruct.maxMaterialTier !== null && rawEnvDestruct.maxMaterialTier !== ''
       ? { maxMaterialTier: rawEnvDestruct.maxMaterialTier }

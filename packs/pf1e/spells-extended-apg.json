@@ -4636,27 +4636,31 @@
       "spellResistance": "否",
       "components": "语言、姿势、器材",
       "description": "咒法系 (创造) · 标准动作 · 中距 · 1轮 + 每等级1轮 · 豁免 反射,通过则无效 · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "GM 可启用地形破坏，将范围贯通至坑底。请先裁定反射豁免并移开避险者。坠落伤害与持续时间由 GM 处理，地图不会自动复原。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
-        "mode": "self",
-        "boost": true,
+        "range": "medium",
+        "mode": "rect",
+        "size": 3,
         "noSr": true,
-        "manual": true
+        "environmentDestruction": {
+          "mode": "obliterate",
+          "maxDepthFeet": 30
+        }
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 2,
         "amount": 1
       },
       "targeting": {
-        "mode": "self",
+        "mode": "rect",
+        "sizeMeters": 3,
         "angleDeg": 90,
         "maxTargets": null,
         "includeAllies": true,
@@ -4670,7 +4674,17 @@
         "removeStatuses": [],
         "applyStatuses": []
       },
-      "terrain": null,
+      "terrain": {
+        "enabled": true,
+        "damageValue": 1,
+        "affectsDoors": true,
+        "affectsWalls": true,
+        "affectsDestructible": true
+      },
+      "environmentDestruction": {
+        "mode": "obliterate",
+        "pitDepthMeters": 3
+      },
       "icon": "sem:spell.conjuration.*",
       "focusGp": 10
     },

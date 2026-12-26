@@ -125,11 +125,13 @@ function planCast(state, payload, context, ability = false) {
   if (ability && (payload.areaId || payload.terrainEnabled || payload.includeAllies != null))
     issue('invalid_ability_options', '请使用主动卡已配置的范围和目标规则');
   if (player && (payload.areaId || payload.terrainEnabled)) issue('spell_gm_only', '仅 GM 可使用保存的范围或破坏地形');
-  const terrainEnabled = !player && payload.terrainEnabled === true && action.terrain.enabled;
+  const terrainEnabled = !player && payload.terrainEnabled === true && action.terrain.enabled &&
+    action.environmentDestruction?.mode !== 'none';
   const actorsById = new Map(world.actors.map(a => [a.id, a]));
-  const tokens = scene.tokens.filter(t => t.placement === 'map' && !t.hidden
-    && t.audienceVisibility !== 'vague' && (!floorId || resolveTokenFloorId(t, map) === floorId)
+  const visible = scene.tokens.filter(t => t.placement === 'map' && !t.hidden
+    && t.audienceVisibility !== 'vague'
     && (!player || !context.spellVisibleTokenIds || context.spellVisibleTokenIds.has(t.id)));
+  const tokens = visible.filter(t => !floorId || resolveTokenFloorId(t, map) === floorId);
   if (profile.repeat?.anchor && profile.repeatUse) {
     const anchor=profile.repeatUse.anchor;
     const holder=tokens.find(t=>t.id===anchor?.tokenId && t.actorId===anchor.actorId);
@@ -146,7 +148,8 @@ function planCast(state, payload, context, ability = false) {
   }
   const centres=combat?.impactCentres?.(profile,payload,tokens,point,origin,map,action,issue,isTargetInActionRange);
   if (centres) point={x:centres[0].x,y:centres[0].y};
-  const { stage, area, targets: candidates } = castArea({ action, casterToken, casterActor, actorsById, scene, tokens,
+  const { stage, area, targets: candidates } = castArea({ action, casterToken, casterActor, actorsById, scene,
+    tokens: areaSpell && map.floors?.length > 1 ? visible : tokens,
     origin, point, payload, ids, map, player, profile, floorId, terrainEnabled, issue, centres, combat });
   let targetPlan;
   if (combat?.castTargets) {
@@ -190,7 +193,7 @@ function planCast(state, payload, context, ability = false) {
   return { preview, code, profile, pipeline: {
     ward: profile.ward ? { x: origin.x, y: origin.y, sceneId: scene.id, floorId: floorId ?? null } : null,
     defenseFor: combat?.castDefense?.({ scene, world, ruleset, actorsById, floorId, map, casterToken, casterActor,
-      profile, action, ability, isAlly, resolveTokenActor, resolveStatuses }),
+      profile, action, ability, isAlly, resolveTokenActor, resolveStatuses, resolveTokenFloorId }),
     action, casterToken, casterActor, actorsById, scene, mapPackage: map, ruleset, terrainEnabled, rng: context.rng,
     statusDefinitions: world.statusDefinitions || [], situationalModifiers: ability ? null : context.spellModifiers,
     context: { activeAbility: ability, ...(noSaveFor && {noSaveFor}), ...(focused && {focusedTargetId}), protectionLedger:new Map(), metamagic: profile.metamagic, ...(profile.chain && { chainPrimary: targetIds[0] }), fear: profile.fear, saveTags: profile.saveTags, lighting: scene.settings?.lighting },
@@ -325,6 +328,7 @@ function applyCast(state, payload, context, ability) {
     fail(ability ? 'resource_conflict' : 'spell_slot_conflict', '资源已变化，请重新预览');
   const mode = world.settings?.combatResolutionMode === 'gm-review' ? 'gm-review' : 'auto';
   const rolled = ability ? executeActionPipeline(pipeline) : rollSpell(pipeline, profile);
+  if (pipeline.resolvedTargets.areaTerrain) rolled.terrain = pipeline.resolvedTargets.areaTerrain;
   spendAttackCharges(paid, casterTokenId, pipeline.context.protectionLedger, ruleset);
   const { resourceConsumed } = paid;
   if (resourceConsumed) resourceConsumed[flag] = true;

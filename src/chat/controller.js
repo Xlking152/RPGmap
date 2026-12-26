@@ -554,6 +554,25 @@ function renderFvttDamageRollHtml(seg) {
   </details>`;
 }
 
+function terrainLabel(terrain) {
+  const area = terrain.areaSnapshot;
+  if (area?.destructionVersion !== 2) return '破坏值 ' + (terrain.damageValue || 0);
+  if (terrain.destructionTier === 'L0') {
+    if (area.pitDepthMeters) return '造坑，深度至少 ' + area.pitDepthMeters + ' 米';
+    return area.deepenMeters ? '已有坑洞加深 ' + area.deepenMeters + ' 米' : '炸成坑洞';
+  }
+  if (terrain.destructionTier === 'L1') return '炸成废墟';
+  return '破坏 ' + (area.destructionLayers || 1) + ' 层';
+}
+
+function fallReport(data) {
+  const falls = data.undoSnapshot?.falls;
+  if (!Array.isArray(falls) || !falls.length) return '';
+  const names = new Map(data.targets?.map(t => [t.tokenId, t.targetName]));
+  const lines = falls.map(f => (names.get(f.tokenId) || f.tokenId) + ' ' + f.fallHeightMeters + ' 米');
+  return `<div class="chat-action-meta">坠落（伤害手算） · ${escapeHtml(lines.join('、'))}</div>`;
+}
+
 export function actionCardHtml(data, { isGm = false } = {}) {
   if (!data || typeof data !== 'object' || data.kind !== 'action-resolution') return '';
   const status = ACTION_STATUS_LABELS[data.status] ? data.status : 'applied';
@@ -679,10 +698,11 @@ export function actionCardHtml(data, { isGm = false } = {}) {
   }).join('');
 
   const terrain = data.terrain || null;
-  const hasTerrain = terrain && ((Array.isArray(terrain.affectedFeatureIds) && terrain.affectedFeatureIds.length > 0) || terrain.craterEnabled || terrain.damageValue > 0);
+  const hasTerrain = terrain && (terrain.enabled || terrain.applied);
   const terrainHtml = hasTerrain ? `<div class="chat-action-terrain">
-    <strong>地形破坏 · 破坏值 ${escapeHtml(String(terrain.damageValue || 0))}${terrain.applied ? '（已应用）' : ''}</strong>
-    <div class="chat-action-meta">预计影响 ${escapeHtml(String(terrain.affectedFeatureIds?.length || 0))} 个地物${terrain.craterEnabled ? ' · 形成弹坑' : ''}</div>
+    <strong>地形破坏 · ${escapeHtml(terrainLabel(terrain))}${terrain.applied ? '（已应用）' : ''}</strong>
+    ${terrain.affectedFeatureIds?.length || terrain.craterEnabled ? `<div class="chat-action-meta">${terrain.applied ? '影响' : '预计影响'} ${escapeHtml(String(terrain.affectedFeatureIds?.length || 0))} 个地物${terrain.craterEnabled ? ' · 形成弹坑' : ''}</div>` : ''}
+    ${isGm && terrain.applied ? fallReport(data) : ''}
     ${terrain.affectedFeatureIds?.length ? `<div class="chat-action-meta">${escapeHtml(terrain.affectedFeatureIds.slice(0, 8).join(', '))}${terrain.affectedFeatureIds.length > 8 ? '…' : ''}</div>` : ''}
     ${pending && isGm ? `<label><input type="checkbox" data-action-terrain="${resolutionId}" ${terrain.enabled ? 'checked' : ''}> 应用地形破坏</label>` : ''}
   </div>` : '';

@@ -76,7 +76,7 @@ export function createMovementFastPathSystem() {
           ruleset: api.ruleset, movementMode, verticalAction: options.verticalAction,
         });
         if (authoritative.valid) return clone({ valid: true, code: 'ok', points: [access.from, ...destinations],
-          distance: authoritative.costMeters, destination: access.destination, ...authoritative });
+          distance: authoritative.costMeters, destination: authoritative.supportedRoute?.at(-1) || access.destination, ...authoritative });
         return failure(authoritative.code || 'path_blocked', authoritative.reason, authoritative);
       }
 
@@ -126,7 +126,7 @@ export function createMovementFastPathSystem() {
               distance = validation.segments.reduce((sum, segment) => sum + segment.distanceMeters, 0);
               costMeters = validation.costMeters;
             }
-            expectedOrigins[tokenId] = origin;
+            expectedOrigins[tokenId] = token.floorId ? { ...origin, floorId: token.floorId } : origin;
           }
           // Both offline and LAN animation starts from committed document changes.
           // A render during prediction could otherwise enqueue the old canonical origin.
@@ -142,7 +142,9 @@ export function createMovementFastPathSystem() {
           });
           api.movement.invalidateNavigation?.();
           if (isCurrent(context)) api.emit?.('movement:committed', { results: result?.results || [] });
-          return { valid: true, code: 'ok', committed: true, distance, costMeters, destination: waypoints.at(-1), result };
+          const final = result?.results?.find(r => r.action === 'token.movePath')?.motion?.find(m => m.tokenId === leaderId)?.to;
+          if (final?.floorId) api.floors?.syncFromToken?.(api.tokens.get(leaderId));
+          return { valid: true, code: 'ok', committed: true, distance, costMeters, destination: final || waypoints.at(-1), result };
         } catch (error) {
           api.emit?.('token:move-cancelled', {
             id: String(leaderId), tokenId: String(leaderId), tokenIds,

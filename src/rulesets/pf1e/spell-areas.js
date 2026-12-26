@@ -64,8 +64,8 @@ export function rollMeteors(pipeline, impacts, { executeActionPipeline, pointInP
       action: { ...action, check, effects: { ...action.effects, damage: [damage] } },
       resolvedTargets: { ...resolvedTargets, targets, targetIds: targets.map((t) => t.id) },
     });
-  for (const { position, index, polygon } of impacts) {
-    const targets = resolvedTargets.targets.filter((t) => pointInPolygon(t, polygon));
+  for (const { position, index, polygon, targetIds } of impacts) {
+    const targets = resolvedTargets.targets.filter((t) => targetIds ? targetIds.includes(t.id) : pointInPolygon(t, polygon));
     if (!targets.length) continue;
     const focus = position.tokenId && targets.find((t) => t.id === position.tokenId);
     const label = '流星 ' + (index + 1);

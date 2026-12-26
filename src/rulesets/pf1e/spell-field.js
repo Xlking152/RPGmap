@@ -181,6 +181,12 @@ export function addFieldSpells(define) {
     );
   }
   define(
+    'create-pit',
+    'medium',
+    { mode: 'rect', size: 3, noSr: true, environmentDestruction: { mode: 'obliterate', maxDepthFeet: 30 } },
+    'GM 可启用地形破坏，将范围贯通至坑底。请先裁定反射豁免并移开避险者。坠落伤害与持续时间由 GM 处理，地图不会自动复原。'
+  );
+  define(
     'earthquake',
     'far',
     {
@@ -191,11 +197,12 @@ export function addFieldSpells(define) {
       against: 'earthquake',
       effectOptions: [
         option('open', '开阔地面', { status: 'prone', indefinite: true }),
-        option('rubble', '坍塌或落石', { formula: '8d6', element: blunt, physical: true }),
+        option('rubble', '坍塌或落石', { formula: '8d6', element: blunt, physical: true,
+          environmentDestruction: { mode: 'to_rubble', damageType: 'bludgeoning' } }),
         option('swamp', '沼泽、河湖与沙地', { fixedDc: 15, status: 'trapped', indefinite: true }),
       ],
     },
-    '选择地形。开阔地面另掷裂缝概率和反射。崩塌、掩埋、溺水和逃出由 GM 处理。'
+    '选择地形。坍塌或落石可由 GM 启用地形破坏，范围内变为废墟。开阔地面另掷裂缝概率和反射。掩埋、溺水和逃出由 GM 处理。'
   );
   define(
     'transmute-rock-to-mud',
@@ -206,8 +213,9 @@ export function addFieldSpells(define) {
   define(
     'meteor-swarm',
     'far',
-    { ...circle(12), ...ref, meteors: true, formula: '6d6', element: fire },
-    '默认四颗同一落点，也可分别固定坐标或选直击目标。直击未中按目标中心近似最近角。分别豁免，合计火焰伤害只扣一次抗力。'
+    { ...circle(12), ...ref, meteors: true, formula: '6d6', element: fire,
+      environmentDestruction: { mode: 'to_rubble', damageType: 'fire' } },
+    '默认四颗同一落点，也可分别固定坐标或选直击目标。直击未中按目标中心近似最近角。分别豁免，合计火焰伤害只扣一次抗力。GM 可启用地形破坏，各落点范围变为废墟。'
   );
   define(
     'explosive-runes',

@@ -1,5 +1,6 @@
 import { attackAreaToPolygon, distanceMeters, pointInPolygon } from '../engine/geometry.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
+import { previewActionArea } from './area-impact.js';
 import {
   defaultDispositionForActorType,
   normalizeDisposition,
@@ -174,8 +175,11 @@ export function resolveActionTargets({
   headingDeg = null,
   explicitTargetIds = [],
   scene = null,
+  terrainScene = scene,
   actorsById = new Map(),
   mapPackage = null,
+  terrainEnabled = undefined,
+  geometryOnly = false,
 } = {}) {
   const tokens = Array.isArray(scene?.tokens) ? scene.tokens : [];
   const tokenMap = new Map(tokens.map(token => [String(token.id), token]));
@@ -205,6 +209,7 @@ export function resolveActionTargets({
 
   let selected = [];
   let polygon = null;
+  let areaTerrain;
   const outOfRangeTargetIds = [];
   const outOfRangeTargets = [];
   let targetPointOutOfRange = false;
@@ -261,13 +266,21 @@ export function resolveActionTargets({
         targetPointOutOfRange = true;
       }
     }
-    polygon = attackAreaToPolygon(areaSnapshot);
-    if (!targetPointOutOfRange) {
+    if (!geometryOnly) polygon = attackAreaToPolygon(areaSnapshot);
+    if (!geometryOnly && !targetPointOutOfRange) {
       const floor = casterToken && resolveTokenFloorId(casterToken, mapPackage);
+      const layered = mapPackage && (mapPackage.floors?.length > 1 || mapPackage.destructionRules || action.environmentDestruction);
+      const impact = layered && previewActionArea({
+        scene: terrainScene || { tokens }, map: mapPackage, action, area: areaSnapshot, casterToken, floorId: floor,
+        terrainEnabled: terrainEnabled !== false && !!action.terrain?.enabled && action.terrain.damageValue > 0 &&
+          action.environmentDestruction?.mode !== 'none',
+      });
+      areaTerrain = impact?.areaTerrain;
       selected = tokens.filter(token => {
         const point = tokenPoint(token);
-        return point && token.hidden !== true && (!floor || resolveTokenFloorId(token, mapPackage) === floor)
-          && pointInPolygon(point, polygon) && allowToken(token);
+        return point && token.hidden !== true &&
+          (impact ? impact.targetIds.has(token.id) :
+            (!floor || resolveTokenFloorId(token, mapPackage) === floor) && pointInPolygon(point, polygon)) && allowToken(token);
       });
       if (action.targeting.maxTargets) selected = selected.slice(0, action.targeting.maxTargets);
     }
@@ -278,6 +291,7 @@ export function resolveActionTargets({
     origin: resolvedOrigin,
     targetPoint: targetPoint || resolvedOrigin,
     areaSnapshot,
+    ...(areaTerrain && { areaTerrain }),
     polygon,
     targets: selected,
     targetIds: selected.map(token => String(token.id)),

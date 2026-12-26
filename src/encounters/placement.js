@@ -1,7 +1,7 @@
 import { createActorFromCompendium } from '../entities/model.js';
 import { normalizeTokenDiameterMeters } from '../elevation/model.js';
 import { allocateSpawnSlots } from '../spatial/kernel.js';
-import { isFeatureOnFloor, primaryFloorId, resolveFloorRecord, resolveTokenFloorId } from '../engine/floors.js';
+import { primaryFloorId, resolveFloorRecord, resolveTokenFloorId } from '../engine/floors.js';
 
 export const MAX_ENCOUNTER_SIZE = 16;
 
@@ -53,8 +53,7 @@ export function planEncounter({
   }
   if (count > MAX_ENCOUNTER_SIZE || !Number.isFinite(diameter) || diameter > 12) fail('每次可放置 1 至 16 枚棋子，最大直径 12 米');
   const occupied = scene.tokens.filter(token => token.placement === 'map' && resolveTokenFloorId(token, map) === floorId);
-  const level = { ...map, features: (map.features || []).filter(feature => isFeatureOnFloor(feature, floorId, map)) };
-  const slots = allocateSpawnSlots(level, scene, { x, y }, count, {
+  const slots = allocateSpawnSlots(map, scene, { x, y, floorId }, count, {
     occupiedPositions: occupied, formation, diameterMeters: diameter, minClearanceMeters: diameter,
   });
   const scale = map.metersPerUnit || 1;

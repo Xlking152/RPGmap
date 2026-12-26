@@ -67,7 +67,7 @@ test('published PF1e catalogue is public, cached, matches source identities and 
   for (const [category,count] of [['weapon',118],['maneuver',10],['feat',178],['trait',252]]) {
     assert.equal(index.search({category}).length,count);
   }
-  assert.deepEqual(['automatic','assisted','manual'].map(mode=>index.search({kind:'spell',mode}).length),[39,941,769]);
+  assert.deepEqual(['automatic','assisted','manual'].map(mode=>index.search({kind:'spell',mode}).length),[39,942,768]);
   await assert.rejects(service.install(pf,{pack:pack('skills')},{role:'gm'}),/规则提供/);
 });
 

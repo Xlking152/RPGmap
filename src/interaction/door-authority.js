@@ -1,6 +1,9 @@
-import { isFeatureOnFloor, resolveTokenFloorId } from '../engine/floors.js';
+import { isFeatureOnFloor, resolveFloorRecord, resolveTokenFloorId } from '../engine/floors.js';
 import { deriveSceneState } from '../engine/state.js';
+import { floorBase } from '../engine/support.js';
 import { effectiveFeatureOpen } from '../world/feature-states.js';
+import { shapeDamagePolygons } from '../vision/occlusion-model.js';
+import { polygonDifference } from '../engine/geometry.js';
 import {
   deriveVisionOccluders,
   inspectLineOfSight,
@@ -62,6 +65,19 @@ export function isDoorOpenable(feature) {
     || feature?.capabilities?.actions?.close === true;
 }
 
+export function isDoorDestroyed(feature, derived, mapPackage) {
+  if ((derived.destroyedObjectIds || []).some(id => String(id) === String(feature.id))) return true;
+  let remaining = polygonForFeature(feature);
+  if (!remaining.length) return false;
+  const cuts = (derived.clipHits || []).filter(hit => hit.featureId === feature.id).map(hit => hit.polygon);
+  if (feature.occlusionShapeId) cuts.push(...shapeDamagePolygons(feature.occlusionShapeId, feature.floorId, derived));
+  for (const cut of cuts) {
+    remaining = polygonDifference(remaining, cut, { metersPerUnit: mapPackage.metersPerUnit });
+    if (!remaining.length) return true;
+  }
+  return false;
+}
+
 export function validateDoorInteraction({ scene, token, feature, mapPackage, action, source = {} } = {}) {
   if (!scene || !feature || !mapPackage) return failure('door_target_invalid');
   if (!['open', 'close'].includes(String(action))) return failure('door_action_invalid');
@@ -74,7 +90,7 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
   }
   const state = scene.featureStates?.[String(feature.id)] || {};
   const derived = deriveSceneState(scene.sceneEvents || []);
-  if ((derived.destroyedObjectIds || []).map(String).includes(String(feature.id))) return failure('door_destroyed');
+  if (isDoorDestroyed(feature, derived, mapPackage)) return failure('door_destroyed');
   const locked = state.locked === true || (state.locked !== false && feature.interaction?.locked === true);
   if (!isGm) {
     const visibility = feature.visibility || {};
@@ -88,9 +104,9 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
     ? { x: Number(token.x), y: Number(token.y), elevationMeters: Number(token.elevationMeters) || 0 }
     : null;
   const nearest = actorPoint ? nearestPointOnPolygon(actorPoint, polygon) : null;
-  const target = nearest?.point
-    ? { ...nearest.point, elevationMeters: fallbackTarget?.elevationMeters || 0 }
-    : fallbackTarget;
+  const target = nearest?.point || fallbackTarget;
+  const floor = resolveFloorRecord(mapPackage, feature.floorId);
+  if (target) target.elevationMeters = floorBase(floor);
   if (!target && !isGm) return failure('door_position_missing');
   if (isGm) return Object.freeze({ valid: true, code: 'ok', distanceMeters: 0, rangeMeters: 0, target });
   const rangeMeters = Math.max(0, Number(scene.settings?.defaultDoorInteractionRangeMeters) || 2);
@@ -105,7 +121,7 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
       reason: `距离门过远（当前 ${distanceMeters.toFixed(2)} m，需 ≤ ${rangeMeters} m）` });
   }
   if (!isGm) {
-    const occluders = deriveVisionOccluders(mapPackage, scene, derived);
+    const occluders = deriveVisionOccluders(mapPackage, scene, derived, { floorId: resolveTokenFloorId(token, mapPackage) });
     const sight = inspectLineOfSight({
       from: { ...actorPoint, allowHostExemption: true }, to: target, occluders, metersPerUnit,
       excludedFeatureIds: [String(feature.id)], applySourceHostExemption: true,

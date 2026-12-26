@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMapArchive } from '../src/packages/map-archive.js';
+import { applySurfaceLayers, surfaceLayerPlan, surfaceDestructionRules, treeTrunk } from '../src/map-package/surface-layers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -201,6 +202,18 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   const repoRoot = options.repoRoot ? path.resolve(options.repoRoot) : ROOT;
   const sourcePath = path.join(absDir, 'map-source.json');
   const source = JSON.parse(await readFile(sourcePath, 'utf8'));
+  // Existing archives declare L3 as a rubble texture. Preserve their byte
+  // layout on export, while accepting the six-layer format for new boards.
+  const sixLayers = source.surfaceLayerVersion === 2 || source.L5 !== undefined
+    || source.L3?.waterBodies !== undefined || source.L3?.liquidBodies !== undefined
+    || (source.surfaceLayerVersion !== 1 && source.L3 === undefined && source.L2?.waterBodies === undefined);
+  if (source.L5 !== undefined && !Array.isArray(source.L5)) throw new TypeError('L5 must be an array');
+  const rubble = sixLayers ? source.L1 : source.L3;
+  const difficultTerrainZones = [];
+  for (const zone of [...(source.difficultTerrainZones || []), ...(source.L2?.difficultTerrainZones || [])]) {
+    difficultTerrainZones.push({ id: zone.id || 'difficult-' + (difficultTerrainZones.length + 1),
+      ...(zone.floorId ? { floorId: zone.floorId } : {}), polygon: resolveEntityPolygon(zone) });
+  }
 
   const indexPath = path.join(repoRoot, '素材库', '资源索引.json');
   const assetIndex = options.assetIndex !== undefined
@@ -345,10 +358,11 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   const isPaintedBaseMode = Boolean(effectiveBaseImage);
 
   const l0Tex = await resolveLayerTexture(source.L0, true, 'assets/crater-l0.svg', DEFAULT_CRATER_SVG);
-  const l1Tex = await resolveLayerTexture(source.L1, true, 'assets/scorch-l1.svg', DEFAULT_SCORCH_SVG);
+  const l1Tex = await resolveLayerTexture(source.L1, true, sixLayers ? 'assets/ruins-l1.svg' : 'assets/scorch-l1.svg',
+    sixLayers ? DEFAULT_RUIN_SVG : DEFAULT_SCORCH_SVG);
   const l2Tex = await resolveLayerTexture(source.L2, false, null, null);
-  const l3Tex = await resolveLayerTexture(source.L3, true, 'assets/ruins-default.svg', DEFAULT_RUIN_SVG);
-  const l3Entry = source.L3?.assetId ? indexById.get(String(source.L3.assetId)) : null;
+  const l3Tex = sixLayers ? l1Tex : await resolveLayerTexture(rubble, true, 'assets/ruins-default.svg', DEFAULT_RUIN_SVG);
+  const l3Entry = rubble?.assetId ? indexById.get(String(rubble.assetId)) : null;
 
   const rawDecals = source.artAssets?.decals || source.decals;
   const resolvedDecals = {};
@@ -388,18 +402,18 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     },
   };
 
-  if (source.L3?.assetId && l3Tex) {
-    artAssets.ruins[String(source.L3.assetId)] = { normal: l3Tex, severe: l1Tex };
+  if (rubble?.assetId && l3Tex) {
+    artAssets.ruins[String(rubble.assetId)] = { normal: l3Tex, severe: l1Tex };
   }
-  if (Array.isArray(source.L3?.variants)) {
-    for (const variant of source.L3.variants) {
+  if (Array.isArray(rubble?.variants)) {
+    for (const variant of rubble.variants) {
       const vid = typeof variant === 'string' ? variant : variant?.assetId;
       const loaded = await ensureAssetById(vid);
       if (loaded) artAssets.ruins[String(vid)] = { normal: loaded.rel, severe: l1Tex };
     }
-  } else if (source.L3?.secondaryAssetId) {
-    const loaded = await ensureAssetById(source.L3.secondaryAssetId);
-    if (loaded) artAssets.ruins[String(source.L3.secondaryAssetId)] = { normal: loaded.rel, severe: l1Tex };
+  } else if (rubble?.secondaryAssetId) {
+    const loaded = await ensureAssetById(rubble.secondaryAssetId);
+    if (loaded) artAssets.ruins[String(rubble.secondaryAssetId)] = { normal: loaded.rel, severe: l1Tex };
   }
 
   registerTilePattern('standard-l0-crater', artAssets.craterL0, tileSizeMeters);
@@ -416,6 +430,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     const patch = rawPatches[p];
     const poly = resolveEntityPolygon(patch);
     const patchId = String(patch.id || `patch-${p + 1}`);
+    if (patch.difficultTerrain === true) difficultTerrainZones.push({ id: 'patch-' + patchId, polygon: poly });
     const loaded = await ensureAssetById(patch.assetId);
     const shouldFeather = patch.feather !== false;
     let fill = escapeXml(patch.fill || '#b9ae93');
@@ -517,17 +532,17 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   }
 
   // Water bodies & riverbank decals
-  const rawWaterBodies = Array.isArray(source.L2?.waterBodies)
-    ? source.L2.waterBodies
-    : (Array.isArray(source.liquidBodies) ? source.liquidBodies : []);
+  const rawWaterBodies = source.L3?.liquidBodies ?? source.L3?.waterBodies ?? source.L2?.waterBodies ?? source.liquidBodies ?? [];
+  if (!Array.isArray(rawWaterBodies)) throw new TypeError('Liquid bodies must be an array');
   const liquidBodies = [];
   const waterSvgParts = [];
   for (let w = 0; w < rawWaterBodies.length; w += 1) {
     const body = rawWaterBodies[w];
     const polygon = resolveEntityPolygon(body);
     const waterId = String(body.id || `water-${w + 1}`);
-    const loaded = await ensureAssetById(body.assetId || source.L2?.waterAssetId);
-    let fill = '#4f8290';
+    const loaded = await ensureAssetById(body.assetId || source.L3?.waterAssetId || source.L2?.waterAssetId);
+    const isWater = body.isWater !== false && (!body.kind || body.kind === 'water');
+    let fill = escapeXml(body.fill || (isWater ? '#4f8290' : '#d15d25'));
     if (loaded) {
       const patId = registerTilePattern(`standard-l2-water-${w + 1}`, loaded.rel, tileSizeMeters);
       fill = `url(#${patId})`;
@@ -536,7 +551,8 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     liquidBodies.push({
       id: waterId,
       ...(body.name ? { name: String(body.name) } : {}),
-      isWater: body.isWater !== false,
+      isWater,
+      ...(sixLayers ? { kind: String(body.kind || (isWater ? 'water' : 'liquid')) } : {}),
       waterLevelMeters: body.waterLevelMeters !== undefined ? Number(body.waterLevelMeters) : 0,
       polygon,
     });
@@ -552,7 +568,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     );
   }
 
-  const bankDecals = Array.isArray(source.L2?.bankDecals) ? source.L2.bankDecals : [];
+  const bankDecals = source.L3?.bankDecals ?? source.L2?.bankDecals ?? [];
   for (let b = 0; b < bankDecals.length; b += 1) {
     const decal = bankDecals[b];
     const loaded = await ensureAssetById(decal.assetId);
@@ -609,9 +625,13 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   }
 
   // L4 entities & attached doors
-  const rawEntities = Array.isArray(source.L4) ? source.L4 : (Array.isArray(source.entities) ? source.entities : []);
+  const rawEntities = [
+    ...(Array.isArray(source.L4) ? source.L4 : (Array.isArray(source.entities) ? source.entities : [])),
+    ...(source.L5 || []).map(item => ({ category: 'prop', ...item, layer: 'L5' })),
+  ];
   const features = [];
   const featureSvgParts = [];
+  const l5SvgParts = [];
   const ruinSvgParts = [];
   const labelSvgParts = [];
 
@@ -620,6 +640,10 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     const id = String(entity.id || `entity-${i + 1}`);
     const name = String(entity.name || id);
     const category = String(entity.category || 'building');
+    const decor = sixLayers && (entity.layer === 'L5' || ['prop', 'vegetation'].includes(category));
+    const entityLayer = decor ? 'L5' : 'L4';
+    const visualParts = decor ? l5SvgParts : featureSvgParts;
+    if (decor && (entity.doors?.length || entity.windows?.length)) throw new Error('L5 decoration cannot host doors or windows');
     const material = MATERIAL_DEFAULTS[entity.material]
       ? entity.material
       : (category === 'bridge' || category === 'tree' || category === 'vegetation' ? 'wood' : 'stone');
@@ -634,25 +658,26 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     } : entity);
     const center = polygonCenter(polygon);
     const box = polygonBox(polygon);
-    const bridgeOverWater = entity.bridgeOverWater === true;
+    const bridgeOverWater = !decor && entity.bridgeOverWater === true;
     const isDestructible = entity.destructible !== false && entity.capabilities?.destructible !== false;
-    const blocksMovement = entity.blocksMovement !== undefined
+    const blocksMovement = decor ? false : entity.blocksMovement !== undefined
       ? entity.blocksMovement === true
       : (category !== 'bridge' && !bridgeOverWater);
-    const blocksVision = entity.blocksVision !== undefined
+    const blocksVision = decor ? false : entity.blocksVision !== undefined
       ? entity.blocksVision === true
       : (blocksMovement && category !== 'water');
-    const blockingHeightMeters = entity.blockingHeightMeters !== undefined
+    const blockingHeightMeters = decor ? 0 : entity.blockingHeightMeters !== undefined
       ? Number(entity.blockingHeightMeters)
       : (blocksMovement ? 3 : 0);
+    const trunk = sixLayers && !decor && category === 'tree' ? treeTrunk(center, entity.trunkDiameterMeters) : null;
 
     let assetLoaded = null;
-    let ruinAssetId = entity.ruinAssetId ? String(entity.ruinAssetId) : undefined;
+    let ruinAssetId = !decor && entity.ruinAssetId ? String(entity.ruinAssetId) : undefined;
     const ruinStyle = String(entity.ruinStyle || matDef.ruinStyle);
 
     if (entity.assetId) {
       assetLoaded = await ensureAssetById(entity.assetId);
-      if (assetLoaded?.entry?.ruinAssetId && !ruinAssetId) {
+      if (!decor && assetLoaded?.entry?.ruinAssetId && !ruinAssetId) {
         ruinAssetId = String(assetLoaded.entry.ruinAssetId);
       }
     }
@@ -674,6 +699,8 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       ? entity.floorId.trim()
       : (hasFloors ? primaryFloorId : undefined);
     const floorAttr = rawEntityFloorId ? ` data-floor-id="${escapeXml(rawEntityFloorId)}"` : '';
+    if (entity.difficultTerrain === true) difficultTerrainZones.push({ id: 'feature-' + id,
+      ...(rawEntityFloorId ? { floorId: rawEntityFloorId } : {}), polygon });
     const floorBaseHref = rawEntityFloorId
       ? (floorBaseImageMap.get(rawEntityFloorId) || effectiveBaseImage)
       : effectiveBaseImage;
@@ -689,7 +716,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       id,
       name,
       category,
-      layer: 'L4',
+      layer: entityLayer,
       ...(rawEntityFloorId ? { floorId: rawEntityFloorId } : {}),
       mode: category === 'wall' ? 'clip' : 'object',
       geometry: { type: 'polygon', points: polygon },
@@ -710,14 +737,15 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
           blocks: blocksMovement,
           ...(category === 'bridge' || bridgeOverWater ? { surface: 'bridge' } : {}),
           ...(blocksMovement ? { blockingHeightMeters } : {}),
+          ...(trunk ? { blockingPolygon: trunk } : {}),
           passableWhenDestroyed: true,
         },
-        ...(blocksVision ? { vision: { occluder: true, blockingHeightMeters } } : {}),
+        ...(blocksVision ? { vision: { occluder: true, blockingHeightMeters, ...(trunk ? { polygon: trunk } : {}) } } : {}),
       },
     };
     features.push(feature);
 
-    if (!bridgeOverWater && isDestructible) {
+    if (!sixLayers && !bridgeOverWater && isDestructible) {
       if (resolvedRuinLoaded && !isSeamlessEntry(resolvedRuinLoaded.entry)) {
         ruinSvgParts.push(
           `<g data-ruin-for="${escapeXml(id)}"${floorAttr}><image href="${escapeXml(resolvedRuinLoaded.rel)}" x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="xMidYMid meet"/></g>`,
@@ -746,8 +774,8 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       extraDefs.push(
         `    <clipPath id="${escapeXml(sliceClipId)}" clipPathUnits="userSpaceOnUse"><polygon points="${pointsToAttr(polygon)}"/></clipPath>`,
       );
-      featureSvgParts.push(
-        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${floorAttr} data-base-slice="true">` +
+      visualParts.push(
+        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="${entityLayer}"${floorAttr} data-base-slice="true">` +
         `<image href="${escapeXml(floorBaseHref)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${escapeXml(sliceClipId)})"/>` +
         `</g>`,
       );
@@ -768,12 +796,12 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
         fillMode,
         extraDefs,
       });
-      featureSvgParts.push(
-        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${floorAttr}${filterAttr}>${innerImg}</g>`,
+      visualParts.push(
+        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="${entityLayer}"${floorAttr}${filterAttr}>${innerImg}</g>`,
       );
     } else {
-      featureSvgParts.push(
-        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="L4"${floorAttr}${filterAttr}><polygon points="${pointsToAttr(polygon)}" fill="${escapeXml(entity.fill || matDef.fill)}" stroke="${escapeXml(entity.stroke || matDef.stroke)}" stroke-width="0.18"/></g>`,
+      visualParts.push(
+        `<g id="feature-${escapeXml(id)}" data-feature-id="${escapeXml(id)}" data-layer="${entityLayer}"${floorAttr}${filterAttr}><polygon points="${pointsToAttr(polygon)}" fill="${escapeXml(entity.fill || matDef.fill)}" stroke="${escapeXml(entity.stroke || matDef.stroke)}" stroke-width="0.18"/></g>`,
       );
     }
     if (entity.showLabel === true) {
@@ -1230,7 +1258,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   const groundFill = l2Tex ? 'url(#standard-l2-ground)' : escapeXml(source.L2?.fill || '#c9c5b0');
   const l2BaseSvg = isPaintedBaseMode
     ? `<image id="base-painted-l2" href="${escapeXml(effectiveBaseImage)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice"/>`
-    : `<rect width="${width}" height="${height}" fill="${groundFill}"/>${l2PatchSvgParts.join('')}${elevSvgParts.join('')}${waterSvgParts.join('')}${primaryFloorInteriorDecors.join('')}${l2DecorParts.join('')}`;
+    : `<rect width="${width}" height="${height}" fill="${groundFill}"/>${l2PatchSvgParts.join('')}${elevSvgParts.join('')}${sixLayers ? '' : waterSvgParts.join('')}${primaryFloorInteriorDecors.join('')}${l2DecorParts.join('')}`;
 
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
@@ -1243,9 +1271,11 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     `  <g id="layer-l0" data-layer="L0"><rect width="${width}" height="${height}" fill="url(#standard-l0-crater)" opacity="0.01"/></g>`,
     `  <g id="layer-l1" data-layer="L1"><rect width="${width}" height="${height}" fill="url(#standard-l1-scorch)" opacity="0.01"/></g>`,
     `  <g id="layer-l2" data-layer="L2">${l2BaseSvg}</g>`,
-    `  <g id="layer-l3" data-layer="L3" opacity="0">${ruinSvgParts.join('')}</g>`,
+    sixLayers ? `  <g id="layer-l3" data-layer="L3">${waterSvgParts.join('')}</g>`
+      : `  <g id="layer-l3" data-layer="L3" opacity="0">${ruinSvgParts.join('')}</g>`,
     ...nonRoofFloorOverlaySvgParts,
     `  <g id="layer-l4" data-layer="L4">${isPaintedBaseMode ? '' : l4DecorParts.join('')}${featureSvgParts.join('')}</g>`,
+    ...(sixLayers ? [`  <g id="layer-l5" data-layer="L5">${l5SvgParts.join('')}</g>`] : []),
     ...roofFloorOverlaySvgParts,
     `  <g id="layer-labels" data-layer="labels">${labelSvgParts.join('')}</g>`,
     '</svg>',
@@ -1339,7 +1369,8 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     })(),
     ...(hasFloors ? { floors } : {}),
     ...(portals?.length ? { portals } : {}),
-    layerPlan: [
+    ...(sixLayers ? { surfaceLayerVersion: 2 } : {}),
+    layerPlan: sixLayers ? surfaceLayerPlan() : [
       { id: 'L0', role: 'base', sourceLayers: ['L0'] },
       { id: 'L1', role: 'terrain', sourceLayers: ['L1'] },
       { id: 'L2', role: 'liquid', sourceLayers: ['L2'] },
@@ -1360,8 +1391,9 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
       }) },
     } : {}),
     ...(terrainElevationZones.length ? { terrainElevationZones } : {}),
+    ...(difficultTerrainZones.length ? { difficultTerrainZones } : {}),
     artAssets,
-    destructionRules: {
+    destructionRules: sixLayers ? surfaceDestructionRules : {
       layers: ['L0', 'L1', 'L2', 'L3', 'L4'],
       progressive: true,
       craterDepthStepFeet: 5,
@@ -1376,7 +1408,7 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
     },
   };
 
-  return { data, svg, assets, source };
+  return { data, svg, assets, source, runtimeData: applySurfaceLayers(data) };
 }
 
 async function runCli() {

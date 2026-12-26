@@ -1,6 +1,6 @@
 ---
 name: rpgmap-map-authoring
-description: RPGmap v3.7.0+ 标准战术地图制作与校验工作流。涵盖题材与格数规划、查阅 素材库/资源索引.json、编写声明式 map-source.json、调用 build-standard-map.mjs 装配 5 层可破坏静态 SVG、运行 validate-map-source.mjs 打包前质量门禁以及打包导出 .rpgmap 外置归档。
+description: RPGmap 标准战术地图制作与校验工作流。涵盖题材与格数规划、查阅 素材库/资源索引.json、编写声明式 map-source.json、调用 build-standard-map.mjs 装配六层可破坏静态 SVG、运行 validate-map-source.mjs 打包前质量门禁以及打包导出 .rpgmap 外置归档。
 ---
 
 # RPGmap 标准地图制作指南（v3.7.0+）
@@ -12,10 +12,10 @@ description: RPGmap v3.7.0+ 标准战术地图制作与校验工作流。涵盖�
    - 标准比例：`1 格 = 5 ft = 1.5 m`，素材绘制基准 `pixelsPerGrid: 128`；逻辑地图坐标默认米制（`metersPerUnit: 1`，`width = gridCols * gridSizeMeters`，`height = gridRows * gridSizeMeters`）。
 2. **查阅公共素材索引**：
    - 打开 `素材库/资源索引.json`（`formatVersion: 2`，Schema 见 `素材库/schema/asset-index.v2.schema.json`）。
-   - 优先选用 `pairingMode: "paired"` 的 L4/L3 成对单体资产（确认二者像素尺寸完全一致）；缺失贴图时可留空 `assetId`，由装配器生成干净的占位矢量图元和默认废墟底纹。
+   - 旧素材库中的 L4/L3 配对仍指实体和对应残骸，沿用 `pairingMode: "paired"` 时确认像素尺寸一致。新图的废墟底纹填在 `L1`，优先用无缝贴图。留空 `assetId` 可自动生成占位图元和默认底纹。
    - **禁止把整个 `素材库/` 打包进地图包**，仅将本图实际引用的素材复制进 `.rpgmap` 的 `assets/`。
 3. **编写声明式 `map-source.json`**：
-   - 在 `maps/<map-id>/map-source.json`（或临时制作目录）声明元信息、`L0`/`L1`/`L2`、`terrainElevationZones`、`L4` 实体与门、`spawnPoints`、`viewpoints`。
+   - 在 `maps/<map-id>/map-source.json`（或临时制作目录）声明元信息。v4.2 新图使用 `surfaceLayerVersion: 2`，按下表填写 L0 至 L5，再添加楼层、出生点与视点。
 4. **运行装配器与自动化质量门禁**：
    ```powershell
    # 仅校验声明式源目录（自动调用 build-standard-map 装配后校验）
@@ -31,24 +31,28 @@ description: RPGmap v3.7.0+ 标准战术地图制作与校验工作流。涵盖�
    - 地图包仅通过 `.rpgmap` 归档外置交付（桌面端放入 `resources/bundled-maps/`），严禁将散装地图源码、`runtime.svg` 或动态居民精灵混入 `resources/app/`。
    - 已发布的地图版本与指纹不可原地覆盖，内容变更必须升级地图 `version`。
 
-## 二、5 层可破坏与核心契约速查
+## 二、v4.2 六层地图与核心契约速查
 
 | 层次 / 字段 | 职责与递进规则 | 关键必填 / 可选字段 |
 | --- | --- | --- |
-| **L0**（完全破坏区） | 深炸坑、裸露基岩；继续受击每次加深 `-5 ft` / `-1.524 m` | 可选 `L0.assetId` 或 `L0.file`（缺省自动内联深坑 SVG） |
-| **L1**（轻型破坏区） | 焦土、龟裂地表、浅坑 | 可选 `L1.assetId` 或 `L1.file`（缺省自动内联焦土 SVG） |
-| **L2**（标准地表与水体） | 常规地表与水体；水体免疫陆地炸坑 | `L2.waterBodies[]`: `{ id, isWater: true, waterLevelMeters, polygon }` |
-| **L3**（实体专属废墟） | 建筑瓦砾、倒木残桩；无遮挡/无高度/可通行，`terrainTag: "rubble"` | 可破坏 L4 必须能解析到 `ruinAssetId` / `artAssets.ruins` / `artAssets.rubbleAtlas` |
-| **L4**（完好实体） | 建筑、墙体、树木、桥梁、门；带高度、2D 视野遮挡与碰撞 | `id`, `category`, `material`, `polygon`/`x,y,width,height`, `blockingHeightMeters`, `doors[]`, `bridgeOverWater` |
-| **桥梁 (`bridgeOverWater`)** | 跨水桥面：第 1 击打穿 L4 直接露出 L2 水面，不生成陆地 L3 废墟或 L1/L0 坑 | `bridgeOverWater: true`, `blocksMovement: false`, `blocksVision: false` |
+| **L0 坑洞** | 首次完全摧毁默认深度 0 米，再次摧毁可加深重叠区。困难地形，无视野遮挡 | 可选 `L0.assetId` 或 `L0.file` |
+| **L1 废墟** | 破坏范围整片显示，只有困难地形 | 可选 `L1.assetId` 或 `L1.file` |
+| **L2 地表** | 草地、碎石、土路等，默认普通地形 | `L2.patches[]` 内按需加 `difficultTerrain: true` |
+| **L3 流体** | 水、岩浆等静态区域 | `L3.liquidBodies[]`，如 `{ id, kind: "water", waterLevelMeters, polygon }` 或 `{ id, kind: "lava", polygon }` |
+| **L4 结构** | 楼板、墙、门窗、桥与树干。墙在其高度内阻挡移动和视线 | `L4[]` 填 `id`、`floorId`、`category`、`polygon` 或 `x,y,width,height`，可设 `blockingHeightMeters`、`doors[]` |
+| **L5 装饰** | 贴地家具、杂物、灌木等，默认可穿过，不遮挡视线，无高度 | `L5[]` 填位置和所属 `floorId`，仅按需加 `difficultTerrain: true` |
+| **桥梁 (`bridgeOverWater`)** | 以跨水桥为中心破坏一层时露出下方 L3 水面 | `bridgeOverWater: true`, `blocksMovement: false`, `blocksVision: false` |
 | **高程区 (`terrainElevationZones`)** | 连续正负地表高程（负高程洼地可触发静态灌水，正高程山丘支持山顶俯视） | `{ id, kind: "depression" \| "hill", elevationMeters, polygon }` |
 | **静态灌水 (`floodRules`)** | 事件驱动确定性 BFS：当低洼区 `elevationMeters < waterLevelMeters` 且与水体连通（无完好 L4 墙阻隔）时标记为 `flooded` | 装配器默认注入 `mode: "static-bfs"` |
 | **命名出生点 (`spawnPoints`)** | 供 MCP `get_map_state` 与 `transition_scene_tokens` 跨图迁团与队形排布使用 | `{ id, name, label?, x, y, elevationMeters?, radiusMeters=4.5, facingDeg?, defaultFormation: "compact" \| "spread" }` |
 
-递进打穿链路：
-- 有 L4 实体（非桥梁）：`L4 → L3 → L1 → L0`（继续击打 L0 按 `-5 / -10 / -15 ft` 累加深度）。
-- `bridgeOverWater: true` 实体：`L4 → L2 水面`。
-- 空地 L2：`L2 → L1 → L0`；水体区域在 L2 拦截跳过陆地破坏。
+**楼层与判定**
+
+- 用 `floors[]` 声明 `L4-1`、`L4-2` 等，按 `floorIndex` 从 0 起排列，填写 `baseElevationMeters`。上层用 `floorSlab.polygon` 定义承重面，`cutoutPolygon` 定义绘图轮廓。相同坐标的楼层共用一张地图，楼梯连接可标 `stair: true`。
+- 树用 L4 的 `category: "tree"`。贴图保留树冠尺寸，中心树干直径 `trunkDiameterMeters` 默认 0.6 米，阻挡高度 `blockingHeightMeters` 默认 3 米。只有树干参与视线和通行判定。
+- 单独绘制困难地形可用 `difficultTerrainZones: [{ id, floorId, polygon }]`，省略楼层时作用于地面。
+- 无破坏保留原图。破坏 X 层从指定层向下裁切，二楼破坏一层露出一楼，破坏两层露出 L1。炸成废墟和完全摧毁分别在选区内清除所有上层内容，露出 L1、L0。新事件的 L0、L1 不显示旧水面和灌水。
+- v3.7 至 v4.1 的旧图源可以保留 L2 水体和 L3 残骸字段。旧图导出使用原始 `data`，内置战术图的运行时结果可通过 `prepareMapPackage` 或装配器的 `runtimeData` 检查。禁止把运行时适配结果覆盖写回已发布归档。
 
 ## 三、最小可运行 `map-source.json` 模板
 
@@ -62,13 +66,14 @@ description: RPGmap v3.7.0+ 标准战术地图制作与校验工作流。涵盖�
   "gridRows": 18,
   "gridSizeMeters": 1.5,
   "pixelsPerGrid": 128,
-  "L2": {
-    "fill": "#c7c4ae",
-    "waterBodies": [
+  "surfaceLayerVersion": 2,
+  "L2": { "fill": "#c7c4ae" },
+  "L3": {
+    "liquidBodies": [
       {
         "id": "creek-main",
         "name": "山溪",
-        "isWater": true,
+        "kind": "water",
         "waterLevelMeters": 0,
         "polygon": [[0, 11], [36, 11], [36, 16], [0, 16]]
       }
@@ -119,6 +124,9 @@ description: RPGmap v3.7.0+ 标准战术地图制作与校验工作流。涵盖�
       ]
     }
   ],
+  "L5": [
+    { "id": "barrel", "x": 23, "y": 4, "width": 1, "height": 1 }
+  ],
   "spawnPoints": [
     {
       "id": "spawn_south_road",
@@ -145,6 +153,7 @@ description: RPGmap v3.7.0+ 标准战术地图制作与校验工作流。涵盖�
 | `unsafe_svg_element` / `external_svg_reference` | SVG 含 `<script>`、事件属性、外链 `http(s)://` 或 `data:` | 移除脚本与外链，仅使用标准静态 SVG namespace 与包内相对资源 |
 | `polygon_self_intersecting` / `polygon_zero_area` | 多边形边交叉或退化 | 调整顶点顺序（顺/逆时针环绕），移除重复点或共线折叠 |
 | `polygon_out_of_bounds` | 顶点超出 `[0, width] × [0, height]` | 将坐标收束至地图范围内（容差 `1e-3`） |
+| `invalid_difficult_terrain` / `unknown_difficult_terrain_floor` | 困难地形 ID 重复或楼层无效 | 提供唯一 ID 并核对 `floorId` |
 | `invalid_door_host` | 门的 `hostFeatureId` 不存在或指向自身 | 改为有效的宿主建筑/墙体 `feature.id` |
 | `spawn_point_blocked` / `spawn_point_insufficient_slots` | 出生点卡墙、落水，或默认队形下无障碍槽位少于 `minPartySlots`（默认 6） | 将出生点移至开阔路面或桥面，或适当扩大周边通行空间 |
 | `duplicate_spawn_point_id` | 存在重复的 `spawnPoints[].id` | 确保每个出生点 ID 全局唯一 |

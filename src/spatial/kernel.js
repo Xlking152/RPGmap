@@ -2,8 +2,11 @@ import { effectiveObserverElevationMeters, terrainElevationAt } from '../elevati
 import { polygonDifference, polygonArea, normalizePolygonGeometry, GeometryClipError } from '../engine/geometry.js';
 import { createNavigationGrid, NAVIGATION_CELL_FLAGS } from '../engine/navigation.js';
 import { deriveSceneState } from '../engine/state.js';
+import { primaryFloorId, resolveFloorRecord, resolveTokenFloorId } from '../engine/floors.js';
+import { floorBase, hasSlab } from '../engine/support.js';
+import { structuralMasksByFeature } from '../engine/wall-collision.js';
 import { isIndexableOccluderCollection, queryOccluders } from './index.js';
-import { resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
+import { occlusionShapeFloor, resolveEffectiveOcclusionShapes, shapeDamagePolygons } from '../vision/occlusion-model.js';
 import { effectiveFeatureOpen, effectiveFeatureShuttered, effectiveFeatureTransparent } from '../world/feature-states.js';
 import { hasImmutableVisionData } from '../vision/immutable-data.js';
 import { isFeatureWindow, resolveEffectiveSceneLights, toSpatialLightSource } from '../vision/lighting-model.js';
@@ -319,12 +322,12 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
   const legacyIds = legacy && new Set(legacy.flatMap(raw => [raw.id, raw.featureId]
     .filter(value => value != null).map(String)));
   const floorList = Array.isArray(mapPackage?.floors) ? mapPackage.floors : [];
+  const floorBases = new Map(floorList.map(f => [f.id, floorBase(f)]));
   const filterFloorId = floorList.length > 1 && typeof options.floorId === 'string' && options.floorId.trim()
     ? options.floorId.trim()
     : null;
   const defaultFloorId = floorList.find(f => f?.kind !== 'roof' && f?.isRoof !== true)?.id || floorList[0]?.id || 'L4-1';
-  const targetFloorRecord = filterFloorId ? floorList.find(f => f.id === filterFloorId) : null;
-  const targetFloorBaseElev = Number(targetFloorRecord?.baseElevationMeters) || 0;
+  const targetFloorBaseElev = floorBases.get(filterFloorId) || 0;
   const matchesVisionFloor = (feature) => {
     if (!filterFloorId || !feature) return true;
     const fFloor = typeof feature.floorId === 'string' && feature.floorId.trim() ? feature.floorId.trim() : defaultFloorId;
@@ -367,15 +370,18 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
     if (feature && !matchesVisionFloor(feature)) continue;
     const binding = bindings.get(String(raw.featureId || raw.id));
     if (binding) continue;
-    rawEntries.push({ ...raw, kind: raw.kind || (feature?.capabilities?.openable ? 'door' : feature?.category === 'building' ? 'building' : 'wall') });
+    rawEntries.push({ ...raw, baseElevationMeters: floorBases.get(feature?.floorId || raw.floorId || defaultFloorId) || 0,
+      kind: raw.kind || (feature?.capabilities?.openable ? 'door' : feature?.category === 'building' ? 'building' : 'wall') });
   }
   for (const shape of shapes) {
     if (!shape.enabled) continue;
     const feature = features.get(shape.featureId);
-    if (feature && !matchesVisionFloor(feature)) continue;
+    const floorId = occlusionShapeFloor(shape, mapPackage, shapes);
+    if (!matchesVisionFloor(feature || { floorId })) continue;
     const vision = feature?.capabilities?.vision;
     const isWindow = shape.kind === 'window' || isFeatureWindow(feature);
-    rawEntries.push({ id: shape.featureId || shape.id, featureId: shape.featureId, shapeId: shape.id,
+    rawEntries.push({ id: shape.featureId || shape.id, featureId: shape.featureId, shapeId: shape.id, floorId,
+      baseElevationMeters: floorBases.get(floorId) || 0, blocksVision: shape.blocksVision,
       kind: isWindow ? 'window' : shape.kind, polygon: shape.points, hostShapeId: shape.hostShapeId,
       blockingHeightMeters: shape.blockingHeightMeters,
       ...(isWindow ? { shuttered: shape.shuttered === true || effectiveFeatureShuttered(states[shape.featureId], feature) } : {}),
@@ -406,10 +412,20 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
     }
   }
   const hits = new Map();
+  const masks = structuralMasksByFeature(derivedScene);
   for (const hit of derivedScene?.clipHits || []) {
     const id = String(hit.featureId);
     if (!hits.has(id)) hits.set(id, []);
     hits.get(id).push(hit.polygon);
+  }
+  for (const raw of rawEntries) {
+    const featureId = String(raw.featureId || raw.id);
+    const cuts = raw.shapeId ? shapeDamagePolygons(raw.shapeId, raw.floorId, derivedScene) : [];
+    if (raw.passableWhenDestroyed === false && (masks.has(featureId) || cuts.length)) {
+      raw.passableWhenDestroyed = true;
+      hits.set(featureId, masks.get(featureId) || []);
+    }
+    if (cuts.length) hits.set(featureId, [...(hits.get(featureId) || []), ...cuts]);
   }
   const rawByFeature = new Map();
   const aperturesByHost = new Map();
@@ -448,7 +464,9 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
     const index = solidSlots.get(featureId) || 0;
     solidSlots.set(featureId, index + 1);
     const feature = features.get(featureId), state = states[featureId] || {}, vision = state.vision || {};
-    const effectiveHeight = vision.blockingHeightMeters ?? state.custom?.blockingHeightMeters ?? raw.blockingHeightMeters;
+    const relativeHeight = vision.blockingHeightMeters ?? state.custom?.blockingHeightMeters ?? raw.blockingHeightMeters;
+    const base = raw.baseElevationMeters;
+    const effectiveHeight = base && Number.isFinite(relativeHeight) ? base + relativeHeight : relativeHeight;
     // These are constructor-owned raw records. Only previously proved frozen
     // coordinate trees and primitive parameters can reuse pristine geometry;
     // public mutable/extended inputs retain every normalization and coercion.
@@ -478,7 +496,7 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
     if (raw.hostShapeId) doors.push({ ...occluder, hostShapeId: raw.hostShapeId });
     // Turning off a door or leaving a transparent unshuttered window cuts its aperture in the host wall
     // without blocking light or line of sight. Shuttered or opaque intact windows block like walls.
-    if (vision.occluder === false || occluder.passableWhenDestroyed && isDestroyed) continue;
+    if (vision.occluder === false || (raw.shapeId && raw.blocksVision === false) || occluder.passableWhenDestroyed && isDestroyed) continue;
     if (isWindow && windowTransparent) continue;
     // Also honor explicit blocksLight/blocksVision false flags on non-window features
     if (!isWindow && (feature?.blocksLight === false && feature?.blocksVision === false)) continue;
@@ -922,14 +940,18 @@ export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options =
     ? sceneState.featureStates
     : {};
   const diameterMeters = Math.max(0.25, Number(options.diameterMeters) || 1);
+  const floor = resolveFloorRecord(map, spawnPoint?.floorId);
+  const floorId = floor?.id || primaryFloorId(map);
+  const upstairs = floorId !== primaryFloorId(map);
+  const baseElevation = floorBase(floor);
   const grid = hasBounds
     ? createNavigationGrid(
       { ...map, width: mapWidth, height: mapHeight, metersPerUnit },
       derivedScene,
       null,
       {
-        appState: { preferences: { featureStates } },
-        moverContext: { elevationMeters: explicitElevation ?? 0, diameterMeters, movementMode: 'walk' },
+        appState: { preferences: { featureStates, occlusionShapes: sceneState?.occlusionShapes } },
+        moverContext: { floorId, elevationMeters: explicitElevation ?? baseElevation, diameterMeters, movementMode: 'walk' },
       },
     )
     : null;
@@ -937,21 +959,25 @@ export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options =
   const rawOccupied = Array.isArray(options.occupiedPositions)
     ? options.occupiedPositions
     : (Array.isArray(sceneState?.tokens)
-      ? sceneState.tokens.filter(t => t && (t.placement ?? 'map') === 'map' && Number.isFinite(Number(t.x)) && Number.isFinite(Number(t.y)))
+      ? sceneState.tokens.filter(t => t && (t.placement ?? 'map') === 'map' && resolveTokenFloorId(t, map) === floorId
+        && Number.isFinite(Number(t.x)) && Number.isFinite(Number(t.y)))
       : []);
   const occupied = rawOccupied
     .filter(p => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)))
     .map(p => ({ x: Number(p.x), y: Number(p.y) }));
 
   const blockedMask = NAVIGATION_CELL_FLAGS.blocked | NAVIGATION_CELL_FLAGS.boundary;
+  const terrainFlags = grid?.queryCellFlags(true);
+  const sweep = grid?.querySweep();
   const allocated = [];
 
   const isWalkable = (x, y) => {
     if (hasBounds && (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight)) return false;
     if (!grid) return true;
     const cell = { x: Math.floor(x / grid.cellSize), y: Math.floor(y / grid.cellSize) };
-    const flags = grid.cellFlags(cell);
-    return (flags & blockedMask) === 0;
+    const point = { x, y };
+    return !(terrainFlags(cell) & blockedMask) && (!upstairs || hasSlab(floor, point, derivedScene.floorSlabHits))
+      && !sweep(point, point, diameterMeters, false);
   };
 
   const isClear = (x, y, clearanceUnits) => {
@@ -993,7 +1019,7 @@ export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options =
   return allocated.map(pt => ({
     x: Number(pt.x.toFixed(3)),
     y: Number(pt.y.toFixed(3)),
-    elevationMeters: explicitElevation !== null ? explicitElevation : terrainElevationAt(pt, map, derivedScene),
+    elevationMeters: explicitElevation ?? (baseElevation + (upstairs ? 0 : terrainElevationAt(pt, map, derivedScene))),
     rotation,
   }));
 }

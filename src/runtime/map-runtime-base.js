@@ -197,9 +197,19 @@ export async function startMapRuntimeBase({
             const token = tokenId ? api.tokens?.get?.(tokenId) : null;
             if (token) api.floors?.syncFromToken?.(token);
           });
+          const followFloor = ({ detail }) => {
+            const primary = api.selection?.getPrimaryTokenId?.();
+            if (!primary || primary !== detail?.tokenId || !detail.fields?.includes('floorId')) return;
+            const token = api.tokens?.get?.(primary);
+            if (token) api.floors?.syncFromToken?.(token);
+          };
+          const unsubFloor = api.on?.('token:property-change', followFloor);
+          const unsubMove = api.on?.('token:move', followFloor);
           api.on?.('app:destroy', () => {
             destroyed = true;
             unsubSelect?.();
+            unsubFloor?.();
+            unsubMove?.();
           });
         },
       },

@@ -1461,6 +1461,9 @@ function operationDenied(code, message) {
   error.code = code;
   throw error;
 }
+function destructiveAreaAction(action) {
+  return action?.terrain?.enabled && ['circle', 'cone', 'line', 'rect'].includes(action.targeting?.mode);
+}
 function sameSceneAudience(viewer, sceneId) {
   if (viewer.role !== 'gm' && viewer.identityStatus !== 'active') return false;
   return resolveSceneContext(world.state.preferences.worldV2, viewer).sceneId === sceneId;
@@ -1699,6 +1702,8 @@ function authorizeOperations(session, operations, scope) {
       if (isManagedCardAction(String(payload.action?.id ?? payload.actionId ?? '').trim())) {
         operationDenied('card_edit_required', '请通过角色规则卡编辑或删除该技能');
       }
+      if (value.type === 'actor.action.upsert' && destructiveAreaAction(validateActionDefinition(payload.action).action))
+        operationDenied('action_terrain_forbidden', '请由 GM 先为此动作启用地形破坏');
       const tokenId = String(payload.tokenId || '');
       const actorId = String(payload.actorId || '');
       if (tokenId) {
@@ -3494,10 +3499,10 @@ server.on('upgrade', (req, socket) => {
         return denyCast(error.code, error.message);
       }
       const castState = sceneOperationState(scope.sceneId);
-      const precise = session.role !== 'gm' && canonicalWorld.sceneRouting
+      const activeMap = visionMapForScene(scope.scene) || { metersPerUnit: 1, features: [] };
+      const precise = session.role !== 'gm' && (canonicalWorld.sceneRouting || activeMap.floors?.length > 1)
         ? spellContextForSession(session, message.casterTokenId).spellVisibleTokenIds : null;
       const activeScene = precise ? { ...scope.scene, tokens: scope.scene.tokens.filter(token => precise.has(token.id)) } : scope.scene;
-      const activeMap = visionMapForScene(activeScene) || { metersPerUnit: 1, features: [] };
       const actorsById = new Map((canonicalWorld.actors || []).map(actor => [String(actor.id), actor]));
 
       const casterTokenId = message.casterTokenId == null || message.casterTokenId === ''
@@ -3534,16 +3539,17 @@ server.on('upgrade', (req, socket) => {
         }
       }
 
+      const availableAction = id => {
+        for (const list of [casterActor?.system?.actions, canonicalWorld.actions, serverRuleset?.actions?.presets]) {
+          const matched = Array.isArray(list) && list.find(a => String(a?.id) === id);
+          if (matched) return matched;
+        }
+        return null;
+      };
       let actionDef = null;
       if (typeof message.actionId === 'string' && message.actionId.trim()) {
         const actionId = message.actionId.trim();
-        const actorActions = Array.isArray(casterActor?.system?.actions) ? casterActor.system.actions : [];
-        const worldActions = Array.isArray(canonicalWorld?.actions) ? canonicalWorld.actions : [];
-        const presets = Array.isArray(serverRuleset?.actions?.presets) ? serverRuleset.actions.presets : [];
-        const matched = actorActions.find(item => String(item?.id) === actionId)
-          || worldActions.find(item => String(item?.id) === actionId)
-          || presets.find(item => String(item?.id) === actionId)
-          || null;
+        const matched = availableAction(actionId);
         if (!matched) return denyCast('action_not_found', `未找到技能定义或预设：${actionId}`);
         const validated = validateActionDefinition(matched);
         if (!validated.valid) return denyCast('invalid_action', validated.errors.join('; '));
@@ -3552,6 +3558,16 @@ server.on('upgrade', (req, socket) => {
         const validated = validateActionDefinition(message.action);
         if (!validated.valid) return denyCast('invalid_action', validated.errors.join('; '));
         actionDef = validated.action;
+        // A player can send an ad-hoc action, but permanent map edits require
+        // the terrain settings and footprint from a registered action.
+        if (session.role !== 'gm' && message.terrainEnabled !== false && destructiveAreaAction(actionDef) &&
+            !isSupportedSpell(actionDef, serverRuleset)) {
+          const stored = availableAction(actionDef.id);
+          const trusted = stored && validateActionDefinition(stored);
+          if (!trusted?.valid || !trusted.action.terrain.enabled)
+            return denyCast('action_terrain_forbidden', '请由 GM 先为此动作启用地形破坏');
+          actionDef = trusted.action;
+        }
       } else {
         return denyCast('invalid_action', '必须提供 actionId 或 action 定义');
       }
@@ -3603,13 +3619,14 @@ server.on('upgrade', (req, socket) => {
         ? Math.max(1, Math.floor(Number(message.perShotOverride)))
         : null;
       const situationalModifiers = maneuver && session.role !== 'gm' ? null : normalizeSituationalModifiers(message.situationalModifiers);
-      const castOrigin = maneuver ? casterToken : validPoint(message.origin);
+      const castOrigin = maneuver || (session.role !== 'gm' && destructiveAreaAction(actionDef)) ? casterToken : validPoint(message.origin);
       const castTargetPoint = validPoint(message.targetPoint);
       const castHeadingDeg = Number.isFinite(Number(message.headingDeg)) ? Number(message.headingDeg) : null;
 
       // 先校验目标与落点射程，严禁在超射程时扣减法术位/资源或生成战报
       const precheckTargets = resolveActionTargets({
         action: actionDef,
+        geometryOnly: true,
         casterToken,
         casterActor,
         origin: castOrigin,
@@ -3672,6 +3689,7 @@ server.on('upgrade', (req, socket) => {
             headingDeg: castHeadingDeg,
             explicitTargetIds,
             scene: activeScene,
+            terrainScene: scope.scene,
             actorsById,
             statusDefinitions: canonicalWorld.statusDefinitions || [],
             ruleset: serverRuleset,

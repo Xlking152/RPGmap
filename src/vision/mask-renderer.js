@@ -12,9 +12,9 @@ export function copyViewportCanvas(context, canvas, width, height, dpr) {
   } else context.drawImage(canvas, 0, 0, width, height);
 }
 
-function canvasSurface(documentNode) {
+function canvasSurface(documentNode, options) {
   const canvas = documentNode.createElement('canvas');
-  return { canvas, context: canvas.getContext('2d') };
+  return { canvas, context: canvas.getContext('2d', options) };
 }
 
 // Align the blend region with the viewport's device-pixel grid. This retains
@@ -31,10 +31,10 @@ export function continuousMaskBounds(viewport, source, radiusUnits, width, heigh
     width: Math.max(0, right - left) / dpr, height: Math.max(0, bottom - top) / dpr };
 }
 
-export function createContinuousMaskRenderer(documentNode) {
+export function createContinuousMaskRenderer(documentNode, options) {
   const masks = {};
-  const illumination = canvasSurface(documentNode);
-  const light = canvasSurface(documentNode), tint = canvasSurface(documentNode);
+  const illumination = canvasSurface(documentNode, options);
+  const light = canvasSurface(documentNode, options), tint = canvasSurface(documentNode, options);
   const facadeMasks = new Map();
   let geometryIds = new WeakMap(), nextGeometryId = 0, cachedVertices = 0, cachedVersions = 0;
   const preparedKeys = {};
@@ -45,7 +45,7 @@ export function createContinuousMaskRenderer(documentNode) {
   const whiteCopies = { precise: null, vague: null };
   let coloredCopy = null, coloredRevision = 0;
   function copyRecord() {
-    return { ...canvasSurface(documentNode), source: null, revision: null, bounds: null };
+    return { ...canvasSurface(documentNode, options), source: null, revision: null, bounds: null };
   }
   function releaseCopies() {
     for (const key of Object.keys(whiteCopies)) {
@@ -220,7 +220,7 @@ export function createContinuousMaskRenderer(documentNode) {
       // Keep the legacy single-surface lifecycle when fractional backing
       // dimensions require edge resampling. Aligned views cache both passes.
       const cacheKind = aligned ? kind : 'shared';
-      const mask = masks[cacheKind] ||= canvasSurface(documentNode);
+      const mask = masks[cacheKind] ||= canvasSurface(documentNode, options);
       if (preparedKeys[cacheKind] !== key) {
         size(mask, width, height, dpr, paintBounds);
         clipSurface(mask.context, paintBounds);

@@ -2,7 +2,8 @@
 function pigment(doc) {
   const tile = doc.createElement('canvas');
   tile.width = tile.height = 128;
-  const brush = tile.getContext('2d');
+  // Match the CPU-backed edge canvas so the pattern never forces a GPU readback on blur.
+  const brush = tile.getContext('2d', { willReadFrequently: true });
   let seed = 3853;
   for (let i = 0; i < 85; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

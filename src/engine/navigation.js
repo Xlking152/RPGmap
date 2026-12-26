@@ -2,13 +2,14 @@ import { deriveFloodRegions } from './state.js';
 import { runtimeFeatureInteractionEffects } from '../interaction/effects.js';
 import { getFeatureState } from '../interaction/feature-state.js';
 import { featureBlockingHeightMeters, featureBlocksMover } from '../elevation/model.js';
+import { buildCollisionField, inspectBarrierSweep, isPhysicalStructure } from './wall-collision.js';
 import {
   elevationNavigationAppState,
   getActiveMoverContext,
 } from '../elevation/runtime-context.js';
 
-// Collision is always evaluated on a 1 m logical grid.  This is deliberately
-// independent of map rendering metadata, which may still use a coarser scale.
+// Terrain uses a 1 m logical grid independent of rendering scale. Wall
+// collision uses the full world coordinates even inside a single cell.
 export const NAVIGATION_CELL_SIZE_METERS = 1;
 export const NAVIGATION_CHUNK_SIZE_METERS = 64;
 
@@ -83,9 +84,9 @@ function navigationCapability(feature) {
   });
 }
 
-function featureRuntimeState(feature, appState) {
+function featureRuntimeState(feature, appState, derived = null) {
   if (appState) {
-    try { return getFeatureState(appState, feature); }
+    try { return getFeatureState(appState, feature, derived?.destroyedObjectIds && derived?.clipHits ? derived : null); }
     catch (_error) { /* Fall through to the legacy effects adapter. */ }
   }
   return runtimeFeatureInteractionEffects(feature);
@@ -112,6 +113,7 @@ function resolvedMoverContext(explicit) {
     movementMode: ['walk', 'swim', 'waterWalk', 'fly'].includes(source?.movementMode) ? source.movementMode : null,
     elevationAtPoint: typeof source?.elevationAtPoint === 'function' ? source.elevationAtPoint : null,
     heightProfileKey: String(source?.heightProfileKey || ''),
+    resolveSupport: source?.resolveSupport === true,
     floorId,
   });
 }
@@ -184,17 +186,21 @@ function featureIsDestroyed(feature, scene, state) {
   return Boolean(state?.destroyed) || (scene?.destroyedObjectIds || []).some(id => String(id) === String(feature.id));
 }
 
-function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, floodRegions = null) {
+function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, floodRegions = null, barriers = null) {
   const key = chunkKey(chunkColumn, chunkRow);
   const descriptors = base.descriptorIndex.get(key) || [];
   const chunk = { bounds: chunkBounds(chunkColumn, chunkRow, base.cellSize), width: base.width, height: base.height, cellSize: base.cellSize };
   const flags = new Uint8Array(CHUNK_CELLS);
+  const groundId = base.mapPackage.floors?.find(f => f?.kind !== 'roof' && !f?.isRoof)?.id || 'L4-1';
+  const currentFloor = moverContext?.floorId || groundId;
+  const onGround = currentFloor === groundId;
+  const flying = moverContext?.movementMode === 'fly';
 
   // Terrain starts with roads and then water, retaining the existing priority.
   for (const descriptor of descriptors) if (descriptor.kind === 'road') {
     paintPolygon(chunk, descriptor.polygon, index => { flags[index] |= CELL_ROAD; });
   }
-  for (const descriptor of descriptors) if (descriptor.kind === 'water') {
+  for (const descriptor of descriptors) if (onGround && descriptor.kind === 'water') {
     paintPolygon(chunk, descriptor.polygon, index => {
       flags[index] |= CELL_WATER;
       if (!['swim', 'waterWalk', 'fly'].includes(moverContext?.movementMode)) flags[index] |= CELL_BLOCKED;
@@ -205,16 +211,37 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
   // Bridge surfaces exempt only natural water. Feature, crater and flood
   // blockers are composed afterwards, so none can be erased by that exemption.
   for (const descriptor of descriptors) {
-    if (descriptor.kind !== 'bridge') continue;
+    if (!onGround || descriptor.kind !== 'bridge' || (descriptor.feature.floorId || groundId) !== currentFloor) continue;
     const state = featureRuntimeState(descriptor.feature, appState);
     if (featureIsDestroyed(descriptor.feature, scene, state)) continue;
     const damages = clipDamageForFeature(scene, descriptor.feature.id).map(polygon => polygon.map(pointTuple));
     paintPolygon(chunk, descriptor.polygon, index => { flags[index] = CELL_ROAD; }, point => !damages.some(polygon => pointInPolygon(point[0], point[1], polygon)));
   }
+  if (onGround) for (const region of floodRegions || []) {
+    const [outer, ...holes] = Array.isArray(region.polygon[0][0]) ? region.polygon : [region.polygon];
+    paintPolygon(chunk, outer, index => {
+      flags[index] |= CELL_WATER;
+      if (!['swim', 'waterWalk', 'fly'].includes(moverContext?.movementMode)) flags[index] |= CELL_BLOCKED;
+    }, holes.length ? point => !holes.some(ring => pointInPolygon(point[0], point[1], ring)) : null);
+  }
+  if (onGround && !flying) for (const crater of scene?.craterRegions || []) paintPolygon(chunk, crater.polygon, index => {
+    flags[index] |= CELL_CRATER;
+    if (!moverContext?.movementMode) flags[index] |= CELL_BLOCKED;
+  });
+  // Explicit structural cuts replace the old ground (including water), but
+  // must never clear an unrelated upright blocker added after the explosion.
+  if (onGround) for (const cut of scene?.structuralCuts || []) {
+    if (cut.tier !== 'L1' && cut.tier !== 'L0') continue;
+    paintPolygon(chunk, cut.polygon, index => { flags[index] = flying ? 0 : CELL_CRATER; });
+  }
+  if (!flying) for (const descriptor of descriptors) {
+    if (descriptor.kind === 'difficult' && (descriptor.floorId || groundId) === currentFloor)
+      paintPolygon(chunk, descriptor.polygon, index => { flags[index] |= CELL_CRATER; });
+  }
   // Resolve each source's own exemptions before OR-ing its remaining cells.
   // Never clear an aggregate cell to implement an opening or wall breach.
   for (const descriptor of descriptors) {
-    if (descriptor.kind !== 'feature') continue;
+    if (descriptor.kind !== 'feature' || barriers?.replaced.has(descriptor.feature.id)) continue;
     const { feature, navigation } = descriptor;
     if (moverContext?.floorId && Array.isArray(base.mapPackage?.floors) && base.mapPackage.floors.length > 1) {
       const defaultFloor = base.mapPackage.floors.find(f => f?.kind !== 'roof' && f?.isRoof !== true)?.id || base.mapPackage.floors[0]?.id || 'L4-1';
@@ -223,15 +250,16 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
     }
     const state = featureRuntimeState(feature, appState);
     const destroyed = featureIsDestroyed(feature, scene, state);
+    const masks = barriers?.masks.get(feature.id);
     if (!navigation.blocks
       || (navigation.collisionGroup && moverContext?.collisionBypassGroups?.includes(navigation.collisionGroup))
-      || (navigation.passableWhenDestroyed && destroyed)
+      || ((navigation.passableWhenDestroyed || masks) && destroyed)
       || (navigation.passableWhenOpen && state?.open)
       || (!moverContext?.elevationAtPoint && !featureBlocksMover(feature, state, moverContext))) continue;
     const blockFlags = CELL_BLOCKED
       | ((navigation.passableWhenDestroyed || navigation.damageCreatesPassage) ? CELL_DESTRUCTIBLE : 0);
-    const damages = navigation.damageCreatesPassage
-      ? clipDamageForFeature(scene, feature.id).map(polygon => polygon.map(pointTuple)) : [];
+    const damages = (navigation.damageCreatesPassage
+      ? clipDamageForFeature(scene, feature.id) : masks || []).map(polygon => polygon.map(pointTuple));
     const footprint = damages.length ? descriptor.polygon.map(pointTuple) : null;
     const blockingHeight = featureBlockingHeightMeters(feature, state);
     paintPolygon(chunk, navigation.blockingPolygon || descriptor.polygon, index => { flags[index] |= blockFlags; }, point => {
@@ -244,27 +272,32 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
       return true;
     });
   }
-  for (const crater of scene?.craterRegions || []) paintPolygon(chunk, crater.polygon, index => {
-    flags[index] |= CELL_CRATER;
-    if (!moverContext?.movementMode) flags[index] |= CELL_BLOCKED;
-  });
   if (moverContext?.floorId && Array.isArray(scene?.floorSlabHits) && scene.floorSlabHits.length) {
     for (const slabHit of scene.floorSlabHits) {
       if (!slabHit || String(slabHit.floorId) !== String(moverContext.floorId)) continue;
-      if (moverContext?.movementMode === 'fly') continue;
+      if (flying || (moverContext.resolveSupport && slabHit.physical)) continue;
       paintPolygon(chunk, slabHit.polygon, index => {
         flags[index] |= CELL_BLOCKED;
       });
     }
   }
-  for (const region of floodRegions || []) {
-    const [outer, ...holes] = Array.isArray(region.polygon[0][0]) ? region.polygon : [region.polygon];
-    paintPolygon(chunk, outer, index => {
-      flags[index] |= CELL_WATER;
-      if (!['swim', 'waterWalk', 'fly'].includes(moverContext?.movementMode)) flags[index] |= CELL_BLOCKED;
-    }, holes.length ? point => !holes.some(ring => pointInPolygon(point[0], point[1], ring)) : null);
-  }
   return flags.some(Boolean) ? flags : EMPTY_CHUNK;
+}
+
+// Public cell queries keep the existing rasterized field for map overlays.
+// Direct movement checks the continuous geometry separately, so a thin wall
+// cannot be missed and a passable doorway cannot be rounded shut.
+function paintBarriers(base, field, mover, column, row, terrain) {
+  const entries = field.byChunk.get(chunkKey(column, row));
+  if (!entries) return terrain;
+  const flags = terrain.slice();
+  const chunk = { bounds: chunkBounds(column, row, base.cellSize), width: base.width, height: base.height, cellSize: base.cellSize };
+  for (const region of entries) {
+    paintPolygon(chunk, region.polygon, index => { flags[index] |= CELL_BLOCKED | (region.breakable ? CELL_DESTRUCTIBLE : 0); },
+      ([x, y]) => !region.holes.some(hole => pointInPolygon(x, y, hole))
+        && (!mover.elevationAtPoint || mover.elevationAtPoint({ x, y }) <= region.top));
+  }
+  return flags;
 }
 
 function tileForFlags(flags) {
@@ -331,9 +364,8 @@ function branchRevision(value) {
   return serialized;
 }
 
-function runtimeGridRevision(appState, moverContext, scene) {
-  const featureStates = appState?.preferences?.featureStates || {};
-  return `${moverContext.tokenId ?? ''}|${moverContext.floorId || ''}|${moverContext.elevationMeters}|${moverContext.diameterMeters}|${moverContext.statusVersion || ''}|${moverContext.movementMode || ''}|${moverContext.heightProfileKey || ''}|${(moverContext.collisionBypassGroups || []).join(',')}|${branchRevision(featureStates)}|${branchRevision(scene || {})}`;
+function runtimeGridRevision(featureStates, moverContext, scene, shapes) {
+  return `${moverContext.tokenId ?? ''}|${moverContext.floorId || ''}|${moverContext.elevationMeters}|${moverContext.diameterMeters}|${moverContext.statusVersion || ''}|${moverContext.movementMode || ''}|${moverContext.heightProfileKey || ''}|${(moverContext.collisionBypassGroups || []).join(',')}|${moverContext.resolveSupport}|${branchRevision(featureStates)}|${branchRevision(scene || {})}|${shapes?.length ? branchRevision(shapes) : ''}`;
 }
 
 export function createNavigationBase(mapPackage) {
@@ -349,21 +381,25 @@ export function createNavigationBase(mapPackage) {
   const chunkColumns = Math.ceil(columns / NAVIGATION_CHUNK_SIZE_METERS);
   const chunkRows = Math.ceil(rows / NAVIGATION_CHUNK_SIZE_METERS);
   const descriptorIndex = new Map();
+  const structures = [];
   const add = descriptor => addDescriptorToIndex(descriptorIndex, descriptor, chunkColumns, chunkRows, cellSize);
   for (const buffer of mapPackage.roadBuffers || []) add({ kind: 'road', polygon: featurePolygon(buffer) });
   for (const body of mapPackage.liquidBodies || []) add({ kind: 'water', polygon: body.polygon });
+  for (const zone of mapPackage.difficultTerrainZones || []) add({ kind: 'difficult', polygon: zone.polygon, floorId: zone.floorId });
+  const bridgeIds = new Set(mapPackage.navigation?.bridgeFeatureIds || []);
   for (const feature of mapPackage.features || []) {
+    const surface = (feature.capabilities?.navigation || feature.navigation)?.surface;
+    if (bridgeIds.has(feature.id) || feature.bridgeOverWater === true || surface === 'bridge') {
+      add({ kind: 'bridge', feature, polygon: featurePolygon(feature) });
+    }
+    if (isPhysicalStructure(feature)) { structures.push(feature); continue; }
     const navigation = navigationCapability(feature);
     if (navigation) add({ kind: 'feature', feature, navigation, polygon: featurePolygon(feature) });
-  }
-  for (const bridgeId of mapPackage.navigation?.bridgeFeatureIds || []) {
-    const feature = (mapPackage.features || []).find(item => item.id === bridgeId);
-    if (feature) add({ kind: 'bridge', feature, polygon: featurePolygon(feature) });
   }
   const baseChunks = new Map();
   const base = {
     mapPackage, cellSize, cellSizeMeters: NAVIGATION_CELL_SIZE_METERS, metersPerUnit, width, height, columns, rows,
-    chunkColumns, chunkRows, descriptorIndex,
+    chunkColumns, chunkRows, descriptorIndex, structures,
     cellFlags(cell) {
       const column = Number(cell?.x); const row = Number(cell?.y);
       if (!Number.isInteger(column) || !Number.isInteger(row) || column < 0 || row < 0 || column >= columns || row >= rows) return CELL_BLOCKED | CELL_BOUNDARY;
@@ -396,9 +432,16 @@ export function createNavigationGrid(mapPackage, scene = {}, staticBase = null, 
   const resolveSnapshot = () => {
     const appState = dynamicAppState ? elevationNavigationAppState() : options.appState;
     const moverContext = dynamicMover ? resolvedMoverContext() : resolvedMoverContext(options.moverContext);
-    const nextRevision = runtimeGridRevision(appState, moverContext, scene);
+    const world = appState?.preferences?.worldV2;
+    const active = world?.scenes?.find(item => item.id === world.activeSceneId);
+    const shapes = options.occlusionShapes ?? active?.occlusionShapes ?? appState?.preferences?.occlusionShapes ?? scene?.occlusionShapes;
+    const nextRevision = runtimeGridRevision(active?.featureStates ?? appState?.preferences?.featureStates ?? {}, moverContext, scene, shapes);
     if (!snapshot || revision !== nextRevision) {
       const chunks = new Map();
+      const painted = new Map();
+      const barriers = buildCollisionField(base, scene, shapes, moverContext,
+        feature => featureRuntimeState(feature, appState, scene),
+        (index, region) => addDescriptorToIndex(index, region, base.chunkColumns, base.chunkRows, base.cellSize));
       // Flood geometry is a scene-level derivation.  Compute it once for this
       // immutable navigation snapshot, never once per visited cell/chunk.
       const floodRegions = deriveFloodRegions(
@@ -409,13 +452,21 @@ export function createNavigationGrid(mapPackage, scene = {}, staticBase = null, 
       );
       snapshot = {
         occupancyByDiameter: new Map(),
-        cellFlags(column, row) {
+        sweep(from, to, diameter, allowEscape) {
+          return inspectBarrierSweep(barriers, from, to, diameter / (2 * base.metersPerUnit),
+            moverContext, allowEscape, NAVIGATION_CHUNK_SIZE_METERS * base.cellSize, pointInPolygon);
+        },
+        cellFlags(column, row, terrainOnly = false) {
           if (!Number.isInteger(column) || !Number.isInteger(row) || column < 0 || row < 0 || column >= base.columns || row >= base.rows) return CELL_BLOCKED | CELL_BOUNDARY;
           const chunkColumn = Math.floor(column / NAVIGATION_CHUNK_SIZE_METERS);
           const chunkRow = Math.floor(row / NAVIGATION_CHUNK_SIZE_METERS);
           const key = chunkKey(chunkColumn, chunkRow);
           let chunk = chunks.get(key);
-          if (!chunk) { chunk = makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, floodRegions); chunks.set(key, chunk); }
+          if (!chunk) { chunk = makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, floodRegions, barriers); chunks.set(key, chunk); }
+          if (!terrainOnly && barriers.byChunk.has(key)) {
+            if (!painted.has(key)) painted.set(key, paintBarriers(base, barriers, moverContext, chunkColumn, chunkRow, chunk));
+            chunk = painted.get(key);
+          }
           return chunk[(row % NAVIGATION_CHUNK_SIZE_METERS) * NAVIGATION_CHUNK_SIZE_METERS + (column % NAVIGATION_CHUNK_SIZE_METERS)];
         },
         get chunkCount() { return chunks.size; },
@@ -431,16 +482,23 @@ export function createNavigationGrid(mapPackage, scene = {}, staticBase = null, 
     cellFlags(cell) { return resolveSnapshot().cellFlags(Number(cell?.x), Number(cell?.y)); },
     // A route obtains one immutable snapshot before it begins.  Re-checking
     // JSON state revision for every 1 m cell made a long direct drag costly.
-    queryCellFlags() {
+    queryCellFlags(terrainOnly = false) {
       const current = resolveSnapshot();
-      return cell => current.cellFlags(Number(cell?.x), Number(cell?.y));
+      return cell => current.cellFlags(Number(cell?.x), Number(cell?.y), terrainOnly);
     },
+    querySweep() { return resolveSnapshot().sweep; },
     // A sparse capacity mask is kept for each Token diameter.  A cell is
     // evaluated once per snapshot and then direct-drag previews simply read a
     // byte from its 64 x 64 m chunk instead of rechecking the whole footprint.
-    queryOccupation(diameterMeters) {
+    queryOccupation(diameterMeters, terrainOnly = false) {
       const current = resolveSnapshot();
-      return cell => inspectSnapshotOccupation(current, base, cell, diameterMeters);
+      return cell => {
+        const blocked = inspectSnapshotOccupation(current, base, cell, diameterMeters);
+        if (blocked || terrainOnly) return blocked;
+        const point = cellToWorld(cell, base);
+        return current.sweep(point, point, diameterMeters, false)?.point
+          ? { blockedCell: cell, blockingCell: cell, blockingFlags: CELL_BLOCKED } : null;
+      };
     },
     tileAt(cell) { return tileForFlags(this.cellFlags(cell)); },
     get grid() { return makeGridFacade(this); },
@@ -531,7 +589,7 @@ function inspectSnapshotOccupation(snapshot, base, cell, diameterMeters) {
 
   for (const offset of footprintOffsets(diameter, base.cellSizeMeters)) {
     const blockingCell = { x: column + offset.x, y: row + offset.y };
-    const flags = snapshot.cellFlags(blockingCell.x, blockingCell.y);
+    const flags = snapshot.cellFlags(blockingCell.x, blockingCell.y, true);
     if (flags & CELL_BLOCKED) {
       const detail = { blockedCell: { x: column, y: row }, blockingCell, blockingFlags: flags };
       mask[index] = 2;
@@ -589,16 +647,18 @@ export function inspectDirectNavigationPath(navigation, startPoint, destinationP
   const diameterMeters = options.diameterMeters ?? navigation.moverContext?.diameterMeters ?? 1;
   const startCell = worldToCell(startPoint, navigation);
   const endCell = worldToCell(destinationPoint, navigation);
+  const sweep = navigation?.querySweep?.();
   const readCellFlags = typeof navigation?.queryCellFlags === 'function'
-    ? navigation.queryCellFlags()
+    ? navigation.queryCellFlags(Boolean(sweep))
     : null;
   const inspectCachedOccupation = typeof navigation?.queryOccupation === 'function'
-    ? navigation.queryOccupation(diameterMeters)
+    ? navigation.queryOccupation(diameterMeters, Boolean(sweep))
     : null;
   const canEscapeBlockedStart = options.allowBlockedStartEscape !== false
     && (startCell.x !== endCell.x || startCell.y !== endCell.y);
+  const wall = sweep?.(startPoint, destinationPoint, diameterMeters, canEscapeBlockedStart);
   let escapingBlockedStart = false;
-  let escapedBlockedStart = false;
+  let escapedBlockedStart = Boolean(wall?.escaped);
   let failure = null;
   let visitedCellCount = 0;
   let encounteredFlags = 0;
@@ -635,6 +695,12 @@ export function inspectDirectNavigationPath(navigation, startPoint, destinationP
     failure = occupation;
     return !failure;
   });
+  if (!failure && wall?.point) {
+    const cell = worldToCell(wall.point, navigation);
+    const blockingFlags = CELL_BLOCKED | (wall.breakable ? CELL_DESTRUCTIBLE : 0);
+    failure = { blockedCell: cell, blockingCell: cell, blockingFlags, blockingFeatureId: wall.id };
+    encounteredFlags |= blockingFlags;
+  }
   if (failure) return { valid: false, reason: 'blocked', visitedCellCount, encounteredFlags, terrainCellCounts, ...failure };
   if (!traversal.completed) return { valid: false, reason: 'iteration-limit', visitedCellCount, blockedCell: null, blockingCell: null, blockingFlags: CELL_BOUNDARY };
   if (escapingBlockedStart) {

@@ -8,6 +8,7 @@ import {
   worldToLatLng,
 } from '../../engine/geometry.js';
 import { createDamagePreview } from '../../engine/state.js';
+import { readRuntimeState } from '../../engine/state-access.js';
 import { formatDistance, resolveActiveDistanceUnit } from '../../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../../path/labels.js';
 import { normalizeActionDefinition } from '../model.js';
@@ -114,15 +115,17 @@ export function createActionAimingSystem() {
       const candidateTokens = () => (api.tokens?.list?.() || []).filter(token => token?.placement === 'map' && token.hidden !== true);
 
       const evaluateAoEPreview = () => {
-        const { areaSnapshot, polygon, targets: hitTokens, targetPointOutOfRange } = resolveActionTargets({
+        const world = readRuntimeState(api).preferences?.worldV2;
+        const scene = world?.scenes?.find(item => item.id === world.activeSceneId);
+        const { areaSnapshot, areaTerrain, polygon, targets: hitTokens, targetPointOutOfRange } = resolveActionTargets({
           ...session,
-          scene: { tokens: candidateTokens() },
+          scene: { ...scene, tokens: candidateTokens() },
           actorsById: { get: id => api.tokens.getActor(id) },
           mapPackage: api.mapPackage,
         });
 
-        let terrainCount = 0;
-        if (session.action.terrain?.enabled && Array.isArray(api.mapPackage?.features)) {
+        let terrainCount = areaTerrain?.affectedFeatureIds?.length || 0;
+        if (!areaTerrain && session.action.terrain?.enabled && Array.isArray(api.mapPackage?.features)) {
           try {
             const preview = createDamagePreview(
               { ...areaSnapshot, destructionEnabled: true },
@@ -216,6 +219,8 @@ export function createActionAimingSystem() {
               renderOverlays();
             } else if (session.spell && event.target.closest('[data-spell-terrain]')) {
               session.spell.terrainEnabled = !session.spell.terrainEnabled;
+              session.spell.excluded = null;
+              delete session.spell.focusedTargetId;
               renderOverlays();
             } else if (event.target.closest('[data-aim-toggle-allies]')) {
               if (!session || !isAreaMode(session.action?.targeting?.mode)) return;

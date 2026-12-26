@@ -1,5 +1,8 @@
 import { latLngToWorld, worldToLatLng, pointInPolygon, featureToPolygon } from '../engine/geometry.js';
-import { normalizeOcclusionShape } from '../vision/occlusion-model.js';
+import { normalizeOcclusionShape, occlusionShapeFloor } from '../vision/occlusion-model.js';
+import { isFeatureOnFloor, primaryFloorId } from '../engine/floors.js';
+import { deriveSceneState } from '../engine/state.js';
+import { isDoorDestroyed } from './door-authority.js';
 import { createOcclusionDraft } from './occlusion-draft.js';
 import { availableOcclusionHostIds, featureForOcclusionDoor } from '../world/occlusion-config.js';
 import { effectiveFeatureOpen } from '../world/feature-states.js';
@@ -49,11 +52,14 @@ export function createOcclusionEditor(api) {
     const world = api.getState?.()?.preferences?.worldV2;
     return world?.scenes?.find(item => String(item.id) === String(world.activeSceneId)) || null;
   };
-  const features = () => api.mapPackage.features || [];
+  const floorId = () => api.floors?.getActiveFloorId?.() || primaryFloorId(api.mapPackage);
+  const features = () => (api.mapPackage.features || []).filter(feature => isFeatureOnFloor(feature, floorId(), api.mapPackage));
   const shapeValues = () => {
     const values = new Map((api.mapPackage.occlusionShapes || []).map(shape => [String(shape.id), shape]));
     for (const shape of draft?.configuration.occlusionShapes || scene()?.occlusionShapes || []) values.set(shape.id, shape);
-    return [...values.values()].filter(shape => shape.enabled !== false);
+    const shapes = [...values.values()];
+    return shapes.filter(shape => shape.enabled !== false && (api.mapPackage.floors?.length <= 1
+      || !api.mapPackage.floors || occlusionShapeFloor(shape, api.mapPackage, shapes) === floorId()));
   };
   const hostEntries = () => {
     const valid = availableOcclusionHostIds(api.mapPackage, scene(), draft?.configuration);
@@ -147,14 +153,15 @@ export function createOcclusionEditor(api) {
     const hostId = panel.querySelector('[data-occlusion-host]')?.value || null;
     const featureId = panel.querySelector('[data-occlusion-binding]')?.value || null;
     draft.upsertShape({ id, kind, points, hostShapeId: kind === 'door' ? hostId : null,
-      featureId, blockingHeightMeters: null, enabled: true });
+      ...(api.mapPackage.floors?.length > 1 ? { floorId: floorId() } : {}),
+      featureId, blockingHeightMeters: kind === 'wall' ? 3 : kind === 'door' ? 2.4 : null, enabled: true });
     selectedShapeId = id; mode = 'select'; points = []; refresh();
   }
 
   function renderPanel() {
     if (!panel || !draft) return;
     panel.replaceChildren();
-    panel.append(element(doc, 'h2', '遮挡编辑'), element(doc, 'p', '点选物体，Shift 多选；框选后批量设置遮挡。手绘轮廓可绑定物体替代其默认轮廓。草稿仅在本机预览，点击提交后同步。'));
+    panel.append(element(doc, 'h2', '遮挡编辑'), element(doc, 'p', '手绘墙默认高 3 米，阻挡视线与移动。选中轮廓可分别调整。Shift 多选或框选物体可批量设置视野。提交后同步。'));
     const modes = [['select', '点选'], ['box', '框选'], ['building', '建筑'], ['wall', '墙'], ['door', '门']];
     panel.append(row(...modes.map(([id, text]) => button(text, () => selectMode(id), { class: `small-button${mode === id ? ' active' : ''}`, 'data-occlusion-mode': id }))));
     const targetIds = draft.selectedFeatureIds;
@@ -199,10 +206,17 @@ export function createOcclusionEditor(api) {
       const bound = select([['', '独立遮挡'], ...features().map(feature => [feature.id, feature.name || feature.id])], shape.featureId || '');
       const shapeHeight = element(doc, 'input', null, { type: 'number', min: '0', step: '.5', placeholder: '留空：无限高度' });
       shapeHeight.value = shape.blockingHeightMeters == null ? '' : String(shape.blockingHeightMeters);
+      const blocksMovement = element(doc, 'input', null, { type: 'checkbox', 'data-occlusion-movement': '' });
+      blocksMovement.checked = shape.blocksMovement ?? (shape.kind !== 'building' ||
+        features().some(f => f.id === shape.featureId && f.capabilities?.navigation?.blocks));
+      const blocksVision = element(doc, 'input', null, { type: 'checkbox', 'data-occlusion-vision': '' });
+      blocksVision.checked = shape.blocksVision !== false;
       const host = shape.kind === 'door' ? select([['', '请选择宿主墙或建筑'], ...hostEntries()], shape.hostShapeId || '') : null;
-      panel.append(label('选中轮廓绑定', bound), label('遮挡高度（米）', shapeHeight));
+      panel.append(label('选中轮廓绑定', bound), label('相对本层高度（米）', shapeHeight),
+        row(label('阻挡移动', blocksMovement), label('遮挡视线', blocksVision)));
       if (host) panel.append(label('门宿主', host));
       panel.append(row(button('更新轮廓属性', () => { draft.upsertShape({ ...shape, featureId: bound.value || null,
+        blocksMovement: blocksMovement.checked, blocksVision: blocksVision.checked,
         hostShapeId: host?.value || null, blockingHeightMeters: shapeHeight.value === '' ? null : Number(shapeHeight.value) }); refresh(); }),
         button('删除轮廓及其门', () => { draft.deleteShape(shape.id); selectedShapeId = null; refresh(); })));
     }
@@ -328,10 +342,11 @@ export function createOcclusionEditor(api) {
     if (destroyed || generation !== doorGeneration || String(scene()?.id) !== String(current.id)) return;
     doorLayer ||= L.layerGroup().addTo(api.map); doorLayer.clearLayers();
     if (draft) return;
+    const derived = deriveSceneState(current.sceneEvents || []);
     for (const shape of doors) {
       const featureId = shape.featureId || shape.id;
       const feature = featureForOcclusionDoor(api.mapPackage, current, featureId);
-      if (!feature) continue;
+      if (!feature || isDoorDestroyed(feature, derived, api.mapPackage)) continue;
       const openState = effectiveFeatureOpen(current.featureStates?.[featureId], feature);
       const control = L.marker(worldToLatLng({ x: feature.center[0], y: feature.center[1] }, api.mapPackage.height), {
         pane: 'handlePane', keyboard: true, title: openState ? '关闭门' : '打开门',
@@ -364,14 +379,23 @@ export function createOcclusionEditor(api) {
   off.push(api.on?.('state:patch', event => {
     const changes = event.detail?.changeSet;
     if (!changes || changes.featureStates?.length || changes.scenes?.activeSceneChanged
-      || changes.scenes?.upsertIds?.length || changes.sceneContent?.some(entry => entry.types.includes('OcclusionShape'))) void syncDoors();
+      || changes.scenes?.upsertIds?.length || changes.sceneContent?.some(entry =>
+        entry.types.includes('OcclusionShape') || entry.types.includes('SceneEvent'))) void syncDoors();
   }));
   off.push(api.on?.('state:commit', event => {
     if (/occlusion|feature|door|import|scene/i.test(String(event.detail?.source || ''))) void syncDoors();
   }));
   off.push(api.on?.('feature:state-change', () => { void syncDoors(); }));
+  off.push(api.on?.('floor:change', () => {
+    if (draft) {
+      draft.selectFeatures([]);
+      selectedShapeId = null;
+      selectMode('select');
+    }
+    void syncDoors();
+  }));
   off.push(api.on?.('scene:content-change', event => {
-    if (event.detail?.types?.includes('OcclusionShape')) void syncDoors();
+    if (event.detail?.types?.includes('OcclusionShape') || event.detail?.types?.includes('SceneEvent')) void syncDoors();
   }));
   for (const name of ['scene:activate', 'state:import', 'scene:switch-starting', 'scene:reset-starting']) {
     off.push(api.on?.(name, () => { close(); void syncDoors(); }));

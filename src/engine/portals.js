@@ -149,7 +149,9 @@ export function listScenePortals({
   // 1. Static portals declared in mapPackage + auto-derived reverse portals for bidirectional floor links
   const staticPortals = Array.isArray(mapPackage?.portals) ? mapPackage.portals : [];
   for (const portal of staticPortals) {
-    if (!portal || typeof portal !== 'object') continue;
+    // Stair coordinates are consumed by the walk path. They must not also
+    // offer an instant transfer through a destroyed flight of stairs.
+    if (!portal || typeof portal !== 'object' || portal.stair === true) continue;
     const entryFloorId = portal.floorId || defaultFloor;
     pushPortal({
       ...portal,

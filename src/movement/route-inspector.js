@@ -5,6 +5,7 @@ import {
   inspectDirectNavigationPath,
 } from '../engine/navigation.js';
 import { deriveSceneState } from '../engine/state.js';
+import { resolveTokenFloorId } from '../engine/floors.js';
 import { tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js';
 
 const clone = structuredClone;
@@ -25,8 +26,12 @@ function movementStatusContext(api, token) {
 
 function moverContext(api, token) {
   const status = movementStatusContext(api, token);
+  const movementMode = api.movement?.getPreferredMode?.(token.id) || token.movement?.mode || 'walk';
   return Object.freeze({
     tokenId: String(token.id),
+    floorId: resolveTokenFloorId(token, api.mapPackage),
+    movementMode,
+    resolveSupport: movementMode === 'walk',
     elevationMeters: tokenElevationMeters(token),
     diameterMeters: tokenDiameterMeters(token),
     statusVersion: status?.statusVersion || 'none',
@@ -46,7 +51,8 @@ export function createMovementRouteInspector(api) {
     const revision = JSON.stringify({
       sceneId: scene?.id || null,
       sceneEvents: scene?.sceneEvents || state.sceneEvents || [],
-      featureStates: state.preferences?.featureStates || {},
+      featureStates: scene?.featureStates || state.preferences?.featureStates || {},
+      occlusionShapes: scene?.occlusionShapes || [],
       context,
     });
     if (!navigationGrid || navigationRevision !== revision) {
@@ -54,7 +60,7 @@ export function createMovementRouteInspector(api) {
         api.mapPackage,
         deriveSceneState(scene?.sceneEvents || state.sceneEvents || []),
         staticBase,
-        { appState: state, moverContext: context },
+        { appState: state, moverContext: context, occlusionShapes: scene?.occlusionShapes },
       );
       navigationRevision = revision;
     }

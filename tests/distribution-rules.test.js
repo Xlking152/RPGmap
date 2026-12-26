@@ -40,8 +40,8 @@ async function checkContents(root, packages, ruleset) {
   assert.equal(packs.reduce((n,p) => n + p.cards.length, 0), 2678);
   for (const [data, count, sha] of [
     [packs,14,'c5a5f5efdc6dc985db80c7361e179afdced795e16beefee8ffc1ec65bc714f76'],
-    [await store.builtinEntries('pf1e'),3655,'25ac2ada5bcaecdea89ce1c289ca283509f19d76f960899c3c74d89376993a70'],
-    [spells,1749,'844532e2a9e8e5d2f4d27615d5f895025edf822c5c5fe6704d8258cec61e99a4'],
+    [await store.builtinEntries('pf1e'),3655,'9ea531a7c1c52d035bdf433aafdd538b6283a214a11b70fc1b974ca53734891c'],
+    [spells,1749,'402f9137da15bfec9917729de074c5220618748da7124075253d81a4f8974a44'],
     [actions,128,'bbbb240d1a063952dc2fc42068c2f4bab92270fb11dc60dee8d16262be3aa88d'],
     [ruleset.actor.templates.presets,12,'c43e67f288f07f8404fe669f3edde6121bc56364b195054bfdf3fe61086e6560'],
   ]) {

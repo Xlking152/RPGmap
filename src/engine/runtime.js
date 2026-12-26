@@ -198,6 +198,14 @@ export function createRpgMapRuntime({
   let roofMode = 'auto';
   let latestPeekPolygons = [];
 
+  let slabEvents, slabHits;
+  function currentSlabHits() {
+    if (slabEvents !== state.sceneEvents || !slabHits) {
+      slabEvents = state.sceneEvents;
+      slabHits = deriveSceneState(slabEvents || []).floorSlabHits;
+    }
+    return slabHits;
+  }
   function computeFloorViewState() {
     if (!hasMultiFloorStack(mapPackage)) {
       return { activeFloorId, roofMode, hiddenZoneIds: new Set(), peekPolygons: [] };
@@ -340,7 +348,9 @@ export function createRpgMapRuntime({
       for (const tokenId of entry?.upsertIds || []) {
         const id = String(tokenId);
         const fields = entry.fields?.[id];
-        const positionOnly = fields?.length && fields.every(field => ['x', 'y', 'elevationMeters'].includes(field));
+        // A level transition is a position update. Broadcasting unrelated HP
+        // and status invalidations here forces another actor and UI rebuild.
+        const positionOnly = fields?.length && fields.every(field => ['x', 'y', 'elevationMeters', 'floorId'].includes(field));
         if (!positionOnly) changedTokenIds.push(id);
         emit(positionOnly ? 'token:move' : 'token:property-change', { id, tokenId: id, fields, sceneId: entry.sceneId, source, canonical: true });
       }
@@ -625,6 +635,7 @@ export function createRpgMapRuntime({
       list: () => listMapFloors(mapPackage),
       hasMultiFloor: () => hasMultiFloorStack(mapPackage),
       getActiveFloorId: () => activeFloorId,
+      getSlabHits: currentSlabHits,
       getRoofMode: () => roofMode,
       getState: () => computeFloorViewState(),
       setActiveFloor(floorId) {

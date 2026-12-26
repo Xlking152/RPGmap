@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { continuousMaskBounds, createContinuousMaskRenderer, copyViewportCanvas } from '../src/vision/mask-renderer.js';
 
+import { createFogFinish } from '../src/vision/fog-finish.js';
+
 const viewport = { scaleX: 1, project: (x, y) => ({ x: 150.37 + x, y: 100.21 + y }) };
 
 test('blend bounds include antialias padding, align to device pixels and skip offscreen circles', () => {
@@ -34,6 +36,29 @@ function fakeDocument() {
     canvases.push(canvas); return canvas;
   } };
 }
+
+test('floor redraws reuse the fog pigment on the same readback path as the mask', () => {
+  const doc = fakeDocument();
+  const createCanvas = doc.createElement;
+  doc.createElement = () => {
+    const canvas = createCanvas();
+    const ctx = canvas.getContext();
+    ctx.createRadialGradient = () => ({ addColorStop() {} });
+    ctx.createPattern = () => ({});
+    canvas.getContext = (type, options) => {
+      assert.equal(type, '2d');
+      assert.equal(options?.willReadFrequently, true);
+      return ctx;
+    };
+    canvas.ctx = ctx;
+    return canvas;
+  };
+  const fog = createFogFinish({ ownerDocument: doc, getBoundingClientRect: () => ({}), querySelectorAll: () => [] });
+  const target = { filter: 'none', drawImage() {} };
+  for (const moving of [true, true, false]) fog.paint(target, {}, 400, 300, moving);
+  assert.equal(doc.canvases.length, 2);
+  assert.equal(doc.canvases[0].ctx.calls.filter(call => call.name === 'getImageData').length, 1);
+});
 
 function preparedSource(target) {
   const copied = target.calls.filter(call => call.name === 'drawImage').at(-1).args[0];

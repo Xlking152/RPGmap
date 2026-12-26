@@ -517,7 +517,20 @@ export function createFeatureInteractionSystem() {
         syncFeatureVisualState();
         renderInspection();
       }));
-      const renderInspectionIfSelected = () => { if (selectedFeatureId) renderInspection(); };
+      let inspectionDirty = false;
+      const renderInspectionIfSelected = () => {
+        if (api.getActivePanel && api.getActivePanel() !== 'inspect') {
+          inspectionDirty = Boolean(selectedFeatureId);
+          return;
+        }
+        if (selectedFeatureId) renderInspection();
+      };
+      off.push(api.on?.('ui:panel-change', event => {
+        if (inspectionDirty && event.detail?.panel === 'inspect') {
+          inspectionDirty = false;
+          renderInspection();
+        }
+      }));
       for (const eventName of [
         'token:create', 'token:delete', 'token:move', 'token:property-change',
         'status:change',

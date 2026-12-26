@@ -37,7 +37,7 @@ import {
   resolveTokenActor,
 } from '../token/actor.js';
 import { normalizeTokenAccess } from '../token/access.js';
-import { deriveDynamicSlabBreachPortals } from '../engine/floors.js';
+import { deriveDynamicSlabBreachPortals, resolveTokenFloorId } from '../engine/floors.js';
 import { deriveSceneState } from '../engine/state.js';
 import { planFloorPortalTransfer, validatePortalUse } from '../engine/portals.js';
 import { normalizeSceneToken } from '../token/model.js';
@@ -1362,6 +1362,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
           || !Number.isFinite(expected.x) || !Number.isFinite(expected.y)
           || Math.abs(Number(expected.x) - origin.x) > 0.000001
           || Math.abs(Number(expected.y) - origin.y) > 0.000001
+          || (expected.floorId !== undefined && expected.floorId !== token.floorId)
           || (expected.elevationMeters !== undefined
             && Math.abs(Number(expected.elevationMeters) - origin.elevationMeters) > 0.000001)) {
           const error = new Error(`Token ${tokenId} moved since this route was planned`);
@@ -1391,6 +1392,10 @@ function applyCanonicalOperation(state, operation, context = {}) {
         if (validation === false || validation?.valid === false) {
           fail(validation?.reason || `Token ${tokenId} route is not allowed`, validation?.code || 'path_blocked');
         }
+        if (validation?.supportedRoute) {
+          origin.floorId = resolveTokenFloorId(token, operationMap);
+          return { ...record, tokenId, origin, route: validation.supportedRoute, validation };
+        }
         return { ...record, tokenId, origin, route, validation };
       });
       for (const record of records) {
@@ -1399,6 +1404,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
           ...record.token,
           placement: 'map', x: destination.x, y: destination.y,
           elevationMeters: destination.elevationMeters,
+          ...(destination.floorId ? { floorId: destination.floorId } : {}),
           ...(record.validation?.movementState || record.token.movement
             ? { movement: clone(record.validation?.movementState || record.token.movement) }
             : {}),
@@ -1431,9 +1437,19 @@ function applyCanonicalOperation(state, operation, context = {}) {
         const to = member.waypoints.at(-1);
         // A reversal restores the prior spend. Recheck the reverse path for
         // obstacles and capabilities without charging the movement budget twice.
-        const validation = context.validateTokenMovePath({ state, world, token, origin: from,
+        // A fall cannot be walked in reverse. Revalidate the original path from its
+        // trusted receipt, including the floor transitions, before restoring it.
+        const replay = to.floorId && (to.floorId !== token.floorId || to.elevationMeters !== from.elevationMeters);
+        const args = replay ? {
+          token: { ...token, ...to }, origin: to,
+          waypoints: [...member.waypoints.slice(0,-1).reverse(), from].map(p => ({ x:p.x, y:p.y, elevationMeters:to.elevationMeters })),
+        } : { token, origin: from, waypoints: member.waypoints };
+        const validation = context.validateTokenMovePath({ state, world, ...args,
           scene: { ...scene, settings: { ...scene.settings, movementBudgetMetersPerTurn: null } },
-          waypoints: member.waypoints, movementMode: member.movementMode });
+          movementMode: member.movementMode });
+        if (replay && (validation?.supportedRoute?.at(-1)?.floorId !== token.floorId ||
+            validation.supportedRoute.at(-1).elevationMeters !== from.elevationMeters))
+          fail('落点或楼层已变化', 'movement_undo_stale');
         if (!validation?.valid) fail(validation?.reason || '当前无法撤销移动', validation?.code || 'movement_undo_blocked');
         const restored = { ...token, ...to };
         if (member.previous === undefined) delete restored.movement;
@@ -1496,6 +1512,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
         fail(validation?.reason || 'Movement is not allowed', validation?.code || 'path_blocked');
       }
       for (const operation of validation?.statusOperations || []) context.enqueueStatusOperation(operation);
+      if (validation?.supportedRoute) Object.assign(next, validation.supportedRoute.at(-1));
       if (validation?.movementState) next.movement = clone(validation.movementState);
       scene.tokens[index] = next;
       updateTokenAnchors(scene, String(token.id), validation?.anchorPoint || (next.placement === 'map' ? next : null));

@@ -6,6 +6,7 @@ import {
   nearestWalkablePoint,
 } from '../engine/navigation.js';
 import { deriveSceneState } from '../engine/state.js';
+import { resolveTokenFloorId } from '../engine/floors.js';
 import { tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js';
 import { legacyMovementWrites } from './legacy-writes.js';
 export { applyMovementStatusMutations } from './legacy-writes.js';
@@ -63,10 +64,13 @@ function movementStatusContext(api, token) {
   }
 }
 
-function moverContext(api, token) {
+function moverContext(api, token, movementMode) {
   const status = movementStatusContext(api, token);
   return Object.freeze({
     tokenId: String(token.id),
+    floorId: resolveTokenFloorId(token, api.mapPackage),
+    movementMode,
+    resolveSupport: movementMode === 'walk',
     elevationMeters: tokenElevationMeters(token),
     diameterMeters: tokenDiameterMeters(token),
     statusVersion: status?.statusVersion || 'none',
@@ -221,14 +225,15 @@ function movementTokenRuntime(legacyWrites) {
         return value;
       };
 
-      function navigation(token) {
+      function navigation(token, movementMode = null) {
         const state = api.getState?.() || {};
         const scene = api.world.getActiveScene?.() || null;
-        const context = moverContext(api, token);
+        const context = moverContext(api, token, movementMode);
         const revision = JSON.stringify({
           sceneId: scene?.id || null,
           sceneEvents: scene?.sceneEvents || state.sceneEvents || [],
-          featureStates: state.preferences?.featureStates || {},
+          featureStates: scene?.featureStates || state.preferences?.featureStates || {},
+          occlusionShapes: scene?.occlusionShapes || [],
           context,
         });
         if (!navigationGrid || navigationRevision !== revision) {
@@ -237,7 +242,7 @@ function movementTokenRuntime(legacyWrites) {
             api.mapPackage,
             deriveSceneState(scene?.sceneEvents || state.sceneEvents || []),
             staticBase,
-            { appState: state, moverContext: context },
+            { appState: state, moverContext: context, occlusionShapes: scene?.occlusionShapes },
           );
           navigationRevision = revision;
           if (started !== null) api.diagnostics.record('navigation.prepare', performance.now() - started);
@@ -251,6 +256,7 @@ function movementTokenRuntime(legacyWrites) {
         const current = tokenId ? api.tokens.get(tokenId) : null;
         const token = current || {
           id: tokenId || 'placement', actorId: null,
+          floorId: options.floorId || value.floorId || api.floors?.getActiveFloorId?.(),
           diameterMeters: options.diameterMeters, elevationMeters: options.elevationMeters,
         };
         const inspected = inspectDirectNavigationPath(navigation(token), point, point, {
@@ -483,8 +489,16 @@ function movementTokenRuntime(legacyWrites) {
           const points = groupMemberPath(member.origin, plan.leaderStart, plan.leaderPoints);
           const access = inspectMovementAccess(member.tokenId, points[1] || points[0], { from: current });
           if (!access.valid) throw movementError(access);
+          // A stair or a fall changes the active collision field for the rest
+          // of a route. Validate all waypoints together when authority is live.
+          if (api.movementFast?.inspectTokenPath) {
+            const inspection = api.movementFast.inspectTokenPath(member.tokenId, points.slice(1),
+              { from: current, movementMode: getPreferredMode(plan.leaderId) });
+            if (!inspection.valid) throw movementError(inspection);
+            continue;
+          }
           for (let index = 0; index < points.length - 1; index += 1) {
-            if (!await findDirectNavigationPath(navigation(token), points[index], points[index + 1])) {
+            if (!await findDirectNavigationPath(navigation(token, getPreferredMode(token.id)), points[index], points[index + 1])) {
               throw new Error(`Token ${member.tokenId} 的第 ${index + 1} 段路径已不可通行`);
             }
             requireContext(plan.context);
@@ -538,7 +552,7 @@ function movementTokenRuntime(legacyWrites) {
             const result = await api.world.performOperations([{ type: 'token.movePath', payload: {
               sceneId: world.activeSceneId, tokenId: plan.leaderId, tokenIds: plan.members.map(member => member.tokenId),
               expectedOrigins: Object.fromEntries(plan.members.map(member => [member.tokenId, member.origin])),
-              waypoints: plan.leaderPoints.slice(1), method: 'drag',
+              waypoints: plan.leaderPoints.slice(1), method: 'drag', movementMode: getPreferredMode(plan.leaderId),
             } }], { source: 'movement:group', kind: 'token' });
             recordMove(result);
           } else await api.world.commit(world, { source: 'movement:group', reason: 'token.group-move', render: true });

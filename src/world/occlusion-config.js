@@ -1,4 +1,4 @@
-import { normalizeOcclusionShapes, resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
+import { normalizeOcclusionShapes, occlusionShapeFloor, resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
 import { assertFeatureVision, isPlainObject } from './feature-states.js';
 import { deriveVisionOccluders } from '../spatial/kernel.js';
 
@@ -42,7 +42,8 @@ export function availableOcclusionHostIds(map = {}, scene = {}, configuration = 
       ...value, ...(vision ? { vision } : {}), ...(value?.open === true ? { open: false } : {}),
     };
   }
-  const withoutDoors = values => (values || []).filter(shape => shape.kind !== 'door');
+  const withoutDoors = values => (values || []).filter(shape => shape.kind !== 'door')
+    .map(shape => shape.blocksVision === false ? { ...shape, blocksVision: true } : shape);
   const blockers = deriveVisionOccluders({ ...map, occlusionShapes: withoutDoors(map.occlusionShapes) }, {
     ...scene, occlusionShapes: withoutDoors(authoredShapes), featureStates: records,
   });
@@ -73,6 +74,11 @@ export function assertOcclusionReferences(shapes, map = {}, scene = {}, featureV
   for (const shape of doors) {
     if (!availableHosts.has(shape.hostShapeId)) {
       fail(`Occlusion door requires an enabled building or wall blocker: ${shape.hostShapeId}`, 'invalid_reference');
+    }
+    if (map.floors?.length > 1) {
+      const host = effective.find(item => item.id === shape.hostShapeId) || { featureId: shape.hostShapeId };
+      if (occlusionShapeFloor(host, map, effective) !== occlusionShapeFloor(shape, map, effective))
+        fail('门窗和宿主墙需要在同一楼层', 'invalid_reference');
     }
   }
   return shapes;
@@ -117,8 +123,7 @@ export function normalizeOcclusionConfiguration(raw, map, scene = {}) {
   return { schemaVersion: 1, map: expected, occlusionShapes: shapes, featureVision };
 }
 
-// A drawn door participates in the same authoritative distance/lock checks as
-// a map Feature, without declaring navigation or collision capabilities.
+// The interaction adapter and the collision field use the same authored level.
 export function featureForOcclusionDoor(map, scene, featureId) {
   const shapes = new Map((map?.occlusionShapes || []).map(shape => [String(shape.id), shape]));
   for (const shape of scene?.occlusionShapes || []) shapes.set(String(shape.id), shape);
@@ -130,6 +135,7 @@ export function featureForOcclusionDoor(map, scene, featureId) {
     sum[1] + Number(point[1]) / points.length], [0, 0]);
   const original = map?.features?.find(feature => String(feature.id) === String(featureId));
   return { ...original, id: String(featureId), name: original?.name || '手绘门',
+    floorId: occlusionShapeFloor(shape, map, [...shapes.values()]), occlusionShapeId: shape.id,
     geometry: { type: 'polygon', points }, center,
     capabilities: { openable: true, actions: { open: true, close: true } },
     occlusionHostId: shape.hostShapeId || null };

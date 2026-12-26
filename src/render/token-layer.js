@@ -305,16 +305,16 @@ export function createTokenRendererSystem() {
 
       function resolveModel(token) {
         try {
-          const resolved = api.tokens.resolveActor(token.id);
-          const statusSnapshot = resolveStatusUiSnapshot(api, { actorId: token.actorId, tokenId: token.id });
           const multiplayer = readConnectionState(api) || {};
           const gmViewer = (!multiplayer.connected && !multiplayer.retainsServerState) || multiplayer.session?.role === 'gm' || multiplayer.role === 'gm';
           if (token.visibility?.mode === 'gm' && !gmViewer) return null;
           const viewerFloorId = api.floors?.getActiveFloorId?.() || null;
           const floorVis = (viewerFloorId && api.floors?.hasMultiFloor?.() && typeof classifyTokenFloorVisibility === 'function')
-            ? classifyTokenFloorVisibility({ token, viewerFloorId, mapPackage: api.mapPackage })
+            ? classifyTokenFloorVisibility({ token, viewerFloorId, mapPackage: api.mapPackage, floorSlabHits: api.floors?.getSlabHits?.() })
             : { visibility: 'same-floor', floorLabel: '' };
           if (floorVis.visibility === 'hidden-other-floor') return null;
+          const resolved = api.tokens.resolveActor(token.id);
+          const statusSnapshot = resolveStatusUiSnapshot(api, { actorId: token.actorId, tokenId: token.id });
           const healthBadge = (!token.audienceRestricted && token.audienceVisibility !== 'vague')
             ? resolveTokenHealthBadge(api.health?.resolveToken?.(token.id), api.ruleset)
             : null;
@@ -657,9 +657,15 @@ export function createTokenRendererSystem() {
         for (const id of [...animations.keys()]) cancelMotion(id);
         preparedRoutes.clear();
         visualPoints.clear();
+        // A same-tick floor change already redraws all affected tokens.
+        pendingRenderIds.clear();
+        pendingFullRender = false;
         render();
       }));
 
+      off.push(api.on('scene:content-change', event => {
+        if (api.floors?.hasMultiFloor?.() && event.detail?.types?.includes('SceneEvent')) render();
+      }));
       const onCombatHudLayout = () => renderSummary();
       windowNode.addEventListener?.('rpg:combat-hud-layout', onCombatHudLayout);
       api.map.on('zoomend', render);

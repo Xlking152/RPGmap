@@ -94,7 +94,6 @@ export function createAppShellUiV2() {
 
       function activatePanel(name) {
         api.setActivePanel?.(name);
-        if (name === 'current') renderCurrent();
       }
 
       let library = null;
@@ -443,6 +442,9 @@ export function createAppShellUiV2() {
         }
         if (canControl) {
           const stepElev = async (deltaMeters) => {
+            // The keyed action row can outlive a floor change.
+            const token = api.tokens.get(tokenId);
+            if (!token) return;
             const cur = Number(token.elevationMeters) || 0;
             const next = Math.round((cur + deltaMeters) * 100) / 100;
             try {
@@ -569,7 +571,7 @@ export function createAppShellUiV2() {
           const token = api.tokens.get(primaryId);
           if (!tokenIds.includes(String(primaryId)) && !actorIds.includes(String(token?.actorId))) return;
         }
-        if (summaryFrame !== null) return;
+        if (summaryFrame !== null || (api.getActivePanel && api.getActivePanel() !== 'current')) return;
         summaryFrame = windowNode.requestAnimationFrame(() => { summaryFrame = null; renderCurrent(); });
       }
       const selectionOff = api.selection.subscribe?.(scheduleCurrent);
@@ -582,6 +584,11 @@ export function createAppShellUiV2() {
           scheduleCurrent(event);
         }));
       }
+      off.push(api.on?.('ui:panel-change', event => {
+        if (summaryFrame !== null) windowNode.cancelAnimationFrame(summaryFrame);
+        summaryFrame = null;
+        if (event.detail?.panel === 'current') renderCurrent();
+      }));
       off.push(api.on?.('multiplayer:capabilities', applySessionShell));
       off.push(api.on?.('app:destroy', () => {
         if (summaryFrame !== null) windowNode.cancelAnimationFrame(summaryFrame);

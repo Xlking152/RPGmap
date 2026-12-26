@@ -155,6 +155,7 @@ test('4.0 through 4.2 select known map catalogues, and unsupported versions fail
     assert.deepEqual(releaseMapsFor(version), releaseMapsFor('4.0.1'));
   }
   for (const version of ['4.2.00', '4.2.0-preview', '4.3.0']) assert.throws(() => releaseMapsFor(version));
+  assert.deepEqual(releaseFiles('4.2.1'), ['README.md', 'RPGmap-Setup-4.2.1.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.2.0'), ['README.md', 'RPGmap-Setup-4.2.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.0.1'), ['README.md', 'RPGmap-Setup-4.0.1.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseMapsFor('4.0.0').slice(0, 5), releaseMapsFor('3.8.2'));
@@ -162,7 +163,7 @@ test('4.0 through 4.2 select known map catalogues, and unsupported versions fail
   for (const v of ['4.0', '4.0.0-snapshot', '4.0.0-rc.', 'v4.0.0', '5.0.0']) assert.throws(() => releaseFiles(v));
 });
 
-for (const version of ['4.0.0', '4.1.0', '4.2.0']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
+for (const version of ['4.0.0', '4.1.0', '4.2.0', '4.2.1']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
   const f = await fixture(version);
   const result = await assembleDesktopRelease(f);
   const expected = releaseMapsFor(f.version).map(({ id, version, fingerprint }) => ({ id, version, fingerprint }));

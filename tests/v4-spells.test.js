@@ -7,6 +7,8 @@ import { createWorldV2FromRuntimeState, projectWorldV2ToRuntimeState } from '../
 import { applyWorldOperations } from '../src/world/operations.js';
 import { pf1eRuleset as ruleset } from '../src/rulesets/pf1e/index.js';
 import { isSupportedSpell, previewSpellCast, spellAutomation } from '../src/actions/spell-cast.js';
+import { applyActionResolutionToState } from '../src/actions/resolution.js';
+import { actionCardHtml } from '../src/chat/controller.js';
 import { resolveStatuses } from '../src/status/model.js';
 import { resolveTokenActor } from '../src/token/actor.js';
 import { compilePf1eSpell, registerPf1eSpells, pf1eSpellProfile } from '../src/rulesets/pf1e/spells.js';
@@ -182,7 +184,9 @@ test('fireball damages terrain together with tokens and rolls back as a unit', (
   scene(done).sceneEvents.push({ id: 'later' });
   assert.throws(() => undo(done, payload), /破坏历史/);
   const empty = { ...payload, targetPoint: { x: 80, y: 90 } };
-  assert.throws(() => cast(state, empty), /可破坏的地形/);
+  const bare = cast(state, empty).state;
+  assert.equal(scene(bare).sceneEvents.at(-1).destructionTier, 'L1');
+  assert.deepEqual(scene(undo(bare, empty).state).sceneEvents, scene(state).sceneEvents);
   assert.equal(costLeft(state, 3), 2);
 });
 
@@ -231,6 +235,129 @@ function extended(key, level = 1, fields = {}) {
   world(fixtureData.state).actors[0].system.actions.push(item);
   return fixtureData;
 }
+
+function upperFloor(state, height = 3) {
+  const floors = [
+    { id: 'L4-1', floorIndex: 0, baseElevationMeters: 0, zRange: [0, height] },
+    { id: 'L4-2', floorIndex: 1, baseElevationMeters: height, zRange: [height, height + 3],
+      floorSlab: { polygon: [[0,0], [30,0], [30,30], [0,30]] } },
+  ];
+  for (const t of scene(state).tokens) {
+    const above = t.id === 'victim';
+    Object.assign(t, { floorId: floors[Number(above)].id, elevationMeters: above ? height : 0 });
+  }
+  return { ...context, mapPackage: { ...mapPackage, floors } };
+}
+
+test('fireball respects an intact floor and pre-fall height but reaches through its own breach and existing openings', () => {
+  const { state, payload } = fixture();
+  const opts = upperFloor(state);
+  Object.assign(payload, { targetPoint: { x: 10, y: 10 }, includeAllies: false });
+  const victim = s => scene(s).tokens.find(t => t.id === 'victim');
+  assert.deepEqual(previewSpellCast(state, payload, opts).targetIds, ['other']);
+  const terrain = { ...payload, terrainEnabled: true };
+  const preview = previewSpellCast(state, terrain, opts);
+  assert.deepEqual(preview.targetIds, ['victim','other']);
+  assert.deepEqual(preview.area.zRange, [-6,6]);
+  assert.equal(victim(state).floorId, 'L4-2');
+  const done = cast(state, terrain, opts).state;
+  assert.equal(victim(done).floorId, 'L4-1');
+  assert.equal(victim(done).elevationMeters, 0);
+  assert.equal(spellTargetStats(done).health.current, 45);
+  assert.equal(scene(done).sceneEvents.at(-1).destructionTier, 'L1');
+  const restored = undo(done, payload, opts).state;
+  assert.equal(victim(restored).floorId, 'L4-2');
+  assert.equal(victim(restored).elevationMeters, 3);
+  assert.equal(spellTargetStats(restored).health.current, 50);
+  victim(state).flying = true;
+  scene(state).sceneEvents = scene(done).sceneEvents;
+  assert.deepEqual(previewSpellCast(state, payload, opts).targetIds, ['victim','other']);
+  assert.deepEqual(previewSpellCast(state, payload, { ...opts, source:{role:'player'},
+    spellVisibleTokenIds:new Set(['wizard','other']) }).targetIds, ['wizard','other']);
+  const high = upperFloor(state, 9);
+  scene(state).sceneEvents = [];
+  delete victim(state).flying;
+  const highBlast = cast(state, terrain, high).state;
+  assert.equal(victim(highBlast).floorId, 'L4-1');
+  assert.equal(spellTargetStats(highBlast).health.current, 50);
+  assert.deepEqual(report(highBlast).targets.map(t => t.tokenId), ['other']);
+});
+
+test('create pit uses its card depth, has no automatic falling damage, and restores the ground on undo', t => {
+  t.after(() => registerPf1eSpells([]));
+  const { state, payload } = extended('create-pit');
+  const opts = upperFloor(state);
+  Object.assign(payload, { targetPoint: { x: 10, y: 10 }, headingDeg: 0 });
+  const preview = previewSpellCast(state, payload, opts);
+  assert.equal(preview.action.environmentDestruction.pitDepthMeters, 6);
+  assert.equal(preview.terrainEnabled, false);
+  const manual = cast(state, { ...payload, targetPoint: { x: 25, y: 25 } }, opts).state;
+  assert.equal(scene(manual).sceneEvents.length, 0);
+  assert.equal(costLeft(manual, 1), 1);
+  assert.deepEqual(report(manual).targets, []);
+  payload.terrainEnabled = true;
+  const done = cast(state, payload, opts).state;
+  const event = scene(done).sceneEvents.at(-1);
+  assert.equal(event.destructionTier, 'L0');
+  assert.equal(event.areaSnapshot.pitDepthMeters, 6);
+  assert.equal(scene(done).tokens.find(t => t.id === 'victim').elevationMeters, -6);
+  assert.equal(spellTargetStats(done).health.current, 50);
+  const gm = actionCardHtml(report(done), { isGm: true });
+  assert.match(gm, /造坑，深度至少 6 米/);
+  assert.match(gm, /坠落（伤害手算）.+9 米/);
+  assert.doesNotMatch(actionCardHtml(report(done)), /坠落（伤害手算）/);
+  const restored = undo(done, payload, opts).state;
+  assert.equal(scene(restored).tokens.find(t => t.id === 'victim').elevationMeters, 3);
+  assert.equal(scene(restored).sceneEvents.length, 0);
+  world(state).actors[0].system.spellcasting.casterLevel = 15;
+  assert.equal(previewSpellCast(state, payload, opts).area.pitDepthMeters, 9);
+});
+
+test('GM review rechecks a spell breach and cannot damage an upstairs token through an intact floor', () => {
+  const { state, payload } = fixture();
+  const opts = upperFloor(state);
+  world(state).settings.combatResolutionMode = 'gm-review';
+  Object.assign(payload, { targetPoint: { x: 10, y: 10 }, terrainEnabled: true, includeAllies: false });
+  const pending = cast(state, payload, opts).state;
+  const data = report(pending);
+  assert.equal(data.status, 'pending');
+  assert.equal(scene(pending).sceneEvents.length, 0);
+  assert.throws(() => applyActionResolutionToState(pending, data, { ...opts, applyTerrain: false }), /跨层目标/);
+  const skipped = applyActionResolutionToState(pending, data, {
+    ...opts, applyTerrain: false, targetOverrides: { victim: { skip: true } },
+  }).state;
+  assert.equal(spellTargetStats(skipped).health.current, 50);
+  assert.equal(spellTargetStats(skipped, 'other').health.current, 45);
+  const applied = applyActionResolutionToState(pending, data, opts);
+  assert.match(actionCardHtml(applied.resolution, { isGm: true }), /炸成废墟/);
+  assert.equal(spellTargetStats(applied.state).health.current, 45);
+  scene(pending).tokens.find(t => t.id === 'victim').x++;
+  assert.throws(() => applyActionResolutionToState(pending, data, opts), /重新预览/);
+  assert.equal(spellTargetStats(pending).health.current, 50);
+});
+
+test('earthquake enables optional rubble only for collapse and meteor swarm groups repeated centres for undo', t => {
+  t.after(() => registerPf1eSpells([]));
+  const quake = extended('earthquake');
+  const p = { ...quake.payload, targetPoint: { x: 10, y: 10 }, terrainEnabled: true };
+  assert.equal(previewSpellCast(quake.state, { ...p, effectChoice:'open' }, context).terrainEnabled, false);
+  assert.equal(previewSpellCast(quake.state, { ...p, effectChoice:'rubble' }, context).area.destructionMode, 'to_rubble');
+  const { state, payload } = extended('meteor-swarm');
+  const opts = upperFloor(state);
+  const first = { x: 10, y: 10 }, second = { x: 19, y: 10 };
+  Object.assign(payload, { terrainEnabled: true, meteors: [first, second, first, second], targetIds: ['victim'] });
+  const done = cast(state, payload, opts).state;
+  assert.equal(scene(done).sceneEvents.length, 2);
+  assert.equal(report(done).undoSnapshot.falls.filter(f => f.tokenId === 'victim').length, 1);
+  assert.equal(report(done).targets[0].spellChecks.length, 4);
+  assert.equal(spellTargetStats(done).health.current, 26);
+  const restored = undo(done, payload, opts).state;
+  assert.deepEqual(scene(restored).sceneEvents, []);
+  assert.equal(scene(restored).tokens.find(t => t.id === 'victim').floorId, 'L4-2');
+  assert.equal(spellTargetStats(restored).health.current, 50);
+  scene(done).sceneEvents[0] = { ...scene(done).sceneEvents[0], id: 'different' };
+  assert.throws(() => undo(done, payload, opts), /破坏历史/);
+});
 const hit = { rng: (min, max) => max === 21 ? 19 : min };
 
 test('extended touch attacks use trusted dice, SR, acid resistance and a single undoable slot', () => {
@@ -549,6 +676,21 @@ test('an immobile lesser globe uses the effective spell level, not the paid slot
   assert.equal(report(result).targets[0].appliedDamage, 6);
   scene(protectedState).tokens.find(t => t.id === 'victim').x = 13;
   assert.equal(report(cast(protectedState, missile).state).targets[0].appliedDamage, 6);
+});
+
+test('a globe protects only the original floor even if the caster moves upstairs before breaching it', t => {
+  const { state, payload } = extended('globe-of-invulnerability-lesser', 4);
+  t.after(() => registerPf1eSpells([]));
+  const opts = upperFloor(state);
+  const protectedState = cast(state, payload, opts).state;
+  const tokens = scene(protectedState).tokens;
+  Object.assign(tokens.find(t => t.id === 'wizard'), { floorId: 'L4-2', elevationMeters: 3, x: 18 });
+  delete tokens.find(t => t.id === 'other').floorId;
+  const burst = { ...payload, spellId:'chm-spell-火球术', resolutionId:'breach', targetPoint:{x:10,y:10}, terrainEnabled:true };
+  const after = cast(protectedState, burst, opts).state;
+  const results = report(after).targets;
+  assert.equal(results.find(t => t.tokenId === 'other').immune, '法术无效结界');
+  assert.equal(results.find(t => t.tokenId === 'victim').appliedDamage, 5);
 });
 
 test('fear checks HD, immunity and save alternatives, exhaustion checks a real hit first', t => {

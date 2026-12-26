@@ -1,6 +1,7 @@
 import { developmentRules } from '../../ruleset/source-defaults.js';
 import { readRuntimeState } from '../../engine/state-access.js';
 import { attackAreaToPolygon } from '../../engine/geometry.js';
+import { formatDistance } from '../../measurement/units.js';
 import { readConnectionState } from '../../multiplayer/connection-state.js';
 import { escapeHtml } from '../../ui/html.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
@@ -80,6 +81,10 @@ export function spellControls(api, session, preview, state, allies, unit) {
   const area = !['self','single','multi'].includes(action.targeting.mode);
   const { gm, hitTokens, templates, resource, errors = [], gmNotes = [] } = preview;
   const controllable = gm && area && !spell.ability && !preview.centered;
+  const currentAction = preview.action || action;
+  const pitDepth = currentAction.environmentDestruction?.pitDepthMeters;
+  const destruction = pitDepth != null ? '造坑 ' + formatDistance(pitDepth, unit)
+    : currentAction.environmentDestruction?.mode === 'to_rubble' ? '炸成废墟' : '破坏一层';
   const hints = [];
   if (preview.action?.effects.applyStatuses.some(s => s.duration)) hints.push('仅战斗计时');
   if (preview.sourceName && !spell.chooseSource) hints.push(`${preview.sourceName} CL ${preview.casterLevel} · DC ${preview.dc}`);
@@ -132,9 +137,9 @@ export function spellControls(api, session, preview, state, allies, unit) {
     <div class="spell-aim-info">
       ${sections?.fields || ''}
       <span>${escapeHtml(selection)}</span>
-      ${controllable && sections?.useTemplate !== false && templates.length ? `<select data-spell-area aria-label="选用已保存模板"><option value="">地图瞄准</option>${templates.map(t => `<option value="${escapeHtml(t.id)}"${t.id === spell.areaId ? ' selected' : ''}>${escapeHtml(t.name || t.id)}</option>`).join('')}</select>` : ''}
+      ${controllable && pitDepth == null && sections?.useTemplate !== false && templates.length ? `<select data-spell-area aria-label="选用已保存模板"><option value="">地图瞄准</option>${templates.map(t => `<option value="${escapeHtml(t.id)}"${t.id === spell.areaId ? ' selected' : ''}>${escapeHtml(t.name || t.id)}</option>`).join('')}</select>` : ''}
       ${controllable && !preview.alliesOnly ? allies : ''}
-      ${controllable && action.terrain?.enabled ? `<button type="button" data-spell-terrain aria-pressed="${Boolean(preview.terrainEnabled)}">地形破坏 ${preview.terrainEnabled ? '开' : '关'}</button>` : ''}
+      ${controllable && currentAction.terrain?.enabled ? `<button type="button" data-spell-terrain aria-pressed="${Boolean(preview.terrainEnabled)}">地形破坏 ${preview.terrainEnabled ? '开' : '关'} · ${escapeHtml(destruction)}</button>` : ''}
     </div>
     ${sections?.extra || ''}
     ${choices ? `<div class="spell-aim-choices">${choices}</div>` : ''}

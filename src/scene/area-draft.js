@@ -1,8 +1,9 @@
+import { previewSceneArea } from './area-impact.js';
 import { attackAreaToPolygon } from '../engine/geometry.js';
 import { resolveEffectiveSceneLights } from '../vision/lighting-model.js';
 import { commitDamageEvent, commitProgressiveDamageEvent, createDamagePreview, damagePreviewSignature } from '../engine/state.js';
 
-export function buildAttackDraft(area, map, { distanceMeters, headingDeg, angleDeg, severeDamage, craterEnabled }) {
+export function buildAttackDraft(area, map, { distanceMeters, headingDeg, angleDeg, severeDamage, craterEnabled }, scene = null) {
   const scale = Number(map.metersPerUnit ?? 1);
   if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(distanceMeters) || distanceMeters <= 0
       || !Number.isFinite(headingDeg) || !Number.isFinite(angleDeg) || angleDeg <= 0 || angleDeg >= 360) {
@@ -10,7 +11,8 @@ export function buildAttackDraft(area, map, { distanceMeters, headingDeg, angleD
   }
   const resolved = { ...area, destructionEnabled: true, severeDamage, craterEnabled, radius: distanceMeters / scale,
     range: distanceMeters / scale, headingDeg: ((headingDeg % 360) + 360) % 360, angleDeg };
-  const preview = createDamagePreview(resolved, map.features, resolved.destructionTargets, map);
+  const preview = scene ? previewSceneArea(scene, map, resolved, resolved.sourceFloorId)
+    : createDamagePreview(resolved, map.features, resolved.destructionTargets, map);
   return { area: resolved, preview, polygon: attackAreaToPolygon(resolved) };
 }
 

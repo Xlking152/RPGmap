@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSceneRenderer } from '../src/render/scene-renderer.js';
+import { commitProgressiveDamageEvent } from '../src/engine/state.js';
+import { buildStandardMapFromSource } from '../scripts/build-standard-map.mjs';
 import { computeRoofPeekPolygons, isPointInPolygon } from '../src/engine/floors.js';
 import { createLightSpillLayer } from '../src/vision/light-spill-layer.js';
 import { sceneVisionContext } from '../src/vision/context.js';
@@ -180,6 +182,127 @@ test('display paths preserve exact damage coordinates, holes and disconnected pi
   assert.equal(polygons.length, 2);
   assert.equal(polygons[0].length, 2);
   assert.equal(ruinsPath(polygons[0]).split(' Z').length - 1, 2);
+});
+
+test('physical rubble and pits cover liquid and static decoration only within the cut, including preview and undo', t => {
+  const f = fixture(t);
+  const polygon = ring(12, 5, 8, 10);
+  f.mapPackage.liquidBodies = [{ id: 'lake', polygon: ring(), isWater: true }];
+  const layerIds = ['layer-l2', 'layer-l3', 'layer-l4', 'layer-l5'];
+  for (const id of [...layerIds, 'standard-l3-ruin', 'standard-l0-crater']) {
+    const node = f.svg.ownerDocument.createElementNS('', id.startsWith('layer-') ? 'g' : 'pattern');
+    node.setAttribute('id', id);
+    f.svg.append(node);
+  }
+  const cut = (id, tier) => damage(id, { areaSnapshot: { destructionVersion: 2, deepenMeters: 2.5 },
+    destructionTier: tier, craterPolygon: polygon, clipHits: [{ featureId: 'building', polygon }] });
+  const rubble = cut('crush', 'L1');
+  f.setPreview({ event: rubble });
+  f.renderer.render();
+  const mask = f.svg.querySelector('#scene-surface-cuts');
+  assert.equal(mask.querySelector('path').getAttribute('d'), ruinsPath([polygon]));
+  for (const id of [...layerIds, 'layer-flood', 'layer-labels']) {
+    assert.equal(f.svg.querySelector('#' + id).getAttribute('mask'), 'url(#scene-surface-cuts)');
+  }
+  assert.equal(f.svg.querySelector('#layer-damage').getAttribute('mask'), null);
+  assert.equal(f.svg.querySelector('[data-terrain-tag="rubble"]').querySelectorAll('path')[1].getAttribute('fill'),
+    'url(#standard-l3-ruin)');
+  assert.equal(f.svg.querySelector('.scene-ruin-texture'), null);
+  f.setPreview(null);
+  f.setEvents([rubble]);
+  f.renderer.render();
+  assert.equal(f.svg.querySelector('#scene-surface-cuts'), mask);
+  const pit = cut('pit', 'L0');
+  f.setEvents([rubble, pit]);
+  f.renderer.render();
+  assert.equal(f.svg.querySelector('.scene-crater-depth').getAttribute('data-depth-m'), '0');
+  const pitMask = f.svg.querySelector('#scene-craters-mask').querySelectorAll('path').at(-1);
+  assert.equal(pitMask.getAttribute('d'), ruinsPath([polygon]));
+  assert.equal(pitMask.getAttribute('fill'), '#fff');
+  f.setEvents([rubble, pit, cut('deepen', 'L0')]);
+  f.renderer.render();
+  assert.equal(f.svg.querySelector('.scene-crater-depth').getAttribute('data-depth-m'), '-2.5');
+  f.setEvents([]);
+  f.renderer.render();
+  assert.equal(f.svg.querySelector('#scene-surface-cuts'), null);
+  assert.equal(f.svg.querySelector('#layer-l5').getAttribute('mask'), null);
+  assert.equal(f.svg.querySelector('#layer-flood').getAttribute('mask'), null);
+  assert.equal(f.original('building').getAttribute('mask'), null);
+});
+
+test('stacked holes reveal lower floor art and props only where the openings overlap', t => {
+  const features = [1, 2, 3].map(i => ({ ...feature('table-' + i, 'prop'), layer: 'L5', floorId: 'L4-' + i }));
+  const f = fixture(t, features);
+  const doc = f.svg.ownerDocument;
+  const floors = features.map((feature, floorIndex) => {
+    const group = doc.createElementNS('', 'g');
+    group.style = {};
+    group.setAttribute('id', 'layer-floor-' + feature.floorId);
+    f.svg.insertBefore(group, f.structures);
+    f.original(feature.id).style = {};
+    return { id: feature.floorId, floorIndex, baseElevationMeters: floorIndex * 3 };
+  });
+  const hole = (i, polygon) => damage('hole-' + i, {
+    areaSnapshot: { destructionVersion: 2 }, destructionTier: 'L4',
+    floorSlabHits: [{ floorId: 'L4-' + i, createsDropTo: 'L4-' + (i - 1), polygon }],
+    clipHits: [{ featureId: 'table-' + i, polygon }],
+  });
+  const events = [hole(3, ring(10, 10, 10, 10)), hole(2, ring(15, 10, 10, 10))];
+  const renderer = createSceneRenderer({ baseSvg: f.svg, mapPackage: { ...f.mapPackage, floors },
+    getSceneEvents: () => events, getFloorViewState: () => ({ activeFloorId: 'L4-3' }) });
+  renderer.render();
+  assert.equal(f.svg.querySelector('#scene-surface-cuts'), null);
+  assert.equal(f.svg.querySelector('.scene-slab-breach-rim'), null);
+  assert.equal(f.svg.querySelector('.scene-ruin-texture'), null);
+  assert.equal(f.svg.querySelector('#layer-floor-L4-3').getAttribute('mask'), 'url(#scene-slab-mask-L4-3)');
+  assert.equal(f.svg.querySelector('#layer-floor-L4-2').getAttribute('clip-path'), 'url(#scene-breach-clip-L4-2)');
+  assert.equal(f.original('table-1').getAttribute('clip-path'), 'url(#scene-breach-clip-L4-1)');
+  assert.equal(f.svg.querySelector('#scene-breach-clip-L4-1').querySelector('path').getAttribute('d'),
+    ruinsPath([ring(15, 10, 5, 10)]));
+  events.pop();
+  renderer.render();
+  assert.equal(f.svg.querySelector('#scene-breach-clip-L4-1'), null);
+  assert.equal(f.original('table-1').style.display, 'none');
+  assert.equal(f.svg.querySelector('#layer-floor-L4-2').getAttribute('mask'), null);
+  renderer.reset();
+  assert.equal(f.svg.querySelector('#layer-floor-L4-3').getAttribute('mask'), null);
+  assert.equal(f.svg.querySelector('#layer-floor-L4-2').getAttribute('clip-path'), null);
+});
+
+test('a partial bridge cut exposes water only at the opening and restores its label on undo', async t => {
+  const { runtimeData: map } = await buildStandardMapFromSource('maps/forest-ambush-bridge');
+  const bridge = map.features.find(f => f.bridgeOverWater);
+  const [x, y] = bridge.center;
+  const f = fixture(t, map.features);
+  Object.assign(f.mapPackage, map);
+  const label = f.svg.querySelector('[data-label-for="' + bridge.id + '"]');
+  const cut = destructionMode => commitProgressiveDamageEvent({ sceneEvents: [] }, {
+    id: 'bridge-cut', shape: 'circle', origin: { x, y }, radius: 1.5,
+    destructionVersion: 2, destructionMode, destructionLayers: 1, destructionEnabled: true,
+  }, map.features, null, map).event;
+  const event = cut('progressive');
+  assert.equal(event.destructionTier, 'water');
+  assert.equal(event.craterPolygon, undefined);
+  assert.deepEqual(event.objectIds, []);
+  assert.deepEqual(event.clipHits.map(h => h.featureId), [bridge.id]);
+  f.setEvents([event]);
+  f.renderer.render();
+  const mask = f.original(bridge.id).getAttribute('mask');
+  assert.equal(f.svg.querySelector(mask.slice(4, -1)).querySelector('path').getAttribute('d'),
+    ruinsPath(ruinsPolygons(event.clipHits[0].polygon)[0]));
+  assert.equal(f.svg.querySelector('#scene-surface-cuts'), null);
+  assert.equal(f.svg.querySelector('.scene-ruin'), null);
+  assert.ok(label.classList.contains('scene-label-destroyed'));
+  f.setEvents([]);
+  f.renderer.render();
+  assert.equal(f.original(bridge.id).getAttribute('mask'), null);
+  assert.ok(!label.classList.contains('scene-label-destroyed'));
+  for (const [mode, tier] of [['to_rubble', 'L1'], ['obliterate', 'L0']]) {
+    f.setEvents([cut(mode)]);
+    f.renderer.render();
+    assert.ok(f.svg.querySelector('#scene-surface-cuts'));
+    assert.ok(f.svg.querySelector('[data-layer-tier="' + tier + '"]'));
+  }
 });
 
 test('runtime ruins live above ground and below intact structures without changing the static ruins layer', (t) => {

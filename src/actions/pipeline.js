@@ -650,6 +650,7 @@ export function executeActionPipeline({
   headingDeg = null,
   explicitTargetIds = [],
   scene = null,
+  terrainScene = scene,
   actorsById = new Map(),
   statusDefinitions = [],
   ruleset = null,
@@ -680,8 +681,10 @@ export function executeActionPipeline({
     headingDeg,
     explicitTargetIds,
     scene,
+    terrainScene,
     actorsById,
     mapPackage,
+    terrainEnabled,
   });
 
   if (maneuver) {
@@ -1020,7 +1023,7 @@ export function executeActionPipeline({
   }
 
   // 第 4 段：Terrain（地形破坏预计算，复用 createDamagePreview）
-  const shouldRunTerrain = terrainEnabled === false
+  const shouldRunTerrain = terrainEnabled === false || action.environmentDestruction?.mode === 'none'
     ? false
     : (action.terrain.enabled === true && action.terrain.damageValue > 0);
   let terrain = {
@@ -1034,7 +1037,9 @@ export function executeActionPipeline({
     severeDamage: action.terrain.severeDamage === true,
     craterEnabled: action.terrain.craterEnabled === true,
   };
-  if (shouldRunTerrain && targetStage.areaSnapshot && Array.isArray(mapPackage?.features)) {
+  if (shouldRunTerrain && targetStage.areaTerrain) {
+    terrain = targetStage.areaTerrain;
+  } else if (shouldRunTerrain && targetStage.areaSnapshot && Array.isArray(mapPackage?.features)) {
     const categories = action.terrain.categories.length
       ? action.terrain.categories
       : ['terrain', 'vegetation', 'bridge'];

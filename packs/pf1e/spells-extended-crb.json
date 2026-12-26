@@ -13041,7 +13041,7 @@
       "description": "塑能系 [土] · 标准动作 · 远距 · 半径80尺扩散区域 (可变) · 1轮 · 豁免 见后文 · 抗力 否",
       "spellMode": "assisted",
       "spellNotes": [
-        "选择地形。开阔地面另掷裂缝概率和反射。崩塌、掩埋、溺水和逃出由 GM 处理。"
+        "选择地形。坍塌或落石可由 GM 启用地形破坏，范围内变为废墟。开阔地面另掷裂缝概率和反射。掩埋、溺水和逃出由 GM 处理。"
       ],
       "automation": "assisted",
       "spellRule": {
@@ -13067,7 +13067,11 @@
             "rule": {
               "formula": "8d6",
               "element": "钝击",
-              "physical": true
+              "physical": true,
+              "environmentDestruction": {
+                "mode": "to_rubble",
+                "damageType": "bludgeoning"
+              }
             }
           },
           {
@@ -26421,7 +26425,7 @@
       "description": "塑能系 [火] · 标准动作 · 远距 · 4个半径40尺扩散区域, 见后文 · 立即 · 豁免 无 或 反射, 通过则减半 · 抗力 可",
       "spellMode": "assisted",
       "spellNotes": [
-        "默认四颗同一落点，也可分别固定坐标或选直击目标。直击未中按目标中心近似最近角。分别豁免，合计火焰伤害只扣一次抗力。"
+        "默认四颗同一落点，也可分别固定坐标或选直击目标。直击未中按目标中心近似最近角。分别豁免，合计火焰伤害只扣一次抗力。GM 可启用地形破坏，各落点范围变为废墟。"
       ],
       "automation": "assisted",
       "spellRule": {
@@ -26431,7 +26435,11 @@
         "save": "ref",
         "meteors": true,
         "formula": "6d6",
-        "element": "火焰"
+        "element": "火焰",
+        "environmentDestruction": {
+          "mode": "to_rubble",
+          "damageType": "fire"
+        }
       },
       "spellGlyph": 44,
       "rangeMeters": 132,
@@ -26466,7 +26474,17 @@
         "removeStatuses": [],
         "applyStatuses": []
       },
-      "terrain": null,
+      "terrain": {
+        "enabled": true,
+        "damageValue": 1,
+        "affectsDoors": true,
+        "affectsWalls": true,
+        "affectsDestructible": true
+      },
+      "environmentDestruction": {
+        "mode": "to_rubble",
+        "damageType": "fire"
+      },
       "icon": "sem:spell.fire.ball"
     },
     {

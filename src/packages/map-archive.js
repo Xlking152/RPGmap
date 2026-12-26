@@ -194,6 +194,7 @@ function validateData(data, svg, files, manifest) {
     if (feature.ruinStyle && data.artAssets?.ruins && !data.artAssets.ruins[feature.ruinStyle] && !data.artAssets.ruins.default) fail(`Feature ${feature.id} has missing ruin style ${feature.ruinStyle}`, 'map_archive_resource_missing');
   }
   for (const body of data.liquidBodies || []) validatePolygon(body.polygon, `Liquid ${body.id}`);
+  for (const zone of normalized.difficultTerrainZones || []) validatePolygon(zone.polygon, `Difficult terrain ${zone.id}`);
   for (const buffer of data.roadBuffers || []) validatePolygon(buffer.geometry?.points, `Road buffer ${buffer.id}`);
   for (const gateway of data.navigation?.gateways || []) {
     if (!ids.has(gateway.featureId)) fail(`Gateway references unknown Feature ${gateway.featureId}`, 'map_archive_reference_invalid');

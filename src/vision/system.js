@@ -100,7 +100,9 @@ export function createVisionFogSystem() {
         return cachedState;
       }
       const documentNode = api.map.getContainer().ownerDocument || document;
-      const continuousMasks = createContinuousMaskRenderer(documentNode);
+      const multipleFloors = api.floors?.hasMultiFloor?.() === true;
+      const readback = multipleFloors ? { willReadFrequently: true } : undefined;
+      const continuousMasks = createContinuousMaskRenderer(documentNode, readback);
       const lightSpillLayer = createLightSpillLayer(api, documentNode);
       const pane = api.map.getPane?.(FOG_PANE) || api.map.createPane(FOG_PANE);
       pane.style.zIndex = '510';
@@ -132,6 +134,9 @@ export function createVisionFogSystem() {
       let explorationDirty = true;
       let exploredDirty = true, exploredCache = [], exploredParties = '', exploredFogReference = null;
       let visibilityRowsCache = null;
+      // Re-entering a stair landing can reuse the exact previous sight calculation.
+      // Keys include source, coordinates, geometry, lighting, and observer abilities.
+      const lastFloorViews = new Map();
       let displayedVisibilityFrame = null;
       let visibilityBackground = createVisionBackground({ diagnostics: api.diagnostics });
       let visibilityPending = false;
@@ -188,6 +193,10 @@ export function createVisionFogSystem() {
           // source/geometry generations still reject invalidated results.
           visibilityRowsCache = { signature: next.signature, source: next.input.source,
             requestedAt: next.requestedAt, stateRevision: next.stateRevision, feedbackRecorded: false, ...result };
+          if (multipleFloors && next.floorId) {
+            lastFloorViews.set(next.floorId, visibilityRowsCache);
+            if (lastFloorViews.size > 3) lastFloorViews.delete(lastFloorViews.keys().next().value);
+          }
           // Replace the complete mask at the next frame, coalescing Worker,
           // animation, Fog and viewport updates into one atomic paint.
           scheduleRender(null);
@@ -394,8 +403,10 @@ export function createVisionFogSystem() {
           }
         }
         positionCanvases();
-        const exploration = explorationCanvas.getContext('2d');
-        const perception = perceptionCanvas.getContext('2d');
+        // The label mask reads back the composited fog on level changes.
+        // Keep both buffers CPU-readable so switching levels does not stall on the GPU.
+        const exploration = explorationCanvas.getContext('2d', readback);
+        const perception = perceptionCanvas.getContext('2d', readback);
         for (const context of [exploration, perception]) {
           context.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
@@ -499,12 +510,16 @@ export function createVisionFogSystem() {
             const signature = contextKey + ':' + source.x + ':' + source.y;
             const signatureChanged = signature !== visibilitySignature;
             visibilitySignature = signature;
+            const prior = lastFloorViews.get(activeFloorId);
+            if (!visibilityRowsCache && prior?.signature === signature) {
+              visibilityRowsCache = { ...prior, stateRevision: api.getStateRevision?.() ?? null, feedbackRecorded: true };
+            }
             if (!visibilityRowsCache || visibilityRowsCache.signature !== signature) {
               const input = { kind: 'visibility', source, occluders, lights, ignoresOcclusion, continuous: true,
                 contextVersion: geometryVersion, lightVersion,
                 map: { width: api.mapPackage.width, height: api.mapPackage.height, metersPerUnit } };
               if (signatureChanged || (!visibilityPending && !latestVisibilityRequest))
-                requestVisibility({ signature, input, requestedAt: performance.now(), stateRevision: api.getStateRevision?.() ?? null });
+                requestVisibility({ signature, input, floorId: activeFloorId, requestedAt: performance.now(), stateRevision: api.getStateRevision?.() ?? null });
             }
             api.diagnostics?.record('vision.cacheHit', spatial.cacheHit ? 1 : 0);
             api.diagnostics?.record('vision.cacheSize', spatial.cacheSize);
@@ -594,6 +609,7 @@ export function createVisionFogSystem() {
           cachedSubject = null;
           exploredDirty = true;
           explorationGeneration += 1;
+          lastFloorViews.clear();
           cancelVisibility();
           if (readConnectionState(api)?.connected) return api.multiplayer.setVisionSource(tokenId);
           localSourceTokenId = tokenId == null ? null : String(tokenId);
@@ -686,6 +702,7 @@ export function createVisionFogSystem() {
       for (const eventName of ['scene:switch-starting', 'scene:reset-starting']) {
         retain(api.on?.(eventName, () => {
           transitionPaused = true; explorationGeneration++;
+          lastFloorViews.clear();
           cancelVisibility(); cachedSubject = null; spatial = null;
           if (renderFrame) {
             const cancelFrame = documentNode.defaultView?.cancelAnimationFrame || clearTimeout;
@@ -710,6 +727,7 @@ export function createVisionFogSystem() {
         retain(api.on?.(eventName, () => {
           transitionPaused = false;
           explorationGeneration += 1;
+          lastFloorViews.clear();
           cancelVisibility();
           cachedState = readRuntimeState(api); snapshotRevision = api.getStateRevision?.();
           cachedSubject = null; spatial = null;

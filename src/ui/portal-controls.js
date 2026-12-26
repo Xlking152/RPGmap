@@ -145,6 +145,7 @@ export function createPortalControlsSystem() {
           return '';
         };
         for (const portal of api.portals.list(activeFloorId)) {
+          if (portal.stair) continue;
           const label = (!isGm && portal.kind === 'scene' ? '申请 · ' : '') + portalDisplayLabel(portal);
           const cls = portalVisualClass(portal);
           const symbol = portalSymbol(portal);

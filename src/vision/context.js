@@ -43,7 +43,7 @@ export function sceneVisionContext(map, scene = {}, isCanonicalData = null, opti
     : null;
   let entries = contexts.get(map);
   if (!entries) { entries = new Map(); contexts.set(map, entries); }
-  const mapRefs = [map.features, map.visionOccluders, map.occlusionShapes, map.metersPerUnit];
+  const mapRefs = [map.features, map.visionOccluders, map.occlusionShapes, map.metersPerUnit, map.floors];
   const mapKey = mapGeometrySignature(map, mapRefs);
   const geometryRefs = [scene.id, scene.featureStates, scene.sceneEvents, scene.occlusionShapes, floorId];
   const immutableGeometry = geometryRefs.slice(0, 4).every(immutableInput);
@@ -55,12 +55,13 @@ export function sceneVisionContext(map, scene = {}, isCanonicalData = null, opti
     if (immutableGeometry && mapRefs.every(reference => immutable(reference))
       && ['id', 'featureStates', 'sceneEvents', 'occlusionShapes']
         .every((field, index) => fixedLightInput(scene, field, geometryRefs[index]))
-      && ['features', 'visionOccluders', 'occlusionShapes', 'metersPerUnit']
+      && ['features', 'visionOccluders', 'occlusionShapes', 'metersPerUnit', 'floors']
         .every((field, index) => fixedLightInput(map, field, mapRefs[index]))) {
       derivedScene = deriveSceneState(scene.sceneEvents || []);
       effectiveKey = JSON.stringify([scene.id, scene.featureStates || {}, scene.occlusionShapes || [],
         derivedScene.destroyedObjectIds, derivedScene.destroyedLightIds || [],
-        derivedScene.clipHits.map(hit => [hit.featureId, hit.polygon]), floorId]);
+        derivedScene.clipHits.map(hit => [hit.featureId, hit.polygon]), floorId,
+        (derivedScene.structuralCuts || []).filter(cut => cut.shapeIds?.length || cut.featureIds?.length)]);
     }
   }
   value ||= entries.get(key);

@@ -375,6 +375,34 @@ test('MCP full 360 degree sector previews and applies the same circular range', 
   assert.deepEqual(hit.data.affectedTokenIds, ids);
 });
 
+test('MCP preview and cast both use openings made by this impact, before falling and without extra fall damage', async () => {
+  const { runtime, world } = createRealServerHarness({ floors: [
+    { id: 'one', floorIndex: 0, baseElevationMeters: 0, zRange: [0, 3] },
+    { id: 'two', floorIndex: 1, baseElevationMeters: 3, zRange: [3, 6],
+      floorSlab: { polygon: [[420,430],[600,430],[600,600],[420,600]] } },
+  ] });
+  const get = () => world.state.preferences.worldV2.scenes[0];
+  get().tokens[0].floorId = 'one';
+  Object.assign(get().tokens[1], { floorId: 'two', elevationMeters: 3 });
+  const request = { ...areaArgs, floorId: 'one', zRange: [0,6] };
+  const solid = await call(runtime, 'query_area_targets', request);
+  assert.deepEqual(solid.data.hitTargets.map(t => t.tokenId), ['tok-pc']);
+  const blast = { ...request, destructionMode: 'progressive', destructionLayers: 1, destructionEnabled: true };
+  const preview = await call(runtime, 'query_area_targets', blast);
+  assert.deepEqual(preview.data.hitTargets.map(t => t.tokenId), ['tok-pc','tok-mob-1']);
+  assert.equal(get().tokens[1].floorId,'two');
+  const hit = await call(runtime, 'cast_area_attack', { ...blast, damageAmount: 2 });
+  assert.equal(hit.isError, false, hit.data.message);
+  assert.equal(hit.data.destructionTier,'L1');
+  assert.equal(hit.data.craterCreated,false);
+  assert.deepEqual(hit.data.affectedTokenIds,['tok-pc','tok-mob-1']);
+  assert.deepEqual((await call(runtime, 'get_map_state')).data.tokens.map(t => t.health.current), [8,28]);
+  assert.equal(get().tokens[1].floorId,'one');
+  const undone = await call(runtime, 'clear_area_attacks', { undoResolutionId: hit.data.resolutionId });
+  assert.equal(undone.isError,false,undone.data.message);
+  assert.equal(get().tokens[1].floorId,'two');
+});
+
 for (const floorId of [undefined, 'one']) {
   test(`MCP explicit zRange controls preview and resolution with floorId=${floorId}`, async () => {
     const { runtime, world } = createRealServerHarness({ floors: [

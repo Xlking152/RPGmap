@@ -1,6 +1,7 @@
 import { createNavigationBase, createNavigationGrid, inspectDirectNavigationPath, nearestWalkablePoint } from '../engine/navigation.js';
 import { deriveSceneState } from '../engine/state.js';
-import { primaryFloorId } from '../engine/floors.js';
+import { resolveTokenFloorId } from '../engine/floors.js';
+import { walkingRoute } from './support-route.js';
 import { terrainElevationAt, tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js';
 import { resolvePitMove } from './pit.js';
 import { feetToMeters } from '../measurement/units.js';
@@ -75,27 +76,31 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
     const transition = destination && (destination.placement === 'feature' || token.placement === 'feature');
     if (!mapPackage) return failure('movement_map_unavailable');
     if (!bases.has(mapPackage)) bases.set(mapPackage, createNavigationBase(mapPackage));
-    const derived = deriveSceneState(scene.sceneEvents || []);
+    const geometryKey = JSON.stringify([scene.id, scene.sceneEvents || [], scene.featureStates || {}, scene.occlusionShapes || []]);
+    let cache = navigationCaches.get(mapPackage);
+    if (!cache || cache.geometryKey !== geometryKey) {
+      cache = { geometryKey, grids: new Map(), derived: deriveSceneState(scene.sceneEvents || []) };
+      navigationCaches.set(mapPackage, cache);
+    }
+    const derived = cache.derived;
+    const resolveSupport = !reposition && !transition && requestedMode === 'walk' && !verticalAction &&
+      !token.flying && !token.levitating && (mapPackage.floors?.length > 1 || derived.structuralCuts?.some(c => c.tier === 'L0')) === true;
     const appState = { ...state, sceneEvents: scene.sceneEvents || [], preferences: { ...state?.preferences,
-      worldV2: { ...world, activeSceneId: scene.id, scenes: [scene] }, featureStates: scene.featureStates || {} } };
+      worldV2: { ...world, activeSceneId: scene.id, scenes: [scene] }, featureStates: scene.featureStates || {}, occlusionShapes: scene.occlusionShapes || [] } };
     const baseMoverContext = {
       tokenId: token.id, elevationMeters: tokenElevationMeters(token), diameterMeters: tokenDiameterMeters(token),
-      floorId: token.floorId || primaryFloorId(mapPackage),
+      floorId: resolveTokenFloorId(token, mapPackage), resolveSupport,
       statusVersion: snapshot.statusVersion || '', collisionBypassGroups: effective.collisionBypassGroups || [],
       movementMode: requestedMode,
     };
-    const geometryKey = JSON.stringify([scene.id, scene.sceneEvents || [], scene.featureStates || {}]);
-    const geometryState = { sceneEvents: scene.sceneEvents || [], preferences: { featureStates: scene.featureStates || {} } };
-    let cache = navigationCaches.get(mapPackage);
-    if (!cache || cache.geometryKey !== geometryKey) {
-      cache = { geometryKey, grids: new Map() }; navigationCaches.set(mapPackage, cache);
-    }
+    const geometryState = { sceneEvents: scene.sceneEvents || [], preferences: {
+      featureStates: scene.featureStates || {}, occlusionShapes: scene.occlusionShapes || [] } };
     const navigationFor = moverContext => {
       if (moverContext.elevationAtPoint) return createNavigationGrid(mapPackage, derived, bases.get(mapPackage), { appState, moverContext });
       // Only derived collision geometry is shared. Token permissions and status
       // are checked above, and their effective bypass groups enter this key.
       const key = JSON.stringify([moverContext.floorId, moverContext.elevationMeters, moverContext.diameterMeters,
-        moverContext.movementMode, [...new Set(moverContext.collisionBypassGroups)].sort()]);
+        moverContext.movementMode, moverContext.resolveSupport, [...new Set(moverContext.collisionBypassGroups)].sort()]);
       let navigation = cache.grids.get(key);
       if (!navigation || navigation.loadedChunkCount > 128) {
         navigation = createNavigationGrid(mapPackage, derived, bases.get(mapPackage), { appState: geometryState,
@@ -157,7 +162,7 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
     if (!from || !route.length || route.some(value => !point(value))) return failure('invalid_destination');
     const initialElevation = tokenElevationMeters(token);
     const finalElevation = route.at(-1).elevationMeters;
-    const changesElevation = Math.abs(finalElevation - initialElevation) > 1e-9;
+    const changesElevation = route.some(p => Math.abs(p.elevationMeters - initialElevation) > 1e-9);
     const pitAction = verticalAction === 'pit-jump' || verticalAction === 'pit-climb';
     if (pitAction) {
       const expected = operationType === 'token.move' && !transition && requestedMode === 'walk'
@@ -188,7 +193,12 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
         ?? resolvedActor?.system?.combat?.speedMeters ?? feetToMeters(Number(movement.speedFeet
           ?? resolvedActor?.system?.combat?.speedFeet ?? resolvedActor?.system?.combat?.speed) || 0)) || null,
     } : null;
-    for (const [index, waypoint] of route.entries()) {
+    const walk = resolveSupport && !changesElevation && route.every(p => p.elevationMeters === initialElevation)
+      ? walkingRoute(mapPackage, derived, from, route, baseMoverContext.floorId) : null;
+    if (walk?.error) return failure('invalid_pit_destination', walk.error);
+    const steps = walk?.steps || route.map((end, index) => ({ end, index }));
+    for (const [stepIndex, { index, start, end: waypoint }] of steps.entries()) {
+      if (start) from = start;
       const dx = waypoint.x - from.x;
       const dy = waypoint.y - from.y;
       const denominator = dx * dx + dy * dy;
@@ -200,11 +210,14 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       const level = from.elevationMeters === waypoint.elevationMeters;
       const segmentNavigation = navigationFor({
         ...baseMoverContext,
+        floorId: start?.floorId || baseMoverContext.floorId,
         elevationMeters: Math.max(from.elevationMeters, waypoint.elevationMeters),
         ...(level ? {} : { elevationAtPoint,
           heightProfileKey: `${from.x},${from.y},${from.elevationMeters}:${waypoint.x},${waypoint.y},${waypoint.elevationMeters}` }),
       });
-      const inspection = inspectDirectNavigationPath(segmentNavigation, from, waypoint, { diameterMeters: tokenDiameterMeters(token) });
+      const inspection = inspectDirectNavigationPath(segmentNavigation, from, waypoint, {
+        diameterMeters: tokenDiameterMeters(token), allowBlockedStartEscape: stepIndex === 0,
+      });
       if (segmentNavigation.loadedChunkCount > 128) {
         for (const [key, value] of cache.grids) if (value === segmentNavigation) cache.grids.delete(key);
       }
@@ -225,7 +238,11 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       }) ?? defaultCostMeters);
       if (!Number.isFinite(calculated) || calculated < 0) return failure('movement_cost_invalid');
       costMeters += calculated;
-      profile?.segments.push({ distanceMeters, costMeters: calculated });
+      if (profile) {
+        const segment = profile.segments[index] ??= { distanceMeters: 0, costMeters: 0 };
+        segment.distanceMeters += distanceMeters;
+        segment.costMeters += calculated;
+      }
       from = point(waypoint);
       from.elevationMeters = waypoint.elevationMeters;
     }
@@ -244,6 +261,8 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
     }
     return { valid: true, collisionValidation: 'server', ...(anchorPoint ? { anchorPoint } : {}),
       movementMode: requestedMode, costMeters, movementState, ...profile,
+      ...(walk?.waypoints.some(p => p.floorId !== baseMoverContext.floorId || p.elevationMeters !== initialElevation)
+        ? { supportedRoute: walk.waypoints } : {}),
       ...(statusOperations.length ? { statusOperations } : {}) };
   };
 }

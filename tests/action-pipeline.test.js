@@ -316,6 +316,38 @@ test('4-stage pipeline: save half/negates, conditional Buff extra damage, status
   assert.equal(negatedRun.targets[0].totalDamage, 0);
 });
 
+test('area actions pass through a new slab opening and respect the action height and terrain switch', () => {
+  const { state, mapPackage } = buildWorldFixture();
+  const world = state.preferences.worldV2, scene = world.scenes[0];
+  Object.assign(scene.tokens[0], { floorId:'upper', elevationMeters:3 });
+  Object.assign(scene.tokens[1], { floorId:'lower', elevationMeters:0 });
+  mapPackage.floors = [
+    { id:'lower', floorIndex:0, baseElevationMeters:0, zRange:[0,3] },
+    { id:'upper', floorIndex:1, baseElevationMeters:3, zRange:[3,6],
+      floorSlab:{ polygon:[[0,0],[25,0],[25,25],[0,25]] } },
+  ];
+  const action = {
+    id:'burst', name:'爆破', category:'ability',
+    targeting:{ mode:'circle', sizeMeters:4, includeSelf:false },
+    effects:{ damage:[{ formula:'1d6', woundType:'L' }] },
+    terrain:{ enabled:true, damageValue:1 },
+  };
+  const options = { action, casterToken:scene.tokens[0], casterActor:world.actors[0], scene, mapPackage,
+    actorsById:new Map(world.actors.map(a => [a.id, a])), ruleset:infiniteHorrorRuleset,
+    targetPoint:{ x:10, y:10 }, rng:sequenceRng([3]) };
+  assert.deepEqual(executeActionPipeline({ ...options, terrainEnabled:false }).targeting.targetIds, []);
+  const run = executeActionPipeline(options);
+  assert.deepEqual(run.targeting.targetIds, ['tok-enemy']);
+  assert.equal(run.terrain.destructionTier, 'L4');
+  const data = buildActionResolutionData(run, { resolutionId:'burst' });
+  const done = applyActionResolutionToState(state, data, options).state;
+  const after = done.preferences.worldV2.scenes[0];
+  assert.equal(after.sceneEvents.at(-1).floorSlabHits[0].floorId, 'upper');
+  assert.deepEqual(executeActionPipeline({ ...options, scene: after, terrainEnabled:false }).targeting.targetIds, ['tok-enemy']);
+  action.targeting.sizeMeters = 1;
+  assert.deepEqual(executeActionPipeline({ ...options, scene: after, terrainEnabled:false }).targeting.targetIds, []);
+});
+
 test('actionCardHtml renders pending GM controls only for GM and escapes untrusted names', () => {
   const data = {
     kind: 'action-resolution',
@@ -599,6 +631,25 @@ test('server authoritative action.cast and action.resolve enforce auto/gm-review
         casterTokenId: 'tok-hero', targetIds: ['tok-mob'], action: deterministicStrike,
       }));
       assert.equal((await staleCast).code, 'scene_not_active');
+      const blast = { id:'map-blast', name:'爆破', category:'ability', targeting:{ mode:'circle', sizeMeters:2 },
+        terrain:{ enabled:true, damageValue:1 }, environmentDestruction:{ mode:'to_rubble' } };
+      const castBlast = operationId => {
+        const response = receive(player, m => m.operationId === operationId && m.type.startsWith('action.cast.'));
+        player.send(JSON.stringify({ type:'action.cast', operationId, casterTokenId:'tok-hero', targetPoint:{x:12,y:12},
+          action:{ ...blast, environmentDestruction:{ mode:'obliterate', pitDepthMeters:99 } } }));
+        return response;
+      };
+      assert.equal((await castBlast('unlisted-terrain')).code, 'action_terrain_forbidden');
+      const denied = receive(player, m => m.operationId === 'self-terrain' && m.type.startsWith('world.operation.'));
+      player.send(JSON.stringify({ type:'world.operation', operationId:'self-terrain', baseRevision:(await snapshot(player)).revision,
+        operations:[{ type:'actor.action.upsert', payload:{ actorId:'actor-hero', action:blast } }] }));
+      assert.equal((await denied).code, 'action_terrain_forbidden');
+      await sendWorldOp(gm, 'save-terrain-action', [{ type:'world.action.upsert', payload:{ action:blast } }]);
+      const approved = await castBlast('registered-terrain');
+      assert.equal(approved.type, 'action.cast.ack', JSON.stringify(approved));
+      const damage = (await snapshot(gm)).state.preferences.worldV2.scenes[0].sceneEvents.at(-1);
+      assert.equal(damage.destructionTier, 'L1');
+      assert.equal(damage.areaSnapshot.pitDepthMeters, undefined);
       const autoAckP = receive(player, m => m.operationId === 'cast-auto-1' && m.type.startsWith('action.cast.'));
       player.send(JSON.stringify({
         type: 'action.cast',

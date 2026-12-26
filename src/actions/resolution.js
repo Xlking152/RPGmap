@@ -7,6 +7,7 @@ import { resolveTokenActor } from '../token/actor.js';
 import { bindWorldRules, missingOperationCapability } from '../ruleset/context.js';
 import { ACTION_COST_TYPES } from './model.js';
 import { prepareManeuver, settleManeuver, undoManeuver } from './maneuver-effects.js';
+import { commitActionArea } from './area-impact.js';
 
 const clone = structuredClone;
 const VALID_WOUND_TYPES = new Set(['B', 'L', 'A']);
@@ -114,6 +115,7 @@ export function buildActionResolutionData(pipelineResult, {
       coverage: Number(hit.coverage) || 0,
     })) : [],
     areaSnapshot: terrain?.areaSnapshot ? clone(terrain.areaSnapshot) : null,
+    ...(terrain?.impacts && { impacts: clone(terrain.impacts), destructionTier: terrain.destructionTier }),
   };
 
   return {
@@ -1151,7 +1153,10 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   const shouldApplyTerrain = applyTerrain === undefined
     ? resolution.terrain?.enabled === true
     : applyTerrain === true;
-  if (shouldApplyTerrain && resolution.terrain?.areaSnapshot && Array.isArray(mapPackage?.features)) {
+  if (resolution.terrain?.impacts?.length) {
+    commitActionArea(scene, mapPackage, resolution, undoSnapshot, summary, shouldApplyTerrain);
+    if (summary.terrainApplied) state.sceneEvents = clone(scene.sceneEvents);
+  } else if (shouldApplyTerrain && resolution.terrain?.areaSnapshot && Array.isArray(mapPackage?.features)) {
     const areaSnapshot = {
       ...resolution.terrain.areaSnapshot,
       destructionEnabled: true,
@@ -1183,7 +1188,8 @@ export function applyActionResolutionToState(rawState, rawResolution, {
 
   if (resolution.quickSpell || resolution.activeCard) {
     if (resolution.targets.some(t => t.statusWarnings?.length)) throw new Error('动作目标或状态已变化，无法完整结算');
-    if (!resolution.targets.length && resolution.automation !== 'manual' && !summary.terrainApplied) throw new Error('范围内没有可破坏的地形');
+    if (!resolution.targets.length && resolution.automation !== 'manual' && resolution.terrain?.enabled && !summary.terrainApplied)
+      throw new Error('范围内没有可破坏的地形');
     undoSnapshot.spellSceneId = scene.id;
     if (undoSnapshot.terrainEventId) undoSnapshot.terrainCreatedAt = scene.sceneEvents.at(-1)?.createdAt;
   }
@@ -1260,9 +1266,14 @@ export function revertActionResolutionInState(rawState, rawResolution, {
     }
     undoManeuver(world, scene, undo.maneuver, ruleset, writeResolvedActorBack);
   }
-  if (undo.areaSceneId || undo.spellSceneId) {
+  const undoSceneId = undo.areaSceneId || undo.spellSceneId || undo.terrainSceneId;
+  if (undoSceneId) {
     const last = scene.sceneEvents?.at(-1);
-    if (scene.id !== (undo.areaSceneId || undo.spellSceneId) || (undo.terrainEventId &&
+    const changed = undo.terrainEvents?.some(({ id, createdAt }, i, events) => {
+      const event = scene.sceneEvents?.at(i - events.length);
+      return event?.id !== id || event?.createdAt !== createdAt;
+    });
+    if (changed || scene.id !== undoSceneId || (undo.terrainEventId &&
         (last?.id !== undo.terrainEventId || last?.createdAt !== undo.terrainCreatedAt))) {
       throw new Error('场景或破坏历史已改变，请先返回原场景并撤销后续破坏');
     }
@@ -1445,7 +1456,9 @@ export function revertActionResolutionInState(rawState, rawResolution, {
   if (terrainEventId) {
     const beforeLen = Array.isArray(scene.sceneEvents) ? scene.sceneEvents.length : 0;
     if (Array.isArray(scene.sceneEvents)) {
-      if (undo.areaSceneId) Object.assign(scene, undoLastSceneEvent(scene));
+      if (undo.areaSceneId || undo.terrainSceneId) {
+        for (let i = 0; i < (undo.terrainEvents?.length || 1); i++) Object.assign(scene, undoLastSceneEvent(scene));
+      }
       else scene.sceneEvents = scene.sceneEvents.filter(ev => String(ev?.id || '') !== String(terrainEventId));
       if (scene.sceneEvents.length !== beforeLen) {
         state.sceneEvents = clone(scene.sceneEvents);
@@ -1454,7 +1467,8 @@ export function revertActionResolutionInState(rawState, rawResolution, {
     }
     if (Array.isArray(state.damageEvents)) {
       const prevDamageLen = state.damageEvents.length;
-      state.damageEvents = state.damageEvents.filter(ev => String(ev?.id || '') !== String(terrainEventId));
+      const ids = new Set(undo.terrainEvents?.map(e => e.id) || [String(terrainEventId)]);
+      state.damageEvents = state.damageEvents.filter(ev => !ids.has(String(ev?.id || '')));
       if (state.damageEvents.length !== prevDamageLen) summary.terrainReverted = true;
     }
     if (resolution.terrain) resolution.terrain.applied = false;

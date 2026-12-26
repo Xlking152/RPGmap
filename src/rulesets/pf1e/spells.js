@@ -8,6 +8,7 @@ import { timedModifierDefinition } from './timed-modifier.js';
 import { PF1E_RESISTANCE_OPTIONS } from './ui-config.js';
 import { pf1eSpellMetadata } from './spell-index.js';
 import { schoolGlyph, spellRecipe } from './spell-recipes.js';
+import { feetToMeters } from '../../measurement/units.js';
 export { registerPf1eSpells, pf1eSpellMetadata, pf1eSpellIndexItem } from './spell-index.js';
 
 const catalog = new Map();
@@ -320,7 +321,12 @@ function resolveProfile(id, meta, casting, spellLevel, energyType, effectChoice,
       applyStatuses: statusId ? [{ statusId, trigger: save ? 'onSaveFail' : attack ? 'onHit' : 'always',
         ...(rounds ? { duration: { unit: 'rounds', value: rounds } } : spell.indefinite ? { indefinite: true } : {}) }] : [],
     },
-    terrain: spell.elemental ? { enabled: true, damageValue: 1, affectsDoors: true, affectsDestructible: true } : null,
+    terrain: spell.elemental || spell.environmentDestruction ? { enabled: true, damageValue: 1, affectsDoors: true,
+      ...(spell.environmentDestruction && { affectsWalls: true }), affectsDestructible: true } : null,
+    ...(spell.environmentDestruction && { environmentDestruction: spell.environmentDestruction.maxDepthFeet
+      ? { mode: spell.environmentDestruction.mode, pitDepthMeters: feetToMeters(Math.min(spell.environmentDestruction.maxDepthFeet,
+        10 * Math.max(1, Math.floor(cl / 2)))) }
+      : spell.environmentDestruction }),
   };
   return {
     action, ...automation, ...(benefits.rounds && (baseRounds || spell.roundDice) && {selfRounds:benefits.rounds}),

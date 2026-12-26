@@ -60,7 +60,7 @@ export function featureBlockingHeightMeters(feature, featureState = null) {
 
 /**
  * 连续地表高程采样：叠加地图原生 `terrainElevationZones[]`（支持负高程洼地与正高程山丘）
- * 与派生 L0 深坑（`l0DepthBands`，每次击打累加 `-5 ft` / `-1.524 m`）。
+ * 与派生 L0 深坑（旧事件每次加深 5 英尺，新事件按指定深度）。
  */
 export function terrainElevationAt(point, mapPackage = null, sceneState = null) {
   const px = Number(point?.x);
@@ -81,6 +81,8 @@ export function terrainElevationAt(point, mapPackage = null, sceneState = null) 
       }
     } catch { /* ignore invalid optional zone */ }
   }
+  if (base && sceneState?.structuralCuts?.some(c => (c.tier === 'L1' || c.tier === 'L0') &&
+      pointInPolygon({ x:px, y:py }, c.polygon, true))) base = 0;
   const bands = Array.isArray(sceneState?.l0DepthBands) ? sceneState.l0DepthBands : [];
   let maxDepth = 0;
   for (const band of bands) {

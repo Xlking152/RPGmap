@@ -323,6 +323,7 @@ export function classifyTokenFloorVisibility({
   token,
   viewerFloorId,
   mapPackage,
+  floorSlabHits = [],
 } = {}) {
   const floors = listMapFloors(mapPackage);
   if (floors.length <= 1 || !viewerFloorId) {
@@ -342,6 +343,13 @@ export function classifyTokenFloorVisibility({
   const tokenIdx = Number(tokenFloor?.floorIndex ?? 0);
   const viewerIsRoof = viewerFloor?.kind === 'roof' || viewerFloor?.isRoof === true;
 
+  if (viewerIdx > tokenIdx && !viewerIsRoof && floorSlabHits.length) {
+    const between = floors.filter(f => !f.isRoof && f.kind !== 'roof' && f.floorIndex > tokenIdx && f.floorIndex <= viewerIdx);
+    if (between.length && between.every(f => floorSlabHits.some(h => h.floorId === f.id &&
+      isPointInPolygon(token.x, token.y, h.polygon)))) {
+      return { visibility: 'exterior-below', tokenFloorId, floorLabel: (tokenIdx + 1) + 'F' };
+    }
+  }
   // Looking down from an upper floor or roof onto the exterior shared ground (L4-1 outside indoor footprints)
   if ((viewerIdx > 0 || viewerIsRoof) && tokenFloorId === primaryId) {
     const indoorZones = [];
@@ -453,7 +461,7 @@ export function deriveDynamicSlabBreachPortals(floorSlabHits = [], mapPackage = 
   if (!Array.isArray(floorSlabHits) || !floorSlabHits.length) return [];
   const portals = [];
   for (const hit of floorSlabHits) {
-    if (!hit || !hit.floorId || !Array.isArray(hit.polygon) || hit.polygon.length < 3) continue;
+    if (!hit || hit.physical || !hit.floorId || !Array.isArray(hit.polygon) || hit.polygon.length < 3) continue;
     const ring = normalizePolygonRing(hit.polygon);
     if (!ring) continue;
     const belowFloor = hit.createsDropTo

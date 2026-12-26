@@ -3837,3 +3837,98 @@ test('a player can drop only their own nearby token through a live tavern slab b
     assert.deepEqual(position(player.welcome.world.state), landed);
   } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
 });
+
+test('physical tavern breach resolves a controlled drag on the server and survives player reconnect', async () => {
+  const { worldOperationsToDocumentWrites } = await import('../src/documents/protocol.js');
+  const { MapPackageStore } = await import('../deployment/local-server/package-store.mjs');
+  const { inspectMapArchive } = await import('../src/packages/map-archive.js');
+  const { commitProgressiveDamageEvent } = await import('../src/engine/state.js');
+  const { listScenePortals } = await import('../src/engine/portals.js');
+  const bytes = await readFile(new URL('../resources/bundled-maps/边境酒馆旅店-1.0.1.rpgmap', import.meta.url));
+  const { data: map } = inspectMapArchive(bytes);
+  const mapDir = await mkdtemp(path.join(tmpdir(), 'rpgmap-physical-slab-'));
+  const store = await new MapPackageStore({ root: path.join(mapDir, 'packages', 'maps') }).initialize();
+  await store.install(bytes);
+  const runtime = await startServer({}, mapDir);
+  let gm, player;
+  try {
+    gm = await openAndHello(runtime.url, { name: 'GM', requestedRole: 'gm' });
+    const state = initialTokenVisionWorld();
+    const sceneOf = value => value.preferences.worldV2.scenes[0];
+    const scene = sceneOf(state);
+    scene.mapPackage = { id: map.id, version: map.version };
+    const [owner, other] = scene.tokens;
+    const upstairs = { x: 20.5, y: 15.5, floorId: 'L4-2', elevationMeters: 3 };
+    const destination = { x: 18.5, y: 15.5 };
+    const landing = { ...destination, floorId: 'L4-1', elevationMeters: 0 };
+    Object.assign(owner, upstairs);
+    Object.assign(other, upstairs, { x: 16.5 });
+    scene.tokens = [owner, other];
+    state.preferences.entitySystem.tokens = clone(scene.tokens);
+    const ready = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' }));
+    await ready;
+    const claim = waitForMessage(gm.ws, m => m.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Scout', defaultActorId: owner.actorId,
+      ownership: { [owner.actorId]: 'owner' } }));
+    player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
+    let revision = 1, seq = 0;
+    async function submit(client, type, payload, denial) {
+      const operationId = 'physical-' + (++seq);
+      const writes = worldOperationsToDocumentWrites([{ type, payload: { sceneId: scene.id, ...payload } }],
+        { worldId: 'world-test', sceneId: scene.id, operationId });
+      const pending = waitForMessage(client.ws, m => m.operationId === operationId
+        && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
+      const commits = denial ? [] : [gm, player].map(peer => waitForMessage(peer.ws,
+        m => m.type === 'document.batch.committed' && m.operationId === operationId));
+      client.ws.send(JSON.stringify({ type: 'document.batch', operationId, baseRevision: revision,
+        operationSchema: WORLD_OPERATION_SCHEMA_VERSION, writes }));
+      const [result, host, peer] = await Promise.all([pending, ...commits]);
+      assert.equal(result.type, denial ? 'document.batch.denied' : 'document.batch.ack', JSON.stringify(result));
+      if (denial) assert.equal(result.code, denial);
+      else revision++;
+      assert.equal(result.revision, revision);
+      return { result, host, peer };
+    }
+    const blast = commitProgressiveDamageEvent(scene, { id: 'blast', shape: 'circle',
+      origin: destination, radius: 0.8, sourceFloorId: 'L4-2', zRange: [3, 6], damageAmount: 45,
+      destructionEnabled: true, destructionVersion: 2, destructionMode: 'progressive', destructionLayers: 1 },
+    map.features, null, map);
+    await submit(gm, 'scene.content.replace', { expectedSceneEvents: [], sceneEvents: blast.state.sceneEvents });
+    const [before, beforePeer] = await Promise.all([requestWorldSnapshot(gm.ws), requestWorldSnapshot(player.ws)]);
+    const position = (value, id = owner.id) => {
+      const tokens = sceneOf(value).tokens.filter(t => t.id === id);
+      assert.equal(tokens.length, 1);
+      const { x, y, floorId, elevationMeters } = tokens[0];
+      return { x, y, floorId, elevationMeters };
+    };
+    const [hole] = deriveSceneState(sceneOf(beforePeer.state).sceneEvents).floorSlabHits;
+    assert.equal(hole.physical, true);
+    assert.equal(hole.fallHeightMeters, 3);
+    assert.deepEqual(position(beforePeer.state), upstairs);
+    assert.ok(!listScenePortals({ mapPackage: map, scene: sceneOf(beforePeer.state) }).some(p => p.reason === 'slab-breach'));
+    const pathFor = token => ({ tokenId: token.id, tokenIds: [token.id], method: 'drag', movementMode: 'walk',
+      expectedOrigins: { [token.id]: position(before.state, token.id) }, waypoints: [destination] });
+    await submit(player, 'token.movePath', pathFor(other), 'token_not_controlled');
+    await submit(player, 'token.slabDrop', { tokenId: owner.id, portalId: 'dynamic-portal-breach-' + hole.id }, 'portal_not_found');
+    const { result, host, peer } = await submit(player, 'token.movePath', pathFor(owner));
+    const motion = result.results.find(r => r.action === 'token.movePath').motion[0];
+    assert.equal(motion.method, 'drag');
+    assert.deepEqual(motion.from, upstairs);
+    assert.deepEqual(motion.to, landing);
+    assert.deepEqual(position(applyDocumentChanges(before.state, host.changes)), landing);
+    assert.deepEqual(position(applyDocumentChanges(beforePeer.state, peer.changes)), landing);
+    const saved = await durableWorld(runtime.mapDir);
+    assert.deepEqual(position(saved.state), landing);
+    assert.deepEqual(position(saved.state, other.id), position(before.state, other.id));
+    assert.deepEqual(saved.state.preferences.worldV2.actors, before.state.preferences.worldV2.actors);
+    const { userId, authToken } = player.bound;
+    const closed = new Promise(resolve => player.ws.addEventListener('close', resolve, { once: true }));
+    player.ws.close();
+    await closed;
+    player = await openAndHello(runtime.url, { name: 'Scout', requestedRole: 'player', userId, authToken });
+    const restored = player.welcome.world.state;
+    assert.deepEqual(position(restored), landing);
+    assert.equal(deriveSceneState(sceneOf(restored).sceneEvents).floorSlabHits[0].id, hole.id);
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+});

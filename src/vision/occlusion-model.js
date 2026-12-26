@@ -56,6 +56,12 @@ export function normalizeOcclusionShape(raw, options = {}) {
     fail(`Shape ${id} has an invalid blocking height`);
   if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') fail(`Shape ${id} enabled must be boolean`);
   if (raw.shuttered !== undefined && typeof raw.shuttered !== 'boolean') fail(`Shape ${id} shuttered must be boolean`);
+  for (const flag of ['blocksMovement', 'blocksVision']) {
+    if (raw[flag] !== undefined && typeof raw[flag] !== 'boolean') fail(`Shape ${id} ${flag} must be boolean`);
+  }
+  const floorId = identifier(raw.floorId, 'shape.floorId', true);
+  if (floorId && options.map?.floors?.length && !options.map.floors.some(floor => floor.id === floorId))
+    fail(`Shape ${id} references an unknown floor`, 'invalid_reference');
   const featureId = identifier(raw.featureId, 'shape.featureId', true);
   const hostShapeId = identifier(raw.hostShapeId, 'shape.hostShapeId', true);
   if (raw.kind === 'door' && !hostShapeId) fail(`Door ${id} requires a building or wall host`, 'invalid_reference');
@@ -64,9 +70,27 @@ export function normalizeOcclusionShape(raw, options = {}) {
     fail(`Shape ${id} is outside map bounds`, 'occlusion_shape_out_of_bounds');
   const result = Object.freeze({ id, kind: raw.kind, points: Object.freeze(points.map(Object.freeze)),
     featureId, hostShapeId, blockingHeightMeters: height, enabled: raw.enabled !== false,
+    ...(floorId ? { floorId } : {}),
+    ...(raw.blocksMovement !== undefined ? { blocksMovement: raw.blocksMovement } : {}),
+    ...(raw.blocksVision !== undefined ? { blocksVision: raw.blocksVision } : {}),
     ...(raw.kind === 'window' ? { shuttered: raw.shuttered === true } : {}) });
   normalizedShapes.add(result);
   return result;
+}
+
+// A bound outline inherits its Feature's level. A free door inherits its host's
+// level unless explicitly set. Old drawings without a level are ground based.
+export function occlusionShapeFloor(shape, map, shapes) {
+  const feature = id => id && map?.features?.find(item => String(item.id) === id);
+  const host = shape.hostShapeId && shapes.find(item => item.id === shape.hostShapeId);
+  return feature(shape.featureId)?.floorId || shape.floorId || feature(host?.featureId)?.floorId
+    || host?.floorId || feature(shape.hostShapeId)?.floorId
+    || map?.floors?.find(f => f.kind !== 'roof' && !f.isRoof)?.id || 'L4-1';
+}
+
+export function shapeDamagePolygons(shapeId, floorId, scene) {
+  return (scene?.structuralCuts || []).filter(cut => cut.shapeIds?.includes(shapeId)
+    && (cut.tier !== 'L4' || cut.floorId === floorId)).map(cut => cut.polygon);
 }
 
 export function normalizeOcclusionShapes(raw = [], options = {}) {

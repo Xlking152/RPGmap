@@ -308,13 +308,19 @@ test('Phase D Module 3: CHM HTML parser extracts spells, feats, and monsters int
 
 test('Phase D Module 4: app version alignment and release-map registration', async () => {
   const pkg = JSON.parse(await readFile(path.join(repoRoot, 'package.json'), 'utf8'));
+  const lock = JSON.parse(await readFile(path.join(repoRoot, 'package-lock.json'), 'utf8'));
   const html = await readFile(path.join(repoRoot, 'index.html'), 'utf8');
   const changelog = await readFile(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
+  const guide = await readFile(path.join(repoRoot, '文档/操作指南.md'), 'utf8');
   const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(pkg.version, /^\d+\.\d+\.\d+(?:-rc\.[1-9]\d*)?$/);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
   assert.match(html, new RegExp(`content="${escapedVersion}"`));
   assert.match(html, new RegExp(`RPGmap ${escapedVersion}`));
-  assert.match(changelog, new RegExp(`^## v${escapedVersion}$`, 'm'));
+  assert.equal(changelog.match(/^## v[^\r\n]+/m)?.[0], `## v${pkg.version}`);
+  assert.match(guide, new RegExp(`^# RPGmap v${escapedVersion} 使用说明$`, 'm'));
+  assert.ok(guide.includes(`RPGmap-Setup-${pkg.version}.exe`));
   assert.match(changelog, /^## v3\.4\.0$/m);
   assert.equal(releaseMapFor('3.4.0').version, '1.1.5');
   assert.equal(releaseMapFor(pkg.version).version, '1.3.0');

@@ -123,6 +123,7 @@ function isExternalUrl(value) {
 
 function featureIsDestructibleL4(feature) {
   if (!feature || typeof feature !== 'object') return false;
+  if (feature.layer === 'L5') return false;
   if (feature.bridgeOverWater === true) return false;
   if (feature.isWater === true || feature.category === 'water' || feature.category === 'liquid') return false;
   if (feature.capabilities?.destructible === false) return false;
@@ -395,6 +396,21 @@ export function validateMapSource({
       const poly = Array.isArray(rawZone) ? rawZone : rawZone?.polygon;
       checkPolygon(poly, `floor:${fid}.roofAutoHideZones[${z}]`, width, height, errors);
     }
+  }
+  const difficultIds = new Set();
+  if (data.difficultTerrainZones != null && !Array.isArray(data.difficultTerrainZones)) {
+    errors.push({ code: 'invalid_difficult_terrain', label: 'difficultTerrainZones', message: '困难地形必须为区域数组' });
+  }
+  for (const zone of Array.isArray(data.difficultTerrainZones) ? data.difficultTerrainZones : []) {
+    const label = `difficultTerrainZone:${zone?.id ?? '(unnamed)'}`;
+    checkPolygon(zone?.polygon, label, width, height, errors);
+    if (!zone?.id || difficultIds.has(zone.id)) {
+      errors.push({ code: 'invalid_difficult_terrain', label, message: '困难地形区域需要唯一 ID' });
+    }
+    if (zone?.floorId && !(declaredFloorIds.size ? declaredFloorIds.has(zone.floorId) : zone.floorId === 'L4-1')) {
+      errors.push({ code: 'unknown_difficult_terrain_floor', label, message: '困难地形区域引用了未知楼层' });
+    }
+    difficultIds.add(zone?.id);
   }
   if (declaredFloorIds.size > 0) {
     for (const floor of rawFloors) {

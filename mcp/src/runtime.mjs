@@ -37,7 +37,7 @@ import { isAlly } from '../../src/actions/targeting.js';
 import { resolveSceneContext } from '../../src/world/scene-context.js';
 import { mergeActorDelta } from '../../src/token/actor.js';
 import { attackAreaToPolygon, pointInPolygon } from '../../src/engine/geometry.js';
-import { areaContainsToken, previewSceneArea } from '../../src/scene/area-resolution.js';
+import { previewSceneArea } from '../../src/scene/area-resolution.js';
 import { allocateSpawnSlots } from '../../src/spatial/kernel.js';
 import { collectTokenAuras } from '../../src/aura/engine.js';
 import {
@@ -1161,10 +1161,27 @@ function resolveAreaSpec(state, scene, map, args, existingCount = 0, draftState 
   }
   const sourceId = args.casterTokenId || args.anchorTokenId;
   const source = sourceId ? findToken(scene, sourceId, draftState) : null;
-  // An explicit vertical interval can span multiple floors and takes precedence.
-  if (!area.zRange && (args.floorId || source?.floorId || map?.floors?.length > 1)) {
+  if (!area.zRange && ['all','auto','local'].includes(args.damageFloorMode)) area.damageFloorMode = args.damageFloorMode;
+  if (args.floorId || source?.floorId || map?.floors?.length > 1) {
     area.sourceFloorId = args.floorId ? asString(args.floorId, 'floorId', { maxLength: 160 })
       : source?.floorId || primaryFloorId(map);
+  }
+  const requestedDestructionMode = typeof args.destructionMode === 'string' && ['none', 'progressive', 'to_rubble', 'obliterate'].includes(args.destructionMode.trim().toLowerCase())
+    ? args.destructionMode.trim().toLowerCase()
+    : undefined;
+  const envDamageTypes = new Set(['fire', 'bludgeoning', 'force', 'acid', 'cold', 'lightning']);
+  const requestedEnvDamageType = typeof args.damageType === 'string' && envDamageTypes.has(args.damageType.trim().toLowerCase())
+    ? args.damageType.trim().toLowerCase()
+    : undefined;
+  if (requestedDestructionMode) area.destructionMode = requestedDestructionMode;
+  if (requestedEnvDamageType) area.damageType = requestedEnvDamageType;
+  if (args.maxMaterialTier !== undefined && args.maxMaterialTier !== null && args.maxMaterialTier !== '') {
+    area.maxMaterialTier = args.maxMaterialTier;
+  }
+  if (area.destructionEnabled && area.maxMaterialTier == null) {
+    area.destructionVersion = 2;
+    if (args.destructionLayers != null) area.destructionLayers = args.destructionLayers;
+    if (args.deepenMeters != null) area.deepenMeters = args.deepenMeters;
   }
   return { area, scale };
 }
@@ -1179,9 +1196,11 @@ function findTokensInArea(state, scene, map, area, {
   const worldV2 = activeWorldV2(state);
   const { byId } = resolveStatusCatalog(state, draftState);
   const scale = Number(map?.metersPerUnit) > 0 ? Number(map.metersPerUnit) : 1;
-  const polygon = computeAreaPolygon(area);
+  const snapshot = { ...scene, tokens: sceneTokensWithDraft(scene, draftState), sceneEvents: draftSceneEvents(scene, draftState) };
+  const preview = previewSceneArea(snapshot, map, area, area.sourceFloorId);
+  const allowed = new Set(preview.targetIds.map(String));
   const excluded = new Set((excludeTokenIds || []).map(String));
-  const tokens = sceneTokensWithDraft(scene, draftState);
+  const tokens = snapshot.tokens;
   const casterToken = casterTokenId
     ? (tokens.find(t => String(t.id) === String(casterTokenId)) || null)
     : null;
@@ -1201,7 +1220,7 @@ function findTokensInArea(state, scene, map, area, {
     const tid = String(token.id);
     if (excluded.has(tid)) continue;
     const pos = tokenPosition(token, map);
-    if (!areaContainsToken(token, map, area, polygon, pos)) continue;
+    if (!pos || !allowed.has(tid)) continue;
     const rawActor = findActor(worldV2, token.actorId, draftState);
     const effectiveToken = applyDisposition(token, draftState?.tokenDispositions, tid);
     const effectiveActor = applyDisposition(rawActor, draftState?.actorDispositions, rawActor?.id);
@@ -1235,7 +1254,7 @@ function findTokensInArea(state, scene, map, area, {
   }
   hits.sort((a, b) => a.distanceMeters - b.distanceMeters);
   return {
-    polygon,
+    preview, snapshot,
     hits,
     includeAllies: effectiveIncludeAllies,
     includeSelf: effectiveIncludeSelf,
@@ -1544,7 +1563,13 @@ function buildToolList(schema) {
       required: ['shape'],
       properties: {
         floorId: { type: 'string', description: '目标楼层，默认使用施法者或锚点所在楼层。' },
-        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '垂直高度区间 [minZ, maxZ]（米）。可跨楼层，指定后优先于 floorId。' },
+        destructionEnabled: { type: 'boolean', description: '预演同次破坏对命中的影响，不写入世界。' },
+        destructionMode: { type: 'string', enum: ['none','progressive','to_rubble','obliterate'] },
+        maxMaterialTier: { description: '兼容旧版材质门槛。' },
+        damageFloorMode: { type: 'string', enum: ['auto','local','all'], description: '默认 auto 按开口跨层，local 限当前层，all 由 GM 强制跨层。' },
+        destructionLayers: { type: 'integer', minimum: 1, description: '从施放楼层向下破坏的层数，默认 1，到达一楼则整列化为废墟。' },
+        deepenMeters: { type: 'number', minimum: 0, maximum: 1000, description: '完全摧毁时已有坑洞的加深量（米），新区域深度为零。' },
+        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '限制可命中的垂直高度区间（米），仍需有楼板开口。' },
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
         shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle（圆形）、sector（扇形）、rect（矩形）。' },
         origin: {
@@ -1633,11 +1658,14 @@ function buildToolList(schema) {
           },
         },
         destructionEnabled: { type: 'boolean', description: '为 true 时尝试对范围内地物施加破坏事件。' },
-        destructionMode: { type: 'string', enum: ['none', 'progressive', 'to_rubble', 'obliterate'], description: '可选，4 档环境破坏模式：none（不破坏环境）/ progressive（递进破一层，默认）/ to_rubble（轰成废墟不炸深坑）/ obliterate（完全破坏直达 L0 深坑并贯通楼板）。' },
+        destructionMode: { type: 'string', enum: ['none', 'progressive', 'to_rubble', 'obliterate'], description: '可选，4 档环境破坏模式：none（不破坏环境）/ progressive（破坏指定层数，默认一层）/ to_rubble（轰成废墟不炸深坑）/ obliterate（完全破坏直达 L0 深坑并贯通楼板）。' },
         maxMaterialTier: { description: '可选，材质破坏门槛（fragile / wood / stone / cliff 或数字 0-3），超出门槛的实体不受破坏。' },
         severeDamage: { type: 'boolean', description: '配合 destructionEnabled 使用，是否重度破坏。' },
         craterEnabled: { type: 'boolean', description: '配合 destructionEnabled 使用，是否生成弹坑。' },
-        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '垂直高度区间 [minZ, maxZ]（米）。可跨楼层，指定后优先于 floorId，适用于棋子、地形及楼板和屋顶判定。' },
+        damageFloorMode: { type: 'string', enum: ['auto','local','all'], description: '默认 auto 按开口跨层，local 限当前层，all 由 GM 强制跨层。' },
+        destructionLayers: { type: 'integer', minimum: 1, description: '从施放楼层向下破坏的层数，默认 1，到达一楼则整列化为废墟。' },
+        deepenMeters: { type: 'number', minimum: 0, maximum: 1000, description: '完全摧毁时已有坑洞的加深量（米），新区域深度为零。' },
+        zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '限制可命中的垂直高度区间（米），仍需有楼板开口。' },
         narration: { type: 'string', description: '可选，写入聊天栏的战斗描述。' },
       },
     },
@@ -2721,7 +2749,8 @@ export function createMcpRuntime({
             sceneId: String(scene.id),
             tokenId,
             tokenIds: [tokenId],
-            expectedOrigins: { [tokenId]: { x: origin.x, y: origin.y, elevationMeters: origin.elevationMeters } },
+            expectedOrigins: { [tokenId]: { x: origin.x, y: origin.y, elevationMeters: origin.elevationMeters,
+              ...(token.floorId ? { floorId: token.floorId } : {}) } },
             waypoints,
             method: 'drag',
             movementMode,
@@ -2767,6 +2796,17 @@ export function createMcpRuntime({
           reposition: useReposition,
         };
       }
+      if (!useReposition && movementMode === 'walk' && typeof validateTokenMovePath === 'function'
+          && (map.floors?.length > 1 || draftSceneEvents(scene, draftState).some(e => e.destructionTier === 'L0'))) {
+        const op = ops.at(-1);
+        const validation = validateTokenMovePath({ state, world: activeWorldV2(state),
+          scene: { ...scene, tokens: sceneTokensWithDraft(scene, draftState), sceneEvents: draftSceneEvents(scene, draftState) },
+          token, origin, waypoints: op.payload.waypoints || [finalPos],
+          ...(op.type === 'token.move' ? { destination: op.payload } : {}), operationType: op.type, movementMode });
+        const landing = validation?.supportedRoute?.at(-1);
+        if (landing) Object.assign(finalPos, landing);
+        else if (token.floorId && draftState?.movedTokensByScene?.get(String(scene.id))?.has(tokenId)) finalPos.floorId = token.floorId;
+      }
       if (draftState?.movedTokensByScene) {
         const sid = String(scene.id);
         if (!draftState.movedTokensByScene.has(sid)) draftState.movedTokensByScene.set(sid, new Map());
@@ -2786,7 +2826,7 @@ export function createMcpRuntime({
       const includeAllies = typeof args.includeAllies === 'boolean' ? args.includeAllies : true;
       const includeSelf = args.includeSelf === true;
       const {
-        hits,
+        hits, preview, snapshot,
         includeAllies: resolvedIncludeAllies,
         includeSelf: resolvedIncludeSelf,
         excludedAllyTokenIds,
@@ -2807,29 +2847,16 @@ export function createMcpRuntime({
         : hits.map(item => item.tokenId);
       if (targetIds.some(id => !hits.some(hit => hit.tokenId === id))) throw fail('只允许选择已命中的目标');
       const damageSpec = normalizeDamageType(args.damageType);
-      const requestedDestructionMode = typeof args.destructionMode === 'string' && ['none', 'progressive', 'to_rubble', 'obliterate'].includes(args.destructionMode.trim().toLowerCase())
-        ? args.destructionMode.trim().toLowerCase()
-        : undefined;
-      const envDamageTypes = new Set(['fire', 'bludgeoning', 'force', 'acid', 'cold', 'lightning']);
-      const requestedEnvDamageType = typeof args.damageType === 'string' && envDamageTypes.has(args.damageType.trim().toLowerCase())
-        ? args.damageType.trim().toLowerCase()
-        : undefined;
-      if (requestedDestructionMode) area.destructionMode = requestedDestructionMode;
-      if (requestedEnvDamageType) area.damageType = requestedEnvDamageType;
-      if (args.maxMaterialTier !== undefined && args.maxMaterialTier !== null && args.maxMaterialTier !== '') {
-        area.maxMaterialTier = args.maxMaterialTier;
-      }
-      const effectiveDestructionMode = requestedDestructionMode || (area.destructionEnabled ? 'progressive' : 'none');
+      const effectiveDestructionMode = area.destructionEnabled ? area.destructionMode || 'progressive' : 'none';
+      const requestedEnvDamageType = area.damageType;
       const sid = String(scene.id);
-      const snapshot = { ...scene, tokens: sceneTokensWithDraft(scene, draftState), sceneEvents: currentSceneEvents };
-      const preview = previewSceneArea(snapshot, map, area, area.sourceFloorId);
       const event = preview.event;
       const floorSlabHits = event?.floorSlabHits || [];
       const fallenTokens = preview.fallenTokens;
       const affectedFloors = [...new Set([event?.sourceFloorId,
         ...floorSlabHits.flatMap(h => [h.floorId, h.createsDropTo]),
         ...(event?.roofBreaches || []).flatMap(h => [h.floorId, h.belowFloorId])].filter(Boolean))];
-      const rubbleFeatureIds = (event?.layerOps || []).filter(op => !op.skipped && op.toTier === 'L3' && op.featureId).map(op => op.featureId);
+      const rubbleFeatureIds = (event?.layerOps || []).filter(op => !op.skipped && ['L3','L1'].includes(op.toTier) && op.featureId).map(op => op.featureId);
       ops.push({ type: 'scene.content.replace', payload: { sceneId: sid, expectedActiveSceneId: sid,
         expectedAttackAreas: currentAreas, attackAreas: nextAreas } });
 
@@ -2846,7 +2873,7 @@ export function createMcpRuntime({
       const affected = damageFormula || args.damageAmount > 0 || status ? targetIds : [];
       const resolutionId = (affected.length || event) ? 'area-' + randomUUID() : null;
       if (resolutionId) ops.push({ type: 'scene.area.resolve', payload: { sceneId: sid, areaId: area.id,
-        guard: preview.guard, resolutionId, targetIds: affected, woundType: damageSpec.canonical,
+        guard: preview.guard, floorId: area.sourceFloorId, resolutionId, targetIds: affected, woundType: damageSpec.canonical,
         formula: damageFormula || String(args.damageAmount || 0), status } });
       if (draftState) {
         draftState.attackAreasByScene.set(sid, nextAreas);
@@ -2883,7 +2910,8 @@ export function createMcpRuntime({
         ...(requestedEnvDamageType ? { environmentDamageType: requestedEnvDamageType } : {}),
         ...(affectedFloors.length ? { affectedFloors } : {}),
         ...(rubbleFeatureIds.length ? { rubbleFeatureIds } : {}),
-        craterCreated: Boolean(event?.craterPolygon),
+        craterCreated: Boolean(event?.craterPolygon && event.destructionTier !== 'L1'),
+        ...(event?.destructionTier ? { destructionTier: event.destructionTier } : {}),
         ...(floorSlabHits.length ? { floorSlabHits } : {}),
         ...(fallenTokens.length ? { fallenTokens } : {}),
       };
@@ -5576,8 +5604,8 @@ export function createMcpRuntime({
         name: token.name || tokenId,
         movementMode: validation.movementMode || movementMode,
         origin,
-        destination,
-        path: pathPoints,
+        destination: validation.supportedRoute?.at(-1) || destination,
+        path: validation.supportedRoute ? [origin, ...validation.supportedRoute] : pathPoints,
         distanceMeters,
         costMeters,
         ...(reachable

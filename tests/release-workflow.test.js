@@ -51,7 +51,7 @@ test('main and pull requests build the Windows desktop installer with the locked
   assert.doesNotMatch(workflow, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
 });
 
-test('fresh Windows runners exercise all seven upgrade paths against the exact release installer', () => {
+test('fresh Windows runners exercise all eight upgrade paths against the exact release installer', () => {
   const upgrade = workflow.split('\n  windows-upgrade:')[1]?.split('\n  backend-gates:')[0];
   assert.ok(upgrade);
   for (const required of [
@@ -67,6 +67,8 @@ test('fresh Windows runners exercise all seven upgrade paths against the exact r
     'RPGmap-Setup-4.0.1.exe', '7216d5e7df859e461fece37900780a8e205004a9009d7e285bf0bdc4425f533c',
     "previous: '4.1.0'", '64cbffe73868d09a7ff64b31c7fbb23929857063',
     'RPGmap-Setup-4.1.0.exe', '4b71f5c916984a1ebfff878d830edb8cebe00c15c421607e4044cd535073ff6a',
+    "previous: '4.2.0'", 'e8a75bcf48399f6c490f71f9ce231cc69a9f1568',
+    'RPGmap-Setup-4.2.0.exe', '6512328361c8df8bd0dc44386fb95d18bc6a7b6de6bc437c4ea3a2a53ee3c774',
     'actions/download-artifact@', 'name: RPGmap-desktop-${{ github.sha }}',
     'desktop-release.mjs verify', '--stage=release-files/desktop-stage',
     'ref: ${{ matrix.commit }}', 'working-directory: previous', 'RPGMAP_SOURCE_COMMIT: ${{ matrix.commit }}',

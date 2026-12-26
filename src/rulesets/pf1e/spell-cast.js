@@ -159,10 +159,10 @@ export function castTargets({ profile, payload, targets, scene, casterToken, cas
 }
 
 export function castDefense({ scene, world, ruleset, actorsById, floorId, map, casterToken, casterActor,
-  profile, action, ability, isAlly, resolveTokenActor, resolveStatuses }) {
+  profile, action, ability, isAlly, resolveTokenActor, resolveStatuses, resolveTokenFloorId }) {
   // A globe stays at its cast position when the token moves. Never disclose
   // hidden marker locations in a client preview or require a target to own it.
-  function wardsOnFloor() {
+  function sceneWards() {
     const areas = [];
     for (const token of scene.tokens) {
       const base = actorsById.get(token.actorId);
@@ -170,7 +170,7 @@ export function castDefense({ scene, world, ruleset, actorsById, floorId, map, c
       const actor = token.actorLink === false ? resolveTokenActor(world, token.id, { ruleset })?.actor : base;
       for (const fx of actor?.effects || []) {
         const at = fx.source?.ward;
-        if (!at || fx.enabled === false || fx.duration?.remaining === 0 || at.sceneId !== scene.id || (at.floorId ?? null) !== (floorId ?? null)) continue;
+        if (!at || fx.enabled === false || fx.duration?.remaining === 0 || at.sceneId !== scene.id) continue;
         const level = fx.definitionId === 'pf1e-spell-globe-of-invulnerability' ? 4
           : fx.definitionId === 'pf1e-spell-globe-of-invulnerability-lesser' ? 3 : 0;
         if (level) areas.push({ ...at, level });
@@ -187,7 +187,9 @@ export function castDefense({ scene, world, ruleset, actorsById, floorId, map, c
     }, { actor, token, ruleset });
     const live = statuses.filter(s => s.enabled !== false);
     const active = new Set(live.flatMap(s => [s.definitionId, s.source?.actionId]).filter(Boolean));
-    const blocked = profile.effectiveLevel <= 4 && (wards ||= wardsOnFloor()).some(w =>
+    const targetFloor = resolveTokenFloorId?.(token, map) ?? token.floorId ?? floorId ?? null;
+    const blocked = profile.effectiveLevel <= 4 && (wards ||= sceneWards()).some(w =>
+      (w.floorId ?? null) === targetFloor &&
       profile.effectiveLevel <= w.level && Math.hypot(w.x - token.x, w.y - token.y) * map.metersPerUnit <= 3);
     const { defense, health, abilities, combat } = ruleset.actor.derive(actor, { effects: statuses });
     const armored = profile.silverDarts && defense.calculations.ac.sources.some(s =>

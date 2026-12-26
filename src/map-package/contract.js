@@ -1,5 +1,6 @@
 import { normalizeOcclusionShapes, resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
 import { normalizeRuinsAssets } from './ruins-assets.js';
+import { applySurfaceLayers } from './surface-layers.js';
 
 export const MAP_PACKAGE_API_VERSION = 1;
 export const MAP_PACKAGE_FORMAT = 'rpgmap-map-package-v1';
@@ -310,8 +311,10 @@ function normalizeFeature(feature, index, destructibleCategories) {
     ?? Object.values(actions).some(Boolean);
   const defaultPassableWhenDestroyed = Boolean(destructible)
     && (DISCRETE_STRUCTURE_CATEGORIES.has(category) || Boolean(openable));
-  const navigation = normalizeNavigationCapability(feature, declared, defaultPassableWhenDestroyed);
-  const vision = normalizeVisionCapability(feature, declared, navigation);
+  const decoration = feature.layer === 'L5';
+  const navigation = decoration ? Object.freeze({ blocks: false })
+    : normalizeNavigationCapability(feature, declared, defaultPassableWhenDestroyed);
+  const vision = decoration ? null : normalizeVisionCapability(feature, declared, navigation);
   const statusRules = normalizeStatusRulesCapability(declared);
 
   const capabilities = Object.freeze({
@@ -386,6 +389,25 @@ function normalizeTerrainElevationZones(rawZones) {
     if (!polygon) throw new TypeError(`Invalid MapPackage: terrainElevationZones[${index}].polygon requires at least 3 points`);
     const kind = typeof zone.kind === 'string' && zone.kind.trim() ? zone.kind.trim() : (elevationMeters < 0 ? 'depression' : elevationMeters > 0 ? 'hill' : 'flat');
     return Object.freeze({ id, kind, elevationMeters, polygon, ...(typeof zone.name === 'string' && zone.name.trim() ? { name: zone.name.trim() } : {}) });
+  }));
+}
+
+function normalizeDifficultTerrainZones(zones, floors, width, height) {
+  if (zones == null) return undefined;
+  if (!Array.isArray(zones)) throw new TypeError('Invalid MapPackage: difficultTerrainZones must be an array');
+  const seen = new Set();
+  const ids = new Set(floors?.length ? floors.map(floor => floor.id) : ['L4-1']);
+  return Object.freeze(zones.map((zone, index) => {
+    const label = `difficultTerrainZones[${index}]`;
+    const id = asNonEmptyString(zone?.id ?? `difficult-${index + 1}`, label + '.id');
+    const floorId = zone?.floorId == null ? null : asNonEmptyString(zone.floorId, label + '.floorId');
+    const polygon = normalizeNavigationPolygon(zone?.polygon, label + '.polygon');
+    if (seen.has(id) || (floorId && !ids.has(floorId)) || !polygon
+      || polygon.some(([x, y]) => x < 0 || y < 0 || x > width || y > height)) {
+      throw new TypeError('Invalid MapPackage: ' + label);
+    }
+    seen.add(id);
+    return Object.freeze({ id, ...(floorId ? { floorId } : {}), polygon });
   }));
 }
 
@@ -638,6 +660,7 @@ function normalizePortals(rawPortals, floors) {
       const targetFloor = Array.isArray(floors) ? floors.find((f) => f.id === targetFloorId) : null;
       return Object.freeze({
         ...common,
+        ...(portal.stair === true ? { stair: true } : {}),
         targetFloorId,
         targetX,
         targetY,
@@ -697,6 +720,7 @@ export function isPreparedMapPackage(value) {
 
 export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
   if (!rawPackage || typeof rawPackage !== 'object') throw new TypeError('Invalid MapPackage: object expected');
+  rawPackage = applySurfaceLayers(rawPackage);
   const id = asNonEmptyString(rawPackage.id ?? rawPackage.mapId, 'id');
   const version = asNonEmptyString(rawPackage.version ?? rawPackage.mapVersion, 'version');
   const width = asPositiveNumber(rawPackage.width, 'width');
@@ -727,6 +751,7 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
   const liquidBodies = rawPackage.liquidBodies === undefined ? undefined : normalizeLiquidBodies(rawPackage.liquidBodies);
   const spawnPoints = normalizeSpawnPoints(rawPackage.spawnPoints);
   const floors = normalizeFloors(rawPackage.floors);
+  const difficultTerrainZones = normalizeDifficultTerrainZones(rawPackage.difficultTerrainZones, floors, width, height);
   const portals = normalizePortals(rawPackage.portals, floors);
 
   const prepared = Object.freeze({
@@ -745,6 +770,7 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
     ...(rawPackage.viewpoints === undefined ? {} : { viewpoints: normalizeViewpoints(rawPackage.viewpoints, width, height) }),
     ...(ruins === undefined ? {} : { artAssets: Object.freeze({ ...rawPackage.artAssets, ruins }) }),
     ...(terrainElevationZones === undefined ? {} : { terrainElevationZones }),
+    ...(difficultTerrainZones === undefined ? {} : { difficultTerrainZones }),
     ...(liquidBodies === undefined ? {} : { liquidBodies }),
     ...(spawnPoints === undefined ? {} : { spawnPoints }),
     ...(floors === undefined ? {} : { floors }),

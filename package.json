@@ -1,6 +1,6 @@
 {
   "name": "rpgmap",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "description": "RPGmap desktop tactical map application",
   "author": "Xlking152",
   "main": "desktop/main.cjs",

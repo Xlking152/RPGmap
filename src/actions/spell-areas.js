@@ -1,18 +1,20 @@
-import { attackAreaToPolygon, pointInPolygon } from '../engine/geometry.js';
-import { resolveAreaGeometry } from '../scene/area-resolution.js';
+import { attackAreaToPolygon } from '../engine/geometry.js';
+import { resolveAreaGeometry } from '../scene/area-impact.js';
+import { previewActionArea } from './area-impact.js';
 import { isAlly, isTargetInActionRange, resolveActionTargets } from './targeting.js';
 
-// Only the host chooses the visible, on-floor target list. A ruleset may
+// Only the host chooses the visible, reachable target list. A ruleset may
 // supply additional impact polygons, but cannot opt into hidden tokens.
 export function castArea({ action, casterToken, casterActor, actorsById, scene, tokens, origin, point,
   payload, ids, map, player, profile, floorId, terrainEnabled, issue, centres, combat }) {
   const { mode } = action.targeting;
   const stage = resolveActionTargets({ action, casterToken, casterActor, actorsById, scene: { ...scene, tokens },
-    origin, targetPoint: point, headingDeg: payload.headingDeg, explicitTargetIds: ids, mapPackage: map });
+    origin, targetPoint: point, headingDeg: payload.headingDeg, explicitTargetIds: ids, mapPackage: map, geometryOnly: true });
   let area = stage.areaSnapshot;
   if (payload.areaId) {
     const saved = !player && scene.attackAreas?.find(a => a.id === payload.areaId);
-    if (!saved || !area || profile.centered) issue('invalid_spell_area', '所选法术或范围无法使用该模板');
+    if (!saved || !area || profile.centered || action.environmentDestruction?.pitDepthMeters != null)
+      issue('invalid_spell_area', '所选法术或范围无法使用该模板');
     else {
       area = resolveAreaGeometry(scene, map, saved, floorId);
       if (area.sourceFloorId && floorId && area.sourceFloorId !== floorId) issue('invalid_spell_area', '模板与施法者不在同一楼层');
@@ -25,11 +27,17 @@ export function castArea({ action, casterToken, casterActor, actorsById, scene, 
   if (area) {
     if (!isTargetInActionRange({ origin, targetPoint: area.origin, rangeMeters: action.rangeMeters, mapPackage: map }).inRange)
       issue('target_out_of_range', '施法落点超过射程');
-    area = { ...area, sourceFloorId: floorId || null, destructionEnabled: terrainEnabled };
+    if (action.environmentDestruction?.pitDepthMeters != null && point) {
+      // Rectangle origins lie on the rear edge. Centre the pit on the cursor.
+      const angle = area.headingDeg * Math.PI / 180;
+      area.origin = { x: point.x - Math.sin(angle) * area.length / 2, y: point.y + Math.cos(angle) * area.length / 2 };
+    }
     if (centres) profile.impacts=combat.impactAreas(centres,area,attackAreaToPolygon);
-    const polygons = profile.impacts?.map(m=>m.polygon) || [attackAreaToPolygon(area)];
+    const { targetIds, areaTerrain } = previewActionArea({ scene, map, action, area, casterToken, floorId,
+      terrainEnabled, impacts: profile.impacts });
+    if (areaTerrain) stage.areaTerrain = areaTerrain;
     targets = tokens.filter(token => {
-      if (!polygons.some(polygon=>pointInPolygon(token, polygon))) return false;
+      if (!targetIds.has(token.id)) return false;
       if (profile.releaseFrom && (profile.releaseFrom.id===token.id || (profile.releaseFrom.actorLink!==false &&
           token.actorLink!==false && profile.releaseFrom.actorId===token.actorId))) return false;
       if (token.id === casterToken.id) return !profile.enemiesOnly && action.targeting.includeSelf;

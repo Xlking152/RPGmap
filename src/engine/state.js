@@ -1,3 +1,4 @@
+import { structurePlan } from './structural-damage.js';
 import {
   attackAreaToPolygon,
   boundsOverlap,
@@ -122,7 +123,7 @@ export function deriveL0DepthBands(l0Entries = []) {
 const recentDepthBands = [];
 function replayDepthBands(craters) {
   if (!craters.length) return [];
-  const keys = craters.map(c => JSON.stringify(c.polygon));
+  const keys = craters.map(c => JSON.stringify([c.polygon, c.deepenMeters, c.pitDepthMeters]));
   const previous = recentDepthBands.find(item => item.keys.length <= keys.length
     && item.keys.every((key, i) => key === keys[i]));
   const start = previous?.keys.length || 0;
@@ -134,6 +135,13 @@ function replayDepthBands(craters) {
   return bands.map(({ polygon, hitCount, depthFeet, depthMeters }) => ({
     polygon: structuredClone(polygon), hitCount, depthFeet, depthMeters,
   }));
+}
+
+function depthFor(entry, previous) {
+  const increment = entry.deepenMeters ?? DESTRUCTION_DEPTH_STEP_METERS;
+  const minimum = entry.pitDepthMeters ?? DESTRUCTION_DEPTH_STEP_METERS;
+  const depth = Math.max(minimum, previous ? -previous.depthMeters + increment : 0);
+  return { depthMeters: Math.round(-depth * 1000) / 1000 || 0, depthFeet: Math.round(-depth / 0.3048 * 1000) / 1000 || 0 };
 }
 
 function extendDepthBands(bands, l0Entries) {
@@ -170,8 +178,7 @@ function extendDepthBands(bands, l0Entries) {
             polygon: oPoly,
             bounds: polygonBounds(oPoly),
             hitCount: nextCount,
-            depthFeet: -DESTRUCTION_DEPTH_STEP_FEET * nextCount,
-            depthMeters: Math.round(-DESTRUCTION_DEPTH_STEP_METERS * nextCount * 1000) / 1000,
+            ...depthFor(entry, band),
           });
         }
         let bandOnly = [];
@@ -193,8 +200,7 @@ function extendDepthBands(bands, l0Entries) {
           polygon: rem,
           bounds: b,
           hitCount: 1,
-          depthFeet: -DESTRUCTION_DEPTH_STEP_FEET,
-          depthMeters: -DESTRUCTION_DEPTH_STEP_METERS,
+          ...depthFor(entry, null),
         });
       }
     }
@@ -563,6 +569,19 @@ export function normalizeAttackArea(raw, index = 0) {
             `attackAreas[${index}].destructionTargets`,
         ),
     };
+    if (area.destructionVersion === 2) normalized.destructionVersion = 2;
+    if (area.damageFloorMode) normalized.damageFloorMode = asId(area.damageFloorMode, 'damageFloorMode');
+    if (area.destructionLayers !== undefined) {
+        const layers = area.destructionLayers;
+        if (!Number.isSafeInteger(layers) || layers < 1) throw validationError('破坏层数必须为正整数');
+        normalized.destructionLayers = layers;
+    }
+    for (const key of ['deepenMeters', 'pitDepthMeters']) {
+        if (area[key] === undefined) continue;
+        const v = area[key];
+        if (!Number.isFinite(v) || v < 0 || v > 1000) throw validationError('坑深须在 0 到 1000 米之间');
+        normalized[key] = v;
+    }
     const sourceFloorId = optionalString(area.sourceFloorId ?? area.floorId, '');
     if (sourceFloorId) normalized.sourceFloorId = sourceFloorId;
     const zRange = normalizeZRange(area.zRange);
@@ -602,6 +621,9 @@ export function damagePreviewSignature(area, categories = null) {
         maxMaterialTier: normalized.maxMaterialTier,
         categories: selectedCategories,
     };
+    for (const key of ['destructionVersion', 'destructionLayers', 'deepenMeters', 'pitDepthMeters', 'damageFloorMode']) {
+        if (normalized[key] !== undefined) geometry[key] = normalized[key];
+    }
     if (normalized.sourceFloorId) geometry.sourceFloorId = normalized.sourceFloorId;
     if (normalized.zRange) geometry.zRange = normalized.zRange;
     if (normalized.damageAmount !== undefined) geometry.damageAmount = normalized.damageAmount;
@@ -834,6 +856,12 @@ export function createDamagePreview(area, features, categories, options = {}) {
             objectIds: [], clipHits: [], featureIds: [], counts: {}, hits: [], craterPolygon: null,
             destructionMode: 'none', ...(damageType ? { damageType } : {}),
         };
+    }
+    if (areaSnapshot.destructionVersion === 2) {
+        const plan = structurePlan(areaSnapshot, features, options, options.eventId || 'preview');
+        const { lights, ...impact } = plan;
+        return { ...impact, areaId: areaSnapshot.id, areaSnapshot, destructionMode: mode,
+            signature: damagePreviewSignature(areaSnapshot, allowedCategories), hitLights: lights };
     }
     const hasMultiFloor = Array.isArray(options?.floors) && options.floors.length > 1;
     const eventZRange = resolveEventZRange(areaSnapshot, options);
@@ -1111,6 +1139,26 @@ export function commitProgressiveDamageEvent(state, area, features = [], categor
         return { state, transition: { nextTier: 'L2', skipped: true, reason: 'mode_none', destructionMode: 'none' } };
     }
     const attackPoly = attackAreaToPolygon(areaSnapshot).map((pt) => coordinatePoint(pt, 'attack polygon point'));
+    if (areaSnapshot.destructionVersion === 2) {
+        const id = nextEventId(events);
+        const preview = createDamagePreview({ ...areaSnapshot, destructionMode: mode }, features, categories,
+            { ...options, destructionMode: mode, eventId: id });
+        const { tier, objectIds, clipHits, layerOps, floorSlabHits, roofBreaches, shapeIds, craterPolygon, hitLights } = preview;
+        if (!craterPolygon && !objectIds.length && !clipHits.length && !floorSlabHits.length && !shapeIds.length && !hitLights.length)
+            return { state, preview, transition: { skipped: true, reason: 'no_effect' } };
+        const next = appendDamageEvent(state, {
+            id, type: 'damage', createdAt: createdAtNow(), areaSnapshot: snapshotAttackArea(preview.areaSnapshot),
+            destructionTier: tier, objectIds, clipHits, layerOps,
+            ...(mode !== 'progressive' ? { destructionMode: mode } : {}),
+            ...(damageType ? { damageType } : {}),
+            ...(areaSnapshot.sourceFloorId ? { sourceFloorId: areaSnapshot.sourceFloorId } : {}),
+            ...(shapeIds.length ? { shapeIds } : {}),
+            ...(craterPolygon ? { craterPolygon } : {}),
+            ...(floorSlabHits.length ? { floorSlabHits } : {}),
+            ...(roofBreaches.length ? { roofBreaches } : {}),
+        }, hitLights);
+        return { state: next, preview, event: next.sceneEvents.at(-1), transition: { nextTier: tier } };
+    }
     const preview = createDamagePreview(areaSnapshot, features, categories, { ...options, destructionMode: mode, maxMaterialTier: maxMat, damageType });
     const canCraterGround = canCreateGroundCrater({ ...areaSnapshot, craterEnabled: true }, preview.zRange || null, options);
     const currentScene = deriveSceneState(events);
@@ -1329,6 +1377,7 @@ export function deriveSceneState(events) {
     const clipSources = new Map();
     const craterSources = new Map();
     const l1Sources = new Map();
+    const structuralCuts = [];
     const slabHitSources = new Map();
     const roofBreachSources = new Map();
     const destroyedLightSources = new Map();
@@ -1344,6 +1393,7 @@ export function deriveSceneState(events) {
             clipSources.clear();
             craterSources.clear();
             l1Sources.clear();
+            structuralCuts.length = 0;
             slabHitSources.clear();
             roofBreachSources.clear();
             destroyedLightSources.clear();
@@ -1355,6 +1405,7 @@ export function deriveSceneState(events) {
                 objectSources.delete(featureId);
                 clipSources.delete(featureId);
                 delete featureLayers[featureId];
+                for (const cut of structuralCuts) cut.featureIds = cut.featureIds.filter(id => id !== featureId);
             }
             if (Array.isArray(value.lightIds)) {
                 for (const lightId of value.lightIds) destroyedLightSources.delete(String(lightId));
@@ -1378,7 +1429,7 @@ export function deriveSceneState(events) {
         const eventDmgType = normalizeCraterDamageType(value.damageType ?? value.areaSnapshot?.damageType);
         if (Array.isArray(value.floorSlabHits)) {
             for (const hit of normalizeFloorSlabHits(value.floorSlabHits, `sceneEvents[${index}].floorSlabHits`)) {
-                slabHitSources.set(hit.id, { ...hit, eventId: id, ...(eventDmgType ? { damageType: eventDmgType } : {}) });
+                slabHitSources.set(hit.id, { ...hit, eventId: id, ...(value.areaSnapshot?.destructionVersion === 2 ? { physical: true } : {}), ...(eventDmgType ? { damageType: eventDmgType } : {}) });
             }
         }
         if (Array.isArray(value.roofBreaches)) {
@@ -1403,13 +1454,23 @@ export function deriveSceneState(events) {
         const eventTier = typeof value.destructionTier === 'string' && DESTRUCTION_TIER_SET.has(value.destructionTier)
             ? value.destructionTier
             : null;
+        const physical = value.areaSnapshot?.destructionVersion === 2;
+        if (physical) {
+            const shapeIds = uniqueIds(value.shapeIds || [], 'shapeIds');
+            const featureIds = [...new Set([...(value.objectIds || []), ...hits.map(h => h.featureId)])];
+            if (value.craterPolygon) structuralCuts.push({ tier: eventTier, polygon: value.craterPolygon, shapeIds, featureIds, eventId: id });
+            else for (const h of value.floorSlabHits || []) {
+                structuralCuts.push({ tier: 'L4', floorId: h.floorId, polygon: h.polygon, shapeIds, featureIds, eventId: id });
+            }
+        }
         if (value.craterPolygon) {
             const poly = normalizePolygon(value.craterPolygon, `sceneEvents[${index}].craterPolygon`);
             const dmgMeta = eventDmgType ? { damageType: eventDmgType } : {};
             if (eventTier === 'L1') {
                 l1Sources.set(id, { eventId: id, polygon: poly, tier: 'L1', ...dmgMeta });
             } else {
-                craterSources.set(id, { eventId: id, polygon: poly, ...(eventTier ? { tier: eventTier } : {}), ...dmgMeta });
+                craterSources.set(id, { eventId: id, polygon: poly, ...(eventTier ? { tier: eventTier } : {}), ...dmgMeta,
+                    ...(physical ? { deepenMeters: value.areaSnapshot.deepenMeters ?? 0, pitDepthMeters: value.areaSnapshot.pitDepthMeters ?? 0 } : {}) });
             }
         }
     }
@@ -1425,7 +1486,7 @@ export function deriveSceneState(events) {
     ])].sort();
     const craterRegions = [...craterSources.values()].sort((left, right) => left.eventId.localeCompare(right.eventId));
     const l1Regions = [...l1Sources.values()].sort((left, right) => left.eventId.localeCompare(right.eventId));
-    const l0DepthBands = replayDepthBands(craterRegions);
+    const l0DepthBands = replayDepthBands([...craterSources.values()]);
     const floorSlabHits = [...slabHitSources.values()].sort((left, right) => left.floorId.localeCompare(right.floorId)
         || left.eventId.localeCompare(right.eventId)
         || left.id.localeCompare(right.id));
@@ -1435,6 +1496,7 @@ export function deriveSceneState(events) {
 
     return {
         destroyedObjectIds,
+        ...(structuralCuts.length ? { structuralCuts } : {}),
         destroyedLightIds: [...destroyedLightSources.keys()].sort(),
         clipHits,
         damagedFeatureIds,
@@ -1578,6 +1640,8 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     const scale = Number(metersPerUnit);
     if (!Number.isFinite(scale) || scale <= 0) throw new Error('flood map scale must be positive and finite');
     if (!liquidBodies?.length || rules.enabled === false) return [];
+    liquidBodies = liquidBodies.filter(body => body.isWater !== false);
+    if (!liquidBodies.length) return [];
     const elevZones = Array.isArray(terrainElevationZones)
         ? terrainElevationZones
         : (Array.isArray(rules?.terrainElevationZones) ? rules.terrainElevationZones : []);
@@ -1597,6 +1661,7 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
         const metricZones = elevZones.map(z => ({ ...z, polygon: polygonInMeters(z.polygon) }));
         return deriveFloodRegions({
             ...scene,
+            structuralCuts: mapRegions(scene.structuralCuts),
             clipHits: mapRegions(scene.clipHits),
             craterRegions: mapRegions(scene.craterRegions),
             ...(scene.l0DepthBands ? { l0DepthBands: mapRegions(scene.l0DepthBands) } : {}),
@@ -1615,9 +1680,26 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     const propagationGap = Number(rules.propagationGapMeters ?? (tactical ? 0 : 1));
     const featureById = new Map((features || []).map((feature) => [feature.id, feature]));
     const craterEventIds = new Set((scene.craterRegions || []).map((crater) => crater.eventId));
+    const physicalIds = new Set((scene.structuralCuts || []).map(c => c.eventId));
+    const removed = new Set((scene.structuralCuts || []).flatMap(c => c.featureIds || []));
+    const cleared = (scene.structuralCuts || []).filter(c => c.tier === 'L0' || c.tier === 'L1')
+        .map(c => ({ polygon: c.polygon, bounds: polygonBounds(c.polygon) }));
+    // Only legacy basins can flood. Clip the original depressions before
+    // propagation so they cannot carry water across cleared ground.
+    const exposedSurface = polygon => {
+        if (!cleared.length) return [polygon];
+        const bounds = polygonBounds(polygon);
+        let remainder = null;
+        for (const cut of cleared) {
+            if (!boundsOverlap(bounds, cut.bounds)) continue;
+            remainder = polygonDifference(remainder || polygon, cut.polygon);
+            if (!remainder.length) return [];
+        }
+        return remainder ? flattenMultiPolygons(remainder) : [polygon];
+    };
     const legacyCandidates = [];
     if (!tactical) (scene.clipHits || []).forEach((hit, index) => {
-        if (hit?.polygon && !craterEventIds.has(hit.eventId)) {
+        if (hit?.polygon && !physicalIds.has(hit.eventId) && !craterEventIds.has(hit.eventId)) {
             const feat = featureById.get(hit.featureId);
             if (feat?.bridgeOverWater) return;
             legacyCandidates.push({ id: `clip-${hit.eventId || index}`, polygon: hit.polygon, kind: 'legacy', elevationMeters: -DESTRUCTION_DEPTH_STEP_METERS });
@@ -1625,7 +1707,7 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     });
     if (!tactical) (scene.destroyedObjectIds || []).forEach((id) => {
         const feature = featureById.get(id);
-        if (!feature || feature.bridgeOverWater) return;
+        if (!feature || feature.bridgeOverWater || removed.has(id)) return;
         try {
             const polygon = featureToPolygon(feature);
             if (polygon.length) legacyCandidates.push({ id: `object-${id}`, polygon, kind: 'legacy', elevationMeters: -DESTRUCTION_DEPTH_STEP_METERS });
@@ -1637,7 +1719,7 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
         .filter(band => band?.polygon && Number(band.depthMeters) < -DESTRUCTION_DEPTH_STEP_METERS)
         .map(band => ({ ...band, bounds: polygonBounds(band.polygon) }))
         .sort((a, b) => a.depthMeters - b.depthMeters);
-    const craters = (scene.craterRegions || []).map((crater) => {
+    const craters = (scene.craterRegions || []).filter(c => !physicalIds.has(c.eventId)).map((crater) => {
         let minElev = -DESTRUCTION_DEPTH_STEP_METERS;
         const cBounds = polygonBounds(crater.polygon);
         if (!tactical) for (const band of depthLookup) {
@@ -1683,7 +1765,10 @@ export function deriveFloodRegions(scene, liquidBodies = [], features = [], rule
     const bfsQueue = [];
     // A wall spanning a low area can divide it into distinct basins. Only
     // components with an actual path to the water should get wet.
-    const patchNodes = [...craters, ...depressions].flatMap(patch => {
+    const patchNodes = [...craters, ...depressions].flatMap(patch =>
+        exposedSurface(patch.polygon).map((polygon, i) => polygon === patch.polygon ? patch
+            : { ...patch, id: patch.id + '-part-' + i, polygon, bounds: polygonBounds(polygon) })
+    ).flatMap(patch => {
         if (!tactical) return [patch];
         let surface = patch.polygon;
         for (const wall of blockers) {
@@ -1888,6 +1973,7 @@ function normalizeSceneEvents(rawEvents, knownFeatureIds) {
                 ...(value.progressive === true ? { progressive: true } : {}),
                 ...(value.sourceFloorId ? { sourceFloorId: asId(value.sourceFloorId, 'sourceFloorId') } : {}),
                 ...(value.zRange ? { zRange: normalizeZRange(value.zRange) } : {}),
+                ...(value.shapeIds ? { shapeIds: uniqueIds(value.shapeIds, 'shapeIds') } : {}),
                 ...(value.floorSlabHits ? { floorSlabHits: normalizeFloorSlabHits(value.floorSlabHits, 'floorSlabHits') } : {}),
                 ...(value.roofBreaches ? { roofBreaches: normalizeRoofBreaches(value.roofBreaches, 'roofBreaches') } : {}),
                 ...(value.destroyedLightIds ? { destroyedLightIds: uniqueIds(value.destroyedLightIds, 'destroyedLightIds') } : {}),
