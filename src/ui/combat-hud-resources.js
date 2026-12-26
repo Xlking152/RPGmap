@@ -1,6 +1,27 @@
+import { readRuntimeState } from '../engine/state-access.js';
+
+// Numeric keys, open dialogs and deferred clicks cannot outlive their owner.
+// Include the scene: independent actors can share IDs on different maps.
+export function combatScope(api) {
+  const world = readRuntimeState(api).preferences?.worldV2;
+  const ref = world?.ruleset, rules = api.ruleset;
+  if ((ref?.id && ref.id !== rules?.id) || (ref?.version && ref.version !== rules?.version)
+    || (ref?.fingerprint && ref.fingerprint !== rules?.metadata?.packageFingerprint)) return null;
+  return JSON.stringify([world?.id, world?.activeSceneId, rules?.id, rules?.version, rules?.metadata?.packageFingerprint]);
+}
+
+export function watchCombatScope(api, close) {
+  if (!api?.on) return () => {};
+  const origin = combatScope(api);
+  const check = () => { if (origin !== combatScope(api)) close(); };
+  const off = [api.on('state:import', check), api.on('world:change', check),
+    api.on('scene:activate', close), api.on('app:destroy', close)];
+  return () => off.splice(0).forEach(dispose => dispose?.());
+}
+
 export function readPath(obj, path) {
   if (!obj || !path) return undefined;
-  return String(path).split('.').reduce((value, part) => value?.[part], obj);
+  return String(path).split('.').reduce((value, part) => value != null && Object.hasOwn(value, part) ? value[part] : undefined, obj);
 }
 
 export function collectHudResources(derived, hud = {}) {

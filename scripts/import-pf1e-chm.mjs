@@ -1727,7 +1727,7 @@ async function readFileIfExists(fullPath) {
   }
 }
 
-export async function runChmImportCli(argv = process.argv.slice(2), {starter = [], quiet = false} = {}) {
+export async function runChmImportCli(argv = process.argv.slice(2), {starter = [], book, quiet = false} = {}) {
   const { input, output, extractedDir } = parseCliArgs(argv);
   let workDir = extractedDir;
   let ownsTmpDir = false;
@@ -1747,16 +1747,16 @@ export async function runChmImportCli(argv = process.argv.slice(2), {starter = [
     }
     const htmlFiles = await collectHtmlFiles(workDir);
     if (!extractedDir && htmlFiles.length !== 2140) throw new Error('规则书解包不完整，已保留原资料。');
-    if (!starter.length) {
+    if (!starter.length && isMainThread) {
       const data = await fs.readFile(new URL('../packs/pf1e/spells.json',import.meta.url),'utf8').catch(()=>null);
       if (data) starter=JSON.parse(data).items;
     }
     const scan = await scanBook(workDir, starter);
-    const careers = htmlFiles.length===2140 ? await parseCareers(workDir) : null;
+    const careers = htmlFiles.length===2140 ? await parseCareers(workDir, book) : null;
     const {spells} = scan;
-    const gear=await parseGear(workDir);
+    const gear=await parseGear(workDir, book);
     const {feats,traits,actions,items}=gear;
-    const {monsters,report:bestiary}=await parseBestiary(workDir);
+    const {monsters,report:bestiary}=await parseBestiary(workDir, book);
     const built = buildChmCompendiumPacks({
       spells,
       feats,

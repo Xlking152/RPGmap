@@ -38,7 +38,7 @@ test('ruleset installation loads an independent module, survives restart and pre
       metadata: { sourceCommit: 'later-release', generatedAt: '2026-10-14T00:00:00Z' } });
     assert.equal(inspectRulesetArchive(repacked).fingerprint, first.fingerprint);
     assert.equal((await store.install(repacked)).reused, true);
-    assert.match(first.entryUrl, /\/api\/packages\/rulesets\/rpgmap-minimal-test\/1.0.0\/files\/entry.mjs$/);
+    assert.equal(first.entryUrl, `/api/packages/rulesets/rpgmap-minimal-test/1.0.0/content/${first.fingerprint}/files/entry.mjs`);
     const loaded = await store.get(first);
     assert.equal(loaded.actor.createDefault().system.counter, 5);
     assert.equal(loaded.movement.describe().swim, false);
@@ -50,7 +50,12 @@ test('ruleset installation loads an independent module, survives restart and pre
     await assert.rejects(store.remove(first, { references: [{ ruleset: { id: first.id, version: first.version }, worldId: 'saved-world' }] }), error => error.code === 'ruleset_package_in_use');
     await store.remove(second); assert.equal(store.list().length, 1);
     await writeFile(store.file(first, 'entry.mjs'), 'export default {}');
-    await assert.rejects(new RulesetPackageStore({ root }).initialize(), error => error.code === 'ruleset_archive_corrupt');
+    const damaged = await new RulesetPackageStore({ root }).initialize();
+    assert.deepEqual(damaged.list(), []);
+    assert.equal(damaged.unavailable()[0].code, 'ruleset_archive_corrupt');
+    await assert.rejects(damaged.get(first), { code: 'ruleset_archive_corrupt' });
+    assert.equal((await damaged.install(archive())).repaired, true);
+    assert.equal((await damaged.get(first)).actor.createDefault().system.counter, 5);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -116,7 +121,13 @@ test('legacy flat package installations stay readable and cannot override a buil
     await writeFile(path.join(directory, 'package.rpgrules'), bytes);
     const store = await new RulesetPackageStore({ root }).initialize();
     assert.equal((await store.get(minimalRuleset)).actor.createDefault().system.counter, 5);
-    await assert.rejects(new RulesetPackageStore({ root, builtins: [minimalRuleset] }).initialize(), error => error.code === 'rule_builtin_version');
+    const upgraded = await new RulesetPackageStore({ root, builtins: [minimalRuleset] }).initialize();
+    assert.equal(upgraded.unavailable()[0].code, 'rule_builtin_version');
+    assert.equal((await upgraded.get(minimalRuleset)).actor.createDefault().system.counter, 0);
+    assert.equal(upgraded.list().length, 1);
+    assert.equal(upgraded.list()[0].builtIn, true);
+    assert.throws(() => upgraded.file(minimalRuleset, 'entry.mjs'));
+    assert.deepEqual(await readFile(path.join(directory, 'package.rpgrules')), bytes);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

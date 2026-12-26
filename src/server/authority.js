@@ -1,4 +1,5 @@
-import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
+import { listRulesets } from '../ruleset/index.js';
+import { ruleProfile } from '../ruleset/execution-profile.js';
 import { describeExplorationSource } from '../vision/exploration-operations.js';
 import { sceneVisionContext, sceneExplorationContext } from '../vision/context.js';
 import { deriveSceneState } from '../engine/state.js';
@@ -21,29 +22,21 @@ export { computeExplorationChunk, mergeExplorationChunkFog, createCanonicalExplo
 export { createExplorationOperationCapture } from '../vision/exploration-operations.js';
 export { createServerMovementAdjudicationActorResolver } from './movement-adjudication.js';
 
-export let serverRuleset = infiniteHorrorRuleset;
+// Source-level compatibility callers have a default registration. Packaged
+// servers select their verified world rule before receiving any commands.
+export let serverRuleset = listRulesets()[0] ?? null;
 let canonicalVisionDescriptions = new WeakMap();
-let actorOnlyServerVision = hasBundledActorVision(serverRuleset);
+let actorOnlyServerVision = ruleProfile(serverRuleset)?.actorOnlyVision === true;
 
 export function configureServerRuleset(ruleset) {
   if (!ruleset?.id || !ruleset?.version || !ruleset?.vision?.describe) throw new TypeError('Invalid server Ruleset');
   serverRuleset = ruleset;
-  actorOnlyServerVision = hasBundledActorVision(ruleset);
+  actorOnlyServerVision = ruleProfile(ruleset)?.actorOnlyVision === true;
   canonicalVisionDescriptions = new WeakMap();
 }
 
-function hasBundledActorVision(ruleset) {
-  const field = (value, key) => value && Object.isFrozen(value)
-    ? Object.getOwnPropertyDescriptor(value, key)?.value : null;
-  return field(ruleset, 'id') === infiniteHorrorRuleset.id
-    && field(ruleset, 'version') === infiniteHorrorRuleset.version
-    && field(field(ruleset, 'vision'), 'describe') === infiniteHorrorRuleset.vision.describe;
-}
-
-// Only the fixed bundled hook derives normal-light detection solely from Actor
-// data and Actor effects. Other rules receive their complete original context
-// on every call. Re-preparing the built-in package preserves its hook identity;
-// the Actor's whole data graph must also be immutable before memoizing it.
+// Require the rule's Actor-only guarantee and an immutable Actor graph.
+// Other rules receive the complete context on every call.
 export function describeServerVision(actor, context = {}) {
   if (!actorOnlyServerVision || !actor || context.effects !== undefined
     || context.lighting !== 'normal' || !isImmutableVisionData(actor)) {

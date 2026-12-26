@@ -41,22 +41,23 @@ function fixture() {
     rulesets: [{ id: 'infinite-horror', version: '1.1.0', name: '无限规则', builtIn: true }],
     worlds: [
       { id: 'world-a', name: '兰州纪事', ruleset: { id: 'infinite-horror', version: '1.1.0' }, sceneCount: 2, updatedAt: '2026-10-16T10:00:00Z', backups: [{ id: 'backup-a', reason: 'manual', createdAt: '2026-10-16T09:00:00Z' }] },
-      { id: 'world-b', name: '西北行旅', ruleset: { id: 'infinite-horror', version: '1.1.0' }, sceneCount: 1, backups: [{ id: 'backup-b', reason: 'manual', createdAt: '2026-10-15T09:00:00Z' }] },
+      { id: 'world-b', name: '西北行旅', ruleset: { id: 'infinite-horror', version: '1.1.0' }, sceneCount: 1, backups: [{ id: 'backup-b', accessCount: 0, reason: 'manual', createdAt: '2026-10-15T09:00:00Z' }] },
     ],
     connection: { port: 30000, playerUrls: ['http://192.168.1.2:30000'], joinCode: 'ABCD', mcpUrl: 'http://127.0.0.1:30000/mcp' },
   };
 }
 
-async function setup({ catalog = fixture(), storage = new Map(), desktop, post, confirm = () => true, clipboard } = {}) {
+async function setup({ catalog = fixture(), storage = new Map(), desktop, post, confirm = () => true, clipboard, health, assign = () => {} } = {}) {
   const container = new Element('div'), requests = [];
   const context = {
     document: { createElement: tag => new Element(tag), title: '' },
-    location: { origin: 'http://127.0.0.1:30000', port: '30000', assign() {} },
-    URL, module: { exports: {} }, confirm, mcpProfiles, mcpEndpoint,
+    location: { origin: 'http://127.0.0.1:30000', port: '30000', assign },
+    URL, AbortSignal, setTimeout: fn => setImmediate(fn), module: { exports: {} }, confirm, mcpProfiles, mcpEndpoint,
     globalThis: { navigator: { clipboard }, localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) } },
   };
   vm.runInNewContext(script, context);
   const api = await context.module.exports.startDesktopSetup({ container, desktop, fetchImpl: async (url, options) => {
+    if (url === '/api/health' && health) return health(options);
     requests.push({ url, method: options.method, body: options.body ? JSON.parse(options.body) : undefined });
     if (options.method === 'GET') return { ok: true, json: async () => structuredClone(catalog) };
     return post ? post(url, options) : { ok: true, json: async () => ({}) };
@@ -187,6 +188,90 @@ test('missing packages disable create and unavailable world launch without hidin
   assert.equal(findText(findClass(ui.container, 'setup-dialog'), 'button', '创建世界').disabled, true);
 });
 
+test('damaged rules stay searchable without being selectable, and repair targets only the original fingerprint', async () => {
+  const catalog = fixture();
+  const pin = { id: 'broken', version: '1.2', fingerprint: 'a'.repeat(64) };
+  catalog.activeWorldId = null;
+  catalog.worlds[0].ruleset = { id: pin.id, version: pin.version };
+  catalog.worlds[0].missingDependencies = [{ ...pin, code: 'ruleset_archive_corrupt' }];
+  catalog.unavailableRulesets = [
+    { ...pin, title: '待修复', code: 'ruleset_archive_corrupt', repairable: true },
+    { id: 'conflict', version: '2.0', code: 'ruleset_builtin_conflict', repairable: false },
+  ];
+  const calls = [];
+  const ui = await setup({ catalog, desktop: { importPackage: async (kind, target) => {
+    calls.push([kind, { ...target }]); return { canceled: true };
+  } } });
+  const detail = findClass(ui.panel('worlds'), 'setup-detail');
+  assert.equal(findText(detail, 'button', '启动世界').disabled, true);
+  assert.match(findClass(detail, 'setup-warning').textContent, /broken@1\.2.*ruleset_archive_corrupt/);
+  await findText(detail, 'button', '查看规则包').click();
+  const rules = ui.panel('rulesets');
+  assert.equal(rules.hidden, false);
+  const rows = descendants(rules).filter(n => n.tag === 'article');
+  assert.equal(rows.filter(row => !row.hidden).length, 1);
+  assert.equal(descendants(rules).filter(n => n.textContent === '用原包修复').length, 1);
+  await findText(rules, 'button', '用原包修复').click();
+  assert.deepEqual(calls, [['ruleset', pin]]);
+  assert.equal(ui.requests.some(req => req.method !== 'GET'), false);
+  await ui.navigate('世界');
+  await findText(ui.container, 'button', '新建世界').click();
+  const select = fieldByLabel(findClass(ui.container, 'setup-dialog'), 'World 规则');
+  assert.equal(select.children.length, 2, 'placeholder and available rule only');
+});
+
+test('rules list shows exact dependencies, declared assets and removal protection for dependents and backups', async () => {
+  const catalog = fixture();
+  const base = { id: 'base', version: '1' };
+  catalog.rulesets.push(base, {
+    id: 'addon', version: '2', dependencies: [base], resources: { icon: 'assets/图标.png' },
+    references: [{ worldId: 'archived', backupId: 'keep' }], migrations: [{ from: '1', to: '2' }],
+  });
+  const ui = await setup({ catalog });
+  const rows = descendants(ui.panel('rulesets')).filter(n => n.tag === 'article');
+  const baseButton = findText(rows[1], 'button', '卸载'), addonButton = findText(rows[2], 'button', '卸载');
+  assert.ok(baseButton.disabled && addonButton.disabled);
+  assert.match(baseButton.attributes.title, /addon@2/);
+  assert.match(addonButton.attributes.title, /archived.*恢复点 keep/);
+  for (const value of ['base@1', 'assets/图标.png', '1 → 2']) assert.ok(findText(rows[2], 'dd', value));
+});
+
+test('confirmed removal submits the fingerprint shown to the operator', async () => {
+  const catalog = fixture();
+  const fingerprint = 'c'.repeat(64);
+  catalog.rulesets.push({ id: 'external', version: '1', fingerprint });
+  let prompt;
+  const ui = await setup({ catalog, confirm: message => { prompt = message; return true; } });
+  await findText(ui.panel('rulesets'), 'button', '卸载').click();
+  assert.ok(prompt.includes(fingerprint));
+  assert.equal(ui.requests.find(r => r.method === 'DELETE')?.url, '/api/manage/rulesets?id=external&version=1&fingerprint=' + fingerprint);
+});
+
+test('web startup waits past the outgoing server, a closed port and a mismatched version before using fresh connection details', async () => {
+  const catalog = fixture(), targets = [];
+  const target = catalog.worlds[1];
+  let count = 0;
+  const ui = await setup({
+    catalog, assign: url => targets.push(url),
+    post: async () => ({ ok: true, json: async () => ({ restartRequired: true, connection: { hostUrl: '/#old' } }) }),
+    health: async () => {
+      count++;
+      if (count === 2) throw new Error('closed');
+      if (count === 4) {
+        catalog.activeWorldId = target.id;
+        catalog.connection.hostUrl = '/#ready';
+      }
+      const world = { initialized: true, worldId: count === 1 ? 'world-a' : target.id,
+        ruleset: count === 3 ? { ...target.ruleset, version: '2' } : target.ruleset };
+      return { ok: true, json: async () => ({ world }) };
+    },
+  });
+  await fieldByLabel(ui.panel('worlds'), '查看 西北行旅').click();
+  await findText(findClass(ui.panel('worlds'), 'setup-detail'), 'button', '启动世界').click();
+  assert.equal(count, 4);
+  assert.deepEqual(targets, ['http://127.0.0.1:30000/#ready']);
+});
+
 test('backup restore uses the selected world and record, and cancellation performs no write', async () => {
   let accepted = false;
   const ui = await setup({ confirm: () => accepted });
@@ -199,6 +284,22 @@ test('backup restore uses the selected world and record, and cancellation perfor
   await findText(ui.panel('backups'), 'button', '恢复此记录').click();
   assert.deepEqual(ui.requests.find(request => request.url.endsWith('/restore')).body, { worldId: 'world-b', backupId: 'backup-b' });
   assert.equal(ui.panel('backups').hidden, false);
+});
+
+test('old restore points require an explicit confirmed access policy', async () => {
+  for (const [label, accessPolicy] of [['恢复并保留当前玩家', 'keep-current'], ['恢复并清空玩家', 'reset']]) {
+    let accepted = false;
+    const ui = await setup({ confirm: message => { assert.match(message, /玩家/); return accepted; } });
+    await ui.navigate('恢复点');
+    const panel = ui.panel('backups');
+    assert.equal(findText(panel, 'button', '恢复此记录'), undefined);
+    await findText(panel, 'button', label).click();
+    assert.equal(ui.requests.some(request => request.url.endsWith('/restore')), false);
+    accepted = true;
+    await findText(panel, 'button', label).click();
+    assert.deepEqual(ui.requests.find(request => request.url.endsWith('/restore')).body,
+      { worldId: 'world-a', backupId: 'backup-a', accessPolicy });
+  }
 });
 
 test('settings preserve desktop integration, display MCP endpoints, and validate port', async () => {

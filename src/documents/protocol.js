@@ -12,6 +12,8 @@ const DOCUMENT_TYPES = new Set([
 const INTENT_TO_OPERATION = new Map([
   ['world.rename', 'world.rename'],
   ['world.settings.patch', 'world.settings.patch'],
+  ['world.ruleCard.install', 'world.ruleCard.install'],
+  ['world.ruleCard.remove', 'world.ruleCard.remove'],
   ['world.action.upsert', 'world.action.upsert'],
   ['world.action.remove', 'world.action.remove'],
   ['world.folder.upsert', 'world.folder.upsert'],
@@ -175,7 +177,7 @@ export function assertDocumentBatchMessage(raw) {
 function withAddress(write) {
   const payload = structuredClone(write.data || {});
   const { type, id, parent } = write.document;
-  if (write.intent.startsWith('world.library.')) {
+  if (write.intent.startsWith('world.library.') || write.intent.startsWith('world.ruleCard.')) {
     if (payload.worldId != null && payload.worldId !== id) fail('Document id does not match payload', 'document_target_mismatch');
     payload.worldId = id;
   }

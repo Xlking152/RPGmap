@@ -5,7 +5,10 @@ import { PF1E_ACTION_PRESETS } from './actions.js';
 
 const actionById = new Map(PF1E_ACTION_PRESETS.map(action => [action.id, action]));
 
-function cloneAction(id, overrides = {}) {
+// Keep shared catalogue entries as references plus sparse overrides. Resolve
+// them through the same normalizer for native, exported and bundled clients.
+const actionRef = (id, overrides = {}) => ({ id, overrides });
+function cloneAction({ id, overrides }) {
   const base = actionById.get(id);
   if (!base) throw new Error(`Missing PF1e preset action: ${id}`);
   return normalizeActionDefinition({
@@ -36,7 +39,7 @@ export function makePf1eBadgeSvg({ bg, accent, glyph, ring = '#f8fafc', large = 
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-const RAW_PRESETS = [
+export const PF1E_ACTOR_TEMPLATES = [
   // ======================== 4 张 PC 预设卡 ========================
   {
     id: 'pf1e-preset-human-fighter-1',
@@ -63,11 +66,11 @@ const RAW_PRESETS = [
       notes: '专长：猛力攻击、精通先攻、武器专攻（长剑）。鳞甲(5)+重盾(2)提供高前排 AC。',
       tokenAppearance: { color: '#1e3a8a', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-longsword', { check: { bonusFormula: '@combat.meleeAttack+1' } }),
-        cloneAction('pf1e-greatsword'),
-        cloneAction('pf1e-power-attack'),
-        cloneAction('pf1e-trip'),
-        cloneAction('pf1e-longbow'),
+        actionRef('pf1e-longsword', { check: { bonusFormula: '@combat.meleeAttack+1' } }),
+        actionRef('pf1e-greatsword'),
+        actionRef('pf1e-power-attack'),
+        actionRef('pf1e-trip'),
+        actionRef('pf1e-longbow'),
       ],
     },
   },
@@ -111,16 +114,16 @@ const RAW_PRESETS = [
       notes: '开战前常驻法师护甲(+4护甲)与护盾术(+4盾牌)；具备精灵昏暗视觉。',
       tokenAppearance: { color: '#4c1d95', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-fireball'),
-        cloneAction('pf1e-lightning-bolt'),
-        cloneAction('pf1e-haste'),
-        cloneAction('pf1e-magic-missile'),
-        cloneAction('pf1e-burning-hands'),
-        cloneAction('pf1e-grease'),
-        cloneAction('pf1e-web'),
-        cloneAction('pf1e-mage-armor'),
-        cloneAction('pf1e-shield'),
-        cloneAction('pf1e-dagger'),
+        actionRef('pf1e-fireball'),
+        actionRef('pf1e-lightning-bolt'),
+        actionRef('pf1e-haste'),
+        actionRef('pf1e-magic-missile'),
+        actionRef('pf1e-burning-hands'),
+        actionRef('pf1e-grease'),
+        actionRef('pf1e-web'),
+        actionRef('pf1e-mage-armor'),
+        actionRef('pf1e-shield'),
+        actionRef('pf1e-dagger'),
       ],
     },
   },
@@ -162,12 +165,12 @@ const RAW_PRESETS = [
       notes: '矮人暗视 60 ft，穿胸甲速度保持 20 ft (6 m)；对抗毒素/法术/类法术豁免 +2 种族加值。',
       tokenAppearance: { color: '#0f766e', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-cure-light-wounds'),
-        cloneAction('pf1e-cure-moderate-wounds'),
-        cloneAction('pf1e-bless'),
-        cloneAction('pf1e-protection-from-evil'),
-        cloneAction('pf1e-hold-person'),
-        cloneAction('pf1e-longsword', { id: 'pf1e-warhammer', name: '战锤', check: { critThreatMin: 20, critMultiplier: 3 }, effects: { damage: [{ formula: '1d8+@abilities.str.mod', damageType: '钝击', woundType: 'L', label: '战锤伤害' }] } }),
+        actionRef('pf1e-cure-light-wounds'),
+        actionRef('pf1e-cure-moderate-wounds'),
+        actionRef('pf1e-bless'),
+        actionRef('pf1e-protection-from-evil'),
+        actionRef('pf1e-hold-person'),
+        actionRef('pf1e-longsword', { id: 'pf1e-warhammer', name: '战锤', check: { critThreatMin: 20, critMultiplier: 3 }, effects: { damage: [{ formula: '1d8+@abilities.str.mod', damageType: '钝击', woundType: 'L', label: '战锤伤害' }] } }),
       ],
     },
   },
@@ -199,11 +202,11 @@ const RAW_PRESETS = [
       notes: '半身人全豁免 +1、潜行 +4、察觉 +2；目标失去敏捷加值或确认夹击时，偷袭动作触发额外 2d6 精确伤害。',
       tokenAppearance: { color: '#b45309', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-sneak-attack', { check: { bonusFormula: '@combat.bab+@abilities.dex.mod+@combat.attack+1' } }),
-        cloneAction('pf1e-dagger', { check: { bonusFormula: '@combat.bab+@abilities.dex.mod+@combat.attack+1' } }),
-        cloneAction('pf1e-longbow', { name: '短弓', rangeMeters: 18, check: { critThreatMin: 20, critMultiplier: 3 }, effects: { damage: [{ formula: '1d6', damageType: '穿刺', woundType: 'L', label: '短弓伤害' }] } }),
-        cloneAction('pf1e-disarm'),
-        cloneAction('pf1e-trip'),
+        actionRef('pf1e-sneak-attack', { check: { bonusFormula: '@combat.bab+@abilities.dex.mod+@combat.attack+1' } }),
+        actionRef('pf1e-dagger', { check: { bonusFormula: '@combat.bab+@abilities.dex.mod+@combat.attack+1' } }),
+        actionRef('pf1e-longbow', { name: '短弓', rangeMeters: 18, check: { critThreatMin: 20, critMultiplier: 3 }, effects: { damage: [{ formula: '1d6', damageType: '穿刺', woundType: 'L', label: '短弓伤害' }] } }),
+        actionRef('pf1e-disarm'),
+        actionRef('pf1e-trip'),
       ],
     },
   },
@@ -232,8 +235,8 @@ const RAW_PRESETS = [
       notes: '典型炮灰小怪，建议批量作为非链接实例投放。',
       tokenAppearance: { color: '#3f6212', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-dagger', { id: 'goblin-shortsword', name: '短剑', effects: { damage: [{ formula: '1d4', damageType: '穿刺', woundType: 'L', label: '短剑伤害' }] } }),
-        cloneAction('pf1e-longbow', { id: 'goblin-shortbow', name: '短弓', rangeMeters: 18, effects: { damage: [{ formula: '1d4', damageType: '穿刺', woundType: 'L', label: '短弓伤害' }] } }),
+        actionRef('pf1e-dagger', { id: 'goblin-shortsword', name: '短剑', effects: { damage: [{ formula: '1d4', damageType: '穿刺', woundType: 'L', label: '短剑伤害' }] } }),
+        actionRef('pf1e-longbow', { id: 'goblin-shortbow', name: '短弓', rangeMeters: 18, effects: { damage: [{ formula: '1d4', damageType: '穿刺', woundType: 'L', label: '短弓伤害' }] } }),
       ],
     },
   },
@@ -256,8 +259,8 @@ const RAW_PRESETS = [
       notes: '亡灵特性：免疫寒冷与影响心灵效果；DR 5/钝击。',
       tokenAppearance: { color: '#475569', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-longsword', { id: 'skeleton-scimitar', name: '破损弯刀', check: { critThreatMin: 18, critMultiplier: 2 }, effects: { damage: [{ formula: '1d6+2', damageType: '挥砍', woundType: 'L', label: '弯刀伤害' }] } }),
-        cloneAction('pf1e-unarmed-strike', { id: 'skeleton-claw', name: '爪击', effects: { damage: [{ formula: '1d4+2', damageType: '挥砍/钝击', woundType: 'L', label: '爪击伤害' }] } }),
+        actionRef('pf1e-longsword', { id: 'skeleton-scimitar', name: '破损弯刀', check: { critThreatMin: 18, critMultiplier: 2 }, effects: { damage: [{ formula: '1d6+2', damageType: '挥砍', woundType: 'L', label: '弯刀伤害' }] } }),
+        actionRef('pf1e-unarmed-strike', { id: 'skeleton-claw', name: '爪击', effects: { damage: [{ formula: '1d4+2', damageType: '挥砍/钝击', woundType: 'L', label: '爪击伤害' }] } }),
       ],
     },
   },
@@ -280,8 +283,8 @@ const RAW_PRESETS = [
       notes: '兽人凶暴：HP 降至 0 以下但未死时仍可奋战 1 轮（需留意光敏减值）。',
       tokenAppearance: { color: '#7f1d1d', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-greatsword', { id: 'orc-falchion', name: '弯刃大刀', check: { critThreatMin: 18, critMultiplier: 2 }, effects: { damage: [{ formula: '2d4+4', damageType: '挥砍', woundType: 'L', label: '弯刃大刀' }] } }),
-        cloneAction('pf1e-longbow', { id: 'orc-javelin', name: '标枪', rangeMeters: 9, check: { critThreatMin: 20, critMultiplier: 2 }, effects: { damage: [{ formula: '1d6+3', damageType: '穿刺', woundType: 'L', label: '标枪伤害' }] } }),
+        actionRef('pf1e-greatsword', { id: 'orc-falchion', name: '弯刃大刀', check: { critThreatMin: 18, critMultiplier: 2 }, effects: { damage: [{ formula: '2d4+4', damageType: '挥砍', woundType: 'L', label: '弯刃大刀' }] } }),
+        actionRef('pf1e-longbow', { id: 'orc-javelin', name: '标枪', rangeMeters: 9, check: { critThreatMin: 20, critMultiplier: 2 }, effects: { damage: [{ formula: '1d6+3', damageType: '穿刺', woundType: 'L', label: '标枪伤害' }] } }),
       ],
     },
   },
@@ -305,7 +308,7 @@ const RAW_PRESETS = [
       notes: '灵敏嗅觉 + 昏暗视觉。咬击命中后可免费发动绊摔战技。',
       tokenAppearance: { color: '#57534e', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-unarmed-strike', {
+        actionRef('pf1e-unarmed-strike', {
           id: 'wolf-bite',
           name: '咬击（附带绊摔）',
           description: '1d6+1 伤害，命中后直接挂「倒地」提示（或另行掷绊摔 CMB）。',
@@ -314,7 +317,7 @@ const RAW_PRESETS = [
             applyStatuses: [{ statusId: 'pf1e-prone', stacks: 1, trigger: 'onHit', note: '灰狼咬击绊摔' }],
           },
         }),
-        cloneAction('pf1e-trip', { id: 'wolf-trip', name: '绊摔（CMB）' }),
+        actionRef('pf1e-trip', { id: 'wolf-trip', name: '绊摔（CMB）' }),
       ],
     },
   },
@@ -337,8 +340,8 @@ const RAW_PRESETS = [
       notes: '大型体型（AC/攻击 -1，CMB/CMD +1），占据 10 ft × 10 ft（3 m），触及范围 10 ft。',
       tokenAppearance: { color: '#713f12', diameterMeters: 3 },
       actions: [
-        cloneAction('pf1e-greatsword', { id: 'ogre-greatclub', name: '巨棒', rangeMeters: 3, check: { critThreatMin: 20, critMultiplier: 2 }, effects: { damage: [{ formula: '2d8+7', damageType: '钝击', woundType: 'L', label: '巨棒重击' }] } }),
-        cloneAction('pf1e-longbow', { id: 'ogre-javelin', name: '巨型标枪', rangeMeters: 9, check: { critThreatMin: 20, critMultiplier: 2 }, effects: { damage: [{ formula: '1d8+5', damageType: '穿刺', woundType: 'L', label: '巨型标枪' }] } }),
+        actionRef('pf1e-greatsword', { id: 'ogre-greatclub', name: '巨棒', rangeMeters: 3, check: { critThreatMin: 20, critMultiplier: 2 }, effects: { damage: [{ formula: '2d8+7', damageType: '钝击', woundType: 'L', label: '巨棒重击' }] } }),
+        actionRef('pf1e-longbow', { id: 'ogre-javelin', name: '巨型标枪', rangeMeters: 9, check: { critThreatMin: 20, critMultiplier: 2 }, effects: { damage: [{ formula: '1d8+5', damageType: '穿刺', woundType: 'L', label: '巨型标枪' }] } }),
       ],
     },
   },
@@ -361,7 +364,7 @@ const RAW_PRESETS = [
       notes: '火焰亚种：免疫火焰、受寒冷伤害 +50%；命中目标附带点燃（持续燃烧 1d6/轮）。',
       tokenAppearance: { color: '#c2410c', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-unarmed-strike', {
+        actionRef('pf1e-unarmed-strike', {
           id: 'fire-elemental-slam',
           name: '挥击（附带点燃）',
           description: '1d6+1 钝击 + 1d6 火焰伤害，命中后挂「点燃」状态。',
@@ -400,9 +403,9 @@ const RAW_PRESETS = [
       notes: '静止时可伪装成石雕；DR 10/魔法；飞行速度 60 ft（18 m）。',
       tokenAppearance: { color: '#334155', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-unarmed-strike', { id: 'gargoyle-claws', name: '爪击', effects: { damage: [{ formula: '1d6+2', damageType: '挥砍', woundType: 'L', label: '爪击伤害' }] } }),
-        cloneAction('pf1e-unarmed-strike', { id: 'gargoyle-bite', name: '咬击', effects: { damage: [{ formula: '1d4+2', damageType: '穿刺/挥砍/钝击', woundType: 'L', label: '咬击伤害' }] } }),
-        cloneAction('pf1e-unarmed-strike', { id: 'gargoyle-gore', name: '抵撞', effects: { damage: [{ formula: '1d4+2', damageType: '穿刺', woundType: 'L', label: '抵撞伤害' }] } }),
+        actionRef('pf1e-unarmed-strike', { id: 'gargoyle-claws', name: '爪击', effects: { damage: [{ formula: '1d6+2', damageType: '挥砍', woundType: 'L', label: '爪击伤害' }] } }),
+        actionRef('pf1e-unarmed-strike', { id: 'gargoyle-bite', name: '咬击', effects: { damage: [{ formula: '1d4+2', damageType: '穿刺/挥砍/钝击', woundType: 'L', label: '咬击伤害' }] } }),
+        actionRef('pf1e-unarmed-strike', { id: 'gargoyle-gore', name: '抵撞', effects: { damage: [{ formula: '1d4+2', damageType: '穿刺', woundType: 'L', label: '抵撞伤害' }] } }),
       ],
     },
   },
@@ -426,17 +429,17 @@ const RAW_PRESETS = [
       notes: '城镇治安标准兵卒模板，可直接批量作为非链接实例拖拽部署。',
       tokenAppearance: { color: '#0369a1', diameterMeters: 1 },
       actions: [
-        cloneAction('pf1e-longsword'),
-        cloneAction('pf1e-trip', { id: 'guard-halberd-trip', name: '长戟绊摔（CMB）' }),
-        cloneAction('pf1e-longbow', { id: 'guard-crossbow', name: '轻弩', rangeMeters: 24, check: { critThreatMin: 19, critMultiplier: 2 }, effects: { damage: [{ formula: '1d8', damageType: '穿刺', woundType: 'L', label: '弩矢伤害' }] } }),
+        actionRef('pf1e-longsword'),
+        actionRef('pf1e-trip', { id: 'guard-halberd-trip', name: '长戟绊摔（CMB）' }),
+        actionRef('pf1e-longbow', { id: 'guard-crossbow', name: '轻弩', rangeMeters: 24, check: { critThreatMin: 19, critMultiplier: 2 }, effects: { damage: [{ formula: '1d8', damageType: '穿刺', woundType: 'L', label: '弩矢伤害' }] } }),
       ],
     },
   },
 ];
 
-const presetRecords = RAW_PRESETS.map(item => {
+const presetRecords = PF1E_ACTOR_TEMPLATES.map(item => {
   const img = makePf1eBadgeSvg(item.badge);
-  return { ...item, img };
+  return { ...item, img, system: { ...item.system, actions: item.system.actions.map(cloneAction) } };
 });
 
 const presetMap = new Map(presetRecords.map(item => [item.id, item]));

@@ -2,7 +2,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeHtmlBuffer } from './import-pf1e-chm.mjs';
-import { PF1E_SIZES } from '../src/rulesets/pf1e/actor.js';
+import { sourceBook } from './pf1e-book-resources.mjs';
 
 // Source pages are allowlisted. Never ship narrative, world lore, a CR
 // inferred from hit dice, or an attack inferred from a monster description.
@@ -73,7 +73,7 @@ function companionAttacks(id, text, size, str) {
     const multiplier = number === 1 ? 1.5 : secondary ? .5 : 1;
     const added = str < 0 ? str : Math.floor(str * multiplier);
     return attack(id + '-strike-' + i, { name:m[2], count:Number(m[1] || 1), damage:m[3] + bonus(added),
-      hit:1 + PF1E_SIZES[size].acAttackMod + str - (secondary ? 5 : 0), range:1.5, rider:m[4].trim() });
+      hit:1 + size.acAttackMod + str - (secondary ? 5 : 0), range:1.5, rider:m[4].trim() });
   });
 }
 
@@ -92,11 +92,11 @@ function specialActions(name, id, sourceFile, raw) {
     effects:{ damage:[] } }];
 }
 
-function creature({ name, englishName, sourceFile, kind, block, raw, size, attrs, cr = '', hp, ac, touch, init, bab, reach = 5, saves, natural }) {
+function creature({ name, englishName, sourceFile, kind, block, raw, sizes, size, attrs, cr = '', hp, ac, touch, init, bab, reach = 5, saves, natural }) {
   const companion = !cr;
   const id = (companion ? 'pf1e-companion-' : 'chm-monster-') + name;
   const dx = mod(attrs.dex);
-  const base = 10 + dx + PF1E_SIZES[size].acAttackMod;
+  const base = 10 + dx + sizes[size].acAttackMod;
   const defenses = { naturalArmorBonus: natural ?? ac - (touch ?? base), miscAcBonus: (touch ?? base) - base };
   const speedBlock = block.match(/速度\s*:?\s*([^;。]{1,110})/)?.[1] || '';
   const walk = numeric(speedBlock, /^(\d+)\s*英?尺/);
@@ -105,7 +105,7 @@ function creature({ name, englishName, sourceFile, kind, block, raw, size, attrs
   const climb = numeric(speedBlock, /攀爬\s*(\d+)\s*英?尺/);
   const speeds = [['陆行',walk],['游泳',swim],['飞行',fly],['攀爬',climb]].filter(([, value]) => value).map(([label, feet]) => label + feet + '尺');
   const sense = key => numeric(block, new RegExp(key + '\\s*(\\d+)\\s*英?尺')) || numeric(block, new RegExp('(\\d+)\\s*英?尺' + key)) || 0;
-  const actions = companion ? companionAttacks(id, block, size, mod(attrs.str)) : attacksFromStats(id, block, reach);
+  const actions = companion ? companionAttacks(id, block, sizes[size], mod(attrs.str)) : attacksFromStats(id, block, reach);
   if (!companion) actions.push(...specialActions(name, id, sourceFile, raw));
   const abilities = Object.keys(hints).filter(label => block.includes(label) && hints[label]);
   const label = companion ? '伙伴起始数据' : 'CR ' + cr;
@@ -115,7 +115,7 @@ function creature({ name, englishName, sourceFile, kind, block, raw, size, attrs
     !actions.length && '没有可独立检定的常规攻击。', reach === 0 && '触及为零，近战时请核对是否进入同格。',
     ...abilities.map(key => key + ' · ' + hints[key]),
   ].filter(Boolean);
-  const title = [label, kind, PF1E_SIZES[size].label, ...speeds].join(' · ');
+  const title = [label, kind, sizes[size].label, ...speeds].join(' · ');
   return {
     id, name:companion ? name + '伙伴' : name, ...englishName && { englishName }, type:'monster', sourceFile, creatureType:kind,
     bestiaryKind: companion ? 'companion' : 'creature', abilities, tags:[kind, label, ...abilities, ...speeds],
@@ -123,7 +123,7 @@ function creature({ name, englishName, sourceFile, kind, block, raw, size, attrs
     description: [title, ...notes].join('\n'),
     system: {
       identity:{ cr, race: name, size, subtitle:title, alignment: block.match(/守序善良|中立善良|混乱善良|守序中立|绝对中立|混乱中立|守序邪恶|中立邪恶|混乱邪恶/)?.[0] || '' },
-      tokenAppearance:{ color:palette[kind], diameterMeters:PF1E_SIZES[size].diameterMeters },
+      tokenAppearance:{ color:palette[kind], diameterMeters:sizes[size].diameterMeters },
       attributes:attrs, health:{ max:hp }, defense:defenses, saves,
       combat:{ bab, speedFeet:walk ?? 0, reachFeet:reach, miscInitiative:init - dx,
         movementCapabilities:{ walk:Boolean(walk), fly:Boolean(fly), flySpeedFeet:fly || 0, swim:Boolean(swim), swimCostMultiplier:swim ? 1 : 2 } },
@@ -134,7 +134,7 @@ function creature({ name, englishName, sourceFile, kind, block, raw, size, attrs
   };
 }
 
-function parseCompanions(text, sourceFile, kind, add, skip) {
+function parseCompanions(text, sourceFile, kind, add, skip, sizes) {
   const pieces = text.split('起始数据');
   for (let i = 1; i < pieces.length; i++) {
     const heading = [...pieces[i - 1].matchAll(/([\u3400-\u9fff、,]{1,20})\s*\(([A-Z][a-zA-Z, -]{1,49})\)/g)]
@@ -145,14 +145,14 @@ function parseCompanions(text, sourceFile, kind, add, skip) {
     const attrs = scores(block.split('属性')[1] || '', kind);
     if (!name || !attrs || !size || !/速度/.test(block)) { skip(name || '#' + i, '缺基础属性'); continue; }
     const natural = numeric(block, /AC\s*\+(\d+)/i) || 0;
-    const ac = 10 + natural + PF1E_SIZES[size].acAttackMod + mod(attrs.dex);
-    add(creature({ name, englishName:heading[2], sourceFile, kind, block, size, attrs,
+    const ac = 10 + natural + sizes[size].acAttackMod + mod(attrs.dex);
+    add(creature({ name, englishName:heading[2], sourceFile, kind, block, sizes, size, attrs,
       hp:Math.max(2, 9 + 2 * mod(attrs.con)), ac, init:mod(attrs.dex), bab:1, natural,
       saves:{ baseFort:3, baseRef:3, baseWill:0 } }));
   }
 }
 
-function parseBlocks(text, sourceFile, add, skip) {
+function parseBlocks(text, sourceFile, add, skip, sizes) {
   const matches = [...text.matchAll(/\bCR\s*:?\s*(\d+(?:\/\d+)?)\s+.{0,90}?XP/gi)];
   for (let i = 0; i < matches.length; i++) {
     const { index, 1:cr } = matches[i];
@@ -177,13 +177,13 @@ function parseBlocks(text, sourceFile, add, skip) {
     if (!kind || !size || !attrs || !hp || !ac || [init, bab, fort, ref, will].includes(null)) {
       skip(name, '数据块缺必要数值'); continue;
     }
-    add(creature({ name, englishName, sourceFile, kind, block, raw, size, attrs, cr, hp, ac, touch, init, bab,
+    add(creature({ name, englishName, sourceFile, kind, block, raw, sizes, size, attrs, cr, hp, ac, touch, init, bab,
       reach:numeric(block, /触及\s*:?\s*(\d+)/) ?? 5,
       saves:{ baseFort:fort - mod(attrs.con), baseRef:ref - mod(attrs.dex), baseWill:will - mod(attrs.wis) } }));
   }
 }
 
-export async function parseBestiary(dir) {
+export async function parseBestiary(dir, { sizes } = sourceBook()) {
   const monsters = [];
   const seen = new Set();
   const report = { pages:0, rated:0, companions:0, actions:0, skipped:[] };
@@ -200,8 +200,8 @@ export async function parseBestiary(dir) {
       monsters.push(item);
     };
     report.pages++;
-    if (companions.has(sourceFile)) parseCompanions(text, sourceFile, companions.get(sourceFile), add, skip);
-    else parseBlocks(text, sourceFile, add, skip);
+    if (companions.has(sourceFile)) parseCompanions(text, sourceFile, companions.get(sourceFile), add, skip, sizes);
+    else parseBlocks(text, sourceFile, add, skip, sizes);
   }
   return { monsters, report };
 }

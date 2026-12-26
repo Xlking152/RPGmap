@@ -20,20 +20,12 @@ import { createLocalExplorationQueue } from '../vision/local-exploration.js';
 import { createExplorationOperationCapture } from '../vision/exploration-operations.js';
 import { createRuntimeOperationInputProof, readRuntimeState } from '../engine/state-access.js';
 import { yieldRuntimeValidationFrame } from '../engine/runtime-state.js';
-import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
-import { registeredInfiniteHorrorRuleset } from '../ruleset/index.js';
+import { ruleProfile } from '../ruleset/execution-profile.js';
 import { createRuntimeSession } from '../runtime/core/session.js';
 import { worldOperationsToDocumentWrites } from '../documents/protocol.js';
 
 const clone = structuredClone;
 const TRUSTED_SAVE_TYPES = new Set(['token.create', 'token.move', 'token.reposition', 'token.movePath', 'scene.fog.explore']);
-const localVisionDescribe = infiniteHorrorRuleset.vision.describe;
-const localActorDerive = infiniteHorrorRuleset.actor.derive;
-
-function reusableLocalVisionDescribe(ruleset) {
-  return (ruleset === infiniteHorrorRuleset || ruleset === registeredInfiniteHorrorRuleset)
-    && ruleset.vision.describe === localVisionDescribe && ruleset.actor.derive === localActorDerive;
-}
 
 function exactDataFields(value, fields) {
   if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return null;
@@ -80,6 +72,7 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
       if (!api || api.world) return;
       const mapPackage = api.mapPackage;
       const runtimeRuleset = api.ruleset;
+      const actorOnlyVision = ruleProfile(runtimeRuleset)?.actorOnlyVision === true;
       const movementHistory = createMovementHistory();
       for (const event of ['scene:switch-starting', 'scene:reset-starting', 'state:import', 'app:destroy']) {
         api.on?.(event, () => movementHistory.clear());
@@ -193,7 +186,7 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
           // Empty derived rows still require the original Fog input checks.
           // Custom describers receive a detached snapshot, just as they do in
           // the reducer, so this read-only preparation cannot mutate authority.
-          prepareFogOperation(reusableLocalVisionDescribe(runtimeRuleset) ? current : clone(current), operation, {
+          prepareFogOperation(actorOnlyVision ? current : clone(current), operation, {
             ruleset: runtimeRuleset, mapMetrics: mapPackage,
             mapForScene: scene => sameMap(scene, mapPackage)
               && String(scene.mapPackage?.version || '') === String(mapPackage.version || mapPackage.mapVersion || '') ? mapPackage : null,
@@ -337,10 +330,8 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
           const selectedSource = api.vision?.getSource?.();
           const capture = createExplorationOperationCapture({ sourceIds: selectedSource ? [selectedSource] : [],
             ruleset: runtimeRuleset, mapForScene: scene => sameMap(scene, mapPackage) ? mapPackage : null,
-            // IH's senses do not depend on the lighting/world context. The
-            // prepared source already supplies the accepted normal-light radii;
-            // Fog preparation only needs its x-ray sense, not another full derive.
-            ...(reusableLocalVisionDescribe(runtimeRuleset) ? { describeVision: localVisionDescribe } : {}) });
+            // Reuse normal-light radii when senses depend only on the actor.
+            ...(actorOnlyVision ? { describeVision: runtimeRuleset.vision.describe } : {}) });
           const result = measure('world.reduce', () => reduceOperations(state, input, { source, computeFogExploration,
             prepareOperation: capture.prepareOperation, onOperationApplied: capture.onOperationApplied,
             privateSceneEvents: input.length === 1 && input[0].type === 'scene.content.replace' }));
@@ -351,7 +342,7 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
         let { capture: explorationCapture, result: applied } = prepare(before, operations);
         if (!addedExploration && applied.operations.length === 1
           && applied.operations[0].type === 'scene.content.replace'
-          && reusableLocalVisionDescribe(runtimeRuleset)
+          && actorOnlyVision
           && typeof api.applyAuthoritativeDocumentChanges === 'function'
           && typeof globalThis.requestAnimationFrame === 'function') {
           // Reduction and the renderer's authoritative commit can each fit a

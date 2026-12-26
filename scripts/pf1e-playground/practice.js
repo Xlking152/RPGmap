@@ -1,4 +1,10 @@
-import { openRuleCardDialog, downloadCardPack } from '../../src/ui/rule-card-dialog.js';
+import { openRuleCardDialog } from '../../src/ui/rule-card-dialog.js';
+import { openCardStudio, openPersonalization } from '../../src/ui/cards/studio.js';
+import { openTransfer } from '../../src/ui/cards/review.js';
+import { downloadCardPack } from '../../src/ui/cards/download.js';
+import { renderCardFace, cardView } from '../../src/ui/cards/detail.js';
+import { linkedCard } from '../../src/rule-cards/presentation.js';
+import { holdings } from '../../src/rule-cards/links.js';
 import { registerPf1eSpells } from '../../src/rulesets/pf1e/spell-index.js';
 import { registerPf1eActions } from '../../src/rulesets/pf1e/action-index.js';
 import { pf1eRuleset as ruleset } from '../../src/rulesets/pf1e/index.js';
@@ -6,6 +12,7 @@ import { createInitialState } from '../../src/engine/state.js';
 import { createWorldV2FromRuntimeState, projectWorldV2ToRuntimeState } from '../../src/world/model.js';
 import { applyWorldOperations } from '../../src/world/operations.js';
 import { resolveStatuses, reduceStatusOperation } from '../../src/status/model.js';
+import { statusTarget } from '../../src/status/targets.js';
 import { previewAbilityCast, previewSpellCast, describeLearnedSpell } from '../../src/actions/spell-cast.js';
 import { previewWeaponAttack } from '../../src/actions/weapon-attack.js';
 import { previewSceneManeuver } from '../../src/actions/combat-maneuver.js';
@@ -66,8 +73,12 @@ const run = (operation) => {
   state = result.state;
   return result;
 };
-const runtime = (operation) =>
-  run({ type: 'actor.runtime.perform', payload: { sceneId: scene().id, tokenId: 'hero', operation } });
+function runtime(input) {
+  const operations = (Array.isArray(input) ? input : [input]).map(operation => ({
+    type: 'actor.runtime.perform', payload: { sceneId: scene().id, tokenId: 'hero', operation },
+  }));
+  state = applyWorldOperations(state, operations, ctx).state;
+}
 function init() {
   const base = createInitialState(mapPackage);
   const hero = ruleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'hero' });
@@ -75,7 +86,10 @@ function init() {
   hero.partyId = 'blue';
   hero.system.actions = [];
   hero.system.features = [{ id: 'chm-feat-法术升阶', name: '法术升阶', category: 'feat', enabled: true }];
-  hero.system.runtime.customResources = [{ id: 'focus', name: '专注', current: 3, max: 3 }];
+  hero.system.runtime.customResources = [
+    { id: 'focus', name: '专注', current: 3, max: 3 },
+    { id: 'qi', name: '气', current: 6, max: 6 },
+  ];
   const source = hero.system.spellcasting.sources[0];
   source.spellbook = [];
   source.knownSpellIds = [];
@@ -104,7 +118,7 @@ function init() {
   }
   const marker = (actor, x) => ({
     id: actor.id,
-    actorLink: true,
+    actorLink: actor === hero,
     name: actor.name,
     actorId: actor.id,
     placement: 'map',
@@ -133,9 +147,10 @@ function init() {
   previous = null;
 }
 const standard = new Map(svc.builtIn.catalog().map((row) => [row.ref, row]));
+const library = ruleset.actor.cardLibrary;
 function list() {
   const hero = who('hero');
-  return [
+  const rows = [
     ...hero.system.features
       .filter((f) => f.ruleCard)
       .map((f) => ({ feature: f, name: f.name, key: f.id, card: svc.asPassive(cards.export(f)) })),
@@ -149,7 +164,16 @@ function list() {
     ...hero.system.actions
       .map((item) => ({ key: item.id, card: svc.active.fromAction(item), name: item.name, item }))
       .filter((row) => row.card),
+    ...[...holdings(hero.system)].filter(({instance}) =>
+      !instance.links.some(l=>l.collection === 'features' || l.collection === 'actions')).map(({instance})=>({
+        key:instance.id, name:library.get(hero,instance.id).card.name, held:instance, card:{type:'reference'},
+      })),
   ];
+  for (const row of rows) {
+    const instance = row.held || linkedCard(hero.system, row.feature ? 'features' : 'actions', row.key);
+    if (instance?.overrides.name) row.name = instance.overrides.name;
+  }
+  return rows;
 }
 function plan({ key, card, item }) {
   const request = {
@@ -208,7 +232,7 @@ function log(message) {
   history.length = Math.min(history.length, 6);
 }
 const label = (card) =>
-  card.mode === 'passive' ? '被动' : { weapon: '普攻', spell: '法术', maneuver: '战技', ability: '技能' }[card.type];
+  card.mode === 'passive' ? '被动' : { weapon: '普攻', spell: '法术', maneuver: '战技', ability: '技能', reference:'规则卡' }[card.type];
 function unit(id) {
   const d = stats(id),
     hp = d.health;
@@ -224,7 +248,7 @@ function unit(id) {
             : '');
       return s.derived
         ? '<span class="spot">' + label + '</span>'
-        : `<button class="spot" title="GM 解除效果" data-owner="${id}" data-remove="${esc(s.definitionId)}">${label} ×</button>`;
+        : `<button class="spot" title="GM 解除效果" data-owner="${id}" data-scope="${esc(s.scope)}" data-remove="${esc(s.definitionId)}">${label} ×</button>`;
     });
   const resist = Object.entries(d.defense.resistances || {})
     .filter(([, n]) => n > 0)
@@ -261,7 +285,7 @@ function render() {
   $('pile').innerHTML = rows
     .map(
       (row) =>
-        `<button data-key="${esc(row.key)}" aria-pressed="${row.key === pick}"><span class="kind ${row.feature ? 'pass' : row.card.type === 'spell' ? 'mag' : ''}">${label(row.card)}</span><strong>${esc(row.name)}</strong><span class="sub">${row.feature ? (row.card.enabled ? '启用' : '停用') : '主动'}</span></button>`
+        `<button data-key="${esc(row.key)}" aria-pressed="${row.key === pick}"><span class="kind ${row.feature ? 'pass' : row.card.type === 'spell' ? 'mag' : ''}">${label(row.card)}</span><strong>${esc(row.name)}</strong><span class="sub">${row.held ? (row.held.enabled ? '查阅' : '停用') : row.feature ? (row.card.enabled ? '启用' : '停用') : '主动'}</span></button>`
     )
     .join('');
   $('pile').scrollTop = offset;
@@ -269,26 +293,37 @@ function render() {
   $('units').innerHTML = unit('hero') + unit('dummy');
   for (const btn of document.querySelectorAll('[data-remove]'))
     btn.onclick = watch(() => {
-      const { owner, remove } = btn.dataset;
-      run({ type: 'status.remove', payload: { scope: 'actor', targetId: owner, statusId: remove } });
+      const { owner, remove, scope } = btn.dataset;
+      const token = scene().tokens.find(t => t.id === owner);
+      run({ type: 'status.remove', payload: { ...statusTarget(token,scope), statusId: remove } });
       previous = null;
       log('GM 已解除 ' + who(owner).name + ' 的效果');
       render();
     });
   const slots = stats('hero').spellcasting.sources[0].spellSlots;
-  const focus = who('hero').system.runtime.customResources.find((r) => r.id === 'focus');
+  const resources = who('hero').system.runtime.customResources;
   $('slot').textContent =
     [1, 2, 3].map((i) => i + ' 环 ' + slots[i].current + '/' + slots[i].max).join('　') +
-    '　专注 ' +
-    focus.current +
-    ' / ' +
-    focus.max;
+    resources.map(r => '　' + r.name + ' ' + r.current + '/' + r.max).join('');
   $('undo').disabled = !previous;
   $('history').innerHTML = history.map((x) => '<li>' + esc(x) + '</li>').join('');
   show(r);
 }
 function show(r) {
   const { card: c, item, key, feature } = r;
+  const actor = who('hero');
+  const held = r.held || linkedCard(actor.system,feature ? 'features' : 'actions',key);
+  const view = held && cardView({ruleset,actor,instanceId:held.id});
+  const toggleCard = () => change(library.change(actor,held.id,held.enabled?'disable':'enable').operation,'调整 ' + view.name);
+  const personalize = () => openPersonalization({ruleset,actor,instanceId:held.id,documentNode:document,
+    onChange:plan=>change(plan.operation,'修改个人设置')});
+  if (r.held) {
+    $('choose').innerHTML = renderCardFace(view) + '<button id="edit">个人设置</button>' +
+      (view.template.modules.length ? '<button id="enable">' + (held.enabled?'停用':'启用') + '</button>' : '');
+    $('edit').onclick = personalize;
+    if ($('enable')) $('enable').onclick = watch(toggleCard);
+    return;
+  }
   const spell = c.type === 'spell';
   let preview = {},
     error = '',
@@ -390,9 +425,9 @@ function show(r) {
  ${c.type === 'weapon' ? `<label><input id="full" type="checkbox" ${fullAttack ? 'checked' : ''}>全回合攻击</label>` : ''}
  ${feature ? '' : self ? '<span>目标 · 自身</span>' : `<label class="target">${preview.area ? '落点' : '目标'}<select id="aim"><option value="dummy">训练假人</option><option value="hero">岚（自身）</option></select></label>`}
  ${preview.energyOptions ? `<select aria-label="选择能量类型" id="energy">${preview.energyOptions.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>').join('')}</select>` : ''}
- ${!r.ref && !c.grantedBy && (feature || c.type === 'ability') ? '<button id="edit">编辑卡片</button>' : ''}
+ ${held ? '<button id="edit">个人设置</button>' : !r.ref && !c.grantedBy && (feature || c.type === 'ability') ? '<button id="edit">编辑卡片</button>' : ''}
  ${canPrepare ? '<button id="prepare">准备一份</button>' : ''}
- <button id="use" class="solid use" ${!ready ? 'disabled' : ''}>${command}</button>
+ <button id="use" class="solid use" ${!ready ? 'disabled' : ''}>${esc(!feature && view?.template.labels.use || command)}</button>
  </div>`;
   const rank = document.querySelector('[data-spell-rank]');
   if (rank)
@@ -434,12 +469,14 @@ function show(r) {
         show(r);
       }
     };
-  if ($('edit')) $('edit').onclick = () => editor(r);
+  if (held) $('choose').insertAdjacentHTML('beforeend',renderCardFace(view));
+  if ($('edit')) $('edit').onclick = held ? personalize : () => editor(r);
   if ($('prepare'))
     $('prepare').onclick = watch(() =>
       change({ type: 'casting.prepare', castingSourceId: 'wizard', spellId: key }, '已准备 ' + r.name)
     );
   $('use').onclick = watch(() => {
+    if (held && feature) return toggleCard();
     if (r.ref) {
       change(
         { type: 'feature.upsert', feature: { ...feature, enabled: !c.enabled } },
@@ -496,22 +533,34 @@ function change(op, message) {
   runtime(op);
   previous = null;
   log(message);
-  const fresh = list().find((r) => !before.has(r.key));
+  const added = list().filter(r => !before.has(r.key));
+  const fresh = added.find(r => r.item) || added[0];
   if (fresh) {
     choose(fresh);
     $('pile').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
   } else render();
   return true;
 }
-function editor(row) {
+function editor(row, pack) {
+  const onPack = (op, info) => change(op, '规则卡已保存 · ' + info.changed + ' 张变更');
+  if (!row) return openCardStudio({ruleset,actor:who('hero'),documentNode:document,isGm:true,
+    startTemplate:'active',effects:effects('hero'),onPack,pack,
+    onPreview: current => new Promise(resolve => {
+      let applied = false;
+      const review = openTransfer(document, {
+        ruleset, actor:who('hero'), target:'actor', label:'岚 · 本次离线练习', packs:[current],
+        commit({operations}) { applied = change(operations, '已导入 ' + (current.title || current.packId)); },
+      });
+      review.addEventListener('close',()=>resolve(applied),{once:true});
+    }),
+  });
   openRuleCardDialog({
     actor: who('hero'),
     service: cards,
     feature: row?.feature,
     effects: effects('hero'),
     activeCard: row?.item && row.card,
-    startActive: !row?.feature,
-    onPack: (op, info) => change(op, '规则卡已保存 · ' + info.changed + ' 张变更'),
+    onPack,
     onSave: (card, cardId, original) =>
       change(
         { type: 'ruleCard.upsert', card, ...(cardId ? { cardId, expectedCard: original } : {}) },
@@ -520,6 +569,7 @@ function editor(row) {
   });
 }
 $('add').onclick = () => editor();
+$('martial').onclick = () => editor(null, data.martial);
 $('combat').onclick = watch(() => {
   const combat = fighting()
     ? null
@@ -557,8 +607,7 @@ $('reset').onclick = () => {
   tip('已恢复初始卡组和练习场');
 };
 $('export').onclick = watch(() => {
-  const file = svc.exportActor(who('hero')).pack;
-  downloadCardPack(file);
+  downloadCardPack(library.exportActor(who('hero')).packs);
 });
 init();
 render();

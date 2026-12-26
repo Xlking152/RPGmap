@@ -7,6 +7,7 @@ import { CompendiumStore } from '../deployment/local-server/compendium-store.mjs
 import { createDefaultActor } from '../src/actor/model.js';
 import { applyActorEditPatchToState, summarizeActorEditPatch } from '../src/actor/edit-patch.js';
 import { createInitialState } from '../src/engine/state.js';
+import { createWorldStatePersistence } from '../src/app/world-storage.js';
 import { createWorldV2FromRuntimeState, projectWorldV2ToRuntimeState } from '../src/world/model.js';
 import {
   createCardPackService,
@@ -192,7 +193,12 @@ test('one combined import registers a spell for its class, without preparing, ca
   assert.deepEqual(source.spellSlots, previous.system.spellcasting.sources[0].spellSlots);
   assert.equal(service.preview(actor, file).changed, 0);
   assert.deepEqual(service.exportActor(actor).unsupported, []);
-  const html = renderActorActionsTab({ actor, canEdit: true, canEditCards: true, cardPack: service });
+  const legacy = { actor, canEdit: true, canEditCards: true, cardPack: service };
+  const oldOnly = renderActorActionsTab(legacy);
+  assert.match(oldOnly, /data-sheet-active-card="rc-heal"/);
+  assert.match(oldOnly, /data-sheet-card-export/);
+  assert.doesNotMatch(oldOnly, /data-sheet-rule-card-new/);
+  const html = renderActorActionsTab({ ...legacy, cardLibrary: ruleset.actor.cardLibrary });
   assert.match(html, /data-sheet-active-card="rc-heal"/);
   assert.match(html, /data-sheet-rule-card-new="active"/);
   assert.match(html, /data-sheet-card-export/);
@@ -260,6 +266,89 @@ test('player draft and runtime operation on a synthetic actor do not edit its si
     assert.equal(getActor(copy, 'b').system.actions.length, 0);
     assert.equal(world(copy).actors.find((a) => a.id === 'foe').system.actions.length, 0);
   }
+});
+
+test('world save and reload preserve a character, an inherited copy and an explicit empty token override', () => {
+  const library = ruleset.actor.cardLibrary;
+  const input = readFileSync(new URL('../文档/示例/PF1e通用规则卡v3.json', import.meta.url), 'utf8');
+  const options = { selections: [{}, { bindings: { weaponActionId: 'pf1e-longsword' } }] };
+  const { state, args } = fixture({ cards: [], modify(hero, foe) {
+    for (const actor of [hero, foe]) {
+      const trial = library.preview(actor, input, options);
+      assert.ok(library.apply(actor, trial.operation).changed);
+    }
+  } });
+  const held = getActor(state, 'a').system.cardLibrary[0].instances;
+  const operations = held.map(({ id }) => ({ type: 'actor.runtime.perform', payload: {
+    sceneId: args.sceneId, tokenId: 'a', operation: library.change(getActor(state, 'a'), id, 'remove').operation,
+  } }));
+  const modified = applyWorldOperations(state, operations, context).state;
+  const storage = new Map();
+  const open = () => createWorldStatePersistence({
+    mapPackage, ruleset, worldId: 'cards', getState: () => modified,
+    storageAdapter: { get: key => storage.get(key), set: (key, value) => storage.set(key, value) },
+  });
+  assert.equal(open().persistNow(), true);
+  const loaded = open().load();
+  assert.equal(loaded.notice, null);
+  const saved = loaded.state;
+  assertWorldV2(world(saved));
+  const empty = getActor(saved, 'a');
+  assert.deepEqual(library.exportActor(empty).packs, []);
+  assert.equal(empty.system.features.length, 0);
+  assert.equal(empty.system.actions.length, 0);
+  const base = world(saved).actors.find(a => a.id === 'foe');
+  for (const actor of [base, getActor(saved, 'b'), getActor(saved)]) {
+    assert.deepEqual(library.exportActor(actor).packs, [library.parse(input, actor)]);
+    assert.equal(actor.system.features[0].weaponActionId, 'pf1e-longsword');
+  }
+});
+
+test('a v3 combined grant uses PF1e live costs and the existing cast, replay and undo pipeline', () => {
+  const { state, args } = fixture({ cards: [] });
+  const library = ruleset.actor.cardLibrary;
+  const { name, type, rangeMeters, targeting, check, effects, cost } = strike;
+  const active = { type, rangeMeters, targeting, check, effects, cost };
+  const input = {
+    kind: 'rule-card-pack', version: 3, ruleset: ruleset.id, packId: 'duel', revision: '1',
+    templates: [{ id: 'stance', extends: 'active', modules: ['active', 'passive'] }],
+    cards: [{ id: 'strike', name, templateId: 'stance', description: '出招时掷骰。'.repeat(400),
+      modules: { active, passive: { source: sample.source, when: sample.when, changes: sample.changes } } }],
+  };
+  const run = (current, operation) => applyWorldOperations(current, [{
+    type: 'actor.runtime.perform', payload: { tokenId: args.casterTokenId, sceneId: args.sceneId, operation },
+  }], context).state;
+  const trial = library.preview(getActor(state), input);
+  const equipped = JSON.parse(JSON.stringify(run(state, trial.operation)));
+  const actor = getActor(equipped);
+  const instanceId = trial.rows[0].id;
+  const actionId = library.get(actor, instanceId).instance.links.find(link => link.collection === 'actions').id;
+  const payload = { ...args, actionId };
+  assert.throws(() => applyWorldOperations(equipped, [{
+    type: 'actor.action.remove', payload: { tokenId: args.casterTokenId, sceneId: args.sceneId, actionId },
+  }], context), { code: 'card_edit_required' });
+  const oldCard = service.active.fromAction(actor.system.actions[0]);
+  const deletion = service.operation(pack(oldCard), { expected: oldCard, remove: true });
+  assert.equal(service.apply(actor, deletion).blocked, 'card_edit_required');
+  const preview = previewAbilityCast(equipped, payload, context);
+  assert.deepEqual(preview.errors, []);
+  assert.equal(preview.attacks[0].check.modifier, 2);
+  assert.equal(focus(equipped), 2);
+  const paid = cast(equipped, payload, [8, 4]).state;
+  assert.equal(focus(paid), 1);
+  assert.equal(last(paid).targets[0].totalDamage, 5);
+  assert.throws(() => cast(paid, payload), { code: 'duplicate_resolution' });
+  assert.equal(focus(undo(paid, payload)), 2);
+  const disabled = run(paid, library.change(getActor(paid), instanceId, 'disable').operation);
+  assert.equal(getActor(disabled).system.actions.length, 0);
+  assert.equal(ruleset.actor.derive(getActor(disabled)).combat.meleeAttack, 0);
+  const enabled = run(disabled, library.change(getActor(disabled), instanceId, 'enable').operation);
+  assert.equal(focus(enabled), 1);
+  assert.equal(getActor(enabled).system.actions[0].id, actionId);
+  const spent = cast(enabled, { ...payload, resolutionId: 'last' }, [7]).state;
+  assert.equal(focus(spent), 0);
+  assert.ok(previewAbilityCast(spent, { ...payload, resolutionId: 'overdraw' }, context).errors.length);
+  assert.throws(() => cast(spent, { ...payload, resolutionId: 'overdraw' }, [7]), /不足/);
 });
 
 test('weapon passive, active bonus, resource and on-hit effect are resolved only once and undo together', () => {
@@ -890,6 +979,33 @@ test('PF1e clocks run only in initiative and retain remaining rounds across comb
     statusId: getActor(done, 'b').effects[0].definitionId,
   });
   assert.deepEqual(times(cleared), [2, 0, undefined]);
+});
+
+test('disabling and reloading a daily library power never refills it, removing the last source retires the pool', () => {
+  const library = ruleset.actor.cardLibrary;
+  const input = {
+    kind: 'rule-card-pack', version: 3, ruleset: ruleset.id, packId: 'daily', revision: '1',
+    cards: [{ id: 'gift', name: '受眷者', templateId: 'passive', modules: { passive: { ref: 'chm-trait-受眷者' } } }],
+  };
+  const { state, args } = fixture({ cards: [] });
+  const trial = library.preview(getActor(state), input);
+  const run = (current, operation) => applyWorldOperations(current, [{
+    type: 'actor.runtime.perform', payload: { tokenId: args.casterTokenId, sceneId: args.sceneId, operation },
+  }], context).state;
+  const change = (current, action) => run(current, library.change(getActor(current), trial.rows[0].id, action).operation);
+  const resource = current => getActor(current).system.runtime.resources['power-favored'];
+  const use = { ...args, actionId: 'pf1e-power-favored', targetIds: [] };
+  const learned = run(state, trial.operation);
+  const paid = cast(learned, use).state;
+  assert.equal(resource(paid).current, 0);
+  const disabled = JSON.parse(JSON.stringify(change(paid, 'disable')));
+  assert.equal(getActor(disabled).system.actions.length, 0);
+  assert.equal(resource(disabled).current, 0);
+  const enabled = change(disabled, 'enable');
+  assert.equal(resource(enabled).current, 0);
+  assert.throws(() => cast(enabled, { ...use, resolutionId: 'again' }), /不足/);
+  assert.equal(resource(change(disabled, 'remove')), undefined);
+  assert.equal(resource(change(enabled, 'remove')), undefined);
 });
 
 test('a granted background supplies its own active power, shares its daily pool and exports only the reference', () => {

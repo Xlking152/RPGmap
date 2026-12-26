@@ -25,6 +25,18 @@ export const ACTION_CHECK_LABELS = Object.freeze({
   ruleset_check: '规则检定',
 });
 
+// Disallow an unavailable target/check for execution, but leave existing
+// definitions intact so that players can still inspect their descriptions.
+export function allowsActionUi(ruleset, action) {
+  if (!action) return false;
+  const hud = ruleset?.ui?.hud;
+  if (hud?.targetModes && !hud.targetModes.includes(action.targeting?.mode || 'single')) return false;
+  if (hud?.checkKinds && !hud.checkKinds.includes(action.check?.kind || 'none')) return false;
+  if (!ruleset?.ui?.layout) return true;
+  const capability = { spellSlot: 'casting', resource: 'resources', ammo: 'items' }[action.cost?.type];
+  return !capability || !!ruleset.capabilities?.[capability];
+}
+
 export const ACTION_SAVE_LABELS = Object.freeze({
   fort: '强韧',
   ref: '反射',

@@ -4,8 +4,7 @@ import { bookLines, decodeBook } from './pf1e-source.mjs';
 import { TOC_FEAT_PAGES, TOC_TRAIT_PAGES, TOC_WEAPON_PAGES, TOC_ARMOR_PAGES, TOC_MAGIC_ITEM_PAGES,
   buildCoreCombatManeuverActions, parseChmWeaponsPage, parseChmArmorPage, parseChmMagicItemsPage,
   parseChmFeatsPage, parseChmTraitsPage } from './import-pf1e-chm.mjs';
-import { featureRule, gearRule, reviewedItems, ammunitionFor } from '../src/rulesets/pf1e/gear.js';
-import { maneuverActions } from '../src/rulesets/pf1e/maneuvers.js';
+import { sourceBook } from './pf1e-book-resources.mjs';
 
 const textLines = html => bookLines(html.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, '\n'))
   .map(s => s.replace(/[†‡]/g,'').trim()).filter(Boolean);
@@ -147,7 +146,8 @@ function weaponTable(html) {
   });
 }
 
-export async function parseGear(dir) {
+export async function parseGear(dir, book = sourceBook()) {
+  const { featureRule, gearRule, reviewedItems, ammunitionFor, maneuverActions } = book;
   const feats = archive('chm-feat'), traits = archive('chm-trait');
   const actions = archive('chm-weapon'), items = archive('chm-item');
   const missing = [];

@@ -1,6 +1,5 @@
 import { prepareRuntimeStateValidationInput, exportPreparedRuntimeStateAsync, yieldRuntimeValidationFrame } from '../engine/runtime-state.js';
-import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
-import { registeredInfiniteHorrorRuleset } from '../ruleset/index.js';
+import { ruleProfile } from '../ruleset/execution-profile.js';
 import { isPreparedMapPackage } from '../map-package/contract.js';
 import { currentWorldValidationRecipe, copyWorldValidationMap, sameWorldValidationMap } from './world-validation-context.js';
 
@@ -63,7 +62,9 @@ export function createWorldValidationWork({ mapPackage, ruleset, workerFactory =
   const cancellations = new Set();
   const options = { mapPackage, ruleset };
   const available = Boolean(workerFactory || typeof Worker === 'function');
-  const builtIn = ruleset === infiniteHorrorRuleset || ruleset === registeredInfiniteHorrorRuleset;
+  const supportsWorker = Boolean(ruleProfile(ruleset)?.validationTables);
+  const reference = supportsWorker && ruleset.metadata.packageFingerprint
+    ? { id: ruleset.id, version: ruleset.version, fingerprint: ruleset.metadata.packageFingerprint } : null;
   const mapOwned = isPreparedMapPackage(mapPackage) || copyablePlainMap(mapPackage);
 
   function terminate() {
@@ -127,7 +128,7 @@ export function createWorldValidationWork({ mapPackage, ruleset, workerFactory =
         timer = setTimeout(() => infrastructureFailure(new Error('World validation Worker timed out')),
           Math.max(1, Number(timeoutMs) || 10000));
         instance.postMessage({ protocol: 1, kind: 'runtime-world-export', id, generation: requestGeneration,
-          prepared, mapPackage: map, recipe });
+          prepared, mapPackage: map, recipe, reference });
       } catch (error) {
         if (signal?.aborted) abort();
         else infrastructureFailure(error);
@@ -136,7 +137,8 @@ export function createWorldValidationWork({ mapPackage, ruleset, workerFactory =
   }
 
   function qualification(prepared) {
-    const recipe = prepared.hasCanonicalWorld && builtIn && mapOwned && available && !disabled ? currentWorldValidationRecipe() : null;
+    const recipe = prepared.hasCanonicalWorld && supportsWorker && mapOwned && available && !disabled
+      ? currentWorldValidationRecipe(ruleset) : null;
     const map = recipe ? copyWorldValidationMap(mapPackage) : null;
     return recipe && map ? { recipe, map } : null;
   }
@@ -148,14 +150,14 @@ export function createWorldValidationWork({ mapPackage, ruleset, workerFactory =
       budgetMs: scheduler.budgetMs ?? 0, signal,
       yieldTask: scheduler.yieldTask ?? (() => yieldRuntimeValidationFrame({ signal })),
     }));
-    if (!context || disabled || currentWorldValidationRecipe() !== context.recipe
+    if (!context || disabled || currentWorldValidationRecipe(ruleset) !== context.recipe
       || !sameWorldValidationMap(context.map, copyWorldValidationMap(mapPackage))) return fallback();
     const { recipe, map } = context;
     const response = await runWorker(prepared, map, recipe, signal);
     signal.throwIfAborted();
     // Definitions and map aliases remain editable by integrations. Never use
     // a result calculated against an obsolete captured context.
-    if (response.infrastructureError || currentWorldValidationRecipe() !== recipe
+    if (response.infrastructureError || currentWorldValidationRecipe(ruleset) !== recipe
       || !sameWorldValidationMap(map, copyWorldValidationMap(mapPackage))) return fallback();
     if (response.error) throw remoteValidationError(response.error);
     return response.json;

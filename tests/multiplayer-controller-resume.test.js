@@ -360,6 +360,32 @@ async function confirmRequest(socket, client, operationId, revision, change = ()
   await socket.receive({ type: 'document.batch.ack', operationId, revision, results: [] });
 }
 
+test('document patches and actions read the live scene id without copying the whole scene', async t => {
+  const client = await runtime(t, { internalReader: true }), socket = FakeWebSocket.instances.at(-1);
+  const { api, snapshots, events } = client;
+  snapshots.state = snapshots.world = 0;
+  api.world.getActiveScene = () => assert.fail('unexpected detached scene');
+  const switches = () => events.filter(event => event.type === 'scene:switch-starting').map(event => event.detail.sceneId);
+  await confirmRequest(socket, client, 'move', 5, state => { state.preferences.worldV2.scenes[0].tokens[0].y++; });
+  assert.equal(api.tokens.get('scout').y, 21);
+  assert.deepEqual(switches(), []);
+  await confirmRequest(socket, client, 'switch', 6, state => {
+    const world = state.preferences.worldV2;
+    world.scenes.push({ ...structuredClone(world.scenes[0]), id: 'next' });
+    world.activeSceneId = 'next';
+  });
+  assert.deepEqual(switches(), ['next']);
+  for (const [method, type] of [['castAction','action.cast'], ['resolveAction','action.resolve'], ['undoAction','action.undo']]) {
+    const pending = api.multiplayer[method]();
+    const request = socket.messages.at(-1);
+    await socket.receive({ type: type + '.ack', operationId: request.operationId });
+    await pending;
+    assert.equal(request.type, type);
+    assert.equal(request.sceneId, 'next');
+  }
+  assert.deepEqual(snapshots, { state: 0, world: 0 });
+});
+
 for (const type of ['token.affiliation.spawn', 'token.affiliation.dismiss']) {
   test(type + ' keeps the same operation and token ID across concurrent exploration commits', async t => {
     const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);

@@ -3,10 +3,10 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { featureRule } from '../../src/rulesets/pf1e/gear.js';
-import { weaponGroupLabels } from '../../src/rulesets/pf1e/weapon-training.js';
-import { referenceSpellRules } from './pf1e-reference-spells.mjs';
-import { pf1eSpellIndexItem } from '../../src/rulesets/pf1e/spell-index.js';
+import { developmentRules } from '../../src/ruleset/source-defaults.js';
+import { createHash } from 'node:crypto';
+import { describeCompendium, entryId, extractSpellLevel } from './compendium-directory.mjs';
+export { extractSpellLevel } from './compendium-directory.mjs';
 import {
   COMPENDIUM_PACK_CATEGORIES,
   bucketCompendiumPackItems,
@@ -104,13 +104,11 @@ export function resolveDefaultCompendiumsDir(env = process.env) {
   return path.join(os.homedir(), 'RPGmap', 'UserData', 'compendiums');
 }
 
-export function extractSpellLevel(item) {
-  if (!isPlainObject(item)) return null;
-  const raw = item.cost?.spellLevel ?? item.spellLevel ?? item.system?.spellLevel;
-  if (raw === undefined || raw === null || raw === '') return null;
-  const num = Number(raw);
-  if (!Number.isInteger(num) || num < 0 || num > 9) return null;
-  return num;
+function categoryMatches(category, filter) {
+  if (!filter) return true;
+  if (filter === 'actors_monsters') return category === 'actors' || category === 'monsters';
+  if (filter === 'classes_archetypes') return category === 'classes' || category === 'archetypes';
+  return category === filter;
 }
 
 const familiarIds = new Set(['蝙蝠', '蓝环章鱼', '猫头鹰', '渡鸦', '蝮蛇'].map(n => 'chm-monster-' + n));
@@ -166,7 +164,7 @@ const groupLabels = new Map(Object.entries({
   automatic:'自动', assisted:'辅助', manual:'手动',
 }));
 
-function entryGroups(category, item, rulesetId) {
+function entryGroups(category, item, catalogue) {
   if (category === 'features') return [groupLabels.get(item.featureType || item.category) || '其他特性'];
   if (category === 'classes') return [groupLabels.get(item.kind) || '其他职业'];
   if (category === 'archetypes') return [cleanString(item.baseClassName, '其他变体').slice(0, 48)];
@@ -176,7 +174,7 @@ function entryGroups(category, item, rulesetId) {
   if (category !== 'actions' && category !== 'items') return [];
   if (item.check?.defenseStat === 'cmd') return ['战技'];
   const actionId = category === 'items' ? item.actionId : item.id;
-  const weapons = rulesetId === 'pf1e' ? weaponGroupLabels(actionId) : [];
+  const weapons = catalogue?.weaponGroupLabels?.(actionId) ?? [];
   if (weapons.length) return weapons;
   if (category === 'items' || String(actionId).startsWith('chm-weapon-')) return ['其他武器'];
   return [item.category === 'attack' ? '其他攻击' : '其他动作'];
@@ -241,31 +239,24 @@ function indexFacets(item, packId) {
   return { book, elements: [...elements] };
 }
 
-function normalizePackEntries(pack, { source, readonly }) {
+function prepareItem(pack, rawItem, i, source, catalogue) {
+  const item = structuredClone(rawItem);
+  const id = entryId(pack, item, i);
+  if (!item.id) item.id = id;
+  const name = cleanString(item.name, id);
+  const category = classifySingleItem(pack.category, item);
+  catalogue?.decorate?.(item, { id, source, category });
+  return {id,item,name,category};
+}
+
+function normalizePackEntries(pack, { source, readonly }, catalogue) {
   const entries = [];
   const rawItems = Array.isArray(pack.items) ? pack.items : [];
   let hasSpellLevels = false;
   for (let i = 0; i < rawItems.length; i += 1) {
     const rawItem = rawItems[i];
     if (!isPlainObject(rawItem)) continue;
-    const item = structuredClone(rawItem);
-    const id = cleanString(item.id) || cleanString(item.name) || `${pack.packId}-item-${i + 1}`;
-    if (!item.id) item.id = id;
-    const name = cleanString(item.name, id);
-    const category = classifySingleItem(pack.category, item);
-    if (pack.rulesetId === 'pf1e' && source !== 'user') {
-      if (category === 'features') {
-        const rule = featureRule(id);
-        if (rule) Object.assign(item, { automation:rule.mode, ruleSummary:rule.hint, enabled:!rule.toggle,
-          modifiers:structuredClone(rule.modifiers || []) });
-      }
-      if (category === 'classes' && Array.isArray(item.classFeatures)) {
-        for (const row of item.classFeatures) {
-          const rule = featureRule(row?.id);
-          if (rule?.category === 'classFeature') Object.assign(row, {automation:rule.mode, ruleSummary:rule.hint});
-        }
-      }
-    }
+    const {id,item,name,category} = prepareItem(pack, rawItem, i, source, catalogue);
     if (pack.rulesetId === 'pf1e' && source === 'user' && category === 'spells') {
       // Imported text is searchable, never a source of built-in recipes.
       delete item.spellRule;
@@ -274,8 +265,6 @@ function normalizePackEntries(pack, { source, readonly }) {
       delete item.spellMode;
       delete item.automation;
     }
-    if (pack.rulesetId === 'pf1e' && category === 'monsters' && typeof item.creatureType === 'string' &&
-        isPlainObject(item.system?.identity) && !item.system.identity.creatureType) item.system.identity.creatureType = item.creatureType;
     const stats = category === 'monsters' ? monsterStats(item) : null;
     const spellLevel = extractSpellLevel(item);
     if (spellLevel !== null) hasSpellLevels = true;
@@ -337,12 +326,13 @@ function normalizePackEntries(pack, { source, readonly }) {
   };
 }
 
-async function atomicWriteText(targetPath, content) {
+async function atomicWriteText(targetPath, content, authorize) {
   await mkdir(path.dirname(targetPath), { recursive: true });
   const suffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
   const tmpPath = `${targetPath}.tmp.${suffix}`;
   try {
     await writeFile(tmpPath, content, 'utf8');
+    authorize?.();
     await rename(tmpPath, targetPath);
   } catch (error) {
     await rm(tmpPath, { force: true }).catch(() => {});
@@ -354,14 +344,17 @@ export class CompendiumStore {
   constructor({
     userDir = resolveDefaultCompendiumsDir(),
     builtinDir = resolveDefaultBuiltinCompendiumsDir(),
-    includeLocal = true,
+    includeLocal = true, ruleset, packages,
   } = {}) {
+    this.ruleset = ruleset;
+    this.packages = packages;
     this.userDir = path.resolve(userDir);
     this.includeLocal = includeLocal;
     this.cache = new Map();
     this.referenceCache = new WeakMap();
     this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
     this.builtinPacks = new Map();
+    this.indexes = new Map();
   }
 
   async initialize() {
@@ -369,7 +362,99 @@ export class CompendiumStore {
     return this;
   }
 
-  async _readPacksFromDir(baseDir, rulesetId, { source, readonly }) {
+  ownsCatalogue(ruleset) {
+    if (this.ruleset !== undefined) return this.ruleset === ruleset;
+    return !ruleset.metadata?.packageFingerprint && developmentRules.some(r => r.id === ruleset.id && r.version === ruleset.version);
+  }
+
+  catalogue(id) {
+    if (this.ruleset === undefined) return developmentRules.find(r => r.id === id)?.catalogue;
+    return this.ruleset?.id === id ? this.ruleset.catalogue : null;
+  }
+
+  _normalize(parsed, name, source, readonly) {
+    const id = parsed.pack.rulesetId, catalogue = this.catalogue(id);
+    const pack = normalizePackEntries(parsed.pack, { source, readonly }, catalogue);
+    if (source === 'builtin') pack.indexKind = catalogue?.indexKind?.(name);
+    return pack;
+  }
+
+  async _packagePacks(ruleset, kind) {
+    const { resources = {}, packageFingerprint } = ruleset.metadata;
+    const ref = { id:ruleset.id, version:ruleset.version, fingerprint:packageFingerprint };
+    const files = new Map(Object.entries(resources)
+      .filter(([key,file]) => key.startsWith('compendium.') && /^assets\/compendium\/[\w-]+\.json$/.test(file)));
+    const read = async (file, header) => {
+      const bytes = await this.packages.readAsset(ref,file);
+      if (bytes.length > MAX_COMPENDIUM_PACK_BYTES) throw new Error('规则内合集过大');
+      const parsed = parseCompendiumPackJson(bytes.toString('utf8'), ruleset.id, { includeBuckets:false });
+      if (!parsed.ok || !isValidCompendiumSegment(parsed.packId)) throw new Error('规则内合集无效 ' + file);
+      if (header) {
+        const actual = describeCompendium(parsed.pack);
+        if (Object.keys(actual).some(key => key === 'ids'
+          ? actual.ids.length !== header.ids.length || actual.ids.some((id,i) => id !== header.ids[i])
+          : actual[key] !== header[key])) throw new Error('规则内合集与目录不符 ' + file);
+      }
+      return parsed;
+    };
+    const packs = [];
+    if (resources.compendiumDirectory) {
+      // The directory itself is a verified resource, never a second path
+      // authority. Resolve every pack using the selected version's manifest.
+      const data = await this.packages.readAsset(ref,resources.compendiumDirectory);
+      if (data.length > MAX_COMPENDIUM_PACK_BYTES) throw new Error('规则合集目录过大');
+      const directory = JSON.parse(data.toString('utf8'));
+      if (directory?.version !== 1 || directory.rulesetId !== ruleset.id || !Array.isArray(directory.packs)
+        || directory.packs.length !== files.size) throw new Error('规则合集目录无效');
+      for (const header of directory.packs) {
+        const {packId,name,category,version,description,ids,levels} = header ?? {};
+        const key = 'compendium.' + packId;
+        const file = files.get(key);
+        if (!file || !isValidCompendiumSegment(packId) || !CATEGORY_SET.has(category)
+          || !cleanString(name) || !cleanString(version) || typeof description !== 'string'
+          || !Array.isArray(ids) || ids.some(id => !cleanString(id))
+          || typeof levels !== 'string' || levels.length !== ids.length || /[^01]/.test(levels)) {
+          throw new Error('规则合集目录条目无效');
+        }
+        files.delete(key);
+        const indexKind = ruleset.catalogue?.indexKind?.(path.basename(file));
+        let pending, full;
+        const open = () => pending ??= read(file,header).catch(error => { pending = null; throw error; });
+        packs.push({packId,name,category,version,description,ids,levels, indexKind,
+          rulesetId:ruleset.id, source:'builtin', readonly:true, count:ids.length, hasSpellLevels:levels.includes('1'),
+          // The registry needs only reviewed mechanics. Defer summaries,
+          // full-text tokens and search facets until a catalogue request.
+          mechanics:async wanted => {
+            const {pack} = await open();
+            if (full) return full;
+            const entries = [];
+            for (const [i,item] of pack.items.entries()) {
+              if (isPlainObject(item) && (!wanted || wanted.has(entryId(pack,item,i)))) {
+                entries.push({packName:pack.name,...prepareItem(pack,item,i,'builtin',ruleset.catalogue)});
+              }
+            }
+            return {indexKind,entries};
+          },
+          load:async () => {
+            const parsed = await open();
+            return full ??= this._normalize(parsed, path.basename(file), 'builtin', true);
+          },
+        });
+      }
+    } else {
+      // Older archives have no directory. Startup still knows which files
+      // feed a mechanical index by their names as declared by this rule.
+      for (const file of files.values()) {
+        if (kind && ruleset.catalogue?.indexKind?.(path.basename(file)) !== kind) continue;
+        const pack = this._normalize(await read(file),path.basename(file),'builtin',true);
+        if (packs.some(p => p.packId === pack.packId)) throw new Error('规则内合集无效 ' + file);
+        packs.push(pack);
+      }
+    }
+    return packs.sort((a, b) => a.packId.localeCompare(b.packId));
+  }
+
+  async _readPacksFromDir(baseDir, rulesetId, { source, readonly, kind }) {
     if (!baseDir) return [];
     const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
     const dirPath = assertPathInside(baseDir, path.join(baseDir, safeRuleset));
@@ -378,6 +463,7 @@ export class CompendiumStore {
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
       if (entry.name.toLowerCase() === 'manifest.json') continue;
+      if (kind && this.catalogue(rulesetId)?.indexKind?.(entry.name) !== kind) continue;
       const fullPath = assertPathInside(dirPath, path.join(dirPath, entry.name));
       try {
         const info = await stat(fullPath);
@@ -386,12 +472,10 @@ export class CompendiumStore {
         const cached = this.cache.get(fullPath);
         if (cached?.stamp === stamp) { loaded.push(cached.pack); continue; }
         const text = await readFile(fullPath, 'utf8');
-        const parsed = parseCompendiumPackJson(text, safeRuleset);
+        const parsed = parseCompendiumPackJson(text, safeRuleset, { includeBuckets:false });
         if (!parsed.ok) continue;
         if (!isValidCompendiumSegment(parsed.packId)) continue;
-        const pack = normalizePackEntries(parsed.pack, { source, readonly });
-        if (source === 'builtin' && safeRuleset === 'pf1e' && /^spells(?:-extended-[\w-]+)?\.json$/.test(entry.name)) pack.pf1eSpells = true;
-        if (source === 'builtin' && safeRuleset === 'pf1e' && /^actions(?:-extra)?\.json$/.test(entry.name)) pack.pf1eActions = true;
+        const pack = this._normalize(parsed, entry.name, source, readonly);
         if (this.cache.size >= 160) this.cache.delete(this.cache.keys().next().value);
         this.cache.set(fullPath,{stamp,pack});
         loaded.push(pack);
@@ -403,49 +487,92 @@ export class CompendiumStore {
     return loaded;
   }
 
-  _loadBuiltinPacks(rulesetId) {
-    if (!this.builtinPacks.has(rulesetId)) {
-      this.builtinPacks.set(rulesetId, this._readPacksFromDir(this.builtinDir, rulesetId, { source: 'builtin', readonly: true }));
+  _loadBuiltinPacks(rulesetId, kind = '') {
+    const selected = this.ruleset;
+    if (selected !== undefined && selected?.id !== rulesetId) return [];
+    // A directory-backed store can share one set of lazy descriptors even
+    // between list requests and the startup mechanics registry.
+    if (selected?.metadata?.resources?.compendiumDirectory || this.builtinPacks.has(rulesetId)) kind = '';
+    const key = kind ? rulesetId + '/' + kind : rulesetId;
+    if (!this.builtinPacks.has(key)) {
+      const packs = selected?.metadata?.packageFingerprint
+        ? this._packagePacks(selected, kind)
+        : this._readPacksFromDir(this.builtinDir, rulesetId, { source:'builtin', readonly:true, kind });
+      this.builtinPacks.set(key, packs.catch(error => { this.builtinPacks.delete(key); throw error; }));
     }
-    return this.builtinPacks.get(rulesetId);
+    return this.builtinPacks.get(key);
   }
 
-  async _pf1eReference(builtin) {
-    if (!this.includeLocal) return null;
+  async builtinEntries(rulesetId, category, mechanicsOnly = false, wanted) {
+    const kind = ['spells','actions'].includes(category) ? category : '';
+    const directory = await this._loadBuiltinPacks(rulesetId, kind);
+    const packs = await Promise.all(directory.filter(pack => (!kind || pack.indexKind === kind)
+      && (!wanted || !pack.ids || pack.ids.some(id => wanted.has(id)))
+      && (!category || pack.category === 'mixed' || category === pack.category))
+      .map(pack => (mechanicsOnly || wanted) && pack.mechanics ? pack.mechanics(wanted) : pack.load ? pack.load() : pack));
+    return packs.flatMap(pack => pack.entries.filter(entry =>
+      (!wanted || wanted.has(entry.id)) && (!category || entry.category === category) && (entry.category !== 'spells' || pack.indexKind === 'spells')
+      && (entry.category !== 'actions' || pack.indexKind === 'actions')));
+  }
+
+  async _localReference(rulesetId) {
+    const compile = this.catalogue(rulesetId)?.referenceSpellRules;
+    if (!this.includeLocal || !compile || this.ruleset?.metadata?.packageFingerprint && !this.ruleset.metadata.bundled) return null;
     const root = path.join(this.userDir, '.reference');
     const active = await readFile(path.join(root, 'active.json'), 'utf8').then(JSON.parse).catch(() => null);
     if (!/^[a-f0-9-]{36}$/.test(active?.current || '')) return null;
-    const local = await this._readPacksFromDir(path.join(root, active.current), 'pf1e', { source: 'local', readonly: true });
+    const local = await this._readPacksFromDir(path.join(root, active.current), rulesetId, { source: 'local', readonly: true });
     const previous = this.reference;
     if (previous && previous.local.length === local.length && local.every((p, i) => p === previous.local[i])) return previous;
-    this.originalEntries ??= new Map(builtin.flatMap(p => p.entries.map(e => [e.id,e])));
+    // A private revision can replace prose only for matching public IDs.
+    // Recompute the overlap on revision changes without opening unrelated packs.
+    const wanted = new Set(local.flatMap(p => p.entries.map(e => e.id)));
+    const directory = await this._loadBuiltinPacks(rulesetId);
+    const matching = directory.filter(p => !p.ids || p.ids.some(id => wanted.has(id)));
+    const builtin = await Promise.all(matching.map(p => p.load ? p.load() : p));
+    const originals = new Map(builtin.flatMap(p => p.entries.map(e => [e.id,e])));
     this.referenceCache = new WeakMap();
-    this.reference = { local, spells: referenceSpellRules(local, this.originalEntries) };
+    this.reference = { local, originals, spells: compile(local, originals,
+      text => createHash('sha256').update(text).digest('hex')) };
     return this.reference;
   }
 
-  async pf1eSpellIndex() {
+  // Preserve the two public methods for authoring tools and pre-package callers.
+  pf1eSpellIndex() { return this.spellIndexFor('pf1e'); }
+  pf1eActionIndex() { return this.actionIndexFor('pf1e'); }
+
+  _publicIndex(rulesetId,kind,convert) {
+    const key = rulesetId + '/' + kind;
+    if (!this.indexes.has(key)) {
+      const items = this.builtinEntries(rulesetId,kind,true).then(entries => entries.map(entry => convert(entry.item)));
+      this.indexes.set(key,items.catch(error => { this.indexes.delete(key); throw error; }));
+    }
+    return this.indexes.get(key);
+  }
+
+  async spellIndexFor(rulesetId) {
     // The merged search view allows overrides. The registry accepts only
     // installation records and the checked mechanical fields of a known book.
-    const packs = await this._loadBuiltinPacks('pf1e');
-    this.spellIndex ||= packs.filter(pack => pack.pf1eSpells).flatMap(pack =>
-      pack.entries.filter(entry => entry.category === 'spells').map(entry => pf1eSpellIndexItem(entry.item)));
-    const reference = await this._pf1eReference(packs);
-    if (!reference?.spells.size) return this.spellIndex;
-    return reference.index ||= this.spellIndex.concat([...reference.spells.values()].map(pf1eSpellIndexItem));
+    const spellIndexItem = this.catalogue(rulesetId)?.spellIndexItem;
+    if (!spellIndexItem) return [];
+    const spells = await this._publicIndex(rulesetId,'spells',spellIndexItem);
+    const reference = await this._localReference(rulesetId);
+    if (!reference?.spells.size) return spells;
+    return reference.index ||= spells.concat([...reference.spells.values()].map(spellIndexItem));
   }
 
-  async pf1eActionIndex() {
-    const packs = await this._loadBuiltinPacks('pf1e');
-    this.actionIndex ||= packs.filter(pack => pack.pf1eActions).flatMap(pack =>
-      pack.entries.filter(entry => entry.category === 'actions').map(entry => entry.item));
-    return this.actionIndex;
+  async actionIndexFor(rulesetId) {
+    if (!this.catalogue(rulesetId)?.indexKind) return [];
+    return this._publicIndex(rulesetId,'actions',item=>item);
   }
 
-  async _loadMergedPacks(rulesetId) {
+  // Declared layouts supply their own catalog. Legacy builtins and local
+  // references are keyed by id only and may belong to another version.
+  async _loadMergedPacks(rulesetId, { userOnly = false } = {}) {
     const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
+    if (this.ruleset !== undefined && this.ruleset?.id !== safeRuleset) return [];
     const [builtinPacks, userPacks] = await Promise.all([
-      this._loadBuiltinPacks(safeRuleset),
+      userOnly ? [] : this._loadBuiltinPacks(safeRuleset),
       this._readPacksFromDir(this.userDir, safeRuleset, { source: 'user', readonly: false }),
     ]);
 
@@ -453,8 +580,8 @@ export class CompendiumStore {
     for (const pack of builtinPacks) {
       byPackId.set(pack.packId, pack);
     }
-    if (safeRuleset === 'pf1e' && this.includeLocal) {
-      const reference = await this._pf1eReference(builtinPacks);
+    if (!userOnly && this.includeLocal) {
+      const reference = await this._localReference(safeRuleset);
       if (reference) {
         const { local } = reference;
         for (const pack of local) {
@@ -467,7 +594,7 @@ export class CompendiumStore {
               const item = { ...e.item, ...compiled };
               return { ...e, facets: indexFacets(item, e.packId), item };
             }
-            const trusted = this.originalEntries.get(e.id);
+            const trusted = reference.originals.get(e.id);
             if (!trusted || trusted.category!==e.category) return e;
             // Keep reviewed mechanics; a source annotation cannot change an action.
             const item={...trusted.item,name:e.name};
@@ -494,8 +621,8 @@ export class CompendiumStore {
     return merged;
   }
 
-  async listPacks(rulesetId) {
-    const packs = await this._loadMergedPacks(rulesetId);
+  async listPacks(rulesetId, options) {
+    const packs = await this._loadMergedPacks(rulesetId, options);
     return packs.map(pack => ({
       packId: pack.packId,
       rulesetId: pack.rulesetId,
@@ -511,9 +638,9 @@ export class CompendiumStore {
     }));
   }
 
-  async getPack(rulesetId, packId) {
+  async getPack(rulesetId, packId, options) {
     const safePackId = assertSafeSegment(packId, 'packId');
-    const packs = await this._loadMergedPacks(rulesetId);
+    const packs = await this._loadMergedPacks(rulesetId, options);
     const match = packs.find(p => p.packId === safePackId);
     if (!match) return null;
     return {
@@ -521,12 +648,13 @@ export class CompendiumStore {
       rulesetId: match.rulesetId,
       source: match.source,
       readonly: match.readonly,
-      pack: structuredClone(match.rawPack),
+      pack: structuredClone((match.load ? await match.load() : match).rawPack),
     };
   }
 
   async search({
     rulesetId,
+    userOnly = false,
     cr = '',
     creatureType = '',
     bestiaryKind = '',
@@ -570,7 +698,7 @@ export class CompendiumStore {
     const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 20)));
     const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
 
-    const packs = await this._loadMergedPacks(safeRuleset);
+    const packs = await this._loadMergedPacks(safeRuleset, { userOnly });
     const selectedPacks = cleanPackId ? packs.filter(p => p.packId === cleanPackId) : packs;
 
     // Deduplicate by item.id when searching across all packs: user packs take precedence over builtin packs.
@@ -579,11 +707,27 @@ export class CompendiumStore {
     const matched = [];
     const categoryIndex = new Map();
     const subgroup = cleanString(group);
+    const basicPage = !mappedCat && !includeIndex && !subgroup && !bookFilter && !rawElement && !cr &&
+      !creatureType && !bestiaryKind && !spellMode && !school && !spellClass && targetSpellLevel === null && !queryTerms.length;
     let total = 0;
     let hasSpellLevels = false;
 
     for (const pack of selectedPacks) {
-      for (const entry of pack.entries) {
+      // Skip unrelated categories and packs outside this page. Their stable
+      // IDs still count towards precedence when another source overrides an
+      // item, even when that item has moved to a different category.
+      const excluded = pack.category !== 'mixed' && !categoryMatches(pack.category,mappedCat);
+      if (pack.ids && (excluded || basicPage && (total + pack.count <= safeOffset || matched.length >= safeLimit))) {
+        for (const [index,id] of pack.ids.entries()) {
+          if (!cleanPackId && seenItemIds.has(id)) continue;
+          if (!cleanPackId) seenItemIds.add(id);
+          if (pack.levels[index] === '1') hasSpellLevels = true;
+          if (!excluded) total++;
+        }
+        continue;
+      }
+      const {entries} = pack.load ? await pack.load() : pack;
+      for (const entry of entries) {
         if (!cleanPackId) {
           if (seenItemIds.has(entry.id)) continue;
           seenItemIds.add(entry.id);
@@ -595,15 +739,7 @@ export class CompendiumStore {
         if (cr && entry.stats?.cr !== String(cr)) continue;
         if (creatureType && entry.stats?.creatureType !== creatureType) continue;
         if (bestiaryKind && entry.stats?.bestiaryKind !== bestiaryKind) continue;
-        if (mappedCat) {
-          if (mappedCat === 'actors_monsters') {
-            if (entry.category !== 'actors' && entry.category !== 'monsters') continue;
-          } else if (mappedCat === 'classes_archetypes') {
-            if (entry.category !== 'classes' && entry.category !== 'archetypes') continue;
-          } else if (entry.category !== mappedCat) {
-            continue;
-          }
-        }
+        if (!categoryMatches(entry.category,mappedCat)) continue;
         const { spellLevels, englishName, school: itemSchool, spellMode: itemMode } = entry.item;
         if (spellMode && spellMode !== itemMode) continue;
         if (school && !String(itemSchool || '').startsWith(school)) continue;
@@ -616,7 +752,7 @@ export class CompendiumStore {
         // A dagger belongs to multiple weapon groups, so the category count
         // cannot be computed by summing its subgroups.
         if (includeIndex || subgroup) {
-          const groups = entryGroups(entry.category, entry.item, safeRuleset);
+          const groups = entryGroups(entry.category, entry.item, this.catalogue(safeRuleset));
           if (includeIndex) {
             const section = categoryIndex.get(entry.category) || { total: 0, counts: new Map() };
             section.total++;
@@ -658,7 +794,7 @@ export class CompendiumStore {
     };
   }
 
-  async getItem({ rulesetId, packId = '', itemId } = {}) {
+  async getItem({ rulesetId, packId = '', itemId, builtin = false, userOnly = false } = {}) {
     const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
     const cleanItemId = cleanString(itemId);
     if (!cleanItemId) {
@@ -669,13 +805,16 @@ export class CompendiumStore {
       assertSafeSegment(cleanPackId, 'packId');
     }
 
-    const packs = await this._loadMergedPacks(safeRuleset);
+    if (userOnly && builtin) return null;
+    const packs = builtin ? await this._loadBuiltinPacks(safeRuleset) : await this._loadMergedPacks(safeRuleset, { userOnly });
     const candidates = cleanPackId && cleanPackId !== '*'
       ? packs.filter(p => p.packId === cleanPackId)
       : packs;
 
     for (const pack of candidates) {
-      const found = pack.entries.find(entry => entry.id === cleanItemId);
+      if (pack.ids && !pack.ids.includes(cleanItemId)) continue;
+      const {entries} = pack.load ? await pack.load() : pack;
+      const found = entries.find(entry => entry.id === cleanItemId);
       if (found) {
         return {
           packId: found.packId,
@@ -695,7 +834,21 @@ export class CompendiumStore {
     return null;
   }
 
-  async importPack(rawInput, { expectedRulesetId = null } = {}) {
+  _userPackPath(rulesetId, packId) {
+    // Standalone authoring tools may manage more than one rule. A room
+    // must apply the same rule boundary to writes as to list and search.
+    if (this.ruleset !== undefined && this.ruleset?.id !== rulesetId) {
+      throw Object.assign(new Error('合集包与当前世界规则不匹配'), {code:'ruleset_mismatch',status:400});
+    }
+    // The directory reader reserves this filename for pack metadata.
+    if (packId.toLowerCase() === 'manifest') {
+      throw Object.assign(new Error('manifest 为目录保留名称，请更换合集包编号'), {code:'invalid_pack_id',status:400});
+    }
+    const dir = assertPathInside(this.userDir, path.join(this.userDir, rulesetId));
+    return assertPathInside(dir, path.join(dir, packId + '.json'));
+  }
+
+  async importPack(rawInput, { expectedRulesetId = null, authorize } = {}) {
     let rawText;
     let byteLength;
     if (Buffer.isBuffer(rawInput)) {
@@ -729,7 +882,7 @@ export class CompendiumStore {
       throw Object.assign(new Error('合集包内容必须是 JSON 字符串或对象'), { code: 'invalid_input', status: 400 });
     }
 
-    const parsed = parseCompendiumPackJson(rawText, expectedRulesetId);
+    const parsed = parseCompendiumPackJson(rawText, expectedRulesetId, { includeBuckets:false });
     if (!parsed.ok) {
       throw Object.assign(new Error(parsed.error || '合集包校验失败'), {
         code: parsed.code || 'invalid_compendium_pack',
@@ -740,8 +893,7 @@ export class CompendiumStore {
     const safeRulesetId = assertSafeSegment(parsed.rulesetId, 'rulesetId');
     const safePackId = assertSafeSegment(parsed.packId, 'packId');
 
-    const rulesetDir = assertPathInside(this.userDir, path.join(this.userDir, safeRulesetId));
-    const targetPath = assertPathInside(rulesetDir, path.join(rulesetDir, `${safePackId}.json`));
+    const targetPath = this._userPackPath(safeRulesetId, safePackId);
     const serialized = `${JSON.stringify(parsed.pack, null, 2)}\n`;
     if (Buffer.byteLength(serialized, 'utf8') > MAX_COMPENDIUM_PACK_BYTES) {
       throw Object.assign(
@@ -750,8 +902,9 @@ export class CompendiumStore {
       );
     }
 
-    await atomicWriteText(targetPath, serialized);
-    const normalized = normalizePackEntries(parsed.pack, { source: 'user', readonly: false });
+    const normalized = normalizePackEntries(parsed.pack, { source: 'user', readonly: false }, this.catalogue(parsed.pack.rulesetId));
+    await atomicWriteText(targetPath, serialized, authorize);
+    this.cache.delete(targetPath);
     return {
       ok: true,
       rulesetId: safeRulesetId,
@@ -766,11 +919,10 @@ export class CompendiumStore {
     };
   }
 
-  async deletePack(rulesetId, packId) {
+  async deletePack(rulesetId, packId, { authorize } = {}) {
     const safeRulesetId = assertSafeSegment(rulesetId, 'rulesetId');
     const safePackId = assertSafeSegment(packId, 'packId');
-    const rulesetDir = assertPathInside(this.userDir, path.join(this.userDir, safeRulesetId));
-    const targetPath = assertPathInside(rulesetDir, path.join(rulesetDir, `${safePackId}.json`));
+    const targetPath = this._userPackPath(safeRulesetId, safePackId);
     try {
       const info = await stat(targetPath);
       if (!info.isFile()) {
@@ -779,7 +931,9 @@ export class CompendiumStore {
     } catch {
       return { ok: false, code: 'pack_not_found', status: 404, error: '未找到可删除的用户外置合集包（内置基线包不可删除）' };
     }
+    authorize?.();
     await rm(targetPath, { force: true });
+    this.cache.delete(targetPath);
     return { ok: true, deleted: true, rulesetId: safeRulesetId, packId: safePackId };
   }
 }
@@ -803,17 +957,21 @@ function decodeSegmentSafe(rawSegment, label) {
 export function createCompendiumStore({
   userDir,
   builtinDir,
+  ruleset, packages,
   getActiveRulesetId = () => '',
   authenticate,
   readBody,
 } = {}) {
   const store = new CompendiumStore({
+    ruleset, packages,
     userDir: userDir || resolveDefaultCompendiumsDir(),
     ...(builtinDir !== undefined ? { builtinDir } : {}),
   });
 
-  const publicStore = new CompendiumStore({userDir:store.userDir,builtinDir:store.builtinDir,includeLocal:false});
+  const publicStore = new CompendiumStore({ruleset, packages, userDir:store.userDir,builtinDir:store.builtinDir,includeLocal:false});
   publicStore.cache = store.cache;
+  publicStore.builtinPacks = store.builtinPacks;
+  publicStore.indexes = store.indexes;
   const privateStore = store;
   function resolveRulesetId(url) {
     const fromQuery = cleanString(url.searchParams.get('rulesetId'));
@@ -832,12 +990,32 @@ export function createCompendiumStore({
 
     const url = new URL(rawUrl, 'http://localhost');
     const method = String(req.method || 'GET').toUpperCase();
+    const userOnly = url.searchParams.get('userOnly') === '1';
 
     try {
-      const store = (method === 'GET' || method === 'HEAD') &&
-        !(typeof authenticate === 'function' && authenticate(req)) ? publicStore : privateStore;
-      if (rawPathname === '/api/compendiums/pf1e-spell-index') {
-        if (method === 'GET' || method === 'HEAD') sendJson(res, 200, { spells: await store.pf1eSpellIndex(), actions: await store.pf1eActionIndex() });
+      const isManager = () => {
+        const session = authenticate?.(req);
+        return session === true || session?.role === 'gm';
+      };
+      const authorize = action => {
+        if (!isManager()) throw Object.assign(new Error('需要当前世界的 GM 或本机宿主权限'), {
+          code:'compendium_' + action + '_forbidden',status:403,
+        });
+      };
+      const store = (method === 'GET' || method === 'HEAD') && !isManager() ? publicStore : privateStore;
+      // Private reference books can be present in every response, including
+      // the spell index. Recheck after reading and after async compression.
+      const reply = body => {
+        const guard = store === privateStore ? () => authorize('read') : undefined;
+        guard?.();
+        return sendJson(res,200,body,guard);
+      };
+      const active = cleanString(typeof getActiveRulesetId === 'function' ? getActiveRulesetId() : '');
+      const indexRule = ruleset === undefined
+        ? developmentRules.find(r => (!active || active === r.id) && r.catalogue?.clientIndexUrl === rawPathname)
+        : ruleset;
+      if (indexRule?.catalogue?.clientIndexUrl === rawPathname && /^\/api\/compendiums\/[\w-]+-index$/.test(rawPathname)) {
+        if (method === 'GET' || method === 'HEAD') await reply({ spells: await store.spellIndexFor(indexRule.id), actions: await store.actionIndexFor(indexRule.id) });
         else sendJson(res, 405, { error: 'method_not_allowed' });
         return true;
       }
@@ -848,8 +1026,8 @@ export function createCompendiumStore({
           return true;
         }
         const rulesetId = resolveRulesetId(url);
-        const packs = await store.listPacks(rulesetId);
-        sendJson(res, 200, { rulesetId, packs });
+        const packs = await store.listPacks(rulesetId, { userOnly });
+        await reply({ rulesetId, packs });
         return true;
       }
 
@@ -861,7 +1039,7 @@ export function createCompendiumStore({
         }
         const rulesetId = resolveRulesetId(url);
         const result = await store.search({
-          rulesetId,
+          rulesetId, userOnly,
           cr: url.searchParams.get('cr') || '',
           creatureType: url.searchParams.get('creatureType') || '',
           bestiaryKind: url.searchParams.get('bestiaryKind') || '',
@@ -879,7 +1057,7 @@ export function createCompendiumStore({
           limit: url.searchParams.get('limit') || 20,
           offset: url.searchParams.get('offset') || 0,
         });
-        sendJson(res, 200, result);
+        await reply(result);
         return true;
       }
 
@@ -889,11 +1067,7 @@ export function createCompendiumStore({
           sendJson(res, 405, { error: 'method_not_allowed' });
           return true;
         }
-        const auth = typeof authenticate === 'function' ? authenticate(req) : null;
-        if (!auth) {
-          sendJson(res, 403, { error: 'compendium_import_forbidden', message: '仅 GM 或本机宿主可导入外置合集包' });
-          return true;
-        }
+        authorize('import');
         let rawBuf;
         try {
           rawBuf = typeof readBody === 'function'
@@ -907,8 +1081,9 @@ export function createCompendiumStore({
           throw err;
         }
         const expectedRulesetId = cleanString(url.searchParams.get('rulesetId')) || null;
-        const imported = await store.importPack(rawBuf, { expectedRulesetId });
-        sendJson(res, 201, { ok: true, pack: imported });
+        authorize('import');
+        const imported = await store.importPack(rawBuf, { expectedRulesetId, authorize:()=>authorize('import') });
+        await sendJson(res, 201, { ok: true, pack: imported });
         return true;
       }
 
@@ -922,12 +1097,12 @@ export function createCompendiumStore({
         const rulesetId = resolveRulesetId(url);
         const packId = decodeSegmentSafe(itemMatch[1], 'packId');
         const itemId = decodeSegmentSafe(itemMatch[2], 'itemId');
-        const found = await store.getItem({ rulesetId, packId, itemId });
+        const found = await store.getItem({ rulesetId, packId, itemId, userOnly, builtin:url.searchParams.get('builtin') === '1' });
         if (!found) {
           sendJson(res, 404, { error: 'compendium_item_not_found', message: `未找到合集条目：${packId}/${itemId}` });
           return true;
         }
-        sendJson(res, 200, { ok: true, ...found });
+        await reply({ ok: true, ...found });
         return true;
       }
 
@@ -940,12 +1115,12 @@ export function createCompendiumStore({
         }
         const rulesetId = decodeSegmentSafe(packExportMatch[1], 'rulesetId');
         const packId = decodeSegmentSafe(packExportMatch[2], 'packId');
-        const found = await store.getPack(rulesetId, packId);
+        const found = await store.getPack(rulesetId, packId, { userOnly });
         if (!found) {
           sendJson(res, 404, { error: 'pack_not_found', message: `未找到合集包：${rulesetId}/${packId}` });
           return true;
         }
-        sendJson(res, 200, found.pack);
+        await reply(found.pack);
         return true;
       }
 
@@ -956,19 +1131,15 @@ export function createCompendiumStore({
           sendJson(res, 405, { error: 'method_not_allowed' });
           return true;
         }
-        const auth = typeof authenticate === 'function' ? authenticate(req) : null;
-        if (!auth) {
-          sendJson(res, 403, { error: 'compendium_delete_forbidden', message: '仅 GM 或本机宿主可删除外置合集包' });
-          return true;
-        }
+        authorize('delete');
         const rulesetId = decodeSegmentSafe(deleteMatch[1], 'rulesetId');
         const packId = decodeSegmentSafe(deleteMatch[2], 'packId');
-        const result = await store.deletePack(rulesetId, packId);
+        const result = await store.deletePack(rulesetId, packId, {authorize:()=>authorize('delete')});
         if (!result.ok) {
           sendJson(res, result.status || 404, { error: result.code, message: result.error });
           return true;
         }
-        sendJson(res, 200, result);
+        await sendJson(res, 200, result);
         return true;
       }
 

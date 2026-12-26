@@ -27,7 +27,6 @@ const SAVE_OUTCOME_SET = new Set(ACTION_SAVE_OUTCOMES);
 const TRIGGER_SET = new Set(ACTION_EFFECT_TRIGGERS);
 const WOUND_TYPE_SET = new Set(ACTION_WOUND_TYPES);
 const DURATION_UNIT_SET = new Set(ACTION_DURATION_UNITS);
-const COST_TYPE_SET = new Set(ACTION_COST_TYPES);
 const ICON_TONE_SET = new Set(ICON_TONES);
 const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
@@ -347,7 +346,8 @@ export function normalizeCost(raw) {
   if (!plainObject(raw)) return null;
   const cost = {};
   const rawType = raw.type !== undefined ? cleanText(String(raw.type), '', 32) : '';
-  if (rawType) cost.type = COST_TYPE_SET.has(rawType) ? rawType : rawType;
+  // Preserve unknown names in imported cards so automatic payment can reject them.
+  if (rawType) cost.type = rawType;
 
   const hasSpellLevel = raw.spellLevel !== undefined && raw.spellLevel !== null && raw.spellLevel !== '';
   let spellLevel = null;

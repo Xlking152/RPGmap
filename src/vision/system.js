@@ -7,8 +7,7 @@ import { createVisionViewport, visionZoomTransform } from './viewport.js';
 import { createFogFinish } from './fog-finish.js';
 import { createContinuousMaskRenderer, copyViewportCanvas } from './mask-renderer.js';
 import { readRuntimeState } from '../engine/state-access.js';
-import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
-import { registeredInfiniteHorrorRuleset } from '../ruleset/index.js';
+import { ruleProfile } from '../ruleset/execution-profile.js';
 import { classifyVisionChange, tokenVisionLight, visionStatusTargets, visionScene as runtimeScene } from './invalidation.js';
 import {
   sphereGroundRadiusMeters,
@@ -27,15 +26,8 @@ export const FOG_PALETTE = Object.freeze({
   explored: 'rgba(16,25,29,0.84)',
   vague: 'rgba(25,42,47,0.54)',
 });
-const builtInVisionDescribe = infiniteHorrorRuleset.vision.describe;
-const builtInActorDerive = infiniteHorrorRuleset.actor.derive;
-const builtInStatusDerive = infiniteHorrorRuleset.statuses.derive;
-
 function independentScenePerception(ruleset) {
-  return (ruleset === infiniteHorrorRuleset || ruleset === registeredInfiniteHorrorRuleset)
-    && ruleset.vision?.describe === builtInVisionDescribe
-    && ruleset.actor?.derive === builtInActorDerive
-    && ruleset.statuses?.derive === builtInStatusDerive;
+  return ruleProfile(ruleset)?.actorOnlyVision === true;
 }
 
 function exploredRows(fog, partyIds, floorId = null) {
@@ -225,7 +217,7 @@ export function createVisionFogSystem() {
         const ambientMode = resolveSceneAmbientMode(scene);
         const sceneLighting = ambientModeToSceneLighting(ambientMode);
         const maxVisionMeters = resolveTokenMaxVisionMeters(token, scene);
-        const descriptionLighting = (api.ruleset?.vision?.visionModel === 'pf1e' || api.ruleset?.id === 'pf1e')
+        const descriptionLighting = api.ruleset?.vision?.usesSceneLighting
           ? sceneLighting
           : 'normal';
         const description = api.ruleset?.vision?.describe?.(resolved, {

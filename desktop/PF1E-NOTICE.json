@@ -1,5 +1,5 @@
 {
-  "designation": "Open Game Content under the Open Game License v1.0a: PF1e game mechanics and numerical tables in bundled-compendium/pf1e, excluding Product Identity. Original application code, artwork, trademarks and setting material are not designated as Open Game Content.",
+  "designation": "Open Game Content under the Open Game License v1.0a: PF1e game mechanics and numerical tables in assets/compendium within bundled-rules/pf1e-1.0.0.rpgrules, excluding Product Identity. Original application code, artwork, trademarks and setting material are not designated as Open Game Content.",
   "origin": "规则数值核对来源为中文 PF1 CHM 2.32.0。发行版仅选用规则机制。各译者署名及链接见原书相应来源页。本地书籍不随应用分发。",
   "credits": "https://github.com/quasiidem-lab/pf1-chm",
   "licenseAndCopyrightNotices": [

@@ -27,7 +27,7 @@ function blockedByToken(scene, token, dest, map) {
 
 // Forced movement cannot enter a wall, another token or a scripted area. Do not
 // spend voluntary movement or silently fire an event without a movement record.
-function push(state, scene, token, caster, outcome, ruleset, map) {
+function push(state, scene, token, caster, outcome, ruleset, map, stepMeters) {
   const length = Math.hypot(token.x - caster.x, token.y - caster.y);
   let moved = 0;
   const origin = point(token);
@@ -36,19 +36,18 @@ function push(state, scene, token, caster, outcome, ruleset, map) {
     const dy = (token.y - caster.y) / length;
     const validate = createMovementAuthority(() => map);
     const stationary = { ...scene, settings: { ...scene.settings, movementBudgetMetersPerTurn: null } };
-    for (let step = 1; step <= Math.min(32, Math.floor(outcome.meters / 1.5)); step++) {
-      const scale = step * 1.5 / map.metersPerUnit;
+    for (let step = 1; step <= Math.min(32, Math.floor(outcome.meters / stepMeters)); step++) {
+      const scale = step * stepMeters / map.metersPerUnit;
       const dest = { x:origin.x + dx*scale, y:origin.y + dy*scale };
       if (dest.x < 0 || dest.y < 0 || dest.x > map.width || dest.y > map.height ||
           crossesTrigger(scene, token, dest) || blockedByToken(scene, token, dest, map)) break;
       if (!validate({ state, scene:stationary, ruleset, token:{ ...token, movement:null },
         origin:point(token), waypoints:[dest], capabilities:{canMove:true} }).valid) break;
       Object.assign(token, dest);
-      moved += 1.5;
+      moved += stepMeters;
     }
   }
   outcome.movedMeters = moved;
-  outcome.note = '冲撞实际推开 ' + moved + ' 米。' + (moved < outcome.meters ? '剩余位移受阻，由 GM 核对。' : '');
   return moved ? { before:origin, after:point(token), floorId:token.floorId, elevation:token.elevationMeters } : {};
 }
 
@@ -80,18 +79,20 @@ export function settleManeuver(state, world, scene, plan, ruleset, map, write) {
   const caster = tokenById(scene, plan.casterId);
   const { outcome } = plan;
   const undo = { sceneId:scene.id, casterId:caster.id, tokenId:token.id };
-  if (outcome.key === 'bull-rush' && outcome.meters) Object.assign(undo, push(state,scene,token,caster,outcome,ruleset,map));
-  if (outcome.key === 'disarm' && outcome.drop) {
+  const effect = ruleset.combat?.maneuverEffect?.(outcome);
+  if (effect?.pushStep > 0 && Number.isFinite(effect.pushStep)) {
+    Object.assign(undo, push(state,scene,token,caster,outcome,ruleset,map,effect.pushStep));
+    outcome.note = effect.describe(outcome.movedMeters);
+  }
+  if (effect?.dropLimit > 0) {
     const actor = resolveTokenActor(world, token.id, { ruleset }).actor;
     const weapons = actor.system.inventory.filter(item => item.equipped && item.quantity && item.category === 'weapon');
-    if (!weapons.length || weapons.length > outcome.drop) {
-      outcome.note = '缴械成功。请 GM 指定掉落的手持物。';
-    } else {
+    if (weapons.length && weapons.length <= effect.dropLimit) {
       undo.dropped = weapons.map(item => item.id);
       for (const weapon of weapons) weapon.equipped = false;
       if (!write({ world, scene, token, actor, ruleset })) conflict();
-      outcome.note = '已解除 ' + weapons.length + ' 件武器的装备。实物掉落位置由 GM 确认。';
     }
+    outcome.note = effect.describe(undo.dropped?.length || 0);
   }
   return undo;
 }

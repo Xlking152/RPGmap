@@ -97,3 +97,87 @@ dialog.pf-card-dialog {
 .pf-card-dialog .rc-item .rc-row {justify-content:flex-end}
 .pf-card-dialog .rc-dice {display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-items:end}
 .pf-card-dialog .rc-scale + .rc-scale {border-top:1px solid var(--card-line);padding-top:8px}
+
+dialog.rc-window {padding:0;overflow:auto;overscroll-behavior:contain;isolation:isolate;--rc-accent:var(--ui-accent,#116858)}
+dialog.rc-reader {width:min(560px,calc(100vw - 24px))}
+.rc-window .rc-title {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 18px;position:sticky;top:0;background:var(--ui-surface,#fff);border-bottom:1px solid var(--card-line);z-index:2}
+.rc-window .rc-title h2 {font-size:15px}
+.rc-face {display:grid;gap:14px;padding:20px;overflow-wrap:anywhere;line-height:1.65}
+.rc-face .rc-heading {display:flex;gap:12px;align-items:center}
+.rc-face .rc-heading small,.rc-face dt {color:var(--ui-muted,#546975);font-size:12px;font-weight:600}
+.rc-face h3 {font-size:20px;line-height:1.3;margin:3px 0}
+.rc-face p,.rc-face dl,.rc-face dd {margin:0;white-space:pre-wrap}
+.rc-face dl {display:grid;gap:12px}
+.rc-face dl>div {display:grid;gap:3px}
+.rc-face .rc-verdict {background:var(--card-tint);padding:9px 12px;display:grid;gap:3px;border-radius:7px;white-space:pre-wrap}
+.rc-verdict b {color:var(--rc-accent)}
+.rc-verdict.is-blocked b,.rc-verdict.is-blocked span {color:var(--ui-danger,#a4422e)}
+.rc-slot {position:relative;display:grid;min-width:0}
+.rc-slot .rpg-hud-slot {width:100%;height:100%}
+.rc-slot .rc-info {position:absolute;z-index:1;right:-2px;top:-3px;display:grid;place-content:center;background:#e5f6f3;border:1px solid #39796d;border-radius:50%;color:#135d54;width:18px;height:18px;cursor:pointer;font:700 12px/1 Georgia,serif;padding:0}
+.rc-slot .rc-info:is(:hover,:focus-visible) {background:#136e63;color:white}
+.rc-slot:has(.rpg-hud-slot-ammo) .rc-info {top:10px}
+.rc-owned {display:grid;gap:6px}
+.rc-owned>div {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rc-owned>div>:first-child {margin-right:auto;overflow-wrap:anywhere;white-space:normal;text-align:left}
+
+dialog.rc-studio {width:min(1220px,calc(100vw - 24px))}
+.rc-window .rc-layout {display:grid;grid-template-columns:minmax(155px,1fr) minmax(360px,2.2fr) minmax(260px,1.55fr);gap:16px;padding:16px;align-items:start}
+.rc-window .rc-layout>:is(nav,aside) {position:sticky;top:68px;max-height:calc(100dvh - 125px);overflow:auto;scrollbar-gutter:stable}
+.rc-studio .rc-layout button {white-space:normal;overflow-wrap:anywhere}
+.rc-window .rc-layout [aria-pressed=true] {background:var(--rc-accent);color:white}
+.rc-window summary {cursor:pointer;font-weight:600;padding-block:6px}
+.rc-window textarea {min-height:88px;font:inherit;line-height:1.55}
+.rc-window pre,.rc-window [data-status],.rc-window [data-error] {white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.rc-window [data-error]:not([hidden]) {color:var(--ui-danger,#94331c);padding:8px 10px;border-left:3px solid currentColor;background:var(--card-tint)}
+.rc-window .rc-tip,.rc-window [data-status] {color:var(--ui-muted,#45625d)}
+.rc-window .rc-actions {display:flex;flex-wrap:wrap;gap:6px}
+.rc-window .rc-actions>button {flex:auto}
+.rc-studio [data-view] {background:var(--ui-surface,#fff);border:1px solid var(--card-line);border-radius:10px}
+.rc-studio .rc-tip {padding:12px}
+.rc-studio [data-values]:empty,.rc-studio [data-tools]:empty,.rc-studio [data-bindings]:empty,.rc-window [data-status]:empty {display:none}
+@media(max-width:875px) {
+  .rc-window .rc-layout {grid-template-columns:minmax(0,1fr)}
+  .rc-window .rc-layout>:is(nav,aside) {position:static;max-height:none;overflow:visible}
+  .rc-window .rc-change {grid-template-columns:1fr 1fr}
+}
+
+.rc-window fieldset {padding:0;margin:0;border:0}
+.rc-window .rc-order,.rc-window .rc-label {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:10px}
+.rc-window .rc-label {grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.rc-window .rc-order {padding:9px 8px;border:1px solid var(--card-line);background:var(--ui-surface,#fff);border-radius:8px}
+.rc-window .rc-order[draggable] .rc-grip {cursor:grab}
+.rc-window .rc-grip {display:flex;gap:2px;align-items:center;color:var(--rc-accent)}
+.rc-window .rc-grip button {padding:1px 6px;min-height:28px}
+.rc-window .rc-demo {padding:0 20px 16px}
+.rc-window [data-path] {padding:4px 0;overflow-wrap:anywhere}
+.rc-window [data-tree] button,.rc-window [data-list] button {text-align:left}
+.rc-window button.primary:not(:disabled) {color:#fff;background:#096b59;border-color:#096b59}
+.rc-window button.primary:not(:disabled):hover {background:#064f42}
+.rc-window label {overflow-wrap:anywhere}
+
+.rc-catalogue .rc-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rc-catalogue .rc-result {display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:6px}
+.rc-catalogue .rc-result input {appearance:auto;cursor:pointer;width:17px;height:17px;accent-color:var(--rc-accent)}
+.rc-catalogue .rc-result button {display:flex;gap:11px;align-items:center;text-align:left;justify-content:start;padding:10px}
+.rc-catalogue .rc-result small {display:block;font-weight:400;margin-top:4px;line-height:1.45}
+.rc-catalogue [data-dirs] button {text-align:left;line-height:1.4}
+.rc-catalogue button.rc-child {margin-left:16px}
+.rc-catalogue .rc-layout button[aria-pressed=true]:hover {background:#0a5445}
+.rc-catalogue [data-detail] {border-bottom:1px solid var(--card-line)}
+.rc-catalogue .rc-face {padding:10px 4px 14px}
+.rc-catalogue .rc-panel {overflow-wrap:anywhere}
+.rc-catalogue .rc-stack {gap:8px}
+.rc-catalogue [data-plan]:empty {display:none}
+.rc-catalogue [data-actor]:empty,.rc-review [data-options]:empty {display:none}
+dialog.rc-review {width:min(780px,calc(100vw - 24px))}
+.rc-review .rc-body {padding:16px;line-height:1.5;overflow-wrap:anywhere}
+.rc-review .rc-confirm {position:sticky;bottom:-1px;padding:10px 0;background:var(--ui-surface,#fff)}
+.rc-review .rc-comparison {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+.rc-review .rc-comparison .rc-face {padding:8px}
+.rc-review [data-results] p {margin:2px 0;white-space:pre-wrap;color:var(--ui-muted,#546975)}
+.rc-catalogue [data-rows] {max-height:calc(100dvh - 375px);min-height:230px;overflow:auto;align-content:start}
+@media(max-width:875px) {
+  .rc-catalogue [data-dirs] {max-height:170px;overflow:auto}
+  .rc-catalogue [data-rows] {max-height:320px}
+}

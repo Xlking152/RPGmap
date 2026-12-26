@@ -7,7 +7,8 @@ import { getActiveRuleset, rulesetRegistry } from '../../ruleset/index.js';
 import { getActorProgressionSummary } from '../../progression/level-up-engine.js';
 import { ACTOR_DISPOSITION_LABELS, resolveActorDisposition } from '../../actor/classification.js';
 import { itemLightDepleted } from '../../actor/item-light.js';
-import { renderCastingList } from './casting.js';
+import { rulePanel } from '../../ruleset/interface.js';
+import { ruleHero } from './rule-layout.js';
 
 const DEFAULT_BONUS_TYPE_OPTIONS = [
   ['untyped', '无类型（可叠加）'],
@@ -17,11 +18,7 @@ const DEFAULT_BONUS_TYPE_OPTIONS = [
 
 export function resolveSheetUiConfig({ ruleset = null, rulesetId = '', actor = null, derived = null } = {}) {
   const rawId = String(rulesetId || ruleset?.id || actor?.rulesetId || '').trim();
-  const baseId = rawId.split('@')[0];
-  const rs = ruleset
-    || (rawId && rulesetRegistry.has(rawId) ? rulesetRegistry.get(rawId) : null)
-    || (baseId && rulesetRegistry.has(baseId) ? rulesetRegistry.get(baseId) : null)
-    || getActiveRuleset();
+  const rs = ruleset || (rawId.includes('@') ? rulesetRegistry.require(rawId) : rulesetRegistry.get(rawId) || getActiveRuleset());
   const ui = rs?.ui || {};
   const isScoreMod = ui.sheetStyle ? ui.sheetStyle === 'score-mod' : Boolean(derived?.abilities?.str);
   const features = ui.features || {};
@@ -33,6 +30,7 @@ export function resolveSheetUiConfig({ ruleset = null, rulesetId = '', actor = n
   const resistanceOptions = Array.isArray(ui.resistanceOptions) ? ui.resistanceOptions : [];
   return {
     ruleset: rs,
+    sheet: rs?.presentation?.sheet,
     isScoreMod,
     healthStyle: ui.healthStyle || (isScoreMod ? 'bar' : 'track'),
     skillPresetLabel: ui.skillPresetLabel || '快捷添加技能…',
@@ -108,11 +106,6 @@ const LOAD_META = {
   overloaded: { label: '超载', cls: 'load-overloaded' },
 };
 
-const SIZE_OPTIONS = [
-  ['fine', '超微型'], ['diminutive', '微型'], ['tiny', '超小型'], ['small', '小型'],
-  ['medium', '中型'], ['large', '大型'], ['huge', '超大型'], ['gargantuan', '巨型'], ['colossal', '超巨型'],
-];
-
 function signed(val) {
   const n = Math.trunc(Number(val) || 0);
   return n >= 0 ? `+${n}` : `${n}`;
@@ -165,31 +158,9 @@ export function renderModifierRowsEditor(modifiers = [], uiConfig = null) {
   </div>`;
 }
 
-function buildAcTooltip(derived, uiConfig = null) {
-  const def = derived?.defense || {};
-  const ui = uiConfig || resolveSheetUiConfig();
-  const lines = [`总 AC：${def.ac ?? 10}（接触 ${def.touchAc ?? 10} / 措手不及 ${def.flatFootedAc ?? 10}）`];
-  const calc = def.calculations?.ac;
-  const applied = Array.isArray(calc?.sources)
-    ? calc.sources.filter(item => item && item.applied !== false)
-    : (Array.isArray(calc?.applied) ? calc.applied : []);
-  if (applied.length) {
-    for (const item of applied) {
-      const val = Number(item?.value ?? item?.delta ?? 0);
-      if (!val && item?.mode !== 'set') continue;
-      const src = item.sourceLabel || item.label || item.source || '加值';
-      const typeName = item.bonusType ? `（${ui.bonusLabelMap[item.bonusType] || item.bonusType}）` : '';
-      lines.push(`${src} ${item.mode === 'set' ? `=${val}` : signed(val)}${typeName}`);
-    }
-    const suppressed = Array.isArray(calc?.superseded)
-      ? calc.superseded
-      : (Array.isArray(calc?.suppressed) ? calc.suppressed : []);
-    if (suppressed.length) {
-      lines.push(`同类不叠加已忽略 ${suppressed.length} 项`);
-    }
-  }
-  return lines.join('\n');
-}
+const sheetHelpers = Object.freeze({
+  signed, formatSpeedText, parseResistanceEntries, encodeEntityData, renderModifierBadges, renderModifierRowsEditor,
+});
 
 export function renderModernSheetHero({
   actor,
@@ -203,8 +174,10 @@ export function renderModernSheetHero({
   statusStripHtml = '',
   canManageOwnership = false,
   runtimeAllowed = false,
+  panel = rulePanel(ruleset, derived),
 } = {}) {
   const ui = resolveSheetUiConfig({ ruleset, actor, derived });
+  const declared = panel && ruleHero(panel, ruleset, runtimeAllowed);
   const isScoreMod = ui.isScoreMod;
   const editable = Boolean(sheetContext.editable);
   const isGm = Boolean(sheetContext.isGm);
@@ -215,17 +188,10 @@ export function renderModernSheetHero({
 
   // Metadata pills
   const pills = [];
-  if (isScoreMod) {
-    if (identity.race) pills.push(identity.race);
-    const classes = Array.isArray(derived?.classes) && derived.classes.length
-      ? derived.classes.map(c => `${c.name} ${c.level}`).join(' / ')
-      : (identity.className ? `${identity.className}${identity.level ? ` Lv.${identity.level}` : ''}` : (identity.level ? `Lv.${identity.level}` : ''));
-    if (classes) pills.push(classes);
-    if (identity.cr !== undefined && identity.cr !== null && String(identity.cr) !== '' && actor?.type !== 'pc') {
-      pills.push(`CR ${identity.cr}`);
-    }
-    const sizeLabel = SIZE_OPTIONS.find(([k]) => k === (identity.size || 'medium'))?.[1] || identity.size || '中型';
-    pills.push(sizeLabel);
+  if (declared) {
+    pills.push(ruleset.title);
+  } else if (isScoreMod) {
+    pills.push(...(ui.sheet?.identityPills?.({ actor, identity, derived }) || []));
   } else {
     if (derived?.form?.name) pills.push(`形态：${derived.form.name}`);
     if (identity.race) pills.push(identity.race);
@@ -235,7 +201,9 @@ export function renderModernSheetHero({
 
   // Health Bar
   let healthBarHtml = '';
-  if (ui.healthStyle === 'bar') {
+  if (declared) {
+    healthBarHtml = declared.resources;
+  } else if (ui.healthStyle === 'bar') {
     const hp = derived?.health || { current: 10, max: 10, temp: 0, nonlethal: 0 };
     const maxHp = Math.max(1, Number(hp.max) || 1);
     const curHp = Number(hp.current) || 0;
@@ -302,25 +270,10 @@ export function renderModernSheetHero({
 
   // 3-Badge Combat Strip
   let badges3Html = '';
-  if (isScoreMod) {
-    const acVal = derived?.defense?.ac ?? 10;
-    const initVal = derived?.combat?.initiative ?? 0;
-    const speedFeet = derived?.combat?.speedFeet ?? 30;
-    const initRoll = { expression: initVal === 0 ? '1d20' : `1d20${signed(initVal)}`, label: '先攻检定', kind: 'initiative' };
-    badges3Html = `<div class="sheet-hero-triad">
-      <div class="sheet-triad-badge" title="${escapeEntityHtml(buildAcTooltip(derived, ui))}">
-        <small>AC</small>
-        <strong>${acVal}</strong>
-      </div>
-      <button type="button" class="sheet-triad-badge interactive" data-sheet-roll="${encodeEntityData(initRoll)}" title="点击掷先攻">
-        <small>先攻</small>
-        <strong>${signed(initVal)}</strong>
-      </button>
-      <div class="sheet-triad-badge" title="基础移动速度">
-        <small>速度</small>
-        <strong>${escapeEntityHtml(formatSpeedText(speedFeet, unit))}</strong>
-      </div>
-    </div>`;
+  if (declared) {
+    badges3Html = '';
+  } else if (isScoreMod) {
+    badges3Html = ui.sheet?.badges?.({ derived, ui, unit }, sheetHelpers) || '';
   } else {
     const defVal = derived?.combat?.defense ?? derived?.defense?.dodge ?? 0;
     const initVal = derived?.combat?.initiative ?? 0;
@@ -351,11 +304,12 @@ export function renderModernSheetHero({
         ? '<span class="sheet-perm-pill perm-direct" data-sheet-perm-pill="direct">备团直改</span>'
         : '<span class="sheet-perm-pill perm-ro" data-sheet-perm-pill="readonly">只读观察</span>'));
 
-  const variantsBar = sheetCapabilities.hasVariants
+  const variantsBar = declared ? declared.forms : sheetCapabilities.hasVariants
     ? `<div class="sheet-hero-variants"><label class="entity-form-selector"><span>形态</span><select data-form-select>${(sheetDescription.variants || []).map(item => `<option value="${escapeEntityHtml(item.id)}" ${String(item.id) === String(sheetDescription.currentVariantId) ? 'selected' : ''}>${escapeEntityHtml(item.label)}</option>`).join('')}</select></label>${sheetCapabilities.canCycleVariants ? '<button type="button" class="small-button" title="切换到下一个形态" data-sheet-action="cycle-form">切换</button>' : ''}${!instanceMode && sheetCapabilities.canImportXlsx && editable ? `<button type="button" class="small-button" data-sheet-edit-only data-sheet-action="add-form">${renderUiIcon('plus')}形态</button>` : ''}</div>`
     : '';
 
   const prog = getActorProgressionSummary(actor, ui.ruleset);
+  const canOpenWizard = Boolean(ui.ruleset?.presentation?.openLevelUpWizard);
   let progressionBarHtml = '';
   if (prog.supported && actor?.type === 'npc' && !token) {
     if (editable || sheetContext.canToggleMode) {
@@ -373,8 +327,8 @@ export function renderModernSheetHero({
     progressionBarHtml = `<div class="sheet-hero-xp" data-sheet-progression-bar style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
       <span style="font-size:11px;color:var(--ui-ink-muted,#64748b);white-space:nowrap">${escapeEntityHtml(xpText)}</span>
       <span style="flex:1 1 80px;max-width:160px;height:6px;border-radius:999px;background:rgba(148,163,184,0.28);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:${prog.canLevelUp ? '#10b981' : 'var(--ui-accent,#087e85)'}"></span></span>
-      ${editable ? `<button type="button" class="small-button${prog.canLevelUp ? ' primary' : ''}" data-sheet-level-up title="打开升级 / 兼职向导">✨ 升级 / 兼职${prog.pendingLevels > 0 ? ` (+${prog.pendingLevels})` : ''}</button>` : ''}
-      ${!editable && sheetContext.canToggleMode ? '<small>升级 / 兼职请先点「编辑角色」</small>' : ''}
+      ${editable && canOpenWizard ? `<button type="button" class="small-button${prog.canLevelUp ? ' primary' : ''}" data-sheet-level-up title="打开升级 / 兼职向导">✨ 升级 / 兼职${prog.pendingLevels > 0 ? ` (+${prog.pendingLevels})` : ''}</button>` : ''}
+      ${!editable && canOpenWizard && sheetContext.canToggleMode ? '<small>升级 / 兼职请先点「编辑角色」</small>' : ''}
       ${editable && prog.canRevert ? `<button type="button" class="small-button danger" data-sheet-level-revert title="撤销最近一次升级">撤销上一级</button>` : ''}
       ${actor.system?.mythic?.rank ? `<span>${escapeEntityHtml(actor.system.mythic.name)} · 神话 ${Number(actor.system.mythic.rank)} 阶</span>
         ${editable ? '<button type="button" class="small-button danger" data-sheet-level-revert="mythic">退回神话阶层</button>' : ''}` : ''}
@@ -438,6 +392,7 @@ export function renderModernOverviewTab({
   actor,
   token = null,
   derived = {},
+  ruleset = null,
   rulesetId = '',
   editable = false,
   runtimeInteractive = false,
@@ -445,7 +400,7 @@ export function renderModernOverviewTab({
   statuses = [],
   unit = 'ft',
 } = {}) {
-  const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
+  const ui = resolveSheetUiConfig({ ruleset, rulesetId, actor, derived });
   const isScoreMod = ui.isScoreMod;
   const activeDisposition = resolveActorDisposition(actor, token);
   const dispositionLabel = ACTOR_DISPOSITION_LABELS[activeDisposition] || activeDisposition;
@@ -459,8 +414,8 @@ export function renderModernOverviewTab({
       ? `<label style="display:flex;align-items:center;gap:8px;font-size:12px;"><span>阵营倾向</span><select data-actor-disposition aria-label="阵营倾向" style="flex:1;max-width:220px;"><option value="friendly"${activeDisposition === 'friendly' ? ' selected' : ''}>友方（friendly）</option><option value="neutral"${activeDisposition === 'neutral' ? ' selected' : ''}>中立（neutral）</option><option value="hostile"${activeDisposition === 'hostile' ? ' selected' : ''}>敌方（hostile）</option></select></label>`
       : `<div class="entity-help">当前阵营：${escapeEntityHtml(dispositionLabel)}（仅 GM 可调整）</div>`}
   </section>`;
-  const { axes } = buildRadarAxes(actor, derived, { rulesetId });
-  const radarHtml = renderAbilityRadarSvg(actor, derived, { rulesetId });
+  const { axes } = buildRadarAxes(actor, derived, { ruleset: ui.ruleset, rulesetId });
+  const radarHtml = renderAbilityRadarSvg(actor, derived, { ruleset: ui.ruleset, rulesetId });
 
   // Tactile ability grid (dynamically supports 6, 8, 9+ attributes)
   const abilityCardsHtml = `<div class="sheet-ability-grid" data-sheet-ability-grid>${axes.map(axis => {
@@ -482,26 +437,8 @@ export function renderModernOverviewTab({
 
   // Saves strip
   let savesHtml = '';
-  if (ui.showSaves) {
-    const saves = derived?.saves || { fort: 0, ref: 0, will: 0 };
-    const saveDefs = [
-      { key: 'fort', label: '强韧 Fort', val: saves.fort ?? 0, base: actor?.system?.saves?.fort ?? 0 },
-      { key: 'ref', label: '反射 Ref', val: saves.ref ?? 0, base: actor?.system?.saves?.ref ?? 0 },
-      { key: 'will', label: '意志 Will', val: saves.will ?? 0, base: actor?.system?.saves?.will ?? 0 },
-    ];
-    savesHtml = `<section class="sheet-panel-card">
-      <div class="sheet-card-head"><h3>豁免检定</h3><small>点击一键掷骰</small></div>
-      <div class="sheet-saves-triad">${saveDefs.map(s => {
-        const expr = s.val === 0 ? '1d20' : `1d20${signed(s.val)}`;
-        return `<div class="sheet-save-box">
-          <button type="button" class="sheet-save-roll" data-sheet-roll="${encodeEntityData({ expression: expr, label: `${s.label}豁免`, kind: 'save', save: s.key })}">
-            <small>${escapeEntityHtml(s.label)}</small>
-            <strong>${signed(s.val)}</strong>
-          </button>
-          ${editable ? `<label class="sheet-inline-mini">基础<input type="number" min="-20" max="50" value="${s.base}" data-sheet-edit-field="saves.${s.key}"></label>` : ''}
-        </div>`;
-      }).join('')}</div>
-    </section>`;
+  if (ui.showSaves && ui.sheet?.saves) {
+    savesHtml = ui.sheet.saves({ actor, derived, editable }, sheetHelpers);
   } else {
     const ihSaves = Array.isArray(derived?.checks?.saves) ? derived.checks.saves.slice(0, 3) : [];
     if (ihSaves.length) {
@@ -517,86 +454,14 @@ export function renderModernOverviewTab({
     }
   }
 
-  // Core combat & defense card (+ full-field grid editing in Edit mode)
   const def = derived?.defense || {};
   const cbt = derived?.combat || {};
-  const sys = actor?.system || {};
-  const identity = sys.identity || {};
-  const rawDef = sys.defense || {};
-  const rawCbt = sys.combat || {};
-  const rawHealth = sys.health || {};
-
-  let combatMetricsHtml = '';
-  if (isScoreMod) {
-    const metrics = [
-      ['BAB', signed(cbt.bab ?? 0)],
-      ['近战攻击', signed(cbt.meleeAttack ?? 0), { expression: `1d20${signed(cbt.meleeAttack ?? 0)}`, label: '近战攻击', kind: 'attack' }],
-      ['远程攻击', signed(cbt.rangedAttack ?? 0), { expression: `1d20${signed(cbt.rangedAttack ?? 0)}`, label: '远程攻击', kind: 'attack' }],
-      ['CMB', signed(cbt.cmb ?? 0), { expression: `1d20${signed(cbt.cmb ?? 0)}`, label: '战技检定 (CMB)', kind: 'cmb' }],
-      ['CMD', String(cbt.cmd ?? 10)],
-      ['接触 AC', String(def.touchAc ?? 10)],
-      ['措手不及 AC', String(def.flatFootedAc ?? 10)],
-      ['触及', formatSpeedText(cbt.reachFeet ?? 5, unit)],
-    ];
-    const resistEntries = parseResistanceEntries(def.resistances ?? rawDef.resistances, ui.resistanceOptions);
-    const extras = [
-      def.dr ? `DR ${def.dr}` : '',
-      def.sr ? `SR ${def.sr}` : '',
-      ...resistEntries.map(r => `${r.label}抗力 ${r.value}`),
-    ].filter(Boolean);
-    combatMetricsHtml = `<div class="sheet-metric-grid">${metrics.map(([lbl, val, roll]) => roll
-      ? `<button type="button" class="sheet-metric-cell interactive" data-sheet-roll="${encodeEntityData(roll)}"><small>${escapeEntityHtml(lbl)}</small><strong>${escapeEntityHtml(val)}</strong></button>`
-      : `<div class="sheet-metric-cell"><small>${escapeEntityHtml(lbl)}</small><strong>${escapeEntityHtml(val)}</strong></div>`).join('')}</div>
-      ${extras.length ? `<div class="sheet-defense-extras">${extras.map(x => `<span class="sheet-meta-pill">${escapeEntityHtml(x)}</span>`).join('')}</div>` : ''}`;
-  } else {
-    combatMetricsHtml = `<div class="sheet-metric-grid">
+  const combatMetricsHtml = ui.sheet?.combat?.({ actor, derived, ui, unit, editable }, sheetHelpers) ??
+    `<div class="sheet-metric-grid">
       <div class="sheet-metric-cell"><small>防御</small><strong>${escapeEntityHtml(String(cbt.defense ?? def.dodge ?? 0))}</strong></div>
       <div class="sheet-metric-cell"><small>先攻</small><strong>${escapeEntityHtml(String(cbt.initiative ?? 0))}</strong></div>
       <div class="sheet-metric-cell"><small>移动速度</small><strong>${escapeEntityHtml(formatSpeedText(cbt.speedFeet ?? cbt.speed ?? 30, unit))}</strong></div>
     </div>`;
-  }
-
-  const rawResistEntries = parseResistanceEntries(rawDef.resistances, ui.resistanceOptions);
-  const resistEditorHtml = ui.showResistances && ui.resistanceOptions.length ? `<div class="span-2" data-sheet-resist-editor style="grid-column: span 3;">
-    <span style="display:block;font-size:11px;color:var(--ui-muted);margin-bottom:4px;">能量抗力</span>
-    <div class="sheet-resist-pills">${rawResistEntries.length ? rawResistEntries.map(r => `<span class="sheet-resist-pill" data-resist-pill="${r.key}">${escapeEntityHtml(r.label)} ${r.value} <button type="button" data-sheet-resist-remove="${r.key}" aria-label="移除${escapeEntityHtml(r.label)}抗力">×</button></span>`).join('') : '<small class="sheet-muted">暂无能量抗力</small>'}</div>
-    <div class="sheet-resist-editor-row">
-      <select data-sheet-resist-type aria-label="抗力类型">${ui.resistanceOptions.map(([k, lbl]) => `<option value="${k}">${lbl}</option>`).join('')}</select>
-      <input type="number" min="0" max="999" value="5" data-sheet-resist-value aria-label="抗力数值" placeholder="数值">
-      <button type="button" class="small-button" data-sheet-resist-add>+ 添加</button>
-    </div>
-  </div>` : '';
-
-  const editFullGridHtml = editable && ui.showFullEditGrid ? `<div class="sheet-full-edit-grid" data-sheet-edit-only>
-    <h4>核心资料与战斗数值编辑</h4>
-    <div class="sheet-form-grid">
-      <label>种族<input type="text" value="${escapeEntityHtml(identity.race || '')}" data-sheet-edit-field="identity.race"></label>
-      <label>生物类型<input type="text" value="${escapeEntityHtml(identity.creatureType || '')}" placeholder="如类人生物、不死生物" data-sheet-edit-field="identity.creatureType"></label>
-      <label>能量亲和<select data-sheet-edit-field="identity.negativeAffinity"><option value="false">按类型和种族</option><option value="true"${identity.negativeAffinity === true ? ' selected' : ''}>负能量亲和</option></select></label>
-      <label>亚种<input type="text" value="${escapeEntityHtml(identity.subtypes || '')}" placeholder="如邪恶、火系" data-sheet-edit-field="identity.subtypes"></label>
-      <label>主职业显示<input type="text" value="${escapeEntityHtml(identity.className || '')}" data-sheet-edit-field="identity.className"></label>
-      <label>等级<input type="number" min="1" max="40" value="${Number(identity.level) || 1}" data-sheet-edit-field="identity.level"></label>
-      <label>挑战等级 CR<input type="text" value="${escapeEntityHtml(identity.cr ?? '')}" data-sheet-edit-field="identity.cr"></label>
-      <label>体型<select data-sheet-edit-field="identity.size">${SIZE_OPTIONS.map(([v, l]) => `<option value="${v}" ${(identity.size || 'medium') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label>阵营<input type="text" value="${escapeEntityHtml(identity.alignment || '')}" data-sheet-edit-field="identity.alignment"></label>
-      <label>最大生命 HP<input type="number" min="1" max="9999" value="${Number(rawHealth.max) || 10}" data-sheet-edit-field="health.max"></label>
-      <label>基础攻击 BAB<input type="number" min="0" max="50" value="${Number(rawCbt.bab) || 0}" data-sheet-edit-field="combat.bab"></label>
-      <label>速度 (ft)<input type="number" min="0" max="500" step="5" value="${Number(rawCbt.speedFeet) || 30}" data-sheet-edit-field="combat.speedFeet"></label>
-      <label>触及 (ft)<input type="number" min="0" max="100" step="5" value="${Number(rawCbt.reachFeet) || 5}" data-sheet-edit-field="combat.reachFeet"></label>
-      <label>先攻杂项<input type="number" min="-30" max="50" value="${Number(rawCbt.miscInitiative) || 0}" data-sheet-edit-field="combat.miscInitiative"></label>
-      <label>攻击杂项<input type="number" min="-30" max="50" value="${Number(rawCbt.miscAttack) || 0}" data-sheet-edit-field="combat.miscAttack"></label>
-      <label>护甲 AC<input type="number" min="0" max="50" value="${Number(rawDef.armorBonus) || 0}" data-sheet-edit-field="defense.armorBonus"></label>
-      <label>盾牌 AC<input type="number" min="0" max="50" value="${Number(rawDef.shieldBonus) || 0}" data-sheet-edit-field="defense.shieldBonus"></label>
-      <label>天生 AC<input type="number" min="0" max="50" value="${Number(rawDef.naturalArmorBonus) || 0}" data-sheet-edit-field="defense.naturalArmorBonus"></label>
-      <label>偏斜 AC<input type="number" min="0" max="50" value="${Number(rawDef.deflectionBonus) || 0}" data-sheet-edit-field="defense.deflectionBonus"></label>
-      <label>闪避 AC<input type="number" min="0" max="50" value="${Number(rawDef.dodgeBonus) || 0}" data-sheet-edit-field="defense.dodgeBonus"></label>
-      <label>其他 AC<input type="number" min="-30" max="50" value="${Number(rawDef.miscAcBonus) || 0}" data-sheet-edit-field="defense.miscAcBonus"></label>
-      <label>伤害减免 DR<input type="text" value="${escapeEntityHtml(rawDef.dr || '')}" data-sheet-edit-field="defense.dr" placeholder="如 5/寒铁"></label>
-      <label>法术抗力 SR<input type="number" min="0" max="99" value="${Number(rawDef.sr) || 0}" data-sheet-edit-field="defense.sr"></label>
-      ${resistEditorHtml}
-      <label class="span-2">背景与备注<textarea rows="2" data-sheet-edit-field="identity.background">${escapeEntityHtml(identity.background || identity.notes || '')}</textarea></label>
-    </div>
-  </div>` : '';
 
   // Active status strip card
   const statusCardHtml = `<section class="sheet-panel-card">
@@ -657,33 +522,8 @@ export function renderModernOverviewTab({
   // Compact inline Vision & Senses row
   const det = derived?.detection || {};
   let sensesHtml = '';
-  if (ui.showSensesRow) {
-    const rawSenses = actor?.system?.senses || det.senses || {};
-    const normalFt = Math.max(0, Math.trunc(Number(rawSenses.normalVisionFeet ?? det.senses?.normalVisionFeet ?? 120) || 0));
-    const lowLight = Boolean(rawSenses.lowLightVision ?? det.senses?.lowLightVision);
-    const darkFt = Math.max(0, Math.trunc(Number(rawSenses.darkvisionFeet ?? det.senses?.darkvisionFeet ?? 0) || 0));
-    const blindsenseFt = Math.max(0, Math.trunc(Number(rawSenses.blindsenseFeet ?? det.senses?.blindsenseFeet ?? 0) || 0));
-    const blindsightFt = Math.max(0, Math.trunc(Number(rawSenses.blindsightFeet ?? det.senses?.blindsightFeet ?? 0) || 0));
-    const tremorFt = Math.max(0, Math.trunc(Number(rawSenses.tremorsenseFeet ?? det.senses?.tremorsenseFeet ?? 0) || 0));
-    const canEditSenses = editable || runtimeInteractive;
-    const senseDefs = [
-      { key: 'normalVisionFeet', label: '普通视觉', active: normalFt > 0, value: normalFt, defaultVal: 120, hasRange: true },
-      { key: 'lowLightVision', label: '微光视觉', active: lowLight, value: lowLight, defaultVal: true, hasRange: false },
-      { key: 'darkvisionFeet', label: '黑暗视觉', active: darkFt > 0, value: darkFt, defaultVal: 60, hasRange: true },
-      { key: 'blindsenseFeet', label: '盲感', active: blindsenseFt > 0, value: blindsenseFt, defaultVal: 30, hasRange: true },
-      { key: 'blindsightFeet', label: '盲视', active: blindsightFt > 0, value: blindsightFt, defaultVal: 30, hasRange: true },
-      { key: 'tremorsenseFeet', label: '震颤感知', active: tremorFt > 0, value: tremorFt, defaultVal: 30, hasRange: true },
-    ];
-    sensesHtml = `<section class="sheet-panel-card" data-sheet-vision-row>
-      <div class="sheet-card-head"><h3>视觉与感官</h3><small>${canEditSenses ? '勾选即切换特殊感官并同步地图视野' : '当前角色感官'}</small></div>
-      <div class="sheet-vision-row">${senseDefs.map(s => canEditSenses
-        ? `<label class="sheet-vision-chip${s.active ? ' active' : ''}" data-vision-field="${s.key}">
-            <input type="checkbox" data-sheet-sense-toggle="${s.key}" data-default-val="${s.defaultVal}" ${s.active ? 'checked' : ''}>
-            <span>${s.label}</span>
-            ${s.hasRange && s.active ? `<input type="number" class="sheet-vision-range" min="0" max="1000" step="5" value="${s.value}" data-sheet-sense-range="${s.key}" aria-label="${s.label}视距"><span>ft</span>` : ''}
-          </label>`
-        : (s.active ? `<span class="sheet-meta-pill">${s.label}${s.hasRange ? ` ${formatSpeedText(s.value, unit)}` : ''}</span>` : '')).join('')}</div>
-    </section>`;
+  if (ui.showSensesRow && ui.sheet?.senses) {
+    sensesHtml = ui.sheet.senses({ actor, det, editable, runtimeInteractive, unit }, sheetHelpers);
   } else {
     const sensePills = [];
     if (det.summary) sensePills.push(det.summary);
@@ -705,7 +545,6 @@ export function renderModernOverviewTab({
         <section class="sheet-panel-card">
           <div class="sheet-card-head"><h3>核心战斗与防御</h3></div>
           ${combatMetricsHtml}
-          ${editFullGridHtml}
         </section>
         ${statusCardHtml}
         ${resourcesHtml}
@@ -715,14 +554,17 @@ export function renderModernOverviewTab({
   </div>`;
 }
 
+import { cardLabels, detailButton } from '../../ui/cards/controls.js';
+
 export function renderModernChecksTab({
   actor,
   derived = {},
+  ruleset = null,
   rulesetId = '',
   editable = false,
   searchQuery = '',
 } = {}) {
-  const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
+  const ui = resolveSheetUiConfig({ ruleset, rulesetId, actor, derived });
   const isD20 = ui.defaultRollMode === 'd20';
   const query = String(searchQuery || '').trim().toLowerCase();
   const skills = Array.isArray(derived?.checks?.skills) ? derived.checks.skills : [];
@@ -747,21 +589,17 @@ export function renderModernChecksTab({
     const misc = Number(sk.misc ?? 0);
     const classSkill = Boolean(sk.classSkill);
     const baseClassSkill = sk.baseClassSkill ?? classSkill;
-    const byFeature = sk.classSkillSources?.join('、');
-    const rules = sk.calculation?.sources?.filter(s => s.applied && s.value)
-      .map(s => s.label + ' ' + signed(s.value)).join(' · ');
     const rollSpec = sk.roll || (isD20
       ? { expression: total === 0 ? '1d20' : `1d20${signed(total)}`, label: `${label}检定`, kind: 'skill', skillId }
       : { expression: `${Math.max(1, total)}d10>=8`, label: `${label}检定`, kind: 'skill', skillId });
-    const breakdown = isD20
-      ? `属性 ${signed(sk.abilityMod ?? 0)} · 等级 ${ranks}${classSkill && ranks > 0 ? ' · 本职 +3' : ''}${misc ? ` · 杂项 ${signed(misc)}` : ''}${byFeature ? ' · 本职来源 ' + byFeature : ''}${rules ? ' · ' + rules : ''}`
-      : (sk.breakdown || `总池 ${total}`);
+    const breakdown = ui.sheet?.explainSkill?.(sk, signed) || sk.breakdown || (isD20 ? signed(total) : `总池 ${total}`);
 
     return `<div class="sheet-skill-row" data-skill-id="${escapeEntityHtml(skillId)}">
       <div class="sheet-skill-main">
         <span class="sheet-skill-star${classSkill ? ' active' : ''}" title="${classSkill ? '本职技能' : '非本职'}">${classSkill ? '★' : '☆'}</span>
         <div class="sheet-skill-copy">
           <strong>${escapeEntityHtml(label)} ${ability ? `<small class="sheet-ability-pill">${escapeEntityHtml(ability)}</small>` : ''}</strong>
+          ${ui.ruleset.actor?.cardLibrary ? detailButton('skills', skillId) : ''}
           <small class="sheet-muted">${escapeEntityHtml(breakdown)}</small>
           ${isD20 && sk.uses?.length ? `<div class="button-row">${sk.uses.map(use=>{
             const roll = { expression:'1d20' + (use.total?signed(use.total):''), label:label+' · '+use.label, kind:'skill', skillId };
@@ -774,7 +612,7 @@ export function renderModernChecksTab({
         <label title="本职技能"><input type="checkbox" data-sheet-skill-field="classSkill" data-skill-id="${escapeEntityHtml(skillId)}" ${baseClassSkill ? 'checked' : ''}>基础本职</label>
         <label>等级<input type="number" min="0" max="40" value="${ranks}" data-sheet-skill-field="ranks" data-skill-id="${escapeEntityHtml(skillId)}"></label>
         <label>杂项<input type="number" min="-30" max="50" value="${misc}" data-sheet-skill-field="misc" data-skill-id="${escapeEntityHtml(skillId)}"></label>
-        <button type="button" class="small-button danger" data-sheet-skill-delete="${escapeEntityHtml(skillId)}" title="删除技能" ${sk.granted ? 'hidden disabled' : ''}>删除</button>
+        <button type="button" class="small-button danger" data-sheet-skill-delete="${escapeEntityHtml(skillId)}" title="删除技能" ${sk.granted || ui.ruleset.actor?.cardLibrary?.linkedCard(actor.system, 'skills', skillId) ? 'hidden disabled' : ''}>删除</button>
       </div>` : ''}
       <button type="button" class="small-button sheet-skill-roll-btn" data-sheet-roll="${encodeEntityData(rollSpec)}" title="点击掷 ${escapeEntityHtml(label)}">${isD20 ? signed(total) : `${total}d10`}</button>
     </div>`;
@@ -793,14 +631,17 @@ export function renderSpellSlotsStrip({
   actor,
   canManage = false,
   derived = {},
+  ruleset = null,
   rulesetId = '',
   editable = false,
   runtimeInteractive = false,
 } = {}) {
-  const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
+  const ui = resolveSheetUiConfig({ ruleset, rulesetId, actor, derived });
   if (!ui.showSpellSlots) return '';
   const sc = derived?.spellcasting || {};
-  if (sc.migrationRequired || sc.sources?.length) return renderCastingList(actor, sc, { editable, runtimeInteractive, canManage });
+  if (sc.migrationRequired || sc.sources?.length) {
+    return ui.ruleset?.presentation?.renderCastingList?.(actor, sc, { editable, runtimeInteractive, canManage }) || '';
+  }
   const rawSc = actor?.system?.spellcasting || {};
   const slots = Array.isArray(sc.spellSlots) ? sc.spellSlots : [];
   const visibleSlots = editable ? Array.from({ length: 10 }, (_, lvl) => {
@@ -839,6 +680,7 @@ export function renderSpellSlotsStrip({
 export function renderModernInventoryTab({
   actor,
   derived = {},
+  ruleset = null,
   rulesetId = '',
   editable = false,
   runtimeInteractive = false,
@@ -847,7 +689,7 @@ export function renderModernInventoryTab({
   unit = 'ft',
   editingItem = null,
 } = {}) {
-  const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
+  const ui = resolveSheetUiConfig({ ruleset, rulesetId, actor, derived });
   const enc = derived?.encumbrance || { totalWeight: 0, lightMax: 33, mediumMax: 66, heavyMax: 100, loadLevel: 'light' };
   const loadMeta = LOAD_META[enc.loadLevel] || LOAD_META.light;
   const heavyMax = Math.max(1, Number(enc.heavyMax) || 100);
@@ -921,7 +763,7 @@ export function renderModernInventoryTab({
       <div class="span-2" style="display:flex;align-items:center;gap:8px;">
         <input type="hidden" name="icon" value="${escapeEntityHtml(editingItem.icon || '')}" data-sheet-icon-input>
         <input type="hidden" name="iconTone" value="${escapeEntityHtml(editingItem.iconTone || '')}" data-sheet-icon-tone-input>
-        <span data-sheet-icon-preview>${renderIconBadge({ ...editingItem, category: editingCat || 'item' }, { size: 32 })}</span>
+        <span data-sheet-icon-preview>${renderIconBadge({ ...editingItem, category: editingCat || 'item' }, { ruleset: ui.ruleset, size: 32 })}</span>
         <button type="button" class="small-button" data-sheet-pick-icon="item">选择图标与色板</button>
       </div>
     </div>
@@ -945,7 +787,7 @@ export function renderModernInventoryTab({
     return `<article class="sheet-item-card${item.equipped ? ' equipped' : ''}" data-item-id="${escapeEntityHtml(item.id)}">
       <div class="sheet-item-main">
         <div class="sheet-item-title-row">
-          ${renderIconBadge({ ...item, category: item.category || 'item' }, { size: 28 })}
+          ${renderIconBadge({ ...item, category: item.category || 'item' }, { ruleset: ui.ruleset, size: 28 })}
           <span class="sheet-cat-badge cat-${escapeEntityHtml(item.category || 'gear')}">${escapeEntityHtml(ITEM_CATEGORY_LABEL[item.category] || '普通')}</span>
           <strong>${escapeEntityHtml(item.name || '未命名物品')}</strong>${item.unlimited ? ' · 免消耗' : ''}
           ${item.equipped ? '<span class="sheet-equipped-pill">已装备</span>' : ''}
@@ -1000,103 +842,29 @@ export function renderModernFeaturesTab({
   actor,
   token = null,
   derived = {},
+  ruleset = null,
   rulesetId = '',
   editable = false,
   categoryFilter = 'all',
   editingFeature = null,
   editingClass = null,
 } = {}) {
-  const ui = resolveSheetUiConfig({ rulesetId, actor, derived });
-  const classes = Array.isArray(derived?.classes) ? derived.classes : (Array.isArray(actor?.system?.classes) ? actor.system.classes : []);
+  const ui = resolveSheetUiConfig({ ruleset, rulesetId, actor, derived });
   const features = Array.isArray(derived?.features) ? derived.features : (Array.isArray(actor?.system?.features) ? actor.system.features : []);
+  const labels = cardLabels(actor?.system);
   const cards = ui.ruleset.actor?.ruleCards;
   const review = cards?.review(actor) || [];
   const reviewCount = review.filter(row => row.notes.length || row.kind === 'manual').length;
   let focusOptions = null;
   const selection = editingFeature && !cards?.requiresWeapon(editingFeature) && cards?.pack?.builtIn?.choice(actor, editingFeature);
   if (cards?.requiresWeapon(editingFeature)) {
-    const weapons = new Map([...ui.ruleset.actions.presets, ...(actor.system.actions || [])]
-      .filter(action => action.category === 'attack' && action.check?.kind === 'attack' && action.check.defenseStat !== 'cmd')
-      .map(action => [action.id, action.name]));
-    const unarmed = ui.ruleset.ui?.hud?.defaultUnarmedAction;
-    if (unarmed) weapons.set(unarmed.id, unarmed.name);
-    for (const item of actor.system.inventory || []) {
-      if (item.category === 'weapon') weapons.set(item.actionId || 'weapon:' + item.id, item.name);
-    }
-    const previous = editingFeature.weaponActionId;
-    if (previous && !weapons.has(previous)) weapons.set(previous, '原武器未携带 · ' + previous);
-    focusOptions = [...weapons];
+    focusOptions = ui.sheet?.weaponChoices?.({ actor, ui, editingFeature }) || [];
   }
   const filteredFeatures = categoryFilter === 'all'
     ? features
     : features.filter(f => String(f.category || 'feat') === categoryFilter);
-  const growth = ui.ruleset.progression?.supported && ['pc','npc'].includes(actor?.type);
-  const canLevel = growth && (actor.type !== 'npc' || !!token);
-  const levelHistory = actor?.system?.progression?.levelHistory || [];
-  const featureNames = new Map(features.map(f=>[f.id,f.name]));
-  const classHistory = cls=>{
-    const rows = levelHistory.filter(h=>h.classId===(cls.classPackId||cls.id)).slice().reverse();
-    if (!rows.length) return '';
-    return `<details class="sheet-class-history"><summary>成长记录 · ${rows.length} 次</summary>
-      ${rows.map(h=>{
-        const gained=(h.meta?.addedFeatureIds||[]).map(id=>featureNames.get(id)).filter(Boolean);
-        const skills=Object.values(h.skillRanksDelta||{}).reduce((sum,n)=>sum+(Number(n)||0),0);
-        return `<div><strong>第 ${Number(h.classLevel)} 级</strong> · 总等级 ${Number(h.totalLevel)} · HP +${Number(h.hpGain)}
-          ${skills?' · 技能 +'+skills:''}${gained.length?'<br>'+escapeEntityHtml(gained.join('、')):''}</div>`;
-      }).join('')}</details>`;
-  };
-
-  const classEditorHtml = editingClass && ui.showClasses ? `<form class="sheet-inline-editor" data-sheet-class-form data-class-id="${escapeEntityHtml(editingClass.id || '')}">
-    <h4>${editingClass.id ? '编辑职业' : '添加职业 / 兼职'}</h4>
-    <div class="sheet-form-grid">
-      <label>职业名称<input type="text" name="name" required value="${escapeEntityHtml(editingClass.name || '')}" placeholder="如 战士 / 法师"></label>
-      <label>职业等级<input type="number" name="level" min="1" max="40" value="${Number(editingClass.level ?? 1)}"></label>
-      <label>生命骰<input type="text" name="hitDie" value="${escapeEntityHtml(editingClass.hitDie || 'd8')}" placeholder="d10"></label>
-      <label>BAB 加值<input type="number" name="babBonus" value="${Number(editingClass.babBonus ?? 0)}"></label>
-      <label>强韧加值<input type="number" name="fortBonus" value="${Number(editingClass.fortBonus ?? 0)}"></label>
-      <label>反射加值<input type="number" name="refBonus" value="${Number(editingClass.refBonus ?? 0)}"></label>
-      <label>意志加值<input type="number" name="willBonus" value="${Number(editingClass.willBonus ?? 0)}"></label>
-      <label class="span-2">备注<textarea name="notes" rows="2">${escapeEntityHtml(editingClass.notes || '')}</textarea></label>
-    </div>
-    ${renderModifierRowsEditor(editingClass.modifiers, ui)}
-    <div class="sheet-inline-editor-actions">
-      <button type="button" class="small-button" data-sheet-class-cancel>取消</button>
-      <button type="submit" class="small-button primary">保存职业</button>
-    </div>
-  </form>` : '';
-
   const topSectionHtml = ui.showClasses
-    ? `<section class="sheet-panel-card">
-        <div class="sheet-card-head">
-          <h3>职业与兼职</h3>
-          ${editable ? `<span class="sheet-inline-btns">
-            ${canLevel?'<button type="button" class="small-button primary" data-sheet-level-up>升级 / 兼职</button>':''}
-            <button type="button" class="small-button" data-sheet-class-new title="仅记录职业数值，不发放升级奖励">手动添加职业</button></span>` : ''}
-        </div>
-        ${growth && classes.length ? `<div class="sheet-class-summary">
-          <strong>总等级 ${Number(actor.system?.identity?.level)||classes.reduce((a,c)=>a+Number(c.level||0),0)}</strong>
-          ${classes.map(c=>`<span>${escapeEntityHtml(c.name)} · ${Number(c.level)} 级</span>`).join('')}
-          ${actor.system?.mythic?.rank?`<span>${escapeEntityHtml(actor.system.mythic.name)} · 神话 ${Number(actor.system.mythic.rank)} 阶</span>`:''}
-        </div>` : ''}
-        ${classEditorHtml}
-        ${classes.length ? `<div class="sheet-class-grid">${classes.map(cls => `<article class="sheet-class-card" data-class-id="${escapeEntityHtml(cls.id)}">
-          <div class="sheet-class-top">
-            <strong>${escapeEntityHtml(cls.name || '未命名职业')} <small>Lv.${Number(cls.level) || 1} · ${escapeEntityHtml(cls.hitDie || 'd8')}</small></strong>
-            ${editable ? `<span class="sheet-inline-btns">
-              ${canLevel && cls.classPackId?`<button type="button" class="small-button" data-sheet-level-up="${escapeEntityHtml(cls.classPackId)}">升一级</button>`:''}
-              <button type="button" class="small-button" data-sheet-class-edit="${escapeEntityHtml(cls.id)}">编辑</button>
-              <button type="button" class="small-button danger" data-sheet-class-delete="${escapeEntityHtml(cls.id)}">删除</button>
-            </span>` : ''}
-          </div>
-          <div class="sheet-item-meta"><span>BAB ${signed(cls.babBonus)}</span><span>强韧 ${signed(cls.fortBonus)}</span><span>反射 ${signed(cls.refBonus)}</span><span>意志 ${signed(cls.willBonus)}</span></div>
-          ${cls.favoredClass?'<small>偏爱职业</small>':''}
-          ${cls.archetypeName?`<small>变体 · ${escapeEntityHtml(cls.archetypeName)}</small>`:''}
-          ${cls.classSkills?.length?`<details class="sheet-class-history"><summary>本职技能 · ${cls.classSkills.length} 项</summary><div>${escapeEntityHtml(cls.classSkills.join('、'))}</div></details>`:''}
-          ${classHistory(cls)}
-          ${cls.notes ? `<p class="sheet-item-desc">${escapeEntityHtml(cls.notes)}</p>` : ''}
-          ${renderModifierBadges(cls.modifiers, ui)}
-        </article>`).join('')}</div>` : '<div class="entity-empty">尚未记录独立职业。可通过升级向导获得职业能力，也可手动录入已有数值。</div>'}
-      </section>`
+    ? ui.sheet?.classesSection?.({ actor, derived, ui, token, features, editable, editingClass }, sheetHelpers) || ''
     : `<section class="sheet-panel-card">
         <div class="sheet-card-head"><h3>血统、基因锁与形态特性</h3></div>
         <div class="sheet-metric-grid">
@@ -1122,7 +890,7 @@ export function renderModernFeaturesTab({
       <div class="span-2" style="display:flex;align-items:center;gap:8px;">
         <input type="hidden" name="icon" value="${escapeEntityHtml(editingFeature.icon || '')}" data-sheet-icon-input>
         <input type="hidden" name="iconTone" value="${escapeEntityHtml(editingFeature.iconTone || '')}" data-sheet-icon-tone-input>
-        <span data-sheet-icon-preview>${renderIconBadge({ ...editingFeature, category: editingFeature.category || 'feature' }, { size: 32 })}</span>
+        <span data-sheet-icon-preview>${renderIconBadge({ ...editingFeature, category: editingFeature.category || 'feature' }, { ruleset: ui.ruleset, size: 32 })}</span>
         <button type="button" class="small-button" data-sheet-pick-icon="feature">选择图标与色板</button>
       </div>
     </div>
@@ -1146,20 +914,21 @@ export function renderModernFeaturesTab({
   const featuresListHtml = filteredFeatures.length ? `<div class="sheet-feature-list">${filteredFeatures.map(feat => `<article class="sheet-feature-card${feat.enabled === false ? ' disabled' : ''}" data-feature-id="${escapeEntityHtml(feat.id)}">
     <div class="sheet-feature-main">
       <div class="sheet-item-title-row">
-        ${renderIconBadge({ ...feat, category: feat.category || 'feature' }, { size: 28 })}
+        ${renderIconBadge({ ...feat, category: feat.category || 'feature' }, { ruleset: ui.ruleset, size: 28 })}
         <span class="sheet-cat-badge cat-${escapeEntityHtml(feat.category || 'feat')}">${escapeEntityHtml(FEATURE_CATEGORY_LABEL[feat.category] || '专长')}</span>
-        <strong>${escapeEntityHtml(feat.name || '未命名特质')}</strong>
+        <strong>${escapeEntityHtml(labels.get('feature:' + feat.id)?.name || feat.name || '未命名特质')}</strong>
         ${feat.enabled === false ? '<span class="sheet-muted">（已停用）</span>' : ''}
       </div>
-      ${feat.description ? `<details class="sheet-feature-desc"><summary>查看描述</summary><p>${escapeEntityHtml(feat.description)}</p></details>` : ''}
+      ${!ui.ruleset.actor?.cardLibrary && feat.description ? `<details class="sheet-feature-desc"><summary>查看描述</summary><p>${escapeEntityHtml(feat.description)}</p></details>` : ''}
       ${feat.ruleCard && cards ? `<small class="sheet-muted">规则卡 · ${escapeEntityHtml(cards.sources[feat.ruleCard.source])} · ${escapeEntityHtml(cards.conditions[feat.ruleCard.when])}</small>` : ''}
       ${feat.ruleCard?.itemId && cards ? `<small class="sheet-muted">${escapeEntityHtml(cards.equipmentState(feat.ruleCard, actor).label)} · ${escapeEntityHtml(cards.equipmentState(feat.ruleCard, actor).reason || '已穿戴')}</small>` : ''}
       ${renderModifierBadges(feat.modifiers, ui)}
     </div>
     <div class="sheet-item-actions">
-      <button type="button" class="small-button${feat.enabled !== false ? ' active' : ''}" ${feat.invalidRuleCard ? 'disabled title="保留的旧数据暂不支持启用"' : ''} data-sheet-feature-toggle="${escapeEntityHtml(feat.id)}">${feat.enabled !== false ? '已启用' : '启用'}</button>
-      ${editable ? `<button type="button" class="small-button" ${feat.invalidRuleCard ? 'disabled' : ''} data-sheet-feature-edit="${escapeEntityHtml(feat.id)}">编辑</button>
-      <button type="button" class="small-button danger" data-sheet-feature-delete="${escapeEntityHtml(feat.id)}">删除</button>` : ''}
+      ${ui.ruleset.actor?.cardLibrary ? detailButton('features', feat.id) : ''}
+      ${ui.ruleset.actor?.cardLibrary?.ownsGrant(actor.system, 'features', feat.id) ? '<small>由规则卡管理</small>' : `<button type="button" class="small-button${feat.enabled !== false ? ' active' : ''}" ${feat.invalidRuleCard ? 'disabled title="保留的旧数据暂不支持启用"' : ''} data-sheet-feature-toggle="${escapeEntityHtml(feat.id)}">${feat.enabled !== false ? '已启用' : '启用'}</button>
+      ${editable && !ui.ruleset.actor?.cardLibrary?.linkedCard(actor.system, 'features', feat.id) ? `<button type="button" class="small-button" ${feat.invalidRuleCard ? 'disabled' : ''} data-sheet-feature-edit="${escapeEntityHtml(feat.id)}">编辑</button>
+      <button type="button" class="small-button danger" data-sheet-feature-delete="${escapeEntityHtml(feat.id)}">删除</button>` : ''}`}
     </div>
   </article>`).join('')}</div>` : '<div class="entity-empty">暂无专长或特质记录。</div>';
 

@@ -106,7 +106,7 @@ function damage(actor, effect, context, notices) {
     notices.push({ text: effect.save + (passed ? '成功，伤害减半' : '失败') });
   }
   if (amount) performActorOperation(actor, { type: 'health.damage', amount,
-    damageType: ruleset?.id === 'infinite-horror' ? 'L' : 'physical' }, { ruleset, effects: context.effects });
+    damageType: ruleset?.health?.presentation?.operations?.damage?.defaultType || 'physical' }, { ruleset, effects: context.effects });
 }
 
 export function applyMovementTriggers(world, scene, motion, context) {

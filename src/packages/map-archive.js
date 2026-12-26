@@ -25,6 +25,13 @@ export const mapFileHash = bytes => createHash('sha256').update(bytes).digest('h
 
 /** Provenance changes do not replace immutable game content. Artifact SHA covers the full transport. */
 export function packageContentFingerprint(manifest, files) {
+  return packageFingerprintFromHashes(manifest, [...files].filter(([name]) => name !== 'manifest.json')
+    .map(([name, bytes]) => [name, mapFileHash(bytes)]));
+}
+
+// A distribution receipt authenticates the complete archive before its
+// individual resources are opened. Use the same canonical representation.
+export function packageFingerprintFromHashes(manifest, hashes) {
   const semantic = { ...manifest };
   delete semantic.sourceCommit; delete semantic.generatedAt;
   if (Array.isArray(semantic.files)) semantic.files = [...semantic.files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -33,7 +40,7 @@ export function packageContentFingerprint(manifest, files) {
     if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
     return value;
   };
-  const payloads = [...files].filter(([name]) => name !== 'manifest.json').map(([name, bytes]) => [name, mapFileHash(bytes)])
+  const payloads = [...hashes].filter(([name]) => name !== 'manifest.json')
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   return mapFileHash(Buffer.from(JSON.stringify({ manifest: canonical(semantic), payloads })));
 }
@@ -233,7 +240,7 @@ function validateModel(bytes, name) {
 }
 
 /** ZIP Store/Deflate reader. Central and local records are cross-checked before unpacking. */
-export function readMapArchiveFiles(input, { validateFile = allowedFile } = {}) {
+export function indexArchiveFiles(input, { validateFile = allowedFile } = {}) {
   const bytes = Buffer.from(input);
   if (bytes.length < 22 || bytes.length > LIMITS.archive) fail('Invalid archive size');
   let end = -1;
@@ -273,17 +280,28 @@ export function readMapArchiveFiles(input, { validateFile = allowedFile } = {}) 
       rangeEnd = descriptor + 12;
     }
     ranges.push([local, rangeEnd]);
-    let payload;
-    try { payload = method === 0 ? Buffer.from(bytes.subarray(dataStart, dataStart + compressed)) : inflateRawSync(bytes.subarray(dataStart, dataStart + compressed), { maxOutputLength: Math.max(1, size) }); }
-    catch { fail(`ZIP decompression failed for ${name}`); }
-    if (payload.length !== size || crc32(payload) !== crc) fail(`ZIP integrity failed for ${name}`, 'map_archive_corrupt');
-    files.set(name, payload); cursor = next;
+    files.set(name, { size, read() {
+      const packed = bytes.subarray(dataStart, dataStart + compressed);
+      let payload;
+      try { payload = method === 0 ? Buffer.from(packed) : inflateRawSync(packed, { maxOutputLength: Math.max(1, size) }); }
+      catch { fail(`ZIP decompression failed for ${name}`); }
+      if (payload.length !== size || crc32(payload) !== crc) fail(`ZIP integrity failed for ${name}`, 'map_archive_corrupt');
+      return payload;
+    } });
+    cursor = next;
   }
   if (cursor !== end) fail('ZIP central size mismatch');
   ranges.sort((a, b) => a[0] - b[0]);
   let position = 0;
   for (const [start, stop] of ranges) { if (start !== position) fail('ZIP contains gaps or overlapping entries'); position = stop; }
   if (position !== centralStart) fail('ZIP payload layout mismatch');
+  return files;
+}
+
+// Maps and external packages are still read and checked in full on import.
+export function readMapArchiveFiles(input, options) {
+  const files = indexArchiveFiles(input, options);
+  for (const [name, entry] of files) files.set(name, entry.read());
   return files;
 }
 

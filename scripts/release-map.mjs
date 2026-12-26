@@ -97,9 +97,9 @@ export const LANZHOU_REGION = Object.freeze({
   fingerprint: 'e4008e5648cb2568e71e02bb039c086db87c6eec5e73d2adb687474589bae552',
 });
 
-// Keep historical 4.0 candidates pinned. Review the map selection again for 4.2.
+// The 4.2 rules upgrade keeps the eight-map 4.0.1 catalogue. Review again for 4.3.
 function usesV4Maps(version) {
-  return ['4.0.0', '4.0.1'].includes(version) || /^4\.1\.(0|[1-9]\d*)$/.test(version);
+  return ['4.0.0', '4.0.1'].includes(version) || /^4\.[12]\.(0|[1-9]\d*)$/.test(version);
 }
 
 export function releaseMapFor(appVersion) {

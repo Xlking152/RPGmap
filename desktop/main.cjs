@@ -96,7 +96,28 @@ async function currentGameUrl() {
   return target;
 }
 
-async function pickImport(kind) {
+function rulesetImportDetails(preview, repair) {
+  const state = preview.installedStatus;
+  const dependency = item => `${item.id}@${item.version}${item.fingerprint ? ' · ' + item.fingerprint : ''}`;
+  if (preview.code === 'ruleset_version_history_invalid') throw new Error('版本登记文件损坏，请从备份恢复登记文件后再安装。');
+  if (state === 'builtin') throw new Error('该版本随程序预置，不能用外部规则包覆盖。');
+  if (state === 'conflict') throw new Error(`${dependency(preview)} 已有不同内容，请改用原包或使用新版本。`);
+  if (preview.missingDependencies?.length) throw new Error('请先补齐依赖：' + preview.missingDependencies.map(dependency).join('、'));
+  if (repair && (state !== 'repair' || preview.id !== repair.id || preview.version !== repair.version || preview.fingerprint !== repair.fingerprint)) {
+    throw new Error('修复需要相同版本、相同指纹的原包，未安装所选文件。');
+  }
+  return [
+    '仅导入信任作者提供的规则包。安装后会执行规则代码，不提供第三方代码沙箱。',
+    state === 'repair' ? '将用同指纹原包修复此版本。' : state === 'reuse' ? '已安装相同版本和内容，将复用原包。' : '',
+    preview.fingerprint && '指纹：' + preview.fingerprint,
+    '依赖：' + (preview.dependencies?.map(dependency).join('、') || '无'),
+    `资源：${Object.keys(preview.resources || {}).length} 项 · 迁移声明：${preview.migrations?.length || 0} 项`,
+    preview.ui && '界面配置：' + preview.ui,
+    ...(preview.cardPacks || []).map(pack => pack.summary || `随包规则卡 · ${pack.title} ${pack.revision} · ${pack.count} 张`),
+  ].filter(Boolean).join('\n');
+}
+
+async function pickImport(kind, repair) {
   const specs = {
     map: { extension: 'rpgmap', endpoint: 'maps', name: 'RPGmap 地图包', maximum: 256 * 1024 * 1024 },
     ruleset: { extension: 'rpgrules', endpoint: 'rulesets', name: 'RPGmap 规则包', maximum: 64 * 1024 * 1024 },
@@ -113,14 +134,14 @@ async function pickImport(kind) {
   const selected = selection.filePaths[0];
   if (path.extname(selected).toLowerCase() !== `.${spec.extension}`) throw new Error(`请选择 .${spec.extension} 文件。`);
   const info = await stat(selected);
-  if (!info.isFile() || info.size > spec.maximum) throw new Error('文件过大或不是普通文件。');
+  if (!info.isFile() || info.size > spec.maximum) throw new Error(`请选择不超过 ${spec.maximum / 1024 / 1024} MiB 的普通文件。`);
   const bytes = await readFile(selected);
   if (kind !== 'world') {
     const preview = await management(`${spec.endpoint}/inspect`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes });
     const accepted = await dialog.showMessageBox(window, {
-      type: 'question', buttons: ['导入', '取消'], defaultId: 1, cancelId: 1,
+      type: 'question', buttons: [kind === 'ruleset' ? '信任并导入' : '导入', '取消'], defaultId: 1, cancelId: 1,
       title: `导入${spec.name}`, message: preview.title,
-      detail: `ID：${preview.id}\n版本：${preview.version}\n兼容契约：${JSON.stringify(preview.compatibility)}\n文件数：${preview.filesCount}\n${kind === 'ruleset' ? '仅导入信任作者提供的 RPGmap 规则契约包。安装后会执行规则代码，不提供第三方代码沙箱。' : '检查完成。导入将安装独立地图包，不修改已有场景。'}`,
+      detail: `ID：${preview.id}\n版本：${preview.version}\n兼容契约：${JSON.stringify(preview.compatibility || {}).slice(0, 256)}\n文件数：${preview.filesCount}\n${kind === 'ruleset' ? rulesetImportDetails(preview, repair) : '检查完成。导入将安装独立地图包，不修改已有场景。'}`,
     });
     if (accepted.response !== 0) return { canceled: true };
   }
@@ -140,7 +161,7 @@ function registerBridge() {
       const { Worker } = require('node:worker_threads');
       const worker = new Worker(path.join(paths.runtimeRoot,'server','pf1e-local.mjs'), {
         workerData:{task:'pf1e-book',op,...options,userDir:path.join(paths.dataRoot,'compendiums'),
-          builtinDir:path.join(paths.runtimeRoot,'bundled-compendium')},
+          bundledDir:paths.bundledRulesDir},
       });
       worker.once('message', m => m.error ? reject(new Error(m.error)) : resolve(m.result));
       worker.once('error',reject);
@@ -172,7 +193,7 @@ function registerBridge() {
     if (error) throw new Error(error);
     return { opened: true };
   });
-  handle('rpgmap:import-package', kind => pickImport(kind));
+  handle('rpgmap:import-package', (kind, repair) => pickImport(kind, repair));
   handle('rpgmap:import-world', () => pickImport('world'));
   handle('rpgmap:import-legacy-directory', async () => {
     const selection = await dialog.showOpenDialog(window, {
@@ -293,7 +314,6 @@ async function startServer(worldId, requestedPort) {
       RPGMAP_PUBLIC_DIR: paths.staticDir,
       RPGMAP_PACKAGE_ROOT: paths.serverDir,
       RPGMAP_BUNDLED_MAPS_DIR: paths.bundledMapsDir,
-      RPGMAP_BUNDLED_COMPENDIUM_DIR: paths.bundledCompendiumDir,
       RPGMAP_MANAGER_SECRET: managerSecret,
       RPGMAP_GM_SECRET: gmSecret,
       ...(worldId ? { RPGMAP_WORLD_ID: worldId } : {}),

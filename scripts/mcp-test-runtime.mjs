@@ -87,7 +87,7 @@ async function runServer(dir, resources, run) {
     RPGMAP_MANAGER_SECRET: manager, RPGMAP_MCP_ENABLED: '1', RPGMAP_MCP_SECRET: secret,
     RPGMAP_MCP_ALLOW_LOOPBACK: '0',
     RPGMAP_PUBLIC_DIR: resources ? path.join(resources, 'app') : path.join(dir, 'public'),
-    RPGMAP_BUNDLED_COMPENDIUM_DIR: resources ? path.join(resources, 'bundled-compendium') : path.join(root, 'packs'),
+    ...(!resources && { RPGMAP_BUNDLED_COMPENDIUM_DIR: path.join(root, 'packs') }),
     RPGMAP_BUNDLED_MAPS_DIR: path.join(resources || path.join(root, 'resources'), 'bundled-maps'),
   };
   let server, origin, bridge, lines, sequence = 0;

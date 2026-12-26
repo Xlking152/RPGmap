@@ -89,7 +89,7 @@ export function createTokenStatusBridgeSystem() {
       }
 
       function validateSyntheticApply(operation) {
-        if (operation?.type !== 'status.apply') return;
+        if (operation?.type !== 'status.apply' || operation.scope !== 'syntheticActor') return;
         let resolved = null;
         try { resolved = api.tokens?.resolveActor?.(operation.targetId); } catch { resolved = null; }
         const definition = api.status.getDefinitions?.().find(item =>
@@ -101,6 +101,11 @@ export function createTokenStatusBridgeSystem() {
 
       async function commitSyntheticOperations(operations) {
         for (const operation of operations) validateSyntheticApply(operation);
+        // Use the confirmed document operation path whenever it is available.
+        // A whole-world commit cannot represent a player's scoped status edit.
+        if (typeof api.world?.performOperations === 'function' && baseApplyBatch) {
+          return baseApplyBatch(operations);
+        }
         if (typeof api.world?.get !== 'function' || typeof api.world?.commit !== 'function') {
           throw new Error('Synthetic Actor status writes require World V2');
         }
@@ -206,7 +211,7 @@ export function createTokenStatusBridgeSystem() {
         const values = Array.isArray(operations) ? operations.map(operation => clone(operation)) : [];
         const synthetic = values.filter(operation => operation?.scope === 'syntheticActor');
         if (!synthetic.length) return baseApplyBatch?.(operations);
-        if (synthetic.length !== values.length) {
+        if (synthetic.length !== values.length && (!baseApplyBatch || typeof api.world?.performOperations !== 'function')) {
           const error = new Error('Synthetic Actor statuses cannot share one batch with Actor/Token status targets');
           error.code = 'status_mixed_scope_batch';
           return Promise.reject(error);

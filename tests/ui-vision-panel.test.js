@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { createVisionPanelActions, readVisionPanelState, renderVisionPanel } from '../src/ui/vision-panel.js';
+import { createVisionPanelActions, installVisionPanel, readVisionPanelState, renderVisionPanel } from '../src/ui/vision-panel.js';
 import { registerRuntimeStateReader } from '../src/engine/state-access.js';
 
 function fixture({ role = 'gm', connected = false, confirmed = true } = {}) {
@@ -26,6 +26,68 @@ function fixture({ role = 'gm', connected = false, confirmed = true } = {}) {
   const actions = createVisionPanelActions(api, { confirm: () => confirmed });
   return { api, actions, calls, scene, world, connection };
 }
+
+test('inactive vision tab updates atmosphere without resolving sources and reopens with current access', () => {
+  const { api, scene, connection } = fixture({ connected: true });
+  let panel = 'current', collapsed = false, reads = 0;
+  const frames = new Map(), events = new Map();
+  const win = {
+    requestAnimationFrame(cb) { frames.set(1, cb); return 1; },
+    cancelAnimationFrame(id) { frames.delete(id); },
+  };
+  const canvas = { style: {}, dataset: {}, setAttribute() {}, remove() {},
+    getContext: () => ({ clearRect() {}, fillRect() {} }) };
+  const doc = Object.assign(new EventTarget(), { defaultView: win, createElement: () => canvas });
+  const container = Object.assign(new EventTarget(), {
+    ownerDocument: doc, hidden: false, innerHTML: '', closest: () => collapsed,
+    replaceChildren() { this.innerHTML = ''; },
+  });
+  Object.defineProperty(container, 'firstChild', { get() { return this.innerHTML || null; } });
+  api.map = {
+    getContainer: () => container, getPane: () => null, createPane: () => ({ style: {}, append() {} }),
+    getSize: () => ({ x: 800, y: 600 }), containerPointToLayerPoint: () => ({ x: 0, y: 0 }),
+    on() {}, off() {},
+  };
+  api.on = (name, cb) => { events.set(name, cb); return () => events.delete(name); };
+  api.getActivePanel = () => panel;
+  api.tokens.resolveActor = () => { reads++; return null; };
+  const view = installVisionPanel(api, { container });
+  scene.lighting = { ambientMode: 'dark' };
+  events.get('state:patch')();
+  assert.equal(canvas.dataset.lighting, 'dark');
+  assert.equal(reads, 0);
+  assert.equal(frames.size, 0);
+
+  panel = 'vision';
+  events.get('ui:panel-change')({ detail: { panel } });
+  assert.match(container.innerHTML, /data-vision-reset/);
+  assert.match(container.innerHTML, /Other/);
+  assert.ok(reads > 0);
+  events.get('state:patch')();
+  assert.equal(frames.size, 1);
+  collapsed = true;
+  events.get('ui:inspector-visibility')();
+  assert.equal(frames.size, 0);
+  assert.equal(container.innerHTML, '');
+
+  reads = 0;
+  connection.session.role = 'player';
+  scene.tokens[0].name = 'Renamed';
+  scene.lighting.ambientMode = 'bright';
+  events.get('multiplayer:capabilities')();
+  assert.equal(reads, 0);
+  assert.equal(canvas.dataset.lighting, 'normal');
+  collapsed = false;
+  events.get('ui:inspector-visibility')();
+  frames.get(1)();
+  assert.match(container.innerHTML, /Renamed/);
+  assert.doesNotMatch(container.innerHTML, /Other|data-vision-reset/);
+  panel = 'chat';
+  events.get('ui:panel-change')({ detail: { panel } });
+  assert.equal(container.innerHTML, '');
+  view.destroy();
+  assert.equal(events.size, 0);
+});
 
 test('vision panel reads projected sources only and hides privileged controls from players', () => {
   const f = fixture({ connected: true, role: 'player' });

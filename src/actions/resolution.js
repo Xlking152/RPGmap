@@ -1,10 +1,11 @@
-import { poolDeltas, restoreProtection, spendProtection } from '../rulesets/pf1e/wards.js';
 import { performActorOperation } from '../actor/model.js';
 import { findActorAmmoItem, isInfiniteAmmoEnabled, normalizeAmmoSpec } from '../actor/weapon-ammo.js';
 import { describeHealth } from '../health/model.js';
 import { commitDamageEvent, createDamagePreview, undoLastSceneEvent } from '../engine/state.js';
 import { getStatusDefinitions, reduceStatusOperation, resolveActorEffects } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
+import { bindWorldRules, missingOperationCapability } from '../ruleset/context.js';
+import { ACTION_COST_TYPES } from './model.js';
 import { prepareManeuver, settleManeuver, undoManeuver } from './maneuver-effects.js';
 
 const clone = structuredClone;
@@ -269,16 +270,16 @@ function readSpellSlotCurrentMax(actor, level, ruleset, casting = null) {
 }
 
 function readActorResourceCurrentMax(actor, resourceId, ruleset) {
+  const find = rows => Array.isArray(rows) && rows.find(item => String(item?.id) === String(resourceId));
   if (typeof ruleset?.actor?.derive === 'function') {
     try {
-      const res = ruleset.actor.derive(actor, { effects: actor?.effects || [] })?.resources
-        ?.find(item => String(item?.id) === String(resourceId));
+      const res = find(ruleset.actor.derive(actor, { effects: actor?.effects || [] })?.resources);
       if (res) return { current: Math.max(0, Number(res.current) || 0), max: Math.max(0, Number(res.max) || 0), name: res.name || resourceId };
     } catch { /* fallback to raw */ }
   }
-  const custom = (actor?.system?.runtime?.customResources || []).find(item => String(item?.id) === String(resourceId));
+  const custom = find(actor?.system?.runtime?.customResources);
   if (custom) return { current: Math.max(0, Number(custom.current) || 0), max: Math.max(0, Number(custom.max) || 0), name: custom.name || resourceId };
-  const builtIn = (actor?.system?.resources || []).find(item => String(item?.id) === String(resourceId));
+  const builtIn = find(actor?.system?.resources);
   if (builtIn) {
     const rt = actor?.system?.runtime?.resources?.[resourceId];
     const max = rt?.maxOverride != null ? finiteNonNegativeInt(rt.maxOverride, builtIn.max) : finiteNonNegativeInt(builtIn.max, 0);
@@ -303,6 +304,19 @@ export function resolveActionAmmoSpec(action) {
   return null;
 }
 
+function blockedCost(blocked = 'unsupported_action_cost') {
+  return {
+    type: 'unsupported', sufficient: false, blocked,
+    label: blocked === 'ruleset_capability_missing' ? '当前规则未提供此项资源操作' : '不支持自动结算此项费用',
+  };
+}
+
+function checkCostCapability(ruleset, type) {
+  if (missingOperationCapability(ruleset, type === 'ammo' ? 'item.upsert' : type)) {
+    return blockedCost('ruleset_capability_missing');
+  }
+}
+
 export function inspectActionResourceCost(action, casterActor = null, {
   ruleset = null,
   casting = null,
@@ -310,6 +324,13 @@ export function inspectActionResourceCost(action, casterActor = null, {
   perShotOverride = null,
   forceInfiniteAmmo = false,
 } = {}) {
+  const cost = action?.cost;
+  const type = String(cost?.type ?? '');
+  if (type && !ACTION_COST_TYPES.includes(type)) return blockedCost();
+  const spellLevel = Number(cost?.spellLevel);
+  if (type === 'spellSlot' && (!Number.isInteger(spellLevel) || spellLevel < 0 || spellLevel > 9
+    || cost.spellLevel == null || cost.spellLevel === '')) return blockedCost();
+  if (type === 'resource' && !String(cost.resourceId ?? '').trim()) return blockedCost();
   const ammoSpec = resolveActionAmmoSpec(action);
   if (ammoSpec) {
     const perShot = perShotOverride !== null && perShotOverride !== undefined && Number(perShotOverride) >= 1
@@ -318,6 +339,8 @@ export function inspectActionResourceCost(action, casterActor = null, {
     const matched = casterActor ? findActorAmmoItem(casterActor, ammoSpec) : null;
     const current = matched ? finiteNonNegativeInt(matched.quantity, 0) : 0;
     const infinite = forceInfiniteAmmo === true || matched?.unlimited === true || isInfiniteAmmoEnabled({ ammoSpec, worldSettings });
+    const denied = !infinite && checkCostCapability(ruleset, 'ammo');
+    if (denied) return denied;
     const label = matched?.name || ammoSpec.itemName || action?.cost?.label || '弹药';
     return {
       type: 'ammo',
@@ -334,43 +357,31 @@ export function inspectActionResourceCost(action, casterActor = null, {
       sufficient: infinite || current >= perShot,
     };
   }
-  const cost = action?.cost;
-  if (!cost || typeof cost !== 'object') return null;
-  const type = String(cost.type || '');
+  if (!type || type === 'none' || type === 'action' || type === 'spellSlot' && !spellLevel) return null;
+  const denied = checkCostCapability(ruleset, type);
+  if (denied) return denied;
+  const amount = Math.max(1, Math.floor(Number(cost.amount ?? 1) || 1));
   if (type === 'spellSlot') {
-    const spellLevel = Number(cost.spellLevel);
-    if (!Number.isInteger(spellLevel) || spellLevel < 1 || spellLevel > 9) return null;
-    const amount = Math.max(1, Math.floor(Number(cost.amount ?? 1) || 1));
     const slot = casterActor ? readSpellSlotCurrentMax(casterActor, spellLevel, ruleset, casting) : { current: 0, max: 0 };
     return {
-      type: 'spellSlot',
       ...(casting || {}),
+      type,
       spellLevel,
       resourceId: null,
       amount,
       label: cost.label || `${spellLevel} 环法术位`,
-      current: slot.current,
-      max: slot.max,
-      sufficient: slot.current >= amount,
+      current: slot?.current ?? 0,
+      max: slot?.max ?? 0,
+      sufficient: slot?.current >= amount,
     };
   }
-  if (type === 'resource' && cost.resourceId) {
-    const amount = Math.max(1, Math.floor(Number(cost.amount ?? 1) || 1));
-    const info = casterActor ? readActorResourceCurrentMax(casterActor, cost.resourceId, ruleset) : null;
-    const current = info ? info.current : 0;
-    const max = info ? info.max : 0;
-    return {
-      type: 'resource',
-      spellLevel: null,
-      resourceId: String(cost.resourceId),
-      amount,
-      label: cost.label || info?.name || String(cost.resourceId),
-      current,
-      max,
-      sufficient: current >= amount,
-    };
-  }
-  return null;
+  const info = casterActor ? readActorResourceCurrentMax(casterActor, cost.resourceId, ruleset) : null;
+  const current = info?.current ?? 0;
+  return {
+    type, spellLevel: null, resourceId: String(cost.resourceId), amount,
+    label: cost.label || info?.name || String(cost.resourceId),
+    current, max: info?.max ?? 0, sufficient: current >= amount,
+  };
 }
 
 function syncEntitySystemMirror(state, world, scene) {
@@ -381,6 +392,57 @@ function syncEntitySystemMirror(state, world, scene) {
     actors: clone(world.actors || []),
     tokens: clone(scene.tokens || []),
   };
+}
+
+function rejectBlockedCost(check) {
+  if (check?.blocked) throw Object.assign(new Error(check.label), { code: check.blocked });
+}
+
+function costFailed(refund) {
+  throw Object.assign(new Error(refund ? '资源返还失败' : '资源扣除失败'), {
+    code: refund ? 'resource_refund_failed' : 'resource_payment_failed',
+  });
+}
+
+function readCostBalance(actor, cost, ruleset) {
+  if (cost.type === 'ammo') {
+    // A receipt refers to the actual stack. Only older receipts may lack its id.
+    const item = findActorAmmoItem(actor, cost.itemId ? { itemId: cost.itemId } : cost);
+    return item && { current: finiteNonNegativeInt(item.quantity), item };
+  }
+  if (cost.type === 'spellSlot') {
+    return readSpellSlotCurrentMax(actor, cost.spellLevel, ruleset, cost.castingSourceId ? cost : null);
+  }
+  if (cost.type === 'resource' && cost.resourceId) return readActorResourceCurrentMax(actor, cost.resourceId, ruleset);
+  return null;
+}
+
+// Mutate only the caller's detached state. A reported success is insufficient if
+// the adapter or Token delta did not persist the exact debit or credit.
+function changeCost({ state, world, scene, token, actor, ruleset }, cost, before, delta, casting) {
+  const refund = delta > 0;
+  const after = before + delta;
+  let operation;
+  if (cost.type === 'ammo') {
+    const item = readCostBalance(actor, cost, ruleset)?.item;
+    if (!item) costFailed(refund);
+    operation = { type: 'item.upsert', item: { ...item, quantity: after } };
+  } else if (cost.type === 'spellSlot') {
+    operation = casting
+      ? { ...casting, type: refund ? 'casting.refund' : 'casting.spend', level: cost.spellLevel }
+      : { type: 'spellSlot.step', level: cost.spellLevel, amount: delta };
+  } else {
+    operation = { type: 'resource.step', resourceId: cost.resourceId, amount: delta };
+  }
+  const scope = world.ruleset && bindWorldRules(world, ruleset);
+  const result = performActorOperation(actor, operation, { ruleset, scope, token });
+  if (result?.changed !== true || result.blocked || !writeResolvedActorBack({ world, scene, token, actor, ruleset })) {
+    costFailed(refund);
+  }
+  const saved = token ? resolveTokenActor(world, token.id, { ruleset }).actor : actor;
+  const balance = readCostBalance(saved, cost, ruleset);
+  if (balance?.unavailable || balance?.current !== after) costFailed(refund);
+  syncEntitySystemMirror(state, world, scene);
 }
 
 export function consumeCasterResourceInState(rawState, {
@@ -404,20 +466,10 @@ export function consumeCasterResourceInState(rawState, {
   const token = casterTokenId
     ? (scene.tokens || []).find(item => String(item?.id) === String(casterTokenId)) || null
     : null;
-  let actor = null;
-  let actorLink = true;
-  if (token) {
-    actorLink = token.actorLink !== false;
-    try {
-      actor = clone(resolveTokenActor({ ...world, activeSceneId: scene.id }, token.id, { ruleset })?.actor || null);
-    } catch {
-      actor = null;
-    }
-  }
-  if (!actor && casterActorId) {
-    const base = (world.actors || []).find(item => String(item?.id) === String(casterActorId));
-    if (base) actor = clone(base);
-  }
+  const actorLink = token?.actorLink !== false;
+  const actor = token
+    ? resolveTokenActor(world, token.id, { ruleset }).actor
+    : casterActorId && (world.actors || []).find(item => String(item?.id) === String(casterActorId));
 
   const check = inspectActionResourceCost(action, actor, {
     ruleset,
@@ -427,6 +479,8 @@ export function consumeCasterResourceInState(rawState, {
     forceInfiniteAmmo,
   });
   if (!check) return { state, resourceConsumed: null };
+  rejectBlockedCost(check);
+  if (casterTokenId && (!token || casterActorId && String(casterActorId) !== String(token.actorId))) costFailed(false);
   if (!actor) {
     if (force || check.infinite) return { state, resourceConsumed: null };
     throw Object.assign(new Error(`${check.label}不足（找不到施放者角色）`), { code: 'insufficient_resource' });
@@ -443,41 +497,10 @@ export function consumeCasterResourceInState(rawState, {
 
   const beforeCurrent = check.current;
   const deductAmount = check.infinite ? 0 : Math.min(beforeCurrent, check.amount);
-  let afterCurrent = beforeCurrent;
+  const afterCurrent = beforeCurrent - deductAmount;
   if (deductAmount > 0) {
-    if (check.type === 'ammo') {
-      const targetItem = findActorAmmoItem(actor, { itemId: check.itemId, itemName: check.itemName });
-      if (targetItem) {
-        const nextQty = Math.max(0, finiteNonNegativeInt(targetItem.quantity, 0) - deductAmount);
-        const result = performActorOperation(actor, { type: 'item.upsert', item: { ...targetItem, quantity: nextQty } }, { ruleset });
-        if (result?.changed) {
-          afterCurrent = nextQty;
-          if (token) {
-            writeResolvedActorBack({ world, scene, token, actor, ruleset });
-          } else {
-            const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
-            if (idx >= 0) world.actors[idx] = actor;
-          }
-          syncEntitySystemMirror(state, world, scene);
-        }
-      }
-    } else {
-      const op = check.type === 'spellSlot'
-        ? casting ? { ...casting, type: 'casting.spend', spellId: action.id, level: check.spellLevel }
-          : { type: 'spellSlot.step', level: check.spellLevel, amount: -deductAmount }
-        : { type: 'resource.step', resourceId: check.resourceId, amount: -deductAmount };
-      const result = performActorOperation(actor, op, { ruleset });
-      if (result?.changed) {
-        afterCurrent = Number.isFinite(Number(result.value)) ? Number(result.value) : Math.max(0, beforeCurrent - deductAmount);
-        if (token) {
-          writeResolvedActorBack({ world, scene, token, actor, ruleset });
-        } else {
-          const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
-          if (idx >= 0) world.actors[idx] = actor;
-        }
-        syncEntitySystemMirror(state, world, scene);
-      }
-    }
+    changeCost({ state, world, scene, token, actor, ruleset }, check, beforeCurrent, -deductAmount,
+      casting && { ...casting, spellId: action.id });
   }
 
   const resourceConsumed = {
@@ -528,7 +551,7 @@ function changeAttackCharges(state, receipt, ruleset, refund) {
 
 export function spendAttackCharges(paid, casterTokenId, ledger, ruleset) {
   const charges = ledger?.get('strike');
-  if (!charges?.length || ruleset?.id !== 'pf1e') return;
+  if (!charges?.length || !ruleset?.combat?.attackCharges) return;
   const world = paid.state.preferences.worldV2;
   const token = world.scenes.find(s => s.id === world.activeSceneId).tokens.find(t => t.id === casterTokenId);
   paid.resourceConsumed ||= { type:'strike', label:'下一次攻击', amount:1, beforeCurrent:1, afterCurrent:0,
@@ -590,6 +613,7 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   const scene = world.scenes.find(item => String(item?.id) === String(world.activeSceneId)) || world.scenes[0];
   if (!scene) return { state, refunded: false, refundAmount: 0 };
 
+  if (world.ruleset) bindWorldRules(world, ruleset);
   if (resourceConsumed.attackCharges?.length) {
     changeAttackCharges(state, resourceConsumed, ruleset, true);
     if (resourceConsumed.type === 'strike') return { state, refunded: true, refundAmount: 1 };
@@ -599,83 +623,36 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
     return {state, refunded:true, refundAmount:1};
   }
   if (resourceConsumed.infinite === true) return { state, refunded: true, refundAmount: 0 };
-  const actualSpent = Math.max(0, Number(resourceConsumed.beforeCurrent) - Number(resourceConsumed.afterCurrent));
-  const requested = Number.isFinite(actualSpent)
-    ? (resourceConsumed.forced || resourceConsumed.type === 'ammo' ? actualSpent : Math.max(actualSpent, finiteNonNegativeInt(resourceConsumed.amount, 0)))
-    : finiteNonNegativeInt(resourceConsumed.amount, 0);
+  // Old receipts may only record deducted ammunition or a nominal cost.
+  // Whenever the two actual balances exist, even zero spent is authoritative.
+  const { beforeCurrent: before, afterCurrent: after, deducted, amount, casterActorId, actorLink, type } = resourceConsumed;
+  const requested = before != null && after != null
+    ? Math.max(0, Number(before) - Number(after))
+    : finiteNonNegativeInt(deducted ?? amount);
+  if (!Number.isFinite(requested)) costFailed(true);
   if (requested <= 0) return { state, refunded: true, refundAmount: 0 };
+  rejectBlockedCost(checkCostCapability(ruleset, type));
 
   const token = resourceConsumed.casterTokenId
     ? (scene.tokens || []).find(item => String(item?.id) === String(resourceConsumed.casterTokenId)) || null
     : null;
-  if ((resourceConsumed.quickSpell || resourceConsumed.activeCard) && (!token || token.actorId !== resourceConsumed.casterActorId
-    || (token.actorLink !== false) !== resourceConsumed.actorLink)) throw new Error('施法者已变化，无法返还法术位');
-  let actor = null;
-  if (token) {
-    try {
-      actor = clone(resolveTokenActor({ ...world, activeSceneId: scene.id }, token.id, { ruleset })?.actor || null);
-    } catch {
-      actor = null;
-    }
-  }
-  if (!actor && resourceConsumed.casterActorId) {
-    const base = (world.actors || []).find(item => String(item?.id) === String(resourceConsumed.casterActorId));
-    if (base) actor = clone(base);
-  }
-  if (!actor) return { state, refunded: false, refundAmount: 0 };
+  if ((resourceConsumed.quickSpell || resourceConsumed.activeCard) && (!token || token.actorId !== casterActorId
+    || (token.actorLink !== false) !== actorLink)) throw new Error('施法者已变化，无法返还法术位');
+  if (token && casterActorId && String(token.actorId) !== String(casterActorId)) costFailed(true);
+  if (actorLink != null && (token?.actorLink !== false) !== actorLink) costFailed(true);
+  const actor = token
+    ? resolveTokenActor({ ...world, activeSceneId: scene.id }, token.id, { ruleset })?.actor
+    : (world.actors || []).find(item => String(item?.id) === String(casterActorId));
+  if (!actor) costFailed(true);
 
-  if (resourceConsumed.type === 'ammo') {
-    const targetItem = findActorAmmoItem(actor, { itemId: resourceConsumed.itemId, itemName: resourceConsumed.itemName });
-    if (!targetItem) return { state, refunded: false, refundAmount: 0 };
-    const curQty = finiteNonNegativeInt(targetItem.quantity, 0);
-    const nextQty = curQty + requested;
-    const result = performActorOperation(actor, { type: 'item.upsert', item: { ...targetItem, quantity: nextQty } }, { ruleset });
-    if (result?.changed) {
-      if (token) writeResolvedActorBack({ world, scene, token, actor, ruleset });
-      else {
-        const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
-        if (idx >= 0) world.actors[idx] = actor;
-      }
-      syncEntitySystemMirror(state, world, scene);
-    }
-    return { state, refunded: true, refundAmount: requested, beforeCurrent: curQty, afterCurrent: nextQty };
-  }
-
-  let beforeCurrent = 0;
-  let effectiveMax = 0;
-  if (resourceConsumed.type === 'spellSlot') {
-    const info = readSpellSlotCurrentMax(actor, resourceConsumed.spellLevel, ruleset,
-      resourceConsumed.castingSourceId ? resourceConsumed : null);
-    if (info.unavailable) return { state, refunded: false, refundAmount: 0 };
-    beforeCurrent = info.current;
-    effectiveMax = info.max;
-  } else if (resourceConsumed.type === 'resource' && resourceConsumed.resourceId) {
-    const info = readActorResourceCurrentMax(actor, resourceConsumed.resourceId, ruleset);
-    if (!info) return { state, refunded: false, refundAmount: 0 };
-    beforeCurrent = info.current;
-    effectiveMax = info.max;
-  } else {
-    return { state, refunded: false, refundAmount: 0 };
-  }
-
-  const refundAmount = effectiveMax > 0 ? Math.max(0, Math.min(requested, effectiveMax - beforeCurrent)) : requested;
+  const info = readCostBalance(actor, resourceConsumed, ruleset);
+  if (info?.unavailable) return { state, refunded: false, refundAmount: 0 };
+  if (!info) costFailed(true);
+  const { current: beforeCurrent, max } = info;
+  const refundAmount = max > 0 ? Math.max(0, Math.min(requested, max - beforeCurrent)) : requested;
   if (refundAmount > 0) {
-    const op = resourceConsumed.type === 'spellSlot'
-      ? resourceConsumed.castingSourceId
-        ? { ...resourceConsumed, type: 'casting.refund', level: resourceConsumed.spellLevel }
-        : { type: 'spellSlot.step', level: resourceConsumed.spellLevel, amount: refundAmount }
-      : { type: 'resource.step', resourceId: resourceConsumed.resourceId, amount: refundAmount };
-    const result = performActorOperation(actor, op, { ruleset });
-    if (!result?.changed) return { state, refunded: false, refundAmount: 0 };
-    if (result?.changed) {
-      if (token) {
-        writeResolvedActorBack({ world, scene, token, actor, ruleset });
-      } else {
-        const idx = (world.actors || []).findIndex(item => String(item?.id) === String(actor.id));
-        if (idx >= 0) world.actors[idx] = actor;
-      }
-      syncEntitySystemMirror(state, world, scene);
-    }
+    changeCost({ state, world, scene, token, actor, ruleset }, resourceConsumed, beforeCurrent, refundAmount,
+      resourceConsumed.castingSourceId ? resourceConsumed : null);
   }
 
   return {
@@ -731,7 +708,7 @@ function resolveStatusScope(definition, token) {
 }
 
 function writeResolvedActorBack({ world, scene, token, actor, ruleset }) {
-  if (token.actorLink === false) {
+  if (token?.actorLink === false) {
     const baseActor = (world.actors || []).find(item => String(item?.id) === String(token.actorId));
     if (!baseActor) return false;
     const fromResolved = ruleset?.actor?.instances?.fromResolved;
@@ -746,7 +723,7 @@ function writeResolvedActorBack({ world, scene, token, actor, ruleset }) {
     }
     return true;
   }
-  const idx = (world.actors || []).findIndex(item => String(item?.id) === String(token.actorId));
+  const idx = (world.actors || []).findIndex(item => String(item?.id) === String(token?.actorId ?? actor.id));
   if (idx < 0) return false;
   world.actors[idx] = actor;
   return true;
@@ -770,6 +747,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   if (!plainObject(world) || !Array.isArray(world.scenes)) {
     throw Object.assign(new Error('World 尚未初始化'), { code: 'world_v2_required' });
   }
+  if (world.ruleset) bindWorldRules(world, ruleset);
   const activeSceneIndex = world.scenes.findIndex(item => String(item?.id) === String(world.activeSceneId));
   if (activeSceneIndex < 0) {
     throw Object.assign(new Error('活动场景不存在'), { code: 'scene_not_found' });
@@ -779,7 +757,8 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   const overrides = normalizeTargetOverrides(targetOverrides);
   if ((resolution.quickSpell || resolution.activeCard) && resolution.sceneId !== scene.id) throw new Error('请返回施法场景后再结算');
   const maneuver = prepareManeuver(resolution, world, scene, overrides, ruleset);
-  if (ruleset?.id === 'pf1e') {
+  const combat = ruleset?.combat;
+  if (combat?.restoreMissingDefinitions) {
     // Old saves may predate a built-in condition. Never replace a GM's definition.
     const defs = world.statusDefinitions ||= [];
     const known = new Set(defs.map(d=>d.id));
@@ -847,14 +826,9 @@ export function applyActionResolutionToState(rawState, rawResolution, {
     }
     const actor = clone(resolved.actor);
     const healthContext = { ruleset, resolvingAction:true, effects: resolveActorEffects(actor, world.statusDefinitions) };
-    if (resolution.stabilization && ruleset?.id === 'pf1e') {
-      const {health} = ruleset.actor.derive(actor,healthContext);
-      if (!health.dying || health.current !== resolution.stabilization.current) {
-        throw Object.assign(new Error('稳定检定后伤势已改变，请取消旧检定'), {code:'stabilization_changed'});
-      }
-    }
+    if (resolution.stabilization) combat?.validateStabilization?.(actor, healthContext, resolution.stabilization);
     const checks = targetEntry.attackChecks || targetEntry.spellChecks || [targetEntry.check];
-    const spent = ruleset?.id === 'pf1e' && spendProtection(actor, [
+    const spent = combat?.spendProtection?.(actor, [
       ...(override.damage === undefined ? targetEntry.damageSegments || [] : []),
       ...checks.filter(c => c?.image).map(c => ({ image:c.image })),
       ...checks.filter(c=>c?.ride?.use).map(c=>({ride:c.ride.use})),
@@ -926,7 +900,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       }
     }
 
-    const pools = ruleset?.id === 'pf1e' ? poolDeltas(resolved.actor, actor) : [];
+    const pools = combat?.poolDeltas?.(resolved.actor, actor) ?? [];
     if (healthChanged || spent) {
       writeResolvedActorBack({ world, scene, token, actor, ruleset });
     }
@@ -957,7 +931,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       }
       if (!woundDelta) {
         healthDelta = {
-          ...(ruleset?.id === 'pf1e' && oldStable !== actor.system.runtime.health.stabilizedAt && { stableBefore:oldStable ?? null,stableAfter:actor.system.runtime.health.stabilizedAt ?? null }),
+          ...(combat?.validateStabilization && oldStable !== actor.system.runtime.health.stabilizedAt && { stableBefore:oldStable ?? null,stableAfter:actor.system.runtime.health.stabilizedAt ?? null }),
           current: (Number(afterHealth.current) || 0) - (Number(beforeHealth.current) || 0),
           temp: (Number(afterHealth.temp) || 0) - (Number(beforeHealth.temp) || 0)
             - (afterHealth.tempFromEffects || 0) + (beforeHealth.tempFromEffects || 0),
@@ -991,25 +965,9 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       return true;
     });
     const removeOps = override.removeStatuses !== undefined ? override.removeStatuses : (targetEntry.removeStatuses || []);
-    if (ruleset?.id === 'pf1e' && healthDelta?.current && override.removeStatuses === undefined &&
-        actor.effects?.some(fx=>fx.definitionId === 'pf1e-stabilized') && !removeOps.some(op=>op.statusId === 'pf1e-stabilized')) {
-      removeOps.push({statusId:'pf1e-stabilized',trigger:'always'});
-      targetEntry.removeStatuses = removeOps;
-    }
-    if (ruleset?.id==='pf1e' && appliedHealing>0 && (resolution.quickSpell || resolution.activeCard) &&
-        override.removeStatuses===undefined) {
-      for (const id of ['pf1e-bleed','pf1e-bleeding-critical','pf1e-ongoing-deadly-finale','pf1e-spike-wound']) {
-        if (actor.effects?.some(fx=>fx.definitionId===id) && !removeOps.some(op=>op.statusId===id))
-          removeOps.push({statusId:id,trigger:'always'});
-      }
-      targetEntry.removeStatuses=removeOps;
-    }
-    if (ruleset?.id === 'pf1e' && appliedDamage > 0 && override.removeStatuses === undefined &&
-        actor.effects?.some(fx => fx.definitionId === 'pf1e-sleeping' && fx.enabled !== false) &&
-        !removeOps.some(op => op.statusId === 'pf1e-sleeping')) {
-      removeOps.push({statusId:'pf1e-sleeping',trigger:'always'});
-      targetEntry.removeStatuses = removeOps;
-    }
+    if (override.removeStatuses === undefined && combat?.removals?.({
+      actor, resolution, removeOps, healthDelta, appliedHealing, appliedDamage,
+    })) targetEntry.removeStatuses = removeOps;
     const warnings = [];
     const appliedStatuses = [];
     const removedStatuses = [];
@@ -1045,13 +1003,14 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       }
       const existingBefore = readTargetEffects(targetSpec).find(fx => String(fx?.definitionId || fx?.statusId) === statusId) || null;
       const stacksBefore = existingBefore ? Math.max(1, Math.floor(Number(existingBefore.stacks) || 1)) : 0;
-      if (statusId==='pf1e-bleed' && existingBefore && existingBefore.enabled!==false && op.stacks<=stacksBefore) continue;
+      const keepStrongest = existingBefore && existingBefore.enabled !== false && combat?.keepStrongest?.(statusId);
+      if (keepStrongest && op.stacks <= stacksBefore) continue;
       const durationBefore = existingBefore?.duration ? clone(existingBefore.duration) : null;
       const duration = op.duration && Number(op.duration.value) > 0
         ? { unit: op.duration.unit === 'turns' ? 'turns' : 'rounds', initial: Math.floor(Number(op.duration.value)), remaining: Math.floor(Number(op.duration.value)) }
         : undefined;
       try {
-        if (duration && op.note === '恶心重击' && durationBefore?.remaining) {
+        if (duration && combat?.extendDuration?.(op) && durationBefore?.remaining) {
           duration.initial = duration.remaining += durationBefore.remaining;
         }
         const periodic = (resolution.quickSpell || resolution.activeCard) && override.applyStatuses === undefined && {
@@ -1069,7 +1028,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
           type: 'status.apply',
           target: targetSpec,
           statusId,
-          stacks: statusId==='pf1e-bleed' && existingBefore && existingBefore.enabled!==false ?
+          stacks: keepStrongest ?
             Math.max(0,(op.stacks || 1)-stacksBefore) : Math.max(1, Math.min(99, Math.floor(Number(op.stacks) || 1))),
           ...(op.indefinite === true ? { indefinite: true } : duration ? { duration } : {}),
           ...(op.note ? { note: String(op.note) } : {}),
@@ -1268,6 +1227,7 @@ export function revertActionResolutionInState(rawState, rawResolution, {
   if (!plainObject(world) || !Array.isArray(world.scenes)) {
     throw Object.assign(new Error('World 尚未初始化'), { code: 'world_v2_required' });
   }
+  if (world.ruleset) bindWorldRules(world, ruleset);
   const scene = world.scenes.find(item => String(item?.id) === String(world.activeSceneId));
   if (!scene) throw Object.assign(new Error('活动场景不存在'), { code: 'scene_not_found' });
 
@@ -1288,7 +1248,7 @@ export function revertActionResolutionInState(rawState, rawResolution, {
     const paid = undo.resourceConsumed;
     if (refundResources && paid && !paid.infinite && paid.type !== 'strike') {
       const caster = read(paid.casterTokenId, paid.casterActorId, paid.actorLink);
-      const current = inspectActionResourceCost({ cost: { type: paid.type, itemId: paid.itemId, resourceId: paid.resourceId } }, caster, { ruleset });
+      const current = readCostBalance(caster, paid, ruleset);
       if (!current || current.current !== paid.afterCurrent) conflict();
     }
   }
@@ -1344,7 +1304,10 @@ export function revertActionResolutionInState(rawState, rawResolution, {
     const actor = clone(resolved.actor);
     let actorDirty = false;
     if (snap.pools?.length) {
-      restoreProtection(actor, snap.pools);
+      if (!ruleset?.combat?.restoreProtection) {
+        throw Object.assign(new Error('当前规则无法恢复战报中的防护资源'), { code: 'ruleset_capability_missing' });
+      }
+      ruleset.combat.restoreProtection(actor, snap.pools);
       actorDirty = true;
     }
 

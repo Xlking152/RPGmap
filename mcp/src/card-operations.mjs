@@ -1,4 +1,7 @@
 import { splitCardPack } from '../../src/actions/rule-card-pack.js';
+import { isLibraryPack } from '../../src/rule-cards/format.js';
+import { holdings } from '../../src/rule-cards/links.js';
+import { describeCard } from '../../src/rule-cards/presentation.js';
 import { actorUsesIndependentInstances } from '../../src/actor/classification.js';
 import { previewAbilityCast, previewSpellCast } from '../../src/actions/spell-cast.js';
 import { previewWeaponAttack } from '../../src/actions/weapon-attack.js';
@@ -99,7 +102,7 @@ function catalogForActor(pack, actor, args) {
   };
 }
 
-export function packPlan({ args, applying, snapshot, service, target, actor, token, effects }) {
+export function packPlan({ args, applying, snapshot, service, library, target, actor, token, effects }) {
   const pack = service?.pack;
   requireArg(pack, '该规则集尚未启用规则卡包', 'rule_cards_unavailable');
   requireArg(token || !actorUsesIndependentInstances(actor), '独立实例须指定 tokenId', 'instance_target_required');
@@ -112,11 +115,29 @@ export function packPlan({ args, applying, snapshot, service, target, actor, tok
     requireArg(!applying && args.previewId === undefined, '目录仅使用 preview_rule_card');
     return { summary: { ...identity, ...catalogForActor(pack, actor, args) } };
   }
+  if (args.action === 'held') {
+    requireArg(library && !applying && args.previewId === undefined,'持有目录仅使用 preview_rule_card');
+    if (args.instanceId !== undefined) {
+      requireKeys(args,['instanceId']);
+      const entry = library.get(actor,args.instanceId);
+      return {summary:{...identity,...entry,detail:describeCard(library,{actor,instanceId:args.instanceId})}};
+    }
+    requireKeys(args,['offset','limit']);
+    const {offset=0,limit=20} = args;
+    requireArg(Number.isInteger(offset) && offset >= 0 && Number.isInteger(limit) && limit > 0 && limit <= 60,'分页范围无效');
+    const list = [...holdings(actor.system)];
+    return {summary:{...identity,total:list.length,offset,items:list.slice(offset,offset+limit).map(({instance})=>{
+      const {packId,revision,card,template} = library.get(actor,instance.id);
+      return {instanceId:instance.id,cardId:card.id,name:card.name,packId,revision,enabled:instance.enabled,
+        modules:template.modules,actionId:instance.links.find(l=>l.collection==='actions')?.id};
+    })}};
+  }
   if (args.action === 'export') {
     requireKeys(args, ['part']);
     requireArg(!applying, '导出仅使用 preview_rule_card');
-    const { pack: file, unsupported } = pack.exportActor(actor);
-    const parts = splitCardPack(file);
+    const exported = library?.exportActor(actor);
+    const { pack: file, unsupported } = exported || pack.exportActor(actor);
+    const parts = exported ? (exported.packs.length ? exported.packs : [pack.wrap([])]) : splitCardPack(file);
     const part = args.part ?? 1;
     requireArg(Number.isInteger(part) && part >= 1 && part <= parts.length, '分包编号超出范围');
     return {
@@ -124,9 +145,27 @@ export function packPlan({ args, applying, snapshot, service, target, actor, tok
         ...identity,
         pack: parts[part - 1],
         unsupported,
-        ...(parts.length > 1 && { part, partCount: parts.length, totalCards: file.cards.length }),
+        ...(parts.length > 1 && { part, partCount: parts.length, totalCards: parts.reduce((n,p)=>n+p.cards.length,0) }),
       },
     };
+  }
+  const manage = args.action === 'manage';
+  if (manage || args.action === 'update' || args.action === 'import' && isLibraryPack(args.pack)) {
+    requireArg(library,'该规则集尚未启用通用规则卡','rule_cards_unavailable');
+    requireKeys(args, manage ? ['instanceId','change','overrides'] : args.action === 'import' ? ['pack','selections'] : ['pack']);
+    const trial = manage ? library.change(actor,args.instanceId,args.change,args.overrides) :
+      args.action === 'update' ? library.update(actor,args.pack) :
+      library.preview(actor,args.pack,args.selections === undefined ? {} : {selections:args.selections});
+    const previewId = previewKey(snapshot,['library',target,args.action,manage ? trial.operation : trial.pack,args.selections]);
+    if (applying) {
+      requirePreview(args,previewId);
+      requireArg(trial.changed,'角色已持有相同规则卡','duplicate_rule_card');
+    }
+    const {rows=[],changed,skipped=0} = trial;
+    return {summary:{...identity,status:'preview',action:args.action,previewId,changed,skipped,
+      ...(manage ? {name:trial.name,details:trial.details} : {packId:trial.pack.packId,version:trial.pack.revision,
+        rows:rows.slice(0,60).map(({id,...row})=>row),omitted:Math.max(0,rows.length-60)})},
+      ...(applying && {operation:{type:'actor.runtime.perform',payload:{...target,operation:trial.operation}}})};
   }
   const editing = ['replace', 'remove'].includes(args.action);
   const remove = args.action === 'remove';
@@ -228,6 +267,11 @@ export function useCardPlan({ args, applying, actor, token, snapshot, target, co
   const { actionId, targetIds = [], headingDeg, castingSourceId, preparedSlotId, energyType, effectChoice } = args;
   requireArg(typeof actionId === 'string' && !!actionId, '请指定已学主动卡的 actionId');
   const item = actor.system.actions?.find((a) => a.id === actionId);
+  if (!item) {
+    const held = [...holdings(actor.system)].find(({instance})=>instance.id===actionId);
+    if (held) requireArg(false, !held.instance.enabled ? '此卡已停用' :
+      held.instance.links.some(l=>l.collection==='actions') ? '请使用 held 返回的 actionId' : '此卡没有可施放的动作','card_not_ready');
+  }
   const card = item && active.fromAction(item);
   requireArg(card, '角色未学习该主动卡，或为旧自定义动作', 'rule_card_not_found');
   const kind = card.type;

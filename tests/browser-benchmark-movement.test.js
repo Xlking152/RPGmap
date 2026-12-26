@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMovementFastPathSystem } from '../src/movement/fast-path.js';
+import { registerRuntimeStateReader } from '../src/engine/state-access.js';
 import {
   browserBenchmarkMoveToken,
   browserBenchmarkMovementTarget,
@@ -42,8 +43,25 @@ function movementRuntime({ dispatchError = null, applyCommit = true } = {}) {
     emit() {}, on() { return () => {}; },
   };
   createMovementFastPathSystem().register(api);
-  return { api, writes, now: () => clock, token };
+  return { api, writes, now: () => clock, token, state };
 }
+
+test('movement reads scene identity without copying the world and still rejects a changed map', async t => {
+  const { api, state, writes, token } = movementRuntime();
+  t.after(registerRuntimeStateReader(api, () => state));
+  api.world.get = api.world.getActiveScene = api.getState = () => assert.fail('unexpected public snapshot');
+  const first = await api.movementFast.moveTokenPath([token.id], token.id, [{ x: 2900, y: 2500.5 }]);
+  assert.equal(first.committed, true);
+  assert.equal(writes[0].document.parent.id, state.preferences.worldV2.activeSceneId);
+  const pending = api.movementFast.moveTokenPath([token.id], token.id, [{ x: 2900, y: 2500 }]);
+  state.preferences.worldV2.scenes[0].mapPackage.version = '2';
+  assert.equal((await pending).code, 'scene_content_conflict');
+  api.ruleset = { id: 'example', version: '1' };
+  state.preferences.worldV2.ruleset = { id: 'example', version: '1', fingerprint: 'old' };
+  await assert.rejects(api.movementFast.moveTokenTo(token.id, { x: 2900, y: 2500 }),
+    { code: 'ruleset_package_version_conflict' });
+  assert.equal(writes.length, 1);
+});
 
 test('browser movement uses the real drag/WASD route entry and its current-origin precondition', async () => {
   const value = movementRuntime();

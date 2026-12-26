@@ -1,4 +1,5 @@
 import { escapeHtml } from './html.js';
+import { readRuntimeState } from '../engine/state-access.js';
 import { setTokenHidden } from '../token/properties.js';
 import { installStatusUiStyles, renderStatusStrip, resolveStatusUiSnapshot } from '../status/ui.js';
 import { describeActor } from '../actor/index.js';
@@ -306,23 +307,24 @@ export function createAppShellUiV2() {
       }
 
       function syncWorldSettingsControls() {
+        const settings = readRuntimeState(api).preferences?.worldV2?.settings;
         if (unitSelect) unitSelect.value = resolveActiveDistanceUnit(api);
         if (combatModeSelect) {
-          const mode = api.getState?.()?.preferences?.worldV2?.settings?.combatResolutionMode === 'gm-review'
+          const mode = settings?.combatResolutionMode === 'gm-review'
             ? 'gm-review'
             : 'auto';
           combatModeSelect.value = mode;
         }
         if (combatModeRow) combatModeRow.hidden = playerShell();
         if (sheetEditModeSelect) {
-          const editMode = api.getState?.()?.preferences?.worldV2?.settings?.playerSheetEditMode === 'direct'
+          const editMode = settings?.playerSheetEditMode === 'direct'
             ? 'direct'
             : 'approval';
           sheetEditModeSelect.value = editMode;
         }
         if (sheetEditModeRow) sheetEditModeRow.hidden = playerShell();
         if (infiniteAmmoCheckbox) {
-          infiniteAmmoCheckbox.checked = api.getState?.()?.preferences?.worldV2?.settings?.infiniteAmmo === true;
+          infiniteAmmoCheckbox.checked = settings?.infiniteAmmo === true;
         }
         if (infiniteAmmoRow) infiniteAmmoRow.hidden = playerShell();
       }
@@ -346,6 +348,7 @@ export function createAppShellUiV2() {
         const tokenId = api.selection.getPrimaryTokenId?.();
         const token = tokenId ? api.tokens.get(tokenId) : null;
         if (!token) {
+          if (currentPanel.firstElementChild?.classList.contains('ui-current-empty')) return;
           const empty = documentNode.createElement('div');
           empty.className = 'ui-current-empty';
           empty.innerHTML = `${renderUiIcon('mouse-pointer-2', { size: 30 })}<span>未选择棋子</span>`;

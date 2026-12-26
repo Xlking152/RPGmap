@@ -1,4 +1,5 @@
 import { MAX_STATUS_DURATION } from './limits.js';
+import { protectedStatus } from './targets.js';
 import { stableHash } from './stable-hash.js';
 export { stableHash };
 import { getCompatibilityRuleset } from '../ruleset/active-compat.js';
@@ -585,6 +586,17 @@ function applySingleOperation(entityState, message, context) {
     if (index >= 0) {
       const effect = target.effects[index];
       const expired = effect.expiredAt || effect.duration?.remaining === 0;
+      // A turn ticks more often than a round. A manual application cannot
+      // replace an unlimited or round-based debuff with a faster countdown.
+      if (context.manualPlayer && !expired && !effect.indefinite && duration && protectedStatus(definition) &&
+          (!effect.duration || (effect.duration.unit === 'rounds' && duration.unit === 'turns'))) {
+        throw statusError('不能用限时效果缩短原减益，请申请 GM 解除', 'status_removal_requires_gm');
+      }
+      if (expired) {
+        effect.id = context.idFactory?.() || reducerId();
+        effect.createdAt = cleanText(context.now) || new Date().toISOString();
+        effect.source = plainObject(message.source) ? clone(message.source) : clone(context.source || { role: 'offline' });
+      }
       effect.stacks = Math.min(definition.maxStacks, (expired ? 0 : (Number(effect.stacks) || 1)) + amount);
       effect.enabled = true;
       if (indefinite || effect.indefinite) {
@@ -662,7 +674,7 @@ function cloneStatusOperationInput(rawEntityState, message) {
   for (const operation of operations) {
     const target = plainObject(operation?.target) ? operation.target : operation;
     const scope = String(target?.scope || '');
-    const targetId = String(target?.targetId || '');
+    const targetId = cleanText(target?.targetId ?? target?.id);
     if (scope === 'actor') actorIds.add(targetId);
     else if (scope === 'token') tokenIds.add(targetId);
     else if (scope === 'syntheticActor') syntheticIds.add(targetId);
@@ -672,17 +684,17 @@ function cloneStatusOperationInput(rawEntityState, message) {
     : actor);
   state.tokens = state.tokens.map(token => {
     const id = String(token?.id || '');
-    if (tokenIds.has(id)) return { ...token, effects: clone(token.effects || []) };
-    if (syntheticIds.has(id)) {
-      return {
-        ...token,
-        actorDelta: {
-          ...(plainObject(token.actorDelta) ? token.actorDelta : {}),
-          effects: clone(token.actorDelta?.effects || []),
-        },
-      };
-    }
-    return token;
+    const local = tokenIds.has(id);
+    const independent = syntheticIds.has(id);
+    if (!local && !independent) return token;
+    // One batch may edit both lists. Copy each before any operation runs.
+    const copy = { ...token };
+    if (local) copy.effects = clone(token.effects || []);
+    if (independent) copy.actorDelta = {
+      ...(plainObject(token.actorDelta) ? token.actorDelta : {}),
+      effects: clone(token.actorDelta?.effects || []),
+    };
+    return copy;
   });
   return state;
 }

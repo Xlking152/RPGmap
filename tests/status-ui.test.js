@@ -224,3 +224,24 @@ test('status editor retains the fourth column and refuses missing values or unre
     assert.throws(() => parseStatusDefinitionChanges(input), /第 1 行/);
   }
 });
+
+test('enemy status controls distinguish siblings, actor effects and token-only effects, with no template writes', () => {
+  const actor = { id:'foe',type:'monster' };
+  const tokens = ['north','south'].map(id=>({id,actorId:actor.id,actorLink:false,name:'守卫'}));
+  const api = {status:{
+    getDefinitions:()=>[
+      {id:'fear',name:'恐惧',scopes:['actor'],category:'debuff'},
+      {id:'mark',name:'标记',scopes:['token'],category:'debuff'},
+    ],
+    resolve:({tokenId})=>tokenId ? {actorStatuses:[{id:'effect-'+tokenId,definitionId:'fear'}]} : {},
+  }};
+  const sheet = renderActorStatusSheet({api,actor,tokens,canManage:true,selectedTokenIds:['south']});
+  assert.match(sheet,/守卫 #1/);
+  assert.match(sheet,/守卫 #2 · 已选/);
+  assert.match(sheet,/data-status-action="quick-apply" data-status-scope="syntheticActor" data-status-target="south" data-status-definition="fear"/);
+  assert.match(sheet,/data-status-action="quick-apply" data-status-scope="token" data-status-target="south" data-status-definition="mark"/);
+  assert.match(sheet,/data-status-palette-scope><option value="syntheticActor".*<option value="token"/);
+  const empty = renderActorStatusSheet({api,actor,tokens:[],canManage:true});
+  assert.ok(!empty.includes('data-status-target="foe"'));
+  assert.match(empty,/先放置/);
+});

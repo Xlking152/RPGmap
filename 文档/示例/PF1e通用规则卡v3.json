@@ -1,0 +1,45 @@
+{
+  "kind": "rule-card-pack",
+  "version": 3,
+  "ruleset": "pf1e",
+  "packId": "pf1e-learning-example",
+  "revision": "1.0",
+  "templates": [
+    {
+      "id": "training",
+      "extends": "active",
+      "name": "武学卡",
+      "labels": { "use": "出招", "learn": "习得" },
+      "fields": [{ "id": "school", "label": "门派", "type": "text", "default": "演武堂" }]
+    },
+    {
+      "id": "blade",
+      "extends": "training",
+      "name": "剑法",
+      "modules": ["active", "passive"],
+      "fields": [{ "id": "school", "label": "师承" }]
+    }
+  ],
+  "cards": [
+    {
+      "id": "instructions",
+      "templateId": "text",
+      "name": "练习须知",
+      "description": "先选定练习用的武器。\n演练结束后，由 GM 裁定是否完成训练。"
+    },
+    {
+      "id": "blade-basics",
+      "templateId": "blade",
+      "name": "剑术入门",
+      "summary": "登记长剑攻击和武器专攻。",
+      "description": "先练握剑与收势，再练配合步法出剑。\n学习时指定专攻武器，本例选长剑。",
+      "source": "通用规则卡测试示例",
+      "instructions": "由 GM 核对学习条件。专攻只作用于所选武器。",
+      "tags": ["演练", "剑术"],
+      "modules": {
+        "active": { "type": "weapon", "ref": "pf1e-longsword" },
+        "passive": { "ref": "chm-feat-武器专攻" }
+      }
+    }
+  ]
+}

@@ -14,6 +14,7 @@ import { evaluateRoofAutoHideZones } from '../src/engine/floors.js';
 import { normalizeActionDefinition } from '../src/actions/model.js';
 import { createMcpRuntime } from '../mcp/src/runtime.mjs';
 import { applyWorldOperations } from '../src/world/operations.js';
+import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
 import { infiniteHorrorRuleset } from '../src/rulesets/infinite-horror/index.js';
 import { createSceneRenderer } from '../src/render/scene-renderer.js';
 
@@ -239,7 +240,11 @@ test('frontier tavern 1F stairs portal position triggers roof auto-hide', async 
   assert.ok(hiddenZoneIds.has('tavern-main-roof'), 'Roof must auto-hide when token stands at 1F stairs portal');
 });
 
-test('MCP cast_area_attack supports destructionMode, damageType, maxMaterialTier and reports summary', async () => {
+for (const [worldRule, ruleset] of [
+  [pf1eRuleset, pf1eRuleset],
+  [infiniteHorrorRuleset, infiniteHorrorRuleset],
+  [pf1eRuleset, infiniteHorrorRuleset],
+]) test(`MCP cast_area_attack supports destructionMode, damageType, maxMaterialTier and reports summary (${worldRule.id} / ${ruleset.id})`, async () => {
   const map = createFixture();
   let worldState = {
     worldId: 'w-p5',
@@ -247,7 +252,7 @@ test('MCP cast_area_attack supports destructionMode, damageType, maxMaterialTier
     state: {
       preferences: {
         worldV2: {
-          schemaVersion: 4, id: 'w-p5', name: 'P5', ruleset: { id: 'pf1e', version: '1.0.0' }, activeSceneId: 's1',
+          schemaVersion: 4, id: 'w-p5', name: 'P5', ruleset: { id: worldRule.id, version: worldRule.version }, activeSceneId: 's1',
           actors: [{ id: 'a1', name: '法师', type: 'pc', disposition: 'friendly', system: { hp: { value: 20, max: 20 } } }],
           scenes: [{ id: 's1', name: 'S1', mapId: map.id, mapVersion: map.version, tokens: [{ id: 't1', actorId: 'a1', name: '法师', placement: 'map', x: 2, y: 2 }], sceneEvents: [], attackAreas: [], markers: [] }],
         },
@@ -267,21 +272,28 @@ test('MCP cast_area_attack supports destructionMode, damageType, maxMaterialTier
     getWorld: () => worldState,
     getMapForScene: () => mcpMap,
     getMapById: () => mcpMap,
-    getRuleset: () => infiniteHorrorRuleset,
+    getRuleset: () => ruleset,
     createDamagePreview,
     commitDamageEvent,
     commitProgressiveDamageEvent,
     commitOperations: async (payload) => {
       const ops = Array.isArray(payload) ? payload : payload.operations;
-      const applied = applyWorldOperations(worldState.state, ops, { ruleset: infiniteHorrorRuleset, mapPackage: mcpMap, source: { role: 'gm' } });
+      const applied = applyWorldOperations(worldState.state, ops, { ruleset, mapPackage: mcpMap, source: { role: 'gm' } });
       worldState = { ...worldState, revision: worldState.revision + 1, state: applied.state };
       return { revision: worldState.revision, results: applied.results };
     },
   });
-  const res = await mcp.callTool('cast_area_attack', {
+  const cast = () => mcp.callTool('cast_area_attack', {
     shape: 'circle', origin: { x: 12, y: 9 }, radius: 8,
     destructionEnabled: true, destructionMode: 'to_rubble', damageType: 'bludgeoning', maxMaterialTier: 'wood',
   });
+  if (worldRule !== ruleset) {
+    const before = structuredClone(worldState);
+    await assert.rejects(cast, { code:'world_ruleset_reload_required' });
+    assert.deepEqual(worldState, before);
+    return;
+  }
+  const res = await cast();
   const summary = JSON.parse(res.content[0].text);
   assert.equal(summary.destructionApplied, true);
   assert.equal(summary.destructionMode, 'to_rubble');

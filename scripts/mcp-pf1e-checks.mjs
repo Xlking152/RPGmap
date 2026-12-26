@@ -247,13 +247,36 @@ export async function exerciseRules(ctx) {
     assert.equal(await rounds(), 2);
   });
 
+  let noteInstance;
+  const noteDetail = () => preview({ action: 'held', instanceId: noteInstance });
+  await step('导入 v3 文字卡，核对目录、个性化、版本更新和可分享的原定义', async () => {
+    const notes = await example('纯文字见闻包');
+    await useCard({ action: 'import', pack: notes });
+    assert.equal((await preview({ action: 'import', pack: notes })).changed, 0);
+    noteInstance = (await preview({ action: 'held' })).items.find(r => r.packId === notes.packId).instanceId;
+    const saved = await noteDetail();
+    assert.equal(saved.template.name, '见闻卡');
+    assert.equal(saved.detail.description, notes.cards[0].description);
+    await useCard({ action: 'manage', instanceId: noteInstance, change: 'customize', overrides: { description: '个人航行记录' } });
+    const revised = { ...notes, revision: '2', cards: [{ ...notes.cards[0], description: '修订后的进港说明' }] };
+    await useCard({ action: 'update', pack: revised });
+    const item = await noteDetail();
+    assert.equal(item.detail.description, '个人航行记录');
+    assert.equal(item.definition.description, revised.cards[0].description);
+    const exported = await preview({ action: 'export' });
+    const parts = [exported.pack];
+    for (let part = 2; part <= exported.partCount; part++) parts.push((await preview({ action: 'export', part })).pack);
+    assert.deepEqual(parts.find(p => p.packId === notes.packId), revised);
+    assert.ok(!JSON.stringify(parts).includes('个人航行记录'));
+  });
+
   const snapshot = async () => {
     const state = await map();
     const hero = await sheet();
     return {
       worldId: state.worldId, sceneId: state.sceneId, revision: state.revision,
       position: await position(), markers: state.markers, hero: hero.actorId,
-      cards: (await preview({ action: 'export' })).pack,
+      cards: (await preview({ action: 'export' })).pack, note: (await noteDetail()).detail,
       hp: await hp(), inventory: (await sheet(foe)).inventory, slots: hero.spellSlots, rounds: await rounds(),
     };
   };
@@ -292,5 +315,7 @@ export async function exerciseRules(ctx) {
     assert.equal((await stance()).enabled, false);
     assert.deepEqual((await aim()).attackBonuses, [3]);
     stats.stanceRounds = [3, 2, saved.rounds, 1, 0];
+    await useCard({ action: 'manage', instanceId: noteInstance, change: 'remove' });
+    assert.equal((await preview({ action: 'held' })).total, 0);
   });
 }

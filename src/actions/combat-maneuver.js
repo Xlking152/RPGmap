@@ -3,6 +3,7 @@ import { buildActionResolutionData, applyActionResolutionToState, revertActionRe
   consumeCasterResourceInState, spendAttackCharges, formatActionSummaryText } from './resolution.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
+import { bindWorldRules } from '../ruleset/context.js';
 
 function fail(code, message) { throw Object.assign(new Error(message), { code }); }
 
@@ -20,6 +21,7 @@ function resolveSceneManeuver(state, payload, context, preview) {
   const { source, ruleset, mapPackage, now = new Date().toISOString() } = context;
   const { action, sceneId, casterTokenId, targetTokenId, maneuver, resolutionId } = payload;
   if (!['gm','offline'].includes(source?.role)) fail('maneuver_gm_only','仅 GM 可直接结算战技');
+  if (world.ruleset) bindWorldRules(world, ruleset);
   if (!scene || scene.id !== sceneId) fail('scene_content_conflict','当前场景已切换');
   if (typeof resolutionId !== 'string' || !resolutionId.trim() || resolutionId.length > 160)
     fail('invalid_resolution_id','请提供结算标识');
@@ -43,7 +45,7 @@ function resolveSceneManeuver(state, payload, context, preview) {
       resolveTokenFloorId(casterToken, mapPackage) !== resolveTokenFloorId(targetToken, mapPackage))
     fail('invalid_maneuver_target','请在当前楼层选择两个不同的棋子');
   const casterActor = resolveTokenActor(world, casterTokenId, { ruleset }).actor;
-  const profile = ruleset?.actions?.maneuverProfile?.({ id:'chm-combat-' + maneuver }, casterActor);
+  const profile = ruleset?.combat?.maneuver?.(maneuver, casterActor);
   if (!profile) fail('invalid_maneuver','当前规则集不支持此战技');
   const protectionLedger = new Map();
   const pipeline = executeActionPipeline({ action:profile, casterToken, casterActor, origin:casterToken,

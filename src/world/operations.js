@@ -1,3 +1,4 @@
+import { bindWorldRules } from '../ruleset/context.js';
 import { deriveWorldOperations } from "./operation-intents.js";
 export { deriveWorldOperations } from "./operation-intents.js";
 import {
@@ -64,9 +65,10 @@ import { validateDoorInteraction } from '../interaction/door-authority.js';
 import { resolveWindowTraversal, listSceneWindows, distanceTokenToWindowMeters, WINDOW_TRAVERSE_MAX_RANGE_METERS } from '../interaction/window-authority.js';
 import { normalizeJournalEntry } from '../journal/model.js';
 import { isCurrentRuntimeOperationInput } from '../engine/state-access.js';
-import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
-import { registeredInfiniteHorrorRuleset } from '../ruleset/index.js';
+import { ruleProfile } from '../ruleset/execution-profile.js';
+import { legacyInstanceVariants } from './package-upgrades.js';
 import { createDefaultSceneSettings } from './scene-defaults.js';
+import { assertWorldPacks, editWorldPacks } from '../rule-cards/revisions.js';
 import { MAX_ACTOR_ACTIONS, validateActionDefinition } from '../actions/model.js';
 import {
   DEFAULT_LIGHT_COLOR,
@@ -112,6 +114,7 @@ export const WORLD_OPERATION_CACHE_LIMIT = 512;
 const OPERATION_TYPES = new Set([
   'world.rename',
   'world.settings.patch',
+  'world.ruleCard.install', 'world.ruleCard.remove',
   'world.action.upsert',
   'world.action.remove',
   'world.folder.upsert',
@@ -199,6 +202,7 @@ const CHAT_STATE_HOOKS = ['prepareOperation', 'onOperationApplied', 'applyStatus
   'validateTokenMovePath', 'describeVision', 'mapForScene', 'computeFogExploration'];
 const COPY_ON_WRITE_TYPES = new Set([
   'world.settings.patch',
+  'world.ruleCard.install', 'world.ruleCard.remove',
   'world.action.upsert',
   'world.action.remove',
   'world.folder.upsert',
@@ -215,6 +219,7 @@ const COPY_ON_WRITE_TYPES = new Set([
 const TOKEN_POSITION_TYPES = new Set(['token.move', 'token.reposition']);
 const GRANULAR_OPERATION_TYPES = new Set([
   'world.settings.patch',
+  'world.ruleCard.install', 'world.ruleCard.remove',
   'world.action.upsert',
   'world.action.remove',
   'world.folder.upsert',
@@ -231,14 +236,12 @@ const GRANULAR_OPERATION_TYPES = new Set([
 ]);
 
 const clone = structuredClone;
-const privateSceneVisionDescribe = infiniteHorrorRuleset.vision.describe;
 const immutableFogResetScopeKey = Symbol('immutable Fog reset scope');
 
 function immutableFogResetContext(context) {
   return context.trustedOperationHooks === true
     && typeof context.isCanonicalData === 'function'
-    && (context.ruleset === infiniteHorrorRuleset || context.ruleset === registeredInfiniteHorrorRuleset)
-    && context.ruleset.vision?.describe === privateSceneVisionDescribe;
+    && ruleProfile(context.ruleset)?.actorOnlyVision === true;
 }
 
 function cloneProjection(value) {
@@ -362,9 +365,7 @@ function privateSceneEventsInput(rawState, operations, context) {
   if (operations.length !== 1 || operations[0].type !== 'scene.content.replace'
     || !isCurrentRuntimeOperationInput(context.runtimeOperationInputProof, rawState, context)) return false;
   // Unknown Rulesets may mutate the Actor/Scene supplied to their describer.
-  // Only the actual built-in implementation has the internal read-only contract.
-  if (![infiniteHorrorRuleset, registeredInfiniteHorrorRuleset].includes(context.ruleset)
-    || context.ruleset.vision?.describe !== privateSceneVisionDescribe
+  if (ruleProfile(context.ruleset)?.actorOnlyVision !== true
     || context.source?.role !== 'offline'
     || (context.source.source !== undefined && typeof context.source.source !== 'string')
     || Object.keys(context.source).some(key => !['role', 'source'].includes(key))) return false;
@@ -512,13 +513,15 @@ function allActorTokens(world, actorId) {
     .map(token => ({ scene, token })));
 }
 
-function assertVariantsRemainUsable(previousActor, nextActor, tokens) {
-  const previousIds = new Set((previousActor?.system?.forms || []).map(form => String(form?.id ?? '')));
-  const nextIds = new Set((nextActor?.system?.forms || []).map(form => String(form?.id ?? '')));
+function assertVariantsRemainUsable(previousActor, nextActor, tokens, ruleset) {
+  const hooks = ruleset?.actor?.instances;
+  const variants = hooks?.variantIds && hooks?.selectedVariantId ? hooks : legacyInstanceVariants;
+  const ids = actor => new Set(variants.variantIds(actor).map(id => String(id ?? '')));
+  const previousIds = ids(previousActor), nextIds = ids(nextActor);
   const removed = new Set([...previousIds].filter(id => id && !nextIds.has(id)));
   if (!removed.size) return;
   const used = tokens.find(({ token }) => token.actorLink === false
-    && removed.has(String(token.actorDelta?.system?.currentFormId ?? '')));
+    && removed.has(String(variants.selectedVariantId(token.actorDelta) ?? '')));
   if (used) fail(`Variant is used by Token ${used.token.id}`, 'variant_in_use');
 }
 
@@ -585,7 +588,7 @@ function applyStatusProjectionToWorld(state, operation) {
     : [operation.payload];
   for (const item of items) {
     const target = item.target || item;
-    const id = target.targetId || target.id;
+    const id = String(target.targetId ?? target.id).trim();
     if (target.scope === 'actor') actorIds.push(id);
     else if (target.scope) tokenIds.push(id);
   }
@@ -895,6 +898,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return { action: type, worldId: String(world.id), settings: clone(next) };
   }
 
+  if (type === 'world.ruleCard.install' || type === 'world.ruleCard.remove') {
+    if (!['gm','offline'].includes(context.source?.role)) fail('仅 GM 可以管理世界共享卡包','permission_denied');
+    const changed = editWorldPacks(world,payload,context.ruleset,type === 'world.ruleCard.remove');
+    return { action:type, worldId:world.id, packId:payload.packId || payload.pack?.packId, changed };
+  }
+
   if (type === 'world.action.upsert') {
     const validated = validateActionDefinition(payload.action);
     if (!validated.valid) fail(validated.errors.join('; '), 'invalid_action');
@@ -992,7 +1001,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
 
   if (type === 'actor.action.upsert' || type === 'actor.action.remove') {
     const requestedId = String(type === 'actor.action.upsert' ? payload.action?.id : payload.actionId).trim();
-    if (context.ruleset?.id === 'pf1e' && requestedId.startsWith('pf1e-power-'))
+    if (context.ruleset?.combat?.grantedAction?.(requestedId))
       fail('资源授予的能力随来源更新，请调整对应特性', 'card_edit_required');
     const tokenId = payload.tokenId == null || payload.tokenId === '' ? null : identifier(payload.tokenId, 'tokenId');
     const scene = tokenId ? (payload.sceneId ? sceneById(world, payload.sceneId) : activeScene(world)) : null;
@@ -1004,6 +1013,14 @@ function applyCanonicalOperation(state, operation, context = {}) {
     if (!actorId) fail(`${type} requires actorId or tokenId`);
     if (tokenRecord && String(tokenRecord.token.actorId) !== actorId) {
       fail('Actor does not own this token', 'actor_token_mismatch');
+    }
+
+    const library = context.ruleset?.actor?.cardLibrary;
+    if (library) {
+      const cardLibrary = syntheticToken?.actorDelta?.system?.cardLibrary ?? actorById(world, actorId).actor.system?.cardLibrary;
+      if (library.linkedCard({ cardLibrary }, 'actions', requestedId)) {
+        fail('请通过持有的通用规则卡调整此动作', 'card_edit_required');
+      }
     }
 
     let targetContainer = null;
@@ -1136,7 +1153,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       if (actorUsesIndependentInstances(actor) && instances.some(({ token }) => token.actorLink !== false)) {
         fail('Independent Actor templates require detached Token instances', 'instance_detach_required');
       }
-      assertVariantsRemainUsable(previous, actor, instances);
+      assertVariantsRemainUsable(previous, actor, instances, context.ruleset);
       for (const { token } of instances) {
         if (token.actorLink !== false) continue;
         token.actorDelta = rebaseActorDelta(previous, actor, token.actorDelta, { ruleset: context.ruleset });
@@ -1216,15 +1233,17 @@ function applyCanonicalOperation(state, operation, context = {}) {
   if (type === 'actor.runtime.perform') {
     const scene = sceneById(world, payload.sceneId);
     const runtimeOperation = object(payload.operation, 'actor.runtime.perform.operation');
+    if (!context.ruleset) fail('Actor runtime operation requires Ruleset', 'ruleset_required');
+    const scope = bindWorldRules(world, context.ruleset);
     // Resolve the current scoped actor after prior operations in this transaction.
     const applyRuntime = (actor, token) => performActorOperation(actor, runtimeOperation, {
-      ...context, actor, token, effects: resolveActorEffects(actor, world.statusDefinitions),
+      ...context, scope, actor, token, effects: resolveActorEffects(actor, world.statusDefinitions),
     });
     if (payload.tokenId != null) {
       const { index, token } = tokenById(scene, payload.tokenId);
+      if (payload.actorId && payload.actorId !== token.actorId) fail('棋子对应的角色已变化', 'actor_token_mismatch');
       const baseRecord = actorById(world, token.actorId);
       if (token.actorLink === false) {
-        if (!context.ruleset) fail('Actor runtime operation requires Ruleset', 'ruleset_required');
         const currentDelta = normalizeActorDelta(baseRecord.actor, token.actorDelta, { ruleset: context.ruleset });
         const resolved = normalizeActorDocument(mergeActorDelta(baseRecord.actor, currentDelta), { ruleset: context.ruleset });
         const applied = applyRuntime(resolved, token);
@@ -1247,7 +1266,6 @@ function applyCanonicalOperation(state, operation, context = {}) {
     if (actorUsesIndependentInstances(record.actor)) {
       fail('Monster, NPC, and summon runtime operations require tokenId', 'instance_target_required');
     }
-    if (!context.ruleset) fail('Actor runtime operation requires Ruleset', 'ruleset_required');
     const applied = applyRuntime(record.actor);
     if (!applied.changed) fail('Actor runtime operation was rejected', applied.blocked || 'actor_operation_blocked');
     world.actors[record.index] = record.actor;
@@ -2146,7 +2164,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       statusDefinitions: world.statusDefinitions || [],
     }, {
       roundAdvanced: combat.round > previousRound,
-      ...(world.ruleset?.id === 'pf1e' && { combatantTokenIds: new Set(combat.combatants.map(c => c.tokenId)) }),
+      ...(context.ruleset?.combat?.combatantDurationsOnly && { combatantTokenIds: new Set(combat.combatants.map(c => c.tokenId)) }),
       now: String(context.now || new Date().toISOString()),
       round: combat.round,
       turn: combat.turnIndex,
@@ -2285,7 +2303,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
         };
         entityProjectionDirty = false;
       }
-      const applied = context.applyStatus(state, { type: operation.type, ...clone(operation.payload) }, context);
+      const applied = context.applyStatus(state, { ...clone(operation.payload), type: operation.type }, context);
       if (!plainObject(applied?.state)) fail('Status operation handler returned invalid state', 'status_handler_invalid');
       if (applied.state !== state) {
         Object.keys(state).forEach(key => delete state[key]);
@@ -2412,6 +2430,9 @@ export function createWorldOperationPatch(beforeState, afterState, { trustedCano
   }
   patch.world.updatedAt = String(afterWorld.updatedAt || new Date().toISOString());
   if (!same(beforeWorld.sceneRouting, afterWorld.sceneRouting)) patch.world.sceneRouting = clone(afterWorld.sceneRouting || null);
+  if (beforeWorld.ruleCardPacks !== afterWorld.ruleCardPacks && !same(beforeWorld.ruleCardPacks,afterWorld.ruleCardPacks)) {
+    patch.world.ruleCardPacks = clone(afterWorld.ruleCardPacks || []);
+  }
   if (!same(beforeWorld.templateLibrary, afterWorld.templateLibrary)) {
     patch.world.templateLibrary = diffById(Object.values(beforeWorld.templateLibrary || {}), Object.values(afterWorld.templateLibrary || {}));
   }
@@ -2495,6 +2516,10 @@ export function applyWorldOperationPatch(rawState, rawPatch, { mutate = false, p
   if (worldPatch.updatedAt !== undefined) world.updatedAt = String(worldPatch.updatedAt);
   if (worldPatch.sceneRouting === null) delete world.sceneRouting;
   else if (worldPatch.sceneRouting) world.sceneRouting = clone(worldPatch.sceneRouting);
+  if (worldPatch.ruleCardPacks !== undefined) {
+    assertWorldPacks(worldPatch.ruleCardPacks,world.ruleset.id);
+    world.ruleCardPacks = clone(worldPatch.ruleCardPacks);
+  }
   if (worldPatch.templateLibrary) {
     world.templateLibrary = Object.fromEntries(applyIdPatch(Object.values(world.templateLibrary || {}), worldPatch.templateLibrary).map(entry => [entry.id, entry]));
     assertTemplateLibrary(world.templateLibrary);

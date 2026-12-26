@@ -1,0 +1,84 @@
+{
+  "kind": "rule-card-pack",
+  "version": 3,
+  "ruleset": "pf1e",
+  "packId": "example.wuxia",
+  "title": "武侠技能示例包",
+  "revision": "1.0.0",
+  "description": "使用 PF1e 已有判定制作的示例团规。练习破风斩前，请给角色准备「气」资源。若其编号与 qi 不同，学习时手动选择对应资源。",
+  "compatibility": { "modules": ["active", "passive", "check"] },
+  "categories": [
+    { "id": "blade", "name": "剑法", "icon": "sword" },
+    { "id": "mind", "name": "心法", "icon": "heart" },
+    { "id": "step", "name": "身法", "icon": "footprints" }
+  ],
+  "templates": [
+    {
+      "id": "martial", "name": "武学卡", "revision": "1", "extends": "active", "icon": "sword", "category": "blade",
+      "labels": { "use": "出招", "learn": "习得", "description": "招式详解" },
+      "fields": [{ "id": "school", "label": "门派", "type": "text", "default": "演武堂" }],
+      "blocks": ["fields", "description", "mechanics", "rules", "source"]
+    },
+    {
+      "id": "mind", "name": "心法", "revision": "1", "extends": "martial", "icon": "heart", "category": "mind",
+      "modules": ["passive"], "labels": { "description": "心法要诀" },
+      "fields": [{ "id": "school", "label": "传承" }]
+    },
+    {
+      "id": "step", "name": "身法", "revision": "1", "extends": "martial", "icon": "footprints", "category": "step",
+      "modules": ["passive", "check"], "labels": { "use": "检定", "description": "步法" }
+    }
+  ],
+  "cards": [
+    {
+      "id": "wind", "templateId": "martial", "name": "破风斩", "tags": ["剑法", "消耗气"],
+      "summary": "消耗两点气发动一次近战攻击。", "source": "演武堂 · 初阶",
+      "description": "沉肩转腕，向身前一名对手劈出一剑。\n命中时造成 1d8+1 点挥砍伤害。",
+      "requirements": "须有至少 2 点气。", "instructions": "选定目标后确认出招。查阅、学习和取消均不消耗气。",
+      "modules": { "active": {
+        "type": "ability", "rangeMeters": 1.5, "targeting": { "mode": "single", "includeSelf": false, "includeAllies": false },
+        "check": { "kind": "attack", "attackType": "melee", "bonus": 0, "critThreatMin": 20, "critMultiplier": 2 },
+        "effects": { "damage": [{ "formula": "1d8+1", "damageType": "挥砍", "multiplyOnCrit": true }] },
+        "cost": { "type": "resource", "resourceId": "qi", "amount": 2 }
+      } }
+    },
+    {
+      "id": "return", "templateId": "martial", "name": "回锋剑", "tags": ["剑法", "近战"],
+      "description": "收剑时借势回锋，攻击身前一名对手。命中时造成 1d6 点挥砍伤害。",
+      "modules": { "active": {
+        "type": "ability", "rangeMeters": 1.5, "targeting": { "mode": "single", "includeSelf": false, "includeAllies": false },
+        "check": { "kind": "attack", "attackType": "melee", "bonus": 1, "critThreatMin": 20, "critMultiplier": 2 },
+        "effects": { "damage": [{ "formula": "1d6", "damageType": "挥砍", "multiplyOnCrit": true }] }
+      } }
+    },
+    {
+      "id": "focus", "templateId": "mind", "name": "凝神诀", "tags": ["专注"],
+      "description": "调匀呼吸，稳定心神。近战武器攻击命中获得 +1 士气加值。",
+      "modules": { "passive": { "source": "skill", "when": "melee", "changes": [
+        { "target": "system.combat.attack", "mode": "add", "value": 1, "bonusType": "morale" }
+      ] } }
+    },
+    {
+      "id": "iron", "templateId": "mind", "name": "铁布衫", "icon": "shield", "tags": ["防护"],
+      "description": "长年练习护体功。启用期间物理减伤提高 1 点。",
+      "modules": { "passive": { "source": "skill", "when": "always", "changes": [
+        { "target": "system.defense.dr", "mode": "add", "value": 1, "bonusType": "untyped" }
+      ] } }
+    },
+    {
+      "id": "snow", "templateId": "step", "name": "踏雪无痕", "tags": ["隐匿", "组合"],
+      "description": "收敛脚步声，练习在积雪上行走。登记隐匿检定，启用时获得 +1 无类型加值。\n不改变原有隐匿等级。",
+      "modules": {
+        "check": { "ref": "stealth" },
+        "passive": { "source": "skill", "when": "always", "changes": [
+          { "target": "system.checks.skill.stealth", "mode": "add", "value": 1, "bonusType": "untyped" }
+        ] }
+      }
+    },
+    {
+      "id": "swallow", "templateId": "text", "name": "燕子抄水", "icon": "wind", "category": "step",
+      "tags": ["轻功", "文字"], "description": "身形贴近水面，借岸边突出的石头落足，再向对岸跃出。",
+      "instructions": "先说明可借力的落点，由 GM 根据地形判断能否通过，必要时再要求检定。"
+    }
+  ]
+}

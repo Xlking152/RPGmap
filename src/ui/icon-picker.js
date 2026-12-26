@@ -7,7 +7,7 @@ import {
   listBuiltinIcons,
   resolveIconSpec,
 } from './icon-catalog.js';
-import { renderIconBadge, setGlobalActiveIconPackIndex } from './icon-badge.js';
+import { currentIconScope, renderIconBadge, ruleIconUrl, setGlobalActiveIconPackIndex } from './icon-badge.js';
 
 const PICKER_STYLE_ID = 'rpgmap-icon-picker-style';
 
@@ -214,9 +214,9 @@ function installPickerStyles(documentNode) {
   documentNode.head.append(style);
 }
 
-async function fetchIconPacks(fetchFn) {
+async function fetchIconPacks(fetchFn, signal) {
   try {
-    const res = await fetchFn('/api/icon-packs', { cache: 'no-store' });
+    const res = await fetchFn('/api/icon-packs', { cache: 'no-store', signal });
     if (!res.ok) return { packs: [], activePackIds: [] };
     const data = await res.json();
     return {
@@ -228,9 +228,11 @@ async function fetchIconPacks(fetchFn) {
   }
 }
 
-function buildCatalogCandidates({ packs, activePackIds }) {
+function buildCatalogCandidates({ packs, activePackIds }, ruleset) {
   const activeIndex = buildActivePackIndex(packs, activePackIds);
-  const entries = [];
+  const entries = Object.keys(ruleset?.metadata?.resources || {}).filter(id => ruleIconUrl(ruleset, id))
+    .map(id => ({ iconRef: 'resource:' + id, label: id, domain: 'all', tone: 'neutral',
+      source: 'ruleset', search: ('规则包 ' + id).toLowerCase() }));
 
   // Semantic domain slots (recommended default protocol sem:*)
   for (const [semKey, meta] of Object.entries(SEMANTIC_ICON_MAP)) {
@@ -283,6 +285,7 @@ function buildCatalogCandidates({ packs, activePackIds }) {
  */
 export async function openIconPicker({
   documentNode = globalThis.document,
+  ruleset = currentIconScope(documentNode)?.ruleset,
   initialIcon = '',
   initialTone = '',
   title = '选择技能 / 物品图标',
@@ -292,8 +295,10 @@ export async function openIconPicker({
   if (!documentNode?.body) return null;
   installPickerStyles(documentNode);
 
-  let packState = fetchFn ? await fetchIconPacks(fetchFn) : { packs: [], activePackIds: [] };
-  let { entries, activeIndex } = buildCatalogCandidates(packState);
+  const signal = currentIconScope(documentNode)?.signal;
+  let packState = fetchFn ? await fetchIconPacks(fetchFn, signal) : { packs: [], activePackIds: [] };
+  if (signal?.aborted) return null;
+  let { entries, activeIndex } = buildCatalogCandidates(packState, ruleset);
   setGlobalActiveIconPackIndex(activeIndex);
 
   let selectedIcon = String(initialIcon || '').trim() || 'sem:spell.fire.ball';
@@ -315,6 +320,7 @@ export async function openIconPicker({
         `<option value="semantic"${sourceFilter === 'semantic' ? ' selected' : ''}>语义槽位 (推荐)</option>`,
         `<option value="builtin"${sourceFilter === 'builtin' ? ' selected' : ''}>内置矢量 (106)</option>`,
       ];
+      if (entries.some(item => item.source === 'ruleset')) opts.push('<option value="ruleset">当前规则包</option>');
       for (const pack of packState.packs) {
         const val = `pack:${pack.packId}`;
         opts.push(`<option value="${escapeHtml(val)}"${sourceFilter === val ? ' selected' : ''}>外置包：${escapeHtml(pack.name)}</option>`);
@@ -387,8 +393,7 @@ export async function openIconPicker({
     const themeEl = backdrop.querySelector('[data-ip-theme]');
 
     function renderPreview() {
-      const spec = resolveIconSpec(selectedIcon, activeIndex, { tone: selectedTone });
-      previewEl.innerHTML = renderIconBadge(spec, { size: 48, interactive: true });
+      previewEl.innerHTML = renderIconBadge(selectedIcon, { ruleset, activePackIndex: activeIndex, tone: selectedTone, size: 48, interactive: true });
       previewKeyEl.textContent = selectedIcon || '默认自动推导';
       backdrop.querySelectorAll('[data-ip-tone]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.ipTone === selectedTone);
@@ -410,15 +415,18 @@ export async function openIconPicker({
       }
       gridEl.innerHTML = filtered.slice(0, 180).map(item => {
         const isSelected = item.iconRef === selectedIcon;
-        const spec = resolveIconSpec(item.iconRef, activeIndex, { tone: item.tone });
         return `<button type="button" class="rpg-ip-cell${isSelected ? ' selected' : ''}" data-ip-pick="${escapeHtml(item.iconRef)}" data-ip-pick-tone="${escapeHtml(item.tone)}" title="${escapeHtml(item.iconRef)}">
-          ${renderIconBadge(spec, { size: 32 })}
+          ${renderIconBadge(item.iconRef, { size: 32, ruleset, activePackIndex: activeIndex, tone: item.tone })}
           <span class="rpg-ip-cell-label">${escapeHtml(item.label)}</span>
         </button>`;
       }).join('');
     }
 
+    const close = () => cleanup(null);
+    let closed = false;
     const cleanup = result => {
+      closed = true;
+      signal?.removeEventListener('abort', close);
       documentNode.removeEventListener('keydown', onKeyDown);
       backdrop.remove();
       resolve(result);
@@ -430,6 +438,7 @@ export async function openIconPicker({
         cleanup(null);
       }
     };
+    signal?.addEventListener('abort', close, { once: true });
     documentNode.addEventListener('keydown', onKeyDown);
 
     searchEl?.addEventListener('input', () => {
@@ -460,7 +469,8 @@ export async function openIconPicker({
       } else {
         packState.activePackIds = nextIds;
       }
-      ({ entries, activeIndex } = buildCatalogCandidates(packState));
+      if (closed) return;
+      ({ entries, activeIndex } = buildCatalogCandidates(packState, ruleset));
       setGlobalActiveIconPackIndex(activeIndex);
       onThemeChange?.(activeIndex, packState.activePackIds);
       renderGrid();

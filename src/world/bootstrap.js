@@ -39,7 +39,11 @@ function assertWorldBoundary(world) {
 }
 
 function worldRulesetReference(world) {
-  return { id: id(world?.ruleset?.id, 'World ruleset'), version: id(world?.ruleset?.version, 'World ruleset version') };
+  return { id: id(world?.ruleset?.id, 'World ruleset'), version: id(world?.ruleset?.version, 'World ruleset version'), ...pinnedContent(world.ruleset) };
+}
+
+function pinnedContent(reference) {
+  return reference?.fingerprint == null ? {} : { fingerprint: reference.fingerprint };
 }
 
 function parseState(raw) {
@@ -61,7 +65,7 @@ function defaultReference(value = {}) {
     error.code = 'world_ruleset_missing';
     throw error;
   }
-  return Object.freeze({ id, version });
+  return Object.freeze({ id, version, ...pinnedContent(value) });
 }
 
 function mapReference(value = null) {

@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs';
+import { buildRulesetPackage } from './build-ruleset.mjs';
+import { ruleBoundary } from './rule-boundary.mjs';
+import { developmentRules } from '../src/ruleset/source-defaults.js';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -45,6 +47,14 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   else await cp(path.join(root, 'dist'), appDir, { recursive: true });
   await verifyCityClient(appDir);
   await rm(path.join(appDir, '.vite'), { recursive: true, force: true });
+  const bundledDir = path.join(stage, 'resources', 'bundled-rules');
+  await mkdir(bundledDir, { recursive:true });
+  const distribution = [];
+  for (const ruleset of developmentRules) {
+    const { bytes, receipt } = await buildRulesetPackage(ruleset, head);
+    await writeFile(path.join(bundledDir, receipt.filename), bytes, { flag:'wx' });
+    distribution.push(receipt);
+  }
   const entries = [
     ['deployment/local-server/server.mjs', 'server.mjs'],
     ['deployment/local-server/exploration-worker.mjs', 'exploration-worker.mjs'],
@@ -52,7 +62,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   ];
   for (const [source, destination] of entries) {
     await viteBuild({
-      configFile: false,
+      configFile: false, plugins:[ruleBoundary({ distribution })],
       logLevel: 'warn',
       ssr: { noExternal: true },
       build: {
@@ -65,13 +75,12 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     });
   }
   await mkdir(path.join(stage, 'resources', 'mcp', 'src'), { recursive: true });
-  // The HTTP and Stdio entry points stay standalone. Runtime helpers, including
-  // the PF1e imports, are bundled below and must not require the source tree.
+  // The standalone runtime receives its rules from the selected world.
   for (const mcpItem of ['package.json', 'index.mjs', 'README.md', 'src/http-handler.mjs', 'src/tool-profiles.mjs', 'src/stdio.mjs']) {
     await cp(path.join(root, 'mcp', mcpItem), path.join(stage, 'resources', 'mcp', mcpItem));
   }
   await viteBuild({
-    configFile: false,
+    configFile: false, plugins:[ruleBoundary()],
     logLevel: 'warn',
     ssr: { noExternal: true },
     build: {
@@ -110,32 +119,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   } finally {
     await rm(exportTemp, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   }
-  const bundledCompendiumDir = path.join(stage, 'resources', 'bundled-compendium');
-  const copyPackJsons = async (srcDir, destDir) => {
-    if (!existsSync(srcDir)) return 0;
-    await mkdir(destDir, { recursive: true });
-    let count = 0;
-    for (const entry of await readdir(srcDir, { withFileTypes: true })) {
-      if (!entry.isFile()) continue;
-      if (/(?:^|[-_.])(?:tests?|fixtures?|benchmark|screenshots?|test-room|performance-log)(?:[-_.]|$)/i.test(entry.name)) continue;
-      if (!entry.name.toLowerCase().endsWith('.json') || entry.name.toLowerCase() === 'manifest.json') continue;
-      await cp(path.join(srcDir, entry.name), path.join(destDir, entry.name));
-      count += 1;
-    }
-    return count;
-  };
-  const pf = path.join(root, 'packs', 'pf1e');
   await cp(path.join(root,'desktop','PF1E-NOTICE.json'),path.join(stage,'resources','server','PF1E-NOTICE.json'));
-  const reviewed = JSON.parse(await readFile(path.join(pf,'manifest.json'),'utf8'));
-  await mkdir(path.join(bundledCompendiumDir, 'pf1e'), {recursive:true});
-  for (const { file, packId, count } of reviewed.packs) {
-    if (!/^[a-z0-9_-]+\.json$/i.test(file)) throw new Error('PF1e 资料清单文件名无效');
-    const bytes = await readFile(path.join(pf,file));
-    const pack = JSON.parse(bytes);
-    if (pack.packId !== packId || pack.items.length !== count || bytes.length > 8*1024*1024) throw new Error('PF1e 资料清单不符 '+file);
-    await writeFile(path.join(bundledCompendiumDir,'pf1e',file),bytes);
-  }
-  await copyPackJsons(path.join(root, 'packs', 'infinite-horror'), path.join(bundledCompendiumDir, 'infinite-horror'));
   for (const filename of ['main.cjs', 'preload.cjs', 'runtime-paths.cjs']) {
     await cp(path.join(root, 'desktop', filename), path.join(stage, 'application', 'desktop', filename));
   }
@@ -150,7 +134,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     app: 'RPGmap', version: pkg.version, releaseTag: `v${pkg.version}`, commit: commit.toLowerCase(),
     sourceDirty: Boolean(status.trim()), sourceStatusHash: sha256(Buffer.from(status)),
     worldSchema: 4, operationSchema: 4, statusSchema: 4, accessSchema: 4, occlusionSchema: 1,
-    mapArchiveFormat: 1, serverMode: 'multiplayer', platform: 'windows-x64',
+    mapArchiveFormat: 1, ruleArchives:distribution, serverMode: 'multiplayer', platform: 'windows-x64',
     launcherMode: 'electron-v3', storageMode: 'per-user-world-catalog', defaultPort: 30000,
     node: process.version, electron: pkg.devDependencies.electron, electronBuilder: pkg.devDependencies['electron-builder'],
   };

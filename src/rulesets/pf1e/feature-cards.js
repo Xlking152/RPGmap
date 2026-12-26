@@ -96,14 +96,14 @@ export function passiveReference(feature) {
   };
 }
 
-function installFeature(actor, card, { id }) {
+export function defaultFeatureChoice(rule) {
+  return rule.select === 'investments' ? '1' : rule.select === 'recovery' ? '昏迷' : undefined;
+}
+
+export function materializeFeature(card, id) {
   const rule = featureRule(card.ref);
-  const {
-    enabled,
-    choice = rule.select === 'investments' ? '1' : rule.select === 'recovery' ? '昏迷' : undefined,
-    weaponActionId,
-  } = card;
-  const feature = {
+  const { enabled, choice = defaultFeatureChoice(rule), weaponActionId } = card;
+  return {
     id,
     ruleId: rule.id,
     name: rule.name,
@@ -114,6 +114,12 @@ function installFeature(actor, card, { id }) {
     ...(choice && { choice }),
     ...(weaponActionId && { weaponActionId }),
   };
+}
+
+function installFeature(actor, card, { id }) {
+  const rule = featureRule(card.ref);
+  const feature = materializeFeature(card, id);
+  const { enabled, choice, weaponActionId } = feature;
   const features = (actor.system.features ||= []);
   const key = featureKey(feature);
   const old = features.find((f) => featureKey(f) === key);

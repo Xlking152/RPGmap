@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { registerRuntimeStateReader } from '../src/engine/state-access.js';
 import {
   METERS_PER_5FT,
   METERS_PER_FOOT,
@@ -71,6 +72,19 @@ test('formatDistance and ruler/geometry helpers format both m and ft cleanly', (
 
   assert.throws(() => formatDistance(-1, 'm'), RangeError);
   assert.throws(() => formatDistance(NaN, 'ft'), TypeError);
+});
+
+test('distance readout sees fresh scene units without cloning the runtime on every patch', () => {
+  const api = { getState() { assert.fail('unexpected full state copy'); } };
+  const world = { activeSceneId: 'a', settings: { distanceUnit: 'm' },
+    scenes: [{ id: 'a', settings: { distanceUnit: 'ft' } }, { id: 'b' }] };
+  registerRuntimeStateReader(api, () => ({ preferences: { worldV2: world } }));
+  assert.equal(resolveActiveDistanceUnit(api), 'ft');
+  world.activeSceneId = 'b';
+  assert.equal(resolveActiveDistanceUnit(api), 'm');
+  api.measurement = { getUnit: () => 'ft' };
+  assert.equal(resolveActiveDistanceUnit(api), 'ft');
+  assert.equal(resolveActiveDistanceUnit(null), 'm');
 });
 
 test('world and scene settings support distanceUnit m/ft switching while keeping default m', () => {

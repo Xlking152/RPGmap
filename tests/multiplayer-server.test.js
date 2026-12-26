@@ -1004,6 +1004,32 @@ test('LAN rejects damaged inline import without advancing revision or publishing
   } finally { gm.ws.close(); await stopServer(runtime); }
 });
 
+test('a first GM push selects its own verified rule, rejects stale versions and initializes the matching catalogue', async () => {
+  const runtime = await startServer();
+  try {
+    const gm = await openAndHello(runtime.url, { name:'First', requestedRole:'gm' });
+    const health = async () => (await (await fetch(runtime.httpUrl + '/api/health')).json()).world;
+    const push = async (version) => {
+      const state = initialWorldV2();
+      const world = state.preferences.worldV2;
+      world.ruleset = { id:'pf1e', version };
+      world.actors = world.statusDefinitions = world.scenes[0].tokens = [];
+      state.preferences.entitySystem = { schemaVersion:3, actors:[], statusDefinitions:[], tokens:[] };
+      const answer = waitForMessage(gm.ws, m => m.type === 'world.snapshot' || m.type === 'error');
+      gm.ws.send(JSON.stringify({type:'world.push', baseRevision:0, state, reason:'init'}));
+      return answer;
+    };
+    assert.equal((await push('0.0.0')).code, 'ruleset_version_incompatible');
+    assert.equal((await health()).initialized, false);
+    assert.equal((await push('1.0.0')).revision, 1);
+    assert.deepEqual((await health()).ruleset, {id:'pf1e',version:'1.0.0'});
+    const { spells, actions } = await (await fetch(runtime.httpUrl + '/api/compendiums/pf1e-spell-index')).json();
+    assert.equal(spells.length, 1749);
+    assert.equal(actions.length, 128);
+    gm.ws.close();
+  } finally { await stopServer(runtime); }
+});
+
 test('health exposes only World bootstrap metadata for empty and initialized LAN state', async () => {
   const runtime = await startServer();
   try {

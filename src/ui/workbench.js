@@ -41,10 +41,12 @@ function installMapReadout(api, shell, documentNode) {
   zoom.hidden = true;
   controls.firstChild.after(percent);
   connection.before(scale, controls);
+  let currentUnit;
   const update = () => {
+    currentUnit = resolveActiveDistanceUnit(api);
     const metric = workbenchScale(map.getZoom(), api.mapPackage.metersPerUnit || 1, shell.clientWidth <= 760 ? 62 : 120);
     scale.style.width = metric.width + 'px';
-    scale.textContent = formatDistance(metric.meters, resolveActiveDistanceUnit(api), { style: 'short', showKm: false });
+    scale.textContent = formatDistance(metric.meters, currentUnit, { style: 'short', showKm: false });
     percent.textContent = metric.percent + '%';
   };
   const updatePlace = () => {
@@ -61,7 +63,10 @@ function installMapReadout(api, shell, documentNode) {
   const off = [
     api.on('multiplayer:capabilities', updatePlace),
     api.on?.('measurement:unit-change', update),
-    api.on?.('state:patch', update),
+    // Reading clientWidth after moving markers forces a synchronous layout.
+    api.on?.('state:patch', () => {
+      if (resolveActiveDistanceUnit(api) !== currentUnit) update();
+    }),
   ];
   return () => {
     off.forEach(dispose => dispose?.());
@@ -105,7 +110,9 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
 
   function setInspectorVisible(visible) {
     if (!visible && api.getTool?.() === 'lights') api.setTool('pan');
+    const changed = shell.classList.contains('is-inspector-collapsed') === visible;
     shell.classList.toggle('is-inspector-collapsed', !visible);
+    if (changed) api.emit?.('ui:inspector-visibility', { visible });
     toggle.setAttribute('aria-expanded', String(visible));
     toggle.title = visible ? '收起侧栏' : '展开侧栏';
     toggle.setAttribute('aria-label', toggle.title);

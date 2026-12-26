@@ -1,5 +1,4 @@
-import { WEAPON_GROUP_LABELS } from '../src/rulesets/pf1e/weapon-training.js';
-import corePack from '../packs/pf1e/classes.json' with {type:'json'};
+import { sourceBook } from './pf1e-book-resources.mjs';
 
 const unique = values => [...new Set(values.filter(Boolean))];
 export function blocks(html) {
@@ -16,7 +15,7 @@ function heading(s) {
 function option(s) {
   return s.match(/^([\u3400-\u9fff]{2,10})\*?(?:[（(]|[A-Z])[A-Za-z][^:。]{1,58}?:/)?.[1];
 }
-function optionNames(toc) {
+function optionNames(toc, weaponGroups) {
   const titles = (i,match) => unique(blocks(toc[i].html).map(heading)).filter(s=>match.test(s));
   const options = i => unique(blocks(toc[i].html).map(option)).filter(s=>!/译者|出自|来源|选项|^(?:科研发现|高等天赋|高级天赋|忍术|盗贼天赋|巫术|先知诅咒|狂暴之力|催眠师诡计|精神增幅|杀手天赋|绝学|调查员天赋|奥能技艺)$/.test(s));
   const schools = '防护 咒法 预言 惑控 塑能 幻术 死灵 变化'.split(' ');
@@ -38,7 +37,7 @@ function optionNames(toc) {
     element:['以太','气','土','火','水','木','虚空'], heroes:titles(421,/./).slice(1),
     implements:schools.map(n=>n+'灵器'), discipline:titles(434,/./).slice(1), amplifications:options(435),
     phantoms:titles(440,/.+灵$/), mesmerist:options(425), social:options(447), vigilante:options(449),
-    specialization:['复仇者','潜伏者'], fighter:[...WEAPON_GROUP_LABELS],
+    specialization:['复仇者','潜伏者'], fighter:[...weaponGroups],
     enemy:'异怪 动物 构装体 龙 精类 类人生物 魔法兽 人形怪物 泥怪 异界生物 植物 不死生物 虫类'.split(' '),
     terrain:'寒冷 沙漠 森林 丛林 山地 平原 位面 沼泽 地下 城市 水域'.split(' '),
     style:'箭术流派 双武器流派 剑盾流派 双手武器流派 弩流派 天生武器流派'.split(' '),
@@ -120,9 +119,9 @@ function attachOptions(def,all) {
   }
 }
 
-export function prepareClasses(classes,toc) {
-  const starters = corePack.items;
-  const all = optionNames(toc);
+export function prepareClasses(classes,toc,book = sourceBook()) {
+  const starters = book.classes;
+  const all = optionNames(toc, book.weaponGroups);
   all.skills = unique(classes.flatMap(c=>c.classSkills));
   for (const def of classes) {
     if (def.kind==='core') {

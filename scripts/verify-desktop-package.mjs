@@ -6,6 +6,9 @@ import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import { listPayloadFiles } from './build-desktop-runtime.mjs';
 import { releaseMapsFor } from './release-map.mjs';
+import { publicRuleAssets } from './build-ruleset.mjs';
+import { listBuiltInRulesets } from '../src/ruleset/metadata.js';
+import { inspectRulesetArchive } from '../deployment/local-server/ruleset-manifest.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -20,11 +23,12 @@ export function assertDesktopPayloadPath(relative) {
     fail(`程序包混入开发检验文件：${relative}`);
   }
   const isPackagedMcpSource = /^resources\/mcp\/src\/[^/]+\.mjs$/.test(normalized);
+  const isRule = listBuiltInRulesets().some(r => normalized === `resources/bundled-rules/${r.id}-${r.version}.rpgrules`);
   const isBundledMapArchive = /^resources\/bundled-maps\/[^/]+\.rpgmap$/.test(normalized);
   const isBundledCompendiumPack = /^resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json$/.test(normalized);
   const isRuntimeData = /^resources\/app\/assets\/(?:(?:dice-shaders|rules-catalogues)-[\w-]{8}|zh-CN-[a-f0-9]{12})\.json$/.test(normalized);
-  if (!isRuntimeData && !/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap|resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
-  if ((!isBundledMapArchive && /\.(?:map|rpgmap|rpgrules)$/.test(normalized))
+  if (!isRuntimeData && !isRule && !/^(?:application\/(?:desktop\/(?:main|preload|runtime-paths)\.cjs|package\.json)|resources\/app\/(?:index\.html|assets\/[^/]+\.(?:js|css|woff2?|ico|webp|png|svg))|resources\/server\/[^/]+\.(?:mjs|json)|resources\/mcp\/(?:package\.json|index\.mjs|README\.md|src\/[^/]+\.mjs)|resources\/bundled-maps\/[^/]+\.rpgmap|resources\/bundled-compendium\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[^/]+\.json)$/.test(normalized)) fail(`白名单之外的文件：${relative}`);
+  if ((!isBundledMapArchive && !isRule && /\.(?:map|rpgmap|rpgrules)$/.test(normalized))
     || (!isBundledCompendiumPack && /(?:^|\/)(?:reference|maps|素材库|tests|node_modules)(?:\/|$)|(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized))
     || (isBundledCompendiumPack && /(?:runtime|lanzhou)[^/]*\.(?:svg|json)/i.test(normalized))
     || (!isPackagedMcpSource && /(?:^|\/)src(?:\/|$)/i.test(normalized))) fail(`程序包混入地图或制作数据：${relative}`);
@@ -78,7 +82,31 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
       requiredFiles.push(`resources/bundled-maps/${bundledMap.filename}`);
     }
   }
-  if (verMajor > 3 || (verMajor === 3 && (verMinor > 6 || (verMinor === 6 && verPatch >= 1)))) {
+  const rules = manifest.source.ruleArchives;
+  if (rules) {
+    const expected = listBuiltInRulesets();
+    if (!Array.isArray(rules) || rules.length !== expected.length ||
+      present.some(name => name.startsWith('resources/bundled-compendium/')) ||
+      present.filter(name => name.startsWith('resources/bundled-rules/')).length !== expected.length) {
+      fail('预置规则清单不符或混入旧版散装合集');
+    }
+    for (const { id, version } of expected) {
+      const filename = id + '-' + version + '.rpgrules';
+      const receipt = rules.find(r => r.id === id && r.version === version && r.filename === filename);
+      const relative = 'resources/bundled-rules/' + filename;
+      if (!receipt || receipt.sha256 !== manifest.files[relative]?.sha256 || receipt.size !== manifest.files[relative]?.bytes ||
+        receipt.sourceCommit !== manifest.source.commit) fail('缺少匹配的预置规则 ' + id);
+      const pack = inspectRulesetArchive(await readFile(path.join(stage, relative)));
+      const { files, resources } = await publicRuleAssets(id);
+      if (pack.manifest.id !== id || pack.manifest.version !== version || pack.fingerprint !== receipt.fingerprint ||
+        pack.manifest.sourceCommit !== receipt.sourceCommit || !isDeepStrictEqual(pack.resources, resources) ||
+        !isDeepStrictEqual(receipt.resources, resources) ||
+        pack.files.size !== files.size + 2) fail('预置规则内容不符 ' + id);
+      for (const [name, original] of files) {
+        if (!pack.files.has(name) || !original.equals(pack.files.get(name))) fail('预置规则公开资料不符 ' + name);
+      }
+    }
+  } else if (verMajor > 3 || (verMajor === 3 && (verMinor > 6 || (verMinor === 6 && verPatch >= 1)))) {
     requiredFiles.push(
       'resources/bundled-compendium/pf1e/classes.json',
       'resources/bundled-compendium/pf1e/archetypes.json',
@@ -93,6 +121,8 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
   }
   if (verMajor >= 4) {
     requiredFiles.push('resources/server/pf1e-local.mjs', 'resources/server/PF1E-NOTICE.json');
+  }
+  if (verMajor >= 4 && !rules) {
     const prefix = 'resources/bundled-compendium/pf1e/';
     const reviewed = JSON.parse(await readFile(path.join(root, 'packs/pf1e/manifest.json'), 'utf8'));
     const allowed = new Set(reviewed.packs.map(p => prefix + p.file));
@@ -126,7 +156,8 @@ export async function verifyDesktopInstallation(installationRoot, stageRoot = pa
   const manifest = JSON.parse(await readFile(path.join(stageRoot, 'INSTALL-MANIFEST.json'), 'utf8'));
   const resources = path.join(installation, 'resources');
   const entries = (await readdir(resources)).sort();
-  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar', 'bundled-compendium', 'bundled-maps', 'mcp', 'server'];
+  const expected = ['INSTALL-MANIFEST.json', 'PROGRAM-FILES.txt', 'app', 'app.asar',
+    manifest.source.ruleArchives ? 'bundled-rules' : 'bundled-compendium', 'bundled-maps', 'mcp', 'server'].sort();
   if (JSON.stringify(entries) !== JSON.stringify(expected)) fail(`resources 中有意外载荷：${entries.join(', ')}`);
   const installedManifest = JSON.parse(await readFile(path.join(resources, 'INSTALL-MANIFEST.json'), 'utf8'));
   if (JSON.stringify(installedManifest) !== JSON.stringify(manifest)) fail('安装清单不匹配。');

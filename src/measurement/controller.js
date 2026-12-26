@@ -6,6 +6,7 @@ import {
   formatDistance,
   normalizeDistanceUnit,
   readStoredDistanceUnit,
+  resolveSceneDistanceUnit,
   writeStoredDistanceUnit,
 } from './units.js';
 import { RulerSession } from './session.js';
@@ -41,15 +42,7 @@ export function createRulerController() {
 
       const activeUnit = () => {
         if (unitOverride === 'm' || unitOverride === 'ft') return unitOverride;
-        const state = api.getState?.();
-        const world = state?.preferences?.worldV2;
-        const scene = Array.isArray(world?.scenes)
-          ? world.scenes.find(item => String(item?.id ?? '') === String(world.activeSceneId ?? ''))
-          : null;
-        if (scene?.settings?.distanceUnit === 'm' || scene?.settings?.distanceUnit === 'ft') return scene.settings.distanceUnit;
-        if (world?.settings?.distanceUnit === 'm' || world?.settings?.distanceUnit === 'ft') return world.settings.distanceUnit;
-        const rulesetDefault = api.ruleset?.metadata?.defaultDistanceUnit;
-        return normalizeDistanceUnit(rulesetDefault, 'm');
+        return resolveSceneDistanceUnit(api);
       };
       const setUnit = (unit, { persist = true } = {}) => {
         const next = normalizeDistanceUnit(unit);

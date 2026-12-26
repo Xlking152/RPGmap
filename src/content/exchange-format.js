@@ -272,7 +272,7 @@ export function bucketCompendiumPackItems(category, items) {
 /**
  * 校验并解析分类合集包 JSON 信封。
  */
-export function parseCompendiumPackJson(raw, expectedRulesetId = null) {
+export function parseCompendiumPackJson(raw, expectedRulesetId = null, { includeBuckets = true } = {}) {
   const decoded = parseRawJson(raw);
   if (!decoded.ok) return decoded;
   const data = decoded.value;
@@ -326,8 +326,9 @@ export function parseCompendiumPackJson(raw, expectedRulesetId = null) {
     return { ok: false, code: 'missing_items', error: '合集包缺少有效的 items 数组' };
   }
 
-  const items = clone(data.items);
-  const buckets = bucketCompendiumPackItems(category, items);
+  // JSON.parse already owns its result. Keep object inputs isolated, and
+  // build the second, categorized copy only for callers that consume it.
+  const items = typeof raw === 'string' ? data.items : clone(data.items);
   const pack = {
     schemaVersion: EXCHANGE_SCHEMA_VERSION,
     kind: 'compendium-pack',
@@ -351,7 +352,7 @@ export function parseCompendiumPackJson(raw, expectedRulesetId = null) {
     name,
     version,
     items,
-    buckets,
+    ...(includeBuckets && { buckets: bucketCompendiumPackItems(category, items) }),
     pack,
   };
 }

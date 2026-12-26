@@ -171,3 +171,23 @@ test('quick status accepts public Actor paths for linked and synthetic targets a
   tokenOnly.api.ruleset = { actor: { attributePaths: () => { throw new Error('Token-only status must not inspect Actor paths'); } } };
   assert.equal(tokenOnly.plan()[0].scope, 'token');
 });
+
+test('mixed quick status operations on one independent piece preserve both input lists, including on rollback',()=>{
+  const f = fixture({linked:false});
+  f.seed('syntheticActor','one');
+  f.seed('token','one');
+  const original = structuredClone(f.state);
+  const operations = ['token','syntheticActor'].map(scope=>({
+    type:'status.remove',scope,targetId:'one',definitionId:'focus',
+  }));
+  const batch = operations=>reduceStatusOperation(f.state,{type:'status.batch',operations},{assumeNormalized:true});
+  assert.throws(()=>batch([...operations,{...operations[0],definitionId:'missing'}]),{code:'status_definition_not_found'});
+  assert.deepEqual(f.state,original);
+  const cleared = batch(operations).state.tokens[0];
+  assert.deepEqual(cleared.effects,[]);
+  assert.deepEqual(cleared.actorDelta.effects,[]);
+  assert.deepEqual(f.state,original);
+  const alternate = batch([{type:'status.remove',definitionId:'focus',target:{scope:'syntheticActor',id:' one '}}]);
+  assert.deepEqual(alternate.state.tokens[0].actorDelta.effects,[]);
+  assert.deepEqual(f.state,original);
+});

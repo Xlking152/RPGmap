@@ -773,12 +773,14 @@ export function actorEditRequestCardHtml(data, { isGm = false } = {}) {
   return `<details class="chat-action-card is-${cssStatus}" data-actor-edit-request-id="${requestId}" open>
     <summary class="chat-action-summary">
       <span class="chat-action-badge is-${cssStatus}">${escapeHtml(statusLabel)}</span>
-      <span class="chat-action-badge">改卡申请</span>
+      <span class="chat-action-badge">${data.statusRemoval ? '减益解除申请' : '改卡申请'}</span>
       <strong>${actorName}</strong>
       <span class="chat-action-route">${requesterName}</span>
     </summary>
     <div class="chat-action-body">
       ${diffHtml}
+      ${isGm && status === 'pending' && data.patch?.operations?.some?.(op=>String(op?.type).startsWith('ruleCard.')) ?
+        `<details><summary>核对完整申请内容</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(JSON.stringify(data.patch,null,2))}</pre></details>` : ''}
       ${footer}
     </div>
   </details>`;
@@ -1188,13 +1190,13 @@ export function createChatController({ selection } = {}) {
           const requestId = editReviewBtn.dataset.requestId;
           const card = editReviewBtn.closest('.chat-action-card');
           if (!requestId || !card || editReviewBtn.disabled) return;
-          if (!isGmUser()) { status('只有 GM 可以审批角色卡修改申请'); return; }
+          if (!isGmUser()) { status('只有 GM 可以审批申请'); return; }
           const controls = [...card.querySelectorAll('[data-actor-edit-review]')];
           controls.forEach(btn => { btn.disabled = true; });
           const multiplayer = api.multiplayer?.getStatus?.();
           if (multiplayer?.connected && typeof api.multiplayer?.reviewActorEdit === 'function') {
             void api.multiplayer.reviewActorEdit({ requestId, decision }).then(() => {
-              status(decision === 'approve' ? '已批准角色卡修改并生效' : '已驳回角色卡修改申请');
+              status(decision === 'approve' ? '审批通过，已生效' : '已驳回申请');
             }).catch(error => {
               controls.forEach(btn => { btn.disabled = false; });
               status(`审批失败：${error?.message || error}`);
@@ -1206,6 +1208,11 @@ export function createChatController({ selection } = {}) {
             if (msgIndex < 0 || messages[msgIndex].data?.status !== 'pending') {
               controls.forEach(btn => { btn.disabled = false; });
               status('未找到待审批修改申请或已处理');
+              return;
+            }
+            if (messages[msgIndex].data.statusRemoval) {
+              controls.forEach(btn => { btn.disabled = false; });
+              status('请重新连接房间后审批减益解除申请');
               return;
             }
             const now = new Date().toISOString();

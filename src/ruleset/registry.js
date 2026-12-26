@@ -1,3 +1,4 @@
+import { bindWorldRules } from './context.js';
 import { prepareRuleset } from './contract.js';
 
 const key = (id, version) => JSON.stringify([String(id), String(version)]);
@@ -20,6 +21,10 @@ export class RulesetRegistry {
 
   get(id, version = null) {
     if (id && typeof id === 'object') return this.get(id.id, id.version);
+    if (!version && typeof id === 'string' && id.includes('@')) {
+      const split = id.lastIndexOf('@');
+      return this.rulesets.get(key(id.slice(0, split), id.slice(split + 1))) || null;
+    }
     if (version) return this.rulesets.get(key(id, version)) || null;
     // Legacy tools may select by ID. World references always resolve an exact version.
     return [...this.rulesets.values()].filter(ruleset => ruleset.id === String(id)).at(-1) || null;
@@ -51,6 +56,10 @@ export class RulesetRegistry {
       throw error;
     }
     return ruleset;
+  }
+
+  forWorld(world) {
+    return bindWorldRules(world, this.resolveReference(world?.ruleset));
   }
 
   list() {

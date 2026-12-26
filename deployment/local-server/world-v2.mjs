@@ -1,4 +1,5 @@
 import { assertStatusState, STATUS_SCHEMA_VERSION } from './status-operations.mjs';
+import { assertSharedPacks, assertHeldCards } from './card-records.mjs';
 import { assertFeatureStatePatch, assertTemplateLibrary, isPlainObject } from './world-operations.mjs';
 import { MAX_ACTOR_ACTIONS, validateActionDefinition } from '../../src/actions/model.js';
 
@@ -201,6 +202,7 @@ function validateWorldV2(value, documentCache = null) {
       fail('worldV2.settings.playerSheetEditMode must be approval or direct');
     }
   }
+  assertSharedPacks(world.ruleCardPacks,world.ruleset?.id,documentCache);
   if (world.actions !== undefined) {
     const actions = array(world.actions, 'worldV2.actions');
     if (actions.length > 200) fail('worldV2.actions exceeds maximum length', 'world_limit');
@@ -215,7 +217,7 @@ function validateWorldV2(value, documentCache = null) {
   const ruleset = object(world.ruleset, 'worldV2.ruleset');
   cleanId(ruleset.id, 'worldV2.ruleset.id');
   if (typeof ruleset.version !== 'string' || !ruleset.version.trim()) fail('worldV2.ruleset.version is required');
-  const actorIndex = documentCache?.collection('worldActors', world.actors);
+  const actorIndex = documentCache?.collection('worldActors', world.actors,ruleset.id);
   const actorIds = actorIndex?.ids || unique(world.actors, 'worldV2.actors');
   const journals = Array.isArray(world.journals) ? world.journals : [];
   unique(journals, 'worldV2.journals');
@@ -237,7 +239,8 @@ function validateWorldV2(value, documentCache = null) {
   const actorById = actorIndex?.byId || new Map(world.actors.map(actor => [String(actor?.id ?? ''), actor]));
   if (!actorIndex) {
     world.actors.forEach((actor, index) => {
-      if (documentCache?.verified('worldActor', actor)) return;
+      if (documentCache?.verified('worldActor', actor,ruleset.id)) return;
+      assertHeldCards(actor.system?.cardLibrary,ruleset.id,documentCache);
       if (!ACTOR_TYPES.has(String(actor.type))) fail(`worldV2.actors[${index}].type is invalid`);
       if (actor.partyId !== null && typeof actor.partyId !== 'string') fail(`worldV2.actors[${index}].partyId must be a string or null`);
       if (actor.disposition !== undefined && actor.disposition !== null && !ACTOR_DISPOSITIONS.has(String(actor.disposition))) {
@@ -258,9 +261,9 @@ function validateWorldV2(value, documentCache = null) {
           seenActionIds.add(checked.action.id);
         }
       }
-      documentCache?.stage('worldActor', actor);
+      documentCache?.stage('worldActor', actor,ruleset.id);
     });
-    documentCache?.stageCollection('worldActors', world.actors, { ids: actorIds, byId: actorById });
+    documentCache?.stageCollection('worldActors', world.actors, { ids: actorIds, byId: actorById },ruleset.id);
   }
   const statusDefinitions = Array.isArray(world.statusDefinitions) ? world.statusDefinitions : [];
   const sceneIds = unique(world.scenes, 'worldV2.scenes');
@@ -289,14 +292,14 @@ function validateWorldV2(value, documentCache = null) {
       }
       documentCache?.stage('featureStates', scene.featureStates);
     }
-    const acceptedTokens = documentCache?.collection('worldTokens', scene.tokens, world.actors, statusDefinitions);
+    const acceptedTokens = documentCache?.collection('worldTokens', scene.tokens, world.actors, statusDefinitions,ruleset.id);
     const tokenIds = acceptedTokens || unique(scene.tokens, `worldV2.scenes[${sceneIndex}].tokens`);
     if (!acceptedTokens) for (const [tokenIndex, tokenRaw] of scene.tokens.entries()) {
       const token = object(tokenRaw, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}]`);
       const actorId = cleanId(token.actorId, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].actorId`);
       if (!actorIds.has(actorId)) fail(`World V2 Token references missing Actor: ${actorId}`, 'invalid_reference');
       const actor = actorById.get(actorId);
-      if (documentCache?.verified('worldToken', token, actor, statusDefinitions)) continue;
+      if (documentCache?.verified('worldToken', token, actor, statusDefinitions,ruleset.id)) continue;
       if (typeof token.actorLink !== 'boolean') fail('worldV2 token.actorLink must be boolean');
       if (token.disposition !== undefined && token.disposition !== null && !ACTOR_DISPOSITIONS.has(String(token.disposition))) {
         fail(`worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].disposition is invalid`);
@@ -309,6 +312,7 @@ function validateWorldV2(value, documentCache = null) {
       }
 
       if (token.actorLink === false && token.actorDelta) {
+        assertHeldCards(token.actorDelta.system?.cardLibrary,ruleset.id,documentCache);
         if (token.actorDelta.system?.actions !== undefined) {
           const deltaActions = array(token.actorDelta.system.actions, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].actorDelta.system.actions`);
           if (deltaActions.length > MAX_ACTOR_ACTIONS) fail(`token.actorDelta.system.actions exceeds maximum length`, 'world_limit');
@@ -345,9 +349,9 @@ function validateWorldV2(value, documentCache = null) {
       }
       finite(token.diameterMeters, `worldV2.scenes[${sceneIndex}].tokens[${tokenIndex}].diameterMeters`);
       if (Number(token.diameterMeters) <= 0) fail('worldV2 token.diameterMeters must be positive');
-      documentCache?.stage('worldToken', token, actor, statusDefinitions);
+      documentCache?.stage('worldToken', token, actor, statusDefinitions,ruleset.id);
     }
-    if (!acceptedTokens) documentCache?.stageCollection('worldTokens', scene.tokens, tokenIds, world.actors, statusDefinitions);
+    if (!acceptedTokens) documentCache?.stageCollection('worldTokens', scene.tokens, tokenIds, world.actors, statusDefinitions,ruleset.id);
     unique(scene.markers, `worldV2.scenes[${sceneIndex}].markers`);
     scene.markers.forEach((marker, markerIndex) => {
       if (documentCache?.verified('marker', marker)) return;

@@ -1,8 +1,9 @@
-import { INFINITE_HORROR_RESOURCE_DEFS, INFINITE_HORROR_BAD_STATUS_DEFS } from '../rulesets/infinite-horror/definitions.js';
+import { ruleProfile } from '../ruleset/execution-profile.js';
+import { getCompatibilityRuleset } from '../ruleset/active-compat.js';
 import { STATUS_ICON_NAMES } from '../status/model.js';
 
 // Both realms capture their own recipe. A main-thread table changed before
-// this module loaded must also match the fresh Worker's built-in tables.
+// this module loaded must also match the fresh Worker's exact package.
 const ownKeys = Reflect.ownKeys;
 const getDescriptor = Object.getOwnPropertyDescriptor;
 const getPrototypeOf = Object.getPrototypeOf;
@@ -84,14 +85,11 @@ function plainDataRecord(source) {
   return result;
 }
 
-function recipe() {
+function commonRecipe() {
   if (getPrototypeOf(STATUS_ICON_NAMES) !== Set.prototype || ownKeys(STATUS_ICON_NAMES).length
     || STATUS_ICON_NAMES.has !== setHas || STATUS_ICON_NAMES.values !== setValues
     || STATUS_ICON_NAMES[Symbol.iterator] !== setIterator) return null;
-  const resources = INFINITE_HORROR_RESOURCE_DEFS.map(plainDataRecord);
-  const statuses = INFINITE_HORROR_BAD_STATUS_DEFS.map(plainDataRecord);
-  if (resources.includes(null) || statuses.includes(null)) return null;
-  return stringify([resources, statuses, [...setValues.call(STATUS_ICON_NAMES)], initialPlatform?.fingerprint]);
+  return stringify([[...setValues.call(STATUS_ICON_NAMES)], initialPlatform?.fingerprint]);
 }
 
 function sameDescriptor(a, b) {
@@ -113,9 +111,9 @@ function unchangedPlatform() {
 }
 
 const stringifyCloneSource = functionSource.call(globalThis.structuredClone);
-const initialRecipe = recipe();
+const initialRecipe = commonRecipe();
 
-export function currentWorldValidationRecipe() {
+export function currentWorldValidationRecipe(ruleset) {
   try {
     if (!initialPlatform || !unchangedPlatform() || Function.prototype.toString !== functionSource) return null;
     // Host constructors can expose different lazy global descriptors between
@@ -130,8 +128,14 @@ export function currentWorldValidationRecipe() {
         prototype = getPrototypeOf(prototype);
       }
     }
-    const current = recipe();
-    return current && current === initialRecipe ? current : null;
+    const current = commonRecipe();
+    if (!current || current !== initialRecipe) return null;
+    const selected = getCompatibilityRuleset(ruleset);
+    const profile = ruleProfile(selected);
+    if (!profile?.validationTables) return null;
+    const tables = profile.validationTables.map(table => table.map(plainDataRecord));
+    if (tables.some(table => table.includes(null)) || stringify(tables) !== profile.initialTables) return null;
+    return stringify([selected.id, selected.version, selected.metadata.packageFingerprint, tables, current]);
   } catch { return null; }
 }
 

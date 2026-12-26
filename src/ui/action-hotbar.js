@@ -1,7 +1,8 @@
+import { combatScope } from './combat-hud-resources.js';
 import { escapeHtml } from './html.js';
 import { inspectActionResourceCost } from '../actions/resolution.js';
+import { cardLabels, detailSlot } from './cards/controls.js';
 import { isSupportedSpell } from '../actions/spell-cast.js';
-import { spellLevelFor } from '../rulesets/pf1e/casting.js';
 import { openCastDialog } from '../actions/ui/cast-dialog.js';
 import { openActionEditorModal } from '../actions/ui/editor-modal.js';
 import { installActionUiStyles } from '../actions/ui/sheet-panel.js';
@@ -79,12 +80,12 @@ export function resolveHotbarSlots(actor, { ruleset = null, limit = 9 } = {}) {
     }
     const sources = actor.system?.spellcasting?.sources;
     const spell = action.category === 'spell' && isSupportedSpell(action, ruleset);
-    const rank = spell && sources?.length === 1 ? spellLevelFor(sources[0], action.id) : null;
+    const rank = spell && sources?.length === 1 ? ruleset?.presentation?.spellLevelFor?.(sources[0], action.id) : null;
     const costInfo = spell && sources?.length > 1 ? null :
       inspectActionResourceCost(rank != null ? { ...action, cost: { type: 'spellSlot', spellLevel: rank } } : action, actor, { ruleset });
     const costBadge = costInfo
       ? {
-        text: costInfo.infinite ? '∞' : `${costInfo.current}/${costInfo.max}`,
+        text: costInfo.blocked ? '!' : costInfo.infinite ? '∞' : `${costInfo.current}/${costInfo.max}`,
         depleted: !costInfo.sufficient,
         label: costInfo.label,
         current: costInfo.current,
@@ -140,6 +141,7 @@ export function createActionHotbarSystem() {
       };
 
       const resolveActiveCaster = () => {
+        if (api.ruleset?.ui?.layout || !combatScope(api)) return null;
         const tokenId = api.selection?.getPrimaryTokenId?.() || null;
         if (!tokenId) return null;
         const token = api.tokens?.get?.(tokenId);
@@ -150,7 +152,7 @@ export function createActionHotbarSystem() {
         try { actor = api.tokens?.resolveActor?.(token.id)?.actor || api.tokens?.getActor?.(token.actorId) || null; }
         catch { actor = api.tokens?.getActor?.(token.actorId) || null; }
         if (!actor) return null;
-        return { token, actor };
+        return { token, actor, scope: combatScope(api) };
       };
 
       const getCurrentSlots = () => {
@@ -166,7 +168,7 @@ export function createActionHotbarSystem() {
         }
         const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
         openCastDialog({
-          documentNode,
+          api, documentNode,
           action,
           casterActor: ctx.actor,
           casterToken: ctx.token,
@@ -244,6 +246,7 @@ export function createActionHotbarSystem() {
         const combatHudActive = documentNode.body?.dataset?.combatHudActive === 'true';
         if (!ctx || aiming || api.actions?.isAiming?.() || combatHudActive) {
           bar.hidden = true;
+          if (!ctx || combatHudActive) bar.innerHTML = '';
           return;
         }
         const hpInputFocused = documentNode.activeElement?.matches?.('[data-hotbar-hp-input]');
@@ -255,6 +258,7 @@ export function createActionHotbarSystem() {
         const slots = resolveHotbarSlots(ctx.actor, { ruleset: api.ruleset });
         const name = ctx.token.name || ctx.actor.name || '角色';
 
+        const labels = api.ruleset?.actor?.cardLibrary && cardLabels(ctx.actor.system);
         const slotsHtml = slots.map(slot => {
           if (!slot.action) {
             return `<button type="button" class="rpg-hotbar-slot" disabled data-hotbar-slot="${slot.index}" title="空槽位 ${slot.index}"><span class="rpg-hotbar-key">${slot.index}</span><span class="rpg-hotbar-name">—</span></button>`;
@@ -262,7 +266,9 @@ export function createActionHotbarSystem() {
           const badge = slot.costBadge
             ? `<span class="rpg-hotbar-cost${slot.costBadge.depleted ? ' is-empty' : ''}" title="${escapeHtml(slot.costBadge.label)}">${escapeHtml(slot.costBadge.text)}</span>`
             : '';
-          return `<button type="button" class="rpg-hotbar-slot" data-hotbar-slot="${slot.index}" data-action-id="${escapeHtml(slot.action.id)}" title="[${slot.index}] ${escapeHtml(slot.action.name)}"><span class="rpg-hotbar-key">${slot.index}</span><span class="rpg-hotbar-name">${escapeHtml(slot.action.name)}</span>${badge}</button>`;
+          const label = labels?.get(slot.action.id)?.name || slot.action.name;
+          const button = `<button type="button" class="rpg-hotbar-slot" data-hotbar-slot="${slot.index}" data-action-id="${escapeHtml(slot.action.id)}" title="[${slot.index}] ${escapeHtml(label)}"><span class="rpg-hotbar-key">${slot.index}</span><span class="rpg-hotbar-name">${escapeHtml(label)}</span>${badge}</button>`;
+          return api.ruleset?.actor?.cardLibrary ? detailSlot(button, slot.action.id, label) : button;
         }).join('');
 
         bar.innerHTML = `<form class="rpg-hotbar-hp" data-hotbar-hp-form>
@@ -272,6 +278,7 @@ export function createActionHotbarSystem() {
           </form>
           <div class="rpg-hotbar-slots" role="group" aria-label="技能快捷槽 1 到 9">${slotsHtml}</div>
           <div class="rpg-hotbar-tools">
+            ${api.ruleset?.actor?.cardLibrary && ctx.actor.system?.cardLibrary?.length ? '<button type="button" data-rc-shortcut="">规则卡</button>' : ''}
             <button type="button" data-hotbar-tool="add" title="为当前角色添加技能">+ 技能</button>
             <button type="button" data-hotbar-tool="sheet" title="打开角色卡">角色卡</button>
           </div>`;
@@ -280,6 +287,15 @@ export function createActionHotbarSystem() {
       };
 
       bar.addEventListener('click', event => {
+        const info = event.target.closest?.('[data-rc-shortcut]');
+        if (info && api.ruleset?.actor?.cardLibrary) {
+          const ctx = resolveActiveCaster();
+          if (ctx) void import('./cards/detail.js').then(m => {
+            const current = !destroyed && resolveActiveCaster();
+            if (current && current.scope === ctx.scope && current.token.id === ctx.token.id && current.actor.id === ctx.actor.id) m.inspectShortcut(documentNode, api, ctx, info.dataset.rcShortcut);
+          });
+          return;
+        }
         const slotBtn = event.target.closest?.('[data-hotbar-slot]');
         if (slotBtn && !slotBtn.disabled) {
           const ctx = resolveActiveCaster();
@@ -304,7 +320,7 @@ export function createActionHotbarSystem() {
             ? { actorId: ctx.actor.id, tokenId: ctx.token.id, sceneId: worldState.activeSceneId }
             : { actorId: ctx.actor.id };
           openActionEditorModal({
-            documentNode,
+            api, ruleset: api.ruleset, documentNode,
             action: null,
             statusDefinitions: worldState.statusDefinitions || [],
             rulesetPresets: Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [],
@@ -336,7 +352,8 @@ export function createActionHotbarSystem() {
       });
 
       const onKeydown = event => {
-        if (aiming || api.actions?.isAiming?.()) return;
+        if (bar.hidden || documentNode.body?.dataset?.combatHudActive === 'true' ||
+          aiming || api.actions?.isAiming?.() || event.target?.closest?.('dialog')) return;
         handleHotbarKeydown(event, {
           getSlots: getCurrentSlots,
           onTriggerSlot: slot => {
@@ -356,6 +373,7 @@ export function createActionHotbarSystem() {
         api.on?.('health:change', render),
         api.on?.('actor:change', render),
         api.on?.('state:import', render),
+        api.on?.('world:change', render),
         api.on?.('state:commit', render),
         api.on?.('document:update', render),
         api.on?.('token:delete', render),

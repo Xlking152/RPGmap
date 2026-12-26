@@ -73,6 +73,16 @@ mcp/
 
 在 `play`、`rules` 或 `all` 组使用 `preview_rule_card` 与 `apply_rule_card`。只读连接可做预览与导出。以下示例中的棋子、动作、落点和资源 ID 需要换成本局的实际值。
 
+**RPGmap v4.2.0 通用规则卡 v3**　对应[通用规则卡](../文档/通用规则卡使用说明.md)。`tokenId` 选择角色所在的实际棋子。旧的 v1/v2 命令继续可用。下表使用同一对工具，写入同样需要原参数和预览编号。
+
+| 操作 | 参数与结果 |
+| --- | --- |
+| 查持有记录 | 预览 `action:"held"`，可带 `offset/limit`，每页最多 60 条。传 `instanceId` 可查一条的模板、原定义、角色选择及详情 |
+| 学习 | 预览 `action:"import"`，`pack` 放完整的 [v3 示例](../文档/示例/纯文字见闻包.json)。需要选择时传 `selections` 数组，与包内卡片一一对应。每项可带 `bindings`，如 `{"resourceId":"角色本地资源编号"}`，无选择的项用 `{}` |
+| 升版 | `action:"update"` 和新版 `pack`，须覆盖该来源已持有的所有定义。已持有的卡继续沿用原有绑定和个人设置。新增卡另行导入 |
+| 管理 | `action:"manage"` 传 `instanceId` 和 `change`，取 `enable/disable/remove/customize`。`customize` 用 `overrides` 修改个人名称、描述或扩展值，空对象可还原 |
+| 导出和执行 | `action:"export"` 逐份读取可分享定义。`held` 的 `actionId` 仅用于可执行动作。纯文字只读，主动技能仍用 `action:"use"` 预览、确认并结算 |
+
 **先找可复用预设。** 只读查询示例，均传给 `preview_rule_card`。
 
 ```jsonl

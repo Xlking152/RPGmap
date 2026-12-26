@@ -319,7 +319,7 @@ function sourceFor(message, context) {
     ...supplied,
     userId: context.userId || null,
     sessionId: context.sessionId || null,
-    role: 'gm',
+    role: context.role === 'player' ? 'player' : 'gm',
   };
 }
 
@@ -426,11 +426,13 @@ export function applyStatusMessage(state, message, context = {}) {
     context.assumeNormalized === true ? entities : normalizeEntityStatusState(entities),
     message,
     {
-    now,
-    idFactory: () => randomUUID(),
-    source: sourceFor(message || {}, { ...context, now }),
-    assumeNormalized: context.assumeNormalized === true,
-  });
+      now,
+      idFactory: () => randomUUID(),
+      source: sourceFor(message || {}, { ...context, now }),
+      manualPlayer: context.role === 'player',
+      assumeNormalized: context.assumeNormalized === true,
+    },
+  );
   next.preferences.entitySystem = reduced.state;
   assertStatusState(entityState(next));
   return { state: next, results: reduced.results };

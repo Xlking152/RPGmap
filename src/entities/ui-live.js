@@ -1,6 +1,8 @@
 import { castingAllocations } from './sheet/casting.js';
 import { createActorFromImport, createActorFromCompendium, addFormToActor } from './model.js';
 import { isKeyboardShortcutBlocked } from '../ui/keyboard-guard.js';
+import { isCardSource } from '../ui/cards/inputs.js';
+import { captureCardContext, checkCardApproval } from '../ui/cards/context.js';
 import {
   describeActor,
   describeActorSheet as describeActorSheetDocument,
@@ -12,6 +14,7 @@ import { EntityStore } from './store.js';
 import { upsertCanonicalActor } from './actor-operations.js';
 import { createEntityTokenController } from './token-controller.js';
 import { createActorSheetManager } from './sheet-manager.js';
+import { worldStorageId } from './sheet-policy.js';
 import { ActorSheet } from './sheet/actor-sheet.js';
 import { SheetFieldDrafts } from './sheet/field-drafts.js';
 import { initializeSheetFields, readSheetControl, reconcileSheetNode, writeSheetControl } from './sheet/reconcile.js';
@@ -74,17 +77,33 @@ import {
   renderSpellSlotsStrip,
   resolveSheetUiConfig,
 } from './sheet/modern-tabs.js';
+import { ruleControl, rulePanel } from '../ruleset/interface.js';
+import { renderRuleSheetTab, ruleSheetIcon } from './sheet/rule-layout.js';
 
 function id(value) {
   return String(value ?? '').trim();
 }
 
-function worldStorageId(api) {
-  return String(api.world?.get?.()?.id || 'default').replace(/[^a-zA-Z0-9._-]/g, '_');
-}
-
 function activeSceneId(api) {
   return id(api.tokens?.getActiveSceneId?.() || api.world?.get?.()?.activeSceneId);
+}
+
+// The token drawer displays coordinates. Ordinary sheet parts read fresh
+// token data when opened or used, and have no dependency on x/y alone.
+export function canSkipSheetMovement(changes, record, drawerOpen) {
+  if (!record.tokenId || drawerOpen || record.tab === 'token' || record.tab === 'token-vision') return false;
+  return Array.isArray(changes) && changes.length > 0 && changes.every(change => {
+    if (change.document?.type !== 'Token' || !['move', 'update'].includes(change.action)
+      || change.removed?.length) return false;
+    const fields = Object.keys(change.changed || {});
+    return fields.length > 0 && fields.every(field => field === 'x' || field === 'y');
+  });
+}
+
+export function sheetStatusToken(tokens, actorId, token, selectedTokenId) {
+  if (token || !selectedTokenId) return token;
+  const selected = tokens.get(selectedTokenId);
+  return selected && id(selected.actorId) === id(actorId) ? selected : null;
 }
 
 export function createEntityUiTool(options = {}) {
@@ -125,6 +144,12 @@ export function createEntityUiTool(options = {}) {
       let renderingPanel = false;
       let importBusy = false;
       let destroyed = false;
+      const lifetime = new AbortController();
+      const subscriptions = [];
+      function listen(node, type, handler, capture = false) {
+        node.addEventListener(type, handler, capture);
+        subscriptions.push(() => node.removeEventListener(type, handler, capture));
+      }
       const publicProfilePending = new Set();
       const publicProfilePreview = new Set();
       const publicProfileDrafts = new Map();
@@ -150,15 +175,18 @@ export function createEntityUiTool(options = {}) {
       let actorScope = 'all';
       let directoryTab = 'world';
       let categoryIndex = null;
-      let catalogGeneration = 0;
+      let catalogGeneration = 0, catalogRequest;
       async function refreshCategoryIndex() {
-        const generation = ++catalogGeneration;
-        if (directoryTab !== 'compendium' || !api.ruleset?.id || !windowNode.fetch) return;
-        const params = new URLSearchParams({ rulesetId: api.ruleset.id, limit: '1', includeIndex: '1' });
+        const generation = ++catalogGeneration, ruleset = api.ruleset;
+        catalogRequest?.abort();
+        if (directoryTab !== 'compendium' || !ruleset?.id || !windowNode.fetch || destroyed) return;
+        catalogRequest = new AbortController();
+        const params = new URLSearchParams({ rulesetId: ruleset.id, limit: '1', includeIndex: '1' });
+        if (ruleset.ui?.layout) params.set('userOnly', '1');
         try {
-          const response = await windowNode.fetch(`/api/compendiums/search?${params}`, { cache: 'no-store' });
+          const response = await windowNode.fetch(`/api/compendiums/search?${params}`, { cache: 'no-store', signal: catalogRequest.signal });
           const data = response.ok ? await response.json() : null;
-          if (generation !== catalogGeneration || destroyed || data?.rulesetId !== api.ruleset.id) return;
+          if (generation !== catalogGeneration || destroyed || api.ruleset !== ruleset || data?.rulesetId !== ruleset.id) return;
           categoryIndex = data.categoryIndex || null;
           if (directoryTab === 'compendium') renderPanel();
         } catch { /* Offline mode still offers the built-in shortcuts. */ }
@@ -248,7 +276,7 @@ export function createEntityUiTool(options = {}) {
         return recordForSheet(node?.closest?.('.entity-sheet'));
       }
       function resolveSheetRecord(record) {
-        if (!record) return null;
+        if (!record || destroyed) return null;
         const baseActor = store.actor(record.actorId);
         if (!baseActor) return null;
         if (!record.tokenId) return { record, actor: baseActor, baseActor, token: null };
@@ -311,6 +339,8 @@ export function createEntityUiTool(options = {}) {
         editingItemMap.delete(target);
         editingFeatureMap.delete(target);
         editingClassMap.delete(target);
+        for (const map of [publicProfileFeedback, publicProfilePreview, actionFilters, skillSearchMap,
+          invFilterMap, invSearchMap, featFilterMap, statusLibFilterMap, statusLibQueryMap]) map.delete(target);
         const closed = sheetManager.close(target);
         if (!closed) return false;
         if (activeSheetKey === target) activeSheetKey = sheetManager.list().at(-1)?.key || null;
@@ -435,6 +465,7 @@ export function createEntityUiTool(options = {}) {
       }
 
       async function persistActorAndRender(actor, { source = 'entities:actor.edit', render = false } = {}) {
+        if (destroyed) return false;
         try {
           await upsertCanonicalActor(api, actor, { source, render });
           return true;
@@ -457,6 +488,7 @@ export function createEntityUiTool(options = {}) {
         sceneId = null,
       } = {}) {
         const context = record ? resolveSheetRecord(record) : null;
+        if (destroyed || (record && !context)) return false;
         const targetTokenId = id(tokenId || context?.token?.id) || null;
         const targetActorId = id(actorId || context?.record?.actorId) || null;
         const targetSceneId = id(sceneId || context?.record?.sceneId || activeSceneId(api));
@@ -546,6 +578,20 @@ export function createEntityUiTool(options = {}) {
         return clone;
       }
 
+      function stageApproval(record, operations, summary) {
+        const draft = pendingApprovalDrafts.get(record.key) || { operations: [], summaryLines: [], submitting: false };
+        if (draft.submitting || draft.operations.length + operations.length > 64) {
+          setStatus('请先完成当前审批草稿，每份最多 64 项操作');
+          return false;
+        }
+        draft.operations.push(...operations);
+        draft.summaryLines.push(summary);
+        pendingApprovalDrafts.set(record.key, draft);
+        setStatus(`已暂存修改（共 ${draft.operations.length} 项），点击底部「提交 GM 审批」生效`);
+        renderSheetRecord(record);
+        return true;
+      }
+
       async function stageOrApplyEdit(record, context, { operation, summaryLine, source = 'entities:actor.edit' }) {
         const actor = context?.actor;
         if (!actor || !operation) return false;
@@ -554,13 +600,7 @@ export function createEntityUiTool(options = {}) {
           : api.permissions?.can?.('actor.edit', { actorId: actor.id, actor }) === true;
         const sheet = createLiveActorSheet(actor, context.token, record, { canRuntimeEdit: runtimeAllowed });
         if (sheet.context.requiresApproval) {
-          const draft = pendingApprovalDrafts.get(record.key) || { operations: [], summaryLines: [], submitting: false };
-          draft.operations.push(operation);
-          draft.summaryLines.push(summaryLine || operation.type);
-          pendingApprovalDrafts.set(record.key, draft);
-          setStatus(`已暂存修改（共 ${draft.operations.length} 项），点击底部「提交 GM 审批」生效`);
-          renderSheetRecord(record);
-          return true;
+          return stageApproval(record,[operation],summaryLine || operation.type);
         }
         const mpConnected = api.multiplayer?.getStatus?.()?.connected === true;
         if (mpConnected && !isCurrentUserGm() && typeof api.multiplayer?.requestActorEdit === 'function') {
@@ -657,6 +697,7 @@ export function createEntityUiTool(options = {}) {
           const allTokens = canonicalTokens();
           return {
             actor,
+            token:context?.token,
             allTokens,
             tokens: context?.token
               ? [context.token]
@@ -710,7 +751,7 @@ export function createEntityUiTool(options = {}) {
         const dispLabel = ACTOR_DISPOSITION_LABELS[resolveActorDisposition(actor)] || '';
         const subtitle = actor.audienceRestricted
           ? '公开摘要'
-          : [presentation.variantLabel || (isPc ? '默认形态' : '独立模板'), dispLabel].filter(Boolean).join(' · ');
+          : [presentation.variantLabel || (api.ruleset?.ui?.layout ? api.ruleset.title : isPc ? '默认形态' : '独立模板'), dispLabel].filter(Boolean).join(' · ');
         const folderOptions = canManageStructure && subfolders.length
           ? `<label class="directory-folder-select">分组<select data-actor-folder data-actor-id="${escapeEntityHtml(actor.id)}" aria-label="${escapeEntityHtml(actor.name)} 所属分组"><option value="">根目录</option>${subfolders.map(sf => `<option value="${escapeEntityHtml(sf.id)}"${String(actor.folder || '') === sf.id ? ' selected' : ''}>${escapeEntityHtml(sf.path || sf.name)}</option>`).join('')}</select></label>`
           : '';
@@ -749,7 +790,7 @@ export function createEntityUiTool(options = {}) {
       }
 
       function renderPanelNow() {
-        if (!panel) return;
+        if (destroyed || !panel) return;
         renderingPanel = true;
         const world = api.world?.get?.() || api.getState?.()?.preferences?.worldV2 || {};
         const actors = Array.isArray(entityState().actors) ? entityState().actors : [];
@@ -776,6 +817,7 @@ export function createEntityUiTool(options = {}) {
           placementFilter: actorScope,
         });
         const compendiumModel = buildCompendiumModel({
+          ruleset: api.ruleset,
           actorPresets,
           actionPresets,
           itemPresets: allCompendiumItems(),
@@ -785,6 +827,7 @@ export function createEntityUiTool(options = {}) {
         const hasSelectedToken = Boolean(currentSelectedActorContext());
         const unit = resolveActiveDistanceUnit(api);
         const html = renderDirectoryPanelHtml({
+          ruleset: api.ruleset,
           activeTab: directoryTab,
           search: actorSearch,
           placementFilter: actorScope,
@@ -793,7 +836,7 @@ export function createEntityUiTool(options = {}) {
           hasPresets: actorPresets.length > 0,
           legacyMarkerCount,
           worldModel,
-          compendiumModel, categoryIndex,
+          compendiumModel, categoryIndex, hasCardLibrary: Boolean(api.ruleset?.actor?.cardLibrary),
           renderActorCard: (actor, subfolders) => renderActorDirectoryCard(actor, subfolders, counts, canManageStructure),
           foldedKeys: foldedDirectoryKeys,
           unit,
@@ -967,12 +1010,9 @@ export function createEntityUiTool(options = {}) {
       }) : null;
       panelObserver?.observe(panel, { childList: true, subtree: false });
 
-      function actorSheetBody(context, tab, actorSheet) {
+      function actorSheetBody(context, tab, actorSheet, previewActor, derived, panel, interactive, description) {
         const { actor, token, record } = context;
-        const previewActor = previewActorWithDraft(actor, record);
         const unit = resolveActiveDistanceUnit(api);
-        let derived = {};
-        try { derived = deriveActorDocument(previewActor, store.actorContext(previewActor)) || {}; } catch { derived = {}; }
         if (tab === 'public-profile') {
           const draft = publicProfileDrafts.get(record.key);
           const editorSheet = createLiveActorSheet(actor, null, record);
@@ -984,13 +1024,16 @@ export function createEntityUiTool(options = {}) {
             previewProfile: draft,
           });
         }
+        const declared = panel ? renderRuleSheetTab({ ruleset: api.ruleset, panel, tab, actor: previewActor,
+          description, interactive, gm: actorSheet.context.isGm, editable: actorSheet.context.editable }) : '';
+        if (panel && tab !== 'status' && tab !== 'actions') return declared;
         if (tab === 'overview') {
           const snapshot = resolveStatusUiSnapshot(api, { actorId: actor.id, ...(token ? { tokenId: token.id } : {}) });
           return renderModernOverviewTab({
             actor: previewActor,
             token,
             derived,
-            rulesetId: api.ruleset?.id || actor.rulesetId || '',
+            ruleset: api.ruleset,
             editable: actorSheet.context.editable,
             runtimeInteractive: actorSheet.context.runtimeInteractive,
             canEditDisposition: capabilities().canManageStructure,
@@ -1002,7 +1045,7 @@ export function createEntityUiTool(options = {}) {
           return renderModernChecksTab({
             actor: previewActor,
             derived,
-            rulesetId: api.ruleset?.id || actor.rulesetId || '',
+            ruleset: api.ruleset,
             editable: actorSheet.context.editable,
             searchQuery: skillSearchMap.get(record.key) || '',
           });
@@ -1016,18 +1059,20 @@ export function createEntityUiTool(options = {}) {
             actor: previewActor,
             canManage: capabilities().canManageStructure,
             derived,
-            rulesetId: api.ruleset?.id || actor.rulesetId || '',
+            ruleset: api.ruleset,
             editable: actorSheet.context.editable,
             runtimeInteractive: actorSheet.context.runtimeInteractive,
           });
-          return `${spellStrip}${renderActorActionsTab({
+          return `${declared}${spellStrip}${renderActorActionsTab({
             actor: previewActor,
+            ruleset: api.ruleset,
             token,
             unit,
             canEdit: canEditActions,
             canCast: canCastActions,
             quickSpell: api.actions?.quickSpell,
             cardPack: api.ruleset?.actor?.ruleCards?.pack,
+            cardLibrary: !actor.audienceRestricted && api.ruleset?.actor?.cardLibrary,
             derived,
             canEditCards: canEditActions && actorSheet.context.editable,
             spellcasting: derived?.spellcasting,
@@ -1038,7 +1083,7 @@ export function createEntityUiTool(options = {}) {
           return renderModernInventoryTab({
             actor: previewActor,
             derived,
-            rulesetId: api.ruleset?.id || actor.rulesetId || '',
+            ruleset: api.ruleset,
             editable: actorSheet.context.editable,
             runtimeInteractive: actorSheet.context.runtimeInteractive,
             categoryFilter: invFilterMap.get(record.key) || 'all',
@@ -1052,7 +1097,7 @@ export function createEntityUiTool(options = {}) {
             actor: previewActor,
             token,
             derived,
-            rulesetId: api.ruleset?.id || actor.rulesetId || '',
+            ruleset: api.ruleset,
             editable: actorSheet.context.editable,
             categoryFilter: featFilterMap.get(record.key) || 'all',
             editingFeature: editingFeatureMap.get(record.key) || null,
@@ -1067,7 +1112,7 @@ export function createEntityUiTool(options = {}) {
           const statusTargetAllowed = token
             ? capabilities().canControlToken?.(token.id) !== false
             : capabilities().canEditActor?.(actor.id) !== false;
-          return renderActorStatusSheet({
+          return declared + renderActorStatusSheet({
             api,
             actor,
             tokens,
@@ -1081,7 +1126,6 @@ export function createEntityUiTool(options = {}) {
           });
         }
         if (tab === 'token') return tokenController.renderActorTokenSection(actor, token?.id);
-        const description = describeActorSheet(previewActor) || {};
         const tabDescription = (description.tabs || []).find(item => id(item.id) === id(tab));
         return tabDescription
           ? renderEntitySheetSections(tabDescription.sections)
@@ -1181,7 +1225,7 @@ export function createEntityUiTool(options = {}) {
         const sheetDescription = describeActorSheet(previewActor) || { variants: [], tabs: [] };
         const sheetKind = String(sheetDescription.kind || ({ pc: 'character', monster: 'monster', npc: 'npc', summon: 'monster' })[actor.type] || 'generic');
         const sheetCapabilities = actorUiCapabilities(api.ruleset, sheetDescription);
-        const tabs = [
+        const tabs = api.ruleset?.ui?.layout?.tabs.map(item => [item.id, item.label, item.icon]) || [
           ['overview', '概览'],
           ['checks', '技能与检定'],
           ['actions', '动作与法术'],
@@ -1200,16 +1244,19 @@ export function createEntityUiTool(options = {}) {
         const canEdit = actor.audienceRestricted !== true && (instanceMode
           ? (api.multiplayer?.getStatus?.()?.connected ? api.multiplayer?.canControlToken?.(token.id) === true : true)
           : capabilities().canEditActor?.(actor.id));
-        const actorTokens = tokenController.actorTokens(actor.id);
-        const statusToken = token || actorTokens.find(item => id(item.id) === id(selectedTokenId));
-        const titleSnapshot = resolveStatusUiSnapshot(api, {
-          actorId: actor.id,
-          ...(statusToken ? { tokenId: statusToken.id } : {}),
-        });
+        function titleStatuses() {
+          const statusToken = sheetStatusToken(api.tokens, actor.id, token, selectedTokenId);
+          return resolveStatusUiSnapshot(api, {
+            actorId: actor.id,
+            ...(statusToken ? { tokenId: statusToken.id } : {}),
+          }).statuses;
+        }
         let heroDerived = {};
         try { heroDerived = deriveActorDocument(previewActor, store.actorContext(previewActor)) || {}; } catch { heroDerived = {}; }
         const unit = resolveActiveDistanceUnit(api);
         const canManageOwnership = isCurrentUserGm();
+        const panel = rulePanel(api.ruleset, heroDerived, { gm: canManageOwnership });
+        const interactive = actorSheet.context.runtimeInteractive && !independentTemplate;
         const approvalDraft = pendingApprovalDrafts.get(record.key) || null;
         const activeDisposition = resolveActorDisposition(actor, token);
         const classificationControls = !instanceMode && actorSheet.context.editable && capabilities().canManageStructure
@@ -1226,9 +1273,9 @@ export function createEntityUiTool(options = {}) {
           ? `<section class="sheet-token-drawer" data-sheet-token-drawer><div class="sheet-token-drawer-head"><strong>棋子外观、缩放与高程设置</strong><button type="button" class="small-button" data-sheet-action="toggle-token-settings">收起</button></div>${tokenController.renderActorTokenSection(actor, token.id)}</section>`
           : '';
         const html = `<div class="entity-sheet-backdrop entity-sheet-window" ${windowAttrs}><div class="entity-sheet entity-sheet-v3 ${canEdit ? '' : 'entity-sheet-readonly'} ${independentTemplate ? 'entity-template-runtime-readonly' : ''}" ${windowAttrs} data-actor-id="${escapeEntityHtml(actor.id)}" data-token-id="${escapeEntityHtml(token?.id || '')}" data-sheet-kind="${escapeEntityHtml(sheetKind)}" data-sheet-mode="${instanceMode ? 'instance' : 'template'}" data-sheet-interaction-mode="${actorSheet.context.mode}" role="dialog" aria-modal="false">
-          ${renderLayoutPart('header', { Actor: ['name', 'type', 'img', 'prototypeToken', 'system', 'effects', 'publicProfile', 'audienceRestricted'], Token: ['actorLink', 'actorDelta', 'effects', 'name', 'img'], StatusDefinition: ['*'] }, () => renderModernSheetHero({ actor: previewActor, token, derived: heroDerived, sheetDescription, sheetContext: { ...actorSheet.context, tokenSettingsOpen }, sheetCapabilities, ruleset: api.ruleset, unit, statusStripHtml: `<div class="status-title-band">${renderStatusStrip(titleSnapshot.statuses, { limit: 8, emptyText: '' })}</div>`, canManageOwnership, runtimeAllowed }))}
-          ${renderLayoutPart('classification', { Actor: ['type', 'partyId', 'disposition', 'audienceRestricted'], Token: ['*'] }, () => `${tokenDrawerHtml}${classificationControls}`)}${renderLayoutPart('tabs', { Actor: ['type', 'system', 'audienceRestricted'], Token: ['actorLink'] }, () => `<nav class="entity-sheet-tabs" aria-label="角色卡页面">${tabs.map(([tabId, label]) => `<button type="button" class="entity-sheet-tab ${id(tab) === id(tabId) ? 'active' : ''}" aria-current="${id(tab) === id(tabId) ? 'page' : 'false'}" data-sheet-tab="${escapeEntityHtml(tabId)}">${escapeEntityHtml(label)}</button>`).join('')}</nav>`)}
-          ${renderLayoutPart('body', { Actor: tab === 'public-profile' ? ['publicProfile', 'audienceRestricted'] : ['system', 'effects', 'name', 'img', 'type', 'disposition', 'prototypeToken', 'audienceRestricted'], Token: tab === 'public-profile' ? [] : ['actorDelta', 'effects', 'actorLink', 'disposition'], StatusDefinition: ['*'] }, () => `<main class="entity-sheet-body">${actorSheetBody(context, tab, actorSheet)}${deleteTemplateDanger}</main>`)}
+          ${renderLayoutPart('header', { Actor: ['name', 'type', 'img', 'prototypeToken', 'system', 'effects', 'publicProfile', 'audienceRestricted'], Token: ['actorLink', 'actorDelta', 'effects', 'name', 'img'], StatusDefinition: ['*'] }, () => renderModernSheetHero({ actor: previewActor, token, derived: heroDerived, sheetDescription, sheetContext: { ...actorSheet.context, tokenSettingsOpen }, sheetCapabilities, ruleset: api.ruleset, unit, statusStripHtml: `<div class="status-title-band">${renderStatusStrip(titleStatuses(), { limit: 8, emptyText: '' })}</div>`, canManageOwnership, panel, runtimeAllowed: panel ? interactive : runtimeAllowed }))}
+          ${renderLayoutPart('classification', { Actor: ['type', 'partyId', 'disposition', 'audienceRestricted'], Token: ['*'] }, () => `${tokenDrawerHtml}${classificationControls}`)}${renderLayoutPart('tabs', { Actor: ['type', 'system', 'audienceRestricted'], Token: ['actorLink'] }, () => `<nav class="entity-sheet-tabs" aria-label="角色卡页面">${tabs.map(([tabId, label, icon]) => `<button type="button" class="entity-sheet-tab ${id(tab) === id(tabId) ? 'active' : ''}" aria-current="${id(tab) === id(tabId) ? 'page' : 'false'}" data-sheet-tab="${escapeEntityHtml(tabId)}">${ruleSheetIcon(api.ruleset, icon)}${escapeEntityHtml(label)}</button>`).join('')}</nav>`)}
+          ${renderLayoutPart('body', { Actor: tab === 'public-profile' ? ['publicProfile', 'audienceRestricted'] : ['system', 'effects', 'name', 'img', 'type', 'disposition', 'prototypeToken', 'audienceRestricted'], Token: tab === 'public-profile' ? [] : ['actorDelta', 'effects', 'actorLink', 'disposition'], StatusDefinition: ['*'] }, () => `<main class="entity-sheet-body">${actorSheetBody(context, tab, actorSheet, previewActor, heroDerived, panel, interactive, sheetDescription)}${deleteTemplateDanger}</main>`)}
           ${renderLayoutPart('approval', { Actor: ['system'] }, () => renderPendingApprovalBar({ count: approvalDraft?.operations?.length || 0, summaryLines: approvalDraft?.summaryLines || [], submitting: Boolean(approvalDraft?.submitting) }))}
         </div></div>`;
         return applySheetParts(record, html, actorSheet, affected);
@@ -1249,10 +1296,12 @@ export function createEntityUiTool(options = {}) {
       }
 
       function renderRelatedSheets({ actorIds = [], tokenIds = [], changes = null } = {}) {
+        if (destroyed) return;
         const actors = new Set(actorIds.map(String));
         const tokens = new Set(tokenIds.map(String));
         for (const record of [...sheetManager.list()]) {
           if (actors.has(String(record.actorId)) || (record.tokenId && tokens.has(String(record.tokenId)))) {
+            if (canSkipSheetMovement(changes, record, tokenSettingsOpenMap.get(record.key))) continue;
             const affected = changes && sheetInstances.get(record.key)?.affectedParts(changes);
             if (affected && !['header', 'classification', 'tabs', 'body'].some(name => affected.has(name))) continue;
             if (!pendingSheetRenders.has(record.key)) api.diagnostics?.begin('sheet.queue', record.key);
@@ -1260,7 +1309,7 @@ export function createEntityUiTool(options = {}) {
             pendingSheetRenders.set(record.key, pending === null || changes === null ? null : [...(pending || []), ...changes]);
           }
         }
-        if (sheetRenderFrame !== null) return;
+        if (!pendingSheetRenders.size || sheetRenderFrame !== null) return;
         sheetRenderFrame = windowNode.requestAnimationFrame(() => {
           sheetRenderFrame = null;
           const requests = [...pendingSheetRenders];
@@ -1274,6 +1323,7 @@ export function createEntityUiTool(options = {}) {
       }
 
       function openSheet(actorId, tab = null, tokenId = null) {
+        if (destroyed) return false;
         const sceneId = tokenId ? activeSceneId(api) : null;
         const opened = sheetManager.open({ actorId, tokenId, sceneId, tab });
         if (!opened.record) return false;
@@ -1322,11 +1372,13 @@ export function createEntityUiTool(options = {}) {
         setStatus('正在读取角色卡…');
         try {
           const imported = await importActorXlsx(file, { ruleset: api.ruleset });
+          if (destroyed) return;
           if (imported.avatarImage) {
             imported.avatarDataUrl = api.content
               ? (await api.content.putImage(await imageToAvatarBlob(imported.avatarImage))).reference
               : await imageToAvatarDataUrl(imported.avatarImage);
           }
+          if (destroyed) return;
           let actor = actorId ? store.actor(actorId) : null;
           const supportsMultiForm = api.ruleset?.ui?.features?.forms === true;
           if (!actor && supportsMultiForm && imported.formName) {
@@ -1496,7 +1548,7 @@ export function createEntityUiTool(options = {}) {
         if (openCatalog) {
           const category = openCatalog.dataset.compendiumOpenBrowser || 'all';
           void import('../ui/compendium-browser.js').then(({ openCompendiumBrowser }) =>
-            openCompendiumBrowser(api, { category, query: category === 'all' ? actorSearch : '' }));
+            !destroyed && openCompendiumBrowser(api, { category, query: category === 'all' ? actorSearch : '' }));
           return;
         }
         if (event.target.closest('[data-compendium-pack-import]')) {
@@ -1664,7 +1716,7 @@ export function createEntityUiTool(options = {}) {
           const worldState = api.world?.get?.() || {};
           const worldActions = Array.isArray(worldState.actions) ? worldState.actions : [];
           openActionEditorModal({
-            documentNode,
+            api, ruleset: api.ruleset, documentNode,
             action: null,
             statusDefinitions: worldState.statusDefinitions || [],
             rulesetPresets: Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [],
@@ -1689,7 +1741,7 @@ export function createEntityUiTool(options = {}) {
           const match = worldActions.find(item => String(item?.id) === String(actionId));
           if (!match) return;
           openActionEditorModal({
-            documentNode,
+            api, ruleset: api.ruleset, documentNode,
             action: match,
             statusDefinitions: worldState.statusDefinitions || [],
             rulesetPresets: Array.isArray(api.ruleset?.actions?.presets) ? api.ruleset.actions.presets : [],
@@ -1774,9 +1826,9 @@ export function createEntityUiTool(options = {}) {
             mode: 'new',
             title: '新建角色（选择类型与阵营）',
             defaultType: category,
-            allowGuidedCreation: Boolean(api.ruleset?.progression?.characterBuilder),
+            allowGuidedCreation: Boolean(api.ruleset?.progression?.characterBuilder && api.ruleset?.presentation?.openLevelUpWizard),
           });
-          if (!choice) return;
+          if (!choice || destroyed) return;
           const created = createActorFromImport({}, { ruleset: api.ruleset });
           if (choice.name) created.name = choice.name;
           const actor = classifyNewImportedActor(created, choice.actorType, choice.disposition);
@@ -1784,7 +1836,7 @@ export function createEntityUiTool(options = {}) {
           if (choice.guided && actor.type==='pc') {
             const { openLevelUpWizard } = await import('../ui/level-up-wizard.js');
             await openLevelUpWizard({
-              actor, ruleset:api.ruleset, documentNode, creation:true,
+              actor, ruleset:api.ruleset, documentNode, creation:true, signal:lifetime.signal,
               onCommit:async ({result})=>{
                 if (!requireStructure()) throw new Error('当前用户不能新建角色');
                 if (store.actor(actor.id)) throw new Error('该角色已经创建，请刷新角色目录');
@@ -1825,7 +1877,7 @@ export function createEntityUiTool(options = {}) {
 
       documentNode.addEventListener('pointerdown', activateEventSheet, true);
 
-      documentNode.addEventListener('click', async event => {
+      listen(documentNode, 'click', async event => {
         const record = activateEventSheet(event);
         const resolution = event.target.closest?.('[data-sheet-field-resolution]');
         if (record && resolution) {
@@ -1852,6 +1904,19 @@ export function createEntityUiTool(options = {}) {
         const context = resolveSheetRecord(record);
         const actor = context?.actor;
         if (!actor) return;
+
+        const control = event.target.closest('[data-sheet-control]');
+        if (control) {
+          event.preventDefault();
+          if (control.disabled || actor.audienceRestricted || context.token?.audienceRestricted || !requireRuntimeEdit(actor, record)) return;
+          const derived = deriveActorDocument(actor, store.actorContext(actor));
+          const panel = rulePanel(api.ruleset, derived, { gm: isCurrentUserGm() });
+          const { sheetControl, controlId, step } = control.dataset;
+          const operation = ruleControl(panel, sheetControl, controlId, Number(step));
+          if (!operation) return;
+          await performCanonicalRuntimeOperation(operation, { source: 'entities:actor.operation', record });
+          return;
+        }
 
         const modeToggle = event.target.closest('[data-sheet-mode-toggle]');
         if (modeToggle) {
@@ -1996,7 +2061,7 @@ export function createEntityUiTool(options = {}) {
             }
             const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
             openCastDialog({
-              documentNode,
+              api, documentNode,
               action: match,
               casterActor: actor,
               casterToken: targetToken,
@@ -2024,7 +2089,7 @@ export function createEntityUiTool(options = {}) {
             });
           } else if (op === 'create') {
             openActionEditorModal({
-              documentNode,
+              api, ruleset: api.ruleset, documentNode,
               action: null,
               statusDefinitions: worldState.statusDefinitions || [],
               rulesetPresets,
@@ -2040,7 +2105,7 @@ export function createEntityUiTool(options = {}) {
             const match = actorActions.find(item => String(item?.id) === targetActionId);
             if (!match) return;
             openActionEditorModal({
-              documentNode,
+              api, ruleset: api.ruleset, documentNode,
               action: match,
               statusDefinitions: worldState.statusDefinitions || [],
               rulesetPresets,
@@ -2212,7 +2277,7 @@ export function createEntityUiTool(options = {}) {
       });
 
       // Phase C.7b modern sheet interactive click handlers
-      documentNode.addEventListener('click', async event => {
+      listen(documentNode, 'click', async event => {
         const record = recordForNode(event.target);
         if (!record) return;
         const context = resolveSheetRecord(record);
@@ -2250,7 +2315,7 @@ export function createEntityUiTool(options = {}) {
         }
         if (event.target.closest('[data-sheet-skill-add]')) {
           const sheet = backdropForKey(record.key);
-          const uiCfg = resolveSheetUiConfig({ ruleset: context.ruleset, actor: context.actor });
+          const uiCfg = resolveSheetUiConfig({ ruleset: api.ruleset, actor: context.actor });
           const presetId = sheet?.querySelector('[data-sheet-skill-preset]')?.value || '';
           const preset = uiCfg.skillPresets.find(p => p.id === presetId);
           const name = preset ? preset.name : String((await openInputDialog(documentNode, { title: '新增技能', message: '输入技能名称：', placeholder: '如 察觉' })) || '').trim();
@@ -2310,13 +2375,11 @@ export function createEntityUiTool(options = {}) {
         if (event.target.closest('[data-sheet-level-up]')) {
           const initialClassId = event.target.closest('[data-sheet-level-up]').dataset.sheetLevelUp;
           const { openLevelUpWizard } = await import('../ui/level-up-wizard.js');
-          const { getActiveRuleset } = await import('../ruleset/index.js');
-          const rs = getActiveRuleset();
           await openLevelUpWizard({
             documentNode,
             actor: previewActor,
             initialClassId,
-            ruleset: rs,
+            ruleset: api.ruleset, signal: lifetime.signal,
             onCommit: async ({ plan, context: wizardCtx }) => {
               const saved=await stageOrApplyEdit(record, context, {
                 operation: { type: 'progression.applyLevelUp', plan, context: wizardCtx },
@@ -2354,7 +2417,9 @@ export function createEntityUiTool(options = {}) {
             import('../ui/icon-picker.js'),
             import('../ui/icon-badge.js'),
           ]);
+          if (destroyed) return;
           const picked = await openIconPicker({
+            ruleset: api.ruleset,
             documentNode,
             initialIcon,
             initialTone,
@@ -2369,7 +2434,7 @@ export function createEntityUiTool(options = {}) {
                 iconTone: picked.iconTone || '',
                 category: kind,
                 name: String(form?.querySelector('input[name="name"]')?.value || ''),
-              }, { size: 32 });
+              }, { ruleset: api.ruleset, size: 32 });
             }
           }
           return;
@@ -2473,16 +2538,113 @@ export function createEntityUiTool(options = {}) {
           return;
         }
         const cards = api.ruleset?.actor?.ruleCards;
-        if (cards?.pack && event.target.closest('[data-sheet-card-export]')) {
-          const { pack, unsupported } = cards.pack.exportActor(previewActor);
-          if (!pack.cards.length) { setStatus('尚无可导出的规则卡。旧自定义动作可用「导出 JSON」保存。'); return; }
-          if (unsupported.length && !windowNode.confirm?.(`${unsupported.length} 个旧动作或无效卡片无法转换为规则卡，包括「${unsupported.slice(0, 3).join('、')}」。可用原有导出功能另存。继续导出其余 ${pack.cards.length} 张？`)) return;
-          const { downloadCardPack } = await import('../ui/rule-card-dialog.js');
-          const count = downloadCardPack(pack, documentNode);
-          setStatus(count === 1 ? `已导出 ${pack.cards.length} 张规则卡` : `卡包较大，请分别下载 ${count} 份`);
+        const library = api.ruleset?.actor?.cardLibrary;
+        const cardButton = event.target.closest('[data-sheet-detail], [data-sheet-change], [data-sheet-rule-card-new], [data-sheet-card-export]');
+        if (library && cardButton) {
+          event.preventDefault();
+          if (actor.audienceRestricted || context.token?.audienceRestricted) return;
+          const { sheetDetail, rcId, sheetChange, sheetRuleCardNew } = cardButton.dataset;
+          const currentRecord = () => {
+            const now = resolveSheetRecord(record);
+            if (!now?.actor || now.actor.id !== actor.id || now.token?.id !== context.token?.id ||
+                now.actor.audienceRestricted || now.token?.audienceRestricted) throw new Error('角色或权限已变化，请重新打开');
+            return now;
+          };
+          try {
+            const options = { api, actor: previewActor, documentNode, ruleset: api.ruleset, unit: resolveActiveDistanceUnit(api),
+              worldSettings: api.getState?.()?.preferences?.worldV2?.settings };
+            try { options.derived = deriveActorDocument(previewActor, store.actorContext(previewActor)); } catch { /* show base values */ }
+            if (sheetDetail) {
+              const { openCardDetail } = await import('../ui/cards/detail.js');
+              currentRecord();
+              const panel = rulePanel(api.ruleset, options.derived);
+              const item = ['skills', 'passives'].includes(sheetDetail) && panel?.[sheetDetail].find(entry => entry.id === rcId);
+              openCardDetail(documentNode, { ...options, ...(sheetDetail === 'held' ?
+                { instanceId: rcId } : { collection: sheetDetail, id: rcId, ...(item && { item }) }) });
+              return;
+            }
+            const editContext = () => {
+              const current = currentRecord();
+              const sheet = createLiveActorSheet(current.actor, current.token, record, { canRuntimeEdit: true });
+              if (!sheet.context.editable) throw new Error('当前没有编辑角色的权限');
+              return { current, approval: sheet.context.requiresApproval };
+            };
+            const { approval } = editContext();
+            const save = async (operation, summaryLine) => {
+              const { current, approval:now } = editContext();
+              checkCardApproval(approval,now);
+              actionFilters.set(record.key, 'all');
+              featFilterMap.set(record.key, 'all');
+              return stageOrApplyEdit(record, current, { operation, source: 'entities:' + operation.type, summaryLine });
+            };
+            if (sheetChange) {
+              const onChange = plan => save(plan.operation, ({ enable: '启用', disable: '停用', remove: '移除', customize: '个性化' })[sheetChange] + '规则卡「' + plan.name + '」');
+              if (sheetChange === 'customize') {
+                const { openPersonalization } = await import('../ui/cards/studio.js');
+                editContext();
+                openPersonalization({ ...options, instanceId: rcId, onChange });
+              } else {
+                const plan = library.change(previewActor, rcId, sheetChange);
+                if (sheetChange !== 'remove' || windowNode.confirm?.('移除规则卡「' + plan.name + '」及仅由它提供的能力？')) await onChange(plan);
+              }
+              return;
+            }
+            if (sheetRuleCardNew !== undefined) {
+              const { openCardStudio } = await import('../ui/cards/studio.js');
+              const onPack = (op, plan) => save(op, plan.rows.length === 1 ? '学习规则卡「' + plan.rows[0].name + '」 · ' + plan.rows[0].detail :
+                '导入 ' + plan.changed + ' 张规则卡，跳过 ' + plan.skipped + ' 张');
+              editContext();
+              openCardStudio({ ...options, isGm: isCurrentUserGm(), requiresApproval: approval,
+                effects:resolveStatusUiSnapshot(api,{actorId:actor.id,...(context.token && {tokenId:context.token.id})}).statuses,
+                localTemplates: !api.multiplayer?.getStatus?.()?.connected,
+                startTemplate: sheetRuleCardNew || 'passive', onPack,
+                onPreview:async pack => {
+                  const { openRuleCardBrowser } = await import('../ui/cards/browser.js');
+                  if (editContext().approval !== approval) throw Error('角色审批模式已变化，请重新打开');
+                  let applied = false;
+                  const browser = await openRuleCardBrowser({api,documentNode,gm:isCurrentUserGm,input:pack,
+                    onApplied:()=>{ applied = true; },
+                    stage:operations=>{
+                      const {current,approval:pending} = editContext();
+                      if (!pending) throw Error('审批模式已变化');
+                      const candidate = structuredClone(previewActorWithDraft(current.actor,record));
+                      for (const op of operations) {
+                        const result = performActorOperation(candidate,op);
+                        if (!result.changed) throw Error(result.message || '角色已变化，请重新预览');
+                      }
+                      return stageApproval(record,operations,'批量导入规则卡 · ' + operations.length + ' 项');
+                    },target:()=>{
+                    const now = currentRecord();
+                    const token = now.token;
+                    return {actor:previewActorWithDraft(now.actor,record),actorId:now.actor.id,token,sceneId:api.world.get().activeSceneId,
+                      synthetic:token && api.tokens.resolveActor(token.id)?.synthetic === true};
+                  }});
+                  if (!browser.open) return applied;
+                  return new Promise(resolve=>browser.addEventListener('close',()=>resolve(applied),{once:true}));
+                } });
+              return;
+            }
+          } catch (err) { setStatus(err.message); return; }
+        }
+        if ((library || cards?.pack) && event.target.closest('[data-sheet-card-export]')) {
+          const current = captureCardContext(api);
+          const legacy = !library && cards.pack.exportActor(previewActor);
+          const { packs, unsupported } = library ? library.exportActor(previewActor) : { packs: [legacy.pack], unsupported: legacy.unsupported };
+          const total = packs.reduce((n, p) => n + p.cards.length, 0);
+          if (!total) { setStatus('尚无可导出的规则卡。旧自定义动作可用「导出 JSON」保存。'); return; }
+          if (unsupported.length && !windowNode.confirm?.(`${unsupported.length} 个旧动作或无效卡片无法转换为规则卡，包括「${unsupported.slice(0, 3).join('、')}」。可用原有导出功能另存。继续导出其余 ${total} 张？`)) return;
+          const { downloadCardPack } = await import('../ui/cards/download.js');
+          const now = resolveSheetRecord(record);
+          if (!current() || !now?.actor || now.actor.id !== actor.id || now.token?.id !== context.token?.id ||
+              now.actor.audienceRestricted || now.token?.audienceRestricted) {
+            setStatus('角色或权限已变化，请重新打开');
+            return;
+          }
+          const count = downloadCardPack(library ? packs : legacy.pack, documentNode, undefined, api);
+          setStatus(count === 1 ? `已导出 ${total} 张规则卡` : `卡包较大，请分别下载 ${count} 份`);
           return;
         }
-        const cardEditor = event.target.closest('[data-sheet-rule-card-new], [data-sheet-feature-edit], [data-sheet-active-card], [data-sheet-card-remove]');
+        const cardEditor = event.target.closest('[data-sheet-feature-edit], [data-sheet-active-card], [data-sheet-card-remove]');
         const cardFeatureId = cardEditor?.dataset.sheetFeatureEdit;
         const featureToEdit = cardFeatureId && previewActor.system.features?.find(f => f.id === cardFeatureId);
         if (cards && cardEditor && (!cardFeatureId || featureToEdit?.ruleCard)) {
@@ -2503,8 +2665,9 @@ export function createEntityUiTool(options = {}) {
               return;
             }
             const { openRuleCardDialog } = await import('../ui/rule-card-dialog.js');
+            if (destroyed) return;
             openRuleCardDialog({
-              activeCard, startActive: cardEditor.dataset.sheetRuleCardNew === 'active',
+              api, activeCard,
               onPack: async (operation, preview) => {
                 const current = resolveSheetRecord(record);
                 if (!current?.actor || current.actor.id !== actor.id || current.token?.id !== context.token?.id) return false;
@@ -2520,13 +2683,7 @@ export function createEntityUiTool(options = {}) {
               onSave: async (card, cardId, original) => {
                 const current = resolveSheetRecord(record);
                 if (!current?.actor || current.actor.id !== actor.id || current.token?.id !== context.token?.id) return false;
-                const operation = { type: 'ruleCard.upsert', card };
-                if (cardId) Object.assign(operation, { cardId, expectedCard: original });
-                else if (sheet.context.requiresApproval) {
-                  // Draft operations must point to the same instance across local replays and approval.
-                  operation.cardId = 'card-' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
-                  operation.create = true;
-                }
+                const operation = { type:'ruleCard.upsert', card, cardId, expectedCard:original };
                 featFilterMap.set(record.key, 'all');
                 return stageOrApplyEdit(record, current, {
                   operation, source: 'entities:ruleCard.upsert',
@@ -2614,7 +2771,7 @@ export function createEntityUiTool(options = {}) {
           const editor = event.target.closest('[data-sheet-mod-editor]');
           const rowsHost = editor?.querySelector('[data-sheet-mod-rows]');
           if (!rowsHost) return;
-          const uiCfg = resolveSheetUiConfig({ ruleset: context.ruleset, actor: context.actor });
+          const uiCfg = resolveSheetUiConfig({ ruleset: api.ruleset, actor: context.actor });
           rowsHost.querySelector('small.sheet-muted')?.remove();
           const idx = rowsHost.querySelectorAll('[data-mod-row]').length;
           const rowHtml = `<div class="sheet-mod-edit-row" data-mod-row="${idx}"><select data-mod-target>${uiCfg.modifierTargetOptions.map(([v, l]) => `<option value="${escapeEntityHtml(v)}">${escapeEntityHtml(l)}</option>`).join('')}</select><input type="number" step="1" data-mod-value value="1" placeholder="数值"><select data-mod-bonus-type>${uiCfg.bonusTypeOptions.map(([v, l]) => `<option value="${escapeEntityHtml(v)}">${escapeEntityHtml(l)}</option>`).join('')}</select><button type="button" class="small-button danger" data-sheet-mod-remove="${idx}" title="移除此修正">×</button></div>`;
@@ -2628,7 +2785,7 @@ export function createEntityUiTool(options = {}) {
         }
       });
 
-      documentNode.addEventListener('submit', async event => {
+      listen(documentNode, 'submit', async event => {
         if (statusUi.handleSubmit(event)) return;
         const record = recordForNode(event.target);
         if (!record) return;
@@ -2761,11 +2918,7 @@ export function createEntityUiTool(options = {}) {
             id: clsId,
             name,
             level: Math.max(1, Math.floor(Number(fd.get('level')) || 1)),
-            hitDie: String(fd.get('hitDie') || 'd8').trim() || 'd8',
-            babBonus: Math.trunc(Number(fd.get('babBonus')) || 0),
-            fortBonus: Math.trunc(Number(fd.get('fortBonus')) || 0),
-            refBonus: Math.trunc(Number(fd.get('refBonus')) || 0),
-            willBonus: Math.trunc(Number(fd.get('willBonus')) || 0),
+            ...api.ruleset?.presentation?.sheet?.classFields?.(fd),
             notes: String(fd.get('notes') || '').trim(),
             modifiers: collectModifiersFromForm(clsForm),
           };
@@ -2822,7 +2975,7 @@ export function createEntityUiTool(options = {}) {
         }
       }
 
-      documentNode.addEventListener('change', async event => {
+      listen(documentNode, 'change', async event => {
         const record = activateEventSheet(event);
         trackFieldInput(event);
         if (statusUi.handleChange(event)) return;
@@ -2889,7 +3042,7 @@ export function createEntityUiTool(options = {}) {
           return;
         }
         if (event.target.matches('[data-sheet-item-preset]')) {
-          const uiCfg = resolveSheetUiConfig({ ruleset: context.ruleset, actor: context.actor });
+          const uiCfg = resolveSheetUiConfig({ ruleset: api.ruleset, actor: context.actor });
           const preset = uiCfg.itemPresets.find(p => p.id === event.target.value);
           if (preset) {
             const cur = editingItemMap.get(record.key) || {};
@@ -2899,7 +3052,7 @@ export function createEntityUiTool(options = {}) {
           return;
         }
         if (event.target.matches('[data-sheet-feat-preset]')) {
-          const uiCfg = resolveSheetUiConfig({ ruleset: context.ruleset, actor: context.actor });
+          const uiCfg = resolveSheetUiConfig({ ruleset: api.ruleset, actor: context.actor });
           const preset = uiCfg.featPresets.find(p => p.id === event.target.value);
           if (preset) {
             const cur = editingFeatureMap.get(record.key) || {};
@@ -3042,7 +3195,7 @@ export function createEntityUiTool(options = {}) {
         }
       });
 
-      avatarInput.addEventListener('change', async () => {
+      listen(avatarInput, 'change', async () => {
         const record = sheetManager.get(pendingAvatarSheetKey);
         const actor = record && !record.tokenId ? store.actor(record.actorId) : null;
         const file = avatarInput.files?.[0];
@@ -3056,6 +3209,7 @@ export function createEntityUiTool(options = {}) {
           const avatarReference = api.content
             ? (await api.content.putImage(await imageToAvatarBlob(file))).reference
             : await imageToAvatarDataUrl(file);
+          if (destroyed) return;
           const current = store.actor(actor.id);
           if (!current) throw new Error('角色已删除');
           if (api.content) {
@@ -3078,7 +3232,7 @@ export function createEntityUiTool(options = {}) {
         }
       });
 
-      actorJsonInput.addEventListener('change', async () => {
+      listen(actorJsonInput, 'change', async () => {
         const newMeta = pendingNewActorJsonMeta;
         pendingNewActorJsonMeta = null;
         const file = actorJsonInput.files?.[0];
@@ -3090,6 +3244,7 @@ export function createEntityUiTool(options = {}) {
           }
           try {
             const text = await file.text();
+            if (destroyed) return;
             const parsed = parseActorCardJson(text, api.ruleset?.id || null);
             if (!parsed.ok) {
               windowNode.alert?.(parsed.error);
@@ -3131,6 +3286,7 @@ export function createEntityUiTool(options = {}) {
         }
         try {
           const text = await file.text();
+          if (destroyed) return;
           const parsed = parseActorCardJson(text, api.ruleset?.id || null);
           if (!parsed.ok) {
             windowNode.alert?.(parsed.error);
@@ -3180,11 +3336,17 @@ export function createEntityUiTool(options = {}) {
         }
       });
 
-      compendiumJsonInput.addEventListener('change', async () => {
+      listen(compendiumJsonInput, 'change', async () => {
         const file = compendiumJsonInput.files?.[0];
         if (!file) return;
         try {
           const text = await file.text();
+          if (destroyed) return;
+          if (api.ruleset?.actor?.cardLibrary && isCardSource(text)) {
+            const { openCompendiumBrowser } = await import('../ui/compendium-browser.js');
+            await openCompendiumBrowser(api, { category:'cards', input:text });
+            return;
+          }
           const parsed = parseCompendiumPackJson(text, api.ruleset?.id || null);
           if (!parsed.ok) {
             windowNode.alert?.(parsed.error);
@@ -3250,17 +3412,26 @@ export function createEntityUiTool(options = {}) {
         }
       });
 
-      documentNode.addEventListener('keydown', async event => {
+      listen(documentNode, 'keydown', async event => {
         if (tokenController.handleKeydown(event)) return;
         if (event.repeat || editableEntityTarget(event.target)
           || event.key.toLowerCase() !== 'v' || isKeyboardShortcutBlocked(event, documentNode)) return;
         if (!selectedTokenId) return;
         const token = api.tokens.get?.(selectedTokenId);
-        const actor = token ? store.actor(token.actorId) : null;
-        if (!actor || (describeActorSheet(actor)?.variants?.length || 0) < 2) return;
+        if (!token || token.audienceRestricted || (api.multiplayer?.getStatus?.()?.connected && !api.multiplayer.canControlToken?.(token.id))) return;
+        const actor = token.actorLink === false ? api.tokens.resolveActor?.(token.id)?.actor : store.actor(token.actorId);
+        if (!actor || actor.audienceRestricted) return;
+        let operation;
+        if (api.ruleset.ui?.layout) {
+          const panel = rulePanel(api.ruleset, deriveActorDocument(actor, store.actorContext(actor)));
+          if (panel.forms.length < 2) return;
+          const next = (panel.forms.findIndex(form => form.active) + 1) % panel.forms.length;
+          operation = ruleControl(panel, 'form', panel.forms[next].id);
+        } else if (describeActorSheet(actor)?.variants?.length > 1) operation = { type: 'variant.cycle', direction: 1 };
+        if (!operation) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        await performCanonicalRuntimeOperation({ type: 'variant.cycle', direction: 1 }, {
+        await performCanonicalRuntimeOperation(operation, {
           source: 'entities:actor.form.shortcut',
           tokenId: token.id,
           actorId: actor.id,
@@ -3268,66 +3439,67 @@ export function createEntityUiTool(options = {}) {
         });
       }, true);
 
-      mapElement.addEventListener('dblclick', event => {
+      listen(mapElement, 'dblclick', event => {
         if (!event.target.closest?.('.rpg-token-v2')) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         queueMicrotask(() => {
+          if (destroyed) return;
           const token = selectedTokenId ? api.tokens.get?.(selectedTokenId) : null;
           if (token?.actorId) api.entities.openToken(token.id);
         });
       }, true);
       mapElement.addEventListener('click', tokenController.handleMapClick, true);
 
-      api.on('token:select', event => {
+      subscriptions.push(api.on('token:select', event => {
         selectedTokenId = event.detail?.tokenId || event.detail?.id || null;
         renderPanel();
         renderAllSheets();
-      });
-      api.on('token:create', event => {
+      }));
+      subscriptions.push(api.on('token:create', event => {
         if (String(event.detail?.source || '').startsWith('document.')) return;
         renderPanel();
         renderRelatedSheets({ actorIds: [event.detail?.actorId].filter(Boolean), tokenIds: [event.detail?.tokenId || event.detail?.id].filter(Boolean) });
-      });
-      api.on('token:delete', event => {
+      }));
+      subscriptions.push(api.on('token:delete', event => {
         if (String(event.detail?.source || '').startsWith('document.')) return;
         if (selectedTokenId && id(event.detail?.tokenId || event.detail?.id) === id(selectedTokenId)) selectedTokenId = null;
         renderPanel();
         renderRelatedSheets({ actorIds: [event.detail?.actorId].filter(Boolean), tokenIds: [event.detail?.tokenId || event.detail?.id].filter(Boolean) });
-      });
-      api.on('token:move', event => {
+      }));
+      subscriptions.push(api.on('token:move', event => {
         if (String(event.detail?.source || '').startsWith('document.')) return;
         renderRelatedSheets({ tokenIds: [event.detail?.tokenId || event.detail?.id].filter(Boolean), changes: [{ document: { type: 'Token' }, changed: { x: 0, y: 0 } }] });
-      });
-      api.on('token:property-change', event => {
+      }));
+      subscriptions.push(api.on('token:property-change', event => {
         if (String(event.detail?.source || '').startsWith('document.')) return;
         renderPanel(); renderRelatedSheets({ actorIds: [event.detail?.actorId].filter(Boolean), tokenIds: [event.detail?.tokenId || event.detail?.id].filter(Boolean) });
-      });
-      api.on('elevation:token-change', event => { renderPanel(); renderRelatedSheets({ tokenIds: [event.detail?.tokenId || event.detail?.id].filter(Boolean) }); });
-      api.on('state:commit', event => {
+      }));
+      subscriptions.push(api.on('elevation:token-change', event => { renderPanel(); renderRelatedSheets({ tokenIds: [event.detail?.tokenId || event.detail?.id].filter(Boolean) }); }));
+      subscriptions.push(api.on('state:commit', event => {
         if (store.saving) return;
         store.load({ migrateLegacy: false, dropMarkers: false });
         renderPanel();
         if (String(event.detail?.source || '').startsWith('document.')) return;
         renderAllSheets();
-      });
-      api.on('state:import', () => {
+      }));
+      subscriptions.push(api.on('state:import', () => {
         tokenController.clearPlacement({ restoreTool: false });
         if (store.saving) return;
         store.load({ migrateLegacy: false, dropMarkers: false });
         renderPanel();
         renderAllSheets();
-      });
-      api.on('status:change', event => {
+      }));
+      subscriptions.push(api.on('status:change', event => {
         if (String(event.detail?.source || '').startsWith('document.')) return;
         refreshStatusViews();
         renderRelatedSheets({
           actorIds: [...(event.detail?.actorIds || []), event.detail?.actorId].filter(Boolean),
           tokenIds: [...(event.detail?.tokenIds || []), event.detail?.tokenId].filter(Boolean),
         });
-      });
+      }));
       for (const eventName of ['document:create', 'document:update', 'document:delete', 'document:move']) {
-        api.on(eventName, event => {
+        subscriptions.push(api.on(eventName, event => {
           const address = event.detail?.document || {};
           store.applyDocumentChange(event.detail);
           if (address.type === 'Actor') {
@@ -3350,15 +3522,19 @@ export function createEntityUiTool(options = {}) {
           if (address.type === 'Marker') {
             renderPanel();
           }
-        });
+        }));
       }
-      api.on('compendium:packs-change', refreshCategoryIndex);
-      api.on('measurement:unit-change', () => {
+      subscriptions.push(api.on('compendium:packs-change', refreshCategoryIndex));
+      subscriptions.push(api.on('measurement:unit-change', () => {
         renderAllSheets();
-      });
-      api.on('multiplayer:capabilities', () => { renderPanel(); renderAllSheets(); });
-      api.on('app:destroy', () => {
+      }));
+      subscriptions.push(api.on('multiplayer:capabilities', () => { renderPanel(); renderAllSheets(); }));
+      subscriptions.push(api.on('app:destroy', () => {
         destroyed = true;
+        lifetime.abort();
+        catalogRequest?.abort();
+        for (const off of subscriptions.splice(0)) off?.();
+        for (const input of [avatarInput, actorJsonInput, compendiumJsonInput]) input.remove();
         if (sheetRenderFrame !== null) windowNode.cancelAnimationFrame(sheetRenderFrame);
         if (panelRenderFrame !== null) windowNode.cancelAnimationFrame(panelRenderFrame);
         tokenController.destroy();
@@ -3379,7 +3555,9 @@ export function createEntityUiTool(options = {}) {
         panel.removeEventListener('drop', handleDirectoryDrop);
         panel.removeEventListener('dragend', endDirectoryDrag);
         panelObserver?.disconnect();
-      });
+        panel.querySelector(':scope > [data-entity-panel]')?.remove();
+        actorCardCache.clear();
+      }));
 
       if (migration.droppedMarkers || migration.migratedCharacters
         || migration.migratedTokenLocations || migration.blockedTokenLocations) {

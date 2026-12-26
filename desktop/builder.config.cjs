@@ -39,7 +39,7 @@ module.exports = {
     { from: 'artifact/desktop-stage/resources/app', to: 'app', filter: ['**/*', '!.vite/**'] },
     { from: 'artifact/desktop-stage/resources/mcp', to: 'mcp', filter: ['**/*'] },
     { from: 'artifact/desktop-stage/resources/bundled-maps', to: 'bundled-maps', filter: ['**/*'] },
-    { from: 'artifact/desktop-stage/resources/bundled-compendium', to: 'bundled-compendium', filter: ['**/*'] },
+    { from: 'artifact/desktop-stage/resources/bundled-rules', to: 'bundled-rules', filter: ['**/*'] },
     { from: 'artifact/desktop-stage/INSTALL-MANIFEST.json', to: 'INSTALL-MANIFEST.json' },
   ],
   win: { target: [{ target: 'nsis', arch: ['x64'] }], artifactName: 'RPGmap-Setup-${version}.${ext}', signExecutable: false },

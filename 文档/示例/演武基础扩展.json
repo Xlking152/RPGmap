@@ -1,0 +1,25 @@
+{
+  "kind": "rule-card-extension",
+  "version": 1,
+  "ruleset": "pf1e",
+  "rulesetVersion": "1.0.0",
+  "packId": "example.training",
+  "revision": "1",
+  "title": "演武堂入门",
+  "categories": [
+    {
+      "id": "training",
+      "name": "演武堂",
+      "children": [
+        {
+          "id": "footwork",
+          "name": "步法",
+          "skills": [
+            { "id": "step.left", "name": "错步", "description": "左脚向外踏出半步，观察对手的站位。" },
+            { "id": "step.right", "name": "错步", "description": "右脚向外踏出半步，借势转身。" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -12,7 +12,11 @@ import { ManagedWorldStore, writeManagedJson, ensureManagedDirectory } from './m
 import { importLegacyDirectory } from './legacy-import.mjs';
 import { inspectContentPackage } from './package-inspection.mjs';
 import { listRulesets, rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
+import { bindWorldRules } from '../../src/ruleset/context.js';
+import { resolveWorldRulesetReference } from '../../src/world/package-upgrades.js';
 import { applyActorEditPatchToState, summarizeActorEditPatch } from '../../src/actor/edit-patch.js';
+import { planStatusRemoval } from './status-removal.mjs';
+import { protectedStatus } from '../../src/status/targets.js';
 import { buildGhostDiceHint } from '../../src/contracts/dice3d.js';
 import { findScenePortal, includePortalCompanions, planScenePortalTransfer, validatePortalUse } from '../../src/engine/portals.js';
 import os from 'node:os';
@@ -86,7 +90,7 @@ import {
   networkUrls as listNetworkUrls,
   safePublicPath as resolvePublicPath,
   sendJson,
-  servePublicFile,
+  servePublicFile, serveRulesetAsset, sendCatalogue,
 } from './http-runtime.mjs';
 import { sendInstalledMap } from './static-encoding.mjs';
 import {
@@ -106,9 +110,12 @@ import { createIconPackStore, resolveDefaultIconPacksDir } from './icon-pack-sto
 import { createAuraPackStore, resolveDefaultAuraPacksDir } from './aura-pack-store.mjs';
 import { createAudioPackStore, resolveDefaultAudioPacksDir } from './audio-pack-store.mjs';
 import { createSmtcBridge } from './smtc-bridge.mjs';
+import { createRuleCardEndpoint, RuleCardStore } from './rule-card-store.mjs';
 import { createCompendiumStore, resolveDefaultBuiltinCompendiumsDir, resolveDefaultCompendiumsDir } from './compendium-store.mjs';
-import { registerPf1eActions } from '../../src/rulesets/pf1e/action-index.js';
-import { registerPf1eSpells } from '../../src/rulesets/pf1e/spell-index.js';
+import { distribution, developmentRules } from '../../src/ruleset/source-defaults.js';
+import { developmentArchive } from './source-rules.mjs';
+import { listBuiltInRulesets } from '../../src/ruleset/metadata.js';
+import { builtinCardProvider } from './pf1e-card-catalogue.mjs';
 import { clearRuntimeEndpoint, writeRuntimeEndpoint } from './runtime-discovery.mjs';
 import { hasRetainedContentReference } from './content-history.mjs';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
@@ -143,7 +150,10 @@ const bundledMaps = createBundledMapManager({
   mapPackages,
 });
 await bundledMaps.seedMissing();
-const rulePackages = await new RulesetPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'rulesets'), builtins: listRulesets() }).initialize();
+const rulePackages = await new RulesetPackageStore({
+  root: path.join(MANAGEMENT_ROOT, 'packages', 'rulesets'), builtins: listRulesets(),
+  distribution: distribution ?? [], bundledDir: path.join(ROOT, '..', 'bundled-rules'),
+}).initialize();
 const managedWorlds = await new ManagedWorldStore({ root: MANAGEMENT_ROOT, maps: mapPackages, rulesets: rulePackages, validateState: assertWorldState }).initialize();
 if (MANAGED) await ensureManagedDirectory(MANAGEMENT_ROOT, 'uploads/content');
 setServerMapResolver(scene => scene ? mapPackages.mapForScene(scene) : null);
@@ -476,15 +486,28 @@ if (loadedAccess !== undefined) {
 }
 let upgradeRequired = loadedAccess !== undefined && JSON.stringify(access) !== JSON.stringify(loadedAccess);
 let upgradeContents = {};
-if (world.state) {
-  const reference = world.state.preferences?.worldV2?.ruleset;
-  if (reference) {
+let recoveryOnly = false;
+const startupWorld = world.state?.preferences?.worldV2;
+if (startupWorld?.ruleset || !serverRuleset && world.state) {
+  const reference = startupWorld?.ruleset ? resolveWorldRulesetReference(startupWorld) : listBuiltInRulesets()[0];
+  try {
     const selectedRuleset = await rulePackages.get(reference);
     rulesetRegistry.register(selectedRuleset);
     setActiveRuleset(reference);
     configureServerRuleset(selectedRuleset);
+  } catch (error) {
+    if (!MANAGED || !rulePackages.isKnown(reference)) throw error;
+    // Keep management available, without projecting a save under the default
+    // ruleset, committing upgrades, trimming its WAL or accepting sessions.
+    recoveryOnly = true;
+    world = { ...world, state: null };
+    access = createAccessState();
+    upgradeRequired = false;
   }
-  const oldCanonical = world.state.preferences?.worldV2;
+}
+const servingWorldId = recoveryOnly ? null : WORLD_ID;
+if (world.state) {
+  const oldCanonical = startupWorld;
   const oldStatusSchema = world.state.preferences?.entitySystem?.schemaVersion;
   const contentMigration = await prepareContentUpgrade(world.state, path.join(STORAGE.uploadsDir, 'content'));
   upgradeContents = contentMigration.replacements;
@@ -512,8 +535,13 @@ if (upgradeRequired) {
     ...(loadedAccess === undefined ? {} : { 'users.json': Buffer.from(JSON.stringify(access)) }),
   });
 }
+// The catalogue is derived from the committed world. Also reconcile on a
+// clean restart if a previous launch stopped between these two writes.
+if (MANAGED && world.state?.preferences?.worldV2?.id === WORLD_ID) {
+  await managedWorlds.syncRulesetReference(WORLD_ID, world.state.preferences.worldV2.ruleset);
+}
 // No upgrade is needed now. Only after validation may a torn WAL tail be trimmed.
-world = await worldWal.replay(world);
+if (!recoveryOnly) world = await worldWal.replay(world);
 if (world.state?.preferences?.worldV2) world.state = projectWorldOperationState(world.state);
 const canonicalDiagnostics = process.env.RPGMAP_CANONICAL_DIAGNOSTICS === '1';
 const assertCanonicalWorldState = createCanonicalWorldValidator({ diagnostics: canonicalDiagnostics, compactMetadata: true });
@@ -1059,6 +1087,9 @@ async function persistWorldCommit(snapshot, beforeState, operationId) {
   // uncertain-fsync failure path or consume the operation's idempotency key.
   assertWorldSnapshotSize(snapshot);
   const patch = createWorldOperationPatch(beforeState, snapshot.state, { trustedCanonical: true });
+  if (patch.world.ruleCardPacks || patch.world.actors || patch.world.scenes?.upsert?.length || patch.world.scenes?.tokens?.length) {
+    await roomContent.cardStore.validateWorld(serverRuleset,snapshot.state.preferences.worldV2,patch.world);
+  }
   try { await worldWal.append({
     baseRevision: Number(snapshot.revision) - 1,
     revision: Number(snapshot.revision),
@@ -1454,13 +1485,15 @@ function reviewActorEdit({ requestId, decision, note }, reviewer, now) {
       deny('actor_edit_forbidden', '申请人的场景或角色权限已变化，请重新申请');
     }
   }
-  const state = approving
-    ? applyActorEditPatchToState(world.state, { sceneId, actorId, tokenId, patch }, { ruleset: serverRuleset }).state
-    : structuredClone(world.state);
+  const removal = patch && Object.hasOwn(patch,'statusRemoval');
+  const edit = {sceneId,actorId,tokenId,patch};
+  const state = !approving ? structuredClone(world.state) : removal
+    ? planStatusRemoval(world.state,edit,{review:true,expected:pending.data.statusGuard,apply:true}).state
+    : applyActorEditPatchToState(world.state, edit, { ruleset: serverRuleset }).state;
   const message = state.preferences.chatSystem.messages.find(m => m.id === pending.id);
   const status = approving ? 'approved' : 'rejected';
   Object.assign(message.data, { status, reviewedAt: now, reviewedBy: reviewer, ...(note ? { reviewNote: note } : {}) });
-  message.text = `GM ${reviewer.name} 已${approving ? '批准' : '驳回'}【${message.data.actorName || '角色'}】的角色卡修改申请`;
+  message.text = `GM ${reviewer.name} 已${approving ? '批准' : '驳回'}【${message.data.actorName || '角色'}】的${removal ? '减益解除' : '角色卡修改'}申请`;
   return { state, operations: [{ type: 'actor.edit.review', payload: { requestId, decision } }],
     results: [{ action: 'actor.edit.review', sceneId, requestId, decision, status }] };
 }
@@ -1555,13 +1588,27 @@ function authorizeOperations(session, operations, scope) {
   ]);
   const authorizeStatusTarget = target => {
     const targetScope = String(target?.scope || '');
-    const targetId = String(target?.targetId || target?.id || '');
+    const targetId = String(target?.targetId ?? target?.id ?? '').trim();
     if ((targetScope === 'token' || targetScope === 'syntheticActor') && sessionControlsToken(session, targetId, scope)) return;
     if (targetScope === 'actor') {
       const actor = world.state?.preferences?.worldV2?.actors?.find(item => String(item?.id ?? '') === targetId);
       if (actor?.type === 'pc' && user?.ownership?.[targetId] === OWNERSHIP.OWNER) return;
     }
     operationDenied('status_target_not_controlled', 'Status target is not controlled by this Player');
+  };
+  const authorizeStatusEdit = (type,item) => {
+    authorizeStatusTarget(item?.target || item);
+    // Only manual player edits enter here. Spell resolution, turn expiry
+    // and a GM's approval use their own authoritative operations.
+    if (type === 'status.apply') {
+      // Manual effects get their provenance and identity from this session.
+      delete item.source;
+      delete item.instanceId;
+      return;
+    }
+    const id = String(item.statusId ?? item.definitionId ?? '').trim();
+    const definition = world.state.preferences.worldV2.statusDefinitions?.find(d=>d.id===id);
+    if (protectedStatus(definition)) operationDenied('status_removal_requires_gm','请从状态页申请解除减益，由 GM 审批');
   };
   const authorizeMovedToken = (tokenId, denial = 'token_not_controlled') => {
     if (!tokenId) operationDenied('token_target_required', 'Player Token movement requires tokenId');
@@ -1649,7 +1696,7 @@ function authorizeOperations(session, operations, scope) {
       return value;
     }
     if (value.type === 'actor.action.upsert' || value.type === 'actor.action.remove') {
-      if (serverRuleset?.actor?.ruleCards?.pack && /^(?:rc-|pf1e-power-)/.test(String(payload.action?.id ?? payload.actionId ?? '').trim())) {
+      if (isManagedCardAction(String(payload.action?.id ?? payload.actionId ?? '').trim())) {
         operationDenied('card_edit_required', '请通过角色规则卡编辑或删除该技能');
       }
       const tokenId = String(payload.tokenId || '');
@@ -1800,10 +1847,10 @@ function authorizeOperations(session, operations, scope) {
       if (JSON.stringify(payload.actor.organization ?? null) !== JSON.stringify(current.organization ?? null)) {
         operationDenied('actor_organization_gm_only', 'Only the GM can organize templates');
       }
-      if (serverRuleset.id === 'pf1e') {
+      if (serverRuleset.combat?.castingSnapshot) {
         const castingState = actor => {
           const system = serverRuleset.actor.normalizeSystem(actor?.system);
-          return JSON.stringify([system.spellcasting, system.runtime.spellSlots]);
+          return JSON.stringify(serverRuleset.combat.castingSnapshot(system));
         };
         if (castingState(payload.actor) !== castingState(current)) {
           operationDenied('actor_casting_gm_only', '请通过角色卡施法操作调整法术位，职业迁移由 GM 确认');
@@ -1829,10 +1876,11 @@ function authorizeOperations(session, operations, scope) {
     }
     if (value.type.startsWith('status.') && !value.type.startsWith('status.definition.')) {
       if (value.type === 'status.batch') {
+        delete payload.source;
         for (const item of Array.isArray(payload.operations) ? payload.operations : []) {
-          authorizeStatusTarget(item?.target || item);
+          authorizeStatusEdit(item?.type,item);
         }
-      } else authorizeStatusTarget(payload.target || payload);
+      } else authorizeStatusEdit(value.type,payload);
       return value;
     }
     operationDenied(`${value.type.replaceAll('.', '_')}_gm_only`, `Only the GM can perform ${value.type}`);
@@ -1939,6 +1987,7 @@ function worldBootstrapInfo() {
     ruleset: {
       id: String(rawWorld.ruleset?.id || ''),
       version: String(rawWorld.ruleset?.version || ''),
+      ...(serverRuleset.metadata?.packageFingerprint && { fingerprint: serverRuleset.metadata.packageFingerprint }),
     },
   };
 }
@@ -1992,21 +2041,23 @@ function refreshOnlineUser(userId) {
   }
 }
 
+function contentSession(req) {
+  if (req.headers.origin && !requestHasSameOrigin(req)) return null;
+  const match = /^Bearer ([a-f0-9]{64})$/.exec(String(req.headers.authorization || ''));
+  if (!match) return null;
+  for (const session of sessions.values()) {
+    if (session.contentToken !== match[1] || session.identityStatus !== 'active') continue;
+    if (session.role === 'gm' || (findUser(session.userId) && !findUser(session.userId).disabled)) return session;
+  }
+  return null;
+}
+
 const contentStorage = createContentStorage({
   directory: path.join(STORAGE.uploadsDir, 'content'),
   getState: () => world.state,
   getProjection: session => audienceStateFor(session),
   retainedReference: async reference => await hasRetainedContentReference(STORAGE, reference) || (MANAGED && await managedWorlds.retainsContent(reference)),
-  authenticate(req) {
-    if (req.headers.origin && !requestHasSameOrigin(req)) return null;
-    const match = /^Bearer ([a-f0-9]{64})$/.exec(String(req.headers.authorization || ''));
-    if (!match) return null;
-    for (const session of sessions.values()) {
-      if (session.contentToken !== match[1] || session.identityStatus !== 'active') continue;
-      if (session.role === 'gm' || (findUser(session.userId) && !findUser(session.userId).disabled)) return session;
-    }
-    return null;
-  },
+  authenticate:contentSession,
   serialize(task) {
     worldCheckpoint.noteActivity();
     const pending = messageChain.then(() => {
@@ -2068,18 +2119,73 @@ await audioPackStore.initialize();
 
 const smtcBridge = createSmtcBridge();
 
-const compendiumStore = createCompendiumStore({
-  userDir: resolveDefaultCompendiumsDir(process.env),
-  builtinDir: resolveDefaultBuiltinCompendiumsDir(process.env),
-  getActiveRulesetId: () => world?.state?.preferences?.worldV2?.ruleset?.id || serverRuleset?.id || '',
-  authenticate: localOrGmAuthenticated,
-  readBody: (req, limit) => requestBody(req, limit),
-});
-
-if (serverRuleset?.id === 'pf1e') {
-  registerPf1eSpells(await compendiumStore.store.pf1eSpellIndex());
-  registerPf1eActions(await compendiumStore.store.pf1eActionIndex());
+function isManagedCardAction(id) {
+  return serverRuleset?.actor?.ruleCards?.pack && (id.startsWith('rc-') || serverRuleset.combat?.grantedAction?.(id));
 }
+
+function createRoomCollections(ruleset) {
+  const compendiumStore = createCompendiumStore({
+    ruleset, packages: rulePackages,
+    userDir: resolveDefaultCompendiumsDir(process.env),
+    builtinDir: resolveDefaultBuiltinCompendiumsDir(process.env),
+    getActiveRulesetId: () => world?.state?.preferences?.worldV2?.ruleset?.id || ruleset?.id || '',
+    authenticate(req) {
+      if (worldTransitionPending || shuttingDown || roomContent.compendiumStore !== compendiumStore) return null;
+      // A connected player must not inherit a local GM cookie or loopback access.
+      if (req.headers.authorization) return contentSession(req);
+      if (MANAGED) return managerAuthenticated(req,true) ? {role:'gm'} : null;
+      return localOrGmAuthenticated(req);
+    },
+    readBody: (req, limit) => requestBody(req, limit),
+  });
+
+  const cardStore = new RuleCardStore({
+    builtin:builtinCardProvider(compendiumStore.store),
+    root:path.join(compendiumStore.store.userDir,'.cards'),
+    packages:rulePackages,
+    references:id => managedWorlds.cardReferences({ruleset:id,activeSnapshot:world,strict:true}),
+  });
+  return {compendiumStore,cardStore};
+}
+
+// A management import can target a different rule than the running world.
+// Use a detached store for the incoming package. Do not activate that rule
+// or switch the live room's catalogue, even when validation fails.
+async function validateImportedCards(rule,snapshot) {
+  if (rule === serverRuleset) return roomContent.cardStore.validateWorld(rule,snapshot);
+  const {cardStore,compendiumStore} = createRoomCollections(rule);
+  if (!rule.metadata?.resources?.cardDirectory && rule.catalogue?.cardPacks) {
+    await registerRoomIndexes(rule,compendiumStore.store);
+  }
+  return cardStore.validateWorld(rule,snapshot);
+}
+
+async function registerRoomIndexes(ruleset,store) {
+  if (ruleset?.catalogue?.registerSpells) {
+    ruleset.catalogue.registerSpells(await store.spellIndexFor(ruleset.id));
+    ruleset.catalogue.registerActions?.(await store.actionIndexFor(ruleset.id));
+  }
+}
+
+async function prepareRoomContent(ruleset) {
+  const {compendiumStore,cardStore} = createRoomCollections(ruleset);
+  const handleRuleCards = createRuleCardEndpoint({
+    store:cardStore, readBody:requestBody,
+    getRuleset:() => !worldTransitionPending && roomContent.cardStore === cardStore ? ruleset : null,
+    transaction:run => managementTransaction(() => {
+      if (worldTransitionPending || roomContent.cardStore !== cardStore) {
+        throw Object.assign(new Error('当前世界已变化，请重新打开合集'), {code:'document_field_conflict'});
+      }
+      return run();
+    }),
+    authenticate:req => contentSession(req) || (!req.headers.authorization && managerAuthenticated(req,true) ? {role:'gm'} : null),
+  });
+
+  await registerRoomIndexes(ruleset,compendiumStore.store);
+  return { compendiumStore, cardStore, handleRuleCards };
+}
+
+let roomContent = await prepareRoomContent(serverRuleset);
 
 async function requestBody(req, limit = 256 * 1024 * 1024) {
   if (Number(req.headers['content-length']) > limit) throw Object.assign(new Error('request_too_large'), { code: 'request_too_large' });
@@ -2102,7 +2208,7 @@ function managementConnection() {
   const hash = new URLSearchParams({ 'rpgmap-host': '1', gmSecret: GM_SECRET });
   const localUrl = `http://127.0.0.1:${port}/#${hash}`;
   return { localUrl, hostUrl: localUrl, port, lanUrls: listNetworkUrls(port), joinCode: PLAYER_JOIN_CODE,
-    mcpUrl: `http://127.0.0.1:${port}/mcp`, mcpEnabled: MCP_ENABLED, mcpReadOnly: MCP_READONLY, mcpStdioPath,
+    mcpUrl: `http://127.0.0.1:${port}/mcp`, mcpEnabled: MCP_ENABLED && !recoveryOnly, mcpReadOnly: MCP_READONLY, mcpStdioPath,
     dataDirectory: MANAGEMENT_ROOT, version: packageVersion };
 }
 function managementTransaction(task) {
@@ -2120,23 +2226,42 @@ async function createRecoveryPoint({ sceneId = null, reason = 'manual' } = {}) {
   return managedWorlds.backup({ worldId: WORLD_ID, snapshot: durableWorld(world), access, sceneId, reason });
 }
 async function handlePackageRequest(req, res, url) {
-  const match = /^\/api\/packages\/(maps|rulesets)(?:\/([^/]+)\/([^/]+)(?:\/files\/(.+))?)?$/.exec(url.pathname);
+  const match = /^\/api\/packages\/(maps|rulesets)(?:\/([^/]+)\/([^/]+)(?:\/(?:content\/([a-f0-9]{64})\/)?files\/(.+))?)?$/.exec(url.pathname);
+  if (!match && url.pathname.startsWith('/api/packages/rulesets/')) {
+    sendJson(res, 404, { error: 'ruleset_package_not_found' });
+    return true;
+  }
   if (!match) return false;
   if (!['GET', 'HEAD'].includes(req.method)) { sendJson(res, 405, { error: 'method_not_allowed' }); return true; }
   const store = match[1] === 'maps' ? mapPackages : rulePackages;
   if (!match[2]) { sendJson(res, 200, { [match[1]]: store.list() }); return true; }
   const reference = { id: decodeURIComponent(match[2]), version: decodeURIComponent(match[3]) };
-  if (match[4]) {
-    const file = decodeURIComponent(match[4]);
-    // An older installed archive can still have models in its immutable inventory.
-    if (match[1] === 'maps' && /\.glb$/i.test(file)) {
-      sendJson(res, 404, { error: 'map_package_file_not_found' });
+  const file = match[5] && decodeURIComponent(match[5]);
+  if (store === rulePackages) {
+    const source = developmentArchive && developmentRules.find(r => r.id === reference.id && r.version === reference.version);
+    if (source) {
+      const archive = await developmentArchive(source);
+      if (!file) sendJson(res, 200, { ...reference, title:source.title, apiVersion:source.apiVersion, builtIn:true,
+        bundled:true, fingerprint:archive.fingerprint, resources:archive.resources });
+      else if (archive.files.has(file) && (!match[4] || match[4] === archive.fingerprint)) {
+        await serveRulesetAsset(req, res, file, Buffer.from(archive.files.get(file)), !!match[4]);
+      } else sendJson(res, 404, { error:'ruleset_package_file_not_found' });
       return true;
     }
-    await servePublicFile(req, res, store.file(reference, file));
-  }
-  else if (match[1] === 'maps') await sendInstalledMap(req, res, store.get(reference));
-  else sendJson(res, 200, store.list().find(entry => entry.id === reference.id && entry.version === reference.version));
+    if (file) {
+      try {
+        const bytes = await store.readAsset({ ...reference, fingerprint: match[4] }, file);
+        await serveRulesetAsset(req, res, file, bytes, !!match[4]);
+      } catch { sendJson(res, 404, { error: 'ruleset_package_file_not_found' }); }
+    } else {
+      const info = await store.verifiedMetadata(reference).catch(() => null);
+      sendJson(res, info ? 200 : 404, info ?? { error: 'ruleset_package_not_found' });
+    }
+  } else if (file) {
+    // An older installed archive can still have models in its immutable inventory.
+    if (match[4] || /\.glb$/i.test(file)) sendJson(res, 404, { error: 'map_package_file_not_found' });
+    else await servePublicFile(req, res, store.file(reference, file));
+  } else await sendInstalledMap(req, res, store.get(reference));
   return true;
 }
 async function handleManagementRequest(req, res, url) {
@@ -2146,24 +2271,46 @@ async function handleManagementRequest(req, res, url) {
     sendJson(res, 403, { error: 'desktop_manager_required' }); return true;
   }
   const route = url.pathname, method = req.method;
+  const activeSnapshot = recoveryOnly ? null : world;
   if (route === '/api/manage/catalog' && method === 'GET') {
     const backups = await managedWorlds.backups();
+    const roots = await managedWorlds.rulesetReferences({ activeSnapshot, backups });
+    for (const rule of rulePackages.list()) {
+      const refs = await roomContent.cardStore.rulesetReferences(rule).catch(() =>
+        [{id:rule.id,version:rule.version,name:'合集目录读取失败，请核对备份'}]);
+      roots.push(...refs);
+    }
+    const same = (a, b) => a.id === b.id && a.version === b.version;
+    const withReferences = item => ({ ...item, references: [
+      ...roots.filter(ref => same(ref, item)), ...rulePackages.references(item, roots),
+    ] });
+    const rulesets = rulePackages.list().map(withReferences);
+    const unavailableRulesets = rulePackages.unavailable(roots).map(withReferences);
     const worlds = [];
     for (const entry of managedWorlds.list()) {
-      const stored = entry.id === WORLD_ID ? world : JSON.parse(await readFile(path.join(managedWorlds.worldDirectory(entry.id), 'world.json'), 'utf8'));
+      const stored = entry.id === servingWorldId ? world : JSON.parse(await readFile(path.join(managedWorlds.worldDirectory(entry.id), 'world.json'), 'utf8'));
       const current = stored.state?.preferences?.worldV2;
       // The manager only needs package references, never a second copy of scene contents.
-      worlds.push({ ...entry, sceneCount: current?.scenes?.length || 0, activeSceneId: current?.activeSceneId,
+      const bound = current?.ruleset ? resolveWorldRulesetReference(current) : entry.ruleset;
+      const missingDependencies = [];
+      if (bound && !rulesets.some(item => same(item, bound) && (!bound.fingerprint || item.fingerprint === bound.fingerprint))) {
+        const issue = unavailableRulesets.find(item => same(item, bound));
+        missingDependencies.push({ id: bound.id, version: bound.version, code: issue?.code ?? 'ruleset_package_missing' },
+          ...(issue?.missingDependencies ?? []));
+      }
+      worlds.push({ ...entry, ruleset: bound, missingDependencies, sceneCount: current?.scenes?.length || 0, activeSceneId: current?.activeSceneId,
         scenes: (current?.scenes || []).map(({ id, mapPackage }) => ({ id, mapPackage: { id: mapPackage?.id, version: mapPackage?.version } })),
-        backups: backups.filter(item => item.record.worldId === entry.id).map(({ record }) => ({ id: record.id, createdAt: record.createdAt, reason: record.reason })) });
+        backups: backups.filter(item => item.record.worldId === entry.id).map(({ record }) => ({ id: record.id, createdAt: record.createdAt, reason: record.reason,
+          accessCount: Array.isArray(record.access?.users) ? record.access.users.length : null })) });
     }
-    sendJson(res, 200, { maps: mapPackages.list(), bundledMaps: await bundledMaps.listStatus(), rulesets: rulePackages.list(), worlds,
-      activeWorldId: managedWorlds.activeId(), connection: managementConnection() });
+    sendJson(res, 200, { maps: mapPackages.list(), bundledMaps: await bundledMaps.listStatus(), rulesets, unavailableRulesets, worlds,
+      activeWorldId: recoveryOnly ? null : managedWorlds.activeId(), connection: managementConnection() });
     return true;
   }
   const bytes = method === 'POST' ? await requestBody(req) : null;
   if (method === 'POST' && ['/api/manage/maps/inspect', '/api/manage/rulesets/inspect'].includes(route)) {
-    sendJson(res, 200, inspectContentPackage(route.includes('/maps/') ? 'map' : 'ruleset', bytes));
+    const preview = inspectContentPackage(route.includes('/maps/') ? 'map' : 'ruleset', bytes);
+    sendJson(res, 200, preview.kind === 'map' ? preview : { ...preview, ...rulePackages.preflight(preview) });
     return true;
   }
   const input = bytes && bytes.length && !['/api/manage/maps', '/api/manage/rulesets', '/api/manage/maps/inspect', '/api/manage/rulesets/inspect'].includes(route) ? JSON.parse(bytes.toString('utf8')) : null;
@@ -2174,7 +2321,11 @@ async function handleManagementRequest(req, res, url) {
     if (route === '/api/manage/rulesets' && method === 'POST') return rulePackages.install(bytes);
     if (['/api/manage/maps', '/api/manage/rulesets'].includes(route) && method === 'DELETE') {
       const ref = { id: url.searchParams.get('id'), version: url.searchParams.get('version') };
-      const references = await managedWorlds.references(ref, { type: route.endsWith('maps') ? 'map' : 'ruleset', activeSnapshot: world });
+      if (route.endsWith('rulesets') && url.searchParams.has('fingerprint')) ref.fingerprint = url.searchParams.get('fingerprint');
+      const references = route.endsWith('maps')
+        ? await managedWorlds.references(ref, { type: 'map', activeSnapshot })
+        : await managedWorlds.rulesetReferences({ activeSnapshot, strict: true });
+      if (route.endsWith('rulesets')) references.push(...await roomContent.cardStore.rulesetReferences(ref));
       return (route.endsWith('maps') ? mapPackages : rulePackages).remove(ref, { references });
     }
     if (route === '/api/manage/worlds' && method === 'POST') return managedWorlds.create(input);
@@ -2185,7 +2336,7 @@ async function handleManagementRequest(req, res, url) {
         throw Object.assign(new Error('world_not_found'), { code: 'world_not_found' });
       }
       await persistChain; await accessPersistChain;
-      const deletingActive = targetWorldId === WORLD_ID;
+      const deletingActive = targetWorldId === servingWorldId;
       if (deletingActive) {
         explorationClosed = true;
         worldCheckpoint.close();
@@ -2209,24 +2360,28 @@ async function handleManagementRequest(req, res, url) {
     if (route === '/api/manage/worlds/import' && method === 'POST') {
       const incoming = input?.state || input;
       const content = await prepareContentUpgrade(incoming, path.join(STORAGE.uploadsDir, 'content'));
-      const reference = incoming?.preferences?.worldV2?.ruleset;
+      const reference = resolveWorldRulesetReference(incoming?.preferences?.worldV2);
       const rule = await rulePackages.get(reference);
       const state = migrateWorldSchema3State(migrateLegacySceneFeatureStates(content.state).state, { statusDefinitions: rule.statuses?.definitions }).state;
       await managedWorlds.validateDependencies(state);
+      await validateImportedCards(rule,state.preferences.worldV2);
       // Blobs are immutable; publishing before the World leaves no dangling live reference.
       await publishManagedContentReplacements(path.join(MANAGEMENT_ROOT, 'uploads', 'content'), content.replacements);
       return managedWorlds.import(input?.state ? { ...input, state } : state);
     }
-    if (route === '/api/manage/worlds/import-directory' && method === 'POST') return importLegacyDirectory({ ...input, root: MANAGEMENT_ROOT, worlds: managedWorlds, rulesets: rulePackages });
+    if (route === '/api/manage/worlds/import-directory' && method === 'POST') return importLegacyDirectory({
+      ...input, root: MANAGEMENT_ROOT, worlds: managedWorlds, rulesets: rulePackages,
+      validateCards:validateImportedCards,
+    });
     if (route === '/api/manage/worlds/scene-backup' && method === 'POST') return createRecoveryPoint(input);
     if (route === '/api/manage/worlds/backup' && method === 'POST') {
-      return input.worldId === WORLD_ID ? createRecoveryPoint({ reason: 'manual' }) : managedWorlds.backup({ worldId: input.worldId });
+      return input.worldId === servingWorldId ? createRecoveryPoint({ reason: 'manual' }) : managedWorlds.backup({ worldId: input.worldId });
     }
     if (route === '/api/manage/worlds/activate' && method === 'POST') {
       await persistChain; await accessPersistChain;
       if (world.state) await persistWorld(world);
       await managedWorlds.activate(input.worldId);
-      if (input.worldId === WORLD_ID) {
+      if (input.worldId === servingWorldId) {
         void refreshRuntimeEndpoint(WORLD_ID);
         return { worldId: WORLD_ID, connection: managementConnection(), restartRequired: false };
       }
@@ -2236,12 +2391,12 @@ async function handleManagementRequest(req, res, url) {
     }
     if (route === '/api/manage/worlds/restore' && method === 'POST') {
       await persistChain; await accessPersistChain;
-      if (input.worldId === WORLD_ID) {
+      if (input.worldId === servingWorldId) {
         await persistWorld(world);
       }
       const result = await managedWorlds.restore(input);
-      if (input.worldId === WORLD_ID) { explorationClosed = true; worldCheckpoint.close(); worldTransitionPending = true; }
-      return { ...result, restartRequired: input.worldId === WORLD_ID };
+      if (input.worldId === servingWorldId) { explorationClosed = true; worldCheckpoint.close(); worldTransitionPending = true; }
+      return { ...result, restartRequired: input.worldId === servingWorldId };
     }
     if (route === '/api/manage/settings' && method === 'POST') {
       const port = Number(input.port);
@@ -2260,8 +2415,8 @@ async function handleManagementRequest(req, res, url) {
   return true;
 }
 
-const mcpHandler = createMcpHttpHandler({
-  enabled: MCP_ENABLED,
+const createRoomMcp = (ruleset, compendiumStore) => createMcpHttpHandler({
+  enabled: MCP_ENABLED && !recoveryOnly,
   readOnly: MCP_READONLY,
   endpoint: '/mcp',
   mcpSecret: MCP_SECRET,
@@ -2283,7 +2438,7 @@ const mcpHandler = createMcpHttpHandler({
     .map(({ id, name }) => ({ id, name, online: onlineForUser(id) })),
   getEncounterUsers: () => access.users.filter(user => !user.disabled && user.role === 'player'),
   getUndoMove: () => movementHistory.latest('gm', 'mcp-agent'),
-  getRuleset: () => serverRuleset,
+  getRuleset: () => ruleset,
   compendiumStore,
   getMapForScene: scene => visionMapForScene(scene),
   getMapById: (mapId, version) => {
@@ -2461,6 +2616,7 @@ const mcpHandler = createMcpHttpHandler({
   },
 });
 
+let mcpHandler = createRoomMcp(serverRuleset, roomContent.compendiumStore);
 const handleMcpRequest = (req, res, url) => mcpHandler.handleRequest(req, res, url);
 
 const server = http.createServer(async (req, res) => {
@@ -2469,6 +2625,10 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (await handlePackageRequest(req, res, url)) return;
     if (await handleManagementRequest(req, res, url)) return;
+    if (recoveryOnly && (url.pathname.startsWith('/api/') || url.pathname === '/mcp')
+      && !['/api/health', '/api/version', '/api/multiplayer'].includes(url.pathname)) {
+      return sendJson(res, 503, { error: 'ruleset_recovery_required' });
+    }
     if (await handleMcpRequest(req, res, url)) return;
     if (await contentStorage.handle(req, res, sendJson)) return;
     if (await dicePackStore.handle(req, res, sendJson)) return;
@@ -2485,7 +2645,15 @@ const server = http.createServer(async (req, res) => {
       try { body = JSON.parse(raw.toString('utf8') || '{}'); } catch { return sendJson(res, 400, { error: 'invalid_json' }); }
       return sendJson(res, 200, await smtcBridge.control(body.action));
     }
-    if (await compendiumStore.handle(req, res, sendJson)) return;
+    const content = roomContent;
+    const reply = (response,status,body,guard) => sendCatalogue(req,response,status,body,() => {
+      if (worldTransitionPending || roomContent !== content) {
+        throw Object.assign(new Error('当前世界已变化，请重新打开合集'), {code:'document_field_conflict'});
+      }
+      guard?.();
+    });
+    if (await content.handleRuleCards(req,res,reply)) return;
+    if (await content.compendiumStore.handle(req, res, reply)) return;
     if (!['GET', 'HEAD'].includes(req.method || 'GET')) return sendJson(res, 405, { error: 'method_not_allowed' });
     if (req.url === '/api/health') return sendJson(res, 200, {
       status: 'ok', app: version.app || 'RPGmap', version: packageVersion,
@@ -2499,7 +2667,7 @@ const server = http.createServer(async (req, res) => {
     const candidate = resolvePublicPath(PUBLIC_DIR, req.url || '/');
     if (!candidate) return sendJson(res, 400, { error: 'bad_path' });
     try {
-      await servePublicFile(req, res, candidate, { compress: /^\/assets\/[\w.-]+-[\w-]{8}\.(js|css|svg|json)$/.test(url.pathname) });
+      await servePublicFile(req, res, candidate, { compress: /^\/assets\/[\w.-]+$/.test(url.pathname) });
     } catch (error) {
       if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
       await servePublicFile(req, res, path.join(PUBLIC_DIR, 'index.html'));
@@ -2682,6 +2850,7 @@ function kickExploration() {
   });
 }
 server.on('upgrade', (req, socket) => {
+  if (recoveryOnly) return socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
   if (storageBlocked) return socket.destroy();
   let pathname = '/';
   try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch {}
@@ -3390,7 +3559,7 @@ server.on('upgrade', (req, socket) => {
       const explicitTargetIds = Array.isArray(message.targetIds)
         ? message.targetIds.map(String).slice(0, 64)
         : (message.targetId ? [String(message.targetId)] : []);
-      if (serverRuleset?.actor?.ruleCards?.pack && /^(?:rc-|pf1e-power-)/.test(actionDef.id) &&
+      if (isManagedCardAction(actionDef.id) &&
           serverRuleset.actor.ruleCards.pack.active.fromAction(casterActor?.system?.actions?.find(a => a.id === actionDef.id) || actionDef)?.type === 'ability') {
         return denyCast('card_cast_required', '请用主动卡入口释放，系统将自动核对消耗和目标');
       }
@@ -3424,6 +3593,9 @@ server.on('upgrade', (req, socket) => {
         role: session.role,
       };
 
+      if (message.consumeResource === false && session.role !== 'gm') {
+        return denyCast('action_cost_override_forbidden', '只有 GM 可以手动免除费用');
+      }
       const consumeResource = message.consumeResource !== false;
       const forceConsume = session.role === 'gm' && message.forceConsume === true;
       const forceInfiniteAmmo = session.role === 'gm' && message.forceInfiniteAmmo === true;
@@ -3966,16 +4138,22 @@ server.on('upgrade', (req, socket) => {
         role: session.role === 'gm' ? 'gm' : 'player',
       };
       const editMode = canonicalWorld?.settings?.playerSheetEditMode === 'direct' ? 'direct' : 'approval';
-      const directApply = session.role === 'gm' || editMode === 'direct';
+      const removal = Object.hasOwn(patch,'statusRemoval');
+      const directApply = session.role === 'gm' || (editMode === 'direct' && !removal);
 
       let preview;
       try {
-        preview = applyActorEditPatchToState(world.state, {
+        const edit = {
           sceneId: scope.sceneId,
           actorId: rawActorId || null,
           tokenId: rawTokenId || null,
           patch,
-        }, { ruleset: serverRuleset });
+        };
+        preview = removal ? planStatusRemoval(world.state,edit,{apply:directApply})
+          : applyActorEditPatchToState(world.state,edit,{ruleset:serverRuleset});
+        if (!directApply && patch.operations?.some?.(op=>op?.pack?.compatibility)) {
+          await roomContent.cardStore.validateWorld(serverRuleset,preview.state.preferences.worldV2);
+        }
       } catch (error) {
         return denyEdit(error?.code || 'actor_edit_failed', error?.message || '角色卡修改校验失败');
       }
@@ -3991,7 +4169,7 @@ server.on('upgrade', (req, socket) => {
           finalState = structuredClone(world.state);
           requestId = `edit-${randomUUID()}`;
           finalStatus = 'pending';
-          const diffLines = [...summarizeActorEditPatch(patch, message.summaryLines, serverRuleset),
+          const diffLines = removal ? preview.diffLines : [...summarizeActorEditPatch(patch, message.summaryLines, serverRuleset),
             ...(preview.cardLines || [])].slice(0, 80);
           finalState.preferences ||= {};
           finalState.preferences.chatSystem = finalState.preferences.chatSystem && typeof finalState.preferences.chatSystem === 'object'
@@ -4005,7 +4183,7 @@ server.on('upgrade', (req, socket) => {
             type: 'system',
             createdAt: now,
             sender: requester,
-            text: `${requester.name} 提交了【${preview.actorName}】的角色卡修改申请（待 GM 审批）`,
+            text: `${requester.name} 提交了【${preview.actorName}】的${removal ? '减益解除' : '角色卡修改'}申请（待 GM 审批）`,
             data: {
               kind: 'actor-edit-request',
               sceneId: scope.sceneId,
@@ -4016,6 +4194,7 @@ server.on('upgrade', (req, socket) => {
               actorName: preview.actorName,
               requester,
               patch: structuredClone(patch),
+              ...(removal && {statusGuard:preview.guard, statusRemoval:true}),
               diffLines,
               createdAt: now,
             },
@@ -4050,7 +4229,7 @@ server.on('upgrade', (req, socket) => {
       try {
         await persistWorldCommit(nextWorld, world.state, operationId);
       } catch (error) {
-        return denyEdit(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '角色卡修改未保存');
+        return denyEdit(['document_field_conflict','state_too_large'].includes(error?.code) ? error.code : 'persist_failed', error?.message || '角色卡修改未保存');
       }
       const baseRevision = world.revision;
       const beforeState = world.state;
@@ -4135,7 +4314,7 @@ server.on('upgrade', (req, socket) => {
       try {
         await persistWorldCommit(nextWorld, world.state, operationId);
       } catch (error) {
-        return denyReview(error?.code === 'state_too_large' ? error.code : 'persist_failed', error?.message || '角色卡审批结果未保存');
+        return denyReview(['document_field_conflict','state_too_large'].includes(error?.code) ? error.code : 'persist_failed', error?.message || '角色卡审批结果未保存');
       }
       const baseRevision = world.revision;
       const beforeState = world.state;
@@ -4263,6 +4442,7 @@ server.on('upgrade', (req, socket) => {
               now, mutate: true, assumeNormalized: true,
               userId: session.userId,
               sessionId: session.id,
+              role: session.role,
             });
           },
           createChatMessage(input) {
@@ -4313,8 +4493,8 @@ server.on('upgrade', (req, socket) => {
       };
       try { await persistWorldCommit(nextWorld, world.state, envelope.operationId); }
       catch (error) {
-        const code = error?.code === 'state_too_large' ? error.code : 'persist_failed';
-        const description = code === 'state_too_large' ? error.message : `World 操作未保存：${error.message}`;
+        const code = ['document_field_conflict','state_too_large'].includes(error?.code) ? error.code : 'persist_failed';
+        const description = code === 'persist_failed' ? `World 操作未保存：${error.message}` : error.message;
         return sendWorldOperationDenied(socket, message, code, description);
       }
 
@@ -4396,13 +4576,34 @@ server.on('upgrade', (req, socket) => {
       if (!message.state || typeof message.state !== 'object' || Array.isArray(message.state)) {
         return sendSocket(socket, { type: 'error', operationId: worldOperationId, code: 'invalid_state', message: 'World state must be an object' });
       }
-      let incomingState, contentUpgrade;
+      let incomingState, contentUpgrade, firstRoom;
       try {
+        const current = world.state?.preferences?.worldV2;
+        if (current?.ruleset) {
+          // A replacement is not a world switch. Validate the old schema alias
+          // before consulting the active module or preparing any new assets.
+          const incoming = message.state.preferences?.worldV2;
+          if (MANAGED && incoming?.id !== WORLD_ID) {
+            throw Object.assign(new Error('请在管理页单独导入其他世界'), { code: 'world_identity_mismatch' });
+          }
+          bindWorldRules(current, serverRuleset);
+          bindWorldRules({ id: incoming?.id, ruleset: resolveWorldRulesetReference(incoming) }, serverRuleset);
+        } else {
+          // A server with no initial snapshot may receive its first world over
+          // the GM socket. Keep all candidate services private until commit.
+          const incoming = message.state.preferences?.worldV2;
+          const ref = incoming?.ruleset ? resolveWorldRulesetReference(incoming) : listBuiltInRulesets()[0];
+          const ruleset = await rulePackages.get(ref);
+          bindWorldRules({ ruleset:ref }, ruleset);
+          const content = await prepareRoomContent(ruleset);
+          firstRoom = { ruleset, content, mcp:createRoomMcp(ruleset, content.compendiumStore) };
+        }
         contentUpgrade = await prepareContentUpgrade(message.state, path.join(STORAGE.uploadsDir, 'content'));
         incomingState = migrateWorldSchema3State(migrateLegacySceneFeatureStates(contentUpgrade.state).state, {
-          statusDefinitions: serverRuleset.statuses?.definitions,
+          statusDefinitions: (firstRoom?.ruleset ?? serverRuleset).statuses?.definitions,
         }).state;
         assertWorldState(incomingState);
+        await (firstRoom?.content ?? roomContent).cardStore.validateWorld(firstRoom?.ruleset ?? serverRuleset,incomingState.preferences?.worldV2);
         for (const scene of incomingState.preferences?.worldV2?.scenes || []) validateSceneOcclusion(scene, visionMapForScene(scene));
         await contentStorage.validateReferences(incomingState, session, { staged: new Set(contentUpgrade.records.map(record => `asset:${record.id}`)) });
       } catch (error) {
@@ -4452,6 +4653,13 @@ server.on('upgrade', (req, socket) => {
           return;
         }
         return sendSocket(socket, { type: 'error', operationId: worldOperationId, code: 'persist_failed', message: `World 未保存：${error.message}` });
+      }
+      if (firstRoom) {
+        rulesetRegistry.register(firstRoom.ruleset);
+        setActiveRuleset(firstRoom.ruleset);
+        configureServerRuleset(firstRoom.ruleset);
+        roomContent = firstRoom.content;
+        mcpHandler = firstRoom.mcp;
       }
       worldWal.adoptCheckpoint();
       worldCheckpoint.cancel();
@@ -4563,6 +4771,9 @@ async function shutdown() {
   for (const socket of connections) closeSocket(socket, 1012, 'server restart');
   server.close();
   setTimeout(() => {
+    // Browser preconnect sockets have no HTTP request yet and can otherwise
+    // hold the old process open across an approved world switch.
+    if (worldTransitionPending) server.closeAllConnections();
     for (const socket of connections) socket.destroy();
     if (process.connected) process.disconnect();
     if (process.parentPort) process.exit(0);

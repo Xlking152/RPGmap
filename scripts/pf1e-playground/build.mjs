@@ -14,6 +14,7 @@ const data = {
   spells: category('spells').map(pf1eSpellIndexItem),
   actions: category('actions'),
   examples: json('../../文档/示例/PF1e主动与被动.json'),
+  martial: json('../../文档/示例/武侠技能示例包.json'),
 };
 const result = await build({
   configFile: false,
@@ -23,7 +24,9 @@ const result = await build({
     write: false,
     target: 'es2022',
     minify: true,
-    lib: { entry: fileURLToPath(new URL('practice.js', import.meta.url)), name: 'Practice', formats: ['iife'] },
+    // Inline ES modules retain a usable import.meta.url on file:// for the
+    // embedded spell icon sprite. An IIFE would replace it with undefined.
+    lib: { entry: fileURLToPath(new URL('practice.js', import.meta.url)), formats: ['es'] },
     rolldownOptions: { output: { codeSplitting: false } },
   },
 });

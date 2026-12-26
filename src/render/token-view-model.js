@@ -86,8 +86,7 @@ export function resolveTokenHealthBadge(health, ruleset = null) {
   if (!health || typeof health !== 'object') return null;
   const max = Number(health.max) || 0;
   if (max <= 0) return null;
-  const rulesetId = String(ruleset?.id || '');
-  if (rulesetId === 'pf1e' || health.mode === 'hp') {
+  if (health.mode === 'hp' || (!health.mode && ruleset?.health?.supportedModes?.includes('hp'))) {
     if (health.dead) return { state: 'dead', label: '死亡', grayscale: true };
     if (health.dying) return { state: 'dying', label: '濒死', grayscale: false };
     if (health.unconscious) return { state: 'unconscious', label: '昏迷', grayscale: false };

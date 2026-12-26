@@ -382,8 +382,11 @@ test('CL 1 burning hands uses the trusted profile on the sheet, in readonly MCP 
   const { call, state, sheet } = fixture(pf1eRuleset, { setup, rng: lo => lo });
   const actor = state().preferences.worldV2.actors.find(a => a.id === 'hero');
   const html = renderActorActionsTab({ actor, quickSpell: describeLearnedSpell, spellcasting: pf1eRuleset.actor.derive(actor).spellcasting });
-  assert.match(html, /1d4/);
-  assert.doesNotMatch(html, /3d4/);
+  // The SVG href includes the checkout path, which can itself contain dice
+  // notation (e.g. a temporary directory with "3d4" in its random suffix).
+  const sheetText = html.replace(/<[^>]+>/g, ' ');
+  assert.match(sheetText, /\b1d4\b/);
+  assert.doesNotMatch(sheetText, /3d4/);
   assert.equal((await sheet('owner')).actions[0].casting[0].damage[0], '1d4');
   await assert.rejects(call('cast_spell', { ...args, includeAllies: 'false' }));
   await assert.rejects(call('cast_spell', { ...args, targetIds: [] }));
@@ -926,4 +929,41 @@ test('MCP imports the granting feat once and binds active numeric inputs to the 
   assert.match(blocked.errors[0],/不适用/);
   await assert.rejects(call('apply_rule_card',{ ...invalid, previewId:blocked.previewId }), {code:'card_not_ready'});
   assert.equal(revision(),1);
+});
+
+
+test('MCP uses preview-bound v3 definitions, reads held card text, keeps overrides private and cannot cast a note',async () => {
+  const {call,revision} = fixture(pf1eRuleset);
+  const tokenId = 'owner';
+  const pack = {kind:'rule-card-pack',version:3,ruleset:'pf1e',packId:'practice',revision:'1',
+    cards:[{id:'swallow',templateId:'text',name:'燕子抄水',description:'公开描述'}]};
+  const run = async args => {
+    const input = {...args,tokenId};
+    const trial = await call('preview_rule_card',input);
+    return call('apply_rule_card',{...input,previewId:trial.previewId});
+  };
+  const preview = await call('preview_rule_card',{action:'import',pack,tokenId});
+  assert.equal(preview.changed,1);
+  assert.equal(revision(),0);
+  await assert.rejects(call('apply_rule_card',{tokenId,action:'import',pack,previewId:preview.previewId,
+    selections:[{enabled:false}]}),{code:'stale_preview'});
+  await run({action:'import',pack});
+  const held = await call('preview_rule_card',{tokenId,action:'held'});
+  assert.equal(held.total,1);
+  const {instanceId} = held.items[0];
+  const inspect = ()=>call('preview_rule_card',{tokenId,action:'held',instanceId});
+  assert.equal((await inspect()).detail.description,'公开描述');
+  await assert.rejects(call('preview_rule_card',{action:'use',tokenId,actionId:instanceId}),{code:'card_not_ready'});
+  await assert.rejects(call('apply_rule_card',{action:'held',tokenId,previewId:'x'}),{code:'mcp_invalid_params'});
+  await run({action:'manage',instanceId,change:'customize',overrides:{description:'个人描述'}});
+  const update = {...pack,revision:'2',cards:[{...pack.cards[0],description:'新版原文'}]};
+  await run({action:'update',pack:update});
+  assert.equal((await inspect()).detail.description,'个人描述');
+  const exported = await call('preview_rule_card',{action:'export',tokenId});
+  const parts = [exported];
+  for (let part=2;part<=exported.partCount;part++) parts.push(await call('preview_rule_card',{action:'export',part,tokenId}));
+  assert.equal(parts.find(r=>r.pack.version===3).pack.cards[0].description,'新版原文');
+  assert.ok(!JSON.stringify(parts).includes('个人描述'));
+  await run({action:'manage',instanceId,change:'remove'});
+  assert.equal((await call('preview_rule_card',{tokenId,action:'held'})).total,0);
 });

@@ -14,6 +14,7 @@ import { createMultiplayerSessionStorage, stageSceneReloadConnection, clearScene
 import { createOperationId, parseTransportMessage, sendTransportMessage } from './transport.js';
 import { hasWorldOperationRevisionGap, shouldApplyOwnServerSnapshot } from './revision.js';
 import { readRuntimeState } from '../engine/state-access.js';
+import { assertWorldRuleset } from '../ruleset/context.js';
 import { sourceAudienceSnapshotChanges } from './audience-snapshot.js';
 import { mcpEndpoint, mcpProfiles } from '../ui/mcp-endpoint.js';
 import { renderUiIcon } from '../ui/icons.js';
@@ -104,6 +105,14 @@ export function createMultiplayerController() {
       let reconnectCountdown = 0;
       let lastConnectionOptions = null;
       let resuming = false;
+
+      // Compare incoming patches with the scene being displayed, not the last
+      // server snapshot. Reading its id must not materialize a full scene.
+      function currentSceneId() {
+        const world = readRuntimeState(api)?.preferences?.worldV2;
+        if (world && api.ruleset) assertWorldRuleset(world, api.ruleset);
+        return world?.activeSceneId ?? api.world?.getActiveScene?.()?.id;
+      }
 
       function prepareSceneReload(mapPackage, worldId = readRuntimeState(api)?.preferences?.worldV2?.id) {
         if (!connected || session?.identityStatus !== 'active' || !lastConnectionOptions) return false;
@@ -391,7 +400,7 @@ export function createMultiplayerController() {
             const loadedMapId = String(api.mapPackage?.id || api.mapPackage?.mapId || '');
             const requestedVersion = String(requestedScene?.mapPackage?.version || '');
             const loadedVersion = String(api.mapPackage?.version || api.mapPackage?.mapVersion || '');
-            if (requestedScene?.id !== api.world?.getActiveScene?.()?.id) api.emit?.('scene:switch-starting', { sceneId: requestedScene?.id, mapPackage: requestedScene?.mapPackage });
+            if (requestedScene?.id !== currentSceneId()) api.emit?.('scene:switch-starting', { sceneId: requestedScene?.id, mapPackage: requestedScene?.mapPackage });
             if (requestedMapId && loadedMapId && (requestedMapId !== loadedMapId || requestedVersion !== loadedVersion)) {
               api.emit?.('scene:switch-starting', { sceneId: requestedScene.id, mapPackage: requestedScene.mapPackage });
               revision = requestedRevision;
@@ -794,7 +803,7 @@ export function createMultiplayerController() {
         const values = Array.isArray(operations) ? structuredClone(operations) : [];
         if (!values.length) return Promise.resolve({ unchanged: true, revision, results: [] });
         const id = String(requestedOperationId || operationId(kind === 'status' ? 'status' : 'operation'));
-        const world = (lastServerState || api.getState())?.preferences?.worldV2;
+        const world = (lastServerState || readRuntimeState(api))?.preferences?.worldV2;
         let writes;
         try { writes = worldOperationsToDocumentWrites(values, { worldId: world?.id, sceneId: world?.activeSceneId, operationId: id }); }
         catch (error) { return Promise.reject(error); }
@@ -826,7 +835,7 @@ export function createMultiplayerController() {
         const values = Array.isArray(writes) ? structuredClone(writes) : [];
         if (!values.length) return Promise.resolve({ unchanged: true, revision, results: [] });
         const id = String(requestedOperationId || operationId('document'));
-        const world = (lastServerState || api.getState())?.preferences?.worldV2;
+        const world = (lastServerState || readRuntimeState(api))?.preferences?.worldV2;
         return new Promise((resolve, reject) => {
           operationQueue.push({
             operationId: id,
@@ -1308,7 +1317,7 @@ export function createMultiplayerController() {
           const applyPromise = Promise.resolve().then(() => {
                 const nextWorld = canonicalState.preferences.worldV2;
                 const nextScene = nextWorld.scenes.find(scene => scene.id === nextWorld.activeSceneId);
-                if (nextScene?.id !== api.world?.getActiveScene?.()?.id) api.emit?.('scene:switch-starting', { sceneId: nextScene?.id, mapPackage: nextScene?.mapPackage });
+                if (nextScene?.id !== currentSceneId()) api.emit?.('scene:switch-starting', { sceneId: nextScene?.id, mapPackage: nextScene?.mapPackage });
                 if (nextScene?.mapPackage?.id && (nextScene.mapPackage.id !== String(api.mapPackage?.id || api.mapPackage?.mapId || '')
                   || String(nextScene.mapPackage.version || '') !== String(api.mapPackage?.version || api.mapPackage?.mapVersion || ''))) {
                   return applyRemoteState(canonicalState, incomingRevision, 'scene.map-package');
@@ -1792,7 +1801,20 @@ export function createMultiplayerController() {
         }).catch(error => setMapStatus(`Import sync failed: ${error.message}`));
       });
 
+      async function fetchCompendium(path, options = {}) {
+        if (!connected || !contentToken || session?.identityStatus !== 'active') throw new Error('需要先连接游戏');
+        if (!/^\/api\/compendiums(?:[/?]|$)/.test(path)) throw new Error('invalid_compendium_path');
+        if ((options.method || 'GET') !== 'GET' && session.role !== 'gm') throw new Error('只有 GM 可以修改合集');
+        const identity = contentToken;
+        const headers = new Headers(options.headers);
+        headers.set('Authorization', `Bearer ${identity}`);
+        const response = await windowNode.fetch(path,{...options,headers,cache:'no-store',credentials:'omit',redirect:'error'});
+        if (!connected || identity !== contentToken || session?.identityStatus !== 'active') throw new Error('游戏连接已变化，请重新打开合集');
+        return response;
+      }
+
       api.multiplayer = {
+        fetchCompendium,
         async fetchManagement(path, options = {}) {
           if (path !== '/api/manage/worlds/scene-backup') throw new Error('invalid_management_path');
           if (!connected || !contentToken || session?.role !== 'gm' || session?.identityStatus !== 'active') throw new Error('gm_required');
@@ -1804,6 +1826,18 @@ export function createMultiplayerController() {
             throw Object.assign(new Error(value.error || 'management_request_failed'), { code: value.error, status: response.status });
           }
           return response;
+        },
+        async fetchRuleCards(input, query, signal) {
+          const identity = contentToken;
+          const init = input === undefined ? { signal } : {
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal,
+          };
+          const suffix = input === undefined && query ? '?' + new URLSearchParams(query) : '';
+          const res = await fetchCompendium('/api/compendiums/cards'+suffix,init);
+          const data = await res.json();
+          if (!connected || identity !== contentToken || session?.identityStatus !== 'active') throw new Error('游戏连接已变化，请重新打开合集');
+          if (!res.ok || !data.ok) throw new Error(data.message || '规则卡请求失败');
+          return data;
         },
         async fetchContent(path = '', options = {}) {
           if (!connected || !contentToken || session?.identityStatus !== 'active') throw new Error('identity_required');
@@ -1871,7 +1905,7 @@ export function createMultiplayerController() {
               reject(new Error('技能施放确认超时'));
             }, 15_000);
             pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.cast', operationId, sceneId: api.world?.getActiveScene?.()?.id, ...payload })) {
+            if (!send({ type: 'action.cast', operationId, sceneId: currentSceneId(), ...payload })) {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能施放请求发送失败'));
@@ -1887,7 +1921,7 @@ export function createMultiplayerController() {
               reject(new Error('技能审批确认超时'));
             }, 15_000);
             pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.resolve', operationId, sceneId: api.world?.getActiveScene?.()?.id, ...payload })) {
+            if (!send({ type: 'action.resolve', operationId, sceneId: currentSceneId(), ...payload })) {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能审批请求发送失败'));
@@ -1903,7 +1937,7 @@ export function createMultiplayerController() {
               reject(new Error('技能撤回确认超时'));
             }, 15_000);
             pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.undo', operationId, sceneId: api.world?.getActiveScene?.()?.id, ...payload })) {
+            if (!send({ type: 'action.undo', operationId, sceneId: currentSceneId(), ...payload })) {
               clearTimeout(timer);
               pendingActionRequests.delete(operationId);
               reject(new Error('技能撤回请求发送失败'));

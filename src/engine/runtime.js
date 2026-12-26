@@ -130,6 +130,7 @@ export function createRpgMapRuntime({
   let activePanel = 'actors';
   let selectedFeatureId = null;
   let destroyed = false;
+  const subscriptions = new AbortController();
   let importPending = false;
   let recoveryBlocked = false;
   let remoteWorldIsolation = null;
@@ -244,7 +245,7 @@ export function createRpgMapRuntime({
   }
 
   function on(type, listener) {
-    bus.addEventListener(type, listener);
+    bus.addEventListener(type, listener, { signal: subscriptions.signal });
     return () => bus.removeEventListener(type, listener);
   }
 
@@ -871,6 +872,8 @@ export function createRpgMapRuntime({
     destroy() {
       if (destroyed) return false;
       destroyed = true;
+      subscriptions.abort();
+      if (container.rpgMapApp === api) delete container.rpgMapApp;
       persistence.cancel();
       persistNow();
       persistence.dispose();

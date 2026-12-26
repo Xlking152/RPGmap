@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import path from 'node:path';
 import { runChmImportCli } from './import-pf1e-chm.mjs';
+import { distribution } from '../src/ruleset/source-defaults.js';
+import { bundledBook, sourceBook } from './pf1e-book-resources.mjs';
 const valid = id => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id);
 const json = async file => JSON.parse(await readFile(file,'utf8'));
 async function state(root) {
@@ -22,7 +24,7 @@ async function collect(dir) {
   }
   return all;
 }
-export async function changeBook({op,userDir,builtinDir,input,revision,extractedDir}) {
+export async function changeBook({op,userDir,builtinDir,bundledDir,input,revision,extractedDir}) {
   const root = path.join(userDir,'.reference');
   const active = await state(root);
   await mkdir(root,{recursive:true});
@@ -30,15 +32,19 @@ export async function changeBook({op,userDir,builtinDir,input,revision,extracted
     const id = randomUUID();
     const folder=path.join(root,id), output=path.join(folder,'pf1e');
     try {
-      const starter=(await json(path.join(builtinDir,'pf1e','spells.json'))).items;
+      const { book, starter, ids } = distribution ? await bundledBook(bundledDir) : {
+        book: sourceBook(),
+        starter: (await json(path.join(builtinDir,'pf1e','spells.json'))).items,
+        ids: await collect(path.join(builtinDir,'pf1e')),
+      };
       const argv=['--input='+input,'--output='+output];
       if (extractedDir) argv.push('--extracted-dir='+extractedDir);
-      const manifest=await runChmImportCli(argv,{starter,quiet:true});
+      const manifest=await runChmImportCli(argv,{starter,book,quiet:true});
       if (manifest.audit.pages!==2140 || manifest.counts.spells<2000) throw new Error('原书数据不完整，导入已中止。');
       const incoming=await collect(output);
-      const conflicts=async base=>[...await collect(path.join(base,'pf1e'))].filter(v=>incoming.has(v)).length;
+      const conflicts=values=>[...values].filter(v=>incoming.has(v)).length;
       const summary={revision:id,counts:manifest.counts,audit:manifest.audit,
-        custom:await conflicts(userDir),builtin:await conflicts(builtinDir),base:active.current};
+        custom:conflicts(await collect(path.join(userDir,'pf1e'))),builtin:conflicts(ids),base:active.current};
       await writeFile(path.join(folder,'preview.json'),JSON.stringify(summary));
       return summary;
     } catch (e) { await rm(folder,{recursive:true,force:true}); throw e; }

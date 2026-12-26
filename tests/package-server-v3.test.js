@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
+import { createConnection } from 'node:net';
+import { once } from 'node:events';
 import { buildMapArchive } from '../src/packages/map-archive.js';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { createDefaultActor } from '../src/actor/index.js';
@@ -50,16 +52,17 @@ async function runtime(root) {
     ...(body === undefined ? {} : { body: body instanceof Uint8Array ? body : JSON.stringify(body) }),
   });
   const request = async (route, options) => { const response = await api(route, options); const body = await response.json(); assert.equal(response.status, 200, JSON.stringify(body)); return body; };
-  const connect = async (role, identity = {}) => {
+  const connect = async (role, identity = {}, expected = 'welcome') => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); sockets.push(ws);
     await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
     const health = await request('/api/health');
+    const binding = identity.claimCode && receive(ws, value => value.type === 'identity.bound');
     const welcome = receive(ws, value => value.type === 'welcome' || value.type === 'error');
     ws.send(JSON.stringify({ type: 'hello', requestedRole: role, name: role, capabilities: { occlusion: 1 },
       operationSchema: health.operationSchema, statusSchema: health.statusSchema, accessSchema: health.accessSchema,
       ...(role === 'gm' ? { gmSecret: 'fixture-gm' } : {}), ...identity }));
-    const result = await welcome; assert.equal(result.type, 'welcome', JSON.stringify(result));
-    return { ws, welcome: result };
+    const result = await welcome; assert.equal(result.type, expected, JSON.stringify(result));
+    return { ws, welcome: result, binding: await binding };
   };
   const exited = new Promise(resolve => child.once('exit', resolve));
   return { child, url, api, request, connect, exited,
@@ -113,6 +116,77 @@ test('management package inspection validates bytes without installing maps or e
     assert.deepEqual((await readdir(path.join(root, 'packages', 'rulesets'))).filter(name => !name.startsWith('.')), []);
     assert.equal((await server.api('/api/manage/maps/inspect', { method: 'POST', body: Buffer.from('invalid archive') })).status, 400);
     assert.equal((await server.api('/api/manage/rulesets/inspect', { method: 'POST', body: Buffer.from('invalid archive') })).status, 400);
+  } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
+});
+
+test('a managed room rejects a replacement from another world, ruleset or missing pin without writing', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-replacement-'));
+  let server = await runtime(root);
+  try {
+    const post = (route, body) => server.request('/api/manage/' + route, { method: 'POST', body });
+    const map = await post('maps', buildMapArchive({ data: createMinimalReferencePackage() }));
+    const { id: worldId } = await post('worlds', { name: 'Pinned', ruleset: rule, mapPackage: ref(map) });
+    await post('worlds/activate', { worldId });
+    await server.exited; server = await runtime(root);
+    const { ws } = await server.connect('gm');
+    const file = path.join(root, 'worlds', worldId, 'world.json');
+    const before = await readFile(file);
+    const original = await snapshot(ws);
+    for (const [i, [patch, code]] of [
+      [{ ruleset: { ...rule, version: '1.0.0' } }, 'ruleset_version_incompatible'],
+      [{ ruleset: { id: 'pf1e', version: '1.0.0' } }, 'world_ruleset_reload_required'],
+      [{ ruleset: null }, 'world_ruleset_missing'],
+      [{ id: 'another-room' }, 'world_identity_mismatch'],
+    ].entries()) {
+      const operationId = 'wrong-' + i;
+      const state = structuredClone(original.state);
+      Object.assign(state.preferences.worldV2, patch);
+      const reply = receive(ws, message => message.operationId === operationId);
+      ws.send(JSON.stringify({ type: 'world.push', operationId, baseRevision: original.revision, state, reason: 'file-import:test' }));
+      assert.equal((await reply).code, code);
+      assert.equal((await snapshot(ws)).revision, original.revision);
+      assert.deepEqual(await readFile(file), before);
+    }
+    const state = structuredClone(original.state);
+    Object.assign(state.preferences.worldV2, { schemaVersion: 3, ruleset: { ...rule, version: '1.0.0' } });
+    state.preferences.entitySystem.schemaVersion = 3;
+    const accepted = receive(ws, message => message.operationId === 'matching-legacy');
+    ws.send(JSON.stringify({ type: 'world.push', operationId: 'matching-legacy', baseRevision: original.revision,
+      state, reason: 'file-import:same-room' }));
+    const result = await accepted;
+    assert.equal(result.type, 'world.snapshot', result.message);
+    assert.equal(result.revision, original.revision + 1);
+    assert.deepEqual(result.state.preferences.worldV2.ruleset, rule);
+  } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
+});
+
+test('management restore invalidates later credentials even when the original world had no users file', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-restore-access-'));
+  let server = await runtime(root);
+  try {
+    const post = (route, body) => server.request('/api/manage/' + route, { method: 'POST', body });
+    const map = await post('maps', buildMapArchive({ data: createMinimalReferencePackage() }));
+    const { id: worldId } = await post('worlds', { name: 'Access', ruleset: rule, mapPackage: ref(map) });
+    const empty = await post('worlds/backup', { worldId });
+    await post('worlds/activate', { worldId });
+    await server.exited; server = await runtime(root);
+    const gm = await server.connect('gm');
+    const claim = receive(gm.ws, value => value.type === 'access.claim');
+    gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Later' }));
+    const { binding: { userId, authToken } } = await server.connect('player', { claimCode: (await claim).claimCode });
+    const occupied = await post('worlds/backup', { worldId });
+    const { backups } = (await server.request('/api/manage/catalog')).worlds[0];
+    assert.equal(backups.find(item => item.id === empty.id).accessCount, 0);
+    assert.equal(backups.find(item => item.id === occupied.id).accessCount, 1);
+    assert.ok(!JSON.stringify(backups).includes(userId));
+    await post('worlds/restore', { worldId, backupId: empty.id });
+    await server.exited; server = await runtime(root);
+    const denied = await server.connect('player', { userId, authToken }, 'error');
+    assert.equal(denied.welcome.code, 'identity_invalid');
+    await post('worlds/restore', { worldId, backupId: occupied.id });
+    await server.exited; server = await runtime(root);
+    const restored = await server.connect('player', { userId, authToken });
+    assert.equal((await snapshot(restored.ws)).type, 'world.snapshot');
   } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
 });
 
@@ -209,6 +283,69 @@ test('a second trusted ruleset imports, binds a World and reloads without an inf
     const actor = createDefaultActor({ id: 'counter', ruleset: prepareRuleset(minimalRuleset) });
     assert.equal((await operation(gm.ws, [{ type: 'actor.upsert', payload: { actor } }])).type, 'world.operation.ack');
     assert.equal((await snapshot(gm.ws)).state.preferences.worldV2.actors[0].system.counter, 0);
+  } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
+});
+
+test('a broken active package starts management only, preserves its WAL and accepts an exact repair', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-active-repair-'));
+  let server = await runtime(root);
+  try {
+    const entry = await readFile(new URL('../src/rulesets/minimal/index.js', import.meta.url), 'utf8');
+    const body = buildRulesetArchive({ ruleset: minimalRuleset, entry });
+    const install = '/api/manage/rulesets', method = 'POST';
+    const preview = await server.request(install + '/inspect', { method, body });
+    assert.equal(preview.installedStatus, 'new');
+    const rule = await server.request(install, { method, body });
+    const base = `/api/packages/rulesets/${rule.id}/${rule.version}`;
+    assert.equal((await server.api(base)).headers.get('cache-control'), 'no-store');
+    assert.equal((await server.api(base + '/files/entry.mjs')).headers.get('cache-control'), 'no-store');
+    const script = await server.api(rule.entryUrl);
+    assert.match(script.headers.get('cache-control'), /immutable/);
+    assert.equal(await script.text(), entry);
+    assert.equal((await server.api(rule.entryUrl.replace(rule.fingerprint, '0'.repeat(64)))).status, 404);
+    const stale = new URLSearchParams({ ...ref(rule), fingerprint: '0'.repeat(64) });
+    const blocked = await server.api(install + '?' + stale, { method: 'DELETE' });
+    assert.equal((await blocked.json()).error, 'ruleset_package_version_conflict');
+    const map = await server.request('/api/manage/maps', { method, body: buildMapArchive({ data: createMinimalReferencePackage() }) });
+    const world = await server.request('/api/manage/worlds', { method, body: { name: 'Pinned', ruleset: ref(rule), mapPackage: ref(map) } });
+    const activate = '/api/manage/worlds/activate', open = { method, body: { worldId: world.id } };
+    await server.request(activate, open);
+    await server.exited;
+    const dir = path.join(root, 'worlds', world.id);
+    const archive = path.join(root, 'packages', 'rulesets', rule.id, rule.version, 'package.rpgrules');
+    await writeFile(archive, 'broken');
+    await writeFile(path.join(dir, 'world.operations.ndjson'), '{"revision":');
+    const snapshot = () => Promise.all(['world.json', 'world.operations.ndjson', '../../config/catalog.json']
+      .map(file => readFile(path.join(dir, file))));
+    const before = await snapshot();
+    server = await runtime(root);
+    const catalog = await server.request('/api/manage/catalog');
+    assert.equal(catalog.activeWorldId, null);
+    assert.equal(catalog.connection.mcpEnabled, false);
+    assert.equal(catalog.worlds[0].missingDependencies[0].code, 'ruleset_archive_corrupt');
+    assert.equal((await server.request('/api/health')).world.initialized, false);
+    assert.equal((await server.api(base)).status, 404);
+    assert.equal((await server.api(activate, open)).status, 400);
+    await assert.rejects(server.connect('gm'));
+    assert.equal((await server.request(install + '/inspect', { method, body })).installedStatus, 'repair');
+    assert.equal((await server.request(install, { method, body })).repaired, true);
+    assert.deepEqual(await snapshot(), before);
+    // Chrome can leave a speculative connection open without sending an HTTP header.
+    const idle = createConnection({ host: '127.0.0.1', port: Number(new URL(server.url).port) });
+    await once(idle, 'connect');
+    let timeout;
+    try {
+      assert.equal((await server.request(activate, open)).restartRequired, true);
+      await Promise.race([server.exited, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('world switch hung on preconnect')), 3500);
+      })]);
+    } finally { clearTimeout(timeout); idle.destroy(); }
+    server = await runtime(root);
+    const health = await server.request('/api/health');
+    assert.equal(health.world.worldId, world.id);
+    assert.equal(health.world.ruleset.fingerprint, rule.fingerprint);
+    assert.equal((await server.request(install + '/inspect', { method, body })).installedStatus, 'reuse');
+    assert.equal((await server.connect('gm')).welcome.type, 'welcome');
   } finally { await server.stop(); await rm(root, { recursive: true, force: true, maxRetries: 6 }); }
 });
 

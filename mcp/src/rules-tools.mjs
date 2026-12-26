@@ -1,7 +1,5 @@
 import { CARD_PACK_LIMIT, CARD_FORMAT_VERSION } from '../../src/actions/rule-card-pack.js';
-import { METAMAGIC } from '../../src/rulesets/pf1e/metamagic.js';
-import { CARD_SOURCES, CARD_CONDITIONS } from '../../src/rulesets/pf1e/rule-cards.js';
-import { PF1E_BONUS_TYPE_OPTIONS } from '../../src/rulesets/pf1e/ui-config.js';
+import { registeredPf1eRuleset } from '../../src/ruleset/index.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { actorUsesIndependentInstances } from '../../src/actor/classification.js';
 
@@ -61,12 +59,15 @@ export const spellTargetFields = {
     description: '石盘中选用挥砍的序号，从 1 开始，其余为钝击。',
   },
 };
-export const castingFields = {
+const sourceSchema = registeredPf1eRuleset?.catalogue.tools;
+export function castingOptions(schema = sourceSchema) {
+  const choices = schema?.metamagic;
+  return {
   metamagic: {
     type: 'array',
     uniqueItems: true,
-    maxItems: Object.keys(METAMAGIC).length,
-    items: { type: 'string', enum: Object.keys(METAMAGIC) },
+    ...(choices?.length && { maxItems: choices.length }),
+    items: { type: 'string', ...(choices?.length && { enum: choices }) },
     description: '原样传入选择的 slotOptions 中的 metamagic 与 slotLevel。',
   },
   slotLevel: {
@@ -82,12 +83,17 @@ export const castingFields = {
   },
 };
 
-export function ruleCardTools(target, anyOf) {
+}
+
+export const castingFields = castingOptions();
+
+export function ruleCardTools(target, anyOf, schema = sourceSchema) {
+  const castingFields = castingOptions(schema);
   const properties = {
     ...target,
     action: {
       type: 'string',
-      enum: ['save', 'toggle', 'delete', 'import', 'export', 'replace', 'remove', 'use', 'undo', 'catalog'],
+      enum: ['save', 'toggle', 'delete', 'import', 'export', 'replace', 'remove', 'use', 'undo', 'catalog','held','update','manage'],
       default: 'save',
       description:
         'catalog 只读浏览资源、绑定卡与可选项。save/toggle/delete 管理自定义被动。import 导入混合卡包，export 只读导出。replace/remove 修改或移除自定义技能。use 释放已学主动卡，undo 撤销战报。',
@@ -134,8 +140,19 @@ export function ruleCardTools(target, anyOf) {
     },
     effectChoice: { type: 'string', description: '法术效果或主动卡的检定选项，取自预览的 effectOptions。' },
     energyType: { type: 'string', enum: ['fire', 'cold', 'electricity', 'acid', 'sonic'] },
+    instanceId: {type:'string',description:'held 查单卡详情。manage 管理角色持有记录。'},
+    change: {type:'string',enum:['enable','disable','customize','remove'],description:'仅用于 manage。'},
+    overrides: {type:'object',description:'仅 customize，可覆盖 name、description 和 values。'},
+    selections: {type:'array',maxItems:CARD_PACK_LIMIT,items:{type:'object'},
+      description:'仅 v3 import。与包内卡片逐一对应，可传 bindings、enabled、overrides。'},
     pack: {
       type: 'object',
+      anyOf:[{
+        type:'object',required:['kind','version','ruleset','packId','revision','cards'],
+        properties:{kind:{const:'rule-card-pack'},version:{const:3},ruleset:{type:'string'},packId:{type:'string'},
+          revision:{type:'string'},cards:{type:'array',minItems:1,maxItems:CARD_PACK_LIMIT,items:{type:'object'}}},
+      },{
+        type:'object',
       required: ['version', 'ruleset', 'cards'],
       additionalProperties: false,
       properties: {
@@ -161,8 +178,8 @@ export function ruleCardTools(target, anyOf) {
           },
         },
       },
-      description:
-        '共用卡包。内置主动卡用 mode=active、type=weapon/maneuver/spell、ref=合集 ID。自定义技能 type=ability。只传目标预览可查状态、数值联动、资源和限时属性示例。',
+      }],
+      description:'v3 共享定义包传 import 或 update。更新须含已持有的全部卡片。v2 混合包沿用原有 mode、type、ref。',
     },
     cardId: { type: 'string', description: '修改、启停或删除时传 get_actor_sheet 返回的自定义卡 ID。' },
     card: {
@@ -173,7 +190,7 @@ export function ruleCardTools(target, anyOf) {
         version: { type: 'integer', enum: [1] },
         ruleset: { type: 'string', enum: ['pf1e'] },
         name: { type: 'string', minLength: 1, maxLength: 36 },
-        source: { type: 'string', enum: Object.keys(CARD_SOURCES) },
+        source: { type: 'string', ...(schema?.sources && { enum: schema.sources }) },
         itemId: {
           type: 'string',
           minLength: 1,
@@ -183,7 +200,7 @@ export function ruleCardTools(target, anyOf) {
         enabled: { type: 'boolean' },
         when: {
           type: 'string',
-          enum: Object.keys(CARD_CONDITIONS),
+          ...(schema?.conditions && { enum: schema.conditions }),
           description: 'fear 仅限豁免。武器条件仅限匹配的攻击和伤害。',
         },
         changes: {
@@ -202,7 +219,7 @@ export function ruleCardTools(target, anyOf) {
               },
               mode: { type: 'string', enum: ['add'] },
               value: { type: 'integer', minimum: -99, maximum: 99, description: '抗力与减伤只接受非负无类型数值。' },
-              bonusType: { type: 'string', enum: [...PF1E_BONUS_TYPE_OPTIONS.map(([key]) => key), 'natural'] },
+              bonusType: { type: 'string', ...(schema?.bonuses && { enum: schema.bonuses }) },
             },
           },
         },
@@ -217,7 +234,7 @@ export function ruleCardTools(target, anyOf) {
     {
       name: 'preview_rule_card',
       description:
-        'action=catalog 按 kind/query 查资源，传 ref 查角色选项。只读试算被动、导入或导出规则卡包。action=use 加 tokenId、actionId 和目标可预览主动卡，action=undo 预览撤销。仅传角色或棋子可查字典和示例。',
+        'catalog 查资源，传 ref 查角色选项。held 列已持有通用卡，传 instanceId 读详情。import 学习，update 更新已持有包，manage 管理持有记录，export 按 part 导出。use 以 tokenId、actionId 和目标预览主动卡，undo 预览撤销。仅传目标可查字典与示例。',
       inputSchema: { type: 'object', additionalProperties: false, anyOf, properties },
     },
     {

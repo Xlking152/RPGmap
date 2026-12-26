@@ -23,7 +23,7 @@ function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = proce
     serverEntry: path.join(resolvedRuntime, 'server', 'server.mjs'),
     staticDir: path.join(resolvedRuntime, 'app'),
     bundledMapsDir: path.join(resolvedRuntime, 'bundled-maps'),
-    bundledCompendiumDir: path.join(resolvedRuntime, 'bundled-compendium'),
+    bundledRulesDir: path.join(resolvedRuntime, 'bundled-rules'),
     bundledIconsDir: path.join(resolvedRuntime, 'bundled-icons'),
     dataRoot,
     discoveryDir: preview ? (!isolated && env.RPGMAP_DISCOVERY_DIR) || previewRoot : env.RPGMAP_DISCOVERY_DIR,

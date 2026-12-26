@@ -1,5 +1,8 @@
+import { performActorOperation } from './model.js';
+import { bindWorldRules } from '../ruleset/context.js';
 import { createActorDelta, resolveTokenActorDocuments } from '../token/actor.js';
 import { resolveStatuses } from '../status/model.js';
+import { allowsLinkedEdit } from '../rule-cards/links.js';
 
 const clone = structuredClone;
 
@@ -21,10 +24,12 @@ export function sanitizeSummaryLines(summaryLines) {
     .slice(0, 40);
 }
 
+const cardChanges = { enable: '启用', disable: '停用', remove: '移除', customize: '修改个人设置' };
+
 export function summarizeActorEditPatch(patch, summaryLines = [], ruleset = null) {
   const explicit = sanitizeSummaryLines(summaryLines);
   const cards = ruleset?.actor?.ruleCards;
-  const hasCard = patch?.operations?.some?.(op => op?.type === 'ruleCard.upsert' || op?.type === 'ruleCard.delete' || op?.type === 'ruleCard.import' || op?.feature?.ruleCard);
+  const hasCard = patch?.operations?.some?.(op => String(op?.type).startsWith('ruleCard.') || op?.feature?.ruleCard);
   if (explicit.length && !hasCard) return explicit;
   if (!plainObject(patch)) return ['角色卡修改'];
   const lines = [];
@@ -69,6 +74,12 @@ export function summarizeActorEditPatch(patch, summaryLines = [], ruleset = null
     for (const op of patch.operations) {
       if (!plainObject(op)) continue;
       const t = String(op.type || '');
+      if (ruleset?.actor?.cardLibrary?.handles(op)) {
+        lines.push(t === 'ruleCard.update' ? '更新通用规则卡 · ' + op.pack.packId + ' · ' + op.expected.revision + ' → ' + op.pack.revision :
+          t === 'ruleCard.import' ? '导入通用规则卡 · ' + op.pack.cards.length + ' 张' :
+          '通用规则卡 · ' + cardChanges[op.action]);
+        continue;
+      }
       if (cards?.pack && t === 'ruleCard.import') {
         lines.push((op.remove ? '移除主动卡' : op.expected ? '编辑主动卡' : '导入规则卡包') + ' · ' + op.pack.cards.length + ' 张');
         continue;
@@ -92,8 +103,8 @@ export function summarizeActorEditPatch(patch, summaryLines = [], ruleset = null
 function applyPatchToActorObject(actor, patch, ruleset, { token, world, cardLines }) {
   if (!plainObject(patch)) fail('patch must be an object', 'invalid_patch');
   const actorApi = ruleset?.actor || ruleset?.actors;
-  const applyOp = actorApi?.applyRuntimeOperation;
-  if (typeof applyOp !== 'function') {
+  const scope = world.ruleset && bindWorldRules(world, ruleset);
+  if (typeof actorApi?.applyRuntimeOperation !== 'function') {
     fail('Ruleset does not support actor operations', 'ruleset_unsupported');
   }
 
@@ -108,12 +119,17 @@ function applyPatchToActorObject(actor, patch, ruleset, { token, world, cardLine
         fail('请通过规则卡编辑或删除，并重新核对原卡', 'document_field_conflict');
       }
     }
-    if (cards?.pack && op.type === 'ruleCard.import') {
-      const result = cards.pack.preview(actor, op.pack, op);
+    const library = actorApi.cardLibrary;
+    if (library?.handles(op) && op.type === 'ruleCard.change') {
+      const result = library.previewOperation(actor, op);
+      cardLines.push(['通用规则卡', cardChanges[op.action], result.name, ...result.details].join(' · '));
+    } else if ((op.type === 'ruleCard.import' || op.type === 'ruleCard.update') && (cards?.pack || library?.handles(op))) {
+      const result = library?.handles(op) ? library.previewOperation(actor, op) : cards.pack.preview(actor, op.pack, op);
       const changed = result.rows.filter(r => r.disposition !== 'skip');
       if (changed.length > 38) cardLines.push('共 ' + changed.length + ' 张变更，下方仅列前 38 张，请核对完整申请内容');
       for (const row of changed.slice(0, 38)) {
-        cardLines.push([row.mode === 'passive' ? '被动' : '主动', row.name, row.detail, ...row.notes].join(' · '));
+        const kind = row.mode === 'passive' ? '被动' : row.mode === 'active' ? '主动' : '通用规则卡';
+        cardLines.push([kind, row.name, row.detail, ...row.notes].join(' · '));
       }
     }
     if (cards && ['ruleCard.upsert', 'ruleCard.delete'].includes(op.type)) {
@@ -131,7 +147,7 @@ function applyPatchToActorObject(actor, patch, ruleset, { token, world, cardLine
       if (trial.equipment) cardLines.push(`绑定装备 · ${trial.equipment.label} · ${trial.equipment.reason || '已穿戴'}`);
       if (trial.missing.length) cardLines.push('尚缺技能 · ' + trial.missing.join('、'));
     }
-    const res = applyOp(actor, op, { ruleset });
+    const res = performActorOperation(actor, op, { ruleset, scope, token });
     if (res && res.blocked && !res.changed) {
       fail(res.message || `Actor operation ${op.type} blocked: ${res.blocked}`, res.blocked);
     }
@@ -148,6 +164,16 @@ function applyPatchToActorObject(actor, patch, ruleset, { token, world, cardLine
     runOp({ type: 'stats.patch', patch });
   }
 
+  if (actorApi.cardLibrary && actor.system.cardLibrary?.length) {
+    for (const key of ['skills','features']) {
+      if (!Array.isArray(patch[key])) continue;
+      const byId = new Map(patch[key].map(row => [row?.id,row]));
+      if (byId.size !== patch[key].length ||
+        (actor.system[key] || []).some(row => !allowsLinkedEdit(actor.system,key,row,byId.get(row.id)))) {
+        fail('请先停用或移除关联的规则卡，再调整此条目', 'card_edit_required');
+      }
+    }
+  }
   if (Array.isArray(patch.skills)) {
     actor.system.skills = clone(patch.skills);
     appliedAny = true;

@@ -64,6 +64,10 @@ test('hosted Worker uses pure modules, executes without DOM, and retains vision 
   await build({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', plugins: [inspectMovementBundle()], build: { outDir: output } });
   await verifyCityClient(output);
   const manifest = JSON.parse(await readFile(path.join(output, '.vite/manifest.json'), 'utf8'));
+  const hostData = Object.values(manifest).find(entry => entry.file.startsWith('assets/rules-catalogues-'));
+  const tables = JSON.parse(await readFile(path.join(output,hostData.file),'utf8'));
+  assert.deepEqual(Object.keys(tables),['SEMANTIC_ICON_MAP']);
+  assert.deepEqual(tables.SEMANTIC_ICON_MAP,(await import('../src/ui/icon-catalog.js')).SEMANTIC_ICON_MAP);
   const sprite = Object.values(manifest).find(entry => entry.file.startsWith('assets/controls-'))?.file;
   assert.ok(sprite, 'the built controls must share an SVG sprite');
   const svg = await readFile(path.join(output, sprite), 'utf8');
@@ -86,6 +90,16 @@ test('hosted Worker uses pure modules, executes without DOM, and retains vision 
     }
     visit(key); return records;
   };
+  for (const key of ['src/app/desktop-setup.js','src/runtime/hosted-map-runtime.js',
+    'src/ui/portal-controls.js','src/ui/floor-controls.js']) {
+    const eager = [...staticRecords(key).values()].map(entry => entry.name);
+    const lazy = ['dice-3d-engine','lazy-runtime-tools','compendium-browser','rule-card-editor'];
+    if (key.includes('desktop-setup')) lazy.push('map-runtime-core','worker-runtime-core');
+    for (const name of lazy) {
+      assert.ok(Object.values(manifest).some(entry => entry.name === name), 'missing chunk ' + name);
+      assert.ok(!eager.includes(name), key + ' must not statically load ' + name);
+    }
+  }
   assert.equal(manifest['src/app/world-validation-worker.js'], undefined, 'server-hosted persistence must not carry the offline save Worker');
   for (const key of ['src/vision/worker.js']) {
     const records = staticRecords(key);

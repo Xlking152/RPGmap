@@ -7,7 +7,8 @@ import { READ_QUERIES, validQuery, readOnlyTool } from './read-only.mjs';
 import { resolvePrimaryWeaponAction } from '../../src/actions/primary-weapon.js';
 import { inspectActionResourceCost } from '../../src/actions/resolution.js';
 import { isWeaponAction, previewWeaponAttack } from '../../src/actions/weapon-attack.js';
-import { spellTargetFields, castingFields, ruleCardTools, planCard, previewKey, requirePreview, weaponRequest, weaponReplay, weaponTool, spellPlan, spellOutcomes, reviewTool, reviewRequest } from './rules-tools.mjs';
+import { rulesetRegistry } from '../../src/ruleset/index.js';
+import { spellTargetFields, castingOptions, castingFields, ruleCardTools, planCard, previewKey, requirePreview, weaponRequest, weaponReplay, weaponTool, spellPlan, spellOutcomes, reviewTool, reviewRequest } from './rules-tools.mjs';
 import { normalizeBonusType, STATUS_BONUS_TYPES, STATUS_CHANGE_MODES } from '../../src/status/bonus-stacking.js';
 import { MAX_STATUS_CHANGES } from '../../src/status/model.js';
 import { validateStatusDefinitionForActors } from '../../src/status/target-validation.js';
@@ -15,7 +16,8 @@ import { activeEffects, actorNumbers } from './actor-rules.mjs';
 import { describeLearnedSpell, isSupportedSpell, previewSpellCast } from '../../src/actions/spell-cast.js';
 import { careerContext, loadCareerCatalog } from '../../src/progression/career-catalog.js';
 import { buildProperties, buildNewPlayer } from './character-builder.mjs';
-import { revertPf1eLastLevelUp } from '../../src/rulesets/pf1e/progression.js';
+import { previewActorOperation } from '../../src/actor/model.js';
+import { bindWorldRules } from '../../src/ruleset/context.js';
 import { planEncounter, MAX_ENCOUNTER_SIZE } from '../../src/encounters/placement.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { DICE_MODES, formatRollSummary, rollDice, rollWithRules } from '../../src/dice/index.js';
@@ -881,7 +883,7 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
   const primaryItem = findPrimaryWeaponItem(actor);
   const primaryWeapon = primaryItem ? buildWeaponSummary(primaryItem, actor, { worldSettings }) : null;
   let primaryAttack;
-  if (activeRuleset?.id === 'pf1e') {
+  if (activeRuleset?.combat?.planWeapon) {
     const primary = resolvePrimaryWeaponAction(actor, { ruleset: activeRuleset, worldSettings });
     if (isWeaponAction(primary)) {
       const resource = inspectActionResourceCost(primary, actor, { ruleset: activeRuleset, worldSettings });
@@ -943,14 +945,14 @@ function buildActorSheetSummary(actor, token, activeRuleset, byId, { worldSettin
   const rawActions = Array.isArray(system.actions) ? system.actions : actor?.actions;
   const actions = section('actions', rawActions, 128).map(action => {
     const spell = action.category === 'spell' && isSupportedSpell(action, activeRuleset)
-      ? describeLearnedSpell(action, derived?.spellcasting) : null;
+      ? describeLearnedSpell(action, derived?.spellcasting, activeRuleset) : null;
     const display = spell?.action || action;
     const activeCard = cards?.pack?.active.fromAction(action);
     return {
     id: String(action.id || ''),
     name: action.name || String(action.id || '未命名动作'),
     ...(activeCard ? { activeType: activeCard.type, ...(includeSources && { activeCard }) } : {}),
-    ...(activeRuleset?.id === 'pf1e' && activeCard?.type !== 'ability' && isWeaponAction(action) ? { weaponAttack: true, attackType: action.check.attackType } : {}),
+    ...(activeRuleset?.combat?.planWeapon && activeCard?.type !== 'ability' && isWeaponAction(action) ? { weaponAttack: true, attackType: action.check.attackType } : {}),
     ...(action.category || action.kind ? { category: action.category || action.kind } : {}),
     ...(spell ? { mode: spell.mode, casting: spell.choices, hint: spell.hint } : {}),
     ...(display.cost?.spellLevel != null ? { spellLevel: Number(display.cost.spellLevel) } : {}),
@@ -1331,7 +1333,7 @@ function buildBuffOperations(state, scene, args, draftState, ruleset) {
     }
   }
 
-  if (ruleset?.id === 'pf1e' && definition?.changes?.length && target.actor) {
+  if (ruleset?.statuses?.bonusStacking && definition?.changes?.length && target.actor) {
     const instance = target.token?.actorLink === false ? mergeActorDelta(target.actor, target.token.actorDelta) : target.actor;
     validateStatusDefinitionForActors(definition, [instance], ruleset);
   }
@@ -1359,8 +1361,10 @@ function buildBuffOperations(state, scene, args, draftState, ruleset) {
   return { ops, target, statusId, stacks };
 }
 
-export const MCP_TOOLS = [
-  ...ruleCardTools(ACTOR_TARGET_PROPERTIES, ACTOR_TARGET_REQUIRED),
+function buildToolList(schema) {
+  const castingFields = castingOptions(schema);
+  return [
+  ...ruleCardTools(ACTOR_TARGET_PROPERTIES, ACTOR_TARGET_REQUIRED, schema),
   weaponTool,
   reviewTool,
   affiliationTool,
@@ -2476,7 +2480,10 @@ export const MCP_TOOLS = [
       },
     },
   },
-];
+  ];
+}
+
+export const MCP_TOOLS = buildToolList();
 
 function toolJsonResult(data, isError = false) {
   return {
@@ -2554,9 +2561,16 @@ export function createMcpRuntime({
   appVersion = '3.8.2',
 }) {
   const isReadOnly = readOnly === true;
+  const schema = getRuleset()?.catalogue?.tools;
+  const selectedTools = schema ? buildToolList(schema) : MCP_TOOLS;
   const exposedTools = isReadOnly
-    ? MCP_TOOLS.filter(tool => READONLY_TOOL_SET.has(tool.name)).map(readOnlyTool)
-    : MCP_TOOLS;
+    ? selectedTools.filter(tool => READONLY_TOOL_SET.has(tool.name)).map(readOnlyTool)
+    : selectedTools;
+  function worldRule(world) {
+    const active = getRuleset();
+    if (active && (!world?.ruleset?.id || active.id === world.ruleset.id)) return active;
+    return rulesetRegistry.get(world?.ruleset?.id || 'infinite-horror', world?.ruleset?.version);
+  }
   let fallbackCompendiumStore = null;
   const activeHandouts = [];
   function resolveCompendiumStore() {
@@ -3139,7 +3153,7 @@ export function createMcpRuntime({
           : maxHp;
         const formId = `form-${randomUUID().slice(0, 8)}`;
         const color = actorType === 'pc' ? '#3d9b63' : actorType === 'monster' ? '#b94143' : '#3f70c5';
-        const isInfiniteHorror = !worldV2?.ruleset?.id || worldV2.ruleset.id === 'infinite-horror';
+        const rules = worldRule(worldV2);
         actor = {
           id: actorId,
           name: actorName,
@@ -3150,44 +3164,8 @@ export function createMcpRuntime({
             diameterMeters: 1,
             showName: true,
           },
-          system: isInfiniteHorror
-            ? {
-              schemaVersion: 3,
-              currentFormId: formId,
-              forms: [
-                {
-                  id: formId,
-                  name: '默认形态',
-                  identity: { name: actorName },
-                  description: {},
-                  healthBase: { baseMax: maxHp },
-                  resourceBases: {},
-                  attributes: [],
-                  checks: { skills: [], saves: [] },
-                  badStatuses: [],
-                  combat: { attacks: [], defenses: [] },
-                  tokenAppearance: { color, scale: 1 },
-                  source: { type: 'manual' },
-                },
-              ],
-              runtime: {
-                resources: {},
-                customResources: [],
-                attributeAdjustments: {},
-                detectionOverrides: {},
-                badStatuses: {},
-                health: {
-                  mode: 'simple',
-                  current: currentHp,
-                  maxOverride: null,
-                  wounds: { bashing: 0, lethal: 0, aggravated: 0 },
-                },
-              },
-            }
-            : {
-              health: { current: currentHp, max: maxHp },
-              ...(worldV2.ruleset.id === 'pf1e' ? { runtime: { health: { current: currentHp } } } : {}),
-            },
+          system: rules?.catalogue?.tools?.createSystem?.({ formId, maxHp, currentHp, color, actorName })
+            ?? { health: { current: currentHp, max: maxHp } },
           effects: [],
         };
         ops.push({ type: 'actor.upsert', payload: { actor } });
@@ -3424,7 +3402,7 @@ export function createMcpRuntime({
       const travelMinutes = tempBuffPolicy === 'advance_minutes'
         ? Math.max(0, asFiniteNumber(Number(args.travelMinutes ?? 0), 'travelMinutes', { min: 0 }))
         : undefined;
-      const combatOnly = state.preferences.worldV2?.ruleset?.id === 'pf1e';
+      const combatOnly = worldRule(state.preferences.worldV2)?.combat?.combatantDurationsOnly === true;
       const deltaRounds = !combatOnly && tempBuffPolicy === 'advance_minutes'
         ? Math.max(0, Math.round((travelMinutes || 0) * 10))
         : 0;
@@ -4250,8 +4228,8 @@ export function createMcpRuntime({
       let targetKey = null;
 
       if (hasSpell) {
-        if (resolveCompendiumRulesetId(null, state) === 'infinite-horror') {
-          throw fail('无限规则不使用法术位，请改用 resourceId 或 itemId', 'spell_ruleset');
+        if (worldRule(state.preferences.worldV2)?.capabilities?.casting === false) {
+          throw fail('当前规则不使用法术位，请改用 resourceId 或 itemId', 'spell_ruleset');
         }
         const level = Math.trunc(asFiniteNumber(Number(args.spellLevel), 'spellLevel', { min: 0, max: 9 }));
         ops.push({
@@ -4400,6 +4378,7 @@ export function createMcpRuntime({
       const restedActors = [];
       const alreadyRested = [];
       const ruleset = getRuleset();
+      const scope = worldV2?.ruleset && ruleset && bindWorldRules(worldV2, ruleset);
       const ids = new Set(rawIds.map(id => asString(id, 'actorIds[]', { maxLength: 160 })));
       for (const actorId of ids) {
         const actor = findActor(worldV2, actorId, draftState);
@@ -4408,7 +4387,7 @@ export function createMcpRuntime({
         // A no-op actor would reject the entire atomic group. Only preflight
         // stand-alone rests, since earlier batch operations may change HP.
         if (!draftState && ids.size > 1 && ruleset?.actor?.applyRuntimeOperation
-          && ruleset.actor.applyRuntimeOperation(structuredClone(actor), operation, { ruleset }).blocked === 'already_rested') {
+          && previewActorOperation(actor, operation, { ruleset, scope }).blocked === 'already_rested') {
           alreadyRested.push(actorId);
           continue;
         }
@@ -4584,7 +4563,8 @@ export function createMcpRuntime({
         if (args.expression != null || args.expressions != null || args.mode && !['auto','d20'].includes(args.mode))
           throw fail('技能检定由系统计算，请勿混用骰式或其他检定模式','invalid_argument');
         const rules = getRuleset?.();
-        if (rules?.id !== 'pf1e') throw fail('技能检定当前支持 PF1e','unsupported_ruleset');
+        const skillDie = rules?.catalogue?.tools?.skillDie;
+        if (!skillDie) throw fail('当前规则未声明技能检定','unsupported_ruleset');
         const {actor, token} = actorTarget(activeWorldV2(state),findScene(state,args.sceneId),args);
         const { byId } = resolveStatusCatalog(state);
         const effects = activeEffects(actor,token,rules,byId);
@@ -4595,7 +4575,7 @@ export function createMcpRuntime({
         if (!use) throw fail('该技能当前没有此用途，请重新读取角色卡','invalid_argument');
         const bonus = use.total;
         items.push({label: row.name + (use === row ? '检定':' · '+use.label),
-          expression:'1d20'+(bonus>0?'+'+bonus:bonus<0?String(bonus):'')});
+          expression:skillDie+(bonus>0?'+'+bonus:bonus<0?String(bonus):'')});
         sceneOrigin.expectedRevision = worldSnapshot.revision;
       } else if (Array.isArray(args.expressions) && args.expressions.length > 0) {
         if (args.expressions.length > 16) throw fail('单次最多支持 16 组掷骰表达式');
@@ -4850,12 +4830,14 @@ export function createMcpRuntime({
       const { actor, token, target } = actorTarget(activeWorldV2(state), scene, args);
       const effects = activeEffects(actor, token, ruleset, resolveStatusCatalog(state).byId);
       const use = ['use', 'undo'].includes(args.action);
-      const bulk = ['import', 'export', 'replace', 'remove', 'catalog'].includes(args.action);
-      if (args.action !== 'catalog' && ['kind','query','ref','offset','limit'].some(key => args[key] !== undefined))
+      const bulk = ['import', 'export', 'replace', 'remove', 'catalog','held','manage','update'].includes(args.action);
+      if (!['catalog','held'].includes(args.action) && ['kind','query','ref','offset','limit'].some(key => args[key] !== undefined))
         throw fail('检索参数仅用于 catalog');
+      if (!bulk && ['instanceId','overrides','selections','change'].some(key=>args[key]!==undefined)) throw fail('请指定通用卡操作');
       if (!use && !bulk && ['pack', 'part', 'energyType', 'effectChoice', 'actionId', 'resolutionId', 'targetIds', 'targetPoint', 'headingDeg', 'castingSourceId', 'preparedSlotId', ...Object.keys(castingFields), ...Object.keys(spellTargetFields)]
         .some(key => args[key] !== undefined)) throw fail('请指定对应的卡包或主动卡操作');
-      const input = { args, applying, snapshot: worldSnapshot, service: ruleset?.actor?.ruleCards, actor, token, target, effects };
+      const input = { args, applying, snapshot: worldSnapshot, service: ruleset?.actor?.ruleCards,
+        library:ruleset?.actor?.cardLibrary, actor, token, target, effects };
       const plan = use ? useCardPlan({ ...input, context: { ruleset, mapPackage: getMapForScene(scene), source: MCP_VIEWER } })
         : bulk ? packPlan(input) : planCard(input);
       if (!applying || plan.replay) return toolJsonResult(plan.summary);
@@ -4927,7 +4909,7 @@ export function createMcpRuntime({
         if (rawCustom.category === catCandidate) delete rawCustom.category;
         if (catCandidate === 'spells') rawCustom.category = 'spell';
         if (catCandidate === 'actions') rawCustom.category ??= 'ability';
-        if (rulesetId === 'pf1e' && ['items', 'features'].includes(catCandidate) && rawCustom.modifiers !== undefined) {
+        if (worldRule(state.preferences.worldV2)?.statuses?.bonusStacking && ['items', 'features'].includes(catCandidate) && rawCustom.modifiers !== undefined) {
           if (!Array.isArray(rawCustom.modifiers) || rawCustom.modifiers.some(m => !m || typeof m.target !== 'string'
               || !Number.isFinite(m.value) || !STATUS_CHANGE_MODES.has(m.mode ?? 'add')
               || (m.bonusType !== undefined && !normalizeBonusType(m.bonusType)))) {
@@ -5008,6 +4990,7 @@ export function createMcpRuntime({
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
+      if (worldV2?.ruleset && activeRuleset) bindWorldRules(worldV2, activeRuleset);
       if (!activeRuleset?.progression?.supported) {
         throw fail('当前规则集尚未声明 XP 与升级成长契约', 'progression_not_supported');
       }
@@ -5097,6 +5080,7 @@ export function createMcpRuntime({
       const args = asObject(rawArgs || {}, 'arguments');
       const worldV2 = activeWorldV2(state);
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
+      if (worldV2?.ruleset && activeRuleset) bindWorldRules(worldV2, activeRuleset);
       if (!activeRuleset?.progression?.supported) {
         throw fail('当前规则集尚未声明 XP 与升级成长契约', 'progression_not_supported');
       }
@@ -5112,7 +5096,7 @@ export function createMcpRuntime({
       if (args.action && !['advance','revert','revertMythic'].includes(args.action)) throw fail('未知成长操作','invalid_action');
       if (args.action==='revert' || args.action==='revertMythic') {
         const mythic=args.action==='revertMythic';
-        const result = revertPf1eLastLevelUp(actor,{mythic});
+        const result = activeRuleset.progression.revertLastLevelUp(structuredClone(actor), { mythic });
         if (!result.ok) throw fail(result.errors.join('，'),result.blocked);
         const audit = result.reverted;
         if (![audit.classId,audit.className,audit.pathId,audit.pathName].filter(Boolean).includes(args.classId)) {

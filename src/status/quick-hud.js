@@ -1,14 +1,8 @@
 import { escapeHtml } from '../ui/html.js';
-import { renderStatusStrip, resolveStatusUiSnapshot, statusDefinitions } from './ui.js';
+import { needsStatusApproval, requestStatusRemoval, renderStatusStrip, resolveStatusUiSnapshot, statusDefinitions } from './ui.js';
 import { renderUiIcon } from '../ui/icons.js';
 import { validateStatusDefinitionForActors } from './target-validation.js';
-
-
-function statusTarget(token) {
-  return token.actorLink === false
-    ? { scope: 'syntheticActor', targetId: String(token.id) }
-    : { scope: 'actor', targetId: String(token.actorId) };
-}
+import { statusTarget } from './targets.js';
 
 function categoryLabel(category) {
   if (category === 'buff') return '增益';
@@ -39,7 +33,7 @@ export function planQuickStatusCycle(api, tokens, definitionId) {
     const enabled = effectiveState(current) !== 'enabled';
     const values = current.length ? current.map(status => ({
       type: 'status.setStacks',
-      ...(status.scope === 'token' ? { scope: 'token', targetId: String(token.id) } : statusTarget(token)),
+      ...statusTarget(token, status.scope),
       definitionId, stacks: status.stacks || 1, enabled,
     })) : [{
       type: 'status.apply',
@@ -119,7 +113,8 @@ export function createQuickStatusHud({ api, documentNode } = {}) {
         const states = targetStatuses.map(statuses => effectiveState(statuses.filter(status => status.definitionId === definition.id)));
         const enabledCount = states.filter(state => state === 'enabled').length;
         const state = new Set(states).size > 1 ? 'mixed' : states[0] || 'absent';
-        const command = state === 'mixed' ? '分别切换' : state === 'absent' ? '施加' : state === 'enabled' ? '停用' : '启用';
+        const command = enabledCount && needsStatusApproval(api,definition) ? '申请解除' :
+          state === 'mixed' ? '分别切换' : state === 'absent' ? '施加' : state === 'enabled' ? '停用' : '启用';
         const summary = targets.length > 1 ? `${enabledCount} / ${targets.length} 已生效` : command;
         return `<button type="button" data-quick-status="${escapeHtml(definition.id)}" data-state="${state}" aria-pressed="${state === 'mixed' ? 'mixed' : state === 'enabled'}" title="${escapeHtml(`${definition.label} · ${command}`)}" style="--status-color:${escapeHtml(definition.color)}"><span class="status-quick-icon" aria-hidden="true">${renderStatusStrip([definition])}</span><span class="status-quick-label">${escapeHtml(definition.label)}</span><small>${summary}</small></button>`;
       }).join('') || '<small>暂无定义</small>'}</div></${tag}>`;
@@ -159,7 +154,11 @@ export function createQuickStatusHud({ api, documentNode } = {}) {
     pending = true;
     hud?.setAttribute?.('aria-busy', 'true');
     try {
-      if (typeof api.world?.performOperations === 'function') {
+      if (operations.some(op=>op.enabled === false) && needsStatusApproval(api,statusDefinitions(api).find(d=>d.id===definitionId))) {
+        if (operations.length !== 1) throw Error('请在状态详情中逐个申请解除减益');
+        await requestStatusRemoval(api,operations[0]);
+        api.showToast?.('已提交解除申请，等待 GM 审批');
+      } else if (typeof api.world?.performOperations === 'function') {
         await api.world.performOperations(operations.map(({ type, ...payload }) => ({ type, payload })), {
           source: 'status:quick-hud', render: false, kind: 'status',
         });

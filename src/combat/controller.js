@@ -205,6 +205,7 @@ export function createCombatController({ selection } = {}) {
             world,
             ruleset: api.ruleset,
           });
+          if (!result) return '当前规则未提供自动先攻，请手动填写。';
           item.initiative = result.total;
           meta.set(item.id, { bonus: result.bonus, dex: result.dex });
           const name = view?.name || `Token ${item.tokenId}`;

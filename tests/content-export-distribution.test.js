@@ -21,7 +21,7 @@ for (const fixtures of [false, true]) {
       await run(process.execPath, ['scripts/export-map-packages.mjs', ...args], { cwd: root, windowsHide: true });
       await run(process.execPath, ['scripts/export-ruleset-packages.mjs', ...args], { cwd: root, windowsHide: true });
       const names = (await readdir(directory)).sort();
-      assert.deepEqual(names, ['北宋兰州城-1.2.0.rpgmap', '地图打包记录.json', '无限规则-1.1.0.rpgrules', '规则打包记录.json', ...(fixtures ? ['fixtures'] : [])].sort());
+      assert.deepEqual(names, ['北宋兰州城-1.2.0.rpgmap', '地图打包记录.json', '无限规则-1.1.0.rpgrules', 'PF1e-1.0.0.rpgrules', '规则打包记录.json', ...(fixtures ? ['fixtures'] : [])].sort());
       const map = inspectMapArchive(await readFile(path.join(directory, '北宋兰州城-1.2.0.rpgmap')));
       assert.equal(map.fingerprint, '82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43');
       assert.equal(map.data.features.length, 103);
@@ -31,7 +31,7 @@ for (const fixtures of [false, true]) {
       const maps = JSON.parse(await readFile(path.join(directory, '地图打包记录.json'), 'utf8'));
       const rulesets = JSON.parse(await readFile(path.join(directory, '规则打包记录.json'), 'utf8'));
       assert.equal(maps.packages.length, fixtures ? 2 : 1);
-      assert.equal(rulesets.packages.length, fixtures ? 2 : 1);
+      assert.equal(rulesets.packages.length, fixtures ? 3 : 2);
       if (fixtures) {
         assert.deepEqual((await readdir(path.join(directory, 'fixtures'))).sort(), ['最小测试地图-1.2.0.rpgmap', '最小测试规则-1.0.0.rpgrules']);
       }

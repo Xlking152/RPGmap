@@ -769,6 +769,11 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
       gm.send(JSON.stringify({ type: 'access.user.create', name: 'Wizard Player', ownership: { 'actor-wiz': 'owner' }, defaultActorId: 'actor-wiz' }));
       const player = await connect('player', { claimCode: (await claimP).claimCode });
 
+      const waiver = receive(player, m => m.operationId === 'c6-no-cost');
+      player.send(JSON.stringify({ type: 'action.cast', operationId: 'c6-no-cost', casterTokenId: 'tok-wiz',
+        actionId: 'pf1e-fireball', targetPoint: { x: 6, y: 5 }, consumeResource: false }));
+      assert.equal((await waiver).code, 'action_cost_override_forbidden');
+
       // 1. Player casts fireball -> consumes 3rd-level slot (1 -> 0) and records situational modifier
       const pCast1 = receive(player, m => m.operationId === 'c6-cast-1' && m.type.startsWith('action.cast.'));
       player.send(JSON.stringify({

@@ -3,6 +3,8 @@
  * 约定标准桌游比例：5 ft = 1.5 m（1 ft = 0.3 m）。
  */
 
+import { readRuntimeState } from '../engine/state-access.js';
+
 export const DISTANCE_UNITS = Object.freeze(['m', 'ft']);
 export const DEFAULT_DISTANCE_UNIT = 'm';
 export const METERS_PER_5FT = 1.5;
@@ -122,8 +124,11 @@ export function resolveActiveDistanceUnit(api = null) {
   }
   const stored = readStoredDistanceUnit();
   if (stored) return stored;
-  const state = api?.getState?.();
-  const world = state?.preferences?.worldV2;
+  return resolveSceneDistanceUnit(api);
+}
+
+export function resolveSceneDistanceUnit(api) {
+  const world = api && readRuntimeState(api).preferences?.worldV2;
   const scene = Array.isArray(world?.scenes)
     ? world.scenes.find(item => String(item?.id ?? '') === String(world.activeSceneId ?? ''))
     : null;

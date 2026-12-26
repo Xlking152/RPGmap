@@ -1,3 +1,6 @@
+import { prepareCastOptions, prepareRuleLayout } from './interface.js';
+import { preserveRuleProfile } from './execution-profile.js';
+
 export const RULESET_API_VERSION = 1;
 
 export const ACTOR_SHEET_KINDS = Object.freeze([
@@ -128,7 +131,7 @@ function plainClone(value) {
 
 function prepareActorInstances(raw = {}) {
   return Object.freeze({
-    supported: ['createDelta', 'normalizeDelta', 'fromResolved', 'rebaseDelta']
+    supported: raw.supported !== false && ['createDelta', 'normalizeDelta', 'fromResolved', 'rebaseDelta']
       .some(key => typeof raw[key] === 'function'),
     createDelta: actorFunction(raw.createDelta, () => ({})),
     normalizeDelta: actorFunction(raw.normalizeDelta, (_baseActor, delta) => plainClone(delta)),
@@ -139,6 +142,8 @@ function prepareActorInstances(raw = {}) {
       actorFunction(raw.normalizeDelta, (_baseActor, value) => plainClone(value))(nextBase, delta, context)
     )),
     templateFingerprint: actorFunction(raw.templateFingerprint, actor => plainClone(actor)),
+    ...(typeof raw.variantIds === 'function' && typeof raw.selectedVariantId === 'function'
+      ? { variantIds: raw.variantIds, selectedVariantId: raw.selectedVariantId } : {}),
   });
 }
 
@@ -146,6 +151,7 @@ function prepareVision(raw = {}) {
   const visionModel = raw.visionModel ? text(raw.visionModel) : undefined;
   return Object.freeze({
     ...(visionModel ? { visionModel } : {}),
+    ...(raw.usesSceneLighting === true && { usesSceneLighting: true }),
     describe: actorFunction(raw.describe, () => ({
       enabled: false,
       rangeMeters: 0,
@@ -259,7 +265,7 @@ function prepareDiceUiConfig(raw = {}) {
   });
 }
 
-function prepareHudConfig(raw = {}) {
+function prepareHudConfig(raw = {}, layout) {
   const source = plainObject(raw);
   const hasLeftBadges = Array.isArray(source.leftBadges);
   const leftBadges = (hasLeftBadges ? source.leftBadges : []).slice(0, 6)
@@ -284,7 +290,7 @@ function prepareHudConfig(raw = {}) {
       icon: 'sem:status.hp',
     }),
   ];
-  const primaryResources = Array.isArray(source.primaryResources) && source.primaryResources.length
+  const primaryResources = Array.isArray(source.primaryResources)
     ? source.primaryResources.filter(item => item && typeof item === 'object').map(item => Object.freeze({
       id: text(item.id, 'hp'),
       label: text(item.label, '资源'),
@@ -296,14 +302,14 @@ function prepareHudConfig(raw = {}) {
       effect: ['liquid', 'energy', 'flame', 'calm'].includes(text(item.effect)) ? text(item.effect) : 'liquid',
       icon: text(item.icon, 'sem:status.hp'),
     }))
-    : defaultResources;
-  const allowedSources = new Set(['actions', 'spells', 'items', 'features', 'stances']);
+    : layout ? [] : defaultResources;
+  const allowedSources = new Set(['actions', 'spells', 'items', 'features', 'stances', 'skills', 'passives', 'forms']);
   const defaultMenus = [
     Object.freeze({ id: 'actions', label: '动作', icon: 'sem:weapon.sword', tone: 'combat', source: 'actions', filter: null }),
     Object.freeze({ id: 'items', label: '物品', icon: 'sem:item.potion', tone: 'utility', source: 'items', filter: null }),
   ];
-  const commandMenus = Array.isArray(source.commandMenus) && source.commandMenus.length
-    ? source.commandMenus.slice(0, 4).filter(item => item && typeof item === 'object').map(item => Object.freeze({
+  const commandMenus = Array.isArray(source.commandMenus)
+    ? source.commandMenus.slice(0, 4).filter(item => item && typeof item === 'object' && (!layout || allowedSources.has(item.source))).map(item => Object.freeze({
       id: text(item.id, 'menu'),
       label: text(item.label, '菜单'),
       icon: text(item.icon, 'sem:weapon.sword'),
@@ -311,11 +317,12 @@ function prepareHudConfig(raw = {}) {
       source: allowedSources.has(text(item.source)) ? text(item.source) : 'actions',
       filter: item.filter && typeof item.filter === 'object' ? Object.freeze({ ...item.filter }) : null,
     }))
-    : defaultMenus;
+    : layout ? [] : defaultMenus;
   const defaultUnarmedAction = source.defaultUnarmedAction && typeof source.defaultUnarmedAction === 'object'
     ? Object.freeze(structuredClone(source.defaultUnarmedAction))
     : null;
   return Object.freeze({
+    ...prepareCastOptions(source),
     leftBadges: Object.freeze(leftBadges),
     primaryResources: Object.freeze(primaryResources),
     commandMenus: Object.freeze(commandMenus),
@@ -325,6 +332,7 @@ function prepareHudConfig(raw = {}) {
 
 function prepareUiConfig(raw = {}) {
   const source = plainObject(raw);
+  const layout = prepareRuleLayout(source.layout);
   const radar = plainObject(source.radar);
   const features = plainObject(source.features);
   return Object.freeze({
@@ -349,7 +357,8 @@ function prepareUiConfig(raw = {}) {
       defaultRollMode: text(features.defaultRollMode, 'pool-d10'),
     }),
     dice: prepareDiceUiConfig(source.dice),
-    hud: prepareHudConfig(source.hud),
+    layout,
+    hud: prepareHudConfig(source.hud, layout),
     canonicalizeModifierTarget: optionalFunction(source.canonicalizeModifierTarget),
     modifierTargetOptions: frozenArray(source.modifierTargetOptions),
     bonusTypeOptions: frozenArray(source.bonusTypeOptions),
@@ -363,7 +372,7 @@ function prepareUiConfig(raw = {}) {
 
 function prepareProgression(raw = {}) {
   const source = plainObject(raw);
-  const supported = [
+  const supported = source.supported !== false && [
     source.resolveXpStatus,
     source.previewLevelUp,
     source.applyLevelUp,
@@ -408,6 +417,37 @@ function prepareProgression(raw = {}) {
   });
 }
 
+const runtimeDomains = ['resources', 'forms', 'casting', 'items', 'cards'];
+const unsupportedOperation = () => ({ changed: false, blocked: 'unknown_actor_operation' });
+
+function prepareCapabilities(declaration, actor, health, statuses, progression, instances, initiative) {
+  const runtime = typeof actor.applyRuntimeOperation === 'function' && actor.applyRuntimeOperation !== unsupportedOperation;
+  if (declaration != null) {
+    if (!Array.isArray(declaration) || declaration.some(name => !runtimeDomains.includes(name))) {
+      throw new TypeError('Invalid runtimeCapabilities');
+    }
+    for (const key of ['createDefault', 'normalizeSystem', 'validateSystem', 'derive']) {
+      if (typeof actor[key] !== 'function') throw new TypeError('Missing actor.' + key);
+    }
+    if (declaration.length && !runtime) throw new TypeError('Missing actor.applyRuntimeOperation');
+    if (declaration.includes('cards') && typeof actor.cardLibrary?.apply !== 'function' && typeof actor.ruleCards?.apply !== 'function') {
+      throw new TypeError('Missing actor.cardLibrary');
+    }
+  }
+  const runtimeCapabilities = declaration == null ? null : Object.freeze([...new Set(declaration)]);
+  const legacy = {
+    cards: Boolean(actor.cardLibrary || actor.ruleCards),
+    resources: Boolean(actor.resourceDefinitions?.length),
+  };
+  const capabilities = Object.freeze({
+    actor: true, runtime, instances: instances.supported, progression: progression.supported,
+    initiative: Boolean(initiative), health: typeof health.resolve === 'function',
+    statuses: Boolean(statuses.definitions?.length || typeof statuses.derive === 'function'),
+    ...Object.fromEntries(runtimeDomains.map(key => [key, runtimeCapabilities?.includes(key) ?? Boolean(legacy[key])])),
+  });
+  return { runtimeCapabilities, capabilities };
+}
+
 export function prepareRuleset(raw = {}) {
   const apiVersion = Number(raw.apiVersion ?? RULESET_API_VERSION);
   if (apiVersion !== RULESET_API_VERSION) {
@@ -423,10 +463,14 @@ export function prepareRuleset(raw = {}) {
   const calculations = raw.calculations && typeof raw.calculations === 'object' ? raw.calculations : {};
   const dice = raw.dice && typeof raw.dice === 'object' ? raw.dice : {};
   const actions = raw.actions && typeof raw.actions === 'object' ? raw.actions : {};
-  const progression = raw.progression && typeof raw.progression === 'object' ? raw.progression : {};
+  const progression = prepareProgression(raw.progression);
+  const instances = prepareActorInstances(actor.instances);
+  const initiative = optionalFunction(raw.initiative);
 
-  return Object.freeze({
+  return preserveRuleProfile(raw, Object.freeze({
     apiVersion,
+    ...prepareCapabilities(raw.runtimeCapabilities, actor, health, statuses, progression, instances, initiative),
+    initiative,
     id: nonEmptyString(raw.id, 'id'),
     title: nonEmptyString(raw.title, 'title'),
     version: nonEmptyString(raw.version, 'version'),
@@ -452,11 +496,9 @@ export function prepareRuleset(raw = {}) {
       attributePaths: actorFunction(actor.attributePaths, () => []),
       resolveAttribute: actorFunction(actor.resolveAttribute, () => null),
       ...(actor.ruleCards ? { ruleCards: actor.ruleCards } : {}),
-      applyRuntimeOperation: actorFunction(actor.applyRuntimeOperation, () => ({
-        changed: false,
-        blocked: 'unknown_actor_operation',
-      })),
-      instances: prepareActorInstances(actor.instances),
+      ...(actor.cardLibrary ? { cardLibrary: actor.cardLibrary } : {}),
+      applyRuntimeOperation: actorFunction(actor.applyRuntimeOperation, unsupportedOperation),
+      instances,
       templates: Object.freeze({
         copySystem: optionalFunction(actor.templates?.copySystem),
         presets: frozenArray(actor.templates?.presets),
@@ -497,9 +539,15 @@ export function prepareRuleset(raw = {}) {
     calculations: prepareCalculations(calculations),
     dice: prepareDice(dice),
     actions: prepareActions(actions),
-    progression: prepareProgression(progression),
-    ui: prepareUiConfig(raw.ui),
+    combat: Object.freeze({ ...plainObject(raw.combat) }),
+    presentation: Object.freeze({ ...plainObject(raw.presentation) }),
+    catalogue: Object.freeze({ ...plainObject(raw.catalogue) }),
+    progression,
+    ui: prepareUiConfig(raw.ui ?? (raw.metadata?.packageFingerprint ? {
+      layout: { tabs: [{ id: 'overview', label: '概览' },
+        ...(actor.cardLibrary ? [{ id: 'checks', label: '规则卡' }] : [])] },
+    } : undefined)),
     importers: Object.freeze({ ...importers }),
     metadata: Object.freeze({ ...(raw.metadata || {}) }),
-  });
+  }));
 }

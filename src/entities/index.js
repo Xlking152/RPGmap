@@ -16,17 +16,20 @@ export function installSceneMedia(api, load) {
     api.audioPanel?.close();
     api.audioEngine?.applySync({ paused: true, trackId: null, trackUrl: null, ambienceId: null });
   };
-  for (const event of ['scene:activate', 'state:import', 'state:commit']) api.on?.(event, resetIfChanged);
-  api.on?.('app:destroy', () => { generation++; });
+  const listeners = ['scene:activate', 'state:import', 'state:commit'].map(event => api.on?.(event, resetIfChanged));
+  listeners.push(api.on?.('app:destroy', () => {
+    generation++;
+    for (const off of listeners.splice(0)) off?.();
+  }));
   for (const type of ['audio:sync', 'handout:push']) {
-    api.on?.(type, async ({ detail }) => {
+    listeners.push(api.on?.(type, async ({ detail }) => {
       if (!detail || (detail.sceneId && detail.sceneId !== sceneId)) return;
       const pending = generation;
       await load();
       if (pending !== generation) return;
       if (type === 'audio:sync') api.audioEngine?.applySync(detail);
       else api.handoutsPanel?.show(detail);
-    });
+    }));
   }
 }
 
@@ -154,7 +157,7 @@ export function createEntitySystem(options = {}) {
           // Phase C: Idempotent Aura sync hook on state:commit
           if (typeof evaluateAuraEffects === 'function' && typeof applyAuraDiffsToTokens === 'function') {
             let auraTimer = null;
-            api.on?.('state:commit', () => {
+            const unsubscribeAura = api.on?.('state:commit', () => {
               if (auraTimer) clearTimeout(auraTimer);
               auraTimer = setTimeout(() => {
                 auraTimer = null;
@@ -181,6 +184,10 @@ export function createEntitySystem(options = {}) {
                   });
                 }
               }, 80);
+            });
+            api.on?.('app:destroy', () => {
+              unsubscribeAura?.();
+              clearTimeout(auraTimer);
             });
           }
           return api.entities;

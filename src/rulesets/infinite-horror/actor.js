@@ -241,6 +241,42 @@ export function createDefaultInfiniteHorrorActor(context = {}) {
   }, context);
 }
 
+// Keep the manual MCP actor payload identical to older clients. Canonical
+// normalization still happens in the controlled actor.upsert transaction.
+export function createManualSystem({ formId, maxHp, currentHp, color, actorName }) {
+  return {
+    schemaVersion: 3,
+    currentFormId: formId,
+    forms: [{
+      id: formId,
+      name: '默认形态',
+      identity: { name: actorName },
+      description: {},
+      healthBase: { baseMax: maxHp },
+      resourceBases: {},
+      attributes: [],
+      checks: { skills: [], saves: [] },
+      badStatuses: [],
+      combat: { attacks: [], defenses: [] },
+      tokenAppearance: { color, scale: 1 },
+      source: { type: 'manual' },
+    }],
+    runtime: {
+      resources: {},
+      customResources: [],
+      attributeAdjustments: {},
+      detectionOverrides: {},
+      badStatuses: {},
+      health: {
+        mode: 'simple',
+        current: currentHp,
+        maxOverride: null,
+        wounds: { bashing: 0, lethal: 0, aggravated: 0 },
+      },
+    },
+  };
+}
+
 export function copyInfiniteHorrorTemplateSystem(actor) {
   const system = normalizeInfiniteHorrorSystem(actor.system);
   const form = system.forms.find(item => item.id === system.currentFormId) || system.forms[0];
@@ -1575,6 +1611,8 @@ export const INFINITE_HORROR_ACTOR = Object.freeze({
       normalizeInfiniteHorrorInstanceDelta(nextBase, delta, context)
     ),
     templateFingerprint: infiniteHorrorTemplateFingerprint,
+    variantIds: actor => (actor.system?.forms || []).map(form => form?.id),
+    selectedVariantId: delta => delta?.system?.currentFormId,
   }),
   presentation: Object.freeze({
     describe: describeInfiniteHorrorActor,

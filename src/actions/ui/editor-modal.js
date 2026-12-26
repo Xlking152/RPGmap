@@ -1,3 +1,4 @@
+import { watchCombatScope } from '../../ui/combat-hud-resources.js';
 import { MAX_STATUS_DURATION } from '../../status/limits.js';
 import { escapeHtml } from '../../ui/html.js';
 import {
@@ -7,6 +8,7 @@ import {
 } from '../../measurement/units.js';
 import { normalizeActionDefinition, validateActionDefinition } from '../model.js';
 import {
+  allowsActionUi,
   ACTION_CATEGORY_LABELS,
   ACTION_CHECK_LABELS,
   ACTION_SAVE_LABELS,
@@ -61,8 +63,12 @@ export function installWindowDrag(win, handle, documentNode = document) {
   };
 }
 
-function resourceOptionsHtml(actorResources = [], selectedId = '') {
-  const list = Array.isArray(actorResources) ? actorResources : [];
+function resourceOptionsHtml(actorResources = [], selectedId = '', layout) {
+  let list = Array.isArray(actorResources) ? actorResources : [];
+  if (layout) list = layout.resources.flatMap(({ id, label }) => {
+    const item = list.find(pool => pool.id === id);
+    return item ? [{ ...item, name: label }] : [];
+  });
   const items = list.map(res => `<option value="${escapeHtml(res.id)}"${String(res.id) === String(selectedId) ? ' selected' : ''}>${escapeHtml(res.name || res.label || res.id)} (${escapeHtml(String(res.current ?? 0))}/${escapeHtml(String(res.max ?? 0))})</option>`);
   if (selectedId && !list.some(res => String(res.id) === String(selectedId))) {
     items.unshift(`<option value="${escapeHtml(selectedId)}" selected>${escapeHtml(selectedId)}（当前角色未定义）</option>`);
@@ -170,6 +176,7 @@ function removeStatusRowHtml(op = {}, statusDefinitions = [], index = 0) {
  */
 export function renderActionEditorHtml(rawAction = null, {
   statusDefinitions = [],
+  ruleset,
   rulesetPresets = [],
   worldActions = [],
   actorResources = [],
@@ -177,7 +184,15 @@ export function renderActionEditorHtml(rawAction = null, {
   isGm = false,
   isNew = false,
 } = {}) {
-  const action = normalizeActionDefinition(rawAction || {
+  const layout = ruleset?.ui?.layout;
+  const aliases = layout?.aliases || {};
+  const hud = ruleset?.ui?.hud;
+  const caps = ruleset?.capabilities;
+  const action = normalizeActionDefinition(rawAction || (layout ? {
+    id: '', name: '', category: 'ability',
+    targeting: { mode: hud?.targetModes?.[0] ?? 'self' },
+    check: { kind: hud?.checkKinds?.[0] ?? 'none' },
+  } : {
     id: '',
     name: '',
     category: 'attack',
@@ -185,7 +200,7 @@ export function renderActionEditorHtml(rawAction = null, {
     targeting: { mode: 'single', sizeMeters: 1.5 },
     check: { kind: 'attack', attackType: 'melee', bonusFormula: '5', critThreatMin: 20, critMultiplier: 2, confirmCrit: true },
     effects: { damage: [{ formula: '1d8', damageType: '挥砍', woundType: 'L' }] },
-  });
+  }));
   const resolvedUnit = normalizeDistanceUnit(unit);
   const unitTag = resolvedUnit === 'ft' ? 'ft' : 'm';
   const dim = meters => Number(convertMetersForDisplay(Number(meters) || 0, resolvedUnit).toFixed(1));
@@ -204,6 +219,17 @@ export function renderActionEditorHtml(rawAction = null, {
     ? (cost?.perShot ?? cost?.amount ?? 1)
     : (cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' ? 1 : 0));
   const showId = isNew ? '' : action.id;
+  const choices = (labels, list, selected) => !list ? labels : Object.fromEntries(
+    [...new Set([...list, ...(rawAction ? [selected] : [])])].map(key => [key, labels[key]])
+  );
+  const costLabels = { none: '无', action: '动作标签' };
+  if (!layout || caps?.casting || costType === 'spellSlot') costLabels.spellSlot = '法术位';
+  if (!layout || caps?.resources || costType === 'resource') costLabels.resource = aliases.resource || '角色资源';
+  if (!layout || caps?.items || costType === 'ammo') costLabels.ammo = '弹药';
+  const categories = Object.fromEntries(Object.entries(ACTION_CATEGORY_LABELS).filter(([key]) =>
+    !layout || action.category === key || (key !== 'spell' || caps?.casting) && (key !== 'item' || caps?.items)));
+  rulesetPresets = rulesetPresets.filter(item => allowsActionUi(ruleset, item));
+  worldActions = worldActions.filter(item => allowsActionUi(ruleset, item));
   const hasPresets = (rulesetPresets?.length || 0) > 0 || (worldActions?.length || 0) > 0;
   const presetBar = hasPresets
     ? `<div class="rpg-action-preset-fill"><span>通用预设</span><select data-editor-preset-select aria-label="通用预设快速填充">${presetSelectOptionsHtml(rulesetPresets, worldActions)}</select></div>`
@@ -220,17 +246,17 @@ export function renderActionEditorHtml(rawAction = null, {
         <legend>1 · 基础信息</legend>
         <div class="field-grid">
           <label class="field"><span>名称</span><input name="name" required maxlength="120" value="${escapeHtml(isNew && !rawAction ? '' : action.name)}" placeholder="如：火球术"></label>
-          <label class="field"><span>分类</span><select name="category">${optionsHtml(ACTION_CATEGORY_LABELS, action.category)}</select></label>
+          <label class="field"><span>分类</span><select name="category">${optionsHtml(categories, action.category)}</select></label>
           <label class="field"><span>射程（${unitTag}）</span><input name="range" type="number" min="0" step="${resolvedUnit === 'ft' ? '5' : '0.5'}" value="${escapeHtml(String(dim(action.rangeMeters)))}"></label>
           <label class="field"><span>标识 ID（可选）</span><input name="id" maxlength="120" value="${escapeHtml(showId)}" placeholder="留空自动生成"${isNew ? '' : ' readonly'}></label>
-          <label class="field"><span>资源消耗</span><select name="costType" data-editor-cost-type><option value="none"${costType === 'none' ? ' selected' : ''}>无</option><option value="action"${costType === 'action' ? ' selected' : ''}>动作标签</option><option value="spellSlot"${costType === 'spellSlot' ? ' selected' : ''}>法术位</option><option value="resource"${costType === 'resource' ? ' selected' : ''}>角色资源</option><option value="ammo"${costType === 'ammo' ? ' selected' : ''}>弹药</option></select></label>
-          <label class="field" data-editor-cost-field="spellSlot"><span>法术环阶</span><select name="costSpellLevel">${Array.from({ length: 10 }, (_, lvl) => `<option value="${lvl}"${costSpellLevel === lvl ? ' selected' : ''}>${lvl} 环${lvl === 0 ? '（戏法）' : ''}</option>`).join('')}</select></label>
-          <label class="field" data-editor-cost-field="resource"><span>消耗资源</span><select name="costResourceId">${resourceOptionsHtml(actorResources, cost?.resourceId || '')}</select></label>
-          <label class="field" data-editor-cost-field="ammo"><span>弹药名称</span><input name="costAmmoName" maxlength="120" value="${escapeHtml(cost?.itemName || action?.ammo?.itemName || '')}" placeholder="如：箭矢 / 9mm 子弹"></label>
+          <label class="field"><span>资源消耗</span><select name="costType" data-editor-cost-type>${optionsHtml(costLabels, costType)}</select></label>
+          ${costLabels.spellSlot ? `<label class="field" data-editor-cost-field="spellSlot"><span>法术环阶</span><select name="costSpellLevel">${Array.from({ length: 10 }, (_, lvl) => `<option value="${lvl}"${costSpellLevel === lvl ? ' selected' : ''}>${lvl} 环${lvl === 0 ? '（戏法）' : ''}</option>`).join('')}</select></label>` : ''}
+          ${costLabels.resource ? `<label class="field" data-editor-cost-field="resource"><span>消耗资源</span><select name="costResourceId">${resourceOptionsHtml(actorResources, cost?.resourceId || '', layout)}</select></label>` : ''}
+          ${costLabels.ammo ? `<label class="field" data-editor-cost-field="ammo"><span>弹药名称</span><input name="costAmmoName" maxlength="120" value="${escapeHtml(cost?.itemName || action?.ammo?.itemName || '')}" placeholder="如：箭矢 / 9mm 子弹"></label>
           <label class="field" data-editor-cost-field="ammo"><span>弹药 ID（可选）</span><input name="costAmmoItemId" maxlength="120" value="${escapeHtml(cost?.itemId || action?.ammo?.itemId || '')}" placeholder="优先按 ID 匹配"></label>
-          <label class="rpg-action-inline-check" data-editor-cost-field="ammo"><input name="costAmmoInfinite" type="checkbox"${(cost?.infinite || action?.ammo?.infinite) ? ' checked' : ''}>无限弹药</label>
+          <label class="rpg-action-inline-check" data-editor-cost-field="ammo"><input name="costAmmoInfinite" type="checkbox"${(cost?.infinite || action?.ammo?.infinite) ? ' checked' : ''}>无限弹药</label>` : ''}
           <label class="field" data-editor-cost-field="amount"><span>消耗数量</span><input name="costAmount" type="number" min="0" step="1" value="${escapeHtml(String(costAmount))}"></label>
-          <label class="field" data-editor-cost-field="label"><span>消耗标签</span><input name="costLabel" maxlength="80" value="${escapeHtml(cost?.label || '')}" placeholder="如：标准动作 / 3 环法术位"></label>
+          <label class="field" data-editor-cost-field="label"><span>消耗标签</span><input name="costLabel" maxlength="80" value="${escapeHtml(cost?.label || '')}" placeholder="${costLabels.spellSlot ? '如：标准动作 / 3 环法术位' : '如：标准动作'}"></label>
           <label class="field full"><span>描述</span><textarea name="description" rows="2" maxlength="1000" placeholder="简短描述技能效果">${escapeHtml(action.description)}</textarea></label>
         </div>
       </fieldset>
@@ -238,13 +264,13 @@ export function renderActionEditorHtml(rawAction = null, {
       <fieldset class="rpg-action-group">
         <legend>2 · 选区与判定</legend>
         <div class="field-grid">
-          <label class="field"><span>目标模式</span><select name="targetingMode" data-editor-targeting-mode>${optionsHtml(ACTION_TARGETING_LABELS, action.targeting.mode)}</select></label>
+          <label class="field"><span>${escapeHtml(aliases.target || '目标模式')}</span><select name="targetingMode" data-editor-targeting-mode>${optionsHtml(choices(ACTION_TARGETING_LABELS, hud?.targetModes, action.targeting.mode), action.targeting.mode)}</select></label>
           <label class="field"><span>范围尺寸（${unitTag}）</span><input name="size" type="number" min="0" step="${resolvedUnit === 'ft' ? '5' : '0.5'}" value="${escapeHtml(String(dim(action.targeting.sizeMeters)))}"></label>
           <label class="field" data-editor-shape-field="width"><span>线/矩形宽度（${unitTag}）</span><input name="width" type="number" min="0" step="${resolvedUnit === 'ft' ? '5' : '0.5'}" value="${escapeHtml(String(dim(action.targeting.widthMeters)))}"></label>
           <label class="field" data-editor-shape-field="angle"><span>锥形夹角（°）</span><input name="angleDeg" type="number" min="1" max="359" step="1" value="${escapeHtml(String(action.targeting.angleDeg))}"></label>
           <label class="rpg-action-inline-check"><input name="includeAllies" type="checkbox"${action.targeting.includeAllies ? ' checked' : ''}>允许友伤 / 包含友军</label>
           <label class="rpg-action-inline-check"><input name="includeSelf" type="checkbox"${action.targeting.includeSelf ? ' checked' : ''}>包含自身</label>
-          <label class="field"><span>判定方式</span><select name="checkKind" data-editor-check-kind>${optionsHtml(ACTION_CHECK_LABELS, action.check.kind)}</select></label>
+          <label class="field"><span>${escapeHtml(aliases.check || '判定方式')}</span><select name="checkKind" data-editor-check-kind>${optionsHtml(choices(ACTION_CHECK_LABELS, hud?.checkKinds, action.check.kind), action.check.kind)}</select></label>
           <label class="field" data-editor-check-field="attack"><span>攻击类型</span><select name="attackType"><option value="melee"${action.check.attackType === 'melee' ? ' selected' : ''}>近战</option><option value="ranged"${action.check.attackType === 'ranged' ? ' selected' : ''}>远程</option><option value="touch"${action.check.attackType === 'touch' ? ' selected' : ''}>接触</option><option value="ranged_touch"${action.check.attackType === 'ranged_touch' ? ' selected' : ''}>远程接触</option></select></label>
           <label class="field" data-editor-check-field="attack"><span>攻击加值公式</span><input name="bonusFormula" value="${escapeHtml(action.check.bonusFormula || '')}" placeholder="如 5 或 @str+2"></label>
           <label class="field" data-editor-check-field="attack"><span>重击威胁下限</span><input name="critThreatMin" type="number" min="2" max="20" step="1" value="${escapeHtml(String(action.check.critThreatMin))}"></label>
@@ -486,6 +512,7 @@ export function fillEditorFormFromAction(form, rawAction, {
   actorResources = [],
   unit = 'm',
   preserveId = true,
+  layout,
 } = {}) {
   const action = normalizeActionDefinition(rawAction || {});
   const resolvedUnit = normalizeDistanceUnit(unit);
@@ -511,7 +538,7 @@ export function fillEditorFormFromAction(form, rawAction, {
   setVal('costType', costType);
   setVal('costSpellLevel', String(Number.isInteger(cost?.spellLevel) ? cost.spellLevel : 1));
   const resSelect = form.querySelector('[name="costResourceId"]');
-  if (resSelect) resSelect.innerHTML = resourceOptionsHtml(actorResources, cost?.resourceId || '');
+  if (resSelect) resSelect.innerHTML = resourceOptionsHtml(actorResources, cost?.resourceId || '', layout);
   setVal('costAmmoName', cost?.itemName || action?.ammo?.itemName || '');
   setVal('costAmmoItemId', cost?.itemId || action?.ammo?.itemId || '');
   setCheck('costAmmoInfinite', Boolean(cost?.infinite || action?.ammo?.infinite));
@@ -560,8 +587,10 @@ export function fillEditorFormFromAction(form, rawAction, {
 
 export function openActionEditorModal({
   documentNode = document,
+  api,
   action = null,
   statusDefinitions = [],
+  ruleset,
   rulesetPresets = [],
   worldActions = [],
   actorResources = [],
@@ -574,6 +603,7 @@ export function openActionEditorModal({
   const template = documentNode.createElement('template');
   template.innerHTML = renderActionEditorHtml(action, {
     statusDefinitions,
+    ruleset,
     rulesetPresets,
     worldActions,
     actorResources,
@@ -592,10 +622,12 @@ export function openActionEditorModal({
   const disposeDrag = installWindowDrag(form, form.querySelector('[data-float-drag-handle]'), documentNode);
 
   const close = () => {
+    unwatch();
     disposeDrag();
     documentNode.removeEventListener('keydown', onKeydown);
     form.remove();
   };
+  const unwatch = watchCombatScope(api, close);
   const onKeydown = event => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -638,6 +670,7 @@ export function openActionEditorModal({
           actorResources,
           unit,
           preserveId: !isNew,
+          layout: ruleset?.ui?.layout,
         });
       }
       return;
@@ -650,9 +683,9 @@ export function openActionEditorModal({
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const collected = collectActionFromEditorForm(form, { unit, existingIds, isNew });
-    if (!collected.valid) {
+    if (!collected.valid || !allowsActionUi(ruleset, collected.action)) {
       errorBox.hidden = false;
-      errorBox.textContent = collected.errors.join('；');
+      errorBox.textContent = collected.errors.join('；') || '目标模式、判定方式或费用不适用于当前规则';
       return;
     }
     errorBox.hidden = true;

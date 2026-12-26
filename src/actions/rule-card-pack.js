@@ -1,69 +1,10 @@
-// Portable envelope. Adapters own the math, vocabulary, catalog and character
-// fields. Import is one actor edit, even when a file mixes active and passive cards.
+import { withoutOwnedGrants } from '../rule-cards/links.js';
+import { CARD_PACK_LIMIT, cardShape, checkCard, checkSize, createCardInstanceId, readCardFile } from '../rule-cards/data.js';
+
+// Compatibility entry point used by the existing v1/v2 editor and callers.
+// File limits, validation and instance IDs are shared with the v3 library.
+export { CARD_FILE_BYTES, CARD_PACK_LIMIT, cardShape, checkCard, readCardFile, splitCardPack, stringifyCardFile } from '../rule-cards/data.js';
 export const CARD_FORMAT_VERSION = 2;
-export const CARD_FILE_BYTES = 1024 * 1024;
-export const CARD_PACK_LIMIT = 4096;
-const instanceId = () =>
-  'card-' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
-
-export function checkCard(condition, message, code = 'invalid_rule_card') {
-  if (!condition) throw Object.assign(new Error(message), { code });
-}
-
-export function cardShape(data, required, optional = [], label = '卡片') {
-  checkCard(data && typeof data === 'object' && !Array.isArray(data), label + '应为对象');
-  for (const key of Object.keys(data)) {
-    checkCard(required.includes(key) || optional.includes(key), label + '不支持字段 ' + key.slice(0, 60));
-  }
-  for (const key of required) checkCard(Object.hasOwn(data, key), label + '缺少字段 ' + key);
-}
-
-const encoder = new TextEncoder();
-const bytes = (text) => encoder.encode(text).byteLength;
-
-// Pretty printing may more than double a large but otherwise valid pack.
-// Never hand the user a download the importer will reject for whitespace.
-export function stringifyCardFile(value) {
-  const pretty = JSON.stringify(value, null, 2);
-  if (bytes(pretty) <= CARD_FILE_BYTES) return pretty;
-  const compact = JSON.stringify(value);
-  checkCard(bytes(compact) <= CARD_FILE_BYTES, '单个规则卡包超过 1 MiB，请分包');
-  return compact;
-}
-
-// A character can collect more than one file's worth of cards over time.
-// Measure the UTF-8 wire format, preserving order and complete cards.
-export function splitCardPack(pack) {
-  const header = { ...pack, cards: [] };
-  const overhead = bytes(JSON.stringify(header));
-  const parts = [];
-  let cards = [],
-    size = overhead;
-  for (const entry of pack.cards) {
-    const n = bytes(JSON.stringify(entry));
-    checkCard(n + overhead <= CARD_FILE_BYTES, '单张卡超过文件大小限制');
-    if (cards.length === CARD_PACK_LIMIT || size + n + (cards.length ? 1 : 0) > CARD_FILE_BYTES) {
-      parts.push({ ...header, cards });
-      size = overhead;
-      cards = [];
-    }
-    size += n + (cards.length ? 1 : 0);
-    cards.push(entry);
-  }
-  if (cards.length || !parts.length) parts.push({ ...header, cards });
-  return parts;
-}
-
-export function readCardFile(input) {
-  const text = typeof input === 'string' ? input : JSON.stringify(input);
-  checkCard(text && bytes(text) <= CARD_FILE_BYTES, '规则卡文件为空或超过 1 MB');
-  if (typeof input !== 'string') return input;
-  try {
-    return JSON.parse(input.replace(/^\uFEFF/, ''));
-  } catch {
-    checkCard(false, 'JSON 格式错误，请检查双引号、逗号与括号');
-  }
-}
 
 export function createCardPackService({ ruleset, passive, active }) {
   const wrap = (cards) => ({ version: CARD_FORMAT_VERSION, ruleset, cards });
@@ -97,7 +38,7 @@ export function createCardPackService({ ruleset, passive, active }) {
       })
     );
     // The preview is also the canonical payload used for save and approval.
-    checkCard(bytes(JSON.stringify(normalized)) <= CARD_FILE_BYTES, '补全默认值后卡包超过 1 MiB，请分成较小的卡包');
+    checkSize(normalized, '补全默认值后卡包超过 1 MiB，请分成较小的卡包');
     return normalized;
   }
 
@@ -146,7 +87,7 @@ export function createCardPackService({ ruleset, passive, active }) {
   function operation(pack, { expected, remove = false } = {}) {
     const passiveIds = {};
     pack.cards.forEach((card, i) => {
-      if (card.mode === 'passive') passiveIds[i] = instanceId();
+      if (card.mode === 'passive') passiveIds[i] = createCardInstanceId();
     });
     return {
       type: 'ruleCard.import',
@@ -164,7 +105,7 @@ export function createCardPackService({ ruleset, passive, active }) {
       const passiveIds = { ...op.passiveIds };
       if (Array.isArray(op.pack?.cards)) {
         op.pack.cards.forEach((entry, i) => {
-          if (entry?.mode === 'passive') passiveIds[i] ||= instanceId();
+          if (entry?.mode === 'passive') passiveIds[i] ||= createCardInstanceId();
         });
       }
       const { draft, result } = plan(actor, op.pack, { ...op, passiveIds });
@@ -181,6 +122,12 @@ export function createCardPackService({ ruleset, passive, active }) {
   function exportActor(actor) {
     const entries = [],
       unsupported = [];
+    // A v2-only caller cannot represent a v3 definition. Report it once,
+    // instead of exporting its native actions and bonuses as separate cards.
+    for (const group of actor.system.cardLibrary || []) {
+      for (const card of group.pack.cards) unsupported.push(card.name);
+    }
+    actor = withoutOwnedGrants(actor);
     for (const f of actor.system.features || []) {
       if (f.ruleCard) entries.push(asPassive(passive.export(f)));
       else if (f.invalidRuleCard) unsupported.push(f.name);
@@ -217,7 +164,9 @@ export function createCardPackService({ ruleset, passive, active }) {
       return result;
     },
     ...(passive.reference && {
-      builtIn: Object.freeze({ catalog: passive.catalog, choice: passive.choice, reference: passive.reference }),
+      builtIn: Object.freeze({
+        catalog: passive.catalog, choice: passive.choice, reference: passive.reference, parseReference: passive.parseReference,
+      }),
     }),
     active,
   });

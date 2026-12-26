@@ -5,6 +5,8 @@ import { normalizeBonusType, STATUS_CHANGE_MODES } from './bonus-stacking.js';
 import { openInputDialog } from '../ui/input-dialog.js';
 import { getActiveRuleset } from '../ruleset/index.js';
 import { renderIconBadge } from '../ui/icon-badge.js';
+import { readConnectionState } from '../multiplayer/connection-state.js';
+import { protectedStatus, statusTarget } from './targets.js';
 
 const STATUS_STYLE_ID = 'rpgmap-status-ui-style';
 
@@ -329,12 +331,31 @@ function formatStatusBriefDescription(definition, stacks = 1) {
   return CATEGORY_LABELS[definition?.category] || '常规状态';
 }
 
-function statusCards(statuses, { canManage, pendingKeys, scope, targetId, definitionsById = new Map() } = {}) {
+export function needsStatusApproval(api,definition) {
+  const connection = readConnectionState(api);
+  return connection?.connected && connection.session?.role === 'player' && protectedStatus(definition);
+}
+
+export async function requestStatusRemoval(api,{scope,targetId,definitionId,effectId}) {
+  const tokenId = scope === 'actor' ? undefined : targetId;
+  const actorId = tokenId ? api.tokens.get(tokenId)?.actorId : targetId;
+  const snapshot = resolveStatusUiSnapshot(api,{actorId,tokenId});
+  const list = scope === 'token' ? snapshot.tokenStatuses : snapshot.actorStatuses;
+  const row = list.find(s=>s.definitionId === definitionId && (!effectId || s.id === effectId));
+  if (!actorId || !row || !row.enabled || row.derived || spent(row)) throw Error('减益已经变化，请刷新');
+  const result = await api.multiplayer.requestActorEdit({actorId,tokenId,sceneId:api.world.get().activeSceneId,
+    patch:{statusRemoval:{scope,definitionId,effectId:row.id}}});
+  if (result?.status !== 'pending') throw Error('减益解除申请未提交');
+}
+
+function statusCards(statuses, { api, canManage, pendingKeys, scope, targetId, definitionsById = new Map() } = {}) {
   if (!statuses.length) return '<div class="status-empty">当前无生效状态</div>';
   return `<div class="status-card-wall status-card-list">${statuses.map(status => {
     const actualScope = status._scope || (status.scope === 'token' ? 'token' : scope);
     const actualTarget = status._targetId || status.targetId || targetId;
-    const itemCanManage = status._canManage !== undefined ? status._canManage : (canManage && !status.derived);
+    const manageable = (status._canManage ?? canManage) && !status.derived && !status.readOnly;
+    const approval = manageable && needsStatusApproval(api,definitionsById.get(status.definitionId) || status);
+    const itemCanManage = manageable && !approval;
     const key = statusMutationKey(actualScope, actualTarget, status.definitionId);
     const pending = pendingKeys?.has(key);
     const def = definitionsById.get(String(status.definitionId)) || null;
@@ -343,7 +364,11 @@ function statusCards(statuses, { canManage, pendingKeys, scope, targetId, defini
     const briefDesc = formatStatusBriefDescription({ ...def, ...status, changes }, status.stacks);
     const sourceBadge = status._badge ? `<span class="status-source-badge">${escapeStatusHtml(status._badge)}</span>` : '';
     const durationHtml = status.duration ? `<span class="status-duration-pill">${itemCanManage ? `<button type="button" class="small-button" data-status-action="duration-dec" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-duration="${escapeStatusHtml(JSON.stringify(status.duration))}" ${pending ? 'disabled' : ''} title="减少剩余时间">−</button>` : ''}<b>${status.duration.remaining} ${status.duration.unit === 'rounds' ? '轮' : '回合'}</b>${itemCanManage ? `<button type="button" class="small-button" data-status-action="duration-inc" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-duration="${escapeStatusHtml(JSON.stringify(status.duration))}" ${pending ? 'disabled' : ''} title="增加剩余时间">+</button>` : ''}</span>` : '';
-    const controls = itemCanManage ? `<span class="status-card-controls">
+    const controls = approval && status.enabled && !spent(status) ? `<span class="status-card-controls">${durationHtml}
+      <button type="button" class="small-button" data-status-action="request" data-status-scope="${escapeStatusHtml(actualScope)}"
+        data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}"
+        data-status-effect="${escapeStatusHtml(status.id)}" ${pending ? 'disabled' : ''}>申请 GM 解除</button></span>` :
+      itemCanManage ? `<span class="status-card-controls">
       <span class="status-stack-stepper"><button type="button" class="small-button" data-status-action="decrement" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" ${pending ? 'disabled' : ''}>−</button><b>×${status.stacks}</b><button type="button" class="small-button" data-status-action="increment" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-max="${status.maxStacks}" ${pending || status.stacks >= status.maxStacks ? 'disabled' : ''}>+</button></span>
       ${durationHtml}
       <button type="button" class="small-button" data-status-action="toggle" data-status-scope="${escapeStatusHtml(actualScope)}" data-status-target="${escapeStatusHtml(actualTarget)}" data-status-definition="${escapeStatusHtml(status.definitionId)}" data-status-stacks="${status.stacks}" data-status-enabled="${status.enabled !== false}" ${pending ? 'disabled' : ''}>${status.enabled === false ? '启用' : '暂停'}</button>
@@ -395,18 +420,20 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
       _badge: independent ? '模板继承' : '',
     });
   }
-  for (const token of tokens) {
+  const tokenLabel = (t,i) => (t.name || '场景棋子') + ' #' + (i + 1) + (selectedIds.has(String(t.id)) ? ' · 已选' : '');
+  for (const [i,token] of tokens.entries()) {
+    const label = tokens.length > 1 ? ' · ' + tokenLabel(token,i) : '';
     const snapshot = resolveStatusUiSnapshot(api, { actorId: actor?.id, tokenId: token.id });
     if (token.actorLink === false) {
       for (const s of snapshot.actorStatuses || []) {
-        unifiedActive.push({ ...s, _scope: 'syntheticActor', _targetId: token.id, _canManage: canManage, _badge: '独立实例' });
+        unifiedActive.push({ ...s, _scope: 'syntheticActor', _targetId: token.id, _canManage: canManage, _badge: '独立实例' + label });
       }
       for (const s of snapshot.derivedStatuses || []) {
-        unifiedActive.push({ ...s, _scope: 'syntheticActor', _targetId: token.id, _canManage: false, _badge: '派生' });
+        unifiedActive.push({ ...s, _scope: 'syntheticActor', _targetId: token.id, _canManage: false, _badge: '派生' + label });
       }
     }
     for (const s of snapshot.tokenStatuses || []) {
-      unifiedActive.push({ ...s, _scope: 'token', _targetId: token.id, _canManage: canManage, _badge: '场景棋子' });
+      unifiedActive.push({ ...s, _scope: 'token', _targetId: token.id, _canManage: canManage, _badge: '场景棋子' + label });
     }
   }
   for (const s of actorSnapshot.derivedStatuses || []) {
@@ -418,8 +445,9 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
   const defaultTargets = selectedActorTargets.length ? selectedActorTargets : tokens.slice(0, 1);
   const pendingDefinition = [...pendingKeys].some(key => key.startsWith('definition:'));
   const pendingStatus = [...pendingKeys].some(key => key.startsWith('actor:') || key.startsWith('token:') || key.startsWith('syntheticActor:'));
-  const quickTargetScope = independent && tokens[0] ? (tokens[0].actorLink === false ? 'syntheticActor' : 'token') : 'actor';
-  const quickTargetId = independent && tokens[0] ? tokens[0].id : actor?.id;
+  const quickToken = tokens.find(t=>selectedIds.has(String(t.id))) || tokens[0];
+  const actorTarget = quickToken?.actorLink === false ? statusTarget(quickToken) :
+    {scope:'actor',targetId:independent ? null : actor?.id};
   const q = String(libraryQuery || '').trim().toLowerCase();
   const filteredDefs = definitions.filter(def => {
     const cat = statusLibraryCategory(def);
@@ -434,6 +462,8 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
   const debuffDefs = filteredDefs.filter(def => statusLibraryCategory(def) !== 'buff');
 
   const renderLibItem = def => {
+    const {scope:quickTargetScope,targetId:quickTargetId} = def.scopes.includes('actor') ? actorTarget :
+      quickToken ? statusTarget(quickToken,'token') : {};
     const brief = formatStatusBriefDescription(def, 1);
     return `<div class="status-lib-item" style="--status-color:${safeColor(def.color)}">
       <span class="status-card-icon" aria-hidden="true">${statusIconHtml(def, { size: 28 })}</span>
@@ -464,22 +494,24 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
         ${canManageDefinitions ? `<button type="button" class="small-button primary" data-status-action="definition-new" ${pendingDefinition ? 'disabled' : ''}>+ 自定义状态</button>` : ''}
       </div>
     </div>
+    ${independent && !quickToken ? '<p>请先放置对应的场景棋子，再施加状态。</p>' :
+      quickToken && tokens.length > 1 ? '<p>当前棋子 · ' + escapeStatusHtml(tokenLabel(quickToken,tokens.indexOf(quickToken))) + '</p>' : ''}
     ${groupsHtml}
   </section>` : '';
 
   const palette = canManage ? `<details class="entity-section status-palette">
-    <summary><strong>GM 批量状态控制与定义管理</strong></summary>
+    <summary><strong>${canManageDefinitions ? 'GM 批量状态控制与定义管理' : '批量状态控制'}</strong></summary>
     <div class="status-palette-row">
-      <label>作用范围 <select data-status-palette-scope>${independent ? '<option value="token">Token 实例（支持批量）</option>' : `<option value="actor">Actor（所有 Linked Token）</option>${tokens.length ? '<option value="token">Token（支持批量）</option>' : ''}`}</select></label>
+      <label>作用范围 <select data-status-palette-scope>${independent ? '<option value="syntheticActor">独立实例（支持批量）</option><option value="token">仅场景棋子</option>' : `<option value="actor">Actor（所有 Linked Token）</option>${tokens.length ? '<option value="token">Token（支持批量）</option>' : ''}`}</select></label>
       <label>操作 <select data-status-palette-mode><option value="apply">施加 / 叠加</option><option value="remove">移除</option></select></label>
-      <label>状态 <select data-status-palette-definition data-status-actor-options="${escapeStatusHtml(definitionOptions(definitions, 'actor'))}" data-status-token-options="${escapeStatusHtml(definitionOptions(definitions, independent ? 'actor' : 'token'))}">${definitionOptions(definitions, 'actor')}</select></label>
+      <label>状态 <select data-status-palette-definition data-status-actor-options="${escapeStatusHtml(definitionOptions(definitions, 'actor'))}" data-status-token-options="${escapeStatusHtml(definitionOptions(definitions, 'token'))}">${definitionOptions(definitions, 'actor')}</select></label>
       <label>层数 <input type="number" min="1" max="99" value="1" data-status-palette-stacks></label>
       <button type="button" class="small-button primary" data-status-action="palette-submit" data-status-actor="${escapeStatusHtml(actor?.id)}" ${pendingStatus || !definitions.length ? 'disabled' : ''}>${pendingStatus ? '正在等待服务器确认…' : '提交并等待确认'}</button>
     </div>
     <label class="status-map-selection" data-status-palette-actor-wrap ${independent ? 'hidden' : ''}><input type="checkbox" data-status-use-actor-map-selection ${selectedActorIds.length ? '' : 'disabled'}> 使用地图当前选中的 ${selectedActorIds.length} 个 Actor${selectedActorIds.length > 1 ? '（批量）' : ''}</label>
     <div class="status-token-targets" data-status-palette-token-wrap ${independent ? '' : 'hidden'}>
       <strong>Token 目标</strong>
-      ${tokens.length ? `<div class="status-token-checklist">${tokens.map((token, idx) => `<label><input type="checkbox" data-status-token-target value="${escapeStatusHtml(token.id)}" ${defaultTargets.includes(token) ? 'checked' : ''}>${escapeStatusHtml(token.name || `场景棋子 #${idx + 1}`)}</label>`).join('')}</div>` : '<small>当前 Actor 没有 Token。</small>'}
+      ${tokens.length ? `<div class="status-token-checklist">${tokens.map((token, idx) => `<label><input type="checkbox" data-status-token-target value="${escapeStatusHtml(token.id)}" ${defaultTargets.includes(token) ? 'checked' : ''}>${escapeStatusHtml(tokenLabel(token,idx))}</label>`).join('')}</div>` : '<small>当前 Actor 没有 Token。</small>'}
       <label class="status-map-selection"><input type="checkbox" data-status-use-map-selection ${selectedTargets.length ? 'checked' : 'disabled'}> 使用地图当前选中的 ${selectedTargets.length} 个 Token${selectedTargets.length > 1 ? '（批量）' : ''}</label>
     </div>
     ${canManageDefinitions ? `<div class="status-definition-actions"><button type="button" class="small-button" data-status-action="definition-import" ${pendingDefinition ? 'disabled' : ''}>导入 JSON</button><button type="button" class="small-button" data-status-action="definition-export">导出 JSON</button><small>自定义状态只允许白名单机械能力，不执行脚本。</small></div>` : ''}
@@ -495,7 +527,7 @@ export function renderActorStatusSheet({ api, actor, tokens = [], allTokens = to
   for (const status of unifiedActive) {
     status._counting = status._scope === 'actor' ? participating : inCombat.has(status._targetId);
   }
-  return `<section class="entity-section status-target-section status-active-compact"><h3>当前生效状态${unifiedActive.length ? ` <span class="status-lib-count">${unifiedActive.length}</span>` : ''}</h3>${statusCards(unifiedActive, { canManage: canManage && !independent, pendingKeys, scope: 'actor', targetId: actor?.id, definitionsById })}</section>${quickLibrary}${palette}`;
+  return `<section class="entity-section status-target-section status-active-compact"><h3>当前生效状态${unifiedActive.length ? ` <span class="status-lib-count">${unifiedActive.length}</span>` : ''}</h3>${statusCards(unifiedActive, { api, canManage: canManage && !independent, pendingKeys, scope: 'actor', targetId: actor?.id, definitionsById })}</section>${quickLibrary}${palette}`;
 }
 
 export function parseStatusDefinitionChanges(value) {
@@ -629,24 +661,22 @@ export function createStatusUiController({ api, documentNode, getContext, render
   function paletteTargets(sheet, context, scope) {
     if (scope === 'actor') {
       if (sheet.querySelector('[data-status-use-actor-map-selection]')?.checked) {
-        const actorIds = new Set(selectedMapTargets(context).map(token => String(token?.actorId || '')).filter(Boolean));
-        return [...actorIds].map(targetId => ({ scope, targetId }));
+        const targets = selectedMapTargets(context).filter(t=>t.actorId).map(t=>statusTarget(t));
+        return [...new Map(targets.map(t=>[t.scope+':'+t.targetId,t])).values()];
       }
+      if (context?.token?.actorLink === false) return [statusTarget(context.token)];
       return context?.actor?.id ? [{ scope, targetId: String(context.actor.id) }] : [];
     }
     const tokens = sheet.querySelector('[data-status-use-map-selection]')?.checked
       ? selectedMapTargets(context)
       : [...sheet.querySelectorAll('[data-status-token-target]:checked')].map(input => contextTokens(context).find(token => String(token?.id) === String(input.value))).filter(Boolean);
     const unique = new Map(tokens.map(token => [String(token.id), token]));
-    return [...unique.values()].map(token => ({
-      scope: token.actorLink === false ? 'syntheticActor' : 'token',
-      targetId: String(token.id),
-    }));
+    return [...unique.values()].map(token=>statusTarget(token,scope));
   }
   function submitPalette(actionNode) {
     if (!requireMutation()) return;
     const sheet = actionNode.closest('.entity-sheet');
-    const context = getContext?.() || {};
+    const context = getContext?.(actionNode) || {};
     if (!sheet || !context.actor) return;
     const scope = String(sheet.querySelector('[data-status-palette-scope]')?.value || 'actor');
     const mode = String(sheet.querySelector('[data-status-palette-mode]')?.value || 'apply') === 'remove' ? 'remove' : 'apply';
@@ -657,6 +687,10 @@ export function createStatusUiController({ api, documentNode, getContext, render
     if (!targets.length) { notify('请至少选择一个 Token 目标'); return; }
     const payloads = targets.map(target => ({ ...target, definitionId, ...(mode === 'apply' ? { stacks } : {}) }));
     const keys = payloads.map(payload => statusMutationKey(payload.scope, payload.targetId, definitionId));
+    if (mode === 'remove' && needsStatusApproval(api,statusDefinitions(api).find(d=>d.id===definitionId))) {
+      if (targets.length !== 1) return notify('请逐个申请解除减益');
+      return void perform(keys,()=>requestStatusRemoval(api,payloads[0]),'已提交解除申请，等待 GM 审批');
+    }
     const mutation = payloads.length === 1 ? () => statusApiCall(api, mode, payloads[0]) : () => statusApiCall(api, 'applyBatch', payloads.map(payload => ({ type: `status.${mode}`, ...payload })));
     void perform(keys, mutation, mode === 'apply' ? `已确认施加状态：${targets.length} 个目标` : `已确认移除状态：${targets.length} 个目标`);
   }
@@ -670,6 +704,9 @@ export function createStatusUiController({ api, documentNode, getContext, render
     const key = statusMutationKey(scope, targetId, definitionId);
     let method = action;
     const payload = { scope, targetId, definitionId };
+    if (action === 'request') {
+      return void perform(key,()=>requestStatusRemoval(api,{...payload,effectId:actionNode.dataset.statusEffect}),'已提交解除申请，等待 GM 审批');
+    }
     if (action === 'increment') { method = 'setStacks'; payload.stacks = current + 1; }
     if (action === 'decrement') { method = current <= 1 ? 'remove' : 'setStacks'; if (current > 1) payload.stacks = current - 1; }
     if (action === 'duration-inc' || action === 'duration-dec') {
@@ -773,7 +810,7 @@ export function createStatusUiController({ api, documentNode, getContext, render
     else if (action === 'definition-export') exportDefinitions();
     else if (action === 'details') openDetailEditor(actionNode);
     else if (action === 'palette-submit') submitPalette(actionNode);
-    else if (['increment', 'decrement', 'duration-inc', 'duration-dec', 'quick-apply', 'toggle', 'note', 'remove'].includes(action)) mutateStatus(actionNode, action);
+    else if (['increment', 'decrement', 'duration-inc', 'duration-dec', 'quick-apply', 'toggle', 'note', 'remove', 'request'].includes(action)) mutateStatus(actionNode, action);
     else return false;
     return true;
   }
@@ -781,12 +818,12 @@ export function createStatusUiController({ api, documentNode, getContext, render
     if (!event.target?.matches?.('[data-status-palette-scope]')) return false;
     const sheet = event.target.closest('.entity-sheet');
     if (!sheet) return false;
-    const scope = event.target.value === 'token' ? 'token' : 'actor';
+    const scope = event.target.value;
     const definition = sheet.querySelector('[data-status-palette-definition]');
     const targets = sheet.querySelector('[data-status-palette-token-wrap]');
     const actorTargets = sheet.querySelector('[data-status-palette-actor-wrap]');
     if (definition) definition.innerHTML = definition.dataset[scope === 'token' ? 'statusTokenOptions' : 'statusActorOptions'] || '';
-    if (targets) targets.hidden = scope !== 'token';
+    if (targets) targets.hidden = scope === 'actor';
     if (actorTargets) actorTargets.hidden = scope !== 'actor';
     return true;
   }

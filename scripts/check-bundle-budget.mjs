@@ -91,10 +91,25 @@ const measured = {
   totalJsGzip: await sum(allJs),
   totalCssGzip: await sum(allCss),
 };
+// Compare like-for-like payloads when data moves out of JS. The standalone
+// estimate for inline CSS overlaps the UI files and is not added a second time.
+const uiFiles = allFiles.filter(file => /^assets\/zh-CN-[a-f0-9]{12}\.json$/.test(file));
+const uiGzip = await sum(uiFiles);
+const rulesGzip = await sum(allFiles.filter(file => /^assets\/rules-catalogues-[\w-]{8}\.json$/.test(file)));
+let inlineStyleCount = 0, inlineStylesGzip = 0;
+for (const file of uiFiles) {
+  const { styles = [] } = JSON.parse(await readFile(path.join(dist, file), 'utf8'));
+  inlineStyleCount += styles.length;
+  if (styles.length) inlineStylesGzip += gzipSync(styles.join('\n')).length;
+}
 const report = {
   baseline,
   limits,
   measured,
+  catalogues: {
+    uiGzip, rulesGzip, inlineStyleCount, inlineStylesGzip,
+    jsCssAndCataloguesGzip: measured.totalJsGzip + measured.totalCssGzip + uiGzip + rulesGzip,
+  },
   initialChange: measured.initialJsGzip / baseline.initialJsGzip - 1,
   totalJsChange: measured.totalJsGzip / baseline.totalJsGzip - 1,
   initialFiles: [...staticFiles].sort(),

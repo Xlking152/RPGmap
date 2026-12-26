@@ -145,23 +145,24 @@ test('3.7.0 keeps its original map names and fingerprints after the 3.8 map upgr
   assert.equal(legacy.manifest.version, '1.2.0');
 });
 
-test('4.0 stable and preview versions select a known map catalogue, and unsupported versions fail', () => {
+test('4.0 through 4.2 select known map catalogues, and unsupported versions fail', () => {
   assert.deepEqual(releaseMapsFor('4.0.0-rc.1'), releaseMapsFor('3.8.2'));
   assert.deepEqual(releaseMapsFor('4.0.0-rc.2'), releaseMapsFor('3.8.2'));
   assert.deepEqual(releaseMapsFor('4.0.0-rc.3'), releaseMapsFor('4.0.0'));
   assert.equal(releaseMapsFor('4.0.0').length, 8);
   assert.deepEqual(releaseMapsFor('4.0.1'), releaseMapsFor('4.0.0'));
-  for (const version of ['4.1.0', '4.1.1', '4.1.10']) {
+  for (const version of ['4.1.0', '4.1.1', '4.1.10', '4.2.0-rc.1', '4.2.0', '4.2.1', '4.2.10']) {
     assert.deepEqual(releaseMapsFor(version), releaseMapsFor('4.0.1'));
   }
-  assert.throws(() => releaseMapsFor('4.2.0'));
+  for (const version of ['4.2.00', '4.2.0-preview', '4.3.0']) assert.throws(() => releaseMapsFor(version));
+  assert.deepEqual(releaseFiles('4.2.0'), ['README.md', 'RPGmap-Setup-4.2.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.0.1'), ['README.md', 'RPGmap-Setup-4.0.1.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseMapsFor('4.0.0').slice(0, 5), releaseMapsFor('3.8.2'));
   assert.deepEqual(releaseFiles('4.0.0'), ['README.md', 'RPGmap-Setup-4.0.0.exe', 'SHA256SUMS.txt']);
   for (const v of ['4.0', '4.0.0-snapshot', '4.0.0-rc.', 'v4.0.0', '5.0.0']) assert.throws(() => releaseFiles(v));
 });
 
-for (const version of ['4.0.0', '4.1.0']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
+for (const version of ['4.0.0', '4.1.0', '4.2.0']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
   const f = await fixture(version);
   const result = await assembleDesktopRelease(f);
   const expected = releaseMapsFor(f.version).map(({ id, version, fingerprint }) => ({ id, version, fingerprint }));

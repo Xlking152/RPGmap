@@ -165,6 +165,7 @@
     RMDir "$INSTDIR\resources\app\assets"
     RMDir "$INSTDIR\resources\app"
     RMDir "$INSTDIR\resources\bundled-maps"
+    RMDir "$INSTDIR\resources\bundled-rules"
     RMDir "$INSTDIR\resources\bundled-compendium\pf1e"
     RMDir "$INSTDIR\resources\bundled-compendium\infinite-horror"
     RMDir "$INSTDIR\resources\bundled-compendium"

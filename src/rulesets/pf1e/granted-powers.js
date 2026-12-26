@@ -1,5 +1,5 @@
 import { resolveAbilityProfile, abilityAction } from './ability-card.js';
-import { activeFeatures } from './gear.js';
+import { activeFeatures, featureRule } from './gear.js';
 import { careerPoolForGranted, grantPool } from './careers.js';
 import { registerReactions } from './reactions.js';
 import { registerUtilityPowers, planUtility } from './utility-powers.js';
@@ -456,8 +456,8 @@ export function syncPowers(system) {
     action.description = spec.note;
     system.actions.push(action);
   }
-  // Only prune power-created pools when a granting feature is removed.
-  // Toggling a feature off must retain what the player spent today.
+  // A disabled library card withdraws its native feature but still owns its
+  // daily allowance. Only the last removal may discard the spent balance.
   system.resources = system.resources.filter(({ id }) => {
     const source = system.runtime.resources[id]?.grantedBy;
     if (
@@ -465,7 +465,8 @@ export function syncPowers(system) {
       !byFeature.has(source) ||
       !id.startsWith('power-') ||
       pools.has(id) ||
-      system.features.some((f) => (f.ruleId || f.id) === source)
+      system.features.some((f) => (f.ruleId || f.id) === source) ||
+      system.cardLibrary?.some(({ pack }) => pack.cards.some(card => featureRule(card.modules?.passive?.ref)?.id === source))
     )
       return true;
     delete system.runtime.resources[id];

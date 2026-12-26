@@ -4,7 +4,7 @@ import { effectiveSize } from './size.js';
 import { markedBy, isDemon } from './creatures.js';
 import { indexSkillEffects, namedSkillId, skillResult } from './skill-checks.js';
 import { grantedSkills } from './careers.js';
-import { classBenefits } from './class-library.js';
+import { classBenefits } from './class-benefits.js';
 import { cardMatches, modifierTargets, equipmentState, exportRuleCard, parseRuleCard, ruleCardFeature, applyRuleCardOperation } from './rule-cards.js';
 import { canonicalizePf1eAttributePath } from './modifier-path.js';
 export { canonicalizePf1eAttributePath };
@@ -1787,10 +1787,12 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
   if (diffFields.progression && baseSystem.progression?.milestoneLevels && !system.progression?.milestoneLevels) {
     diffFields.progression.milestoneLevels = 0;
   }
-  if (Array.isArray(resolvedActor?.system?.actions)) {
-    if (JSON.stringify(resolvedActor.system.actions) !== JSON.stringify(baseSystem.actions)) {
-      diffFields.actions = clone(resolvedActor.system.actions);
-    } else if (prior.system) delete prior.system.actions;
+  for (const key of ['actions', 'cardLibrary']) {
+    const rows = resolvedActor?.system?.[key];
+    if (!Array.isArray(rows)) continue;
+    if (JSON.stringify(rows) !== JSON.stringify(baseSystem[key] || [])) {
+      diffFields[key] = clone(rows);
+    } else if (prior.system) delete prior.system[key];
   }
   delta.system = {
     ...clone(plainObject(prior.system)),

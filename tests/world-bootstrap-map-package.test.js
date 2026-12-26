@@ -37,6 +37,16 @@ test('local World bootstrap exposes Ruleset and Active Scene MapPackage before R
   assert.deepEqual(bootstrap.ruleset, defaultRuleset);
 });
 
+test('optional rule fingerprint survives both bootstrap readers without copying unrelated metadata', () => {
+  const state = modernState();
+  const pin = { id: 'local', version: '1', fingerprint: 'd'.repeat(64) };
+  state.preferences.worldV2.ruleset = { ...pin, title: 'omit', entryUrl: 'ignore' };
+  assert.deepEqual(readWorldBootstrap(state, { defaultRuleset }).ruleset, pin);
+  assert.deepEqual(readServerWorldBootstrap({
+    kind: 'world-v2', schemaVersion: 3, ruleset: state.preferences.worldV2.ruleset,
+  }).ruleset, pin);
+});
+
 test('server World bootstrap exposes the same pre-Runtime MapPackage contract', () => {
   const bootstrap = readServerWorldBootstrap({
     initialized: true,

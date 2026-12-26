@@ -1,3 +1,5 @@
+import { worldRulesetReference } from '../ruleset/context.js';
+export { assertWorldRuleset, worldRulesetReference } from '../ruleset/context.js';
 import { assertSceneTriggers } from '../scene/triggers.js';
 import { validateGroups } from './scene-parties.js';
 import { WORLD_SCHEMA_VERSION } from './constants.js';
@@ -112,32 +114,6 @@ function assertMarker(marker, label) {
   if (!VISIBILITY_MODES.has(String(visibility.mode))) fail(`${label}.visibility.mode is invalid`);
   stringIds(visibility.userIds, `${label}.visibility.userIds`);
   if (marker.partyId !== null && typeof marker.partyId !== 'string') fail(`${label}.partyId must be a string or null`);
-}
-
-export function worldRulesetReference(rawWorld) {
-  const world = object(rawWorld, 'worldV2');
-  if (!world.ruleset || typeof world.ruleset !== 'object' || Array.isArray(world.ruleset)) {
-    fail('worldV2.ruleset is required', 'world_ruleset_missing');
-  }
-  const reference = world.ruleset;
-  const id = reference.id == null ? '' : String(reference.id).trim();
-  const version = typeof reference.version === 'string' ? reference.version.trim() : '';
-  if (!id || !version) fail('worldV2.ruleset id and version are required', 'world_ruleset_missing');
-  return Object.freeze({ id, version });
-}
-
-export function assertWorldRuleset(rawWorld, ruleset) {
-  const reference = worldRulesetReference(rawWorld);
-  if (!ruleset?.id || String(ruleset.id) !== reference.id) {
-    fail(`World requires ruleset ${reference.id}`, 'world_ruleset_reload_required');
-  }
-  if (String(ruleset.version || '') !== reference.version) {
-    fail(
-      `World requires ruleset ${reference.id} v${reference.version}; installed version is ${ruleset.version || '(missing)'}`,
-      'ruleset_version_incompatible',
-    );
-  }
-  return reference;
 }
 
 export function assertPersistedWorldV2(rawWorld, { acceptedSchemaVersions = [2, 3, WORLD_SCHEMA_VERSION] } = {}) {

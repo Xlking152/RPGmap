@@ -1,4 +1,4 @@
-import archetypePack from '../packs/pf1e/archetypes.json' with {type:'json'};
+import { sourceBook } from './pf1e-book-resources.mjs';
 import { blocks } from './pf1e-career-details.mjs';
 
 const replacement = /取代|替换|代替|替代|置换/;
@@ -137,8 +137,8 @@ function titleCandidate(text,base,aliases) {
   return {name,classId,english:english?.toLowerCase()};
 }
 
-export function parseArchetypes(toc,classes) {
-  const original = archetypePack.items;
+export function parseArchetypes(toc,classes,book = sourceBook()) {
+  const original = book.archetypes;
   const data = new Map(), rejected = [], aliases = {...aliasClasses}, seen = new Set();
   const baseClasses = classes.filter(c=>!['prestige','npc'].includes(c.kind));
   for (const c of baseClasses) aliases[c.name]=c.id;

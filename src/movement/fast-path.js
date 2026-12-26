@@ -2,6 +2,7 @@ import { tokenElevationMeters } from '../elevation/model.js';
 import { createMovementAuthority } from './authority.js';
 import { normalizeMovementMode } from './model.js';
 import { readRuntimeState } from '../engine/state-access.js';
+import { assertWorldRuleset } from '../ruleset/context.js';
 
 const clone = structuredClone;
 
@@ -40,14 +41,20 @@ export function createMovementFastPathSystem() {
       const authoritativeValidate = createMovementAuthority(() => api.mapPackage);
       const grids = new Map();
       let generation = 0;
-      const sceneIdentity = () => {
-        const world = readRuntimeState(api)?.preferences?.worldV2 || api.world.get();
+      const readWorld = () => readRuntimeState(api)?.preferences?.worldV2 || api.world.get();
+      const sceneIdentity = (world = readWorld()) => {
         const scene = world?.scenes?.find(item => String(item.id) === String(world.activeSceneId));
         return JSON.stringify([world?.id, world?.activeSceneId, scene?.mapPackage?.id, scene?.mapPackage?.version]);
       };
       let observedScene = sceneIdentity();
       const transitionFailure = () => failure('scene_content_conflict', '当前场景已切换或重置，请重新规划移动');
-      const captureScene = () => ({ generation, identity: sceneIdentity(), sceneId: String(api.world.get()?.activeSceneId || '') });
+      const captureScene = () => {
+        // Capture only scalar values from a single revision. Never retain the
+        // live world across validation or a pending network acknowledgement.
+        const world = readWorld();
+        if (api.ruleset) assertWorldRuleset(world, api.ruleset);
+        return { generation, identity: sceneIdentity(world), sceneId: String(world?.activeSceneId || '') };
+      };
       const isCurrent = context => context.generation === generation && context.identity === sceneIdentity()
         && api.world?.isSceneTransitionPending?.() !== true;
 

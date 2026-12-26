@@ -7,6 +7,7 @@ import { applyWorldOperationPatch, migrateLegacySceneFeatureStates, migrateWorld
 import { prepareContentUpgrade } from './content-storage.mjs';
 import { normalizeAccessState } from './access-control.mjs';
 import { writeManagedJson, ensureManagedDirectory } from './managed-worlds.mjs';
+import { resolveWorldRulesetReference } from '../../src/world/package-upgrades.js';
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -75,7 +76,7 @@ async function copySourceFile(from, to, record) {
 }
 
 /** Copy first, then replay/migrate/validate the copy. Never modify the chosen old map/ folder. */
-export async function importLegacyDirectory({ directory, root, worlds, rulesets }) {
+export async function importLegacyDirectory({ directory, root, worlds, rulesets, validateCards }) {
   if (typeof directory !== 'string' || !path.isAbsolute(directory)) fail('legacy_import_directory_invalid');
   const selected = await lstat(directory);
   if (!selected.isDirectory() || selected.isSymbolicLink()) fail('legacy_import_directory_invalid');
@@ -108,11 +109,12 @@ export async function importLegacyDirectory({ directory, root, worlds, rulesets 
     applyPatch: (state, patch) => applyWorldOperationPatch(state, patch, { project: false, acceptedSchemaVersions: [3, 4] })
   }).replay(envelope, { repairTail: false });
   if (!replayed.state?.preferences?.worldV2) fail('legacy_import_world_missing');
-  const rule = await rulesets.get(replayed.state.preferences.worldV2.ruleset);
+  const rule = await rulesets.get(resolveWorldRulesetReference(replayed.state.preferences.worldV2));
   const content = await prepareContentUpgrade(replayed.state, path.join(original, 'uploads', 'content'));
   const feature = migrateLegacySceneFeatureStates(content.state);
   const migrated = migrateWorldSchema3State(feature.state, { statusDefinitions: rule.statuses?.definitions });
   await worlds.validateDependencies(migrated.state);
+  await validateCards?.(rule,migrated.state.preferences.worldV2);
   for (const [relative, bytes] of Object.entries(content.replacements)) {
     const target = path.join(receiptDirectory, 'prepared', ...relative.split('/'));
     await mkdir(path.dirname(target), { recursive: true }); await writeFile(target, bytes, { flag: 'wx' }); await sync(target);

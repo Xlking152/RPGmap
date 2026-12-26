@@ -1,4 +1,6 @@
 import L from 'leaflet';
+import { combatScope } from '../../ui/combat-hud-resources.js';
+import { allowsActionUi } from './io.js';
 import {
   attackAreaToPolygon,
   distanceMeters,
@@ -23,8 +25,6 @@ import { renderIconBadge } from '../../ui/icon-badge.js';
 import { isWeaponAction, previewWeaponAttack } from '../weapon-attack.js';
 import { buildAimConfirmState } from './aim-confirm-state.js';
 import { isSupportedSpell, spellAutomation, describeLearnedSpell } from '../spell-cast.js';
-import { pf1eSpellClasses } from '../../rulesets/pf1e/spell-index.js';
-import { selectSpellRank } from './spell-rank.js';
 import { castingOptions, commitSpell, spellPreview, spellControls } from './spell-aim.js';
 
 export { buildAimConfirmState };
@@ -94,7 +94,7 @@ export function createActionAimingSystem() {
         return api.ruleset?.actor?.ruleCards?.pack?.active.fromAction(stored || item)?.type === 'ability';
       };
       const quickSpell = (item, casting) => item?.category === 'spell' && isSupportedSpell(item, api.ruleset)
-        ? (casting ? describeLearnedSpell(item, casting) : spellAutomation(item.id)) : null;
+        ? (casting ? describeLearnedSpell(item, casting, api.ruleset) : spellAutomation(item.id, api.ruleset)) : null;
 
       const status = msg => api.setStatus?.(msg);
       const clearLayers = () => { aimLayer.clearLayers(); labelLayer.clearLayers(); };
@@ -174,50 +174,13 @@ export function createActionAimingSystem() {
           documentNode.body.append(hud);
           hud.addEventListener('change', event => {
             if (!session?.spell || session.submitting) return;
-            if (event.target.matches('[data-power-value]')) {
-              const field=event.target;
-              const values=session.spell.powerValues ||= {};
-              const key=field.dataset.powerValue;
-              if (field.type==='checkbox') values[key]=Number(field.checked);
-              else if (field.value==='') delete values[key];
-              else values[key]=field.valueAsNumber;
-              renderOverlays();
-              return;
-            }
-            if (event.target.matches('[data-meteor-direct]')) {
-              session.spell.direct=event.target.value;
-              if (session.spell.direct) session.locked=true;
-              renderOverlays();
-              return;
-            }
-            if (event.target.matches('[data-spell-focus]')) {
-              session.spell.focusedTargetId = event.target.value;
-              renderOverlays();
-              return;
-            }
-            if (event.target.matches('[data-spell-projectiles], [data-sharp-disc]')) {
-              if (event.target.matches('[data-sharp-disc]')) {
-                session.spell.sharpDiscs = [...hud.querySelectorAll('[data-sharp-disc]:checked')].map(e => Number(e.dataset.sharpDisc));
-              } else {
-                session.spell.projectiles = [...hud.querySelectorAll('[data-spell-projectiles]')].map(e => Number(e.value));
+            const change = api.ruleset?.presentation?.spellAim?.change?.(session, hud, event.target);
+            if (change) {
+              if (change === 'preview') {
+                const next = spellPreview(api, session);
+                if (next.action) session.action = next.action;
+                session.spell.excluded = null;
               }
-              renderOverlays();
-              return;
-            }
-            if (event.target.matches('[data-spell-source], [data-spell-slot], [data-spell-rank], [data-spell-effect-choice], [data-spell-energy]')) {
-              if (event.target.matches('[data-spell-source]')) {
-                delete session.spell.projectiles;
-                delete session.spell.sharpDiscs;
-                session.spell.castingSourceId = event.target.value;
-                session.spell.chooseSource = false;
-                selectSpellRank(session.spell);
-              } else if (event.target.matches('[data-spell-rank]')) selectSpellRank(session.spell, event.target.value);
-              else if (event.target.matches('[data-spell-effect-choice]')) session.spell.effectChoice = event.target.value;
-              else if (event.target.matches('[data-spell-energy]')) session.spell.energyType = event.target.value;
-              else session.spell.preparedSlotId = event.target.value;
-              const next = spellPreview(api, session);
-              if (next.action) session.action = next.action;
-              session.spell.excluded = null;
               renderOverlays();
               return;
             }
@@ -231,15 +194,7 @@ export function createActionAimingSystem() {
             if (!session || session.submitting) return;
             if (event.target.closest('[data-aim-cancel]')) {
               cancel();
-            } else if (session.spell && event.target.closest('[data-pin-meteor],[data-unpin-meteor]')) {
-              const fixed = session.spell.fixedImpacts ||= [];
-              if (event.target.closest('[data-unpin-meteor]')) fixed.pop();
-              else if (fixed.length<3 && (session.targetPoint || session.spell.direct)) {
-                fixed.push(session.spell.direct ? {tokenId:session.spell.direct} : {...session.targetPoint});
-              }
-              session.spell.direct=null;
-              session.spell.excluded=null;
-              session.locked=false;
+            } else if (session.spell && api.ruleset?.presentation?.spellAim?.click?.(session, event.target)) {
               renderOverlays();
             } else if (session.followChoices?.length && event.target.closest('[data-aim-follow]')) {
               const id = event.target.closest('[data-aim-follow]').dataset.aimFollow;
@@ -620,6 +575,7 @@ export function createActionAimingSystem() {
 
       const confirmCast = async () => {
         if (!session || session.submitting) return false;
+        if (!session.scope || session.scope !== combatScope(api)) { cancel(''); return false; }
         const active = session;
         active.submitting = true;
         renderHud();
@@ -687,8 +643,9 @@ export function createActionAimingSystem() {
         forceInfiniteAmmo = false,
         perShotOverride = null,
       } = {}) => {
-        if (!rawAction) return false;
+        if (!rawAction || !combatScope(api)) return false;
         const action = normalizeActionDefinition(rawAction);
+        if (!allowsActionUi(api.ruleset, action)) { status('当前规则不支持该操作'); return false; }
         const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
         if (quickSpell(action) || activeAbility(rawAction, casterActor))
@@ -759,7 +716,9 @@ export function createActionAimingSystem() {
       } = {}) => {
         if (!rawAction) return false;
         if (session?.submitting || api.world?.isSceneTransitionPending?.()) return false;
+        const scope = combatScope(api);
         let action = normalizeActionDefinition(rawAction);
+        if (!scope || !allowsActionUi(api.ruleset, action)) { status('当前规则不支持该操作'); return false; }
         const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
         const ability = activeAbility(rawAction, casterActor);
@@ -790,6 +749,7 @@ export function createActionAimingSystem() {
         if (previousTool === 'action-aim') previousTool = 'pan';
         api.setTool?.('action-aim');
         session = {
+          scope,
           get rangeMeters() { return api.ruleset?.actions?.weaponRange?.(this.action,casterActor) ?? this.action.rangeMeters; },
           action,
           spell,
@@ -808,17 +768,18 @@ export function createActionAimingSystem() {
           allyOverridden: false,
           submitting: false,
         };
-        if (!spell && casterToken && api.ruleset?.id === 'pf1e' && api.world?.performOperations &&
-            !situationalModifiers?.opportunity && !situationalModifiers?.vitalStrike && consumeResource && !forceConsume && !forceInfiniteAmmo && !perShotOverride && action.cost?.type !== 'resource' &&
-            !situationalModifiers?.checkBonus && !situationalModifiers?.damageBonus && isWeaponAction(action) &&
+        const attackDialog = api.ruleset?.presentation?.attackDialog;
+        if (!spell && casterToken && attackDialog && api.ruleset.actions?.weaponSeries && api.world?.performOperations &&
+            consumeResource && !forceConsume && !forceInfiniteAmmo && !perShotOverride && isWeaponAction(action) &&
             (rawAction._weaponItemId || casterActor?.system?.actions?.some(a => a.id === action.id))) {
-          if (situationalModifiers?.flurry || situationalModifiers?.offhandActionId) session.fullAttack = true;
-          if (!session.fullAttack && situationalModifiers?.hand!=='off')
-            session.followChoices=api.ruleset.actions.followOptions?.(casterActor,action);
-          session.fullWeapon = { sceneId: api.tokens.getActiveSceneId(), action: 'resolve', fullAttack: true,
-            casterTokenId: casterToken.id, actionId: action.id };
-          for (const key of ['hand', 'weaponDamageType', 'targetInMelee', 'flanking', 'duel', 'surprise', 'flurry', 'offhandActionId', 'criticalFeats', 'lethalUnarmed', 'singleAdjacent', 'nonlethal', 'mounted', 'powerAttack', 'deadlyAim'])
-            if (situationalModifiers?.[key] != null) session.fullWeapon[key] = situationalModifiers[key];
+          const choices = attackDialog.weaponSeriesPayload?.(action, situationalModifiers);
+          if (choices) {
+            if (attackDialog.requiresFullAttack?.(situationalModifiers)) session.fullAttack = true;
+            if (!session.fullAttack && choices.hand !== 'off')
+              session.followChoices = api.ruleset.actions.followOptions?.(casterActor, action);
+            session.fullWeapon = { ...choices, sceneId: api.tokens.getActiveSceneId(), action: 'resolve', fullAttack: true,
+              casterTokenId: casterToken.id, actionId: action.id };
+          }
         }
         if (spell && ['single', 'multi'].includes(action.targeting.mode)) {
           const others = (api.selection?.getSelectedTokenIds?.() || []).filter(id => id !== casterToken.id);
@@ -1010,7 +971,10 @@ export function createActionAimingSystem() {
       windowNode.addEventListener('resize', onHudLayout);
       windowNode.addEventListener('rpg:combat-hud-layout', onHudLayout);
 
+      const checkScope = () => { if (session && session.scope !== combatScope(api)) cancel(''); };
       const off = [
+        api.on?.('state:import', checkScope),
+        api.on?.('world:change', checkScope),
         api.on?.('tool:change', event => {
           if (session && event.detail?.tool !== 'action-aim') cancel('');
         }),
@@ -1037,9 +1001,7 @@ export function createActionAimingSystem() {
 
       api.actions = Object.freeze({
         quickSpell, activeAbility,
-        spellFilters: () => api.ruleset?.id === 'pf1e' ? {
-          classes: pf1eSpellClasses(), schools: ['防护','咒法','预言','惑控','塑能','幻术','死灵','变化'],
-        } : null,
+        spellFilters: () => api.ruleset?.presentation?.spellFilters?.() || null,
         beginCast,
         castImmediate,
         cancel,

@@ -4,7 +4,8 @@ const spellIndex = new Map();
 
 export function pf1eSpellIndexItem(item) {
   const { id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance } = item;
-  return { id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance,
+  const { rangeText, targetText, areaText, effectText, saveText, duration } = item;
+  return { rangeText, targetText, areaText, effectText, saveText, duration, id, name, spellLevels, spellLevel, school, spellMode, spellNotes, spellGlyph, spellRule, spellResistance,
     ...(item.materialGp && {materialGp:item.materialGp}), ...(item.focusGp && {focusGp:item.focusGp}),
     ...(item.materialOrDivine && {materialOrDivine:true}),
     ...(item.components && { components:item.components }), ...(item.castingTime && {castingTime:item.castingTime}),

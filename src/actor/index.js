@@ -9,6 +9,7 @@ export {
   listActorAttributePaths,
   normalizeActorDocument,
   performActorOperation,
+  previewActorOperation,
   resolveActorAttribute,
   validateActorDocument,
 } from './model.js';

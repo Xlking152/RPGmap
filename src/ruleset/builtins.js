@@ -29,6 +29,6 @@ export async function loadBuiltInRulesetReference(reference) {
   const metadata = resolveBuiltInRulesetReference(reference);
   const registry = await import('./index.js');
   const ruleset = registry.resolveRulesetReference(metadata);
-  registry.setActiveRuleset(ruleset.id);
+  registry.setActiveRuleset(metadata);
   return ruleset;
 }

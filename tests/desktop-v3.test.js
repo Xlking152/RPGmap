@@ -163,6 +163,12 @@ test('preload exposes bounded launcher operations without filesystem or raw IPC 
   await exposed.importLegacyDirectory('C:/private-do-not-read');
   await exposed.pf1eBook('import', 'C:/private-do-not-read');
   assert.deepEqual(invoked, [['rpgmap:launch-world', 'world-test'], ['rpgmap:import-package', 'map'], ['rpgmap:import-legacy-directory'], ['rpgmap:pf1e-book', 'import']]);
+  const pin = { id: 'test', version: '2', fingerprint: 'a'.repeat(64) };
+  await exposed.importPackage('ruleset', { ...pin, path: 'not-forwarded' });
+  const [channel, kind, safePin] = invoked.at(-1);
+  assert.equal(channel, 'rpgmap:import-package');
+  assert.equal(kind, 'ruleset');
+  assert.deepEqual({ ...safePin }, pin);
   for (const forbidden of ['readFile', 'writeFile', 'exec', 'spawn', 'ipcRenderer', 'send', 'invoke', 'require']) assert.equal(exposed[forbidden], undefined);
 });
 
@@ -205,6 +211,20 @@ test('native package import displays inspected identity and compatibility before
     accepted = true;
     assert.equal((await context.module.exports.pickImport('ruleset')).installed, true);
     assert.deepEqual(calls.slice(1), ['http://127.0.0.1:30000/api/manage/rulesets/inspect', 'http://127.0.0.1:30000/api/manage/rulesets']);
+    const pin = { id: preview.id, version: preview.version, fingerprint: 'b'.repeat(64) };
+    const dependency = { id: 'base', version: '2.0' };
+    Object.assign(preview, pin, { dependencies: [dependency], missingDependencies: [dependency], installedStatus: 'new' });
+    await assert.rejects(context.module.exports.pickImport('ruleset'), /依赖.*base@2\.0/);
+    preview.missingDependencies = [];
+    preview.installedStatus = 'conflict';
+    await assert.rejects(context.module.exports.pickImport('ruleset'), /不同内容/);
+    preview.installedStatus = 'repair';
+    await assert.rejects(context.module.exports.pickImport('ruleset', { ...pin, fingerprint: 'c'.repeat(64) }), /原包/);
+    assert.equal(dialogs.length, 2);
+    assert.equal(calls.filter(url => !url.endsWith('/inspect')).length, 1);
+    assert.equal((await context.module.exports.pickImport('ruleset', pin)).installed, true);
+    assert.match(dialogs.at(-1).detail, /修复[\s\S]*base@2\.0/);
+    assert.equal(dialogs.at(-1).buttons[0], '信任并导入');
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -534,6 +554,7 @@ test('browser package import requires an inspected preview and cancellation neve
   const container = new Element('div'), calls = [], dialogs = [];
   const bytes = new Uint8Array([1, 2, 3]).buffer;
   let accepted = false;
+  const preview = { title: '测试规则', id: 'test-rules', version: '2.0.0', filesCount: 4, compatibility: { rulesetApiVersion: 1 } };
   const source = await readFile(path.join(root, 'src', 'app', 'desktop-setup.js'), 'utf8');
   const context = {
     document: { createElement: tag => new Element(tag), title: '' },
@@ -545,9 +566,7 @@ test('browser package import requires an inspected preview and cancellation neve
     if (options.method === 'GET') return { ok: true, json: async () => ({ maps: [], rulesets: [], worlds: [] }) };
     calls.push(url);
     assert.equal(options.body, bytes);
-    return { ok: true, json: async () => url.endsWith('/inspect')
-      ? { title: '测试规则', id: 'test-rules', version: '2.0.0', filesCount: 4, compatibility: { rulesetApiVersion: 1 } }
-      : { installed: true } };
+    return { ok: true, json: async () => url.endsWith('/inspect') ? preview : { installed: true } };
   } });
   const button = nodes.find(node => node.tag === 'button' && node.textContent === '导入规则');
   const attempt = async () => {
@@ -565,6 +584,19 @@ test('browser package import requires an inspected preview and cancellation neve
   accepted = true;
   await attempt();
   assert.deepEqual(calls.slice(1), ['/api/manage/rulesets/inspect', '/api/manage/rulesets']);
+  for (const state of ['builtin', 'conflict']) {
+    preview.installedStatus = state;
+    await attempt();
+  }
+  const dep = { id: 'base', version: '1.0' };
+  Object.assign(preview, { installedStatus: 'new', dependencies: [dep], missingDependencies: [dep] });
+  await attempt();
+  assert.equal(dialogs.length, 2);
+  assert.equal(calls.filter(url => !url.endsWith('/inspect')).length, 1);
+  Object.assign(preview, { installedStatus: 'reuse', missingDependencies: [], ui: 'assets/sheet.json' });
+  await attempt();
+  assert.match(dialogs.at(-1), /复用[\s\S]*base@1\.0[\s\S]*assets\/sheet.json/);
+  assert.equal(calls.filter(url => !url.endsWith('/inspect')).length, 2);
 });
 
 test('desktop startup detects a corrupted or traversing installation before starting its server', async () => {

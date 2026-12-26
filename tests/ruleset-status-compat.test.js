@@ -26,6 +26,19 @@ test('World normalization refreshes ruleset built-ins and preserves custom statu
   assert.deepEqual(world.statusDefinitions.find(definition => definition.id === custom.id), custom);
 });
 
+test('a custom definition cannot silently change meaning on reload, identical data still roundtrips',()=>{
+  const ruleset = getActiveRuleset();
+  const builtin = ruleset.statuses.definitions[0];
+  const copy = {...structuredClone(builtin),builtIn:false};
+  const world = {id:'collision',ruleset:{id:ruleset.id,version:ruleset.version},actors:[],scenes:[],statusDefinitions:[copy]};
+  assert.equal(normalizeWorldV2(world,{mapPackage,ruleset}).statusDefinitions[0].builtIn,true);
+  copy.description = '本团使用的不同判定';
+  const before = structuredClone(world);
+  assert.throws(()=>normalizeWorldV2(world,{mapPackage,ruleset}),error=>
+    error.code==='world_status_definition_conflict' && error.details[0].id===builtin.id);
+  assert.deepEqual(world,before);
+});
+
 test('Core status resolution reads only definitions persisted in the World projection', () => {
   assert.deepEqual(getStatusDefinitions({ statusDefinitions: [] }), []);
   const persisted = structuredClone(getActiveRuleset().statuses.definitions);

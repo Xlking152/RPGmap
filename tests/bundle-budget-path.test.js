@@ -49,6 +49,27 @@ test('explicit build paths do not bypass a budget failure', async () => {
   });
 });
 
+test('inline CSS is visible in the build report and counted once in UI transfer size', async () => {
+  await fixture(async root => {
+    const dir = path.join(root, 'dist', 'assets');
+    await mkdir(dir);
+    const styles = ['.a { color: silver; }', '.b { color: gold; }'];
+    const ui = JSON.stringify({ messages: ['示例'], styles });
+    const legacy = JSON.stringify(['旧版文案']);
+    const rules = JSON.stringify({ labels: ['速度'] });
+    await writeFile(path.join(dir, 'zh-CN-123456abcdef.json'), ui);
+    await writeFile(path.join(dir, 'zh-CN-fedcba654321.json'), legacy);
+    await writeFile(path.join(dir, 'rules-catalogues-ab_CD-09.json'), rules);
+    const { measured, catalogues } = JSON.parse((await execute(process.execPath, [script, root, '--strict-budget'])).stdout);
+    const uiGzip = gzipSync(ui).length + gzipSync(legacy).length;
+    const rulesGzip = gzipSync(rules).length;
+    assert.deepEqual(catalogues, {
+      uiGzip, rulesGzip, inlineStyleCount: styles.length, inlineStylesGzip: gzipSync(styles.join('\n')).length,
+      jsCssAndCataloguesGzip: measured.totalJsGzip + measured.totalCssGzip + uiGzip + rulesGzip,
+    });
+  });
+});
+
 test('desktop 3.1.0+ has fixed whole-app gates and the unchanged bootstrap gate for both output paths', async () => {
   await fixture(async root => {
     const project = path.join(root, 'package.json');
@@ -92,7 +113,7 @@ test('desktop 3.3.0+ uses relaxed whole-app and bootstrap gates while still bloc
         assert.deepEqual(JSON.parse((await check(...args)).stdout).limits, limits34);
       }
     }
-    for (const version of ['4.1.0-rc.1', '4.1.0', '4.1.1']) {
+    for (const version of ['4.1.0-rc.1', '4.1.0', '4.1.1', '4.2.0']) {
       await writeFile(project, JSON.stringify({ name: 'rpgmap', version }));
       assert.deepEqual(JSON.parse((await check('--dist', 'app')).stdout).limits, { ...limits34, totalJsGzip: 930000 });
     }

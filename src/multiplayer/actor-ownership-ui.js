@@ -192,8 +192,12 @@ export function createActorOwnershipUi() {
           button.dataset.actorOwnershipOpen = String(sheet.dataset.actorId || '');
           button.textContent = '权限';
           button.title = 'Actor Ownership';
+          // Reconnect may restore GM rights before the next sheet render.
+          // Modern sheets nest Close in a toolbar, separate from permissions.
+          const group = header.querySelector('.sheet-hero-btn-group');
           const closeButton = header.querySelector('[data-sheet-action="close"]');
-          if (closeButton) header.insertBefore(button, closeButton);
+          if (group) group.append(button);
+          else if (closeButton) closeButton.before(button);
           else header.append(button);
         }
       }

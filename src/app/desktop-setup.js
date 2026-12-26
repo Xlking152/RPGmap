@@ -6,14 +6,43 @@ const displayName = item => item?.name || item?.title || item?.manifest?.name ||
 const bundledShortName = item => String(displayName(item)).replace(/（[^（）]*）$/, '');
 const referenceLabel = item => item ? `${item.id}@${item.version}` : '未指定';
 const reference = item => ({ id: item.id, version: item.version });
+const matches = (item, target) => Boolean(item && target && item.id === target.id && item.version === target.version);
+const dependencyList = items => (items || []).map(item => referenceLabel(item) + (item.fingerprint ? ` · ${item.fingerprint}` : '')).join('、');
+const problemLabel = item => referenceLabel(item) + (item.code ? `（${item.code}）` : '');
+const referenceLocation = item => item.rulesetId && !item.worldId
+  ? `规则包 ${item.rulesetId}@${item.rulesetVersion}`
+  : [item.worldId, item.sceneId || item.name, item.backupId ? `恢复点 ${item.backupId}` : null].filter(Boolean).join(' / ');
 const worldId = world => world.id || world.worldId;
 const views = [['worlds', '世界', () => Globe], ['maps', '地图', () => MapIcon], ['rulesets', '规则', () => BookOpen], ['backups', '恢复点', () => History], ['settings', '设置', () => Settings]];
 const managementError = (result, status) => {
+  if (result.error === 'world_status_definition_conflict' && Array.isArray(result.details)) {
+    const changes = result.details.slice(0,5).map(row=>row.id+'（本团 '+row.custom+' / 内置 '+row.builtin+'）');
+    return '有 '+result.details.length+' 个自定义状态与内置编号冲突。请先在原版本的副本中核对定义和引用。'+changes.join('、');
+  }
   const message = result.message || result.error || `请求失败：${status}`;
   const references = result.references || (Array.isArray(result.details) ? result.details : result.details?.references);
   if (!Array.isArray(references) || !references.length) return String(message);
-  return `${message} · 引用位置：${references.map(item => [item.worldId, item.sceneId || item.name, item.backupId ? `恢复点 ${item.backupId}` : null].filter(Boolean).join(' / ')).join('；')}`;
+  return `${message} · 引用位置：${references.map(referenceLocation).join('；')}`;
 };
+
+function rulesetPreview(preview, repair) {
+  const state = preview.installedStatus;
+  if (preview.code === 'ruleset_version_history_invalid') throw new Error('版本登记文件损坏，请从备份恢复登记文件后再安装。');
+  if (state === 'builtin') throw new Error('该版本随程序预置，不能用外部规则包覆盖。');
+  if (state === 'conflict') throw new Error(`${referenceLabel(preview)} 已有不同内容，请改用原包或使用新版本。`);
+  if (preview.missingDependencies?.length) throw new Error('请先补齐依赖：' + preview.missingDependencies.map(problemLabel).join('、'));
+  if (repair && (state !== 'repair' || !matches(preview, repair) || preview.fingerprint !== repair.fingerprint)) {
+    throw new Error(`修复需要 ${referenceLabel(repair)} 的同指纹原包，未安装所选文件。`);
+  }
+  return [
+    '仅导入信任作者提供的规则包。安装后会执行规则代码，不提供第三方代码沙箱。',
+    state === 'repair' ? '将用同指纹原包修复此版本。' : state === 'reuse' ? '已安装相同版本和内容，将复用原包。' : '',
+    preview.fingerprint && '指纹：' + preview.fingerprint,
+    '依赖：' + (dependencyList(preview.dependencies) || '无'),
+    `资源：${Object.keys(preview.resources || {}).length} 项 · 迁移声明：${preview.migrations?.length || 0} 项`,
+    preview.ui && '界面配置：' + preview.ui,
+  ].filter(Boolean).join('\n');
+}
 
 function element(tag, options = {}, children = []) {
   const node = document.createElement(tag);
@@ -128,8 +157,8 @@ export async function startDesktopSetup({ container = document.getElementById('a
     return select;
   }
 
-  async function importFile(kind) {
-    if (desktop) return kind === 'world' ? desktop.importWorld() : desktop.importPackage(kind);
+  async function importFile(kind, repair) {
+    if (desktop) return kind === 'world' ? desktop.importWorld() : desktop.importPackage(kind, repair);
     const spec = { map: { accept: '.rpgmap', endpoint: 'maps' }, ruleset: { accept: '.rpgrules', endpoint: 'rulesets' }, world: { accept: '.json', endpoint: 'worlds/import' } }[kind];
     return new Promise((resolve, reject) => {
       const input = element('input', { type: 'file', accept: spec.accept });
@@ -138,10 +167,16 @@ export async function startDesktopSetup({ container = document.getElementById('a
         const file = input.files?.[0];
         if (!file) { resolve({ canceled: true }); return; }
         try {
+          if (kind === 'ruleset' && file.size > 256 * 1024 * 1024) throw new Error('浏览器导入的规则包不能超过 256 MiB。');
           const bytes = await file.arrayBuffer();
           if (kind !== 'world') {
             const preview = await request(`${spec.endpoint}/inspect`, { method: 'POST', type: 'application/octet-stream', body: bytes });
-            if (!confirm(`${preview.title}\nID：${preview.id}\n版本：${preview.version}\n兼容契约：${JSON.stringify(preview.compatibility)}\n文件数：${preview.filesCount}\n${kind === 'ruleset' ? '仅导入信任作者提供的 RPGmap 规则契约包。安装后会执行规则代码，不提供第三方代码沙箱。\n' : ''}确认导入？`)) { resolve({ canceled: true }); return; }
+            const lines = [preview.title, 'ID：' + preview.id, '版本：' + preview.version,
+              '兼容契约：' + JSON.stringify(preview.compatibility || {}).slice(0, 256), '文件数：' + preview.filesCount];
+            if (kind === 'ruleset') lines.push(rulesetPreview(preview, repair));
+            for (const pack of preview.cardPacks || []) lines.push(pack.summary || `随包规则卡 · ${pack.title} ${pack.revision} · ${pack.count} 张`);
+            lines.push(kind === 'ruleset' ? '确认来源可信并导入？' : '确认导入？');
+            if (!confirm(lines.join('\n'))) { resolve({ canceled: true }); return; }
           }
           const response = await fetchImpl(`/api/manage/${spec.endpoint}`, {
             method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': kind === 'world' ? 'application/json' : 'application/octet-stream' }, body: bytes,
@@ -158,8 +193,27 @@ export async function startDesktopSetup({ container = document.getElementById('a
   async function launch(id) {
     if (desktop) return desktop.launchWorld(id);
     const result = await request('worlds/activate', { method: 'POST', body: { worldId: id } });
+    if (result.restartRequired) {
+      // The outgoing process can still answer /catalog after activation.
+      // Wait for a running world, then use the new process's connection details.
+      notify('正在等待目标世界启动…');
+      const expected = catalog.worlds.find(w => worldId(w) === id)?.ruleset;
+      const deadline = Date.now() + 30000;
+      while (true) {
+        if (Date.now() >= deadline) throw new Error('尚未连接到目标世界。请确认服务已重新启动，然后刷新列表。');
+        await new Promise(resolve => setTimeout(resolve, 400));
+        try {
+          const response = await fetchImpl('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+          const world = response.ok && (await response.json()).world;
+          if (world?.initialized && world.worldId === id && (!expected || (matches(world.ruleset, expected)
+            && (!expected.fingerprint || world.ruleset.fingerprint === expected.fingerprint)))) break;
+        } catch { /* The old server releases its port before the new one starts. */ }
+      }
+    }
     const updated = await request('catalog');
-    const target = result.connection?.hostUrl || result.connection?.localUrl || updated.connection?.hostUrl || updated.connection?.localUrl || '/';
+    if (updated.activeWorldId !== id) throw new Error('运行中的世界已变更，请刷新列表后重试。');
+    const connection = updated.connection || result.connection;
+    const target = connection?.hostUrl || connection?.localUrl || '/';
     const url = new URL(target, location.origin);
     if (url.origin !== location.origin) throw new Error('服务器返回了不同来源的游戏地址。');
     location.assign(url.href); return result;
@@ -228,6 +282,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
     return catalog.activeWorldId === worldId(world) ? ['运行中', 'active'] : ['未运行', 'idle'];
   }
   const stateBadge = (text, state = 'idle') => element('span', { className: 'setup-state', dataset: { state }, text });
+  let showRules;
 
   function renderWorlds() {
     const worlds = [...(catalog.worlds || [])].sort((a, b) =>
@@ -235,13 +290,15 @@ export async function startDesktopSetup({ container = document.getElementById('a
       || (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
     if (!worlds.some(world => worldId(world) === selectedWorldId)) selectedWorldId = catalog.activeWorldId || (worlds[0] && worldId(worlds[0]));
     const body = page('worlds', '我的世界', worlds.length, [button('导入存档', () => importFile('world'), { symbol: () => Upload }), button('新建世界', createWorldDialog, { primary: true, symbol: () => Plus, local: true })]);
+    if (catalog.activeWorldId === null && worlds.length) body.append(element('p', { className: 'setup-warning', text:
+      '当前处于管理模式，尚未启动世界。请启动可用世界，或先修复原世界的依赖。' }));
     const list = element('div', { className: 'setup-world-list' }), detail = element('aside', { className: 'setup-detail', 'aria-label': '世界详情' }), rows = [];
     const noResults = empty('没有匹配的世界', null, () => Search); noResults.hidden = true;
     function select(world) {
       selectedWorldId = worldId(world);
       for (const row of rows) { row.node.dataset.selected = String(row.id === selectedWorldId); row.select.setAttribute('aria-pressed', String(row.id === selectedWorldId)); }
       const state = worldState(world), imageUrl = previewFor(world), backups = backupsFor(world);
-      const rule = (catalog.rulesets || []).find(item => item.id === world.ruleset?.id && item.version === world.ruleset?.version);
+      const rule = (catalog.rulesets || []).find(item => matches(item, world.ruleset));
       detail.replaceChildren(
         element('div', { className: 'setup-detail-title' }, [element('h2', { text: displayName(world) }), stateBadge(...state)]),
         imageUrl ? element('img', { className: 'setup-detail-preview', src: imageUrl, alt: displayName(world), loading: 'lazy' }) : element('div', { className: 'setup-world-emblem' }, [icon(() => Globe)]),
@@ -250,10 +307,11 @@ export async function startDesktopSetup({ container = document.getElementById('a
         button('建立恢复点', () => request('worlds/backup', { method: 'POST', body: { worldId: worldId(world) } }), { symbol: () => History }),
         ...(backups.length ? [button('查看恢复点', () => { backupWorldId = worldId(world); render(); switchView('backups'); }, { local: true, symbol: () => History })] : []),
         button('删除世界', () => deleteWorld(world), { danger: true, symbol: () => Trash2, message: result => result?.restartRequired ? (desktop ? '世界已删除，服务正在重启。' : '世界已删除，服务已停止，请重新启动服务器。') : '世界已删除。' }),
-        ...(world.missingDependencies?.length ? [element('p', { className: 'setup-warning', text: `缺少内容：${world.missingDependencies.map(referenceLabel).join('、')}` })] : []),
+        ...(world.missingDependencies?.length ? [element('p', { className: 'setup-warning', text: '内容不可用：' + world.missingDependencies.map(problemLabel).join('、') })] : []),
+        ...(!rule && world.ruleset && state[1] === 'warning' ? [button('查看规则包', () => showRules(world.ruleset), { local: true, symbol: () => BookOpen })] : []),
         element('details', { className: 'setup-technical' }, [element('summary', { text: '技术信息' }), facts([['世界编号', worldId(world)], ['规则引用', referenceLabel(world.ruleset)]])]),
       );
-      if (catalog.activeWorldId === worldId(world)) appendConnection(detail, true);
+      if (state[1] === 'active') appendConnection(detail, true);
     }
     for (const world of worlds) {
       const state = worldState(world), imageUrl = previewFor(world);
@@ -337,26 +395,75 @@ export async function startDesktopSetup({ container = document.getElementById('a
   }
 
   function renderRules() {
-    const rulesets = catalog.rulesets || [];
+    const blocked = new Set(catalog.unavailableRulesets || []);
+    const rulesets = [...blocked, ...(catalog.rulesets || [])];
     const body = page('rulesets', '规则包', rulesets.length, [button('导入规则', () => importFile('ruleset'), { primary: true, symbol: () => Upload })]);
     const list = element('div', { className: 'setup-package-list' }), rows = [];
+    const requiredBy = new Map();
+    for (const source of rulesets) for (const dependency of source.dependencies || []) {
+      const key = referenceLabel(dependency);
+      if (!requiredBy.has(key)) requiredBy.set(key, []);
+      requiredBy.get(key).push('规则包 ' + referenceLabel(source));
+    }
     for (const item of rulesets) {
-      const worlds = (catalog.worlds || []).filter(world => world.ruleset?.id === item.id && world.ruleset?.version === item.version);
+      const unavailable = blocked.has(item);
+      const worlds = (catalog.worlds || []).filter(world => matches(world.ruleset, item));
+      const refs = item.references || [];
+      const uses = [...new Set([
+        ...worlds.filter(w => !refs.some(ref => ref.worldId === worldId(w) && !ref.backupId)).map(displayName),
+        ...(requiredBy.get(referenceLabel(item)) || []), ...refs.map(referenceLocation),
+      ])];
+      const dependencies = dependencyList(item.dependencies);
+      const resources = Object.entries(item.resources || {});
+      const details = [
+        ['错误代码', item.code], ['内容指纹', item.fingerprint], ['依赖', dependencies], ['界面配置', item.ui],
+        ['迁移声明', item.migrations?.map(m => `${m.from} → ${m.to}`).join('、')],
+        ['引用位置', uses.join('、')],
+        ...resources.map(([name, path]) => [name, path]),
+      ].filter(([, value]) => value);
+      const repairable = unavailable && item.repairable && item.fingerprint;
+      const copy = element('div', { className: 'setup-row-copy' }, [
+        element('h3', { text: displayName(item) }), element('p', { text: referenceLabel(item) }),
+      ]);
+      if (unavailable) {
+        const issue = item.missingDependencies?.length
+          ? '请检查依赖：' + item.missingDependencies.map(problemLabel).join('、')
+          : item.message || '请核对包版本和内容指纹。';
+        copy.append(element('p', { className: 'setup-warning', text: issue }));
+        if (repairable) copy.append(element('small', { text: '请选择原始 .rpgrules 文件。修复后可回到「世界」重新启动。' }));
+      }
+      if (uses.length && !item.builtIn) copy.append(element('small', { text: '受引用保护，暂不能卸载。' }));
+      if (details.length) copy.append(element('details', { className: 'setup-technical' }, [
+        element('summary', { text: `依赖 ${item.dependencies?.length || 0} · 资源 ${resources.length} · 查看详情` }),
+        facts(details),
+      ]));
       const row = element('article', { className: 'setup-package-row' }, [
         element('span', { className: 'setup-package-icon' }, [icon(() => BookOpen)]),
-        element('div', { className: 'setup-row-copy' }, [element('h3', { text: displayName(item) }), element('p', { text: referenceLabel(item) }), ...(worlds.length ? [element('small', { text: worlds.map(displayName).join('、') })] : [])]),
-        element('span', { className: 'setup-package-usage', text: `${worlds.length} 个世界使用` }), stateBadge(item.builtIn ? '随程序预置' : '本地安装', item.builtIn ? 'active' : 'idle'),
-        ...(item.builtIn ? [] : [button('卸载', async () => {
-          if (!confirm(`卸载规则“${displayName(item)} ${item.version}”？被世界或恢复点引用的规则不能卸载。`)) return { canceled: true };
-          return request(`rulesets?id=${encodeURIComponent(item.id)}&version=${encodeURIComponent(item.version)}`, { method: 'DELETE' });
-        }, { danger: true, disabled: worlds.length > 0, symbol: () => Trash2 })]),
+        copy, element('span', { className: 'setup-package-usage', text: `${worlds.length} 个世界使用` }),
+        unavailable ? stateBadge('不可用', 'warning') : stateBadge(item.builtIn ? '随程序预置' : '本地安装', item.builtIn ? 'active' : 'idle'),
+        ...(repairable ? [button('用原包修复', () => importFile('ruleset', { ...reference(item), fingerprint: item.fingerprint }),
+          { symbol: () => Upload, message: '原包已修复。请回到「世界」启动原世界。' })] : []),
+        ...(item.builtIn || unavailable ? [] : [button('卸载', async () => {
+          if (!confirm(`卸载规则“${displayName(item)} ${item.version}”？${item.fingerprint ? '\n内容指纹：' + item.fingerprint : ''}\n被世界、恢复点、合集扩展或其他规则包引用的版本不能卸载。`)) return { canceled: true };
+          const pin = item.fingerprint ? '&fingerprint=' + encodeURIComponent(item.fingerprint) : '';
+          return request(`rulesets?id=${encodeURIComponent(item.id)}&version=${encodeURIComponent(item.version)}${pin}`, { method: 'DELETE' });
+        }, { danger: true, disabled: uses.length > 0, symbol: () => Trash2, title: uses.length ? '引用位置：' + uses.join('、') : undefined })]),
       ]);
-      rows.push({ node: row, text: `${displayName(item)} ${referenceLabel(item)}`.toLocaleLowerCase() }); list.append(row);
+      rows.push({ node: row, text: [displayName(item), referenceLabel(item), item.fingerprint, item.code, dependencies].join(' ').toLocaleLowerCase() }); list.append(row);
     }
     const noResults = empty('没有匹配的规则包'); noResults.hidden = true;
-    body.append(search('搜索规则包名称或版本', value => {
+    const filter = value => {
       let found = 0; rows.forEach(row => { row.node.hidden = !row.text.includes(value); if (!row.node.hidden) found++; }); noResults.hidden = found !== 0 || !rulesets.length;
-    }), list, noResults, element('div', { className: 'setup-security-notice' }, [icon(() => ShieldCheck), element('p', { text: '规则包包含可执行代码，仅安装可信来源。' })]));
+    };
+    const searchBox = search('搜索规则包名称或版本', filter);
+    showRules = target => {
+      switchView('rulesets');
+      const input = searchBox.children[1];
+      input.value = rulesets.some(item => matches(item, target)) ? referenceLabel(target) : '';
+      filter(input.value.toLocaleLowerCase()); input.focus();
+    };
+    body.append(searchBox, list, noResults, element('div', { className: 'setup-security-notice' }, [icon(() => ShieldCheck),
+      element('p', { text: `规则包包含可执行代码，仅安装可信来源。当前导入上限为 ${desktop ? 64 : 256} MiB。` })]));
     if (!rulesets.length) body.append(empty('尚未安装规则包', '.rpgrules', () => BookOpen));
   }
 
@@ -372,19 +479,25 @@ export async function startDesktopSetup({ container = document.getElementById('a
     const backups = selectedWorld ? [...backupsFor(selectedWorld)].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))) : [];
     if (!backups.length) { body.append(empty('暂无恢复点', selectedWorld ? displayName(selectedWorld) : '尚未创建世界', () => History)); return; }
     const detail = element('aside', { className: 'setup-detail', 'aria-label': '恢复点详情' }), list = element('div', { className: 'setup-backup-list' }), rows = [];
-    const reasons = { manual: '手动恢复点', import: '导入前备份', restore: '恢复前备份', auto: '自动恢复点' };
+    const reasons = { manual: '手动恢复点', import: '导入前备份', restore: '恢复前备份', 'before-restore': '恢复前备份', auto: '自动恢复点' };
     const title = item => item.name || reasons[item.reason] || item.reason || '世界恢复点';
     let selected;
     function select(item) {
       selected = item;
       const id = item.id || item.backupId;
       rows.forEach(row => row.node.setAttribute('aria-pressed', String(row.id === id)));
+      const known = Number.isInteger(item.accessCount);
+      const note = known ? `将恢复当时的玩家名单（${item.accessCount} 人），名单外的身份将失效。` : '旧恢复点没有玩家名单。请选择如何处理当前玩家。';
+      const restore = (label, effect, accessPolicy) => button(label, () => {
+        if (!confirm(`将替换“${displayName(selectedWorld)}”的世界状态，恢复前会自动备份。\n${effect}继续恢复？`)) return { canceled: true };
+        return request('worlds/restore', { method: 'POST', body: { worldId: worldId(selectedWorld), backupId: id, accessPolicy } });
+      }, { primary: known, symbol: () => History });
       detail.replaceChildren(element('h2', { text: title(item) }), facts([['世界', displayName(selectedWorld)], ['创建于', formatDate(item.createdAt)], ['恢复点 ID', id]]),
-        element('p', { className: 'setup-restore-notice', text: '恢复将替换当前世界状态，操作前会保存当前状态。' }),
-        button('恢复此记录', async () => {
-          if (!confirm(`将用恢复点替换“${displayName(selectedWorld)}”的当前状态。操作前会保存当前状态。继续恢复？`)) return { canceled: true };
-          return request('worlds/restore', { method: 'POST', body: { worldId: worldId(selectedWorld), backupId: id } });
-        }, { primary: true, symbol: () => History }));
+        element('p', { className: 'setup-restore-notice', text: note }),
+        element('div', { className: 'setup-actions' }, known ? [restore('恢复此记录', note)] : [
+          restore('恢复并保留当前玩家', '当前玩家仍可登录。', 'keep-current'),
+          restore('恢复并清空玩家', '所有玩家身份和认领码将失效，需要重新邀请。', 'reset'),
+        ]));
     }
     backups.forEach(item => {
       const node = element('button', { type: 'button', className: 'setup-backup-row', onclick: () => select(item) }, [icon(() => History), element('span', { text: title(item) }), element('time', { text: formatDate(item.createdAt) })]);
@@ -404,6 +517,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
   }
 
   function appendConnection(parent, compact = false) {
+    if (catalog.activeWorldId === null) return;
     const connection = catalog.connection || {}, urls = connection.playerUrls || connection.networkUrls || connection.lanUrls || [];
     if (!urls.length && !connection.joinCode) return;
     const section = element('section', { className: `setup-connection${compact ? ' is-compact' : ''}` }, [element('h3', { text: '玩家加入' })]);

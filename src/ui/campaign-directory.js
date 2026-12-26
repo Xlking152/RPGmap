@@ -1,4 +1,4 @@
-import { CATEGORY_TABS } from './compendium-categories.js';
+import { compendiumTabs } from './compendium-categories.js';
 import { escapeHtml } from './html.js';
 import { renderUiIcon } from './icons.js';
 import { renderIconBadge } from './icon-badge.js';
@@ -262,6 +262,7 @@ export function buildCampaignDirectoryModel({
  * 构建 FVTT 风格的「通用合集（Compendium）」树形数据模型。
  */
 export function buildCompendiumModel({
+  ruleset = null,
   actorPresets = [],
   actionPresets = [],
   itemPresets = [],
@@ -307,7 +308,9 @@ export function buildCompendiumModel({
   }
 
   return {
-    categories,
+    categories: ruleset?.ui?.layout ? categories.filter(c => c.totalCount).map(c => ({
+      ...c, label: ruleset.ui.layout.aliases[{'rule-actions':'actions','pack-features':'features'}[c.id]] || c.label,
+    })) : categories,
     totalItems: bestiary.length + pcPresets.length + ruleActions.length + packItems.length + packFeatures.length,
   };
 }
@@ -318,10 +321,10 @@ function renderSubfolderControls(folder, canManageStructure) {
     + `<button type="button" class="directory-folder-tool danger" data-folder-delete="${escapeHtml(folder.id)}" title="删除子文件夹" aria-label="删除 ${escapeHtml(folder.name)}">${renderUiIcon('trash-2', { size: 13 })}</button>`;
 }
 
-function renderWorldActionCard(action, { unit = 'm', canManageStructure = false, hasSelectedToken = false } = {}) {
+function renderWorldActionCard(action, { ruleset, unit = 'm', canManageStructure = false, hasSelectedToken = false } = {}) {
   const summary = summarizeActionCard(action, unit);
   const metaParts = [summary.categoryLabel, summary.rangeText, summary.targetingLabel, summary.checkLabel, summary.effectSummary].filter(Boolean);
-  const iconBadge = renderIconBadge(action, { size: 28, variant: 'action' });
+  const iconBadge = renderIconBadge(action, { size: 28, variant: 'action', ruleset });
   return `<article class="directory-entry-row" data-world-action-id="${escapeHtml(action.id)}">
     <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(action.name || action.id)}</strong>
@@ -354,6 +357,7 @@ function renderMarkerCard(marker, { canManageStructure = false } = {}) {
 }
 
 export function renderCampaignDirectoryHtml(model, {
+  ruleset = null,
   renderActorCard,
   foldedKeys = new Set(),
   forceExpand = false,
@@ -363,7 +367,7 @@ export function renderCampaignDirectoryHtml(model, {
 } = {}) {
   const renderEntry = (categoryId, item, subfolders) => {
     if (categoryId === 'action') {
-      return renderWorldActionCard(item, { unit, canManageStructure, hasSelectedToken });
+      return renderWorldActionCard(item, { ruleset, unit, canManageStructure, hasSelectedToken });
     }
     if (categoryId === 'marker') {
       return renderMarkerCard(item, { canManageStructure });
@@ -448,10 +452,10 @@ function renderCompendiumActorCard(preset, { canManageStructure = false } = {}) 
   </article>`;
 }
 
-function renderCompendiumActionCard(action, { unit = 'm', canManageStructure = false, hasSelectedToken = false } = {}) {
+function renderCompendiumActionCard(action, { ruleset, unit = 'm', canManageStructure = false, hasSelectedToken = false } = {}) {
   const summary = summarizeActionCard(action, unit);
   const metaParts = [summary.categoryLabel, summary.rangeText, summary.targetingLabel, summary.checkLabel, summary.effectSummary].filter(Boolean);
-  const iconBadge = renderIconBadge(action, { size: 28, variant: 'action' });
+  const iconBadge = renderIconBadge(action, { size: 28, variant: 'action', ruleset });
   return `<article class="directory-entry-row" data-compendium-action-id="${escapeHtml(action.id)}">
     <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(action.name || action.id)}</strong>
@@ -464,10 +468,10 @@ function renderCompendiumActionCard(action, { unit = 'm', canManageStructure = f
   </article>`;
 }
 
-function renderCompendiumItemCard(item, { hasSelectedToken = false } = {}) {
+function renderCompendiumItemCard(item, { ruleset, hasSelectedToken = false } = {}) {
   const metaParts = [item.category, item.usable ? '可使用' : '', item.useEffect, item.description].filter(Boolean);
   const id = String(item.id || item.name || '');
-  const iconBadge = renderIconBadge({ ...item, category: item.category || 'items' }, { size: 28, variant: 'action' });
+  const iconBadge = renderIconBadge({ ...item, category: item.category || 'items' }, { size: 28, variant: 'action', ruleset });
   return `<article class="directory-entry-row" data-compendium-item-id="${escapeHtml(id)}">
     <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(item.name || id)}</strong>
@@ -479,10 +483,10 @@ function renderCompendiumItemCard(item, { hasSelectedToken = false } = {}) {
   </article>`;
 }
 
-function renderCompendiumFeatureCard(feature, { hasSelectedToken = false } = {}) {
+function renderCompendiumFeatureCard(feature, { ruleset, hasSelectedToken = false } = {}) {
   const metaParts = [feature.featureType, feature.source, feature.description].filter(Boolean);
   const id = String(feature.id || feature.name || '');
-  const iconBadge = renderIconBadge({ ...feature, category: feature.category || 'features' }, { size: 28, variant: 'action' });
+  const iconBadge = renderIconBadge({ ...feature, category: feature.category || 'features' }, { size: 28, variant: 'action', ruleset });
   return `<article class="directory-entry-row" data-compendium-feature-id="${escapeHtml(id)}">
     <div class="entity-card-top">${iconBadge}<div class="entity-card-copy">
       <strong>${escapeHtml(feature.name || id)}</strong>
@@ -494,19 +498,19 @@ function renderCompendiumFeatureCard(feature, { hasSelectedToken = false } = {})
   </article>`;
 }
 
-function catalogLinks(index) {
-  if (!index) return '';
-  const links = CATEGORY_TABS.flatMap(tab => {
-    const section = index[tab.id];
-    if (!section?.total) return [];
+function catalogLinks(index, ruleset) {
+  const links = compendiumTabs(ruleset).flatMap(tab => {
+    const total = ruleset?.ui?.layout?.[tab.id]?.length || index?.[tab.id]?.total;
+    if (!total) return [];
     return [`<button type="button" class="small-button" data-compendium-open-browser="${tab.id}">
-      ${escapeHtml(tab.label)} <small>${Number(section.total)}</small></button>`];
+      ${escapeHtml(tab.label)} <small>${Number(total)}</small></button>`];
   });
   return links.length ? `<strong>全部资料</strong><div class="directory-catalog">${links.join('')}</div>
-    <small class="sheet-muted">点分类查子类和详情。下方为可快速使用的预设。</small>` : '';
+    <small class="sheet-muted">点分类查子类和详情。</small>` : '';
 }
 
 export function renderCompendiumHtml(model, {
+  ruleset = null,
   categoryIndex = null,
   foldedKeys = new Set(),
   forceExpand = false,
@@ -518,9 +522,9 @@ export function renderCompendiumHtml(model, {
     const folderKey = `compendium:${category.id}`;
     const isOpen = forceExpand ? category.totalCount > 0 : !foldedKeys.has(folderKey);
     const renderCard = item => {
-        if (category.id === 'rule-actions') return renderCompendiumActionCard(item, { unit, canManageStructure, hasSelectedToken });
-        if (category.id === 'pack-items') return renderCompendiumItemCard(item, { hasSelectedToken });
-        if (category.id === 'pack-features') return renderCompendiumFeatureCard(item, { hasSelectedToken });
+        if (category.id === 'rule-actions') return renderCompendiumActionCard(item, { ruleset, unit, canManageStructure, hasSelectedToken });
+        if (category.id === 'pack-items') return renderCompendiumItemCard(item, { ruleset, hasSelectedToken });
+        if (category.id === 'pack-features') return renderCompendiumFeatureCard(item, { ruleset, hasSelectedToken });
         return renderCompendiumActorCard(item, { canManageStructure });
     };
     const groups = new Map();
@@ -552,11 +556,12 @@ export function renderCompendiumHtml(model, {
   }).join('');
 
   return `<div class="directory-tree" data-compendium-list>
-    ${catalogLinks(categoryIndex)}
-    <strong>快捷预设</strong>${sections}</div>`;
+    ${catalogLinks(categoryIndex, ruleset)}
+    ${sections ? '<strong>快捷预设</strong>' : ''}${sections}</div>`;
 }
 
 export function renderDirectoryPanelHtml({
+  ruleset = null,
   activeTab = 'world',
   search = '',
   placementFilter = 'all',
@@ -566,6 +571,7 @@ export function renderDirectoryPanelHtml({
   legacyMarkerCount = 0,
   worldModel = null,
   compendiumModel = null,
+  hasCardLibrary = false,
   categoryIndex = null,
   renderActorCard = null,
   foldedKeys = new Set(),
@@ -595,6 +601,7 @@ export function renderDirectoryPanelHtml({
       ${!isCompendium && canManageStructure && canImportXlsx ? '<button type="button" class="small-button primary" data-entity-action="import">导入角色卡</button>' : ''}
       ${!isCompendium && canManageStructure ? '<button type="button" class="small-button" data-entity-action="new">新建角色</button>' : ''}
       ${isCompendium ? '<button type="button" class="small-button primary" data-compendium-open-browser>打开合集库</button>' : ''}
+      ${isCompendium && hasCardLibrary ? '<button type="button" class="small-button" data-compendium-open-browser="cards">' + escapeHtml(ruleset?.ui?.layout?.aliases?.cards || '规则卡') + '</button>' : ''}
       ${isCompendium && canManageStructure ? '<button type="button" class="small-button" data-compendium-pack-import>导入合集 JSON 包</button>' : ''}
       ${isCompendium ? '<button type="button" class="small-button" data-compendium-pack-export>导出当前合集</button>' : ''}
       ${canManageStructure && hasPresets ? '<button type="button" class="small-button" data-entity-action="presets">资料库弹窗</button>' : ''}
@@ -604,8 +611,8 @@ export function renderDirectoryPanelHtml({
     <label class="entity-directory-search">${renderUiIcon('search')}<span class="entity-visually-hidden">搜索目录</span><input type="search" data-entity-search placeholder="${isCompendium ? '搜索快捷预设，点上方合集库搜索全部' : '搜索人物 / NPC / 怪物 / 技能 / 标记'}" value="${escapeHtml(search)}" autocomplete="off"></label>
     ${!isCompendium && legacyMarkerCount ? `<div class="entity-help">检测到 ${legacyMarkerCount} 个旧标记，等待 GM 确认迁移。</div>` : ''}
     ${isCompendium
-      ? renderCompendiumHtml(compendiumModel, { categoryIndex, foldedKeys, forceExpand: hasQuery, canManageStructure, unit, hasSelectedToken })
-      : renderCampaignDirectoryHtml(worldModel, { renderActorCard, foldedKeys, forceExpand: hasQuery, canManageStructure, unit, hasSelectedToken })}
+      ? renderCompendiumHtml(compendiumModel, { ruleset, categoryIndex, foldedKeys, forceExpand: hasQuery, canManageStructure, unit, hasSelectedToken })
+      : renderCampaignDirectoryHtml(worldModel, { ruleset, renderActorCard, foldedKeys, forceExpand: hasQuery, canManageStructure, unit, hasSelectedToken })}
     <div class="entity-empty" data-entity-search-empty ${emptySearch ? '' : 'hidden'}>${isCompendium ? '没有匹配的快捷预设，可到合集库搜索全部资料' : '没有匹配的条目'}</div>
   </div>`;
 }

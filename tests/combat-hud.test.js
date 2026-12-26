@@ -18,7 +18,137 @@ import {
   resolveHudBadgeValue,
 } from '../src/ui/combat-hud.js';
 import { buildAimConfirmState } from '../src/actions/ui/aim-confirm-state.js';
-import { collectHudResources } from '../src/ui/combat-hud-resources.js';
+import { collectHudResources, combatScope, watchCombatScope } from '../src/ui/combat-hud-resources.js';
+import { createCombatHud } from '../src/ui/combat-hud.js';
+import { renderActionEditorHtml } from '../src/actions/ui/editor-modal.js';
+import { renderCastDialogHtml } from '../src/actions/ui/cast-dialog.js';
+import { allowsActionUi } from '../src/actions/ui/io.js';
+import tide from '../examples/tide/tide-ruleset.js';
+import { tideUi } from '../examples/tide/tide-ui.js';
+
+function tideRule(version = '1.0.0', ui = tideUi) {
+  const packageFingerprint = String(version[0]).repeat(64);
+  const assetBase = `/api/packages/rulesets/tide/${version}/content/${packageFingerprint}/files/`;
+  return prepareRuleset({ ...tide, version, ui, metadata: { packageFingerprint, assetBase, resources: { wave: 'assets/wave.svg' } } });
+}
+
+test('declared combat options constrain new actions without changing saved definitions or adding default costs', () => {
+  const ruleset = tideRule();
+  const html = renderActionEditorHtml(null, { ruleset, isNew: true, actorResources: [
+    { id: 'water', current: 3, max: 6 }, { id: 'breath', current: 2, max: 3 }, { id: 'other', current: 1, max: 1 },
+  ] });
+  const select = name => html.match(new RegExp(`<select name="${name}"[^>]*>(.*?)</select>`))[1];
+  assert.match(select('costType'), /value="none" selected/);
+  assert.doesNotMatch(select('costType'), /spellSlot|ammo/);
+  assert.doesNotMatch(html, /name="cost(?:SpellLevel|AmmoName)"/);
+  assert.match(select('costResourceId'), /潮能.*气息/);
+  assert.doesNotMatch(select('costResourceId'), /other/);
+  assert.equal(select('targetingMode'), '<option value="self" selected>自身</option>');
+  assert.equal(select('checkKind'), '<option value="none" selected>必中</option>');
+  const action = { id: 'old', name: '旧技能', category: 'ability', targeting: { mode: 'line' }, check: { kind: 'attack' } };
+  const before = structuredClone(action);
+  assert.equal(allowsActionUi(ruleset, action), false);
+  assert.match(renderActionEditorHtml(action, { ruleset }), /value="line" selected/);
+  assert.deepEqual(action, before);
+  const own = { ...action, targeting: { mode: 'self' }, check: { kind: 'none' } };
+  assert.equal(allowsActionUi(ruleset, own), true);
+  assert.equal(allowsActionUi(ruleset, { ...own, cost: { type: 'spellSlot' } }), false);
+  const plain = renderCastDialogHtml({ ruleset, action: own });
+  assert.doesNotMatch(plain, /情境预设|猛力攻击|扣除资源/);
+  const custom = tideRule('2.0.0', { ...tideUi, hud: { ...tideUi.hud, castPresets: [
+    { id: 'wake', label: '顺浪', checkBonus: 2 },
+  ] } });
+  const options = renderCastDialogHtml({ ruleset: custom, action: own });
+  assert.match(options, /value="wake">顺浪/);
+  assert.doesNotMatch(options, /猛力攻击|高地/);
+});
+
+test('declared combat controls route by token, reset for same IDs in another world and reject stale UI actions', async () => {
+  const events = new Map(), nodes = [], writes = [];
+  const documentNode = {
+    body: { dataset: {}, appendChild(node) { nodes.push(node); } },
+    createElement() { return {
+      dataset: {}, style: {}, handlers: {}, setAttribute() {}, remove() {},
+      addEventListener(k, cb) { this.handlers[k] = cb; },
+      removeEventListener(k) { delete this.handlers[k]; },
+    }; },
+  };
+  const token = { id: 'token', actorId: 'actor', actorLink: false };
+  const actor = { id: 'actor', rulesetId: 'tide', ...tide.actor.createDefault() };
+  const world = { id: 'alpha', activeSceneId: 'pier', ruleset: { id: 'tide', version: '1.0.0' } };
+  let role = 'gm';
+  const api = {
+    ruleset: tideRule(),
+    getState: () => ({ preferences: { worldV2: world } }),
+    on(name, fn) { events.set(name, fn); return () => events.delete(name); },
+    selection: { getPrimaryTokenId: () => token.id },
+    multiplayer: { getStatus: () => ({ connected: true, session: { role } }), canControlToken: () => true },
+    tokens: { getActiveSceneId: () => world.activeSceneId, resolveActor: () => ({ token, actor }) },
+    world: { async performOperations(ops) {
+      writes.push(ops);
+      assert.equal(tide.actor.applyRuntimeOperation(actor, ops[0].payload.operation).changed, true);
+    } },
+  };
+  const hud = createCombatHud(api, { documentNode });
+  const root = nodes[0];
+  const click = async (selector, dataset) => {
+    root.handlers.click({ target: { closest: key => key === selector ? { dataset } : null }, preventDefault() {} });
+    await Promise.resolve();
+  };
+  const act = hudActionId => click('[data-hud-action-id]', { hudActionId });
+  assert.match(root.innerHTML, /data-rc-shortcut="skill:surge"/);
+  assert.match(root.innerHTML, /data-rc-shortcut="passive:current"/);
+  assert.match(root.innerHTML, /潮能[\s\S]*6 \/ 6[\s\S]*气息[\s\S]*3 \/ 3/);
+  assert.ok(root.innerHTML.includes(api.ruleset.metadata.assetBase + 'assets/wave.svg'));
+  assert.doesNotMatch(root.innerHTML, /生命|徒手|法术位|弹药|data-hud-macro|data-hud-tab="__pins"/);
+  await act('skill:surge');
+  assert.deepEqual(actor.system.resources, { water: 4, breath: 3 });
+  assert.deepEqual(writes[0], [{ type: 'actor.runtime.perform', payload: {
+    sceneId: 'pier', tokenId: 'token', actorId: 'actor', operation: { type: 'skill.use', skillId: 'surge' },
+  } }]);
+  await click('[data-hud-hp-delta]', { hudResId: 'breath', hudHpDelta: '-1' });
+  assert.deepEqual(actor.system.resources, { water: 4, breath: 2 });
+  await act('form:deep');
+  assert.equal(actor.system.form, 'deep');
+  await click('[data-hud-tab]', { hudTab: 'stances' });
+  assert.equal(hud.getState().activeMenuId, 'stances');
+  const oldBase = api.ruleset.metadata.assetBase;
+  world.id = 'beta';
+  world.ruleset.version = '2.0.0';
+  await act('skill:surge');
+  assert.equal(root.hidden, true);
+  assert.equal(root.innerHTML, '');
+  assert.equal(combatScope(api), null);
+  api.ruleset = tideRule('2.0.0');
+  events.get('world:change')();
+  assert.equal(hud.getState().activeMenuId, null);
+  assert.ok(root.innerHTML.includes(api.ruleset.metadata.assetBase));
+  assert.ok(!root.innerHTML.includes(oldBase));
+  role = 'player';
+  events.get('multiplayer:capabilities')();
+  await act('skill:surge');
+  assert.equal(writes.length, 3);
+  assert.match(root.innerHTML, /data-rc-shortcut="skill:surge"/);
+  const staleRender = hud.render;
+  hud.destroy();
+  assert.equal(events.size, 0);
+  assert.equal(Object.keys(root.handlers).length, 0);
+  staleRender();
+  assert.equal(documentNode.body.dataset.combatHudActive, undefined);
+});
+
+test('aim and editor scopes ignore unrelated changes and close after a package fingerprint changes', () => {
+  const callbacks = new Map();
+  const api = { ruleset: tideRule(), on(name, fn) { callbacks.set(name, fn); return () => callbacks.delete(name); } };
+  let closed = 0;
+  const stop = watchCombatScope(api, () => { closed++; stop(); });
+  callbacks.get('world:change')();
+  assert.equal(closed, 0);
+  api.ruleset = { ...api.ruleset, metadata: { packageFingerprint: '7'.repeat(64) } };
+  callbacks.get('state:import')();
+  assert.equal(closed, 1);
+  assert.equal(callbacks.size, 0);
+});
 
 test('HUD categories use the active ruleset, prioritize spells over attack type and distinguish items from casts', () => {
   const hud = pf1eRuleset.ui.hud;

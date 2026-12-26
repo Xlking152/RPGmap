@@ -1,4 +1,9 @@
+import { pf1eCombat } from './combat.js';
+import { pf1ePresentation } from './presentation.js';
+import { catalogue } from './catalogue.js';
 import { createPf1eCards } from './action-cards.js';
+import { createPf1eCardLibrary } from './card-library.js';
+import { allowsLinkedEdit } from '../../rule-cards/links.js';
 import { prepareRuleset } from '../../ruleset/contract.js';
 import { evaluateDiceCheck } from '../../dice/modes.js';
 import { feetToMeters } from '../../measurement/units.js';
@@ -22,17 +27,45 @@ import { PF1E_UI_CONFIG } from './ui-config.js';
 import { parsePf1eDnnActorSheets, importPf1eDnnActorXlsx } from './importers/xlsx.js';
 
 const ruleCards = createPf1eCards(derivePf1eActor);
+const version = '1.0.0';
+const cardLibrary = createPf1eCardLibrary(ruleCards, version);
 
 export const pf1eRuleset = prepareRuleset({
   apiVersion: 1,
   id: 'pf1e',
+  presentation: pf1ePresentation,
+  catalogue,
+  combat: pf1eCombat,
+  runtimeCapabilities: ['resources', 'casting', 'items', 'cards'],
+  initiative(actor, { effects }) {
+    const derived = actor && derivePf1eActor(actor, { effects });
+    return { die: '1d20', bonus: derived?.combat?.initiative ?? 0, dex: derived?.abilities?.dex?.score || 10 };
+  },
   title: 'Pathfinder 1e',
-  version: '1.0.0',
+  version,
   actor: {
     ...PF1E_ACTOR_BASE,
     ruleCards,
+    cardLibrary,
     applyRuntimeOperation(actor, operation, context) {
-      if (operation?.type === 'ruleCard.import') return ruleCards.pack.apply(actor, operation);
+      if (operation?.type === 'ruleCard.import' || cardLibrary.handles(operation)) {
+        return cardLibrary.apply(actor, operation);
+      }
+      if (actor.system.cardLibrary?.length && /^(skill|feature|ruleCard)\.(upsert|delete)$/.test(operation?.type)) {
+        const [type,edit] = operation.type.split('.');
+        const key = type === 'skill' ? 'skills' : 'features';
+        const next = edit === 'upsert' && (type === 'ruleCard' ? operation.card :
+          type === 'skill' ? operation.skill ?? operation : operation.feature ?? operation.item ?? operation);
+        const id = type === 'ruleCard' ? operation.cardId : next ? next.id : operation[type + 'Id'] ?? operation.id;
+        const row = actor.system[key]?.find(r => r.id === String(id || '').trim());
+        if (row && cardLibrary.linkedCard(actor.system,key,row.id)) {
+          const original = type === 'ruleCard' && row.ruleCard ? {id:row.id,...ruleCards.export(row)} : row;
+          if (cardLibrary.ownsGrant(actor.system,key,row.id) && key !== 'skills' ||
+            !allowsLinkedEdit(actor.system,key,original,type === 'ruleCard' && next ? {...next,id:row.id} : next)) {
+            return {changed:false,blocked:'card_edit_required',message:'请先停用或移除关联的规则卡，再调整此条目'};
+          }
+        }
+      }
       return PF1E_ACTOR_BASE.applyRuntimeOperation(actor, operation, context);
     },
     templates: {
@@ -49,7 +82,7 @@ export const pf1eRuleset = prepareRuleset({
     bonusStacking: true,
   },
   vision: {
-    visionModel: 'pf1e',
+    visionModel: 'pf1e', usesSceneLighting: true,
     describe(actor, context = {}) {
       return derivePf1eActor(actor, context)?.detection
         || Object.freeze({

@@ -41,9 +41,7 @@ function formatBreakdown(label, base, score, adjustment, calculation) {
 function resolveRadarConfig(actor, rulesetId = '', ruleset = null) {
   const rawId = String(ruleset?.id || rulesetId || actor?.rulesetId || '').trim();
   const id = rawId.split('@')[0];
-  const resolved = ruleset
-    || (rawId && rulesetRegistry.has(rawId) ? rulesetRegistry.get(rawId) : null)
-    || (id && rulesetRegistry.has(id) ? rulesetRegistry.get(id) : null);
+  const resolved = ruleset || (rawId.includes('@') ? rulesetRegistry.require(rawId) : rulesetRegistry.get(rawId));
   return {
     id,
     radar: resolved?.ui?.radar || null,

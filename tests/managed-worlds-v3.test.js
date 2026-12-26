@@ -7,6 +7,8 @@ import { ManagedWorldStore, writeManagedJson } from '../deployment/local-server/
 import { MapPackageStore } from '../deployment/local-server/package-store.mjs';
 import { RulesetPackageStore, buildRulesetArchive } from '../deployment/local-server/ruleset-store.mjs';
 import { commitStorageUpgrade } from '../deployment/local-server/storage-upgrade.mjs';
+import { createWorldWal } from '../deployment/local-server/world-wal.mjs';
+import { applyWorldOperationPatch, WORLD_OPERATION_SCHEMA_VERSION } from '../src/world/operations.js';
 import { buildMapArchive } from '../src/packages/map-archive.js';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { infiniteHorrorRuleset as ruleset } from '../src/rulesets/infinite-horror/index.js';
@@ -84,7 +86,10 @@ test('backup restore preserves content and access, creates a recovery point, and
     const backup = await f.worlds.backup({ worldId: descriptor.id, snapshot: original, access, reason: 'before-map-reset', sceneId: original.state.preferences.worldV2.activeSceneId });
     const changed = structuredClone(original); changed.revision = 14; changed.state.preferences.worldV2.name = 'Changed campaign';
     await writeManagedJson(path.join(f.worlds.worldDirectory(descriptor.id), 'world.json'), changed);
-    await writeFile(path.join(f.worlds.worldDirectory(descriptor.id), 'world.operations.ndjson'), '{"revision":15}\n');
+    const wal = createWorldWal({ filePath: path.join(f.worlds.worldDirectory(descriptor.id), 'world.operations.ndjson'),
+      applyPatch: applyWorldOperationPatch });
+    await wal.append({ baseRevision: 14, revision: 15, operationId: 'rename', timestamp: changed.updatedAt,
+      patch: { schemaVersion: WORLD_OPERATION_SCHEMA_VERSION, world: { name: 'Last confirmed name' } } });
     await f.worlds.restore({ worldId: descriptor.id, backupId: backup.id });
     assert.deepEqual(await f.snapshot(descriptor.id), original);
     const restoredAccess = JSON.parse(await readFile(path.join(f.worlds.worldDirectory(descriptor.id), 'users.json'), 'utf8'));
@@ -93,7 +98,9 @@ test('backup restore preserves content and access, creates a recovery point, and
     const backups = await f.worlds.backups(descriptor.id);
     assert.equal(backups.length, 2);
     const rollback = backups.find(item => item.record.reason === 'before-restore');
-    assert.deepEqual(rollback.record.snapshot, changed, 'restore itself remains recoverable');
+    changed.revision = 15;
+    changed.state.preferences.worldV2.name = 'Last confirmed name';
+    assert.deepEqual(rollback.record.snapshot, changed, 'restore itself retains even the last confirmed operation');
   } finally { await f.cleanup(); }
 });
 

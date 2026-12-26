@@ -1,0 +1,31 @@
+{
+  "kind": "rule-card-pack",
+  "version": 3,
+  "ruleset": "pf1e",
+  "packId": "example.notes",
+  "title": "旅途见闻",
+  "revision": "1",
+  "categories": [
+    { "id": "lore", "name": "见闻" },
+    { "id": "sea", "name": "航海", "parent": "lore" }
+  ],
+  "templates": [
+    {
+      "id": "note",
+      "extends": "text",
+      "name": "见闻卡",
+      "category": "sea",
+      "labels": { "description": "见闻记录", "learn": "记下" },
+      "fields": [{ "id": "port", "label": "港口", "type": "text" }]
+    }
+  ],
+  "cards": [
+    {
+      "id": "night",
+      "name": "夜航",
+      "templateId": "note",
+      "values": { "port": "白帆港" },
+      "description": "退潮时，旧灯塔西面的暗礁会露出水面。\n夜里进港要向领航员确认安全航道。"
+    }
+  ]
+}

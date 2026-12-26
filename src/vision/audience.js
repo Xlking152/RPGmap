@@ -576,7 +576,7 @@ function currentVision(world, context, actors) {
   const resolved = token.actorLink === false ? mergeActorDelta(actor, token.actorDelta) : actor;
   const sceneLighting = ambientModeToSceneLighting(resolveSceneAmbientMode(scene));
   const maxVisionMeters = resolveTokenMaxVisionMeters(token, scene);
-  const descriptionLighting = (context.ruleset?.vision?.visionModel === 'pf1e' || context.ruleset?.id === 'pf1e')
+  const descriptionLighting = context.ruleset?.vision?.usesSceneLighting
     ? sceneLighting
     : 'normal';
   const description = (context.describeVision || context.ruleset?.vision?.describe)?.(resolved, {
@@ -878,6 +878,15 @@ function scopePartyScene(state, userId) {
 
 function scopedMessages(messages, sceneId, routed, member, userId) {
   return messages.flatMap(message => {
+    // Edit requests carry the full proposed patch, including unpublished
+    // abilities. GM views bypass this projection. Only the requester may
+    // see the receipt, even if another player can see the actor or scene.
+    if (message?.data?.kind === 'actor-edit-request') {
+      if (!userId || message.data.requester?.id !== userId ||
+        message.data.sceneId && message.data.sceneId !== sceneId) return [];
+      const {patch,statusGuard,...data} = message.data;
+      return [{...message,data}];
+    }
     if (message?.channel === 'party') {
       if (!member || message.groupId !== member.id) return [];
       const { partyRecipients, ...visible } = message;

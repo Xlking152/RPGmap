@@ -43,7 +43,7 @@ function skills(names, list, { amount = 1, trained = '', choice, ...options } = 
   if (amount)
     effects.push(`${choice === 'one' ? '所选技能' : matches.join('、')}${amount > 0 ? ' +' : ' '}${amount}`);
   if (choice || trained) effects.push(`${choice ? '所选一项' : trained.replaceAll(' ', '、')}视为本职`);
-  const skills = { matches, amount, trained: trained ? split(trained) : [], choice };
+  const skills = { matches, amount, trained: trained ? split(trained) : [], ...(choice !== undefined && { choice }) };
   trait(names, effects.join('，') + '。', {
     skill: skills,
     ...(choice && { select: 'classSkill', options: matches }),
@@ -413,7 +413,7 @@ for (const [names, tags, amount, save, partial] of [
   trait(
     names,
     `对抗${tags.replaceAll(' ', '、')}时${{ fort: '强韧', will: '意志', ref: '反射', 'fort will': '强韧和意志' }[save] || ''}豁免 ${amount > 0 ? '+' : ''}${amount}。`,
-    { save: { tags: split(tags), amount, types: save && split(save) }, ...(partial && assisted) }
+    { save: { tags: split(tags), amount, ...(save !== undefined && { types: save && split(save) }) }, ...(partial && assisted) }
   );
 trait('不得安宁', '专注 −2。', { concentration: -2 });
 trait('义愤填膺', '对抗非恐惧的情绪法术时意志 −1。', {

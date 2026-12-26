@@ -47,21 +47,24 @@ import { createDocumentBackendSystem } from '../documents/index.js';
 import { createPerformanceDiagnosticsSystem } from '../diagnostics/runtime.js';
 import { createTemplateLibrarySystem } from '../library/runtime.js';
 import { createJournalSystem } from '../journal/runtime.js';
+import { bindRuleIcons } from '../ui/icon-badge.js';
 import { resolveRulesetReference, setActiveRuleset } from '../ruleset/index.js';
-import { registerPf1eActions } from '../rulesets/pf1e/action-index.js';
-import { registerPf1eSpells } from '../rulesets/pf1e/spell-index.js';
 
-async function loadSpellIndex() {
+const starts = new WeakMap();
+
+async function loadCatalogue({ clientIndexUrl, registerSpells, registerActions }, signal) {
   try {
-    const response = await fetch('/api/compendiums/pf1e-spell-index', { cache: 'no-cache' });
+    const response = await fetch(clientIndexUrl, { cache: 'no-cache', signal });
     if (!response.ok) throw new Error(String(response.status));
     const { spells, actions } = await response.json();
-    registerPf1eSpells(spells);
-    registerPf1eActions(actions || []);
+    if (signal.aborted) return;
+    registerSpells(spells);
+    registerActions(actions || []);
   } catch (error) {
-    registerPf1eSpells([]);
-    registerPf1eActions([]);
-    console.warn('未载入 PF1e 规则卡索引，仅可使用基础动作和法术', error);
+    if (signal.aborted) return;
+    registerSpells([]);
+    registerActions([]);
+    console.warn('未载入规则卡索引，仅可使用基础动作和法术', error);
   }
 }
 
@@ -85,12 +88,22 @@ export async function startMapRuntimeBase({
   bindRuntimeWorldCatalog = () => {},
 } = {}) {
   const ruleset = resolveRulesetReference(rulesetReference);
+  // Only the newest launch may publish UI, indexes or a map in this container.
+  starts.get(appContainer)?.abort();
+  appContainer.rpgMapApp?.destroy?.();
+  const launch = new AbortController();
+  starts.set(appContainer, launch);
   setActiveRuleset({ id: ruleset.id, version: ruleset.version });
+  const { catalogue } = ruleset;
+  const indexed = serverRuntime && catalogue?.clientIndexUrl && typeof catalogue.registerSpells === 'function'
+    && typeof catalogue.registerActions === 'function' && catalogue;
   const [mapPackage] = await Promise.all([mapPackageRegistry.load(mapReference),
-    ruleset.id === 'pf1e' && serverRuntime && loadSpellIndex()]);
+    indexed && loadCatalogue(indexed, launch.signal)]);
+  launch.signal.throwIfAborted();
   const initialLoad = await runtimeAdapters.prepare({ worldId, worldName, mapPackage, ruleset, storageAdapter,
     indexedDB: appContainer.ownerDocument.defaultView.indexedDB, raw: serverRuntime ? null : raw });
 
+  launch.signal.throwIfAborted();
   setBootStatus(serverRuntime
     ? `World：${worldName} · ${ruleset.title} · 正在连接服务器…`
     : `World：${worldName} · ${ruleset.title} · 正在载入 ${mapPackage.title || mapPackage.id}…`);
@@ -107,7 +120,17 @@ export async function startMapRuntimeBase({
     runtimeAdapters,
     loadPortalMap: reference => mapPackageRegistry.load(reference),
     tools: [
-      createAppLifecycleSystem(),
+      createAppLifecycleSystem({ hostedWindow: serverRuntime ? appContainer.ownerDocument?.defaultView : null }),
+      { register(api) {
+        const close = bindRuleIcons(appContainer.ownerDocument, ruleset);
+        api.on('app:destroy', () => {
+          close();
+          launch.abort();
+          if (starts.get(appContainer) !== launch) return;
+          starts.delete(appContainer);
+          if (indexed) { indexed.registerSpells([]); indexed.registerActions([]); }
+        });
+      } },
       createPerformanceDiagnosticsSystem(),
       createContentSystem({ serverRuntime, worldId }),
       createWorldSystem({ worldId, worldName }),

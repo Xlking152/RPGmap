@@ -1,4 +1,5 @@
 import { powerReference, resolvePower, syncPowers } from './granted-powers.js';
+import { linkedCard } from '../../rule-cards/links.js';
 import { featureCardService } from './feature-cards.js';
 import { cardShape, checkCard, createCardPackService } from '../../actions/rule-card-pack.js';
 import { MAX_ACTOR_ACTIONS, normalizeActionDefinition } from '../../actions/model.js';
@@ -86,7 +87,10 @@ function fromAction(action) {
 
 const spellSources = (actor, ref) =>
   (actor.system.spellcasting?.sources || []).filter((s) => spellLevelFor(s, ref) != null);
-const resources = (actor) => [...(actor.system.resources || []), ...(actor.system.runtime?.customResources || [])];
+const resources = actor => [
+  ...(actor.system.resources || []).map(r => ({...r,current:actor.system.runtime?.resources?.[r.id]?.current ?? r.current ?? r.max})),
+  ...(actor.system.runtime?.customResources || []),
+];
 const checkNames = {
   melee: '近战',
   ranged: '远程',
@@ -180,7 +184,9 @@ function learnSpell(actor, source, action) {
   return true;
 }
 
-function install(actor, card, { previous, remove }) {
+// A library reference can register the action without changing a character's
+// known spells or preparation slots. Both formats use the same trusted action.
+function materialize(actor, card) {
   const { type, ref } = card;
   const spell = type === 'spell' ? resolveSpell(actor, card) : null;
   const action =
@@ -190,12 +196,26 @@ function install(actor, card, { previous, remove }) {
       : type === 'maneuver'
         ? maneuverProfile({ id: ref }, actor)
         : abilityAction(card));
+  return { action, spell };
+}
+
+function compatible(type, action, existing) {
+  if (type === 'spell') return existing.category === 'spell';
+  if (type === 'weapon') return sameWeapon(action, existing);
+  if (type === 'maneuver') return maneuverKey(action.id) === maneuverKey(existing.id);
+  return sameAction(action, existing);
+}
+
+function install(actor, card, { previous, remove }) {
+  const { type, ref } = card;
+  const { action, spell } = materialize(actor, card);
   const actions = (actor.system.actions ||= []);
   const index = actions.findIndex(
     (a) => a.id === action.id || (type === 'maneuver' && maneuverKey(a.id) === maneuverKey(ref))
   );
   const existing = actions[index];
   if (previous) {
+    checkCard(!linkedCard(actor.system, 'actions', action.id), '请通过持有的通用规则卡调整此动作', 'card_edit_required');
     checkCard(
       type === 'ability' && existing && sameAction(abilityAction(previous), existing),
       '原技能已经变化，请重新打开卡片',
@@ -216,13 +236,7 @@ function install(actor, card, { previous, remove }) {
     if (!existing) {
       checkCard(actions.length < MAX_ACTOR_ACTIONS, '角色动作数量超过 ' + MAX_ACTOR_ACTIONS, 'actor_action_limit');
       actions.push(action);
-    } else if (
-      type === 'spell'
-        ? existing.category !== 'spell'
-        : type === 'weapon'
-          ? !sameWeapon(action, existing)
-          : type !== 'maneuver' && !sameAction(action, existing)
-    ) {
+    } else if (!compatible(type, action, existing)) {
       checkCard(previous, '同 ID 的动作内容不同，请先核对原动作，未覆盖 ' + existing.name, 'document_field_conflict');
       actions[index] = action;
       disposition = 'edit';
@@ -324,7 +338,10 @@ export function createPf1eCards(derive) {
       parse,
       fromAction,
       install,
+      materialize,
+      compatible,
       spellSources,
+      learnSpell,
       resources,
       resolveAbility,
       maneuverKey,

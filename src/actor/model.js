@@ -1,3 +1,4 @@
+import { missingOperationCapability } from '../ruleset/context.js';
 import { getCompatibilityRuleset } from '../ruleset/active-compat.js';
 import { normalizeActorClassification } from './classification.js';
 import { normalizeActorPublicProfile } from './public-profile.js';
@@ -215,26 +216,40 @@ export function explainActorCalculation(actor, target, context = {}) {
 }
 
 export function performActorOperation(actor, operation = {}, context = {}) {
-  if (!actor) return { changed: false, blocked: 'missing_actor' };
+  return evaluateActorOperation(actor, operation, context, true);
+}
+
+export function previewActorOperation(actor, operation = {}, context = {}) {
+  return evaluateActorOperation(actor, operation, context, false);
+}
+
+function evaluateActorOperation(target, operation, context, commit) {
+  if (!target) return { changed: false, blocked: 'missing_actor' };
   const ruleset = getCompatibilityRuleset(context.ruleset);
-  if (!actor.system || typeof actor.system !== 'object' || Array.isArray(actor.system)) {
-    const normalized = createActorDocument(actor, { ruleset });
-    for (const key of Object.keys(actor)) delete actor[key];
-    Object.assign(actor, normalized);
+  const missing = missingOperationCapability(ruleset, operation.type);
+  if (missing) return { changed: false, blocked: 'ruleset_capability_missing', capability: missing };
+  const actor = target.system && typeof target.system === 'object' && !Array.isArray(target.system)
+    ? clone(target) : createActorDocument(target, { ruleset });
+  const api = actorRules(ruleset);
+  const input = { ...context, ruleset, actor };
+  actor.system = api.normalizeSystem(actor.system, input);
+  const result = api.applyRuntimeOperation(actor, clone(operation), input) || {};
+  if (result.changed !== true || result.blocked) return { ...result, changed: false, blocked: result.blocked || null };
+  if (actor.id !== target.id && target.id) return { changed: false, blocked: 'actor_identity_changed' };
+  if (ruleset.runtimeCapabilities) {
+    const errors = api.validateSystem(actor.system, input);
+    if (!Array.isArray(errors) || errors.length) return { changed: false, blocked: 'invalid_actor_system', errors };
   }
-  actor.system = actorRules(ruleset).normalizeSystem(actor.system, { actor, ...context });
-  const result = actorRules(ruleset).applyRuntimeOperation(actor, clone(operation), context) || {};
-  if (result.changed && ['item.consume', 'item.upsert', 'item.delete'].includes(operation.type)) {
+  if (['item.consume', 'item.upsert', 'item.delete'].includes(operation.type)) {
     const itemId = result.value?.id ?? String(operation.itemId ?? operation.id ?? '').trim();
     if (itemId) {
       const light = reconcileItemLight(actor, itemId, operation.type === 'item.upsert');
       if (light && result.value?.lighting) result.value.lighting = clone(light);
     }
   }
-  if (result.changed) actor.updatedAt = new Date().toISOString();
-  return {
-    changed: result.changed === true,
-    blocked: result.blocked || null,
-    ...result,
-  };
+  if (!commit) return { ...result, changed: false, blocked: null, preview: actor };
+  actor.updatedAt = new Date().toISOString();
+  for (const key of Object.keys(target)) if (!Object.hasOwn(actor, key)) delete target[key];
+  Object.assign(target, actor);
+  return { ...result, changed: true, blocked: null };
 }

@@ -1,0 +1,28 @@
+{
+  "kind": "rule-card-extension",
+  "version": 1,
+  "ruleset": "pf1e",
+  "rulesetVersion": "1.0.0",
+  "packId": "example.training.advanced",
+  "revision": "1",
+  "title": "演武堂进阶",
+  "dependencies": [{ "packId": "example.training", "revision": "1" }],
+  "templates": [
+    { "id": "notes", "revision": "1", "name": "演武笔记", "extends": "text", "labels": { "description": "练习要领" } },
+    { "id": "pair", "revision": "1", "name": "对练", "extends": "notes", "icon": "sword" }
+  ],
+  "categories": [
+    {
+      "id": "practice",
+      "name": "对练",
+      "skills": [
+        {
+          "id": "change-side",
+          "name": "换位",
+          "templateId": "pair",
+          "description": "两人各向左错步，再转身相向。由主持人根据场地和站位裁定结果。"
+        }
+      ]
+    }
+  ]
+}

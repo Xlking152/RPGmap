@@ -1,4 +1,6 @@
 import { resolveIconSpec, renderBuiltinIconSvg } from './icon-catalog.js';
+import { ruleIconUrl } from './rule-icon-url.js';
+export { ruleIconUrl };
 import { spellGlyph } from './spell-glyphs.js';
 
 const BADGE_STYLE_ID = 'rpgmap-icon-badge-style';
@@ -67,6 +69,20 @@ function escapeHtml(value) {
 }
 
 let cachedActivePackIndex = null;
+const iconScopes = new WeakMap();
+export const currentIconScope = documentNode => iconScopes.get(documentNode);
+export function bindRuleIcons(documentNode, ruleset) {
+  const scope = new AbortController();
+  iconScopes.get(documentNode)?.close();
+  const close = () => {
+    if (scope.signal.aborted) return;
+    scope.abort();
+    iconScopes.delete(documentNode);
+    cachedActivePackIndex = null;
+  };
+  iconScopes.set(documentNode, { ruleset, signal: scope.signal, close });
+  return close;
+}
 
 /**
  * 可选：同步当前已启用的外置图标主题包索引，供所有 renderIconBadge 调用共享。
@@ -102,21 +118,24 @@ export function renderIconBadge(entryOrSpec, options = {}) {
   } = options;
 
   const numSize = Math.max(12, Math.min(96, Math.round(Number(size) || 36)));
-  const isMicro = numSize <= 20;
-  const spec = entryOrSpec && typeof entryOrSpec === 'object' && entryOrSpec.palette && entryOrSpec.fallbackBuiltinId
+  const ruleset = options.ruleset || currentIconScope(globalThis.document)?.ruleset;
+  const url = ruleIconUrl(ruleset, entryOrSpec?.icon ?? entryOrSpec);
+  const isMicro = numSize <= 20 && !url;
+  const fallback = entryOrSpec && typeof entryOrSpec === 'object' && entryOrSpec.palette && entryOrSpec.fallbackBuiltinId
     ? entryOrSpec
     : resolveIconSpec(entryOrSpec, activePackIndex, {
       ...(tone ? { tone } : {}),
       ...(isMicro ? { forceBuiltin: true } : {}),
     });
 
+  const spec = url ? { ...fallback, source: 'pack', url } : fallback;
   const palette = spec.palette || {};
   const styleVars = `--slot-size:${numSize}px;--slot-bg:${escapeHtml(palette.bg || '#1f2830')};--slot-border:${escapeHtml(palette.border || '#6c7c89')};--slot-fg:${escapeHtml(palette.fg || '#e2e9ef')};--slot-glow:${escapeHtml(palette.glow || 'rgba(108,124,137,0.28)')};`;
   const safeVariant = VALID_VARIANTS.has(variant) ? variant : 'action';
   const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
   const extraClass = className ? ` ${escapeHtml(className)}` : '';
   const extraAttrs = attrs ? ` ${attrs}` : '';
-  const glyph = spec.source !== 'pack' && spellGlyph(entryOrSpec, numSize);
+  const glyph = spec.source !== 'pack' && spellGlyph(entryOrSpec, numSize, ruleset);
   if (glyph && !overlays) return `<span class="rpg-slot rpg-slot--${safeVariant}${extraClass}" style="${styleVars}" data-icon-source="builtin" data-icon-tone="${escapeHtml(spec.tone)}"${titleAttr}${extraAttrs}>${glyph}</span>`;
 
   if (isMicro) {

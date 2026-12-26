@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { applyWorldOperations } from '../src/world/operations.js';
 import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
@@ -374,6 +374,7 @@ test('Module 1c: server authoritative actor.edit.request / actor.edit.review enf
       env: {
         ...process.env,
         RPGMAP_DATA_DIR: root,
+        RPGMAP_COMPENDIUMS_DIR: path.join(root,'compendiums'),
         RPGMAP_MANAGER_SECRET: 'c7a-mgr',
         RPGMAP_MCP_ENABLED: '1', RPGMAP_MCP_ALLOW_LOOPBACK: '1', RPGMAP_MCP_READONLY: '0',
         RPGMAP_GM_SECRET: 'c7a-gm',
@@ -494,6 +495,35 @@ test('Module 1c: server authoritative actor.edit.request / actor.edit.review enf
       }));
       const createdClaim = await claimPromise;
       const alice = await connect('player', { name: '玩家爱丽丝', claimCode: createdClaim.claimCode });
+      const bobClaim = receive(gm.ws, m => m.type === 'access.claim');
+      gm.ws.send(JSON.stringify({type:'access.user.create',name:'玩家鲍勃',ownership:{'pc-bob':'owner'},defaultActorId:'pc-bob'}));
+      const bob = await connect('player',{name:'玩家鲍勃',claimCode:(await bobClaim).claimCode});
+      const playerState = async client => {
+        const snapshot = receive(client.ws,m => m.type === 'world.snapshot' && m.reason === 'request');
+        client.ws.send(JSON.stringify({type:'world.snapshot.request'}));
+        return (await snapshot).state;
+      };
+      const cardsUrl = `http://127.0.0.1:${s2.port}/api/compendiums/cards`;
+      const requestCards = (client,data) => fetch(cardsUrl,{
+        headers:{Authorization:'Bearer ' + client.welcome.contentToken,'Content-Type':'application/json'},
+        ...(data && {method:'POST',body:JSON.stringify(data)}),
+      });
+      const example = JSON.parse(await readFile(new URL('../文档/示例/武侠技能示例包.json',import.meta.url)));
+      assert.equal((await fetch(cardsUrl)).status,403);
+      assert.equal((await requestCards(alice,{pack:example})).status,403);
+      const installedCards = await requestCards(gm,{pack:example});
+      assert.equal(installedCards.status,200,await installedCards.text());
+      const cardsForAlice = await (await requestCards(alice)).json();
+      assert.equal(cardsForAlice.records.reduce((n,r)=>n+r.pack.cards.length,0),2678);
+      assert.ok(!JSON.stringify(cardsForAlice).includes(example.packId));
+      const shared = {type:'world.ruleCard.install',payload:{worldId:gmInit.state.preferences.worldV2.id,pack:example}};
+      assert.equal((await sendOp(alice,[shared])).type,'world.operation.denied');
+      const sharedAck = await sendOp(gm,[shared]);
+      assert.equal(sharedAck.type,'world.operation.ack',JSON.stringify(sharedAck));
+      const available = (await playerState(alice)).preferences.worldV2.ruleCardPacks;
+      assert.equal(available[0].cards.length,6);
+      assert.equal(available[0].packId,example.packId);
+      assert.ok(!(await fetchGmSnapshot()).preferences.worldV2.actors.find(a=>a.id==='pc-alice').system.cardLibrary);
 
       const sendEditReq = async (client, payload) => {
         const operationId = `edit-${Math.random().toString(36).slice(2)}`;
@@ -568,6 +598,40 @@ test('Module 1c: server authoritative actor.edit.request / actor.edit.review enf
         else assert.ok(!result.isError, JSON.stringify(data));
         return data;
       };
+      // Library operations share the approval boundary with legacy cards.
+      const library = pf1eRuleset.actor.cardLibrary;
+      const aliceDocument = async () => (await fetchGmSnapshot()).preferences.worldV2.actors.find(a => a.id === 'pc-alice');
+      const entry = { id: 'verse', name: '剑诀', templateId: 'text', description: '第一句\n第二句' };
+      const trial = library.preview(await aliceDocument(), {
+        kind: 'rule-card-pack', version: 3, ruleset: 'pf1e', packId: 'manual', revision: '1', cards: [entry],
+      });
+      const offer = operation => sendEditReq(alice, {
+        actorId: 'pc-alice', patch: { operations: [operation] }, summaryLines: ['伪造的空摘要'],
+      });
+      const request = await offer(trial.operation);
+      assert.equal(request.status, 'pending', JSON.stringify(request));
+      const receipt = (await playerState(alice)).preferences.chatSystem.messages.find(m=>m.data?.requestId===request.requestId);
+      assert.ok(receipt);
+      assert.ok(!receipt.data.patch);
+      assert.ok(!JSON.stringify(await playerState(bob)).includes(request.requestId));
+      const pendingCard = await mcp('review_actor_edit', { action: 'get', requestId: request.requestId });
+      assert.match(pendingCard.request.diffLines.join(' '), /通用规则卡.*剑诀/);
+      assert.doesNotMatch(pendingCard.request.diffLines.join(' '), /伪造/);
+      assert.equal((await aliceDocument()).system.cardLibrary, undefined);
+      const reviewCard = requestId => sendEditReview(gm, { requestId, decision: 'approve' });
+      assert.equal((await reviewCard(request.requestId)).status, 'approved');
+      const held = await aliceDocument();
+      const id = trial.rows[0].id;
+      assert.deepEqual(library.get(held, id).definition, entry);
+      const staleRemoval = await offer(library.change(held, id, 'remove').operation);
+      const update = await offer(library.change(held, id, 'customize', { name: '私人剑诀' }).operation);
+      assert.equal((await reviewCard(update.requestId)).status, 'approved');
+      assert.equal((await reviewCard(staleRemoval.requestId)).code, 'document_field_conflict');
+      assert.equal(library.get(await aliceDocument(), id).card.name, '私人剑诀');
+      await sendEditReview(gm, { requestId: staleRemoval.requestId, decision: 'reject' });
+      const last = await offer(library.change(await aliceDocument(), id, 'remove').operation);
+      assert.equal((await reviewCard(last.requestId)).status, 'approved');
+
       const card = { version: 1, ruleset: 'pf1e', source: 'feat', name: '沉着出手', enabled: true, when: 'always',
         changes: [{ mode: 'add', value: 1, target: 'system.combat.attack', bonusType: 'morale' }] };
       const operation = { type: 'ruleCard.upsert', card, cardId: 'card-test-alice', create: true };

@@ -15,8 +15,10 @@ function actorById(api, actorId) {
   return entityActors(api).find(actor => String(actor?.id || '') === id) || null;
 }
 
-function worldStorageId(api) {
-  return String(api?.world?.get?.()?.id || 'default').replace(/[^a-zA-Z0-9._-]/g, '_');
+export function worldStorageId(api) {
+  const world = String(api?.world?.get?.()?.id || 'default').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const { id, version, metadata } = api.ruleset || {};
+  return metadata?.packageFingerprint ? `${world}:${id}@${version}:${metadata.packageFingerprint}` : world;
 }
 
 function localStorageFor(api) {
@@ -36,6 +38,8 @@ function storedWindowTab(api, windowKey) {
     const parsed = JSON.parse(raw || '{}');
     if (parsed?.version !== 1 || !parsed.windows || typeof parsed.windows !== 'object') return null;
     const tab = String(parsed.windows?.[windowKey]?.tab || '').trim();
+    const declared = api.ruleset?.ui?.layout;
+    if (declared && tab !== 'public-profile' && !declared.tabs.some(row => row.id === tab)) return null;
     return tab || null;
   } catch {
     return null;
@@ -56,6 +60,8 @@ export function defaultActorSheetTab(api, actorId) {
   const actor = actorById(api, actorId);
   if (!actor) return null;
   const described = actorSheetDescriptionFor(api, actorId);
+  const layout = api.ruleset?.ui?.layout;
+  if (layout) return layout.tabs.find(tab => tab.id === described?.defaultTab)?.id || layout.tabs[0].id;
   if (described?.defaultTab) return String(described.defaultTab);
   return ['monster', 'summon'].includes(String(actor.type || '')) ? 'combat' : 'overview';
 }

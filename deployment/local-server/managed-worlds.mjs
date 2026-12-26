@@ -4,10 +4,20 @@ import path from 'node:path';
 import { createInitialState } from '../../src/engine/state.js';
 import { seedSceneTriggers } from './trigger-presets.mjs';
 import { createWorldV2FromRuntimeState, projectWorldV2ToRuntimeState } from '../../src/world/model.js';
+import { resolveWorldRulesetReference } from '../../src/world/package-upgrades.js';
+import { cardReferencesForWorld } from '../../src/rule-cards/references.js';
+import { bindWorldRules } from '../../src/ruleset/context.js';
 import { commitStorageUpgrade, recoverStorageUpgrade } from './storage-upgrade.mjs';
 import { collectContentReferences } from '../../src/content/references.js';
 import { hasRetainedContentReference } from './content-history.mjs';
 import { validateExploration } from './exploration-queue.mjs';
+import { createWorldWal } from './world-wal.mjs';
+import { WORLD_SCHEMA_VERSION } from '../../src/world/constants.js';
+import {
+  applyWorldOperationPatch, migrateLegacySceneFeatureStates, migrateWorldSchema3State,
+  projectWorldOperationState, WORLD_OPERATION_SCHEMA_VERSION,
+} from '../../src/world/operations.js';
+import { createAccessState, normalizeAccessState } from './access-control.mjs';
 
 function fail(code, message = code) { throw Object.assign(new Error(message), { code }); }
 function safeId(value) {
@@ -53,24 +63,58 @@ function stateReferences(state) {
 function assertStoredIdentity(id, snapshot) {
   if (snapshot?.worldId !== id || snapshot?.state?.preferences?.worldV2?.id !== id) fail('world_identity_mismatch');
 }
+function hasRulesetReference(world) {
+  return typeof world?.ruleset?.id === 'string' && world.ruleset.id.length > 0
+    && typeof world.ruleset.version === 'string' && world.ruleset.version.length > 0;
+}
+function replayStoredSnapshot(snapshot, operationsFile) {
+  return createWorldWal({
+    filePath: operationsFile,
+    applyPatch: (state, patch) => applyWorldOperationPatch(state, patch, {
+      project: false, acceptedSchemaVersions: [3, WORLD_OPERATION_SCHEMA_VERSION],
+    }),
+  }).replay(snapshot, { repairTail: false });
+}
+async function loadExactRuleset(store, reference) {
+  const ruleset = { id: reference?.id ?? reference?.rulesetId, version: reference?.version ?? reference?.rulesetVersion };
+  if (!ruleset.id || !ruleset.version) fail('world_ruleset_missing');
+  if (reference.fingerprint != null) ruleset.fingerprint = reference.fingerprint;
+  const loaded = await store.get(ruleset);
+  if (!loaded) fail('unknown_ruleset');
+  return bindWorldRules({ ruleset }, loaded).ruleset;
+}
+function checkedAccess(access) {
+  if (!Array.isArray(access?.users)) fail('invalid_access');
+  // Verify compatibility without replacing an old table's revision or fields.
+  normalizeAccessState(access);
+  return access;
+}
+async function readStoredAccess(directory) {
+  // Only ENOENT on a live world means a fresh campaign with zero players.
+  // Historical backup records that omit access carry no such guarantee.
+  return checkedAccess(await readJson(path.join(directory, 'users.json'), createAccessState()));
+}
 /** Automatic checkpoints and upgrade rollback sets are also retained recovery points. */
-async function retainedWorldSnapshots(directory, worldId) {
+async function* retainedWorldSnapshots(directory, worldId, { includeWal = false } = {}) {
   const backups = path.join(directory, 'backups');
   let info;
-  try { info = await lstat(backups); } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  try { info = await lstat(backups); } catch (error) { if (error.code === 'ENOENT') return; throw error; }
   if (!info.isDirectory() || info.isSymbolicLink()) fail('backup_unreadable');
-  const result = [];
-  async function readSnapshot(file, expected = null) {
+  async function readBytes(file, expected = null) {
     const stat = await lstat(file);
     if (!stat.isFile() || stat.isSymbolicLink()) fail('backup_unreadable');
     const bytes = await readFile(file);
     if (expected && (stat.size !== expected.size || createHash('sha256').update(bytes).digest('hex') !== expected.hash)) fail('backup_checksum_invalid');
+    return bytes;
+  }
+  async function readSnapshot(file, expected) {
+    const bytes = await readBytes(file, expected);
     try { return JSON.parse(bytes.toString('utf8')); } catch { fail('backup_unreadable'); }
   }
   for (const entry of await readdir(backups, { withFileTypes: true })) {
     if (entry.name.startsWith('world.') && entry.name.endsWith('.json')) {
       const snapshot = await readSnapshot(path.join(backups, entry.name));
-      result.push({ snapshot, backupId: `automatic:${worldId}/${entry.name}` });
+      yield { snapshot, backupId: `automatic:${worldId}/${entry.name}` };
     } else if (/^upgrade-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(entry.name)) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) fail('backup_unreadable');
       const upgrade = path.join(backups, entry.name);
@@ -78,7 +122,12 @@ async function retainedWorldSnapshots(directory, worldId) {
       // exists. It has never become a usable recovery point.
       try { await lstat(path.join(upgrade, 'manifest.json')); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
       const manifest = await readSnapshot(path.join(upgrade, 'manifest.json'));
-      if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.before) || !Array.isArray(manifest.after)) fail('backup_unreadable');
+      if (manifest.schemaVersion !== 1 || `upgrade-${manifest.id}` !== entry.name
+        || !Array.isArray(manifest.before) || !Array.isArray(manifest.after)) fail('backup_unreadable');
+      for (const name of ['world.json', 'world.operations.ndjson']) {
+        if (manifest.before.filter(item => item.path === name).length !== 1
+          || manifest.after.filter(item => item.path === name).length > 1) fail('backup_unreadable');
+      }
       for (const side of ['before', 'after']) {
         const record = manifest[side].find(record => record.path === 'world.json');
         if (!record || record.hash === null) continue;
@@ -86,11 +135,13 @@ async function retainedWorldSnapshots(directory, worldId) {
         const sideDirectory = path.join(upgrade, side), sideInfo = await lstat(sideDirectory);
         if (!sideInfo.isDirectory() || sideInfo.isSymbolicLink()) fail('backup_unreadable');
         const snapshot = await readSnapshot(path.join(sideDirectory, 'world.json'), record);
-        result.push({ snapshot, backupId: `upgrade:${worldId}/${entry.name}/${side}` });
+        const log = includeWal && manifest[side].find(item => item.path === 'world.operations.ndjson');
+        const operationsFile = log && log.hash !== null ? path.join(sideDirectory, log.path) : null;
+        if (operationsFile) await readBytes(operationsFile, log);
+        yield { snapshot, operationsFile, backupId: `upgrade:${worldId}/${entry.name}/${side}` };
       }
     }
   }
-  return result;
 }
 
 /** Management data remains outside the replaceable application directory. */
@@ -101,7 +152,7 @@ export class ManagedWorldStore {
     this.catalog = { schemaVersion: 1, activeWorldId: null, worlds: [] };
     this.mutationChain = Promise.resolve();
     // Public store callers also receive atomic catalogue mutations, even outside HTTP.
-    for (const name of ['create', 'import', 'activate', 'restore', 'remove']) {
+    for (const name of ['create', 'import', 'activate', 'restore', 'remove', 'syncRulesetReference']) {
       const mutation = this[name].bind(this);
       this[name] = (...args) => {
         const pending = this.mutationChain.then(() => mutation(...args));
@@ -131,17 +182,23 @@ export class ManagedWorldStore {
   worldDirectory(id) { return path.join(this.root, 'worlds', safeId(id)); }
   restoreLayout(id) { const mapDir = this.worldDirectory(id); return { mapDir, backupsDir: path.join(mapDir, 'backups') }; }
   async persistCatalog(next) { await writeManagedJson(this.catalogFile, next); this.catalog = next; }
+  async syncRulesetReference(id, ruleset) {
+    const descriptor = this.catalog.worlds.find(world => world.id === id);
+    if (!descriptor || (descriptor.ruleset?.id === ruleset.id && descriptor.ruleset?.version === ruleset.version)) return;
+    const worlds = this.catalog.worlds.map(world => world === descriptor
+      ? { ...world, ruleset: { id: ruleset.id, version: ruleset.version } } : world);
+    await this.persistCatalog({ ...this.catalog, worlds });
+  }
   async validateDependencies(state) {
     this.validateState(state);
     const world = state?.preferences?.worldV2;
     if (!world?.id || !world?.ruleset?.version) fail('world_ruleset_missing');
-    const ruleset = await this.rulesets.get(world.ruleset);
-    if (!ruleset) fail('unknown_ruleset');
+    const ruleset = await loadExactRuleset(this.rulesets, world.ruleset);
     for (const scene of world.scenes) if (!this.maps.get(scene.mapPackage)) fail('map_package_not_found');
     return ruleset;
   }
   async create({ name, ruleset, mapPackage }) {
-    const map = this.maps.get(mapPackage), rule = await this.rulesets.get(ruleset);
+    const map = this.maps.get(mapPackage), rule = await loadExactRuleset(this.rulesets, ruleset);
     const id = `world-${randomUUID()}`, now = new Date().toISOString();
     let state = createInitialState(map);
     const world = createWorldV2FromRuntimeState(state, { mapPackage: map, ruleset: rule, worldId: id, worldName: String(name || '新 World').slice(0, 160) });
@@ -205,11 +262,23 @@ export class ManagedWorldStore {
       throw error;
     }
   }
+  async preflightStoredState(state) {
+    const world = state.preferences.worldV2;
+    if ([2, 3].includes(Number(world.schemaVersion))) {
+      // Preflight a detached copy only. Startup owns the upgrade transaction
+      // and must still see the original checkpoint and operation history.
+      const rule = await loadExactRuleset(this.rulesets, resolveWorldRulesetReference(world));
+      state = migrateWorldSchema3State(migrateLegacySceneFeatureStates(state).state, {
+        statusDefinitions: rule.statuses?.definitions,
+      }).state;
+    }
+    await this.validateDependencies(state);
+    return state;
+  }
   async activate(id) {
     if (!this.catalog.worlds.some(world => world.id === id)) fail('world_not_found');
-    const snapshot = await readJson(path.join(this.worldDirectory(id), 'world.json'));
-    assertStoredIdentity(id, snapshot);
-    await this.validateDependencies(snapshot.state);
+    const snapshot = await this.readSnapshot(id);
+    snapshot.state = await this.preflightStoredState(snapshot.state);
     await this.persistCatalog({ ...this.catalog, activeWorldId: id });
     return snapshot;
   }
@@ -238,13 +307,35 @@ export class ManagedWorldStore {
     }
     return { id: targetId, name: existing.name, deleted: true, removedBackups };
   }
+  // A dormant world may have acknowledged operations beyond its checkpoint.
+  // Replay into a detached envelope without projecting through the active
+  // world's ruleset or repairing an incomplete tail in the original file.
+  async readSnapshot(worldId) {
+    const directory = this.worldDirectory(worldId);
+    const snapshot = await readJson(path.join(directory, 'world.json'));
+    if (!snapshot?.state) fail('world_uninitialized');
+    assertStoredIdentity(worldId, snapshot);
+    if (snapshot.schemaVersion !== 1 || !Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0) fail('invalid_world');
+    if (snapshot.exploration !== undefined) validateExploration(snapshot.exploration);
+    const current = await replayStoredSnapshot(snapshot, path.join(directory, 'world.operations.ndjson'));
+    assertStoredIdentity(worldId, current);
+    if (current.revision !== snapshot.revision && current.state.preferences.worldV2.schemaVersion === WORLD_SCHEMA_VERSION) {
+      // A patch changes canonical documents. Refresh derived rows once, after
+      // all records, so combat and the legacy entity view refer to the same actors.
+      projectWorldOperationState(current.state);
+      if (!Object.hasOwn(snapshot.state.preferences, 'featureStates')) delete current.state.preferences.featureStates;
+      this.validateState(current.state);
+    }
+    return current;
+  }
   async backup({ worldId, snapshot, access, reason = 'manual', sceneId = null }) {
     const id = `${Date.now()}-${randomUUID()}`;
-    const world = snapshot || await readJson(path.join(this.worldDirectory(worldId), 'world.json'));
+    const world = snapshot || await this.readSnapshot(worldId);
     if (!world?.state) fail('world_uninitialized');
     assertStoredIdentity(worldId, world);
     const record = { schemaVersion: 1, id, worldId: safeId(worldId), sceneId, reason, createdAt: new Date().toISOString(),
-      snapshot: structuredClone(world), access: access || await readJson(path.join(this.worldDirectory(worldId), 'users.json')) };
+      snapshot: structuredClone(world), access: access === undefined
+        ? await readStoredAccess(this.worldDirectory(worldId)) : checkedAccess(access) };
     const bytes = JSON.stringify(record);
     const checksum = createHash('sha256').update(bytes).digest('hex');
     await writeManagedJson(path.join(this.root, 'backups', `${id}.json`), { checksum, record });
@@ -260,14 +351,22 @@ export class ManagedWorldStore {
     }
     return results;
   }
-  async restore({ worldId, backupId }) {
+  async restore({ worldId, backupId, accessPolicy }) {
     const item = (await this.backups(worldId)).find(item => item.record.id === backupId);
     if (!item) fail('backup_not_found');
     assertStoredIdentity(worldId, item.record.snapshot);
-    await this.validateDependencies(item.record.snapshot.state);
-    await this.backup({ worldId, reason: 'before-restore' });
+    await this.preflightStoredState(item.record.snapshot.state);
+    const saved = item.record.access;
+    if (accessPolicy !== undefined && (saved != null || !['keep-current', 'reset'].includes(accessPolicy))) {
+      fail('backup_access_policy_invalid');
+    }
+    const currentAccess = await readStoredAccess(this.worldDirectory(worldId));
+    if (saved == null && currentAccess.users.length && accessPolicy === undefined) fail('backup_access_unknown');
+    const restoredAccess = saved != null ? checkedAccess(saved)
+      : accessPolicy === 'reset' ? createAccessState() : currentAccess;
+    await this.backup({ worldId, reason: 'before-restore', access: currentAccess });
     const replacements = { 'world.json': Buffer.from(JSON.stringify(item.record.snapshot)), 'world.operations.ndjson': Buffer.alloc(0) };
-    if (item.record.access) replacements['users.json'] = Buffer.from(JSON.stringify(item.record.access));
+    if (accessPolicy !== 'keep-current') replacements['users.json'] = Buffer.from(JSON.stringify(restoredAccess));
     const layout = this.restoreLayout(worldId);
     try { await commitStorageUpgrade(layout, replacements); }
     catch (error) {
@@ -278,17 +377,93 @@ export class ManagedWorldStore {
     }
     return { id: backupId, worldId };
   }
+  // Scan once for the manager, without loading any rule module. A catalogue
+  // may still show healthy campaigns on a partial read. Uninstall must not
+  // treat an unreadable recovery point as evidence that a version is unused.
+  async rulesetReferences({ activeSnapshot = null, strict = false, backups = null } = {}) {
+    const references = new Map();
+    function add(worldId, world, backupId) {
+      if (!hasRulesetReference(world)) {
+        if (strict) fail('world_ruleset_missing');
+        return;
+      }
+      for (const { id, version } of [world.ruleset, resolveWorldRulesetReference(world)]) {
+        references.set(JSON.stringify([id, version, worldId, backupId]), {
+          id, version, worldId, ...(backupId && { backupId }),
+        });
+      }
+    }
+    async function scan(worldId, { snapshot, operationsFile, backupId }) {
+      const world = snapshot?.state?.preferences?.worldV2;
+      add(worldId, world, backupId);
+      if (!operationsFile) return;
+      // Current patches cannot rebind the World. Retain any explicit legacy
+      // reference conservatively without applying it as a change of rules.
+      const wal = createWorldWal({ filePath: operationsFile, applyPatch(state, patch) {
+        if (patch?.world?.ruleset) add(worldId, { schemaVersion: world.schemaVersion, ruleset: patch.world.ruleset }, backupId);
+        return state;
+      } });
+      await wal.replay({ revision: snapshot.revision, exploration: snapshot.exploration }, { repairTail: false });
+    }
+    await this.#scanWorldSnapshots({ activeSnapshot, strict, backups }, scan, descriptor => {
+      if (descriptor.ruleset?.id && descriptor.ruleset.version) add(descriptor.id, descriptor);
+    });
+    return [...references.values()];
+  }
+  // A WAL can both add and release dependencies. Inspect its final canonical
+  // state, never a stale checkpoint or the derived active-scene projection.
+  async cardReferences({ ruleset, activeSnapshot = null, strict = true, backups = null } = {}) {
+    if (typeof ruleset !== 'string' || !ruleset) fail('world_ruleset_missing');
+    const references = new Map();
+    await this.#scanWorldSnapshots({ activeSnapshot, strict, backups }, async (_id, { snapshot, operationsFile, backupId }) => {
+      const world = snapshot?.state?.preferences?.worldV2;
+      if (!hasRulesetReference(world)) {
+        if (strict) fail('world_ruleset_missing');
+        return;
+      }
+      if (world.ruleset.id !== ruleset) return;
+      if (operationsFile && (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0)) fail('invalid_world');
+      const current = operationsFile ? await replayStoredSnapshot(snapshot, operationsFile) : snapshot;
+      for (const ref of cardReferencesForWorld(current.state.preferences.worldV2, { backupId })) {
+        references.set(JSON.stringify(ref), ref);
+      }
+    });
+    return [...references.values()];
+  }
+  async #scanWorldSnapshots({ activeSnapshot, strict, backups }, scan, onUnavailable) {
+    if (activeSnapshot?.state?.preferences?.worldV2) await scan(activeSnapshot.worldId, { snapshot: activeSnapshot });
+    for (const descriptor of this.catalog.worlds) {
+      const { id } = descriptor, directory = this.worldDirectory(id);
+      try {
+        const snapshot = await readJson(path.join(directory, 'world.json'));
+        assertStoredIdentity(id, snapshot);
+        await scan(id, { snapshot, operationsFile: path.join(directory, 'world.operations.ndjson') });
+      } catch (error) {
+        if (strict) throw error;
+        onUnavailable?.(descriptor);
+      }
+      try {
+        for await (const item of retainedWorldSnapshots(directory, id, { includeWal: true })) await scan(id, item);
+      } catch (error) { if (strict) throw error; }
+    }
+    for (const { record } of backups ?? await this.backups()) {
+      await scan(record.worldId, { snapshot: record.snapshot, backupId: record.id });
+    }
+  }
   async references(ref, { type = 'map', activeSnapshot = null } = {}) {
+    if (type === 'ruleset') {
+      const refs = await this.rulesetReferences({ activeSnapshot, strict: true });
+      return refs.filter(item => item.id === ref.id && item.version === ref.version);
+    }
     const result = [];
-    const match = state => type === 'map' ? stateReferences(state) : [{ ...state?.preferences?.worldV2?.ruleset, worldId: state?.preferences?.worldV2?.id }];
     const inspect = (state, extra = {}) => {
-      for (const reference of match(state)) if (reference.id === ref.id && reference.version === ref.version) result.push({ ...reference, ...extra });
+      for (const reference of stateReferences(state)) if (reference.id === ref.id && reference.version === ref.version) result.push({ ...reference, ...extra });
     };
     for (const descriptor of this.catalog.worlds) {
       const state = descriptor.id === activeSnapshot?.worldId ? activeSnapshot.state
         : (await readJson(path.join(this.worldDirectory(descriptor.id), 'world.json')))?.state;
       inspect(state);
-      for (const { snapshot, backupId } of await retainedWorldSnapshots(this.worldDirectory(descriptor.id), descriptor.id)) inspect(snapshot?.state, { backupId });
+      for await (const { snapshot, backupId } of retainedWorldSnapshots(this.worldDirectory(descriptor.id), descriptor.id)) inspect(snapshot?.state, { backupId });
     }
     if (activeSnapshot?.state && !this.catalog.worlds.some(entry => entry.id === activeSnapshot.worldId)) inspect(activeSnapshot.state);
     for (const { record } of await this.backups()) inspect(record.snapshot.state, { backupId: record.id });
@@ -298,7 +473,7 @@ export class ManagedWorldStore {
     for (const descriptor of this.catalog.worlds) {
       const mapDir = this.worldDirectory(descriptor.id);
       if (await hasRetainedContentReference({ worldFile: path.join(mapDir, 'world.json'), operationsFile: path.join(mapDir, 'world.operations.ndjson'), backupsDir: path.join(mapDir, 'backups') }, reference)) return true;
-      for (const { snapshot } of await retainedWorldSnapshots(mapDir, descriptor.id)) if (collectContentReferences(snapshot).has(reference)) return true;
+      for await (const { snapshot } of retainedWorldSnapshots(mapDir, descriptor.id)) if (collectContentReferences(snapshot).has(reference)) return true;
     }
     return (await this.backups()).some(item => collectContentReferences(item.record.snapshot).has(reference));
   }

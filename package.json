@@ -1,6 +1,6 @@
 {
   "name": "rpgmap",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "RPGmap desktop tactical map application",
   "author": "Xlking152",
   "main": "desktop/main.cjs",
@@ -33,6 +33,7 @@
     "test:mcp:e2e": "node scripts/mcp-acceptance.mjs"
   },
   "dependencies": {
+    "acorn": "8.19.2",
     "cannon-es": "^0.20.0",
     "leaflet": "1.9.4",
     "lucide": "1.30.0",

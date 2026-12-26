@@ -1,7 +1,7 @@
 import { createMovementAuthority } from '../movement/authority.js';
 import { normalizeActorDocument } from '../actor/model.js';
 import { resolveStatuses } from '../status/model.js';
-import { infiniteHorrorRuleset } from '../rulesets/infinite-horror/index.js';
+import { ruleProfile } from '../ruleset/execution-profile.js';
 
 // The verified package store owns immutable map defaults. Scene changes remain
 // separate mutable inputs; this entry never imports authoring map data.
@@ -33,32 +33,9 @@ const canonicalMovementInputs = new Map();
 let canonicalMovementScope = null;
 const borrowMovementInputs = Symbol('borrowMovementInputs');
 
-function frozenDataValue(object, key) {
-  if (!object || !Object.isFrozen(object)) return null;
-  const descriptor = Object.getOwnPropertyDescriptor(object, key);
-  return descriptor && Object.hasOwn(descriptor, 'value') ? descriptor.value : null;
-}
-
-function hasFixedMovementInputHooks(ruleset) {
-  // Re-preparing the server's built-in package preserves these function
-  // identities. Frozen own data prevents getters replacing a hook after this
-  // check. Custom normalizers/derivers may retain references to their outputs.
-  const actor = frozenDataValue(ruleset, 'actor');
-  const statuses = frozenDataValue(ruleset, 'statuses');
-  const movement = frozenDataValue(ruleset, 'movement');
-  return ['migrateLegacy', 'normalizeSystem', 'derive'].every(key =>
-    frozenDataValue(actor, key) === infiniteHorrorRuleset.actor[key])
-    && frozenDataValue(statuses, 'derive') === infiniteHorrorRuleset.statuses.derive
-    && frozenDataValue(movement, 'describe') === infiniteHorrorRuleset.movement.describe
-    && frozenDataValue(movement, 'calculateCost') === infiniteHorrorRuleset.movement.calculateCost;
-}
-
 function actorEffectsOnlyChanged(previous, actor) {
   if (previous === actor || previous.effects === actor.effects || !Array.isArray(actor.effects)
     || Object.getPrototypeOf(previous) !== Object.getPrototypeOf(actor)) return false;
-  // Legacy forms without IDs acquire fresh generated IDs on normalization.
-  const forms = Array.isArray(actor.forms) ? actor.forms : actor.system?.forms;
-  if (Array.isArray(forms) && forms.some(form => form && (typeof form.id !== 'string' || !form.id.trim()))) return false;
   const keys = Reflect.ownKeys(previous);
   return keys.length === Reflect.ownKeys(actor).length && keys.every(key =>
     Object.hasOwn(actor, key) && (key === 'effects' || Object.is(previous[key], actor[key])));
@@ -94,7 +71,9 @@ function freezeMovementInputs(value) {
 export function prepareCanonicalMovementInputs({ world, scene, token, ruleset, isCanonicalData, canonicalMovementRuleset = null }, mode = null) {
   // Server bundles carry distinct copies of the same prepared ruleset. The
   // host supplies its fixed instance through this internal context only.
-  if (ruleset !== (canonicalMovementRuleset || infiniteHorrorRuleset) || typeof isCanonicalData !== 'function') return null;
+  const profile = ruleProfile(ruleset);
+  if (typeof isCanonicalData !== 'function'
+    || (canonicalMovementRuleset ? ruleset !== canonicalMovementRuleset : profile?.readOnlyMovement !== true)) return null;
   if (scene?.tokens?.find(item => String(item?.id) === String(token?.id)) !== token) return null;
   const actor = world?.actors?.find(item => String(item?.id) === String(token?.actorId));
   const definitions = world?.statusDefinitions;
@@ -111,7 +90,7 @@ export function prepareCanonicalMovementInputs({ world, scene, token, ruleset, i
   }
   const key = JSON.stringify([actor.id, token.id]);
   let entry = canonicalMovementInputs.get(key);
-  const borrow = mode === borrowMovementInputs && hasFixedMovementInputHooks(ruleset);
+  const borrow = mode === borrowMovementInputs && profile?.readOnlyMovement === true;
   // An unrelated Actor update replaces the collection, not this document.
   // The fresh first-match lookup and exact Actor dependency below still
   // invalidate replacement, reordering of duplicate IDs and same-ID imports.
@@ -123,7 +102,7 @@ export function prepareCanonicalMovementInputs({ world, scene, token, ruleset, i
     // shell/system. Every status and all other Actor edits still resolve fully.
     const effectsOnly = borrow && entry?.fixedNormalization === true && entry.ruleset === ruleset && entry.definitions === definitions
       && entry.actorLink === token.actorLink && entry.actorDelta === token.actorDelta && entry.effects === token.effects
-      && actorEffectsOnlyChanged(entry.actor, actor);
+      && profile.canReuseAfterEffects?.(actor) === true && actorEffectsOnlyChanged(entry.actor, actor);
     const resolvedActor = effectsOnly ? { ...entry.resolvedActor, effects: structuredClone(actor.effects) }
       : normalizeActorDocument(actor, { ruleset });
     const status = resolveStatuses({ schemaVersion: 4, actors: [resolvedActor], tokens: [token], statusDefinitions: definitions },

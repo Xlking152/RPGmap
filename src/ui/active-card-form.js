@@ -18,7 +18,7 @@ const opts = (items, current) =>
     .map(([id, label]) => `<option value="${esc(id)}"${id === current ? ' selected' : ''}>${esc(label)}</option>`)
     .join('');
 const select = (label, key, items, value, disabled = false) =>
-  `<label>${label}<select data-ac="${key}"${disabled ? ' disabled' : ''}>${opts(items, value)}</select></label>`;
+  `<label>${esc(label)}<select data-ac="${key}"${disabled ? ' disabled' : ''}>${opts(items, value)}</select></label>`;
 const amount = (label, key, value, step = '1') =>
   `<label>${label}<input type="number" data-ac="${key}" step="${step}" value="${Number.isFinite(value) ? value : ''}"></label>`;
 const toggle = (label, key, value) =>
@@ -85,8 +85,31 @@ function ability(template, defaults, id = newId()) {
   };
 }
 
-export function createActiveCardForm(root, service, actor, { original, onChange }) {
+export function grantedAbility(service,{name,when,changes,itemId}) {
+  if (itemId || !changes.every(m => service.modifierTargets.some(([id]) => id === m.target)))
+    throw new Error('个人技能或绑定物品无法复制给其他角色');
+  const {mode,id,name:ignored,...active} = ability('guard',service.defaults);
+  Object.assign(active.effects.modifier,{name,when,changes:structuredClone(changes)});
+  return active;
+}
+
+export function createActiveCardForm(root, service, actor, { original, onChange, definition = false, ruleset }) {
   const { defaults } = service;
+  const { layout, hud } = ruleset?.ui || {};
+  const aliases = layout?.aliases || {};
+  const modes = hud?.targetModes || Object.keys(ACTION_TARGETING_LABELS);
+  const kinds = hud?.checkKinds || Object.keys(checks);
+  const templatesForRule = Object.entries(presets).filter(([id]) =>
+    kinds.includes(id === 'strike' ? 'attack' : id === 'blast' ? 'save' : 'none'));
+  const allowed = (labels, ids, current) => Object.entries(labels).filter(([id]) => ids.includes(id) || id === current);
+  function fresh(key, id) {
+    const next = ability(key, defaults, id);
+    if (!modes.includes(next.targeting.mode) && modes.length) {
+      next.targeting = target(modes[0], !!next.effects.healing);
+      if (modes[0] === 'self') next.rangeMeters = 0;
+    }
+    return next;
+  }
   const builtinTypes = Object.entries(service.types).filter(([id]) => id !== 'ability');
   const choices = service.passiveChoices?.(actor) || [];
   const copyPassive = ({ name, when, changes }) => ({ name, when, changes: structuredClone(changes) });
@@ -109,12 +132,17 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
   function choose(type) {
     if (card && card.type !== 'ability') lastBuiltin = card.type;
     if (card) templates.set(card.type, { card, template });
+    if (type === 'ability' && (!modes.length || !templatesForRule.length)) {
+      card = null;
+      root.textContent = '当前规则未声明可制作的目标或判定方式';
+      return;
+    }
     query = '';
     filter = '';
-    template = templates.get(type)?.template || (type === 'ability' ? 'strike' : '');
+    template = templates.get(type)?.template || (type === 'ability' ? templatesForRule[0]?.[0] : '');
     card =
       templates.get(type)?.card ||
-      (type === 'ability' ? ability('strike', defaults) : { mode: 'active', type, ref: drawer(type)[0]?.ref || '' });
+      (type === 'ability' ? fresh(template) : { mode: 'active', type, ref: drawer(type)[0]?.ref || '' });
     render();
   }
   function options(keep) {
@@ -150,7 +178,7 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
     sources();
   }
   function sources() {
-    if (card.type !== 'spell') return;
+    if (card.type !== 'spell' || definition) return;
     const choices = service.spellSources(actor, card.ref);
     fields('source').innerHTML = !choices.length
       ? ''
@@ -294,13 +322,17 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
   }
   function abilityFields() {
     const { targeting: t, check: c, cost } = card;
-    const resources = service.resources(actor);
+    const pools = service.resources(actor);
+    const resources = !layout ? pools : !ruleset.capabilities?.resources ? [] :
+      layout.resources.filter(item => pools.some(row => row.id === item.id)).map(item => ({id:item.id,name:item.label}));
+    const bind = definition && !layout;
+    const unmatched = cost && !resources.some(r=>r.id===cost.resourceId);
     return `<div class="rc-pair">
-      ${text('技能名称', 'name', card.name)}
-      ${select('套用模板', 'template', [['', '保留当前设置'], ...Object.entries(presets)], template)}
+      ${definition ? '' : text('技能名称', 'name', card.name)}
+      ${select('套用模板', 'template', [['', '保留当前设置'], ...templatesForRule], template)}
     </div>
     <div class="rc-pair">
-      ${select('目标', 'targeting.mode', ACTION_TARGETING_LABELS, t.mode)}
+      ${select(aliases.target || '目标', 'targeting.mode', allowed(ACTION_TARGETING_LABELS,modes,t.mode), t.mode)}
       ${t.mode === 'self' ? '' : amount('距离（米）', 'rangeMeters', card.rangeMeters, 'any')}
       ${t.maxTargets != null ? amount('最多目标数', 'targeting.maxTargets', t.maxTargets) : ''}
       ${t.sizeMeters != null ? amount(t.mode === 'circle' ? '半径（米）' : '长度（米）', 'targeting.sizeMeters', t.sizeMeters, 'any') : ''}
@@ -309,7 +341,7 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
     </div>
     ${t.mode === 'self' ? '' : `<div class="rc-buttons">${toggle('包含友方', 'targeting.includeAllies', t.includeAllies)}${toggle('包含自己', 'targeting.includeSelf', t.includeSelf)}</div>`}
     <div class="rc-pair">
-      ${select('判定方式', 'check.kind', checks, c.kind)}
+      ${select(aliases.check || '判定方式', 'check.kind', allowed(checks,kinds,c.kind), c.kind)}
       ${
         c.kind === 'attack'
           ? select('攻击类型', 'check.attackType', attacks, c.attackType) +
@@ -325,28 +357,30 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
     ${effectRows()}
     ${scalingFields()}
     ${
-      resources.length || cost
+      bind || resources.length || cost
         ? `<div class="rc-pair">
       ${select(
-        '消耗角色资源',
+        aliases.resource || '消耗角色资源',
         'resource',
         [
           ['', '无消耗'],
           ...resources.map((r) => [r.id, r.name]),
-          ...(cost && !resources.some((r) => r.id === cost.resourceId)
+          ...(bind ? [['@bind', '按编号指定，学习时核对']] : []),
+          ...(!bind && unmatched
             ? [[cost.resourceId, '缺少 · ' + cost.resourceId]]
             : []),
         ],
-        cost?.resourceId || ''
+        bind && unmatched ? '@bind' : cost?.resourceId || ''
       )}
       ${cost ? amount('每次消耗', 'cost.amount', cost.amount) : ''}
+      ${bind && unmatched ? text('卡包资源编号', 'cost.resourceId', cost.resourceId) : ''}
     </div>`
         : ''
     }`;
   }
   function render() {
     root.innerHTML =
-      (card.type === 'ability' ? '' : select('动作类型', 'type', builtinTypes, card.type, !!original)) +
+      (card.type === 'ability' || definition ? '' : select('动作类型', 'type', builtinTypes, card.type, !!original)) +
       (card.type === 'ability'
         ? abilityFields()
         : `<div class="rc-stack rc-panel">
@@ -383,7 +417,7 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
     } else if (key === 'template') {
       template = value;
       if (value) {
-        card = ability(value, defaults, card.id);
+        card = fresh(value, card.id);
         render();
       }
     } else if (key.startsWith('scale.')) {
@@ -405,7 +439,8 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
         el(key)?.focus({ preventScroll: true });
       }
     } else if (key === 'resource') {
-      if (value) card.cost = { type: 'resource', resourceId: value, amount: 1 };
+      if (value) card.cost = { type: 'resource', resourceId: definition && value==='@bind' ? '' : value,
+        amount: card.cost?.amount ?? 1 };
       else delete card.cost;
       render();
     } else if (key === 'targeting.mode') {
@@ -466,27 +501,13 @@ export function createActiveCardForm(root, service, actor, { original, onChange 
     onChange();
   });
   return {
-    get: () => card,
+    get() {
+      if (!card) throw new Error(root.textContent || '请选择主动类型');
+      return card;
+    },
     selectLayer(custom) {
       if (!card || (card.type === 'ability') !== custom)
         choose(custom ? 'ability' : lastBuiltin || builtinTypes[0][0]);
-    },
-    grant(passive) {
-      if (passive.itemId || !passive.changes.every((m) => service.modifierTargets.some(([id]) => id === m.target)))
-        throw new Error('请使用通用属性制作可赋予他人的被动。个人技能或绑定物品无法复制给其他角色。');
-      card = ability('guard', defaults);
-      template = 'guard';
-      card.name = passive.name;
-      Object.assign(card.effects.modifier, copyPassive(passive));
-      render();
-    },
-    startNext() {
-      // Never reuse the ID of a skill already collected in this dialog.
-      templates.delete('ability');
-      if (card?.type === 'ability') {
-        card = null;
-        choose('ability');
-      } else if (!card) choose(Object.keys(service.types)[0]);
     },
     show(entry) {
       if (entry) {

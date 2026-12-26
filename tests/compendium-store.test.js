@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -32,6 +32,69 @@ test('resolveDefaultCompendiumsDir honors RPGMAP_COMPENDIUMS_DIR override and LO
 
   const localAppData = resolveDefaultCompendiumsDir({ LOCALAPPDATA: 'C:\\Users\\Demo\\AppData\\Local' });
   assert.equal(localAppData, path.join('C:\\Users\\Demo\\AppData\\Local', 'RPGmap', 'UserData', 'compendiums'));
+});
+
+test('room writes cannot change a different rule or replace a reserved manifest', async t => {
+  const userDir = await mkdtemp(path.join(os.tmpdir(), 'compendium-boundary-'));
+  t.after(() => rm(userDir, { recursive:true, force:true, maxRetries:5 }));
+  const rule = {id:'sea'}, other = 'sky';
+  const pack = exportCompendiumPackJson({rulesetId:other,category:'items',packId:'gear',
+    items:[{id:'net',name:'网'}]});
+  const manager = new CompendiumStore({userDir,builtinDir:null});
+  await manager.importPack(pack);
+  const room = createCompendiumStore({userDir,builtinDir:null,ruleset:rule,
+    authenticate:()=>({role:'gm'}),readBody:async()=>Buffer.from(JSON.stringify({...pack,name:'更改'}))});
+  for (const [method,route] of [['POST','import'],['POST','import?rulesetId=sky'],['DELETE','sky/gear']]) {
+    const response = makeMockRes();
+    await room.handle({method,url:'/api/compendiums/'+route},response,sendJson);
+    assert.equal(response.body.error,'ruleset_mismatch');
+  }
+  assert.equal((await manager.getPack(other,'gear')).pack.name,pack.name);
+  assert.ok((await manager.deletePack(other,'gear')).deleted);
+
+  const dir = path.join(userDir,rule.id), manifest = path.join(dir,'manifest.json');
+  await mkdir(dir);
+  await writeFile(manifest,'{"version":1}');
+  await assert.rejects(room.importPack({...pack,rulesetId:rule.id,packId:'Manifest'}),{code:'invalid_pack_id'});
+  await assert.rejects(room.deletePack(rule.id,'manifest'),{code:'invalid_pack_id'});
+  assert.equal(await readFile(manifest,'utf8'),'{"version":1}');
+});
+
+test('an ordinary collection rechecks GM access before sending private results or committing changes', async t => {
+  const userDir = await mkdtemp(path.join(os.tmpdir(), 'compendium-permission-'));
+  t.after(() => rm(userDir, { recursive:true, force:true, maxRetries:5 }));
+  const pack = exportCompendiumPackJson({rulesetId:'sea',category:'items',packId:'gear',
+    items:[{id:'net',name:'渔网'}]});
+  const api = createCompendiumStore({userDir,builtinDir:null,ruleset:{id:'sea'},
+    authenticate:req=>({role:req.role}),readBody:async req=>{
+      req.role = 'player';
+      return Buffer.from(JSON.stringify({...pack,name:'改写'}));
+    }});
+  await api.importPack(pack);
+  const send = async (req,reply=sendJson) => {
+    const result = makeMockRes();
+    await api.handle(req,result,reply);
+    assert.equal(result.status,403);
+    return result.body.error;
+  };
+  const post = role=>({role,method:'POST',url:'/api/compendiums/import'});
+  for (const role of ['gm','player']) assert.equal(await send(post(role)),'compendium_import_forbidden');
+  assert.equal(await send({role:'player',method:'DELETE',url:'/api/compendiums/sea/gear'}),'compendium_delete_forbidden');
+  const read = {role:'gm',method:'GET',url:'/api/compendiums?rulesetId=sea'};
+  assert.equal(await send(read,async (res,status,data,guard)=>{
+    if (status === 200) {
+      await new Promise(resolve=>setImmediate(resolve));
+      read.role = 'player';
+      guard();
+    }
+    sendJson(res,status,data);
+  }),'compendium_read_forbidden');
+
+  const authorize = () => { throw new Error('房间已切换'); };
+  await assert.rejects(api.importPack({...pack,name:'不同的包'},{authorize}),/房间已切换/);
+  await assert.rejects(api.deletePack('sea','gear',{authorize}),/房间已切换/);
+  assert.deepEqual(await readdir(path.join(userDir,'sea')),['gear.json']);
+  assert.equal((await api.getPack('sea','gear')).pack.name,pack.name);
 });
 
 test('CompendiumStore imports valid packs, persists across instances, merges builtin baseline, and prioritizes user overrides', async () => {
@@ -225,6 +288,30 @@ test('createCompendiumStore HTTP handler enforces GM auth, serves search/item, a
     await api.handle({ method: 'POST', url: '/api/compendiums/import', headers: { 'x-gm': '1' }, rawBody: packPayload }, res201, sendJson);
     assert.equal(res201.status, 201);
     assert.equal(res201.body.pack.packId, 'http-imported-items');
+
+    // A package with its own layout can share the built-in ruleset id.
+    // The old directory must keep user files and exclude builtins from
+    // every read, including counts, wildcard lookups and full pack export.
+    async function readUserOnly(route) {
+      const response = makeMockRes();
+      await api.handle({ method: 'GET', url: '/api/compendiums' + route +
+        (route.includes('?') ? '&' : '?') + 'userOnly=1&rulesetId=pf1e' }, response, sendJson);
+      return response;
+    }
+    assert.deepEqual((await readUserOnly('')).body.packs.map(p => p.packId), ['http-imported-items']);
+    const scoped = (await readUserOnly('/search?includeIndex=1')).body;
+    assert.equal(scoped.total, 1);
+    assert.equal(scoped.items[0].id, 'moon-blade');
+    assert.equal(scoped.categoryIndex.items.total, 1);
+    assert.ok(!scoped.categoryIndex.spells);
+    assert.equal((await readUserOnly('/item/http-imported-items/moon-blade')).status, 200);
+    assert.equal((await readUserOnly('/pack/pf1e/http-imported-items')).status, 200);
+    assert.equal((await readUserOnly(`/item/${first.packId}/${first.id}`)).status, 404);
+    assert.equal((await readUserOnly(`/item/*/${first.id}?builtin=1`)).status, 404);
+    assert.equal((await readUserOnly(`/pack/pf1e/${first.packId}`)).status, 404);
+    const normal = makeMockRes();
+    await api.handle({ method: 'GET', url: '/api/compendiums?rulesetId=pf1e' }, normal, sendJson);
+    assert.ok(normal.body.packs.some(p => p.packId === first.packId && p.source === 'builtin'));
 
     // DELETE requires GM auth and deletes user pack
     const resDel403 = makeMockRes();

@@ -1,3 +1,4 @@
+import { mergeWorldStatusDefinitions } from './status-definitions.js';
 import { normalizeActorClassification } from '../actor/classification.js';
 import { normalizeTokenAccess } from '../token/access.js';
 import { normalizeFogState } from '../vision/fog.js';
@@ -80,6 +81,7 @@ export function migrateDetachedWorldSchema4State(state, { statusDefinitions = nu
     throw error;
   }
 
+  const definitions = mergeWorldStatusDefinitions(world.statusDefinitions, statusDefinitions);
   const before = JSON.stringify(state);
   world.ruleset = { ...upgradeBuiltInRulesetReference(world.ruleset, schemaVersion) };
   world.actors = (Array.isArray(world.actors) ? world.actors : []).map(rawActor => {
@@ -94,16 +96,6 @@ export function migrateDetachedWorldSchema4State(state, { statusDefinitions = nu
   const actors = new Map(world.actors.map(actor => [String(actor?.id ?? ''), actor]));
   world.scenes = (Array.isArray(world.scenes) ? world.scenes : [])
     .map(rawScene => migrateMetricScene(rawScene, schemaVersion, actors));
-  const configuredDefinitions = Array.isArray(statusDefinitions) ? statusDefinitions : [];
-  const configuredIds = new Set(configuredDefinitions.map(definition => String(definition?.id || '')));
-  const persistedDefinitions = Array.isArray(world.statusDefinitions) ? world.statusDefinitions : [];
-  const definitions = configuredDefinitions.length
-    ? [
-      ...configuredDefinitions.map(definition => ({ ...clone(definition), builtIn: true })),
-      ...persistedDefinitions.filter(definition => !configuredIds.has(String(definition?.id || '')))
-        .map(definition => ({ ...clone(definition), builtIn: false })),
-    ]
-    : persistedDefinitions;
   const allTokens = world.scenes.flatMap(scene => scene.tokens || []);
   const normalizedStatus = normalizeEntityStatusState({
     schemaVersion: state.preferences?.entitySystem?.schemaVersion || 3,

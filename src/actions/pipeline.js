@@ -1,5 +1,3 @@
-import { resolveCritical } from '../rulesets/pf1e/critical.js';
-import { rollEffectDice } from '../rulesets/pf1e/metamagic.js';
 import { parseDiceExpression, rollDice, rollWithRules } from '../dice/index.js';
 import { createDamagePreview } from '../engine/state.js';
 import { resolveStatuses } from '../status/model.js';
@@ -173,7 +171,9 @@ function rollD20WithModifier(bonus, { rng = undefined } = {}) {
 function evaluateFormulaValue(formula, { actor = null, ruleset = null, rng = undefined, effects = undefined, context } = {}) {
   const raw = cleanText(formula == null ? '' : String(formula), '0');
   const expr = resolveSimpleAttributePlaceholder(raw, actor, ruleset, effects, context);
-  const rolled = rollEffectDice(expr || '0', rng, context?.metamagic);
+  const rolled = ruleset?.combat?.rollEffectDice
+    ? ruleset.combat.rollEffectDice(expr || '0', rng, context?.metamagic)
+    : rollDice(expr || '0', rng ? { rng } : {});
   return {
     expression: expr,
     roll: rolled,
@@ -282,11 +282,7 @@ function runCheckStage({
   situationalModifiers = null,
 }) {
   const baseCheck = action.check || { kind: 'none' };
-  const normalMin = baseCheck.critThreatMin || 20;
-  const checkCfg = tactical?.keen || tactical?.falcon ? { ...baseCheck,
-    critThreatMin:Math.min(tactical.falcon ? 19 : normalMin,tactical.keen ? Math.max(2,21-2*(21-normalMin)) : normalMin),
-    critMultiplier:tactical.falcon ? Math.max(3,baseCheck.critMultiplier || 2) : baseCheck.critMultiplier,
-  } : baseCheck;
+  const checkCfg = ruleset?.combat?.adjustCheck?.(baseCheck, tactical) ?? baseCheck;
   const sitCheckBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.checkBonus, 0)) : 0;
   const sitLabel = situationalModifiers?.label || '';
   const customEval = typeof ruleset?.actions?.evaluateActionCheck === 'function'
@@ -503,8 +499,9 @@ function runCheckStage({
       dc = checkCfg.dc === null ? 10 : evaluateBonusValue(String(checkCfg.dc), { actor: casterActor, ruleset, rng, effects: casterEffects }).value;
     }
 
-    if (context.chainPrimary && context.chainPrimary !== targetToken.id) dc -= 2;
-    if (context.focusedTargetId && context.focusedTargetId === targetToken.id) dc += 2;
+    const saveOutcome = checkCfg.saveOutcome || 'negates';
+    const settings = ruleset?.combat?.prepareSave?.({ ability, dc, context, targetToken, targetDerived, saveOutcome });
+    dc = settings?.dc ?? dc;
     let saveBonus = null;
     if (resolveModifier) {
       const resolvedSave = resolveModifier({
@@ -524,16 +521,13 @@ function runCheckStage({
     }
     if (saveBonus === null) saveBonus = readTargetSaveBonus(targetActor, targetDerived, ability);
 
-    const savePenalty = context.savePenalty?.targetId && context.savePenalty.targetId!==targetToken.id
-      ? null : context.savePenalty;
+    const { savePenalty, evasion = 0, rerollOnSuccess } = settings || {};
     if (savePenalty) saveBonus += savePenalty.value;
     const passed = roll => roll.natural === 20 || (roll.natural !== 1 && roll.total >= dc);
     const initial = rollD20WithModifier(saveBonus, { rng });
-    const repeat = passed(initial) && context.metamagic?.includes('persistent');
+    const repeat = passed(initial) && rerollOnSuccess;
     const rolled = repeat ? rollD20WithModifier(saveBonus, { rng }) : initial;
     const saveSucceeded = passed(rolled);
-    const saveOutcome = checkCfg.saveOutcome || 'negates';
-    const evasion = ability === 'ref' && saveOutcome === 'half' ? targetDerived?.defense?.evasion || 0 : 0;
     const avoids = evasion > 0 && saveSucceeded;
     const reduces = evasion === 2 && !saveSucceeded;
     const damageMultiplier = avoids ? 0 : reduces ? 0.5 : !saveSucceeded
@@ -575,7 +569,7 @@ function runCheckStage({
       dc,
       targetValue: dc,
       outcome,
-      label: repeat ? `顽强法术 · 首次 ${initial.total} 通过，重掷 · ${label}` : label,
+      label: repeat ? `${rerollOnSuccess} · 首次 ${initial.total} 通过，重掷 · ${label}` : label,
       roll: rolled.roll,
       confirmRoll: null,
     };
@@ -674,11 +668,7 @@ export function executeActionPipeline({
     throw Object.assign(new Error('此武器不支持指定的伤害类型'), { code: 'invalid_weapon_options' });
   }
   if (choices.length) action.effects.damage[0].damageType = selectedType || choices[0];
-  // The previous PF1e dialog sent -1/+2 in addition to selecting the feat.
-  if (ruleset?.id === 'pf1e' && situationalModifiers?.powerAttack &&
-      situationalModifiers.checkBonus === -1 && situationalModifiers.damageBonus === 2) {
-    situationalModifiers.checkBonus = situationalModifiers.damageBonus = 0;
-  }
+  ruleset?.combat?.normalizeModifiers?.(situationalModifiers);
   const sitDamageBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.damageBonus, 0)) : 0;
   const reach = ruleset?.actions?.weaponRange?.(action,casterActor);
   const targetStage = resolvedTargets || resolveActionTargets({
@@ -805,27 +795,9 @@ export function executeActionPipeline({
     });
 
     if (sight?.aidDefense?.uses?.length) check.aidDefense=sight.aidDefense.uses;
-    const damageRows = tactical?.weaponDice ? effectsCfg.damage.map((row, i) =>
-      i ? row : { ...row, formula: row.formula.replace(/^\d+d\d+/i, tactical.weaponDice) }) : effectsCfg.damage;
+    const { damageRows, conditions } = ruleset?.combat?.damagePlan?.({ action, effectsCfg, tactical, check, context })
+      ?? { damageRows: effectsCfg.damage, conditions: effectsCfg.conditionalEffects };
     if (tactical?.selfStatus) selfStatuses.add(tactical.selfStatus);
-    if (tactical?.nonlethal && damageRows.length) damageRows[0] = { ...damageRows[0],woundType:'B' };
-    if (tactical?.lethalUnarmed && damageRows.length) {
-      damageRows[0] = { ...damageRows[0],woundType:'L',damageType:'钝击' };
-    }
-    const conditions = context.pairedArrow ? [] : tactical?.replaceSneak
-      ? effectsCfg.conditionalEffects.filter(row => row.label !== '偷袭额外伤害')
-      : [...effectsCfg.conditionalEffects];
-    for (const rider of tactical?.riders || []) {
-      if (rider.critOnly && !check.isCrit) continue;
-      conditions.push({ label:rider.label,auto:{id:'weapon-effect',label:rider.label},
-        extraDamage:[rider],applyStatuses:[],removeStatuses:[] });
-    }
-    if (!context.pairedArrow && tactical?.vitalDice) conditions.push({ label:'要害打击',auto:{id:'vital-strike',label:'攻击动作'},
-      extraDamage:[{...damageRows[0],formula:tactical.vitalDice,label:'要害打击',multiplyOnCrit:false}],
-      applyStatuses:[],removeStatuses:[] });
-    if (!context.pairedArrow && tactical?.precision && (!tactical.nonlethal || effectsCfg.damage[0]?.woundType==='B' && action.id==='pf1e-unarmed-strike')) conditions.push({ label: '偷袭额外伤害', auto: tactical.precision.trigger,
-      extraDamage: [{ formula: tactical.precision.formula, damageType: '精确', label: '偷袭伤害', woundType:damageRows[0]?.woundType, multiplyOnCrit: false }],
-      applyStatuses: [], removeStatuses: [] });
     const firstDamageBonus = check.kind === 'attack' ? casterDamageBonus + (tactical?.damage || 0) : 0;
     if (context.previewAttack) {
       const segmentInfo = (segment, bonus = 0) => {
@@ -981,28 +953,14 @@ export function executeActionPipeline({
     if (outcome?.status) queuedApply.push({ statusId: outcome.status, trigger:'onHit', stacks:1,
       ...(outcome.rounds ? { duration:{unit:'rounds',value:outcome.rounds} } : {}) });
 
-    if (tactical?.smite && check.hit && damageSegments.length) {
-      const mark = tactical.smite;
-      damageSegments[0].smite = mark;
-      context.protectionLedger?.set(mark.resolutionId + ':' + mark.effectId, 0);
-    }
+    ruleset?.combat?.beforeMitigation?.({ tactical, check, damageSegments, context });
     const mitigation = ruleset?.actions?.mitigateWeaponDamage?.({
       action, segments: damageSegments, check, damageTraits:tactical?.damageTraits, penetration:tactical?.penetration, bypassDR:tactical?.bypassDR, protectionLedger: context.protectionLedger,
       activeAbility: context.activeAbility === true,
       defense: targetActor && damageSegments.length && (action.category === 'attack' || context.activeAbility)
         ? targetDerived?.defense : null,
     });
-    if (tactical?.bloodthirsty && targetDerived?.health && check.hit) {
-      const key = 'remaining-hp:' + targetToken.id;
-      const before = context.protectionLedger?.get(key) ?? (targetDerived.health.current + (targetDerived.health.temp || 0));
-      let after = before - damageSegments.reduce((n,s) => n + (s.woundType !== 'B' ? s.amount : 0),0);
-      if (!check.isCrit && before >= 0 && after < 0 && damageSegments[0]?.woundType !== 'B') {
-        damageSegments[0].amount += 1;
-        damageSegments[0].bloodthirsty = true;
-        after--;
-      }
-      context.protectionLedger?.set(key,after);
-    }
+    ruleset?.combat?.afterMitigation?.({ tactical, targetDerived, targetToken, check, damageSegments, context });
     const totalDamage = damageSegments.reduce((sum, seg) => sum + finite(seg.amount, 0), 0);
     if (tactical?.onHit?.length) ruleset.actions.resolveWeaponRiders?.({
       effects:tactical.onHit,check,totalDamage,defense:targetDerived?.defense,applied:queuedApply,rng,
@@ -1012,8 +970,8 @@ export function executeActionPipeline({
         targetDerived,ruleset,rng,context:{},
       }),
     });
-    if (check.isCrit && tactical?.critical?.length) {
-      queuedApply.push(...resolveCritical({
+    if (check.isCrit && tactical?.critical?.length && ruleset?.combat?.resolveCritical) {
+      queuedApply.push(...ruleset.combat.resolveCritical({
         selected:tactical.critical, check, action, target:targetActor, defense:targetDerived.defense,
         effects:statuses, combat:casterDerived.combat, rng,
         save:dc => runCheckStage({

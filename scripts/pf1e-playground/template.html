@@ -40,12 +40,12 @@ select{max-width:100%}.end [data-spell-rank]{flex:1 0 100%;font-weight:600;color
 <body>
 <main id="playground">
 <header><div class="actions"><span class="brand">RPGmap</span><span class="tag">PF1e</span></div><div class="actions"><small>离线练习 · 刷新清空进度</small><button id="reset">重置示例</button></div></header>
-<div class="top"><h1>规则卡练习场</h1><div class="actions"><button id="export">导出卡包</button><button id="add" class="solid">＋ 新建或导入</button></div></div>
-<p class="lead">一环已用尽。试着给「燃烧之手」选二环代付，再选升阶，比较豁免 DC。只有点击施放才扣法术位。</p>
+<div class="top"><h1>规则卡练习场</h1><div class="actions"><button id="martial">武侠示例</button><button id="export">导出卡包</button><button id="add" class="solid">＋ 新建或导入</button></div></div>
+<p class="lead">点「武侠示例」打开六张卡，选择「习得 · 岚」或「预览导入当前包」。试一次「破风斩」，确认出招才会消耗 2 点气。</p>
 <div class="grid">
 <div><div class="box"><div class="row"><h2>角色的规则卡</h2><span id="count" class="tag"></span></div><div id="pile" class="pile"></div>
 <p class="sub">主动卡选定后可试放，被动卡保存后自动参与计算。新建窗口支持表单、JSON 和整包导入。</p></div>
-<div class="box"><h3>如何试验</h3><p>给自己施放「加速术」，切换到长剑，勾选全回合攻击。进战斗后点「下一轮」观察计时，结束战斗后会暂停。点击状态标签可解除。</p></div></div>
+<div class="box"><h3>如何试验</h3><p>一环已用尽。给「燃烧之手」选二环代付，再选升阶，比较豁免 DC。给自己施放「加速术」，切换到长剑，勾选全回合攻击。进战斗后点「下一轮」观察计时，结束战斗后会暂停。点击状态标签可解除。</p></div></div>
 <div><div class="box"><div class="row"><h2>训练场</h2><small id="round"></small></div>
 <div id="units" class="unitGrid"></div><div class="end"><span id="slot" class="stat"></span><div class="actions"><button id="undo">撤回上次施放</button><button id="combat">进入战斗</button><button id="next" disabled>下一轮 →</button></div></div></div>
 <div id="choose" class="box"></div>
@@ -54,5 +54,5 @@ select{max-width:100%}.end [data-spell-rank]{flex:1 0 100%;font-weight:600;color
 <footer>使用本次源码的 PF1e 规则卡编辑器和结算模块，所有操作仅在此页面内生效。练习场固定相距 1.5 米的两个棋子，范围效果以所选角色为落点。练习时可在空位补准备，跑团时请核对准备条件。复杂裁定、地形和联机功能请在完整程序内核对。</footer>
 </main>
 <div id="helper" role="status"></div>
-<script id="records" type="application/json">@@DATA@@</script><script>@@CODE@@</script>
+<script id="records" type="application/json">@@DATA@@</script><script type="module">@@CODE@@</script>
 </body></html>

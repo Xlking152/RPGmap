@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { decodeHtmlBuffer, stripHtmlToText } from './import-pf1e-chm.mjs';
 import { prepareClasses, parseMythic } from './pf1e-career-details.mjs';
 import { parseArchetypes } from './pf1e-archetypes.mjs';
+import { sourceBook } from './pf1e-book-resources.mjs';
 
 const groups = [
   ['core', [256,259,264,270,275,282,286,290,294,297,301],
@@ -245,11 +246,11 @@ function parseClasses(toc) {
   return classes;
 }
 
-export async function parseCareers(dir) {
+export async function parseCareers(dir, book = sourceBook()) {
   const toc = pages(dir);
   const classes = parseClasses(toc);
-  prepareClasses(classes,toc);
-  const { archetypes,rejected } = parseArchetypes(toc,classes);
+  prepareClasses(classes,toc,book);
+  const { archetypes,rejected } = parseArchetypes(toc,classes,book);
   const mythic = parseMythic(toc,tables);
   const report = {
     groups:Object.fromEntries([...new Set(classes.map(c=>c.kind))].map(k=>[k,classes.filter(c=>c.kind===k).length])),

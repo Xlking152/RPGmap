@@ -332,6 +332,21 @@ button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px;
   .sheet-form-grid input, .sheet-form-grid select, .sheet-form-grid textarea { width: 100%; min-width: 0; padding: 4px 6px; font-size: 12px; }
   .sheet-check-inline { display: flex !important; align-items: center; gap: 6px; padding-top: 14px; }
   .sheet-check-inline input { width: auto !important; }
+  .sheet-rule-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); gap: 8px; }
+  .sheet-rule-fields .sheet-triad-badge { gap: 5px; min-width: 0; padding: 12px; overflow-wrap: anywhere; }
+  .sheet-rule-fields small { font-size: 12px; }
+  .sheet-rule-fields strong { font-size: 21px; color: var(--ui-accent); }
+  .sheet-rule-forms, .sheet-rule-entry, .sheet-rule-forms button, .entity-sheet-tab:has(.rpg-slot) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .sheet-rule-forms button, .entity-sheet-tab:has(.rpg-slot) { justify-content: center; }
+  .sheet-rule-forms small, .sheet-rule-entry small { color: var(--ui-muted); }
+  .sheet-rule-entry { gap: 10px; padding-block: 10px; }
+  .sheet-rule-entry + .sheet-rule-entry { border-top: 1px solid var(--ui-line); }
+  .sheet-rule-copy { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+  .sheet-rule-copy small { margin-inline-start: 10px; }
+  .sheet-rule-copy p { margin: 3px 0 0; white-space: pre-wrap; font-size: 13px; color: var(--ui-muted); }
+  .sheet-rule-resources .sheet-resource-top { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .sheet-rule-resources .sheet-resource-top strong { font-variant-numeric: tabular-nums; }
+  .sheet-rule-resources button { min-width: 28px; }
   .sheet-resource-bars { display: grid; gap: 8px; }
   .sheet-resource-row { display: grid; gap: 4px; }
   .sheet-resource-top { display: flex; align-items: center; gap: 8px; font-size: 12px; }

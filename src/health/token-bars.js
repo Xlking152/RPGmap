@@ -1,3 +1,4 @@
+import { rulePanel } from '../ruleset/interface.js';
 import { escapeHtml } from '../ui/html.js';
 import { collectHudResources, readPath } from '../ui/combat-hud-resources.js';
 import L from 'leaflet';
@@ -100,8 +101,9 @@ export function createHealthTokenBars() {
         const derived = resolved.derived || api.ruleset.actor.derive?.(resolved.actor, { token });
         if (!derived) return '';
         const hud = api.ruleset.ui?.hud;
-        const resources = collectHudResources(derived, hud);
-        for (const res of hud?.primaryResources?.slice(1) || []) {
+        const panel = rulePanel(api.ruleset, derived);
+        const resources = panel?.resources ?? collectHudResources(derived, hud);
+        for (const res of panel ? [] : (hud?.primaryResources?.slice(1) || [])) {
           const current = readPath(derived, res.path);
           const max = readPath(derived, res.maxPath);
           if (Number.isFinite(current) && max > 0) resources.push({ label: res.label, current, max });
@@ -124,11 +126,11 @@ export function createHealthTokenBars() {
         if (!Number.isFinite(x) || !Number.isFinite(y)) { removeToken(id); return; }
         const health = token.audienceRestricted ? null : resolvedHealth === undefined ? api.health?.resolveToken?.(id) : resolvedHealth;
         const html = barHtml(health, api.ruleset, token.audienceRestricted ? token.publicHealthBand : null);
-        if (!html) { removeToken(id); return; }
+        const resource = resourceHtml(token, id);
+        if (!html && !resource) { removeToken(id); return; }
         const tokenPixels = Math.max(44, Math.min(144, tokenDiameterMeters(token) * pixelsPerMeter()));
         const barWidth = Math.max(58, Math.min(160, tokenPixels * 1.1));
         const point = worldToLatLng({ x, y }, api.mapPackage.height);
-        const resource = resourceHtml(token, id);
         const signature = `${tokenPixels}:${barWidth}:${html}:${resource}`;
         const existing = markers.get(id);
         if (existing && signatures.get(id) === signature) { existing.setLatLng(point); return; }

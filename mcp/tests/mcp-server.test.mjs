@@ -1631,6 +1631,36 @@ test('manage_trigger scopes GM reads and writes to the active scene and keeps hi
   assert.equal(commits.length, 3);
 });
 
+test('MCP reverts use the pinned module and keep previews isolated from the live world', async () => {
+  const { prepareRuleset } = await import('../../src/ruleset/contract.js');
+  const { minimalRuleset } = await import('../../src/rulesets/minimal/index.js');
+  const fixture = { ...minimalRuleset, progression: {
+    resolveXpStatus: actor => ({ currentLevel: actor.system.counter }),
+    revertLastLevelUp(actor, { mythic }) {
+      assert.equal(mythic, true);
+      actor.system.counter = 3;
+      return { ok: true, actor, reverted: { pathId: 'pilot' } };
+    },
+  } };
+  let ruleset = prepareRuleset(fixture);
+  const { runtime, commits, world } = createHarness({ rulesetId: ruleset.id, getRuleset: () => ruleset });
+  const args = { actorId: 'actor-hero', action: 'revertMythic', classId: 'pilot' };
+  const old = structuredClone(world.state);
+  const reply = await runtime.callTool('preview_level_up', args);
+  assert.equal(JSON.parse(reply.content[0].text).preview.after.currentLevel, 3);
+  assert.deepEqual(world.state, old);
+  assert.equal(commits.length, 0);
+  ruleset = prepareRuleset({ ...fixture, version: '1.1.0' });
+  await assert.rejects(runtime.callTool('apply_level_up', args), { code: 'ruleset_version_incompatible' });
+  ruleset = prepareRuleset(prepareRuleset(minimalRuleset));
+  await assert.rejects(runtime.callTool('preview_level_up', args), { code: 'progression_not_supported' });
+  assert.equal(commits.length, 0);
+  ruleset = prepareRuleset(fixture);
+  await runtime.callTool('apply_level_up', args);
+  assert.deepEqual(commits[0].operations, [{ type: 'actor.runtime.perform',
+    payload: { actorId: args.actorId, operation: { type: 'progression.revertLastLevelUp', mythic: true } } }]);
+});
+
 test('MCP group rests skip full actors without applying recovery to the source snapshot', async () => {
   const { pf1eRuleset } = await import('../../src/rulesets/pf1e/index.js');
   const { runtime, world, commits } = createHarness({ getRuleset: () => pf1eRuleset });

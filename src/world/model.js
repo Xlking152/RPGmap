@@ -1,3 +1,4 @@
+import { mergeWorldStatusDefinitions } from './status-definitions.js';
 import { canonicalAttackAreas } from './attack-anchors.js';
 import { normalizeActorDocument } from '../actor/index.js';
 import { removeStaleItemLights } from '../actor/item-light.js';
@@ -41,17 +42,6 @@ function object(value) {
 
 function array(value) {
   return Array.isArray(value) ? value : [];
-}
-
-function rulesetStatusDefinitions(value, ruleset) {
-  const source = array(value);
-  const builtIns = array(ruleset?.statuses?.definitions).map(definition => ({ ...clone(definition), builtIn: true }));
-  if (!builtIns.length) return clone(source);
-  const builtInIds = new Set(builtIns.map(definition => String(definition.id)));
-  const custom = source
-    .filter(definition => definition && !builtInIds.has(String(definition.id)))
-    .map(definition => ({ ...clone(definition), builtIn: false }));
-  return [...builtIns, ...custom];
 }
 
 function mapMetadata(mapPackage = {}) {
@@ -226,7 +216,7 @@ export function normalizeWorldV2(raw, { mapPackage = null, ruleset = null } = {}
     ...(nextWorldSettings ? { settings: nextWorldSettings } : {}),
     activeSceneId,
     actors,
-    statusDefinitions: rulesetStatusDefinitions(source.statusDefinitions, ruleset),
+    statusDefinitions: mergeWorldStatusDefinitions(source.statusDefinitions, ruleset?.statuses?.definitions),
     journals: normalizeJournalCollection(source.journals),
     scenes,
     createdAt: text(source.createdAt, now),

@@ -11,10 +11,18 @@ import { schoolGlyph, spellRecipe } from './spell-recipes.js';
 export { registerPf1eSpells, pf1eSpellMetadata, pf1eSpellIndexItem } from './spell-index.js';
 
 const catalog = new Map();
+const publicReferences = new Map();
+// Only trusted preset aliases point to catalogue definitions. Keep the
+// actual casting id unchanged for legacy books, slots and action profiles.
+export const spellReferenceId = id => pf1eSpellMetadata(id)?.id || publicReferences.get(id) || id;
 function add(name, level, range, detail = {}) {
   const spell = { name, level, range, ...detail };
   if (detail.alias) catalog.set('pf1e-' + detail.alias, { ...spell, level: detail.presetLevel ?? level });
-  if (!detail.presetOnly) catalog.set('chm-spell-' + name.replace('：', '-'), spell);
+  if (!detail.presetOnly) {
+    const ref = 'chm-spell-' + name.replace('：', '-');
+    catalog.set(ref, spell);
+    if (detail.alias) publicReferences.set('pf1e-' + detail.alias, ref);
+  }
 }
 const single = (formula, element) => ({ formula, element });
 const boost = (status, rounds, note) => ({ boost: true, status, rounds, note });

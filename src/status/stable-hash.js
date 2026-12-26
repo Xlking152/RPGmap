@@ -7,7 +7,7 @@ function stableValue(value) {
       .map((key) => [key, stableValue(value[key])])
   );
 }
-function stableStringify(value) {
+export function stableStringify(value) {
   return JSON.stringify(stableValue(value));
 }
 const stableHashMemo = new Map();
