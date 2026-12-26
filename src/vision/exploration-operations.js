@@ -90,8 +90,13 @@ export function createExplorationOperationCapture({ sourceIds = [], ruleset, map
       const positions = movementTypes.has(operation.type) || operation.type === 'token.upsert'
         ? new Map((scene?.tokens || []).filter(token => watched.has(String(token.id))).map(token => [String(token.id), token])) : null;
       const status = operation.type.startsWith('status.');
-      return { sceneId, positions, definitions: status ? worldOf(state)?.statusDefinitions : null,
-        perceptions: status ? new Map([...watched].map(tokenId => [tokenId, describe(state, tokenId, worldOf(state)?.activeSceneId)])) : null };
+      // Revealing a target changes its audience. Only schedule a new Fog write
+      // if a ruleset also changed what a watched source can perceive.
+      const visibilityOnly = operation.type === 'token.access.patch'
+        && Object.hasOwn(operation.payload?.patch || {}, 'visibility')
+        && Object.keys(operation.payload.patch).every(key => key === 'visibility');
+      return { sceneId, positions, visibilityOnly, definitions: status ? worldOf(state)?.statusDefinitions : null,
+        perceptions: status || visibilityOnly ? new Map([...watched].map(tokenId => [tokenId, describe(state, tokenId, worldOf(state)?.activeSceneId)])) : null };
     },
     onOperationApplied({ state, operation, results, prepared }) {
       const sceneId = prepared.sceneId;
@@ -119,7 +124,7 @@ export function createExplorationOperationCapture({ sourceIds = [], ruleset, map
         || /^token\.(?:access|actorDelta|light)/.test(operation.type) || /^actor\./.test(operation.type));
       if (refresh || status) for (const tokenId of watched) {
         const source = describe(state, tokenId, worldOf(state)?.activeSceneId);
-        if (refresh || perceptionKey(prepared.perceptions?.get(tokenId)) !== perceptionKey(source)
+        if ((refresh && !prepared.visibilityOnly) || perceptionKey(prepared.perceptions?.get(tokenId)) !== perceptionKey(source)
           || statusHasPerceptionEffect(operation, state, prepared.definitions, source)) append(state, source, [source]);
       }
     },

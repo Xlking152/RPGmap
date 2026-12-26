@@ -41,6 +41,28 @@ test('mixed movement and door changes capture geometry at each accepted operatio
   assert.equal(move.context.occluders[0].polygons[0].length > 0, true);
 });
 
+test('revealing a target does not queue a competing Fog commit unless perception changes', () => {
+  const state = fixture(), scene = state.preferences.worldV2.scenes[0];
+  const target = { ...scene.tokens[0], id: 'target', visibility: { mode: 'hidden' } };
+  scene.tokens.push(target);
+  const events = capture();
+  const reveal = { type: 'token.access.patch', payload: { sceneId: scene.id, tokenId: target.id,
+    patch: { visibility: { mode: 'public', userIds: [] } } } };
+  step(events, state, reveal, () => Object.assign(target, reveal.payload.patch));
+  assert.deepEqual(events.events, []);
+
+  const conditional = createExplorationOperationCapture({ sourceIds: ['source'], mapForScene: () => map,
+    describeVision: (_, { scene }) => ({ rangeMeters: scene.tokens[1].visibility.mode === 'public' ? 120 : 60 }) });
+  target.visibility = { mode: 'hidden' };
+  step(conditional, state, reveal, () => Object.assign(target, reveal.payload.patch));
+  assert.deepEqual(conditional.events.map(event => event.vision.rangeMeters), [120]);
+
+  const patch = { ...reveal.payload.patch, vision: { enabled: true, rangeOverrideMeters: 75 } };
+  step(events, state, { type: 'token.access.patch', payload: { sceneId: scene.id, tokenId: 'source', patch } },
+    () => Object.assign(scene.tokens[0], patch));
+  assert.deepEqual(events.events.map(event => event.vision.rangeMeters), [75]);
+});
+
 test('perception status changes explore their current circle without invalidating earlier paths', () => {
   const state = fixture(), events = capture();
   step(events, state, { type: 'token.move', payload: { sceneId: 'scene', tokenId: 'source', x: 80, y: 50 } },
