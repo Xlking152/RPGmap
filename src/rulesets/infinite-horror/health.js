@@ -64,21 +64,19 @@ export function normalizeHealthRuntime(raw, {
     ? raw.mode
     : defaultMode;
   const maxOverride = optionalNonNegativeInt(raw?.maxOverride, optionalNonNegativeInt(legacyMaxOverride));
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createHealthRuntime({ mode, max, simpleCurrent, maxOverride });
   }
   const limit = nonNegativeInt(max);
-  const next = {
-    ...structuredClone(raw),
-    mode,
-    maxOverride,
-    wounds: normalizeWounds(raw.wounds, limit),
-  };
-  if (mode === HEALTH_MODE_SIMPLE) {
-    next.current = clamp(nonNegativeInt(raw.current, simpleCurrent), 0, limit);
-  } else {
-    delete next.current;
-  }
+  const next = structuredClone(raw);
+  delete next.temp;
+  delete next.nonlethal;
+  delete next.stabilizedAt;
+  next.mode = mode;
+  next.maxOverride = maxOverride;
+  next.wounds = normalizeWounds(raw.wounds, limit);
+  if (mode === HEALTH_MODE_SIMPLE) next.current = clamp(nonNegativeInt(raw.current, simpleCurrent), 0, limit);
+  else delete next.current;
   return next;
 }
 
@@ -196,25 +194,21 @@ export function applySimpleHealing(current, amount, max) {
 export function switchHealthMode(runtime, nextMode, { max = 0 } = {}) {
   const limit = nonNegativeInt(max);
   const currentState = resolveHealth(runtime, { max: limit });
-  const maxOverride = optionalNonNegativeInt(runtime?.maxOverride);
-  if (nextMode === HEALTH_MODE_WOUND_TRACK) {
-    const healthy = currentState.mode === HEALTH_MODE_WOUND_TRACK ? currentState.healthy : currentState.current;
-    return {
-      runtime: {
-        mode: HEALTH_MODE_WOUND_TRACK,
-        maxOverride,
-        wounds: { bashing: Math.max(0, limit - healthy), lethal: 0, aggravated: 0 },
-      },
-    };
+  const next = normalizeHealthRuntime(runtime, { max: limit });
+  if (currentState.mode === nextMode || ![HEALTH_MODE_WOUND_TRACK, HEALTH_MODE_SIMPLE].includes(nextMode)) {
+    return { runtime: next };
   }
-  return {
-    runtime: {
-      mode: HEALTH_MODE_SIMPLE,
-      maxOverride,
-      current: currentState.healthy,
-      wounds: { bashing: currentState.bashing || 0, lethal: currentState.lethal || 0, aggravated: currentState.aggravated || 0 },
-    },
-  };
+  next.mode = nextMode;
+  if (nextMode === HEALTH_MODE_WOUND_TRACK) {
+    const missing = Math.max(0, limit - currentState.current);
+    const { bashing, lethal, aggravated } = next.wounds;
+    // A round trip without any HP change must not turn all injuries into bashing.
+    if (bashing + lethal + aggravated !== missing) {
+      Object.assign(next.wounds, { bashing: missing, lethal: 0, aggravated: 0 });
+    }
+    delete next.current;
+  } else next.current = currentState.healthy;
+  return { runtime: next };
 }
 
 function injuryStateLabel(state) {
@@ -264,7 +258,7 @@ function describeHealth(state) {
       status,
       danger: Boolean(state?.dead || state?.unconscious),
       title: '生命值',
-      help: '当前生命与生命上限均由 Ruleset Health Runtime 管理，不再经过 Resource 系统。',
+      help: '普通模式下，伤害与恢复直接改变当前生命。',
       segments: state ? [{ id: 'current', label: '当前生命', value: state.current, color: '#4b9f69' }] : [],
       fields: state ? [
         healthField('current', '当前生命', state.current, value => ({ type: 'set-current', value }), { max: state.max }),
@@ -277,7 +271,7 @@ function describeHealth(state) {
     status: `${status}${state.deteriorating ? ' · 每轮伤势恶化规则请由操作者确认后处理' : ''}`,
     danger: Boolean(state.dead || state.unconscious),
     title: '生命值 · B/L/A 伤势槽',
-    help: '伤害由右侧“聊天 → 伤害”应用。生命上限与 B/L/A 伤势均由 Ruleset Health Runtime 保存；盔甲、硬度、DR、临时生命等前置步骤由具体效果处理。',
+    help: '按冲击、严重、恶性分别记录伤势。结算伤害时，请先扣除适用的减免。',
     segments: [
       { id: 'healthy', label: '完好', value: state.healthy, color: '#4b9f69' },
       { id: 'bashing', label: '冲击 B', value: state.bashing, color: '#d9b84a' },
@@ -294,12 +288,6 @@ function describeHealth(state) {
 }
 
 const DAMAGE_TYPES = Object.freeze([
-  Object.freeze({ id: DAMAGE_BASHING, label: '冲击 B' }),
-  Object.freeze({ id: DAMAGE_LETHAL, label: '严重 L' }),
-  Object.freeze({ id: DAMAGE_AGGRAVATED, label: '恶性 A' }),
-]);
-
-const HEALING_TYPES = Object.freeze([
   Object.freeze({ id: DAMAGE_BASHING, label: '冲击 B' }),
   Object.freeze({ id: DAMAGE_LETHAL, label: '严重 L' }),
   Object.freeze({ id: DAMAGE_AGGRAVATED, label: '恶性 A' }),
@@ -406,7 +394,7 @@ export const INFINITE_HORROR_HEALTH = Object.freeze({
         help: '输入已经完成防御、减免等前置处理后的结算伤害。伤势生命槽按 B / L / A 规则处理；普通 HP 模式直接扣除同等数值。',
       }),
       healing: Object.freeze({
-        defaultType: DAMAGE_LETHAL, types: HEALING_TYPES, inputPlaceholder: '实际恢复生命槽',
+        defaultType: DAMAGE_LETHAL, types: DAMAGE_TYPES, inputPlaceholder: '实际恢复生命槽',
         submitLabel: '恢复所选角色', unitLabel: '生命槽', overflowLabel: '没有对应伤势或已恢复至上限，未生效',
         noEffectMessage: '恢复生命：所选角色没有可恢复的伤势',
         blockedMessages: Object.freeze({ dead: '恢复生命：目标已死亡；普通恢复不能代替复活' }),

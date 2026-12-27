@@ -1,0 +1,70 @@
+<svg width="1024" height="1024" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+ <title>PF1e 核心职业徽章</title>
+ <desc>RPGmap UI, symbols from Lucide. See LICENSE-lucide.txt</desc>
+ <g transform="translate(0 0)">
+  <linearGradient id="fill-barbarian" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#c78467"/><stop offset="1" stop-color="#8f5448"/></linearGradient>
+  <path fill="url(#fill-barbarian)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 12-8.381 8.38a1 1 0 0 1-3.001-3L11 9"></path><path d="M15 15.5a.5.5 0 0 0 .5.5A6.5 6.5 0 0 0 22 9.5a.5.5 0 0 0-.5-.5h-1.672a2 2 0 0 1-1.414-.586l-5.062-5.062a1.205 1.205 0 0 0-1.704 0L9.352 5.648a1.205 1.205 0 0 0 0 1.704l5.062 5.062A2 2 0 0 1 15 13.828z"></path></svg>
+ </g>
+ <g transform="translate(256 0)">
+  <linearGradient id="fill-bard" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#d5a250"/><stop offset="1" stop-color="#a16b2a"/></linearGradient>
+  <path fill="url(#fill-bard)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+ </g>
+ <g transform="translate(512 0)">
+  <linearGradient id="fill-cleric" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#4da690"/><stop offset="1" stop-color="#217a6d"/></linearGradient>
+  <path fill="url(#fill-cleric)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
+ </g>
+ <g transform="translate(768 0)">
+  <linearGradient id="fill-druid" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#4da690"/><stop offset="1" stop-color="#217a6d"/></linearGradient>
+  <path fill="url(#fill-druid)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
+ </g>
+ <g transform="translate(0 256)">
+  <linearGradient id="fill-fighter" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#758da2"/><stop offset="1" stop-color="#465a70"/></linearGradient>
+  <path fill="url(#fill-fighter)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"></polyline><line x1="13" x2="19" y1="19" y2="13"></line><line x1="16" x2="20" y1="16" y2="20"></line><line x1="19" x2="21" y1="21" y2="19"></line><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"></polyline><line x1="5" x2="9" y1="14" y2="18"></line><line x1="7" x2="4" y1="17" y2="20"></line><line x1="3" x2="5" y1="19" y2="21"></line></svg>
+ </g>
+ <g transform="translate(256 256)">
+  <linearGradient id="fill-monk" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#b8986d"/><stop offset="1" stop-color="#8a6a45"/></linearGradient>
+  <path fill="url(#fill-monk)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
+ </g>
+ <g transform="translate(512 256)">
+  <linearGradient id="fill-paladin" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#d5a250"/><stop offset="1" stop-color="#a16b2a"/></linearGradient>
+  <path fill="url(#fill-paladin)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
+ </g>
+ <g transform="translate(768 256)">
+  <linearGradient id="fill-ranger" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#4da690"/><stop offset="1" stop-color="#217a6d"/></linearGradient>
+  <path fill="url(#fill-ranger)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 3h4v4"></path><path d="M18.575 11.082a13 13 0 0 1 1.048 9.027 1.17 1.17 0 0 1-1.914.597L14 17"></path><path d="M7 10 3.29 6.29a1.17 1.17 0 0 1 .6-1.91 13 13 0 0 1 9.03 1.05"></path><path d="M7 14a1.7 1.7 0 0 0-1.207.5l-2.646 2.646A.5.5 0 0 0 3.5 18H5a1 1 0 0 1 1 1v1.5a.5.5 0 0 0 .854.354L9.5 18.207A1.7 1.7 0 0 0 10 17v-2a1 1 0 0 0-1-1z"></path><path d="M9.707 14.293 21 3"></path></svg>
+ </g>
+ <g transform="translate(0 512)">
+  <linearGradient id="fill-rogue" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#73a7c6"/><stop offset="1" stop-color="#386d92"/></linearGradient>
+  <path fill="url(#fill-rogue)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 11c-1.5 0-2.5.5-3 2"></path><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"></path><path d="M6 11c1.5 0 2.5.5 3 2"></path></svg>
+ </g>
+ <g transform="translate(256 512)">
+  <linearGradient id="fill-sorcerer" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#c78467"/><stop offset="1" stop-color="#8f5448"/></linearGradient>
+  <path fill="url(#fill-sorcerer)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"></path></svg>
+ </g>
+ <g transform="translate(512 512)">
+  <linearGradient id="fill-wizard" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#a689c6"/><stop offset="1" stop-color="#745696"/></linearGradient>
+  <path fill="url(#fill-wizard)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <svg x="66" y="66" class="ui-icon" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"></path><path d="m14 7 3 3"></path><path d="M5 6v4"></path><path d="M19 14v4"></path><path d="M10 2v2"></path><path d="M7 8H3"></path><path d="M21 16h-4"></path><path d="M11 3H9"></path></svg>
+ </g>
+</svg>

@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "status": "reused",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      2,
+      316,
+      629,
+      943
+    ],
+    "y": [
+      2,
+      315,
+      629,
+      942
+    ],
+    "side": 308
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "molten-fireball",
+      "label": "焰尾火球",
+      "uses": [
+        {"name":"火球术","rulesetId":"pf1e","category":"spells","id":"chm-spell-火球术"},
+        {"name":"高等炽焰法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flaming-sphere-greater"},
+        {"name":"延迟爆裂火球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-delayed-blast-fireball"},
+        {"name":"炽焰法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flaming-sphere"},
+        {"name":"精控火球术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-controlled-fireball"},
+        {"name":"火球术（3环）","rulesetId":"pf1e","category":"spells","id":"pf1e-fireball"}
+      ]
+    },
+    "1-2": {
+      "iconId": "storm-bolt",
+      "label": "风暴闪电",
+      "uses": [
+        {"name":"闪电束","rulesetId":"pf1e","category":"spells","id":"chm-spell-闪电束"},
+        {"name":"震荡法术","rulesetId":"pf1e","category":"features","id":"chm-feat-震荡法术"},
+        {"name":"暴雷法术","rulesetId":"pf1e","category":"features","id":"chm-feat-暴雷法术"},
+        {"name":"雷牙之主","rulesetId":"pf1e","category":"features","id":"chm-trait-雷牙之主"},
+        {"name":"闪电束（3环）","rulesetId":"pf1e","category":"spells","id":"pf1e-lightning-bolt"}
+      ]
+    },
+    "1-3": {
+      "iconId": "soaring-wing",
+      "label": "掠风白翼",
+      "uses": [
+        {"name":"飞行","rulesetId":"pf1e","category":"skills","id":"fly"},
+        {"name":"飞行术","rulesetId":"pf1e","category":"spells","id":"chm-spell-飞行术"},
+        {"name":"白鹤拳","rulesetId":"pf1e","category":"features","id":"chm-feat-白鹤拳"},
+        {"name":"白鹤弹腿","rulesetId":"pf1e","category":"features","id":"chm-feat-白鹤弹腿"}
+      ]
+    },
+    "1-4": {
+      "iconId": "daylight-rune",
+      "label": "日光轮",
+      "uses": [
+        {"name":"昼明术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-daylight"}
+      ]
+    },
+    "2-1": {
+      "iconId": "swift-runner",
+      "label": "疾行残影",
+      "uses": [
+        {"name":"加速术","rulesetId":"pf1e","category":"spells","id":"chm-spell-加速术"},
+        {"name":"追寻者","rulesetId":"pf1e","category":"features","id":"chm-trait-追寻者"},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"bbn-fast-movement","family":true},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"bloodrager-1-4","family":true},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-1-1","family":true},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"monk-3-1","family":true},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"unchained-monk-3-1","family":true},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"prestige-686-2-1","family":true},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"arch-spiritualist-1041-2-grant-3","family":true},
+        {"name":"快速移动","rulesetId":"pf1e","category":"features","id":"arch-brawler-2080-15-grant-7","family":true},
+        {"name":"加速","rulesetId":"pf1e","category":"statuses","id":"pf1e-haste","family":true},
+        {"name":"加速术（3环）","rulesetId":"pf1e","category":"spells","id":"pf1e-haste","family":true},
+        {"name":"谨慎撤退","rulesetId":"pf1e","category":"actions","id":"pf1e-power-withdraw","family":true}
+      ]
+    },
+    "2-2": {
+      "iconId": "dispel-ward",
+      "label": "破除法阵",
+      "uses": [
+        {"name":"解除魔法","rulesetId":"pf1e","category":"spells","id":"chm-spell-解除魔法"}
+      ]
+    },
+    "2-3": {
+      "iconId": "watchful-eye",
+      "label": "凝视之眼",
+      "uses": [
+        {"name":"察觉","rulesetId":"pf1e","category":"skills","id":"perception"},
+        {"name":"秘法视力","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-arcane-sight"},
+        {"name":"警觉","rulesetId":"pf1e","category":"features","id":"chm-feat-警觉"},
+        {"name":"警戒之眼","rulesetId":"pf1e","category":"features","id":"chm-trait-警戒之眼"},
+        {"name":"好奇猫","rulesetId":"pf1e","category":"features","id":"chm-trait-好奇猫"},
+        {"name":"谨小慎微","rulesetId":"pf1e","category":"features","id":"chm-trait-谨小慎微"},
+        {"name":"注意背后","rulesetId":"pf1e","category":"features","id":"chm-feat-注意背后"},
+        {"name":"谛听","rulesetId":"pf1e","category":"features","id":"chm-trait-谛听"},
+        {"name":"陷阱感","rulesetId":"pf1e","category":"features","id":"bbn-trap-sense","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+2","rulesetId":"pf1e","category":"features","id":"barbarian-6-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+3","rulesetId":"pf1e","category":"features","id":"barbarian-9-1","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+4","rulesetId":"pf1e","category":"features","id":"barbarian-12-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+5","rulesetId":"pf1e","category":"features","id":"barbarian-15-1","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+6","rulesetId":"pf1e","category":"features","id":"barbarian-18-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+1","rulesetId":"pf1e","category":"features","id":"rogue-3-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+2","rulesetId":"pf1e","category":"features","id":"rogue-6-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+3","rulesetId":"pf1e","category":"features","id":"rogue-9-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+4","rulesetId":"pf1e","category":"features","id":"rogue-12-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+5","rulesetId":"pf1e","category":"features","id":"rogue-15-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+6","rulesetId":"pf1e","category":"features","id":"rogue-18-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+1","rulesetId":"pf1e","category":"features","id":"investigator-3-3","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+2","rulesetId":"pf1e","category":"features","id":"investigator-6-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+3","rulesetId":"pf1e","category":"features","id":"investigator-9-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+4","rulesetId":"pf1e","category":"features","id":"investigator-12-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+5","rulesetId":"pf1e","category":"features","id":"investigator-15-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+6","rulesetId":"pf1e","category":"features","id":"investigator-18-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+1","rulesetId":"pf1e","category":"features","id":"prestige-751-1-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+2","rulesetId":"pf1e","category":"features","id":"prestige-751-4-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+3","rulesetId":"pf1e","category":"features","id":"prestige-751-7-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+4","rulesetId":"pf1e","category":"features","id":"prestige-751-10-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-2-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-5-2","family":true,"aliases":["陷阱感知"]},
+        {"name":"陷阱感知+3","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-8-1","family":true,"aliases":["陷阱感知"]},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"rog-trapfinding","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"investigator-1-3","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"unchained-rogue-1-3","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"slayer-slayer-5","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"prestige-751-1-1","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"prestige-788-2-2","family":true},
+        {"name":"陷阱感知","rulesetId":"pf1e","category":"features","id":"arch-bard-260-54-grant-9","family":true},
+        {"name":"陷阱感知","rulesetId":"pf1e","category":"features","id":"arch-bard-260-160-grant-3","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"arch-ranger-291-101-grant-3","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"arch-alchemist-308-133-grant-2","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"arch-alchemist-309-34-grant-2","family":true},
+        {"name":"陷阱感知","rulesetId":"pf1e","category":"features","id":"arch-occultist-1184-44-grant-2","family":true},
+        {"name":"寻找陷阱","rulesetId":"pf1e","category":"features","id":"arch-hunter-1470-0-grant-1","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "acid-splash",
+      "label": "翡翠酸液",
+      "uses": [
+        {"name":"酸液飞溅（0环）","rulesetId":"pf1e","category":"spells","id":"pf1e-acid-splash"}
+      ]
+    },
+    "3-1": {
+      "iconId": "silver-sword",
+      "label": "金柄长剑",
+      "uses": [
+        {"name":"长剑","rulesetId":"pf1e","category":"actions","id":"pf1e-longsword"},
+        {"name":"长剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-长剑"},
+        {"name":"高等武器专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-高等武器专攻"},
+        {"name":"高等武器专精","rulesetId":"pf1e","category":"features","id":"chm-feat-高等武器专精"},
+        {"name":"武器专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-武器专攻"},
+        {"name":"武器专精","rulesetId":"pf1e","category":"features","id":"chm-feat-武器专精"},
+        {"name":"和平武器","rulesetId":"pf1e","category":"features","id":"chm-trait-和平武器"},
+        {"name":"慈悲之刃","rulesetId":"pf1e","category":"features","id":"chm-trait-慈悲之刃"},
+        {"name":"恭敬的使用者","rulesetId":"pf1e","category":"features","id":"chm-trait-恭敬的使用者"},
+        {"name":"家传武器","rulesetId":"pf1e","category":"features","id":"chm-trait-家传武器"},
+        {"name":"猎魔师","rulesetId":"pf1e","category":"features","id":"chm-trait-猎魔师"},
+        {"name":"制裁邪恶","rulesetId":"pf1e","category":"features","id":"pal-smite-evil","family":true},
+        {"name":"制裁邪恶2/天","rulesetId":"pf1e","category":"features","id":"paladin-4-2","family":true,"aliases":["制裁邪恶"]},
+        {"name":"制裁邪恶3/天","rulesetId":"pf1e","category":"features","id":"paladin-7-1","family":true,"aliases":["制裁邪恶"]},
+        {"name":"制裁邪恶4/天","rulesetId":"pf1e","category":"features","id":"paladin-10-1","family":true,"aliases":["制裁邪恶"]},
+        {"name":"制裁邪恶5/天","rulesetId":"pf1e","category":"features","id":"paladin-13-1","family":true,"aliases":["制裁邪恶"]},
+        {"name":"制裁邪恶6/天","rulesetId":"pf1e","category":"features","id":"paladin-16-1","family":true,"aliases":["制裁邪恶"]},
+        {"name":"制裁邪恶7/天","rulesetId":"pf1e","category":"features","id":"paladin-19-1","family":true,"aliases":["制裁邪恶"]},
+        {"name":"武器专攻","rulesetId":"pf1e","category":"features","id":"feat-weapon-focus","family":true},
+        {"name":"武器专攻","rulesetId":"pf1e","category":"features","id":"fighter-feat-8","family":true},
+        {"name":"制裁邪恶","rulesetId":"pf1e","category":"features","id":"prestige-extra-2263-1-3-2","family":true},
+        {"name":"武器专攻","rulesetId":"pf1e","category":"features","id":"arch-magus-330-77-grant-1","family":true},
+        {"name":"制裁邪恶","rulesetId":"pf1e","category":"features","id":"arch-paladin-1196-21-grant-3","family":true},
+        {"name":"制裁邪恶","rulesetId":"pf1e","category":"features","id":"arch-paladin-1196-41-grant-2","family":true},
+        {"name":"长剑","rulesetId":"pf1e","category":"items","id":"preset-longsword","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "arched-bow",
+      "label": "长弓与箭",
+      "uses": [
+        {"name":"长弓","rulesetId":"pf1e","category":"actions","id":"pf1e-longbow"},
+        {"name":"长弓","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-长弓"},
+        {"name":"复合长弓","rulesetId":"pf1e","category":"actions","id":"chm-weapon-复合长弓","family":true},
+        {"name":"复合短弓","rulesetId":"pf1e","category":"actions","id":"chm-weapon-复合短弓","family":true},
+        {"name":"短弓","rulesetId":"pf1e","category":"actions","id":"chm-weapon-短弓","family":true},
+        {"name":"复合长弓","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-复合长弓","family":true},
+        {"name":"复合短弓","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-复合短弓","family":true},
+        {"name":"短弓","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-短弓","family":true},
+        {"name":"短弓","rulesetId":"pf1e","category":"actions","id":"goblin-shortbow","family":true},
+        {"name":"长弓","rulesetId":"pf1e","category":"items","id":"preset-longbow","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "arcane-shield",
+      "label": "银盾",
+      "uses": [
+        {"name":"护盾术（1环）","rulesetId":"pf1e","category":"spells","id":"pf1e-shield"},
+        {"name":"护盾术","rulesetId":"pf1e","category":"statuses","id":"pf1e-shield"}
+      ]
+    },
+    "3-4": {
+      "iconId": "crimson-potion",
+      "label": "红色药水",
+      "uses": [
+        {"name":"治疗轻伤药水","rulesetId":"pf1e","category":"items","id":"preset-potion-clw"},
+        {"name":"变通者","rulesetId":"pf1e","category":"features","id":"chm-trait-变通者"},
+        {"name":"配药师","rulesetId":"pf1e","category":"features","id":"chm-trait-配药师"},
+        {"name":"调制药剂","rulesetId":"pf1e","category":"features","id":"chm-feat-调制药剂"},
+        {"name":"食尸癖","rulesetId":"pf1e","category":"features","id":"chm-trait-食尸癖"},
+        {"name":"千杯不醉","rulesetId":"pf1e","category":"features","id":"chm-trait-千杯不醉"},
+        {"name":"炼化师","rulesetId":"pf1e","category":"features","id":"chm-trait-炼化师"},
+        {"name":"酿酒师","rulesetId":"pf1e","category":"features","id":"chm-trait-酿酒师"},
+        {"name":"突变药剂","rulesetId":"pf1e","category":"features","id":"alchemist-1-4","family":true},
+        {"name":"突变药剂","rulesetId":"pf1e","category":"features","id":"alchemist-discoveries-43","family":true},
+        {"name":"突变药剂","rulesetId":"pf1e","category":"features","id":"arch-fighter-276-252-grant-1","family":true},
+        {"name":"突变药剂","rulesetId":"pf1e","category":"features","id":"arch-alchemist-309-393-grant-1","family":true},
+        {"name":"突变药剂","rulesetId":"pf1e","category":"features","id":"arch-alchemist-309-561-grant-2","family":true},
+        {"name":"突变药剂","rulesetId":"pf1e","category":"features","id":"arch-brawler-365-8-grant-1","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "grey-wolf",
+      "label": "灰狼",
+      "uses": [
+        {"name":"灰狼","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-wolf"}
+      ]
+    },
+    "4-2": null,
+    "4-3": null,
+    "4-4": {
+      "iconId": "goblin-warrior",
+      "label": "地精战士",
+      "uses": [
+        {"name":"地精战士","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-goblin-warrior"}
+      ]
+    }
+  }
+}

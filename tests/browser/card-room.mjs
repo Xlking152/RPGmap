@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { withCardWorlds, cardCharacters } from '../helpers/card-worlds.js';
 import { PF1E_ACTION_PRESETS } from '../../src/rulesets/pf1e/actions.js';
+import { checkBattleDeckRooms } from './battle-deck-room.mjs';
 
 // This function runs in Chrome against the compiled web client and a real
 // managed world. No imports, mocked fetch, injected UI or model changes here.
@@ -71,10 +72,41 @@ async function play({login,cards,spell}) {
     }
     check(qi()===6,'Reading spent qi');
   };
-  await click('[data-directory-tab=compendium]');
-  // Verify the original category still leads to the same public rule text.
-  await click('[data-compendium-open-browser=""]');
-  await click('[data-cb-category=spells]');
+  check(!query('[data-directory-tab=compendium]'),'Legacy duplicate compendium');
+  await click('[data-compendium-browser-tool]');
+  const shelf = await wait(()=>query('[data-cb-folder=classes]'),'core folders');
+  check(shelf.textContent.includes('11 个职业'),'Missing core careers');
+  check(query('[data-cb-folder=skills]').textContent.includes('35 项技能'),'Missing PF1e skills');
+  check(Boolean(query('[data-cb-import]'))!==player,'GM library controls');
+  await click('[data-cb-mode=type]');
+  check(!query('[data-cb-all-folders]').hidden,'Type directory is truncated');
+  await click('[data-cb-all-folders]');
+  check(query('[data-cb-folder=actions]') && query('[data-cb-folder=monsters]'),'Missing additional categories');
+  await click('[data-cb-back]');
+  await click('[data-cb-folder=classes]');
+  await wait(()=>all('.cb-emblem').length===11 && all('.cb-emblem').every(img=>img.naturalWidth===128),'packaged career badges');
+  await click('[data-cb-back]');
+  await click('[data-cb-folder=skills]');
+  await wait(()=>query('[data-cb-item-id=climb] .cb-art')?.naturalWidth===128,'packaged skill image');
+  await click('[data-cb-item-id=climb]');
+  await click('[data-cb-grant]');
+  await click('[data-cb-cancel]');
+  check(!api.world.get().actors.find(a=>a.id==='hero').system.skills.some(s=>s.id==='climb'),'Cancel wrote a skill');
+  await click('[data-cb-dismiss]');
+  const alias=query('[data-cb-search]');
+  alias.value='医术';
+  alias.dispatchEvent(new Event('input',{bubbles:true}));
+  await wait(()=>query('[data-cb-item-id=heal]'),'skill alias from package captions');
+  await click('[data-cb-back]');
+  await click('[data-cb-back]');
+  await click('[data-cb-folder=spells]');
+  await click('[data-cb-view=list]');
+  const listFilter = query('[data-cb-filter=spellClass]');
+  listFilter.value='法师';
+  listFilter.dispatchEvent(new Event('change',{bubbles:true}));
+  await click('[data-cb-view=grid]');
+  check(query('[data-cb-filter=spellClass]').value==='法师','Lost class filter when switching views');
+  await click('[data-cb-reset]');
   const oldSearch = query('[data-cb-search]');
   oldSearch.value = spell.name;
   oldSearch.dispatchEvent(new Event('input',{bubbles:true}));
@@ -89,6 +121,23 @@ async function play({login,cards,spell}) {
   check(query(selector).classList.contains('active'),'Search lost the selected result');
   await click('[data-cb-card-detail]');
   await read('dialog[open][aria-label="规则卡详情"] .rc-face',spell);
+  const panel='.rc-book[open] ';
+  const original=query(panel+'[data-rb-text]');
+  check(original?.textContent===spell.description,'Original text changed in the reader');
+  const beforeReading=JSON.stringify(actor().system);
+  await click(panel+'[data-rb=larger]');
+  check(parseFloat(getComputedStyle(original).fontSize)>18,'Reader font adjustment failed');
+  await click(panel+'[data-rb=range]');
+  check(query(panel+'.rb-chart') && query(panel+'.rb-sequence').textContent.includes('10d6'),'Wrong fireball chart or damage limit');
+  await click(panel+'[data-rb-tab=actor]');
+  check(query(panel+'.rb-apply'),'Actor projection not available');
+  await click(panel+'[data-rb-tab=settings]');
+  check(query(panel+'.rb-fields').textContent.includes('反射') && query(panel+'[data-rb=copy]'),'Missing reference settings');
+  await click(panel+'[data-rb-module=scene]');
+  check(query(panel+'.rb-fields').textContent.includes('场景破坏'),'Missing resolved scene settings');
+  await click(panel+'[data-rb-tab=origin]');
+  check(query(panel+'[data-rb-text]').textContent===spell.description,'Switching pages lost the book text');
+  check(JSON.stringify(actor().system)===beforeReading,'Consulting a card mutated the character');
   await click('dialog[open][aria-label="规则卡详情"] [data-rc-close]');
   oldSearch.value = 'missing-spell-for-card-review';
   oldSearch.dispatchEvent(new Event('input',{bubbles:true}));
@@ -103,7 +152,8 @@ async function play({login,cards,spell}) {
       const params = new URL(entry.name).searchParams;
       return {view:params.get('view'),ids:params.getAll('cardId'),bytes:entry.encodedBodySize,decoded:entry.decodedBodySize};
     });
-  await click('[data-compendium-open-browser=cards]');
+  await click('[data-compendium-browser-tool]');
+  await click('[data-compendium-browser]:not([hidden]) [data-cb-cards]');
   const nav = await wait(()=>query('.rc-catalogue[open] [data-row]')?.closest('dialog'),'catalogue');
   check(Boolean(nav.querySelector('[data-rc=studio]'))!==player,'GM editor access');
   check(nav.querySelector('[data-count]').textContent.includes('2684'),'Missing original built-ins '+nav.querySelector('[data-count]').textContent);
@@ -141,6 +191,9 @@ async function play({login,cards,spell}) {
     if (pick) nav.querySelector('[data-pick]').click();
   };
   await search(spell,false);
+  await click('.rc-catalogue [data-rc=read]');
+  await read('.rc-book[open] .rc-face',spell);
+  await click('.rc-book[open] [data-rc-close]');
   if (!player) {
     await wait(()=>cardRequests().some(r=>r.view==='detail'),'first single-card request');
     const detail = cardRequests().filter(r=>r.view==='detail');
@@ -222,7 +275,56 @@ async function play({login,cards,spell}) {
       await read(detail+' .rc-face',card);
       if (!keep) await click(detail+' [data-rc-close]');
     };
-    await api.entities.openToken('tok-hero');
+    const beforeChecks=JSON.stringify(actor().system);
+    await api.entities.openToken('tok-hero','checks');
+    await wait(()=>query('.jr-sheet .jc-row[data-skill-id=climb]'),'journal skills');
+    check(all('.jr-axes [data-radar-axis]').length===6,'PF1e radar');
+    const totalSkills=all('.jc-table [data-check-state]').length;
+    check(totalSkills>=35,'PF1e full list');
+    const journalSearch=query('.jc-table [data-sheet-skill-search]');
+    journalSearch.focus();
+    journalSearch.value='pa';
+    journalSearch.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+    check(all('.jc-table [data-check-state]').length===totalSkills,'Filtering interrupted composition');
+    journalSearch.value='攀爬';
+    journalSearch.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'攀爬'}));
+    check(document.activeElement===journalSearch && all('.jc-table [data-check-state]').length===1,'IME filter lost focus or results');
+    await click('.jc-table [data-check-reset]');
+    check(all('.jc-table [data-check-state]').length===totalSkills && !journalSearch.value,'Clearing skill search');
+    if (!player) {
+      await click('.jr-top [data-sheet-mode-toggle]');
+      await click('.jc-options summary');
+      await click('.jc-table [data-sheet-skill-add]');
+      query('.rpg-dialog-input').value='工艺（制弓）';
+      await click('[data-dialog-confirm]');
+      await wait(()=>query('.rpg-dialog-input')?.value==='wis','select associated ability');
+      await click('[data-dialog-cancel]');
+      await click('.jr-top [data-sheet-mode-toggle]');
+      check(all('.jc-table [data-check-state]').length===totalSkills && JSON.stringify(actor().system)===beforeChecks,'Cancelled specialty persisted');
+    }
+    check(query('.jc-row[data-skill-id=climb] .jc-roll:not(:disabled)'),'Climb can be attempted');
+    check(!query('.jc-row[data-skill-id=disableDevice] .jc-roll'),'Untrained trained-only skill');
+    await click('.jc-row[data-skill-id=disableDevice] .jc-locked');
+    await click('.jc-detail [data-sheet-detail=skills]');
+    await click('.rc-book[open] [data-rb-tab=actor]');
+    check(query('.rc-book[open] .rb-page').textContent.includes('需受训'),'Training state in skill reader');
+    check(!query('.rc-book[open] [data-rb=pin]'),'Do not pin a locked virtual skill');
+    await click('.rc-book[open] [data-rb=close]');
+    await click('[data-check-star=climb]');
+    await click('[data-check-filter=stars]');
+    check(query('.jc-row[data-skill-id=climb]'),'Favorite filter');
+    await click('[data-check-star=climb]');
+    await click('[data-check-filter=all]');
+    await click('.jr-top [data-sheet-level-up]');
+    await click('[data-lu-branch=base]');
+    await click('[data-lu-class=fighter]');
+    await click('[data-lu-variants]');
+    await click('[data-lu-archetype][value=arch-fighter-276-13]');
+    check(query('.ci-comparison') && query('.ci-variant, .cb-variant'),'Variant differences and marks');
+    await click('[data-lu-scope=chosen]');
+    check(all('.ci-entry input').length===1,'Chosen variant filter');
+    await click('[data-lu-cancel]');
+    check(JSON.stringify(actor().system)===beforeChecks,'Reading or cancelling upgraded a character');
     await click('.entity-sheet [data-sheet-tab=actions]');
     await inspect('[data-sheet-detail=actions][data-rc-id="pf1e-fireball"]',spell);
     await inspect('[data-sheet-detail=actions][data-rc-id="'+action+'"]',wind);
@@ -258,9 +360,35 @@ async function play({login,cards,spell}) {
     };
     await shortcut('pf1e-fireball',spell);
     await shortcut(action,wind,true);
-    check(query(detail+' h3')?.textContent===(player?wind.name:alias),'Missing held name');
+    check(query(detail+' h1')?.textContent===(player?wind.name:alias),'Missing held name');
     if (!player) check(cardRequests().every(r=>['directory','detail','search'].includes(r.view)),'Loaded full legacy catalogue');
     return {catalogue:true,character:true,hud:true,learned:group.instances.length,qi:qi(),timings,debuff:player?'requested':'removed'};
+  }
+}
+
+// Desktop UI zoom changes the toolbar's available space independently of
+// the CSS viewport. Cover both the compressed room label and the book button.
+async function checkToolbarZoom(send,evaluate) {
+  const select='.ui-display select[name="scale"]';
+  const previous=await evaluate(`document.querySelector('${select}').value`);
+  const apply=async (width,scale)=>{
+    await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+    return evaluate(`(async()=>{
+      const el=document.querySelector('${select}');
+      el.value=${JSON.stringify(scale)};
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      const top=document.querySelector('.topbar');
+      const fits=node=>node.clientWidth>0 && node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1
+        || [node.className,node.clientWidth,node.scrollWidth,node.clientHeight,node.scrollHeight];
+      return [getComputedStyle(top).zoom,top.scrollWidth<=top.clientWidth+1,
+        ...['.multiplayer-toolbar','[data-compendium-browser-tool]'].map(s=>fits(top.querySelector(s)))];
+    })()`);
+  };
+  try {
+    for (const width of [761,910,1101]) assert.deepEqual(await apply(width,'150'),['1.5',true,true,true],'toolbar at '+width);
+  } finally {
+    await apply(1440,previous);
   }
 }
 
@@ -315,6 +443,7 @@ export async function cardRoomCheck({resources,pack,send,evaluate,capture}) {
             assert.equal(await evaluate(`window.reviewDebuff("${ack.requestId}","${decision}")`),decision==='reject');
           }
           result.gmReview = true;
+          await checkToolbarZoom(send,evaluate);
         }
         console.log(JSON.stringify({role,room:result}));
         const saved = (await gm.world()).actors.find(a=>a.id==='hero');
@@ -327,4 +456,5 @@ export async function cardRoomCheck({resources,pack,send,evaluate,capture}) {
       }
     }
   },{resources});
+  await checkBattleDeckRooms({resources,send,evaluate});
 }

@@ -1,4 +1,9 @@
+import { applyHudLayoutOperation, HUD_OPERATIONS, normalizeHudPreferences } from '../../actor/hud-layout.js';
+import { steppedResourceValue } from '../../actor/resource-step.js';
 import { normalizeWeaponSpec } from '../../actor/weapon-ammo.js';
+import { MAX_ACTOR_ACTIONS, validateActionDefinition } from '../../actions/model.js';
+import { INFINITE_HORROR_SKILL_PRESETS } from './ui-config.js';
+import { adjustSkill } from './sheet-checks.js';
 import { INFINITE_HORROR_BAD_STATUS_DEFS, INFINITE_HORROR_RESOURCE_DEFS } from './definitions.js';
 import { INFINITE_HORROR_HEALTH } from './health.js';
 import {
@@ -516,9 +521,7 @@ export function normalizeInfiniteHorrorSystem(rawSystem = {}) {
     forms,
     ...(source.features !== undefined || features.length ? { features } : {}),
     ...(source.inventory !== undefined || inventory.length ? { inventory } : {}),
-    ...(Array.isArray(source.hudPins) ? {
-      hudPins: [...new Set(source.hudPins.map(x => String(x || '').trim()).filter(Boolean))].slice(0, 10),
-    } : {}),
+    ...normalizeHudPreferences(source),
     runtime: {
       ...runtimeSource,
       resources,
@@ -565,6 +568,11 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
   }
   if (JSON.stringify(system.inventory || []) !== JSON.stringify(baseSystem.inventory || [])) {
     extraDelta.inventory = clone(system.inventory || []);
+  }
+  // Runtime actor edits and direct action edits must resolve to the same
+  // per-token action list. Never copy the template's form data into a delta.
+  if (Array.isArray(system.actions) && JSON.stringify(system.actions) !== JSON.stringify(baseSystem.actions || [])) {
+    extraDelta.actions = clone(system.actions);
   }
   delta.system = {
     ...clone(object(prior.system)),
@@ -639,15 +647,6 @@ export function validateInfiniteHorrorSystem(system) {
     errors.push('form.resourceBases.hp is legacy-only; base HP belongs to form.healthBase');
   }
   return errors;
-}
-
-function applyMode(current, mode, rawValue) {
-  const value = finite(rawValue);
-  if (mode === 'set') return value;
-  if (mode === 'multiply') return current * value;
-  if (mode === 'min') return Math.min(current, value);
-  if (mode === 'max') return Math.max(current, value);
-  return current + value;
 }
 
 export function canonicalizeInfiniteHorrorAttributePath(path) {
@@ -997,6 +996,8 @@ function healthResult(actor, operation, context = {}) {
   const before = beforeContext.derived?.health;
   const runtime = INFINITE_HORROR_HEALTH.normalizeRuntime(actor.system.runtime.health, beforeContext.options);
   if (operation.type === 'health.set-mode') {
+    if (!INFINITE_HORROR_HEALTH.supportedModes.includes(operation.mode)) return { changed: false, blocked: 'invalid_mode', value: before };
+    if (runtime.mode === operation.mode) return { changed: false, before, value: before };
     const switched = INFINITE_HORROR_HEALTH.switchMode(runtime, operation.mode, { max: beforeContext.max });
     actor.system.runtime.health = switched.runtime;
     return { changed: true, value: deriveInfiniteHorrorActor(actor, context).health, before };
@@ -1055,6 +1056,20 @@ function updateInfiniteHorrorPortrait(actor, reference) {
   return { changed: true, value: reference };
 }
 
+// A catalogue entry registers a zero-level check on this form only. Never
+// replace a skill, its spreadsheet bonus, or a specialty from another form.
+export function skillPlan(actor, id, target = {}) {
+  const form = currentFormFromSystem(actor.system);
+  const skill = INFINITE_HORROR_SKILL_PRESETS.find(s=>s.id===id);
+  if (!form || !skill) return null;
+  if (form.checks?.skills?.some(s=>s.id===id || s.name===skill.name)) return { held:true, label:'已登记' };
+  if (target.synthetic || target.token?.actorLink===false) {
+    return { label:'继承模板', blocked:'独立棋子继承模板的形态和技能，无法单独登记技能。' };
+  }
+  return { label:'未登记', note:`只登记到「${form.name || '当前形态'}」，初始等级与附加均为 0。`,
+    operation:{ type:'skill.register', skillId:id, formId:form.id } };
+}
+
 export function applyInfiniteHorrorActorOperation(actor, operation = {}, context = {}) {
   actor.system = normalizeInfiniteHorrorSystem(actor.system);
   const type = String(operation?.type || '');
@@ -1062,6 +1077,31 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
     const current = fieldOperationValue(actor, operation, context);
     if (current === undefined) return { changed: false, blocked: 'field_precondition_unsupported' };
     if (String(current ?? '') !== String(operation.expectedValue ?? '')) return { changed: false, blocked: 'document_field_conflict' };
+  }
+  if (HUD_OPERATIONS.includes(type)) return applyHudLayoutOperation(actor.system, operation);
+  if (type === 'action.register') {
+    const preset=context.ruleset?.actions?.presets?.find(a=>a.id===operation.actionId);
+    const validated=preset && validateActionDefinition(preset);
+    if (!validated?.valid) return { changed:false, blocked:'invalid_action', message:'请选择规则提供的招式' };
+    const list=Array.isArray(actor.system.actions) ? actor.system.actions : [];
+    if (list.some(a=>a.id===preset.id)) return { changed:false, blocked:'action_already_known', message:'已持有此招式' };
+    if (list.length>=MAX_ACTOR_ACTIONS) return { changed:false, blocked:'actor_action_limit', message:'已达角色动作数量上限' };
+    actor.system.actions=[...list,validated.action];
+    return { changed:true, value:{id:preset.id,name:preset.name} };
+  }
+  if (type === 'skill.adjust') return adjustSkill(currentFormFromSystem(actor.system),operation,context);
+  if (type === 'skill.register') {
+    const form = currentFormFromSystem(actor.system);
+    const plan = skillPlan(actor, operation.skillId, context);
+    if (plan?.blocked) return { changed:false, blocked:'invalid_skill_target', message:plan.blocked };
+    if (!plan || !operation.formId || operation.formId !== form.id) {
+      return { changed:false, blocked:'invalid_skill_target', message:'技能或形态已变化，请重新选择' };
+    }
+    if (plan.held) return { changed:false, blocked:'skill_already_known', message:'该形态已登记此技能' };
+    const { id, name } = INFINITE_HORROR_SKILL_PRESETS.find(s=>s.id===operation.skillId);
+    const row = { id, name, category:'技能', level:0, total:0, bonus:0, checkValue:0, specialties:'' };
+    form.checks.skills.push(row);
+    return { changed:true, value:{...row} };
   }
   if (type === 'health.resolve') return { changed: false, value: deriveInfiniteHorrorActor(actor, context).health };
   if (['health.set-mode', 'health.runtime', 'health.damage', 'health.healing'].includes(type)) {
@@ -1134,12 +1174,16 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
   }
   if (type === 'resource.step') {
     if (String(operation.resourceId) === 'hp') return { changed: false, blocked: 'health_is_not_resource' };
-    const current = resolveInfiniteHorrorAttribute(actor, `system.resources.${operation.resourceId}.current`);
-    if (current === null) return { changed: false, blocked: 'resource_not_found' };
-    const changed = setResourceCurrent(actor, operation.resourceId, finite(current) + finite(operation.amount));
-    return changed
-      ? { changed: true, value: resolveInfiniteHorrorAttribute(actor, `system.resources.${operation.resourceId}.current`) }
-      : { changed: false, blocked: 'resource_not_found' };
+    const form = currentFormFromSystem(actor.system);
+    const id = String(operation.resourceId);
+    const pool = resolveResourceValue(actor, form, id, context);
+    if (!pool) return { changed: false, blocked: 'resource_not_found' };
+    const { resources, customResources } = actor.system.runtime;
+    const saved = pool.custom ? customResources.find(res => res.id === id) : resources[id];
+    const value = steppedResourceValue(saved?.current ?? pool.baseMax, pool, finite(operation.amount));
+    if (value === null) return { changed: false, blocked: 'resource_step_modified' };
+    setResourceCurrent(actor, id, value);
+    return { changed: true, value: resolveResourceValue(actor, form, id, context).current };
   }
   if (type === 'resource.set-max') {
     if (String(operation.resourceId) === 'hp') return { changed: false, blocked: 'health_is_not_resource' };
@@ -1152,7 +1196,11 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
     const raw = operation.resource && typeof operation.resource === 'object' ? operation.resource : operation;
     const resourceId = identifier(raw.resourceId ?? raw.id, (context.idFactory || defaultIdFactory)('resource'));
     if (resourceId === 'hp') return { changed: false, blocked: 'reserved_resource_id' };
+    if (actor.system.forms.some(form => Object.hasOwn(form.resourceBases || {}, resourceId))) {
+      return { changed: false, blocked: 'reserved_resource_id' };
+    }
     const existingIndex = actor.system.runtime.customResources.findIndex(item => String(item.id) === String(resourceId));
+    if (existingIndex >= 0 && type === 'resource.add-custom') return { changed:false, blocked:'duplicate_resource_id' };
     const existing = existingIndex >= 0 ? actor.system.runtime.customResources[existingIndex] : null;
     const max = Math.max(0, finite(raw.max ?? existing?.max));
     const currentRaw = raw.current !== undefined ? finite(raw.current) : (existing?.current ?? max);
@@ -1183,9 +1231,10 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
     const custom = actor.system.runtime.customResources.find(item => String(item.id) === resourceId);
     if (!custom) return { changed: false, blocked: 'resource_not_found' };
     const delta = finite(operation.amount ?? operation.delta);
-    const next = finite(custom.current) + delta;
-    const max = Math.max(0, finite(custom.max));
-    custom.current = Math.max(0, max > 0 ? Math.min(max, next) : next);
+    const pool = resolveResourceValue(actor, currentFormFromSystem(actor.system), resourceId, context);
+    const next = steppedResourceValue(custom.current, pool, delta);
+    if (next === null) return { changed: false, blocked: 'resource_step_modified' };
+    custom.current = next;
     return { changed: true, value: custom.current };
   }
   if (type === 'resource.remove-custom' || type === 'resource.customRemove') {
@@ -1193,17 +1242,11 @@ export function applyInfiniteHorrorActorOperation(actor, operation = {}, context
     const before = actor.system.runtime.customResources.length;
     actor.system.runtime.customResources = actor.system.runtime.customResources
       .filter(item => String(item.id) !== resourceId);
-    return { changed: actor.system.runtime.customResources.length !== before };
-  }
-  if (type === 'hud.setPins') {
-    actor.system.hudPins = [...new Set((Array.isArray(operation.pins) ? operation.pins : [])
-      .map(item => String(item || '').trim()).filter(Boolean))].slice(0, 10);
-    return { changed: true, value: [...actor.system.hudPins] };
-  }
-  if (type === 'hud.setMacros') {
-    const raw = Array.isArray(operation.macros) ? operation.macros : [];
-    actor.system.hudMacros = raw.slice(0, 8).map(m => (m && typeof m === 'object' ? { ...m } : null));
-    return { changed: true, value: actor.system.hudMacros };
+    const changed = actor.system.runtime.customResources.length !== before;
+    if (changed && actor.system.hudBars) {
+      actor.system.hudBars = actor.system.hudBars.filter(entry => entry.id !== `resource:${resourceId}`);
+    }
+    return { changed };
   }
   if (type === 'attribute.set-adjustment') {
     const value = finite(operation.value);
@@ -1397,7 +1440,7 @@ export function describeInfiniteHorrorActor(actor, context = {}) {
   };
 }
 
-function buildInfiniteHorrorRollSpec(rawValue, label, kind = 'check') {
+export function buildInfiniteHorrorRollSpec(rawValue, label, kind = 'check') {
   const num = Number(rawValue);
   if (Number.isFinite(num) && Math.floor(num) > 0) {
     return {
@@ -1409,7 +1452,7 @@ function buildInfiniteHorrorRollSpec(rawValue, label, kind = 'check') {
   }
   const str = String(rawValue ?? '').trim();
   const diceMatch = /^(\d+)d(\d+)/i.exec(str);
-  if (diceMatch) {
+  if (diceMatch && Number(diceMatch[1]) > 0 && Number(diceMatch[2]) > 0) {
     return {
       expression: str.slice(0, 60),
       label: text(label, '检定'),

@@ -4,7 +4,6 @@ import { createHealthTokenBars } from './token-bars.js';
 import { createHealthInstanceUi } from './instance-ui.js';
 
 export * from './model.js';
-export { createHealthSelectionHud } from './selection-hud.js';
 
 export function createHealthSystem() {
   const controller = createHealthController();

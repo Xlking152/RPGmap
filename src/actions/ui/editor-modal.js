@@ -1,4 +1,5 @@
 import { watchCombatScope } from '../../ui/combat-hud-resources.js';
+import { actionHealthTypes } from '../health-types.js';
 import { MAX_STATUS_DURATION } from '../../status/limits.js';
 import { escapeHtml } from '../../ui/html.js';
 import {
@@ -79,23 +80,6 @@ function resourceOptionsHtml(actorResources = [], selectedId = '', layout) {
   return items.join('');
 }
 
-function presetSelectOptionsHtml(rulesetPresets = [], worldActions = []) {
-  const weapons = rulesetPresets.filter(a => a?.category === 'attack');
-  const abilities = rulesetPresets.filter(a => a?.category === 'ability' || a?.category === 'item');
-  const spells = rulesetPresets.filter(a => a?.category === 'spell');
-  const group = (label, list, source) => {
-    if (!list.length) return '';
-    return `<optgroup label="${escapeHtml(label)}">${list.map(a => `<option value="${escapeHtml(`${source}:${a.id}`)}">${escapeHtml(a.name)}</option>`).join('')}</optgroup>`;
-  };
-  return [
-    '<option value="">— 选择预设一键填充表单 —</option>',
-    group('武器', weapons, 'ruleset'),
-    group('战技 / 能力', abilities, 'ruleset'),
-    group('法术', spells, 'ruleset'),
-    group('世界共享技能库', worldActions, 'world'),
-  ].filter(Boolean).join('');
-}
-
 function optionsHtml(entries, selected) {
   return Object.entries(entries)
     .map(([value, label]) => `<option value="${escapeHtml(value)}"${String(selected) === value ? ' selected' : ''}>${escapeHtml(label)}</option>`)
@@ -115,34 +99,34 @@ function statusOptionsHtml(statusDefinitions, selectedId) {
   return items.join('');
 }
 
-function damageRowHtml(seg = {}, index = 0) {
-  const wound = ['B', 'L', 'A'].includes(seg.woundType) ? seg.woundType : 'L';
+function healthSelect(ruleset, operation, value, attr, label) {
+  const choices = actionHealthTypes(ruleset, operation);
+  // External packages without a matching action vocabulary keep the original
+  // code when an unrelated field is edited. No foreign controls are shown.
+  if (!choices.types.length) return value ? `<input type="hidden" ${attr} value="${escapeHtml(value)}">` : '';
+  const opts = Object.fromEntries(choices.types.map(t => [t.id, t.label]));
+  const select = `<select ${attr} aria-label="${label}">${optionsHtml(opts, choices.native(value))}</select>`;
+  return operation === 'healing' ? `<label class="field"><span>${label}</span>${select}</label>` : select;
+}
+
+function damageRowHtml(seg, index, ruleset) {
   return `<div class="rpg-action-row" data-editor-damage-row="${index}">
     <input type="text" data-dmg-formula placeholder="公式 如 2d6+3" value="${escapeHtml(seg.formula || '')}">
     <input type="text" data-dmg-type placeholder="类型 如 火焰" value="${escapeHtml(seg.damageType || '')}">
-    <select data-dmg-wound aria-label="伤势槽">
-      <option value="B"${wound === 'B' ? ' selected' : ''}>B</option>
-      <option value="L"${wound === 'L' ? ' selected' : ''}>L</option>
-      <option value="A"${wound === 'A' ? ' selected' : ''}>A</option>
-    </select>
+    ${healthSelect(ruleset, 'damage', seg.woundType, 'data-damage-kind', '伤害类别')}
     <label class="rpg-action-inline-check"><input type="checkbox" data-dmg-crit${seg.multiplyOnCrit !== false ? ' checked' : ''}>重击×N</label>
     <button type="button" class="small-button danger" data-editor-remove-row aria-label="删除伤害段">删</button>
   </div>`;
 }
 
-function conditionalRowHtml(item = {}, index = 0) {
+function conditionalRowHtml(item, index, ruleset) {
   const matcher = Array.isArray(item.whenTargetHasStatus) ? item.whenTargetHasStatus.join(', ') : (item.whenTargetHasStatus || '');
   const extra = Array.isArray(item.extraDamage) && item.extraDamage[0] ? item.extraDamage[0] : {};
-  const wound = ['B', 'L', 'A'].includes(extra.woundType) ? extra.woundType : 'L';
   return `<div class="rpg-action-row rpg-action-row-cond" data-editor-cond-row="${index}">
     <input type="text" data-cond-label placeholder="标签 如 引燃" value="${escapeHtml(item.label || '')}">
     <input type="text" data-cond-status placeholder="目标状态 ID/名" value="${escapeHtml(matcher)}">
     <input type="text" data-cond-formula placeholder="额外伤害 1d6" value="${escapeHtml(extra.formula || '')}">
-    <select data-cond-wound aria-label="条件伤势槽">
-      <option value="B"${wound === 'B' ? ' selected' : ''}>B</option>
-      <option value="L"${wound === 'L' ? ' selected' : ''}>L</option>
-      <option value="A"${wound === 'A' ? ' selected' : ''}>A</option>
-    </select>
+    ${healthSelect(ruleset, 'damage', extra.woundType, 'data-conditional-kind', '附加伤害类别')}
     <button type="button" class="small-button danger" data-editor-remove-row aria-label="删除条件联动">删</button>
   </div>`;
 }
@@ -177,8 +161,6 @@ function removeStatusRowHtml(op = {}, statusDefinitions = [], index = 0) {
 export function renderActionEditorHtml(rawAction = null, {
   statusDefinitions = [],
   ruleset,
-  rulesetPresets = [],
-  worldActions = [],
   actorResources = [],
   unit = 'm',
   isGm = false,
@@ -199,13 +181,13 @@ export function renderActionEditorHtml(rawAction = null, {
     rangeMeters: 1.5,
     targeting: { mode: 'single', sizeMeters: 1.5 },
     check: { kind: 'attack', attackType: 'melee', bonusFormula: '5', critThreatMin: 20, critMultiplier: 2, confirmCrit: true },
-    effects: { damage: [{ formula: '1d8', damageType: '挥砍', woundType: 'L' }] },
+    effects: { damage: [{ formula: '1d8', damageType: '挥砍' }] },
   }));
   const resolvedUnit = normalizeDistanceUnit(unit);
   const unitTag = resolvedUnit === 'ft' ? 'ft' : 'm';
   const dim = meters => Number(convertMetersForDisplay(Number(meters) || 0, resolvedUnit).toFixed(1));
-  const dmgRows = action.effects.damage.map((seg, i) => damageRowHtml(seg, i)).join('');
-  const condRows = action.effects.conditionalEffects.map((item, i) => conditionalRowHtml(item, i)).join('');
+  const dmgRows = action.effects.damage.map((seg, i) => damageRowHtml(seg, i, ruleset)).join('');
+  const condRows = action.effects.conditionalEffects.map((item, i) => conditionalRowHtml(item, i, ruleset)).join('');
   const applyRows = action.effects.applyStatuses.map((op, i) => applyStatusRowHtml(op, statusDefinitions, i)).join('');
   const removeRows = action.effects.removeStatuses.map((op, i) => removeStatusRowHtml(op, statusDefinitions, i)).join('');
   const heal = action.effects.healing || {};
@@ -228,12 +210,6 @@ export function renderActionEditorHtml(rawAction = null, {
   if (!layout || caps?.items || costType === 'ammo') costLabels.ammo = '弹药';
   const categories = Object.fromEntries(Object.entries(ACTION_CATEGORY_LABELS).filter(([key]) =>
     !layout || action.category === key || (key !== 'spell' || caps?.casting) && (key !== 'item' || caps?.items)));
-  rulesetPresets = rulesetPresets.filter(item => allowsActionUi(ruleset, item));
-  worldActions = worldActions.filter(item => allowsActionUi(ruleset, item));
-  const hasPresets = (rulesetPresets?.length || 0) > 0 || (worldActions?.length || 0) > 0;
-  const presetBar = hasPresets
-    ? `<div class="rpg-action-preset-fill"><span>通用预设</span><select data-editor-preset-select aria-label="通用预设快速填充">${presetSelectOptionsHtml(rulesetPresets, worldActions)}</select></div>`
-    : '';
 
   return `<form class="rpg-action-float-win" data-action-editor-form>
     <header class="rpg-action-modal-head" data-float-drag-handle>
@@ -241,7 +217,6 @@ export function renderActionEditorHtml(rawAction = null, {
       <button type="button" class="small-button" data-action-modal-close aria-label="关闭">关闭</button>
     </header>
     <div class="rpg-action-editor-body">
-      ${presetBar}
       <fieldset class="rpg-action-group">
         <legend>1 · 基础信息</legend>
         <div class="field-grid">
@@ -285,12 +260,12 @@ export function renderActionEditorHtml(rawAction = null, {
       </fieldset>
 
       <fieldset class="rpg-action-group">
-        <legend>3 · 伤害、治疗与 Buff 联动</legend>
-        <div class="rpg-action-subhead"><span>伤害段（B/L/A 伤势槽）</span><button type="button" class="small-button" data-editor-add="damage">+ 添加伤害</button></div>
+        <legend>3 · 伤害、治疗与状态联动</legend>
+        <div class="rpg-action-subhead"><span>伤害段</span><button type="button" class="small-button" data-editor-add="damage">+ 添加伤害</button></div>
         <div class="rpg-action-rows" data-editor-damage-list>${dmgRows}</div>
         <div class="field-grid" style="margin-top:8px;">
           <label class="field"><span>治疗公式（可选）</span><input name="healingFormula" value="${escapeHtml(heal.formula || '')}" placeholder="如 1d8+2"></label>
-          <label class="field"><span>治疗伤势槽</span><select name="healingWound"><option value="B"${heal.woundType === 'B' ? ' selected' : ''}>B</option><option value="L"${(heal.woundType || 'L') === 'L' ? ' selected' : ''}>L</option><option value="A"${heal.woundType === 'A' ? ' selected' : ''}>A</option></select></label>
+          ${healthSelect(ruleset, 'healing', heal.woundType, 'name="healingKind"', '治疗类别')}
         </div>
         <div class="rpg-action-subhead"><span>条件联动（目标含某状态时附加伤害）</span><button type="button" class="small-button" data-editor-add="conditional">+ 添加联动</button></div>
         <div class="rpg-action-rows" data-editor-cond-list>${condRows}</div>
@@ -328,7 +303,7 @@ export function renderActionEditorHtml(rawAction = null, {
 /**
  * 从技能编辑器表单采集并校验 ActionDefinition（自动将当前单位转换为米）。
  */
-export function collectActionFromEditorForm(form, { unit = 'm', existingIds = new Set(), isNew = false } = {}) {
+export function collectActionFromEditorForm(form, { ruleset, unit = 'm', existingIds = new Set(), isNew = false } = {}) {
   const resolvedUnit = normalizeDistanceUnit(unit);
   const val = name => form.querySelector(`[name="${name}"]`)?.value ?? '';
   const checked = name => form.querySelector(`[name="${name}"]`)?.checked === true;
@@ -347,7 +322,7 @@ export function collectActionFromEditorForm(form, { unit = 'm', existingIds = ne
     return [{
       formula,
       damageType: String(row.querySelector('[data-dmg-type]')?.value || '').trim(),
-      woundType: row.querySelector('[data-dmg-wound]')?.value || 'L',
+      woundType: actionHealthTypes(ruleset, 'damage').code(row.querySelector('[data-damage-kind]')?.value),
       multiplyOnCrit: row.querySelector('[data-dmg-crit]')?.checked !== false,
     }];
   });
@@ -361,7 +336,7 @@ export function collectActionFromEditorForm(form, { unit = 'm', existingIds = ne
       whenTargetHasStatus: statusText.split(/[,，]/).map(s => s.trim()).filter(Boolean),
       extraDamage: [{
         formula,
-        woundType: row.querySelector('[data-cond-wound]')?.value || 'L',
+        woundType: actionHealthTypes(ruleset, 'damage').code(row.querySelector('[data-conditional-kind]')?.value),
       }],
     }];
   });
@@ -469,7 +444,7 @@ export function collectActionFromEditorForm(form, { unit = 'm', existingIds = ne
     },
     effects: {
       damage,
-      healing: healingFormula ? { formula: healingFormula, woundType: val('healingWound') || 'L' } : null,
+      healing: healingFormula ? { formula: healingFormula, woundType: actionHealthTypes(ruleset, 'healing').code(val('healingKind')) } : null,
       conditionalEffects,
       applyStatuses,
       removeStatuses,
@@ -507,92 +482,12 @@ function syncEditorVisibility(form) {
   form.querySelectorAll('[data-editor-cost-field="label"]').forEach(el => { el.hidden = costType === 'none'; });
 }
 
-export function fillEditorFormFromAction(form, rawAction, {
-  statusDefinitions = [],
-  actorResources = [],
-  unit = 'm',
-  preserveId = true,
-  layout,
-} = {}) {
-  const action = normalizeActionDefinition(rawAction || {});
-  const resolvedUnit = normalizeDistanceUnit(unit);
-  const dim = meters => Number(convertMetersForDisplay(Number(meters) || 0, resolvedUnit).toFixed(1));
-  const setVal = (name, value) => {
-    const el = form.querySelector(`[name="${name}"]`);
-    if (el) el.value = value ?? '';
-  };
-  const setCheck = (name, flag) => {
-    const el = form.querySelector(`[name="${name}"]`);
-    if (el) el.checked = flag === true;
-  };
-  setVal('name', action.name);
-  setVal('category', action.category);
-  setVal('range', String(dim(action.rangeMeters)));
-  if (!preserveId) setVal('id', '');
-  setVal('description', action.description);
-
-  const cost = action.cost;
-  const costType = ['none', 'action', 'spellSlot', 'resource', 'ammo'].includes(cost?.type)
-    ? cost.type
-    : (cost?.type === 'spell' ? 'none' : (cost?.label ? 'action' : 'none'));
-  setVal('costType', costType);
-  setVal('costSpellLevel', String(Number.isInteger(cost?.spellLevel) ? cost.spellLevel : 1));
-  const resSelect = form.querySelector('[name="costResourceId"]');
-  if (resSelect) resSelect.innerHTML = resourceOptionsHtml(actorResources, cost?.resourceId || '', layout);
-  setVal('costAmmoName', cost?.itemName || action?.ammo?.itemName || '');
-  setVal('costAmmoItemId', cost?.itemId || action?.ammo?.itemId || '');
-  setCheck('costAmmoInfinite', Boolean(cost?.infinite || action?.ammo?.infinite));
-  setVal('costAmount', String(cost?.perShot ?? cost?.amount ?? (costType === 'spellSlot' || costType === 'resource' || costType === 'ammo' ? 1 : 0)));
-  setVal('costLabel', cost?.label || '');
-
-  setVal('targetingMode', action.targeting.mode);
-  setVal('size', String(dim(action.targeting.sizeMeters)));
-  setVal('width', String(dim(action.targeting.widthMeters)));
-  setVal('angleDeg', String(action.targeting.angleDeg));
-  setCheck('includeAllies', action.targeting.includeAllies);
-  setCheck('includeSelf', action.targeting.includeSelf);
-
-  setVal('checkKind', action.check.kind);
-  setVal('attackType', action.check.attackType || 'melee');
-  setVal('bonusFormula', action.check.bonusFormula || '');
-  setVal('critThreatMin', String(action.check.critThreatMin));
-  setVal('critMultiplier', String(action.check.critMultiplier));
-  setCheck('confirmCrit', action.check.confirmCrit !== false);
-  setVal('saveAbility', action.check.saveAbility || 'ref');
-  setVal('dc', action.check.dc == null ? '' : String(action.check.dc));
-  setVal('saveOutcome', action.check.saveOutcome || 'negates');
-  setVal('checkExpression', action.check.expression || '');
-  setVal('checkTarget', action.check.target == null ? '' : String(action.check.target));
-
-  const dmgList = form.querySelector('[data-editor-damage-list]');
-  if (dmgList) dmgList.innerHTML = action.effects.damage.map((seg, i) => damageRowHtml(seg, i)).join('');
-  setVal('healingFormula', action.effects.healing?.formula || '');
-  setVal('healingWound', action.effects.healing?.woundType || 'L');
-  const condList = form.querySelector('[data-editor-cond-list]');
-  if (condList) condList.innerHTML = action.effects.conditionalEffects.map((item, i) => conditionalRowHtml(item, i)).join('');
-  const applyList = form.querySelector('[data-editor-apply-status-list]');
-  if (applyList) applyList.innerHTML = action.effects.applyStatuses.map((op, i) => applyStatusRowHtml(op, statusDefinitions, i)).join('');
-  const removeList = form.querySelector('[data-editor-remove-status-list]');
-  if (removeList) removeList.innerHTML = action.effects.removeStatuses.map((op, i) => removeStatusRowHtml(op, statusDefinitions, i)).join('');
-
-  setCheck('terrainEnabled', action.terrain.enabled);
-  setVal('terrainDamage', String(action.terrain.damageValue || 0));
-  setCheck('affectsDoors', action.terrain.affectsDoors);
-  setCheck('affectsWalls', action.terrain.affectsWalls);
-  setCheck('affectsDestructible', action.terrain.affectsDestructible);
-  setCheck('severeDamage', action.terrain.severeDamage);
-  setCheck('craterEnabled', action.terrain.craterEnabled);
-  syncEditorVisibility(form);
-}
-
 export function openActionEditorModal({
   documentNode = document,
   api,
   action = null,
   statusDefinitions = [],
-  ruleset,
-  rulesetPresets = [],
-  worldActions = [],
+  ruleset = api?.ruleset,
   actorResources = [],
   unit = 'm',
   isGm = false,
@@ -604,8 +499,6 @@ export function openActionEditorModal({
   template.innerHTML = renderActionEditorHtml(action, {
     statusDefinitions,
     ruleset,
-    rulesetPresets,
-    worldActions,
     actorResources,
     unit,
     isGm,
@@ -649,32 +542,14 @@ export function openActionEditorModal({
     const addBtn = event.target.closest('[data-editor-add]');
     if (addBtn) {
       const kind = addBtn.dataset.editorAdd;
-      if (kind === 'damage') form.querySelector('[data-editor-damage-list]')?.insertAdjacentHTML('beforeend', damageRowHtml({}, Date.now()));
-      else if (kind === 'conditional') form.querySelector('[data-editor-cond-list]')?.insertAdjacentHTML('beforeend', conditionalRowHtml({}, Date.now()));
+      if (kind === 'damage') form.querySelector('[data-editor-damage-list]')?.insertAdjacentHTML('beforeend', damageRowHtml({}, Date.now(), ruleset));
+      else if (kind === 'conditional') form.querySelector('[data-editor-cond-list]')?.insertAdjacentHTML('beforeend', conditionalRowHtml({}, Date.now(), ruleset));
       else if (kind === 'applyStatus') form.querySelector('[data-editor-apply-status-list]')?.insertAdjacentHTML('beforeend', applyStatusRowHtml({}, statusDefinitions, Date.now()));
       else if (kind === 'removeStatus') form.querySelector('[data-editor-remove-status-list]')?.insertAdjacentHTML('beforeend', removeStatusRowHtml({}, statusDefinitions, Date.now()));
     }
   });
 
   form.addEventListener('change', event => {
-    if (event.target.matches('[data-editor-preset-select]')) {
-      const picked = String(event.target.value || '');
-      if (!picked) return;
-      const [source, ...rest] = picked.split(':');
-      const presetId = rest.join(':');
-      const list = source === 'world' ? worldActions : rulesetPresets;
-      const match = list.find(item => String(item?.id) === presetId);
-      if (match) {
-        fillEditorFormFromAction(form, match, {
-          statusDefinitions,
-          actorResources,
-          unit,
-          preserveId: !isNew,
-          layout: ruleset?.ui?.layout,
-        });
-      }
-      return;
-    }
     if (event.target.matches('[data-editor-targeting-mode],[data-editor-check-kind],[data-editor-cost-type]')) {
       syncEditorVisibility(form);
     }
@@ -682,7 +557,7 @@ export function openActionEditorModal({
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const collected = collectActionFromEditorForm(form, { unit, existingIds, isNew });
+    const collected = collectActionFromEditorForm(form, { ruleset, unit, existingIds, isNew });
     if (!collected.valid || !allowsActionUi(ruleset, collected.action)) {
       errorBox.hidden = false;
       errorBox.textContent = collected.errors.join('；') || '目标模式、判定方式或费用不适用于当前规则';

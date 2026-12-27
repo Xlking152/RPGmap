@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { libraryDirectory } from '../src/ui/compendium/directory.js';
+import { accepts } from '../src/ui/compendium/transfer.js';
 import assert from 'node:assert/strict';
 
 import {
@@ -418,21 +420,21 @@ test('Phase C.7.1: GM 隐藏怪物对玩家完全不可见，且 Electron 安全
   assert.equal(await openConfirmDialog(null, { title: '删除角色' }), true);
 });
 
-test('Phase C.7.1: 无限恐怖 UI 同步精修（6 页签棋子按钮、形态条+伤势槽、9 维雷达、物品预设与状态中文翻译）', () => {
+test('Phase C.7.1: 无限恐怖 UI 同步精修（6 页签棋子按钮、形态条与伤势摘要、9 维雷达、合集物品与状态中文翻译）', () => {
   const ihRuleset = rulesetRegistry.get('infinite-horror');
   assert.ok(ihRuleset?.ui, 'infinite-horror ruleset must expose declarative ui config');
   const uiCfg = resolveSheetUiConfig({ ruleset: ihRuleset });
   assert.equal(uiCfg.healthStyle, 'track');
   assert.equal(uiCfg.showForms, true);
-  assert.ok(uiCfg.itemPresets.some(p => p.usable === true && p.charges?.max === 3));
+  assert.ok(ihRuleset.ui.itemPresets.some(p => p.usable === true && p.charges?.max === 3));
 
   const ihActor = createInfiniteHorrorActorFromImport({
-    id: 'ih-sync-1',
+    id: 'ih-sync-1', source: { type: 'xlsx' }, resources: { hp: { max: 12 } },
     identity: { name: '郑吒', bloodline: '血族男爵', geneLock: '二阶' },
   });
   const ihDerived = deriveInfiniteHorrorActor(ihActor);
 
-  // Hero: track mode + form selector + token settings button
+  // The summary links to the same health panel used by the overview.
   const heroHtml = renderModernSheetHero({
     actor: ihActor,
     token: { id: 'tok-ih-1', actorId: ihActor.id, actorLink: true },
@@ -443,12 +445,13 @@ test('Phase C.7.1: 无限恐怖 UI 同步精修（6 页签棋子按钮、形态�
     sheetContext: { editable: true },
     runtimeAllowed: true,
   });
-  assert.match(heroHtml, /data-hero-hp-mode="track"/);
-  assert.match(heroHtml, /sheet-bla-track/);
+  assert.match(heroHtml, /data-sheet-show-health[^>]*B\/L\/A/);
+  assert.match(heroHtml, /完好/);
+  assert.doesNotMatch(heroHtml, /data-hero-hp-mode|sheet-health-track|data-actor-operation="[^"]*health\./);
   assert.match(heroHtml, /data-form-select/);
   assert.match(heroHtml, /data-sheet-action="toggle-token-settings"/);
 
-  // Inventory editor uses IH presets (e.g. 主神空间止血喷雾, 高纯度恢复药剂)
+  // Built-in items stay available in the library with their original charges.
   const invHtml = renderModernInventoryTab({
     actor: ihActor,
     derived: ihDerived,
@@ -456,8 +459,14 @@ test('Phase C.7.1: 无限恐怖 UI 同步精修（6 页签棋子按钮、形态�
     editable: true,
     editingItem: { id: '', name: '', category: 'consumable', quantity: 1, usable: true },
   });
-  assert.match(invHtml, /主神空间止血喷雾/);
-  assert.match(invHtml, /高纯度恢复药剂/);
+  assert.doesNotMatch(invHtml, /data-sheet-item-preset|主神空间止血喷雾|高纯度恢复药剂/);
+  const library = libraryDirectory(ihRuleset, [], {});
+  for (const name of ['主神空间止血喷雾', '高纯度恢复药剂']) {
+    const matches = library.filter(row => row.category === 'items' && row.name === name);
+    assert.equal(matches.length, 1);
+    assert.ok(accepts(matches[0], ihRuleset));
+    assert.deepEqual(matches[0].item, ihRuleset.ui.itemPresets.find(item => item.name === name));
+  }
 
   // Status change translation uses IH statusChangeLabels without leaking system.*
   const translated = translateStatusChange(

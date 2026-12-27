@@ -58,7 +58,8 @@ test('PF1e health bands use synthetic actor health without modifying the templat
   const actor = pf.actor.templates.createFromPreset('pf1e-preset-goblin-warrior', { id: 'goblin' });
   actor.system.health.max = 40;
   actor.system.runtime.health = pf.health.createRuntime({ max: 40, current: 40 });
-  for (const [current, band] of [[40, '健康'], [26, '轻伤'], [15, '重伤'], [3, '危急'], [0, '倒地']]) {
+  for (const [current, band] of [[40, '健康'], [26, '轻伤'], [21, '轻伤'], [20, '重伤'], [5, '重伤'],
+    [4, '濒死'], [3, '濒死'], [0, '濒死'], [-20, '倒地']]) {
     const token = { actorLink: false, actorDelta: { system: { runtime: { health: { current } } } } };
     assert.equal(publicHealthBand(token, actor, pf), band);
     assert.equal(publicHealthBand({ ...token, disposition: 'friendly' }, actor, pf), null);

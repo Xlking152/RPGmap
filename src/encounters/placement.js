@@ -65,14 +65,14 @@ export function planEncounter({
 
   const operations = [];
   const tokens = [];
-  for (const { item, count: quantity } of groups) {
+  for (const { item, source, count: quantity } of groups) {
     let actor;
     for (let i = 0; i < quantity; i++) {
       const id = 'enc-' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
       const name = item.name + (quantity > 1 ? ' ' + (i + 1) : '');
       if (!actor || owner) {
         actor = createActorFromCompendium({ ...item, type:owner ? 'summon' : 'monster',
-          disposition:owner ? 'friendly' : 'hostile' }, { ruleset });
+          disposition:owner ? 'friendly' : 'hostile' }, { ruleset, source, category:'monsters' });
         if (owner) {
           actor.affiliationTokenId = id;
           actor.name = name;

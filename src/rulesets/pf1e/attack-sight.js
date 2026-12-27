@@ -21,8 +21,33 @@ const strikes = new Map([
   ['pf1e-spell-guidance', { label: '神导术', type: 'competence', attack: 1 }],
 ]);
 
+// These benefits belong to the attacker. Only aid requires an identified
+// opponent, and even then we need its token ID, not its private sheet.
+function strikeGifts(action, casting, context) {
+  const gifts = [];
+  const ledger = context.protectionLedger;
+  const assistance = action.check.defenseStat !== 'cmd' && context.targetToken?.id
+    ? aidAgainst(casting, context.targetToken, context.sceneId, false, ledger) : [];
+  if (ledger && !context.pairedArrow)
+    for (const fx of availablePools(casting, 'strike')) {
+      const aided = assistance.includes(fx);
+      const gift = aided
+        ? { label: '协助攻击', type: 'aid', attack: fx.source.pool.value, all: fx.source.pool.all }
+        : strikes.get(fx.source.actionId);
+      if (!gift || ledger.has(ledgerKey(fx))) continue;
+      gifts.push(gift);
+      if (gift.all) continue;
+      ledger.set(ledgerKey(fx), 0);
+      const charges = ledger.get('strike') || [];
+      charges.push({ effectId: fx.id, resolutionId: fx.source.resolutionId });
+      ledger.set('strike', charges);
+    }
+  return { gifts, opening: assistance.some((fx) => fx.source.pool.opening) };
+}
+
 export function attackSight(action, attacker, defender, casting, defending, meters, context = {}) {
-  if (action.check?.kind !== 'attack' || !defender) return null;
+  if (action.check?.kind !== 'attack') return null;
+  if (!defender) return context.previewAttack ? strikeGifts(action, casting, context) : null;
   const a = tags(casting),
     b = tags(defending);
   const melee = ['melee', 'touch'].includes(action.check.attackType);
@@ -54,42 +79,25 @@ export function attackSight(action, attacker, defender, casting, defending, mete
     chance = 0;
     label = '精通精准射击';
   }
-  const gifts = [];
   const ledger = context.protectionLedger;
   const vsAC = action.check.defenseStat !== 'cmd';
   const aidDefense =
     vsAC &&
     !context.pairedArrow &&
     useDefenseAid(defending, context.casterToken, context.sceneId, ledger, melee && hasFeat(attacker, '海豚流'));
-  const assistance = vsAC ? aidAgainst(casting, context.targetToken, context.sceneId, false, ledger) : [];
-  if (ledger && !context.pairedArrow)
-    for (const fx of availablePools(casting, 'strike')) {
-      const aided = assistance.includes(fx);
-      const gift = aided
-        ? { label: '协助攻击', type: 'aid', attack: fx.source.pool.value, all: fx.source.pool.all }
-        : strikes.get(fx.source.actionId);
-      if (!gift || ledger.has(ledgerKey(fx))) continue;
-      if (gift.all) {
-        gifts.push(gift);
-        continue;
-      }
-      ledger.set(ledgerKey(fx), 0);
-      const charges = ledger.get('strike') || [];
-      charges.push({ effectId: fx.id, resolutionId: fx.source.resolutionId });
-      ledger.set('strike', charges);
-      gifts.push(gift);
-      if (gift.bypass) {
-        chance = 0;
-        label = gift.label;
-      }
-    }
+  const { gifts, opening } = strikeGifts(action, casting, context);
+  const bypassGift = gifts.find((gift) => gift.bypass);
+  if (bypassGift) {
+    chance = 0;
+    label = bypassGift.label;
+  }
   const reroll = chance && melee && hasFeat(attacker, '盲斗');
   const images = !total && !bypass && availablePools(defending, 'images')[0];
   const ride = vsAC && mountedReaction(defending, context);
   return {
     ride,
     aidDefense,
-    opening: assistance.some((fx) => fx.source.pool.opening),
+    opening,
     unseen,
     chance,
     label,

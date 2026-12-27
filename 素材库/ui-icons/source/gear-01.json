@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-leather",
+      "label": "铆钉皮甲",
+      "uses": [
+        {"name":"皮甲","rulesetId":"pf1e","category":"items","id":"chm-armor-皮甲"},
+        {"name":"镶嵌皮甲","rulesetId":"pf1e","category":"items","id":"chm-armor-镶嵌皮甲"}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-breast",
+      "label": "钢制胸甲",
+      "uses": [
+        {"name":"半身甲","rulesetId":"pf1e","category":"items","id":"chm-armor-半身甲-half-plate-2","family":true},
+        {"name":"胸甲","rulesetId":"pf1e","category":"items","id":"chm-armor-胸甲","family":true},
+        {"name":"护甲训练","rulesetId":"pf1e","category":"features","id":"ftr-armor-training-1","family":true},
+        {"name":"盔甲训练2","rulesetId":"pf1e","category":"features","id":"fighter-7-1","family":true},
+        {"name":"盔甲训练3","rulesetId":"pf1e","category":"features","id":"fighter-11-1","family":true},
+        {"name":"盔甲训练4","rulesetId":"pf1e","category":"features","id":"fighter-15-1","family":true},
+        {"name":"神秘护甲训练","rulesetId":"pf1e","category":"features","id":"arch-fighter-1883-13-grant-2","family":true},
+        {"name":"盔甲训练","rulesetId":"pf1e","category":"features","id":"arch-gunslinger-321-43-grant-4","family":true},
+        {"name":"中甲能力","rulesetId":"pf1e","category":"features","id":"magus-7-2","family":true},
+        {"name":"装甲训练","rulesetId":"pf1e","category":"features","id":"arch-magus-330-93-grant-4","family":true},
+        {"name":"护甲训练","rulesetId":"pf1e","category":"features","id":"arch-magus-1247-0-grant-3","family":true},
+        {"name":"盔甲训练","rulesetId":"pf1e","category":"features","id":"arch-samurai-1248-2-grant-3","family":true},
+        {"name":"盔甲训练","rulesetId":"pf1e","category":"features","id":"arch-bloodrager-361-41-grant-4","family":true},
+        {"name":"盔甲训练","rulesetId":"pf1e","category":"features","id":"arch-vigilante-446-278-grant-3","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-scale",
+      "label": "青鳞甲",
+      "uses": [
+        {"name":"鳞甲","rulesetId":"pf1e","category":"items","id":"chm-armor-鳞甲"}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-plate",
+      "label": "全身板甲",
+      "uses": [
+        {"name":"全身甲","rulesetId":"pf1e","category":"items","id":"chm-armor-全身甲-full-plate-2"},
+        {"name":"重甲能力","rulesetId":"pf1e","category":"features","id":"magus-13-1","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-buckler",
+      "label": "圆木盾",
+      "uses": [
+        {"name":"小圆盾","rulesetId":"pf1e","category":"items","id":"chm-armor-小圆盾"},
+        {"name":"轻木盾","rulesetId":"pf1e","category":"items","id":"chm-armor-轻木盾"},
+        {"name":"重木盾","rulesetId":"pf1e","category":"items","id":"chm-armor-重木盾"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-kite",
+      "label": "蓝金骑盾",
+      "uses": [
+        {"name":"轻钢盾","rulesetId":"pf1e","category":"items","id":"chm-armor-轻钢盾"},
+        {"name":"重钢盾","rulesetId":"pf1e","category":"items","id":"chm-armor-重钢盾"},
+        {"name":"防御姿态","rulesetId":"pf1e","category":"actions","id":"pf1e-power-defense"}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-tower",
+      "label": "绿金塔盾",
+      "uses": [
+        {"name":"塔盾","rulesetId":"pf1e","category":"items","id":"chm-armor-塔盾-tower-4"}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-cloak",
+      "label": "翡翠斗篷",
+      "uses": [
+        {"name":"+2 抗力斗篷","rulesetId":"pf1e","category":"items","id":"gear-resist-2"},
+        {"name":"+3 抗力斗篷","rulesetId":"pf1e","category":"items","id":"gear-resist-3"},
+        {"name":"+4 抗力斗篷","rulesetId":"pf1e","category":"items","id":"gear-resist-4"},
+        {"name":"+5 抗力斗篷","rulesetId":"pf1e","category":"items","id":"gear-resist-5"},
+        {"name":"+1 抗力斗篷","rulesetId":"pf1e","category":"items","id":"preset-cloak-resistance-1"}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-belt",
+      "label": "宝石腰带",
+      "uses": [
+        {"name":"+4 巨人力量腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-str-4","family":true},
+        {"name":"+6 巨人力量腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-str-6","family":true},
+        {"name":"+2 敏捷腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-dex-2","family":true},
+        {"name":"+4 敏捷腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-dex-4","family":true},
+        {"name":"+6 敏捷腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-dex-6","family":true},
+        {"name":"+2 体质腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-con-2","family":true},
+        {"name":"+4 体质腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-con-4","family":true},
+        {"name":"+6 体质腰带","rulesetId":"pf1e","category":"items","id":"gear-stat-con-6","family":true},
+        {"name":"+2 巨人力量腰带","rulesetId":"pf1e","category":"items","id":"preset-belt-str-2","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-band",
+      "label": "紫晶头环",
+      "uses": [
+        {"name":"+2 智力头带","rulesetId":"pf1e","category":"items","id":"gear-stat-int-2","family":true},
+        {"name":"+4 智力头带","rulesetId":"pf1e","category":"items","id":"gear-stat-int-4","family":true},
+        {"name":"+6 智力头带","rulesetId":"pf1e","category":"items","id":"gear-stat-int-6","family":true},
+        {"name":"+2 感知头带","rulesetId":"pf1e","category":"items","id":"gear-stat-wis-2","family":true},
+        {"name":"+4 感知头带","rulesetId":"pf1e","category":"items","id":"gear-stat-wis-4","family":true},
+        {"name":"+6 感知头带","rulesetId":"pf1e","category":"items","id":"gear-stat-wis-6","family":true},
+        {"name":"+2 魅力头带","rulesetId":"pf1e","category":"items","id":"gear-stat-cha-2","family":true},
+        {"name":"+4 魅力头带","rulesetId":"pf1e","category":"items","id":"gear-stat-cha-4","family":true},
+        {"name":"+6 魅力头带","rulesetId":"pf1e","category":"items","id":"gear-stat-cha-6","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-quiver",
+      "label": "箭囊",
+      "uses": [
+        {"name":"箭矢","rulesetId":"pf1e","category":"items","id":"gear-ammo-arrows"},
+        {"name":"箭矢","rulesetId":"pf1e","category":"items","id":"preset-arrows"}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-ring",
+      "label": "红宝石指环",
+      "uses": [
+        {"name":"+2 防护戒指","rulesetId":"pf1e","category":"items","id":"gear-protection-2","family":true},
+        {"name":"+3 防护戒指","rulesetId":"pf1e","category":"items","id":"gear-protection-3","family":true},
+        {"name":"+4 防护戒指","rulesetId":"pf1e","category":"items","id":"gear-protection-4","family":true},
+        {"name":"+5 防护戒指","rulesetId":"pf1e","category":"items","id":"gear-protection-5","family":true},
+        {"name":"+1 防护戒指","rulesetId":"pf1e","category":"items","id":"preset-ring-prot-1","family":true},
+        {"name":"储法戒指","rulesetId":"pf1e","category":"items","id":"chm-item-储法戒指","family":true},
+        {"name":"锻造戒指","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-ring","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-vest",
+      "label": "战术护甲",
+      "uses": [
+        {"name":"战术防弹衣","rulesetId":"infinite-horror","category":"items","id":"preset-ih-kevlar"}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-spray",
+      "label": "医疗喷雾",
+      "uses": [
+        {"name":"主神空间止血喷雾","rulesetId":"infinite-horror","category":"items","id":"preset-ih-medkit"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-torch",
+      "label": "强光手电",
+      "uses": [
+        {"name":"强光战术手电","rulesetId":"infinite-horror","category":"items","id":"preset-ih-flashlight"}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-aqua",
+      "label": "碧蓝药剂",
+      "uses": [
+        {"name":"高纯度恢复药剂","rulesetId":"infinite-horror","category":"items","id":"preset-ih-t-serum"}
+      ]
+    }
+  }
+}

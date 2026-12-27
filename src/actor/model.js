@@ -1,4 +1,5 @@
 import { missingOperationCapability } from '../ruleset/context.js';
+import { templatePortraitUrl } from '../ruleset/icon-url.js';
 import { getCompatibilityRuleset } from '../ruleset/active-compat.js';
 import { normalizeActorClassification } from './classification.js';
 import { normalizeActorPublicProfile } from './public-profile.js';
@@ -184,7 +185,10 @@ export function deriveActorDocument(actor, context = {}) {
 export function describeActor(actor, context = {}) {
   if (!actor) return null;
   const ruleset = getCompatibilityRuleset(context.ruleset);
-  return actorRules(ruleset).presentation.describe(compatibleActor(actor, ruleset), context);
+  const presentation = actorRules(ruleset).presentation.describe(compatibleActor(actor, ruleset), context);
+  if (!presentation || presentation.avatarDataUrl || !actor.prototypeToken?.portraitIcon) return presentation;
+  const portrait = actor.img || actor.prototypeToken.texture?.src || templatePortraitUrl(actor, ruleset);
+  return portrait ? { ...presentation, avatarDataUrl: portrait } : presentation;
 }
 
 export function describeActorSheet(actor, context = {}) {

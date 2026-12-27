@@ -152,33 +152,6 @@ export async function startMapRuntimeBase({
       createActionAimingSystem(),
       {
         register(api) {
-          let loaded = false;
-          let destroyed = false;
-          const ensure = () => {
-            if (loaded || destroyed) return;
-            loaded = true;
-            void import('../ui/action-hotbar.js').then(({ createActionHotbarSystem }) => {
-              if (!destroyed) createActionHotbarSystem().register(api);
-            });
-          };
-          const unsub = api.selection?.subscribe?.(snapshot => {
-            if (snapshot?.ids?.length) {
-              unsub?.();
-              ensure();
-            }
-          });
-          if (api.selection?.getSelectedTokenIds?.()?.length) {
-            unsub?.();
-            ensure();
-          }
-          api.on?.('app:destroy', () => {
-            destroyed = true;
-            unsub?.();
-          });
-        },
-      },
-      {
-        register(api) {
           // Hosted worlds receive runtime return portals after boot. Even a
           // single-floor map without authored portals can have exits or pits.
           let destroyed = false;

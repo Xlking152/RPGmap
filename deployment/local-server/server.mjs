@@ -2,7 +2,7 @@ import http from 'node:http';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { readFile, stat, writeFile, rename, copyFile, readdir, rm, open } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
-import { createReadStream, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { MapPackageStore } from './package-store.mjs';
 import { seedSceneTriggers } from './trigger-presets.mjs';
@@ -14,6 +14,7 @@ import { inspectContentPackage } from './package-inspection.mjs';
 import { listRulesets, rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
 import { bindWorldRules } from '../../src/ruleset/context.js';
 import { resolveWorldRulesetReference } from '../../src/world/package-upgrades.js';
+import { HUD_MACRO_LIMIT, HUD_PIN_LIMIT, HUD_OPERATIONS, validHudLayoutOperation } from '../../src/actor/hud-layout.js';
 import { applyActorEditPatchToState, summarizeActorEditPatch } from '../../src/actor/edit-patch.js';
 import { planStatusRemoval } from './status-removal.mjs';
 import { protectedStatus } from '../../src/status/targets.js';
@@ -125,6 +126,11 @@ import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
 import { createMcpHttpHandler } from '../../mcp/index.mjs';
 import { resolveTokenActor } from '../../src/token/actor.js';
 import { applySpellCastToState, isSupportedSpell } from '../../src/actions/spell-cast.js';
+import { isOpportunity, prepareWeaponCast } from '../../src/actions/weapon-attack.js';
+import { prepareReactions } from '../../src/actions/reaction-window.js';
+import { dismissResolution } from '../../src/actions/resolution.js';
+import { retainChat } from '../../src/chat/model.js';
+import { attackRollSummary } from '../../src/actions/attack-summary.js';
 import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/index.js';
 import {
   applyActionResolutionToState,
@@ -133,7 +139,7 @@ import {
   executeActionPipeline,
   formatActionSummaryText,
   normalizeSituationalModifiers,
-  refundCasterResourceInState,
+
   resolveActionTargets,
   revertActionResolutionInState,
   validateActionDefinition,
@@ -178,14 +184,6 @@ const MAX_WS_PAYLOAD = 8 * 1024 * 1024;
 const BACKUP_RETENTION = 10;
 const TEST_ALLOW_MISSING_ORIGIN = process.env.NODE_ENV === 'test' && process.env.RPGMAP_TEST_ALLOW_MISSING_ORIGIN === '1';
 
-const MIME = new Map([
-  ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
-  ['.mjs', 'text/javascript; charset=utf-8'], ['.css', 'text/css; charset=utf-8'],
-  ['.json', 'application/json; charset=utf-8'], ['.svg', 'image/svg+xml'],
-  ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'],
-  ['.webp', 'image/webp'], ['.ico', 'image/x-icon'], ['.woff2', 'font/woff2'],
-]);
-
 async function ensureRuntimeDirs() {
   await ensurePortableStorage(STORAGE);
 }
@@ -209,21 +207,6 @@ function safePublicPath(urlPath) {
   const candidate = path.resolve(PUBLIC_DIR, relative || 'index.html');
   if (candidate !== PUBLIC_DIR && !candidate.startsWith(PUBLIC_DIR + path.sep)) return null;
   return candidate;
-}
-
-async function serveFile(req, res, filePath) {
-  const info = await stat(filePath);
-  if (!info.isFile()) throw Object.assign(new Error('not file'), { code: 'ENOENT' });
-  const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, {
-    'Content-Type': MIME.get(ext) || 'application/octet-stream',
-    'Content-Length': info.size,
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'same-origin',
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
-  });
-  if (req.method === 'HEAD') return res.end();
-  createReadStream(filePath).pipe(res);
 }
 
 function networkUrls(port) {
@@ -647,6 +630,7 @@ function persistAccess(snapshot = access) {
 }
 
 const sessions = new Map();
+
 // A table has one active scene, so only one scene-change vote can be open.
 let pendingPortal = null;
 const portalOrigin = Symbol('portalOrigin');
@@ -801,13 +785,31 @@ function rememberResumeCommit({
     advanceResumeBase(resumeHistory.shift());
   }
 }
-function canRebaseStatusOverBackgroundFog(baseRevision, operations, documentBatch) {
-  // Only the bundled Status reducer's narrow document intents commute with
-  // completed exploration. Never rebase over a reset, source change, user
-  // operation or missing history. Authorization and reduction still run
-  // against the current state, followed by the same durable WAL transaction.
+function canRebaseOverBackgroundFog(baseRevision, operations, documentBatch) {
+  // Only a contiguous run of durable, background-only Fog commits may
+  // intervene. Retain the original operation ID, target and permissions.
+  // Never replay an operation or guess a relative form transition.
+  const [first] = operations;
+  const rule = world.state?.preferences?.worldV2?.ruleset?.id;
+  const edit = operations.length === 1 && first.type === 'actor.runtime.perform' && first.payload?.actorId
+    ? first.payload.operation : null;
+  const fieldEdit = edit?.type === 'skill.adjust' && edit.skillId && Object.hasOwn(edit, 'before') &&
+    ((rule === 'pf1e' && ['classSkill', 'ranks', 'misc'].includes(edit.field)) ||
+     (rule === 'infinite-horror' && edit.formId && ['level', 'bonus', 'specialties'].includes(edit.field)));
+  const meterStep = ['pf1e', 'infinite-horror'].includes(rule) &&
+    ['resource.step', 'resource.customDelta'].includes(edit?.type) && edit.resourceId &&
+    (edit.amount === 1 || edit.amount === -1);
+  const formChange = rule === 'infinite-horror' && edit?.type === 'variant.set' &&
+    typeof edit.variantId === 'string' && edit.variantId && typeof edit.expectedValue === 'string' && edit.expectedValue;
+  // The actor editor may save while exploration from selecting that actor
+  // is still draining. Only one explicitly targeted definition is eligible.
+  // Ownership, card links and action validation still run on the current state.
+  const actionSave = operations.length === 1 && first.type === 'actor.action.upsert'
+    && typeof first.payload?.actorId === 'string' && first.payload.actorId.trim()
+    && typeof first.payload.action?.id === 'string' && first.payload.action.id.trim();
   if (documentBatch !== true || !operations.length
-    || !operations.every(operation => ['status.apply', 'status.remove'].includes(operation.type))
+    || (!fieldEdit && !meterStep && !formChange && !actionSave
+      && !operations.every(operation => ['status.apply', 'status.remove'].includes(operation.type)))
     || !Number.isSafeInteger(baseRevision) || baseRevision < 0 || baseRevision >= world.revision
     || !resumeBaseState || baseRevision < resumeBaseRevision) return false;
   const now = Date.now();
@@ -1040,6 +1042,14 @@ function projectResultsForSession(results, projectedState, session) {
   const scoped = projectedState?.preferences?.worldV2;
   return (results || []).filter(result => {
     if (result?.action === 'scene.trigger' || result?.action === 'scene.party') return false;
+    // Duplicate ACKs use the same cache for every session. A settings write
+    // contains the entire GM reaction roster, including other characters.
+    if (result?.action === 'world.settings.patch') return false;
+    if (result?.action === 'scene.reaction') {
+      return result.sceneId === scoped?.activeSceneId && projectedState?.preferences?.chatSystem?.messages?.some(message =>
+        message.data?.kind === 'reaction-prompt' && message.data.sceneId === result.sceneId
+        && message.data.resolutionId === result.resolutionId);
+    }
     if (scoped?.sceneRouting) {
       if ([result.sceneId, result.targetSceneId].some(id => id && id !== scoped.activeSceneId)) return false;
       if (result.groupId && !scoped.sceneRouting.groups.some(g => g.id === result.groupId)) return false;
@@ -1047,7 +1057,9 @@ function projectResultsForSession(results, projectedState, session) {
       if ([...(result.tokenIds || []), ...(result.targetIds || [])].some(id => !visible.tokens.has(String(id)))) return false;
     }
     if (result?.action === 'scene.spell.undo' || result?.action === 'scene.maneuver' || result?.action === 'scene.weapon' || result?.action === 'scene.groupCheck') return false;
-    if (['scene.spell.cast', 'scene.ability'].includes(result?.action) && !visible.tokens.has(result.casterTokenId)) return false;
+    if (['scene.spell.cast', 'scene.ability'].includes(result?.action)
+      && (!visible.tokens.has(result.casterTokenId) || result.sceneId !== scoped?.activeSceneId
+        || !sessionControlsToken(session, result.casterTokenId))) return false;
     if (result?.partyId && String(result?.action || '').startsWith('scene.fog.')
       && !(projectedState?.preferences?.audienceVision?.partyIds || []).includes(String(result.partyId))) return false;
     if (result?.tokenId && !visible.tokens.has(String(result.tokenId))) return false;
@@ -1056,6 +1068,10 @@ function projectResultsForSession(results, projectedState, session) {
     if (result?.journalId && !visible.journals.has(String(result.journalId))) return false;
     return true;
   }).map(result => {
+    if (result?.action === 'scene.reaction') {
+      const { action, sceneId, resolutionId, status } = result;
+      return { action, sceneId, resolutionId, status };
+    }
     if (result?.action === 'scene.ability') {
       const { action, sceneId, resolutionId, status, casterTokenId, actionId } = result;
       return { action, sceneId, resolutionId, status, casterTokenId, actionId };
@@ -1314,6 +1330,27 @@ function tryIncrementalAudienceProjection(session, beforeProjection, afterState,
 }
 
 
+// Only the most recent floating report can be open. Keep its address on
+// the originating connection, outside persisted state and chat projections.
+const playerAttackReceipts = new WeakMap();
+
+function updatePlayerAttackReceipt(socket, session, projection, decisions) {
+  const receipt = playerAttackReceipts.get(session);
+  if (!receipt) return;
+  const decision = decisions.find(row => row.resolutionId === receipt.resolutionId);
+  if (!decision) return;
+  const { sceneId, casterTokenId, targetTokenId, resolutionId } = receipt;
+  const projected = projection?.preferences?.worldV2;
+  const scene = projected?.scenes?.find(s => s.id === sceneId && s.id === projected.activeSceneId);
+  const visible = scene?.tokens?.some(t => t.id === targetTokenId && t.audienceVisibility !== 'vague');
+  if (!visible || session.userId !== receipt.userId || !sessionControlsToken(session, casterTokenId)) {
+    playerAttackReceipts.delete(session);
+    return;
+  }
+  sendSocket(socket, { type: 'action.receipt', resolutionId, status: decision.status });
+  if (decision.status !== 'applied') playerAttackReceipts.delete(session);
+}
+
 function broadcastOperationCommit({ beforeState, afterState, operationId, baseRevision, revision, updatedAt, results, originSessionId, operations = [], documentBatch = false, onOriginProjection = null, backgroundFogOnly = false }) {
   const fog = results.filter(result => Object.hasOwn(result, 'dirtyBounds'));
   const fogOnly = operations.length && operations.every(operation => operation.type === 'scene.fog.explore');
@@ -1326,6 +1363,9 @@ function broadcastOperationCommit({ beforeState, afterState, operationId, baseRe
   const ordinaryStatus = operations.length && operations.every(operation => ['status.apply', 'status.remove'].includes(operation.type));
   const fogRefresh = operations.length && operations.every(operation => ['scene.fog.reset', 'scene.fog.hide'].includes(operation.type));
   const recipients = [...sessions];
+  const decisions = results.filter(row =>
+    (row.action === 'action.resolve' || row.action === 'action.undo' || row.action === 'scene.reaction' || row.action === 'scene.weapon' && row.status === 'reverted') &&
+    ['applied', 'dismissed', 'reverted'].includes(row.status));
   const originIndex = recipients.findIndex(([, session]) => session.id === originSessionId);
   if (originIndex > 0) recipients.unshift(...recipients.splice(originIndex, 1));
   for (const [socket, session] of recipients) {
@@ -1390,6 +1430,7 @@ function broadcastOperationCommit({ beforeState, afterState, operationId, baseRe
     };
     sendSocket(socket, response);
     if (session.id === originSessionId) onOriginProjection?.(afterProjection);
+    if (decisions.length && session.role !== 'gm') updatePlayerAttackReceipt(socket, session, afterProjection, decisions);
   }
   rememberResumeCommit({
     beforeState, afterState, operationId, baseRevision, revision, updatedAt,
@@ -1579,7 +1620,7 @@ function authorizeOperations(session, operations, scope) {
     return String(actors.find(actor => ['pc', 'summon'].includes(String(actor?.type || ''))
       && user?.ownership?.[String(actor.id)] === OWNERSHIP.OWNER && actor.partyId)?.partyId || '') || null;
   })();
-  const hudRuntimeTypes = new Set(['hud.setPins', 'hud.setMacros', 'item.consume', 'item.use', 'resource.customDelta']);
+  const hudRuntimeTypes = new Set([...HUD_OPERATIONS, 'item.consume', 'item.use', 'resource.customDelta']);
   const playerRuntimeTypes = new Set([
     ...hudRuntimeTypes,
     'health.set-mode', 'health.runtime', 'health.damage', 'health.healing',
@@ -1624,6 +1665,12 @@ function authorizeOperations(session, operations, scope) {
   return operations.map(operation => {
     const value = structuredClone(operation);
     const payload = value.payload || {};
+    if (value.type === 'scene.reaction') {
+      if (operations.length !== 1 || payload.sceneId !== scope.sceneId ||
+          !sessionControlsToken(session, payload.tokenId, scope))
+        operationDenied('reaction_forbidden', '只能回应当前场景内自己控制的角色');
+      return value;
+    }
     if (value.type === 'scene.groupCheck') operationDenied('group_check_gm_only', '仅 GM 可发起团检');
     if (value.type === 'scene.weapon' && (payload.action !== 'resolve' || (payload.fullAttack !== true && !payload.followMode)))
       operationDenied('weapon_gm_only', '玩家只能从已学武器发起连击');
@@ -1680,8 +1727,9 @@ function authorizeOperations(session, operations, scope) {
             : ['type', 'id', 'label', 'icon', 'tone', 'payload', 'resourceId', 'note'].includes(key)
               && typeof item === 'string' && item.length <= 2048)
         );
-        if ((runtimeType === 'hud.setPins' && (!Array.isArray(op.pins) || op.pins.length > 10 || !op.pins.every(validId)))
-          || (runtimeType === 'hud.setMacros' && (!Array.isArray(op.macros) || op.macros.length > 4 || !op.macros.every(validMacro)))
+        if ((runtimeType === 'hud.setPins' && (!Array.isArray(op.pins) || op.pins.length > HUD_PIN_LIMIT || !op.pins.every(validId)))
+          || (['hud.slot','hud.bars'].includes(runtimeType) && !validHudLayoutOperation(op))
+          || (runtimeType === 'hud.setMacros' && (!Array.isArray(op.macros) || op.macros.length > HUD_MACRO_LIMIT || !op.macros.every(validMacro)))
           || (runtimeType === 'item.consume' && (!validId(op.itemId) || !Number.isSafeInteger(op.amount) || op.amount < 1))
           || (runtimeType === 'item.use' && !validId(op.itemId))
           || (runtimeType === 'resource.customDelta' && (!validId(op.resourceId) || !Number.isSafeInteger(op.amount)))) {
@@ -3175,6 +3223,7 @@ server.on('upgrade', (req, socket) => {
           name: uniqueUserName(message.name || pendingSession.name),
           ...cleaned,
           placementGrants: message.placementGrants,
+          canSeeMonsterHealth: message.canSeeMonsterHealth,
         });
         access.users.push(created.user);
         await persistAccess();
@@ -3195,6 +3244,7 @@ server.on('upgrade', (req, socket) => {
           name: uniqueUserName(message.name || 'Player'),
           ...cleaned,
           placementGrants: message.placementGrants,
+          canSeeMonsterHealth: message.canSeeMonsterHealth,
         });
         access.users.push(created.user);
         await persistAccess();
@@ -3212,6 +3262,7 @@ server.on('upgrade', (req, socket) => {
           ownership: cleaned.ownership,
           defaultActorId: cleaned.defaultActorId,
           placementGrants: message.placementGrants ?? user.placementGrants,
+          canSeeMonsterHealth: message.canSeeMonsterHealth,
           disabled: message.disabled ?? user.disabled,
           lineOfSightOverride: message.lineOfSightOverride,
         });
@@ -3500,7 +3551,11 @@ server.on('upgrade', (req, socket) => {
       }
       const castState = sceneOperationState(scope.sceneId);
       const activeMap = visionMapForScene(scope.scene) || { metersPerUnit: 1, features: [] };
-      const precise = session.role !== 'gm' && (canonicalWorld.sceneRouting || activeMap.floors?.length > 1)
+      const weaponCast = message.weaponRef !== undefined;
+      const temporaryCost = message.situationalModifiers?.resourceCost;
+      if (message.resourceCost !== undefined || temporaryCost !== undefined && !weaponCast)
+        return denyCast('invalid_attack_resource', '临时修正消耗仅支持单次普通攻击');
+      const precise = session.role !== 'gm' && (weaponCast || canonicalWorld.sceneRouting || activeMap.floors?.length > 1)
         ? spellContextForSession(session, message.casterTokenId).spellVisibleTokenIds : null;
       const activeScene = precise ? { ...scope.scene, tokens: scope.scene.tokens.filter(token => precise.has(token.id)) } : scope.scene;
       const actorsById = new Map((canonicalWorld.actors || []).map(actor => [String(actor.id), actor]));
@@ -3518,14 +3573,13 @@ server.on('upgrade', (req, socket) => {
         if (!casterToken || !sessionControlsToken(session, casterToken.id, scope)) {
           return denyCast('action_caster_forbidden', '你没有控制该施放者棋子的权限');
         }
-        const combat = castState.preferences?.combatSystem?.combat;
-        if (combat?.state === 'active') {
-          const activeTurnTokenId = currentCombatTokenId(castState);
-          if (activeTurnTokenId && String(activeTurnTokenId) !== String(casterToken.id)) {
-            return denyCast('combat_turn_locked', '战斗中只能由当前回合的棋子施放技能');
-          }
-        }
       }
+      const combat = castState.preferences?.combatSystem?.combat;
+      const offTurn = session.role !== 'gm' && combat?.state === 'active' &&
+        String(currentCombatTokenId(castState) || '') !== String(casterToken.id);
+      const locked = () => denyCast('combat_turn_locked', '当前不是你的回合，仅可使用有效的反应或借机攻击');
+      if (offTurn && !(weaponCast && message.situationalModifiers?.opportunity === true &&
+          combat.combatants.some(c => c.tokenId === casterToken.id))) return locked();
       let casterActor = null;
       if (casterToken) {
         try {
@@ -3535,6 +3589,7 @@ server.on('upgrade', (req, socket) => {
             { ruleset: serverRuleset },
           )?.actor || actorsById.get(String(casterToken.actorId)) || null;
         } catch {
+          if (weaponCast) return denyCast('caster_not_found', '无法解析当前攻击者的角色数据');
           casterActor = actorsById.get(String(casterToken.actorId)) || null;
         }
       }
@@ -3546,8 +3601,18 @@ server.on('upgrade', (req, socket) => {
         }
         return null;
       };
+      const explicitTargetIds = Array.isArray(message.targetIds)
+        ? message.targetIds.map(String).slice(0, 64)
+        : (message.targetId ? [String(message.targetId)] : []);
       let actionDef = null;
-      if (typeof message.actionId === 'string' && message.actionId.trim()) {
+      if (weaponCast) {
+        try {
+          actionDef = prepareWeaponCast(message, { world: canonicalWorld, scene: activeScene, mapPackage: activeMap,
+            casterToken, casterActor, ruleset: serverRuleset, role: session.role, targetIds: explicitTargetIds });
+        } catch (error) {
+          return denyCast(error.code || 'invalid_weapon_options', error.message);
+        }
+      } else if (typeof message.actionId === 'string' && message.actionId.trim()) {
         const actionId = message.actionId.trim();
         const matched = availableAction(actionId);
         if (!matched) return denyCast('action_not_found', `未找到技能定义或预设：${actionId}`);
@@ -3572,9 +3637,6 @@ server.on('upgrade', (req, socket) => {
         return denyCast('invalid_action', '必须提供 actionId 或 action 定义');
       }
 
-      const explicitTargetIds = Array.isArray(message.targetIds)
-        ? message.targetIds.map(String).slice(0, 64)
-        : (message.targetId ? [String(message.targetId)] : []);
       if (isManagedCardAction(actionDef.id) &&
           serverRuleset.actor.ruleCards.pack.active.fromAction(casterActor?.system?.actions?.find(a => a.id === actionDef.id) || actionDef)?.type === 'ability') {
         return denyCast('card_cast_required', '请用主动卡入口释放，系统将自动核对消耗和目标');
@@ -3593,6 +3655,8 @@ server.on('upgrade', (req, socket) => {
         actionDef = maneuver;
       }
       if (precise && explicitTargetIds.some(id => !precise.has(id))) return denyCast('invalid_action_target', '请选择当前场景可见棋子');
+      const opportunity = weaponCast && isOpportunity(serverRuleset, actionDef, message.situationalModifiers);
+      if (offTurn && !opportunity) return locked();
       const validPoint = raw => (
         raw && typeof raw === 'object' && Number.isFinite(Number(raw.x)) && Number.isFinite(Number(raw.y))
           ? { x: Number(raw.x), y: Number(raw.y) }
@@ -3619,13 +3683,16 @@ server.on('upgrade', (req, socket) => {
         ? Math.max(1, Math.floor(Number(message.perShotOverride)))
         : null;
       const situationalModifiers = maneuver && session.role !== 'gm' ? null : normalizeSituationalModifiers(message.situationalModifiers);
-      const castOrigin = maneuver || (session.role !== 'gm' && destructiveAreaAction(actionDef)) ? casterToken : validPoint(message.origin);
+      const castOrigin = weaponCast || maneuver || (session.role !== 'gm' && destructiveAreaAction(actionDef)) ? casterToken : validPoint(message.origin);
       const castTargetPoint = validPoint(message.targetPoint);
       const castHeadingDeg = Number.isFinite(Number(message.headingDeg)) ? Number(message.headingDeg) : null;
 
       // 先校验目标与落点射程，严禁在超射程时扣减法术位/资源或生成战报
+      // Range increments remain on the stored action for the attack roll.
+      // Only the reach test needs the ruleset's maximum effective range.
+      const reach = weaponCast ? serverRuleset.actions?.weaponRange?.(actionDef, casterActor) : null;
       const precheckTargets = resolveActionTargets({
-        action: actionDef,
+        action: reach == null ? actionDef : { ...actionDef, rangeMeters: reach },
         geometryOnly: true,
         casterToken,
         casterActor,
@@ -3644,6 +3711,8 @@ server.on('upgrade', (req, socket) => {
       if (!quickSpell && explicitTargetIds.length > 0 && precheckTargets.outOfRangeTargetIds?.length > 0 && precheckTargets.targets.length === 0) {
         return denyCast('target_out_of_range', '目标超出技能射程');
       }
+      if (weaponCast && precheckTargets.targets.length !== 1)
+        return denyCast('invalid_weapon_target', '该武器无法攻击此目标，请重新选择');
 
       let finalState;
       let finalResolution;
@@ -3652,6 +3721,7 @@ server.on('upgrade', (req, socket) => {
         if (quickSpell) {
           const applied = applySpellCastToState(castState, {
             sceneId: scope.sceneId, casterTokenId, spellId: actionDef.id, resolutionId, targetIds: explicitTargetIds,
+            forceTurnAction: message.forceTurnAction === true,
             castingSourceId: message.castingSourceId, preparedSlotId: message.preparedSlotId, energyType: message.energyType, effectChoice:message.effectChoice,
             repeatOf:message.repeatOf, projectiles:message.projectiles, meteors:message.meteors, sharpDiscs:message.sharpDiscs,
             focusedTargetId:message.focusedTargetId,excludedTargetIds:message.excludedTargetIds,
@@ -3666,11 +3736,14 @@ server.on('upgrade', (req, socket) => {
         } else {
           let baseState = castState;
           let resourceConsumed = null;
-          if (consumeResource) {
+          let temporaryReceipt;
+          if (consumeResource || temporaryCost) {
             const consumed = consumeCasterResourceInState(castState, {
               casterTokenId: casterToken ? String(casterToken.id) : null,
               casterActorId: casterActor?.id ? String(casterActor.id) : null,
               action: actionDef,
+              temporaryCost,
+              waiveCost: !consumeResource,
               force: forceConsume,
               ruleset: serverRuleset,
               perShotOverride,
@@ -3678,6 +3751,7 @@ server.on('upgrade', (req, socket) => {
             });
             baseState = consumed.state;
             resourceConsumed = consumed.resourceConsumed;
+            temporaryReceipt = consumed.temporaryCost;
           }
           const protectionLedger = new Map();
           const pipelineResult = executeActionPipeline({
@@ -3706,13 +3780,20 @@ server.on('upgrade', (req, socket) => {
           }
           const pendingData = buildActionResolutionData(pipelineResult, {
             resolutionId,
+            temporaryCost: temporaryReceipt,
             status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
             mode: resolutionMode,
           });
           pendingData.sceneId = scope.sceneId;
           if (resourceConsumed) pendingData.resourceConsumed = resourceConsumed;
 
-          if (resolutionMode === 'auto') {
+          if (baseState === castState) baseState = structuredClone(castState);
+          prepareReactions(baseState, pendingData, {
+            ruleset: serverRuleset, mapPackage: activeMap, force: message.forceTurnAction === true,
+            turnKind: opportunity ? 'opportunity' : serverRuleset.combat?.turnActionKind?.(actionDef),
+            meleeTargetId: weaponCast && actionDef.check?.attackType === 'melee' ? explicitTargetIds[0] : null,
+          });
+          if (pendingData.status !== 'pending') {
             const appliedAction = applyActionResolutionToState(baseState, pendingData, {
               now,
               ruleset: serverRuleset,
@@ -3742,7 +3823,7 @@ server.on('upgrade', (req, socket) => {
             sender: actorInfo,
             data: structuredClone(finalResolution),
           });
-          if (chatMessages.length > 500) chatMessages.splice(0, chatMessages.length - 500);
+          retainChat(chatMessages);
           finalState.preferences.chatSystem.messages = chatMessages;
         }
         restoreSceneSelection(finalState);
@@ -3783,10 +3864,24 @@ server.on('upgrade', (req, socket) => {
       });
       // The caster receives a direct acknowledgement in addition to the
       // projected chat. Never forward GM undo data or restricted HP deltas.
+      if (weaponCast && session.role !== 'gm') {
+        const target = finalResolution.targets?.[0];
+        const visible = target && visiblePreciseToken(audienceStateFor(session), target.tokenId)
+          && sessionControlsToken(session, message.casterTokenId);
+        if (visible) playerAttackReceipts.set(session, { sceneId: scope.sceneId, userId: session.userId,
+          casterTokenId: message.casterTokenId, targetTokenId: target.tokenId, resolutionId });
+        return sendSocket(socket, {
+          type: 'action.cast.ack', operationId, resolutionId, mode: resolutionMode,
+          status: finalResolution.status, revision: world.revision,
+          ...(visible && { rollSummary: attackRollSummary(target) }),
+        });
+      }
       if (session.role !== 'gm') {
         const allowed = visibleResultIds(audienceStateFor(session));
         finalResolution = structuredClone(finalResolution);
         delete finalResolution.undoSnapshot;
+        delete finalResolution.reactionWindow;
+        delete finalResolution.pendingCastStatuses;
         for (const target of finalResolution.targets || []) {
           if (allowed.tokens.has(String(target.tokenId || target.targetId))) continue;
           delete target.beforeHealth;
@@ -3870,23 +3965,9 @@ server.on('upgrade', (req, socket) => {
         const scope = reviewScene(session, message, targetMessage.data.sceneId);
         const reviewState = sceneOperationState(scope.sceneId);
         if (decision === 'dismiss') {
-          let baseState = structuredClone(reviewState);
-          let refunded = false;
-          const existingConsumed = targetMessage.data?.resourceConsumed;
-          if (existingConsumed && !targetMessage.data?.resourcesRefunded) {
-            const refundRes = refundCasterResourceInState(baseState, existingConsumed, { ruleset: serverRuleset });
-            baseState = refundRes.state;
-            refunded = refundRes.refunded;
-          }
-          finalState = baseState;
+          ({ state: finalState, resolution: finalResolution } = dismissResolution(reviewState, targetMessage.data,
+            { now, ruleset: serverRuleset, resolvedBy: gmInfo, allowUnrefunded: message.allowUnrefunded === true }));
           const msg = finalState.preferences.chatSystem.messages[targetMessageIndex];
-          finalResolution = {
-            ...structuredClone(msg.data),
-            status: 'dismissed',
-            resolvedAt: now,
-            resolvedBy: gmInfo,
-            ...(refunded ? { resourcesRefunded: true, refundNote: '已自动返还消耗资源' } : {}),
-          };
           msg.data = finalResolution;
           msg.text = formatActionSummaryText(finalResolution);
         } else {
@@ -4024,21 +4105,23 @@ server.on('upgrade', (req, socket) => {
           msg.data = structuredClone(finalResolution);
           msg.text = formatActionSummaryText(finalResolution);
         }
-        const consumedLabel = finalResolution.resourceConsumed?.label;
-        const refundNote = consumedLabel
-          ? (finalResolution.resourcesRefunded ? `（已返还 ${consumedLabel} ×${finalResolution.resourceConsumed.amount || 1}）` : '（未返还资源）')
-          : '';
+        const paid = finalResolution.resourceConsumed;
+        const reaction = finalResolution.reactionWindow;
+        // The scene announcement is public. Names and balances of personal
+        // pools belong only to the private resolution.
+        const refundNote = !paid?.label ? '' : !finalResolution.resourcesRefunded ? '（未返还资源）'
+          : paid.temporary || paid.temporaryCost ? '（已返还消耗的资源）'
+            : `（已返还 ${paid.label} ×${paid.amount || 1}）`;
         finalState.preferences.chatSystem.messages.push({
           id: randomUUID(),
           type: 'system',
-          text: `${gmInfo.name} 撤回了【${finalResolution.action?.name || '技能'}】${refundNote}`,
+          text: reaction ? `${gmInfo.name} 撤回了一次${reaction.trigger === 'spell' ? '施法' : '攻击'}`
+            : `${gmInfo.name} 撤回了【${finalResolution.action?.name || '技能'}】${refundNote}`,
           createdAt: now,
           sender: gmInfo,
           channel: 'scene', sceneId: scope.sceneId,
         });
-        if (finalState.preferences.chatSystem.messages.length > 500) {
-          finalState.preferences.chatSystem.messages.splice(0, finalState.preferences.chatSystem.messages.length - 500);
-        }
+        retainChat(finalState.preferences.chatSystem.messages);
         restoreSceneSelection(finalState);
         assertCanonicalWorldState(finalState);
       } catch (error) {
@@ -4217,7 +4300,7 @@ server.on('upgrade', (req, socket) => {
               createdAt: now,
             },
           });
-          if (chatMessages.length > 500) chatMessages.splice(0, chatMessages.length - 500);
+          retainChat(chatMessages);
           finalState.preferences.chatSystem.messages = chatMessages;
         }
         assertCanonicalWorldState(finalState);
@@ -4400,10 +4483,10 @@ server.on('upgrade', (req, socket) => {
       }
       const safeMoveRebase = message._documentBatch === true
         && envelope.operations.every(operation => operation.type === 'token.movePath');
-      const safeStatusRebase = canRebaseStatusOverBackgroundFog(
+      const safeFogRebase = canRebaseOverBackgroundFog(
         envelope.baseRevision, envelope.operations, message._documentBatch === true,
       );
-      if (envelope.baseRevision !== world.revision && !safeMoveRebase && !safeStatusRebase) {
+      if (envelope.baseRevision !== world.revision && !safeMoveRebase && !safeFogRebase) {
         return sendWorldOperationDenied(socket, message, 'revision_conflict', 'World 已被其他操作更新，请先重新载入最新状态');
       }
 
@@ -4448,6 +4531,8 @@ server.on('upgrade', (req, socket) => {
           mapForScene: visionMapForScene,
           userId: session.userId,
           ...(['scene.spell.cast', 'scene.ability', 'scene.weapon'].includes(operations[0]?.type) ? spellContextForSession(session, operations[0].payload.casterTokenId) : {}),
+          ...(operations[0]?.type === 'scene.reaction' && session.role === 'player'
+            ? { authorizedReactor: operations[0].payload.tokenId } : {}),
           sessionId: session.id,
           source: { role: session.role, userId: session.userId },
           movementHistory,
@@ -4532,11 +4617,25 @@ server.on('upgrade', (req, socket) => {
       const acknowledge = originProjection => {
         if (acknowledged) return;
         acknowledged = true;
+        let results = projectResultsForSession(applied.results, originProjection, session);
+        const [operation] = committedOperations;
+        const [result] = applied.results;
+        // A private receipt is safe for this sender only, never the broadcast
+        // or the durable replay of the operation.
+        if (session.role !== 'gm' && committedOperations.length === 1 && operation.type === 'scene.weapon'
+            && operation.payload?.weaponRef && operation.payload.action === 'resolve'
+            && result?.action === 'scene.weapon' && sessionControlsToken(session, result.casterTokenId)
+            && visiblePreciseToken(originProjection, result.targetTokenId)) {
+          playerAttackReceipts.set(session, { sceneId: result.sceneId, userId: session.userId, casterTokenId: result.casterTokenId,
+            targetTokenId: result.targetTokenId, resolutionId: result.resolutionId });
+          results = [{ action: result.action, resolutionId: result.resolutionId, status: result.status,
+            rollSummary: attackRollSummary({ attackChecks: result.checks }) }];
+        }
         sendSocket(socket, {
           type: message._documentBatch === true ? 'document.batch.ack' : 'world.operation.ack',
           operationId: envelope.operationId,
           revision: world.revision,
-          results: projectResultsForSession(applied.results, originProjection, session),
+          results,
           duplicate: false,
         });
       };

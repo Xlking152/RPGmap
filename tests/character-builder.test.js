@@ -142,7 +142,7 @@ test('manual edits keep the career link and choices, and play mode hints respect
   const hero=(permissionLevel,mode)=>renderModernSheetHero({
     actor,ruleset,sheetContext:createSheetContext({permissionLevel,mode}),
   });
-  assert.match(hero('owner','play'),/升级 \/ 兼职请先点/);
+  assert.match(hero('owner','play'),/data-sheet-level-up/);
   assert.doesNotMatch(hero('observer','edit'),/升级 \/ 兼职请先点|data-sheet-level-up/);
   assert.match(hero('gm','edit'),/data-sheet-level-up/);
 });

@@ -17,11 +17,71 @@ import { rollPowerCheck } from './power-checks.js';
 import { rollDice } from '../../dice/evaluator.js';
 import { convertEnergy, metamagicLabel, rollEffectDice, applyMetamagicRiders, concussed } from './metamagic.js';
 import { resolveCasting, spellLevelFor } from './casting.js';
-import { pf1eSpellProfile, spellDurationLabel, isSupportedSpell, spellAutomation } from './spells.js';
+import { pf1eSpellMetadata } from './spell-index.js';
+import { pf1eSpellProfile, spellDurationLabel, isSupportedSpell, spellAutomation, spellDamageScale, spellReferenceId } from './spells.js';
 import { normalizeActionDefinition } from '../../actions/model.js';
 
 export { isSupportedSpell, spellAutomation, meteorAreas as impactAreas, meteorCentres as impactCentres };
 export const castStatuses = [concussed];
+
+// Use only the public rule index and a neutral spell profile. A successful
+// identification never reveals the caster's sheet, selected targets, GM
+// adjudication notes, live DC or pre-rolled outcome.
+export function recognizedSpellText(id, ruleset) {
+  if (typeof id !== 'string' || !isSupportedSpell(id, ruleset)) return '';
+  const ref = spellReferenceId(id);
+  const info = pf1eSpellMetadata(ref);
+  const profile = pf1eSpellProfile(id, {});
+  const { effects, check, targeting } = profile.action;
+  const scale = spellDamageScale(id);
+  const damage = effects.damage[0];
+  const preset = ruleset?.actions?.presets?.find(row => row.category === 'spell' && row.id === id);
+  if (profile.volley?.type === 'missile' && damage) {
+    return '力场飞弹自动命中，每枚造成 ' + damage.formula + ' 点伤害。随施法者等级增加，最多 5 枚。护盾术可免疫。';
+  }
+  if (profile.pool?.kind === 'images') {
+    return '在施法者身边制造至多 ' + profile.pool.cap + ' 个镜像。需要攻击检定的单体攻击可能击中镜像。';
+  }
+  if (!scale && preset?.description) return preset.description;
+  if (ref === 'chm-spell-解除魔法') return '可解除持续中的法术、暂时压制魔法物品或反制其他施法者的法术。';
+  const area = info?.areaText || (targeting.mode === 'circle' && targeting.sizeMeters && '半径 ' + targeting.sizeMeters + ' 米');
+  const effect = scale && damage
+    ? (scale.divisor === 1 ? '每施法者等级' : '每 ' + scale.divisor + ' 个施法者等级') +
+      '造成 1d' + scale.die + ' 点' + (damage.damageType || '') + '伤害，最高 ' + scale.cap + 'd' + scale.die
+    : damage ? '造成' + (damage.damageType || '') + '伤害' : effects.healing && '恢复生命值';
+  const save = { ref: '反射', fort: '强韧', will: '意志' }[check.saveAbility];
+  const outcome = { half: '成功则伤害减半', negates: '成功则无效', partial: '成功则部分生效' }[check.saveOutcome];
+  const defense = save ? save + '豁免' + (outcome || '') : check.kind === 'attack' ? '需要攻击检定' : '';
+  const status = op => ruleset?.statuses?.definitions?.find(row => row.id === op.statusId)?.name;
+  const applies = effects.applyStatuses.map(status).filter(Boolean).join('、');
+  const removes = effects.removeStatuses.map(status).filter(Boolean).join('、');
+  // These descriptions come from the public, typed modifiers. The marker
+  // fallback is deliberately excluded because it can contain GM guidance.
+  const modifiers = profile.definition?.changes?.length && profile.definition.description;
+  const choices = profile.effectOptions || profile.energyOptions || [];
+  const choiceText = choices.slice(0, 4).map(choice => choice.name).filter(Boolean).join('、');
+  const partial = !info?.effectText && !effect && !applies && !removes && !modifiers;
+  return [partial && info?.school, area || info?.targetText || info?.rangeText, info?.effectText, effect,
+    defense || (info?.saveText && '豁免 ' + info.saveText), applies && '附加' + applies, removes && '解除' + removes,
+    modifiers && '施法者等级 1 的示例为' + modifiers, choiceText && '可选' + choiceText + (choices.length > 4 ? '等' : ''),
+    info?.duration && '持续时间 ' + info.duration, partial && '具体效果请核对规则书']
+    .filter(Boolean).join(' · ');
+}
+
+export function turnActionKind(action, profile, caster) {
+  if (profile?.turnKind) return profile.turnKind;
+  const spell = action.category === 'spell';
+  const time = (spell && pf1eSpellMetadata(action.id)?.castingTime) ||
+    (action.cost?.type === 'action' && action.cost.label) || '';
+  if (profile?.metamagic?.includes('quicken') || /迅捷|快速动作/.test(time) ||
+      profile?.effectChoice?.startsWith?.('swift-')) return 'swift';
+  if (/直觉动作|即时动作/.test(time)) return 'reaction';
+  if (/整轮|全回合|全轮|^\s*(?:一|\d+)\s*轮/.test(time) ||
+      caster?.type === 'spontaneous' && profile?.metamagic?.length) return 'full';
+  if (/移动动作/.test(time)) return 'move';
+  if (/自由动作|无需动作/.test(time)) return spell ? 'swift' : 'free';
+  return 'standard';
+}
 
 function fail(code, message) {
   throw Object.assign(new Error(message), { code });

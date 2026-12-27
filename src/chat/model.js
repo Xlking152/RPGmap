@@ -1,5 +1,20 @@
 const MAX_MESSAGES = 500;
 
+// A pending combat prompt owns a decision and may already hold paid resources.
+// Trim the oldest ordinary messages first, including on load and manual clear.
+export function retainChat(messages, clear = false) {
+  let remove = messages.length - (clear ? 0 : MAX_MESSAGES);
+  if (remove <= 0) return messages;
+  let write = 0;
+  for (const item of messages) {
+    const data = item?.data;
+    if (remove && !(data?.status === 'pending' && (data.reactionWindow || data.turnAction))) { remove--; continue; }
+    messages[write++] = item;
+  }
+  messages.length = write;
+  return messages;
+}
+
 function uid(prefix) {
   const value = globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36);
   return `${prefix}-${value}`;
@@ -31,7 +46,7 @@ export function createEmptyChatState() {
 
 export function normalizeChatState(raw) {
   if (!raw || typeof raw !== 'object') return createEmptyChatState();
-  const messages = Array.isArray(raw.messages) ? raw.messages.filter(Boolean).slice(-MAX_MESSAGES).map(item => ({
+  const messages = Array.isArray(raw.messages) ? retainChat(raw.messages.filter(Boolean)).map(item => ({
     id: String(item.id || uid('message')),
     type: ['chat', 'system', 'combat', 'damage', 'healing', 'roll'].includes(item.type) ? item.type : 'system',
     text: text(item.text),
@@ -57,11 +72,11 @@ export function appendMessage(state, { type = 'system', text: message = '', send
   };
   state.messages ||= [];
   state.messages.push(item);
-  if (state.messages.length > MAX_MESSAGES) state.messages.splice(0, state.messages.length - MAX_MESSAGES);
+  retainChat(state.messages);
   return item;
 }
 
 export function clearMessages(state) {
-  state.messages = [];
+  state.messages = retainChat(state.messages || [], true);
   return state;
 }

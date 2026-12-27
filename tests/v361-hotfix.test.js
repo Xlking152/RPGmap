@@ -23,17 +23,16 @@ import {
   inferSemanticIconKey,
   renderBuiltinIconSvg,
 } from '../src/ui/icon-catalog.js';
-import {
-  buildCombatHudSlots,
-  resolvePrimaryWeaponAction,
-} from '../src/ui/combat-hud.js';
+import { battleRows } from './helpers/battle-deck.js';
+import { resolvePrimaryWeaponAction } from '../src/ui/combat-hud.js';
 import {
   consumeCasterResourceInState,
   inspectActionResourceCost,
   refundCasterResourceInState,
 } from '../src/actions/resolution.js';
 import { renderCastDialogHtml } from '../src/actions/ui/cast-dialog.js';
-import { renderCompendiumHtml, renderCampaignDirectoryHtml } from '../src/ui/campaign-directory.js';
+import { renderCampaignDirectoryHtml } from '../src/ui/campaign-directory.js';
+import { artwork } from '../src/ui/compendium/view.js';
 import { CompendiumStore, resolveDefaultBuiltinCompendiumsDir } from '../deployment/local-server/compendium-store.mjs';
 import { assertDesktopPayloadPath } from '../scripts/verify-desktop-package.mjs';
 import { releaseMapFor } from '../scripts/release-map.mjs';
@@ -181,14 +180,13 @@ test('ruleset action presets carry sem:* icons and directory cards render icon b
   for (const act of INFINITE_HORROR_ACTION_PRESETS) {
     assert.match(act.icon || '', /^sem:/, `IH action ${act.id} missing sem:* icon`);
   }
-  const compHtml = renderCompendiumHtml({
-    categories: [
-      { id: 'rule-actions', label: '规则动作', icon: 'book-open', totalCount: 1, items: [{ id: 'old-act', name: '旧斩击', category: 'attack' }] },
-      { id: 'pack-items', label: '物品', icon: 'package', totalCount: 1, items: [{ id: 'old-item', name: '药水' }] },
-      { id: 'pack-features', label: '专长', icon: 'sparkles', totalCount: 1, items: [{ id: 'old-feat', name: '猛力' }] },
-    ],
-  });
-  assert.equal((compHtml.match(/class="rpg-slot /g) || []).length, 3);
+  for (const row of [
+    { category: 'actions', id: 'old-act', name: '旧斩击' },
+    { category: 'items', id: 'old-item', name: '药水' },
+    { category: 'features', id: 'old-feat', name: '猛力' },
+  ]) {
+    assert.match(artwork(row, pf1eRuleset, 28), /class="rpg-slot /);
+  }
 
   const worldHtml = renderCampaignDirectoryHtml({
     categories: [
@@ -268,11 +266,12 @@ test('combat HUD slot 1 binds equipped primary weapon with staff and unarmed fal
   };
 
   // Equipped primary bow -> slot 1 with ammo badge 5
-  const gridBow = buildCombatHudSlots({ actor, ruleset: pf1eRuleset, itemsBySource: { actions: [] } });
-  assert.equal(gridBow.slots[0].label, '复合长弓');
-  assert.equal(gridBow.slots[0].damageFormula, '1d8+1');
-  assert.equal(gridBow.slots[0].ammoBadge.text, '5');
-  assert.equal(gridBow.slots[0].ammoBadge.insufficient, false);
+  const bow = battleRows(actor, pf1eRuleset)[0];
+  assert.equal(bow.ref, 'primary');
+  assert.equal(bow.original, '复合长弓');
+  assert.equal(bow.item.effects.damage[0].formula, '1d8+1');
+  assert.equal(bow.count, 5);
+  assert.equal(bow.insufficient, false);
 
   // Unequip bow -> falls back to equipped staff (1d6 钝击)
   actor.system.inventory[0].equipped = false;
@@ -364,8 +363,9 @@ test('ammo consumption deducts perShot, updates encumbrance, blocks zero ammo, a
   // 6. Global world.settings.infiniteAmmo bypasses block and renders ∞ badge
   const sInfG = makeState({ ammoQty: 0, infiniteAmmoGlobal: true, perShot: 3 });
   const actInfG = resolvePrimaryWeaponAction(sInfG.preferences.worldV2.actors[0], { ruleset: pf1eRuleset, worldSettings: sInfG.preferences.worldV2.settings });
-  const gridInf = buildCombatHudSlots({ actor: sInfG.preferences.worldV2.actors[0], ruleset: pf1eRuleset, worldSettings: sInfG.preferences.worldV2.settings });
-  assert.equal(gridInf.slots[0].ammoBadge.text, '∞');
+  const primary = battleRows(sInfG.preferences.worldV2.actors[0], pf1eRuleset, sInfG.preferences.worldV2.settings)[0];
+  assert.equal(primary.ref, 'primary');
+  assert.equal(primary.count, '∞');
   const resInfG = consumeCasterResourceInState(sInfG, { casterTokenId: 't-gun', action: actInfG, ruleset: pf1eRuleset });
   assert.equal(resInfG.resourceConsumed.infinite, true);
   assert.equal(resInfG.resourceConsumed.deducted, 0);

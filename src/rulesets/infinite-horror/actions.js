@@ -1,6 +1,18 @@
 import { rollWithRules } from '../../dice/modes.js';
 import { normalizeActionDefinition } from '../../actions/model.js';
 
+// Approval only carries a reference. Never silently replace a player's
+// custom action with a preset that happens to have the same ID.
+export function catalogueActionPlan({source,id,item}) {
+  if (source!=='builtin' && source!=='ruleset') return null;
+  const action=INFINITE_HORROR_ACTION_PRESETS.find(a=>a.id===id);
+  if (!action || item?.id!==id) return null;
+  // The bundled examples predate the optional icon tone.
+  const normalized=normalizeActionDefinition({...item,iconTone:item.iconTone ?? action.iconTone});
+  if (JSON.stringify(normalized)!==JSON.stringify(normalizeActionDefinition(action))) return null;
+  return {operation:{type:'action.register',actionId:id},note:'添加到角色动作栏，本次不发动招式，也不消耗精力。'};
+}
+
 /**
  * 无限跑团基础动作范例预设，供回归验证与动作管线演示使用。
  */
@@ -110,6 +122,7 @@ export function resolveInfiniteHorrorActionModifier(request = {}) {
 export function evaluateInfiniteHorrorActionCheck(request = {}) {
   if (request.kind !== 'ruleset_check') return null;
   const expr = request.action?.check?.expression || request.action?.check?.bonusFormula || '4d10';
+  if (request.context?.previewAttack) return { kind: 'ruleset_check', expression: expr };
   const rolled = rollWithRules(expr, {
     ruleset: request.ruleset,
     mode: request.action?.check?.diceMode || 'infinite-horror',

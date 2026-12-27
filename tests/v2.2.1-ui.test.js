@@ -43,7 +43,9 @@ test('Token instance configuration uses four responsive groups and dual inherite
 
 test('Actor and Marker libraries separate PC templates from independent non-PC instances', () => {
   assert.match(entitySource, /buildCampaignDirectoryModel/);
-  assert.match(entitySource, /buildCompendiumModel/);
+  assert.match(entitySource, /renderDirectoryPanelHtml/);
+  assert.doesNotMatch(entitySource, /buildCompendiumModel/);
+  assert.match(shellSource, /openCompendiumBrowser\(api\)/);
   assert.match(entitySource, /data-entity-share checked/);
   assert.match(markerSource, /\['monster', 'npc', 'summon', 'other'\]/);
   assert.match(markerSource, /<h2>怪物<\/h2>/);
@@ -55,7 +57,8 @@ test('Actor and Marker libraries separate PC templates from independent non-PC i
   assert.match(markerSource, /-webkit-line-clamp:2/);
   assert.match(markerSource, /\.marker-template-row \.marker-actions \{ flex-wrap:wrap; \}/);
   assert.match(markerSource, /api\.status\.applyBatch/);
-  assert.match(markerSource, /type: 'actor\.runtime\.perform'/);
+  assert.match(markerSource, /data-marker-instance-row/);
+  assert.doesNotMatch(markerSource, /data-marker-instance-health|actor\.runtime\.perform/);
   assert.match(markerSource, /actorLink: false/);
 });
 

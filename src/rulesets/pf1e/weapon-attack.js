@@ -1,4 +1,6 @@
 import { rollDice } from '../../dice/evaluator.js';
+import { sequenceAttacks } from './attack-series.js';
+import { availableOffhands } from './attack-options.js';
 import { normalizeActionDefinition } from '../../actions/model.js';
 
 function fail(code, message) {
@@ -48,16 +50,30 @@ export function planWeapon(state, payload, context, host) {
     casterToken === targetToken ||
     casterToken.placement !== 'map' ||
     targetToken.placement !== 'map' ||
+    !world.actors.some(actor => actor.id === casterToken.actorId) ||
+    !world.actors.some(actor => actor.id === targetToken.actorId) ||
     resolveTokenFloorId(casterToken, mapPackage) !== resolveTokenFloorId(targetToken, mapPackage)
   ) {
     fail('invalid_weapon_target', '选择当前场景、同一楼层的两个不同棋子');
   }
   const casterActor = resolveTokenActor(world, casterTokenId, { ruleset }).actor;
   const targetActor = resolveTokenActor(world, targetTokenId, { ruleset }).actor;
-  // Like the HUD, use the equipped item even when the same action is also
-  // present on the sheet. This preserves item-specific ammo and unlimited use.
-  const primary = resolvePrimaryWeaponAction(casterActor, { ruleset, worldSettings: world.settings });
-  const saved = primary.id === actionId ? primary : casterActor?.system?.actions?.find((a) => a.id === actionId);
+  const options = { ruleset, worldSettings: world.settings };
+  const selected = payload.weaponRef !== undefined;
+  let saved;
+  if (selected) {
+    // Resolve by inventory identity before the catalogue action ID. Two bows
+    // can share training bonuses but draw from different quivers.
+    saved = host.resolveAttackWeapon?.(casterActor, payload.weaponRef, options)?.action;
+    if (!saved || saved.id !== actionId) fail('unknown_weapon', '本次武器已失效，请重新选择');
+  } else if (context.validatedOffhand) {
+    saved = availableOffhands(context.validatedOffhand, casterActor).find(entry => entry.id === actionId);
+    if (!saved) fail('invalid_weapon_options', '请为副手选择唯一可用、无独立消耗的已学武器动作');
+  } else {
+    // Legacy requests prefer the equipped weapon to the learned action.
+    const primary = resolvePrimaryWeaponAction(casterActor, options);
+    saved = primary.id === actionId ? primary : casterActor?.system?.actions?.find((a) => a.id === actionId);
+  }
   if (!saved) fail('unknown_weapon', '没有匹配的已学或主武器动作，请重新读取角色卡');
   if (
     !isWeaponAction(saved) ||
@@ -94,7 +110,8 @@ export function planWeapon(state, payload, context, host) {
   if (deadlyAim !== undefined && (typeof deadlyAim !== 'boolean' || action.check.attackType !== 'ranged')) {
     fail('invalid_weapon_options', '致命瞄准仅适用于远程武器攻击');
   }
-  const { combat, abilities } = derive(world, casterToken, casterActor, ruleset);
+  const derived = derive(world, casterToken, casterActor, ruleset);
+  const { combat, abilities } = derived;
   const { defense, health } = derive(world, targetToken, targetActor, ruleset);
   if (fullAttack && combat.limitedActions) fail('limited_actions', '缓慢或恍惚中，不能进行全回合攻击');
   if (fullAttack && payload.opportunity) fail('invalid_weapon_options', '借机攻击不能与全回合攻击同时使用');
@@ -105,6 +122,7 @@ export function planWeapon(state, payload, context, host) {
     off = planWeapon(
       state,
       {
+        action: payload.action,
         sceneId: payload.sceneId,
         casterTokenId,
         targetTokenId,
@@ -118,10 +136,18 @@ export function planWeapon(state, payload, context, host) {
         duel: payload.duel,
         surprise: payload.surprise,
       },
-      context, host
+      selected ? { ...context, validatedOffhand: action } : context, host
     );
     if (off.preview.resource || !['action', 'none'].includes(off.input.action.cost.type))
       fail('invalid_weapon_options', '副手需使用无独立消耗的近战武器');
+  }
+  if (selected) {
+    const { action: request, sceneId, casterTokenId, targetTokenId, actionId, weaponRef,
+      resolutionId, previewRevision, followMode, followTargets, fullAttack = false, ...modifiers } = payload;
+    const reason = ruleset.combat.validateAttackOptions({
+      action, actor: casterActor, derived, modifiers, fullAttack, secondary: off?.input.action,
+    });
+    if (reason) fail('invalid_weapon_options', reason);
   }
   const {
     offsets,
@@ -197,15 +223,7 @@ export function planWeapon(state, payload, context, host) {
     errors.push(`${resource.label}不足，需 ${resource.amount}，现有 ${resource.current}`);
   const { dr, resistances } = defense;
   const choices = ruleset.actions.weaponDamageTypes?.(action) || [];
-  const series = offsets.map((p) => ({ penalty: p, off: false }));
-  if (secondary) {
-    series.push(...secondary.map((p) => ({ penalty: p, off: true })));
-    series.sort((a, b) => b.penalty - a.penalty || Number(a.off) - Number(b.off));
-  }
-  const attackBonuses = series.map(({ penalty, off: second }, i) => {
-    const row = second ? off.preview : preview;
-    return row.check.modifier + penalty - (i ? preview.firstAttack || 0 : 0);
-  });
+  const { series, attackBonuses } = sequenceAttacks({ offsets, secondary }, preview, off?.preview);
   return {
     input,
     series,
@@ -283,6 +301,30 @@ function combineStrikes(results) {
     nonlethalDamage: sum('nonlethalDamage'),
     unresolvedDR: [...new Set(rows.flatMap((t) => t.unresolvedDR || []))],
   };
+  // The compact report merges attack statuses and damage. Retain the
+  // original association just until the host prepares a defensive reaction.
+  if (rows.every(row => row.replayDefense)) {
+    Object.defineProperty(target, 'replayDefense', { value(bonus, ledger) {
+      let offset = 0;
+      const strikes = rows.map(row => {
+        const replay = row.replayDefense(bonus, ledger);
+        for (const segment of replay.damageSegments) segment.originalIndex += offset;
+        offset += row.damageSegments.length;
+        return { targets: [replay] };
+      });
+      const changed = combineStrikes(strikes).targets[0];
+      if (!target.attackChecks) delete changed.attackChecks; // two arrows, one attack roll
+      if (target.damageSegments.length > offset &&
+          ['main', 'off'].every(hand => changed.attackChecks?.some(check => check.hit && check.hand === hand))) {
+        const rend = target.damageSegments[offset];
+        changed.damageSegments.push({ ...rend, originalIndex: offset });
+        changed.totalDamage += rend.amount;
+      }
+      changed.removeStatuses = [...new Map(strikes.flatMap(s => s.targets[0].removeStatuses || [])
+        .map(op => [op.statusId, op])).values()];
+      return changed;
+    } });
+  }
   const self = results.flatMap((r) => r.targets.slice(1));
   return {
     ...first,
@@ -412,6 +454,7 @@ function applyFollow(pipeline, follow, input, health, rng, protectionLedger, exe
       !(health.current > 0 && last.totalDamage - (last.nonlethalDamage || 0) >= health.current + (health.temp || 0))
     )
       break;
+    if (!cleave) Object.defineProperty(last, 'followThreshold', { value: health.current + (health.temp || 0) });
     follow.used = true;
     const result = executeActionPipeline({ ...next.input, context: { protectionLedger }, rng });
     pipeline.targets.push(result.targets[0]);

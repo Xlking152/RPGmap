@@ -28,9 +28,11 @@ export function createTokenRuntimeSystem() {
       let readTokens = [];
       let tokensById = new Map();
       let actorsById = new Map();
+      let normalizedActors;
       const eventBackedReads = typeof api.on === 'function';
 
       function refreshReadModel(state = null) {
+        normalizedActors = eventBackedReads ? new WeakMap() : null;
         readWorld = state?.preferences?.worldV2 || readRuntimeState(api).preferences?.worldV2 || api.world.get();
         const scenes = Array.isArray(readWorld?.scenes) ? readWorld.scenes : [];
         const scene = scenes.find(item => String(item?.id ?? '') === String(readWorld?.activeSceneId ?? ''));
@@ -50,6 +52,7 @@ export function createTokenRuntimeSystem() {
         if (!address || !['Actor', 'Token'].includes(address.type)) return;
         const value = event.detail.action === 'delete' ? null : api.documents?.get?.(address);
         if (address.type === 'Actor') {
+          normalizedActors?.delete(actorsById.get(String(address.id)));
           if (value) actorsById.set(String(address.id), value);
           else actorsById.delete(String(address.id));
           return;
@@ -92,7 +95,7 @@ export function createTokenRuntimeSystem() {
           const token = tokensById.get(String(tokenId));
           if (!token) throw new Error(`Unknown Token: ${tokenId}`);
           const actor = actorsById.get(String(token.actorId));
-          return resolveTokenActorDocuments(actor, token, { ruleset: api.ruleset });
+          return resolveTokenActorDocuments(actor, token, { ruleset: api.ruleset }, normalizedActors);
         },
         async create(options = {}) {
           const world = api.world.get();

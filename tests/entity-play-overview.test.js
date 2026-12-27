@@ -1,34 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderEntityPlayOverview, decodeEntityData } from '../src/entities/sheet-renderer.js';
+import { renderEntitySheetSections, decodeEntityData } from '../src/entities/sheet-renderer.js';
 import { applySheetHealthAction, renderActorHealthPanel } from '../src/health/sheet-extension.js';
 import { createActorSheetManager } from '../src/entities/sheet-manager.js';
 
-test('play overview shows supplied resources and statuses without inventing action pools or rolls', () => {
+test('declarative sheet exposes only its supplied operations and never fabricates rolls or an action pool', () => {
   const input = {
     sections: [{ id: 'resources', type: 'resources', items: [{ id: 'will', label: '意志', current: 8, max: 10,
       currentOperation: { type: 'set-resource', id: 'will' }, decrementOperation: { type: 'step-resource', id: 'will', amount: -1 } }] }],
-    statuses: [{ id: 'effect-a', label: '流血', enabled: true, duration: { remaining: 2, unit: 'turns' } }, { id: 'effect-b', label: '隐身', enabled: false }],
-    checks: [{ type: 'table', title: '技能鉴定', rows: [['感知', '观察', 6, '4 + 2']] }],
   };
   const before = structuredClone(input);
-  const html = renderEntityPlayOverview(input);
-  assert.match(html, /8 <small>\/ 10/);
+  const html = renderEntitySheetSections(input.sections);
+  assert.match(html, /aria-label="意志当前值"[^>]*value="8"/);
   assert.match(html, /width:80%/);
-  assert.match(html, /流血/);
-  assert.match(html, /剩余 2 回合/);
-  assert.doesNotMatch(html, /隐身|行动|data-roll|最大值/);
-  assert.match(html, /data-sheet-overview-target="checks"/);
-  assert.doesNotMatch(html, /data-sheet-tab=/);
+  assert.doesNotMatch(html, /行动|data-sheet-roll|data-sheet-tab=/);
   const operations = [...html.matchAll(/data-actor-operation="([^"]+)"/g)].map(match => decodeEntityData(match[1]));
   assert.deepEqual(operations, [input.sections[0].items[0].decrementOperation, input.sections[0].items[0].currentOperation]);
   assert.deepEqual(input, before);
 });
 
 test('minimal ruleset overview keeps its own text visible and escapes display data', () => {
-  const html = renderEntityPlayOverview({ sections: [{ type: 'text', blocks: ['<counter> 4'] }], statuses: [] });
+  const html = renderEntitySheetSections([{ type: 'text', blocks: ['<counter> 4'] }]);
   assert.match(html, /&lt;counter&gt; 4/);
-  assert.doesNotMatch(html, /entity-play-details|data-sheet-health/);
+  assert.doesNotMatch(html, /data-sheet-health|data-actor-operation/);
 });
 
 function healthApi({ controlled = true, restricted = false } = {}) {

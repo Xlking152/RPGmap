@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-archelon",
+      "label": "古巨龟",
+      "uses": [
+        {"name":"古巨龟伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-古巨龟"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-axe-beak",
+      "label": "斧嘴鸟",
+      "uses": [
+        {"name":"斧嘴鸟伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-斧嘴鸟"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-baluchi",
+      "label": "俾路支兽",
+      "uses": [
+        {"name":"俾路支兽伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-俾路支兽"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-basilosaurus",
+      "label": "龙王鲸",
+      "uses": [
+        {"name":"龙王鲸伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-龙王鲸"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-dimetrodon",
+      "label": "帆龙",
+      "uses": [
+        {"name":"帆龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-帆龙"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-stag",
+      "label": "雄鹿",
+      "uses": [
+        {"name":"麋鹿伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-麋鹿","family":true},
+        {"name":"杜鹿伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-杜鹿","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-chameleon",
+      "label": "巨变色龙",
+      "uses": [
+        {"name":"巨变色龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨变色龙"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-gecko",
+      "label": "巨壁虎",
+      "uses": [
+        {"name":"巨壁虎伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨壁虎"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-vulture",
+      "label": "巨秃鹫",
+      "uses": [
+        {"name":"巨秃鹫伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨秃鹫"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-iguanodon",
+      "label": "禽龙",
+      "uses": [
+        {"name":"禽龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-禽龙"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-kangaroo",
+      "label": "袋鼠",
+      "uses": [
+        {"name":"袋鼠伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-袋鼠"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-pachy",
+      "label": "肿头龙",
+      "uses": [
+        {"name":"肿头龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-肿头龙"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-spinosaurus",
+      "label": "棘龙",
+      "uses": [
+        {"name":"棘龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-棘龙"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-thylacine",
+      "label": "袋狼",
+      "uses": [
+        {"name":"袋狼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-袋狼"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-dimorphodon",
+      "label": "双型齿翼龙",
+      "uses": [
+        {"name":"双型齿翼龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-双型齿翼龙"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-diplodocus",
+      "label": "梁龙",
+      "uses": [
+        {"name":"梁龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-梁龙"}
+      ]
+    }
+  }
+}

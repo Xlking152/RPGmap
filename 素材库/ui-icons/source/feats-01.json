@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "twin-rapiers",
+      "label": "交叉双剑",
+      "uses": [
+        {"name":"双武器防御","rulesetId":"pf1e","category":"features","id":"chm-feat-双武器防御"},
+        {"name":"双重切割","rulesetId":"pf1e","category":"features","id":"chm-feat-双重切割"},
+        {"name":"血染双刀","rulesetId":"pf1e","category":"features","id":"chm-trait-血染双刀"},
+        {"name":"双武器格斗","rulesetId":"pf1e","category":"features","id":"chm-feat-双武器格斗"},
+        {"name":"精通双武器格斗","rulesetId":"pf1e","category":"features","id":"chm-feat-精通双武器格斗"},
+        {"name":"高等双武器格斗","rulesetId":"pf1e","category":"features","id":"chm-feat-高等双武器格斗"},
+        {"name":"双武器撕裂","rulesetId":"pf1e","category":"features","id":"chm-feat-双武器撕裂"},
+        {"name":"双武器战斗","rulesetId":"pf1e","category":"features","id":"feat-two-weapon","family":true},
+        {"name":"双武器战斗","rulesetId":"pf1e","category":"features","id":"fighter-feat-11","family":true},
+        {"name":"双武器流派","rulesetId":"pf1e","category":"features","id":"cs-twf","family":true},
+        {"name":"双武器流派","rulesetId":"pf1e","category":"features","id":"ranger-style-2","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "duelist",
+      "label": "决斗刺剑",
+      "uses": [
+        {"name":"武器娴熟","rulesetId":"pf1e","category":"features","id":"chm-feat-武器娴熟"},
+        {"name":"击剑士","rulesetId":"pf1e","category":"features","id":"chm-trait-击剑士"},
+        {"name":"灵巧武艺","rulesetId":"pf1e","category":"features","id":"chm-feat-灵巧武艺"},
+        {"name":"单挑客","rulesetId":"pf1e","category":"features","id":"chm-trait-单挑客"},
+        {"name":"船长之刃","rulesetId":"pf1e","category":"features","id":"chm-trait-船长之刃"},
+        {"name":"剑豪之眼","rulesetId":"pf1e","category":"features","id":"chm-trait-剑豪之眼"},
+        {"name":"决斗专家","rulesetId":"pf1e","category":"features","id":"chm-trait-决斗专家"}
+      ]
+    },
+    "1-3": {
+      "iconId": "salvo",
+      "label": "连发飞箭",
+      "uses": [
+        {"name":"快速射击","rulesetId":"pf1e","category":"features","id":"chm-feat-快速射击"},
+        {"name":"多重射击","rulesetId":"pf1e","category":"features","id":"chm-feat-多重射击"}
+      ]
+    },
+    "1-4": {
+      "iconId": "true-strike",
+      "label": "靶心",
+      "uses": [
+        {"name":"精准射击","rulesetId":"pf1e","category":"features","id":"chm-feat-精准射击"},
+        {"name":"致命瞄准","rulesetId":"pf1e","category":"features","id":"chm-feat-致命瞄准"},
+        {"name":"远程射击","rulesetId":"pf1e","category":"features","id":"chm-feat-远程射击"},
+        {"name":"精通精准射击","rulesetId":"pf1e","category":"features","id":"chm-feat-精通精准射击"},
+        {"name":"游猎射程","rulesetId":"pf1e","category":"features","id":"chm-trait-游猎射程"},
+        {"name":"精准射击","rulesetId":"pf1e","category":"features","id":"feat-precise-shot","family":true},
+        {"name":"精准射击","rulesetId":"pf1e","category":"features","id":"fighter-feat-10","family":true},
+        {"name":"精准射击","rulesetId":"pf1e","category":"features","id":"arch-gunslinger-321-77-grant-2","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "close-bow",
+      "label": "近距拉弓",
+      "uses": [
+        {"name":"近距射击","rulesetId":"pf1e","category":"features","id":"chm-feat-近距射击"},
+        {"name":"近距射击","rulesetId":"pf1e","category":"features","id":"feat-point-blank","family":true},
+        {"name":"近距射击","rulesetId":"pf1e","category":"features","id":"fighter-feat-9","family":true}
+      ]
+    },
+    "2-2": {
+      "iconId": "cleave",
+      "label": "顺势斩",
+      "uses": [
+        {"name":"顺势斩","rulesetId":"pf1e","category":"features","id":"chm-feat-顺势斩"},
+        {"name":"大顺势斩","rulesetId":"pf1e","category":"features","id":"chm-feat-大顺势斩"},
+        {"name":"终势斩","rulesetId":"pf1e","category":"features","id":"chm-feat-终势斩"},
+        {"name":"精通终势斩","rulesetId":"pf1e","category":"features","id":"chm-feat-精通终势斩"},
+        {"name":"顺势斩","rulesetId":"pf1e","category":"features","id":"feat-cleave","family":true},
+        {"name":"顺势斩","rulesetId":"pf1e","category":"features","id":"fighter-feat-7","family":true},
+        {"name":"顺势斩 · 破绽","rulesetId":"pf1e","category":"statuses","id":"pf1e-cleave","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "sunder",
+      "label": "碎盾",
+      "uses": [
+        {"name":"精通击破","rulesetId":"pf1e","category":"features","id":"chm-feat-精通击破"},
+        {"name":"高等击破","rulesetId":"pf1e","category":"features","id":"chm-feat-高等击破"},
+        {"name":"精通重击","rulesetId":"pf1e","category":"features","id":"chm-feat-精通重击"},
+        {"name":"重击专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-重击专攻"},
+        {"name":"空门大开","rulesetId":"pf1e","category":"features","id":"chm-feat-空门大开"},
+        {"name":"重击熟稔","rulesetId":"pf1e","category":"features","id":"chm-feat-重击熟稔"},
+        {"name":"致聋重击","rulesetId":"pf1e","category":"features","id":"chm-feat-致聋重击"},
+        {"name":"恍惚重击","rulesetId":"pf1e","category":"features","id":"chm-feat-恍惚重击"},
+        {"name":"震慑重击","rulesetId":"pf1e","category":"features","id":"chm-feat-震慑重击"},
+        {"name":"疲乏重击","rulesetId":"pf1e","category":"features","id":"chm-feat-疲乏重击"},
+        {"name":"力竭重击","rulesetId":"pf1e","category":"features","id":"chm-feat-力竭重击"},
+        {"name":"恶心重击","rulesetId":"pf1e","category":"features","id":"chm-feat-恶心重击"},
+        {"name":"空门大开","rulesetId":"pf1e","category":"features","id":"vigilante-vigilante-17","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "piercing-spear",
+      "label": "穿甲枪尖",
+      "uses": [
+        {"name":"要害打击","rulesetId":"pf1e","category":"features","id":"chm-feat-要害打击"},
+        {"name":"精通要害打击","rulesetId":"pf1e","category":"features","id":"chm-feat-精通要害打击"},
+        {"name":"高等要害打击","rulesetId":"pf1e","category":"features","id":"chm-feat-高等要害打击"},
+        {"name":"穿透打击","rulesetId":"pf1e","category":"features","id":"chm-feat-穿透打击"},
+        {"name":"高等穿透打击","rulesetId":"pf1e","category":"features","id":"chm-feat-高等穿透打击"},
+        {"name":"流血重击","rulesetId":"pf1e","category":"features","id":"chm-feat-流血重击"},
+        {"name":"致盲重击","rulesetId":"pf1e","category":"features","id":"chm-feat-致盲重击"},
+        {"name":"致跛重击","rulesetId":"pf1e","category":"features","id":"chm-feat-致跛重击"},
+        {"name":"要害打击","rulesetId":"pf1e","category":"features","id":"prestige-extra-2323-1-1-2","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "mounted-shot",
+      "label": "骑射",
+      "uses": [
+        {"name":"骑乘射击","rulesetId":"pf1e","category":"features","id":"chm-feat-骑乘射击"}
+      ]
+    },
+    "3-2": {
+      "iconId": "diving-cut",
+      "label": "跳跃攻击",
+      "uses": [
+        {"name":"跳跃攻击","rulesetId":"pf1e","category":"features","id":"chm-feat-跳跃攻击"},
+        {"name":"狂暴猛击","rulesetId":"pf1e","category":"features","id":"chm-feat-狂暴猛击"}
+      ]
+    },
+    "3-3": {
+      "iconId": "shield-bash",
+      "label": "盾击",
+      "uses": [
+        {"name":"精通冲撞","rulesetId":"pf1e","category":"features","id":"chm-feat-精通冲撞"},
+        {"name":"高等冲撞","rulesetId":"pf1e","category":"features","id":"chm-feat-高等冲撞"},
+        {"name":"精通盾击","rulesetId":"pf1e","category":"features","id":"chm-feat-精通盾击"},
+        {"name":"盾击 · 失去盾牌防御","rulesetId":"pf1e","category":"statuses","id":"pf1e-bash"}
+      ]
+    },
+    "3-4": {
+      "iconId": "alchemy-bomb",
+      "label": "炼金炸弹",
+      "uses": [
+        {"name":"爆破狂","rulesetId":"pf1e","category":"features","id":"chm-trait-爆破狂"},
+        {"name":"额外炼金炸弹","rulesetId":"pf1e","category":"features","id":"chm-feat-额外炼金炸弹"},
+        {"name":"炼金炸弹1d6","rulesetId":"pf1e","category":"features","id":"alchemist-1-2","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹2d6","rulesetId":"pf1e","category":"features","id":"alchemist-3-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹3d6","rulesetId":"pf1e","category":"features","id":"alchemist-5-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹4d6","rulesetId":"pf1e","category":"features","id":"alchemist-7-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹5d6","rulesetId":"pf1e","category":"features","id":"alchemist-9-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹6d6","rulesetId":"pf1e","category":"features","id":"alchemist-11-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹7d6","rulesetId":"pf1e","category":"features","id":"alchemist-13-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹8d6","rulesetId":"pf1e","category":"features","id":"alchemist-15-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹9d6","rulesetId":"pf1e","category":"features","id":"alchemist-17-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹10d6","rulesetId":"pf1e","category":"features","id":"alchemist-19-1","family":true,"aliases":["炼金炸弹"]},
+        {"name":"炼金炸弹","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-3-1","family":true},
+        {"name":"炼金炸弹","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-6-1","family":true},
+        {"name":"炼金炸弹","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-9-1","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "forge-ring",
+      "label": "锻造戒指",
+      "uses": [
+        {"name":"制造奇物","rulesetId":"pf1e","category":"features","id":"chm-feat-制造奇物"},
+        {"name":"锻造戒指","rulesetId":"pf1e","category":"features","id":"chm-feat-锻造戒指"},
+        {"name":"铸魔师","rulesetId":"pf1e","category":"features","id":"chm-trait-铸魔师"},
+        {"name":"名巧匠","rulesetId":"pf1e","category":"features","id":"chm-trait-名巧匠"},
+        {"name":"造物专家","rulesetId":"pf1e","category":"features","id":"chm-feat-造物专家"}
+      ]
+    },
+    "4-2": {
+      "iconId": "enchanted-rod",
+      "label": "宝石权杖",
+      "uses": [
+        {"name":"制造权杖","rulesetId":"pf1e","category":"features","id":"chm-feat-制造权杖"},
+        {"name":"制造法杖","rulesetId":"pf1e","category":"features","id":"chm-feat-制造法杖"},
+        {"name":"制造魔杖","rulesetId":"pf1e","category":"features","id":"chm-feat-制造魔杖"},
+        {"name":"施法免材","rulesetId":"pf1e","category":"features","id":"chm-feat-施法免材"},
+        {"name":"偏好法术","rulesetId":"pf1e","category":"features","id":"chm-feat-偏好法术"},
+        {"name":"施法免材","rulesetId":"pf1e","category":"features","id":"sor-eschew","family":true},
+        {"name":"施法免材","rulesetId":"pf1e","category":"features","id":"prestige-781-1-2","family":true},
+        {"name":"施法免材","rulesetId":"pf1e","category":"features","id":"arch-bard-2036-1-grant-1","family":true},
+        {"name":"制造权杖","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-rod","family":true}
+      ]
+    },
+    "4-3": {
+      "iconId": "metamagic",
+      "label": "超魔棱镜",
+      "uses": [
+        {"name":"法术强效","rulesetId":"pf1e","category":"features","id":"chm-feat-法术强效"},
+        {"name":"法术延时","rulesetId":"pf1e","category":"features","id":"chm-feat-法术延时"},
+        {"name":"法术升阶","rulesetId":"pf1e","category":"features","id":"chm-feat-法术升阶"},
+        {"name":"法术极效","rulesetId":"pf1e","category":"features","id":"chm-feat-法术极效"},
+        {"name":"法术定发","rulesetId":"pf1e","category":"features","id":"chm-feat-法术定发"},
+        {"name":"完全法术","rulesetId":"pf1e","category":"features","id":"chm-feat-完全法术"},
+        {"name":"强化法术","rulesetId":"pf1e","category":"features","id":"chm-feat-强化法术"},
+        {"name":"顽强法术","rulesetId":"pf1e","category":"features","id":"chm-feat-顽强法术"},
+        {"name":"甄选法术","rulesetId":"pf1e","category":"features","id":"chm-feat-甄选法术"},
+        {"name":"集中法术","rulesetId":"pf1e","category":"features","id":"chm-feat-集中法术"},
+        {"name":"广域法术","rulesetId":"pf1e","category":"features","id":"chm-feat-广域法术"},
+        {"name":"轻快超魔","rulesetId":"pf1e","category":"features","id":"chm-feat-轻快超魔"},
+        {"name":"及远法术","rulesetId":"pf1e","category":"features","id":"chm-feat-及远法术"},
+        {"name":"法术增远","rulesetId":"pf1e","category":"features","id":"chm-feat-法术增远"},
+        {"name":"法术扩展","rulesetId":"pf1e","category":"features","id":"chm-feat-法术扩展"},
+        {"name":"本能法术","rulesetId":"pf1e","category":"features","id":"chm-feat-本能法术"},
+        {"name":"逻辑法术","rulesetId":"pf1e","category":"features","id":"chm-feat-逻辑法术"},
+        {"name":"及远法术","rulesetId":"pf1e","category":"features","id":"magus-arcana-19","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "silence",
+      "label": "默发",
+      "uses": [
+        {"name":"法术默发","rulesetId":"pf1e","category":"features","id":"chm-feat-法术默发"},
+        {"name":"深藏不露","rulesetId":"pf1e","category":"features","id":"chm-trait-深藏不露"},
+        {"name":"暗语通","rulesetId":"pf1e","category":"features","id":"chm-trait-暗语通"},
+        {"name":"秘密卷册","rulesetId":"pf1e","category":"features","id":"chm-trait-秘密卷册"}
+      ]
+    }
+  }
+}

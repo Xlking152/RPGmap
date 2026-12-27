@@ -62,6 +62,13 @@ export function createHealthRuntime({
   };
 }
 
+export function storedHitPoints(...values) {
+  for (const value of values) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) continue;
+    if (Number.isFinite(Number(value))) return Math.trunc(Number(value));
+  }
+}
+
 export function normalizeHealthRuntime(raw, {
   max = 0,
   current = max,
@@ -73,11 +80,24 @@ export function normalizeHealthRuntime(raw, {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createHealthRuntime({ max: limit, current: simpleCurrent, maxOverride });
   }
+  // Old generic editors sometimes wrote a track as well as HP. An actual
+  // HP value, including zero and negatives, always wins over that copy.
+  const stored = storedHitPoints(raw.current, raw.simpleCurrent);
+  let fallback = intOr(simpleCurrent, limit);
+  if (stored === undefined && raw.mode === 'wound-track' && raw.wounds) {
+    const lost = ['bashing','lethal','aggravated'].reduce((sum, key) => sum + nonNegInt(raw.wounds[key]), 0);
+    fallback = Math.max(0, (maxOverride ?? limit) - lost);
+  }
+  // Remove only retired fields. Worlds can carry independent module metadata.
+  const runtime = structuredClone(raw);
+  for (const key of ['simpleCurrent','wounds','healthy','bashing','lethal','aggravated','weightedDamage','injury','deteriorating']) {
+    delete runtime[key];
+  }
   return {
-    ...structuredClone(raw),
+    ...runtime,
     mode: HEALTH_MODE_HP,
     maxOverride,
-    current: clamp(intOr(raw.current, intOr(simpleCurrent, limit)), -10_000, limit),
+    current: clamp(intOr(stored, fallback), -10_000, limit),
     temp: nonNegInt(raw.temp, 0),
     nonlethal: nonNegInt(raw.nonlethal, 0),
   };
@@ -274,13 +294,13 @@ function describeHealth(state) {
 }
 
 const DAMAGE_TYPES = Object.freeze([
-  Object.freeze({ id: DAMAGE_LETHAL, label: '致命伤害' }),
-  Object.freeze({ id: DAMAGE_NONLETHAL, label: '非致命伤害' }),
+  Object.freeze({ id: DAMAGE_LETHAL, label: '致命伤害', actionSlot: 'L', actionTag: '' }),
+  Object.freeze({ id: DAMAGE_NONLETHAL, label: '非致命伤害', actionSlot: 'B', actionTag: '非致命' }),
 ]);
 
 const HEALING_TYPES = Object.freeze([
-  Object.freeze({ id: HEAL_HP, label: '生命治疗（同步消除非致命）' }),
-  Object.freeze({ id: HEAL_NONLETHAL, label: '仅消除非致命' }),
+  Object.freeze({ id: HEAL_HP, label: '生命治疗（同步消除非致命）', actionSlot: 'L', actionTag: '' }),
+  Object.freeze({ id: HEAL_NONLETHAL, label: '仅消除非致命', actionSlot: 'B', actionTag: '仅非致命' }),
   Object.freeze({ id: HEAL_TEMP, label: '给予临时 HP' }),
 ]);
 

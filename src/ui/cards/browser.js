@@ -3,7 +3,7 @@ import { cardDeclaration } from './controls.js';
 import { renderIconBadge } from '../icon-badge.js';
 import { readRuntimeState } from '../../engine/state-access.js';
 import { readConnectionState } from '../../multiplayer/connection-state.js';
-import { cardView, renderCardFace, modal } from './detail.js';
+import { cardView, renderCardFace, modal, openCardDetail } from './detail.js';
 import { button, select, opts, cardRequirements } from './inputs.js';
 import { downloadCardPack } from './download.js';
 import { catalogue, functions, scopes } from '../../rule-cards/catalogue.js';
@@ -52,7 +52,8 @@ export async function checkLearning(api,doc,ruleset,packs) {
   checkTransferDependencies({ruleset,records,target:'actor',submitted});
 }
 
-export async function openRuleCardBrowser({api, documentNode:doc, gm:role, target, input, stage, onApplied}) {
+export async function openRuleCardBrowser({api, documentNode:doc, gm:role, target, input, stage, onApplied, initialScope}) {
+  const sourceScope = ['world','compendium'].includes(initialScope) ? initialScope : '';
   const {ruleset} = api;
   const library = ruleset.actor.cardLibrary;
   // Read current immutable snapshots for filtering. Clone only the selected
@@ -207,6 +208,10 @@ export async function openRuleCardBrowser({api, documentNode:doc, gm:role, targe
     const all = index.rows;
     dirs = [{label:'全部规则卡',filters:{},count:all.length}];
     if (sourceView) {
+      if (sourceScope && !pending) {
+        dirs.push({label:sourceScope === 'world' ? '共享规则卡' : '合集规则卡',
+          filters:{scope:sourceScope}, count:all.filter(r=>r.source===sourceScope).length});
+      }
       const branches = new Map();
       for (const row of all) {
         if (!branches.has(row.record)) branches.set(row.record,new Map());
@@ -230,7 +235,7 @@ export async function openRuleCardBrowser({api, documentNode:doc, gm:role, targe
     ctrl('kind').setAttribute('aria-pressed',String(!sourceView));
     find('dirs').innerHTML = dirs.map((d,i) => `<button type="button" data-dir="${i}" class="${d.child ? 'rc-child' : ''}" aria-pressed="${(filter.dir || 0) === i}">${esc(d.label)} <small>${d.count}</small></button>`).join('');
   }
-  async function detail(ctx = active()) {
+  async function detail(ctx = active(), expand=false) {
     const row = index.byKey.get(focused);
     if (detailRequest && row!==detailRequest.row) {
       detailRequest.controller.abort();
@@ -252,12 +257,14 @@ export async function openRuleCardBrowser({api, documentNode:doc, gm:role, targe
         card = pack.cards[0];
       }
       const actor = ctx?.actor;
-      const view = cardView({ ruleset, actor, card, pack,
-        source:row.folder + ' · ' + (row.pack.title || scopes[row.source]), worldSettings:world()?.settings });
+      const options = { api, ruleset, actor, token:ctx?.token, card, pack,
+        source:row.folder + ' · ' + (row.pack.title || scopes[row.source]), worldSettings:world()?.settings };
+      if (expand) return openCardDetail(doc,options);
+      const view = cardView(options);
       const manage = gm() && ['world','compendium'].includes(row.source);
       const scope = row.source !== 'compendium' ? scopes[row.source] :
         row.record.visibility === 'gm' ? '合集库 · 仅 GM' : '合集库 · 玩家可见';
-      find('detail').innerHTML = renderCardFace(view,ruleset) +
+      find('detail').innerHTML = button('read','规则卡详情') + renderCardFace(view,ruleset) +
         `<div class="rc-small">${esc(scope)} · ${esc(row.pack.packId)}@${esc(row.pack.revision)} · ${esc(row.card.id)}
           ${cardRequirements(row.pack)}</div>` + (manage ? '<div class="rc-actions">' +
         button('revise','编辑包副本') + button('uninstall',row.source === 'world' ? '取消整包共享' : '从合集移除整包') + '</div>' : '');
@@ -323,7 +330,7 @@ export async function openRuleCardBrowser({api, documentNode:doc, gm:role, targe
     pending = files;
     if (ctrl('studio')) ctrl('studio').disabled = Boolean(files?.length > 1);
     sourceView = true;
-    filter.dir = 0;
+    filter.dir = sourceScope && !pending ? 1 : 0;
     filter.query = find('query').value = '';
     filter.template = filter.mode = filter.state = '';
     index = catalogue(sources(),library,active()?.actor);
@@ -436,6 +443,7 @@ export async function openRuleCardBrowser({api, documentNode:doc, gm:role, targe
     error('');
     try {
       assertContext();
+      if (cmd === 'read') { await detail(active(),true); return; }
       if (dir !== undefined || cmd === 'source' || cmd === 'kind') {
         if (cmd) sourceView = cmd === 'source';
         filter.dir = Number(dir || 0);

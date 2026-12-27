@@ -1,4 +1,6 @@
 import { isWeaponAction } from './weapon-attack.js';
+import { retainChat } from '../chat/model.js';
+import { prepareReactions } from './reaction-window.js';
 import { pointInPolygon } from '../engine/geometry.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 import { MAX_DEFINITIONS, normalizeStatusDefinition, resolveStatuses } from '../status/model.js';
@@ -174,6 +176,8 @@ function planCast(state, payload, context, ability = false) {
     fail('invalid_spell_target', '规则返回了重复或不可用的法术目标');
   const targetIds = targets.map(token => token.id);
   const preview = { action, area, resource, errors, targetIds, terrainEnabled,
+    ...(combat?.turnActionKind && state.preferences.combatSystem?.combat?.state === 'active' &&
+      { turnKind: combat.turnActionKind(action, profile, caster) }),
     ...(profile.meteors && {meteors:centres || []}),
     ...(profile.selfRounds && {selfRounds:profile.selfRounds}),
     ...(selective && {exclusionLimit,eligibleTargetIds,excludedTargetIds:excludedTargetIds || []}),
@@ -264,7 +268,7 @@ function routeCasterGrant(rolled, profile, {casterToken:token, casterActor}) {
 
 function ensureCastStatuses(state, profile, data, ruleset) {
   const world = state.preferences.worldV2;
-  const definitions = world.statusDefinitions ||= [];
+  const definitions = data.reactionWindow ? [...(world.statusDefinitions || [])] : (world.statusDefinitions ||= []);
   for (const { statusId } of data.targets.flatMap(t => t.applyStatuses || [])) {
     const existing = definitions.find(def => def.id === statusId);
     const generated = profile.definition?.id === statusId ? profile.definition : profile.definitions?.get(statusId);
@@ -284,7 +288,10 @@ function ensureCastStatuses(state, profile, data, ruleset) {
     if (!definition) fail('spell_status_missing', '无法应用法术状态');
     definitions.push(normalizeStatusDefinition(definition));
   }
-  if (state.preferences.entitySystem) state.preferences.entitySystem.statusDefinitions = structuredClone(definitions);
+  if (data.reactionWindow) {
+    const added = definitions.slice(world.statusDefinitions?.length || 0);
+    if (added.length) data.pendingCastStatuses = added;
+  } else if (state.preferences.entitySystem) state.preferences.entitySystem.statusDefinitions = structuredClone(definitions);
 }
 
 export function applySpellCastToState(state, payload, context) {
@@ -349,8 +356,9 @@ function applyCast(state, payload, context, ability) {
   const data = buildActionResolutionData(rolled, {
     resolutionId, mode, status: mode === 'auto' ? 'applied' : 'pending',
   });
-  ensureCastStatuses(paid.state, profile, data, ruleset);
   Object.assign(data, { ...castingInfo, ...(profile.repeatUse && { parentCast:payload.repeatOf }), sceneId: scene.id, [flag]: true, gmNotes, automation: profile.mode, resourceConsumed });
+  prepareReactions(paid.state, data, { ...context, force: payload.forceTurnAction === true, turnKind: preview.turnKind });
+  ensureCastStatuses(paid.state, profile, data, ruleset);
   if (!ability && source.role === 'gm' && Number.isSafeInteger(payload.previewRevision) && typeof payload.spellPreviewId === 'string'
       && /^[0-9a-f]{32}$/.test(payload.spellPreviewId)) {
     data.previewRevision = payload.previewRevision;
@@ -358,7 +366,7 @@ function applyCast(state, payload, context, ability) {
   }
   const sender = context.spellSender || { id: context.userId || 'offline', role: source.role === 'player' ? 'player' : 'gm',
     name: source.label || pipeline.casterActor.name || '施法者' };
-  const applied = mode === 'auto'
+  const applied = data.status !== 'pending'
     ? applyActionResolutionToState(paid.state, data, { now, ruleset, mapPackage: context.mapPackage,
       source: { ...source, authoritativeAction: true }, resolvedBy: sender })
     : { state: paid.state, resolution: data, summary: null };
@@ -368,7 +376,7 @@ function applyCast(state, payload, context, ability) {
   chat.messages.push({ id: context.randomId?.() || globalThis.crypto.randomUUID(), type: 'combat',
     sceneId: scene.id, channel: 'scene',
     text: formatActionSummaryText(resolution), createdAt: now, sender, data: resolution });
-  if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
+  retainChat(chat.messages);
   return { ...applied, result: { action: ability ? 'scene.ability' : 'scene.spell.cast', sceneId: scene.id, resolutionId, status: resolution.status,
     ...(profile.powerCheck && { powerCheck: resolution.targets[0]?.check }),
     casterTokenId, ...(!ability && { spellId }), targetIds, resourceConsumed, gmNotes, automation: profile.mode, summary, ...castingInfo } };
@@ -384,9 +392,7 @@ function undoCast(state, payload, context, ability) {
   const { resolutionId } = payload;
   const previous = state.preferences.chatSystem?.messages?.find(m => m.data?.resolutionId === resolutionId)?.data;
   if (!previous?.[ability ? 'activeCard' : 'quickSpell'] || previous.sceneId !== scene.id) fail('resolution_not_found', '找不到当前场景的动作战报');
-  if (state.preferences.chatSystem.messages.some(m => m.data?.parentCast === resolutionId &&
-    ['applied', 'pending'].includes(m.data.status)))
-    fail('spell_has_followups', '请先撤销或驳回本次法术的后续战报');
+  // The common undo guard also covers GM chat and direct action.undo requests.
   const reverted = revertActionResolutionInState(state, previous, {
     now: context.now, ruleset: context.ruleset, revertedBy: context.source, refundResources: payload.refundResources !== false,
   });

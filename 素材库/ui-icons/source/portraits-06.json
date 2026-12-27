@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-tyrannosaurus",
+      "label": "暴龙",
+      "uses": [
+        {"name":"暴龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-暴龙"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-allosaurus",
+      "label": "异龙",
+      "uses": [
+        {"name":"异龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-异龙"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-arsinoitherium",
+      "label": "重脚兽",
+      "uses": [
+        {"name":"重脚兽伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-重脚兽"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-baboon",
+      "label": "狒狒",
+      "uses": [
+        {"name":"狒狒伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-狒狒"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-gar",
+      "label": "雀鳝",
+      "uses": [
+        {"name":"雀鳝伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-雀鳝"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-snapping-turtle",
+      "label": "巨鹰嘴龟",
+      "uses": [
+        {"name":"巨鹰嘴龟伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨鹰嘴龟"}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-glyptodon",
+      "label": "雕齿兽",
+      "uses": [
+        {"name":"雕齿兽伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-雕齿兽"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-hippo",
+      "label": "河马",
+      "uses": [
+        {"name":"河马伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-河马"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-manta",
+      "label": "蝠鲼",
+      "uses": [
+        {"name":"蝠鲼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-蝠鲼"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-megaloceros",
+      "label": "大角鹿",
+      "uses": [
+        {"name":"大角鹿伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-大角鹿"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-ground-sloth",
+      "label": "大地獭",
+      "uses": [
+        {"name":"大地獭伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-大地獭"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-parasaurolophus",
+      "label": "副栉龙",
+      "uses": [
+        {"name":"副栉龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-副栉龙"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-ram",
+      "label": "公羊",
+      "uses": [
+        {"name":"公羊伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-公羊"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-stingray",
+      "label": "魟鱼",
+      "uses": [
+        {"name":"魟鱼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-魟鱼"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-tylosaurus",
+      "label": "海王龙",
+      "uses": [
+        {"name":"海王龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-海王龙"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-antelope",
+      "label": "羚羊",
+      "uses": [
+        {"name":"羚羊伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-羚羊"}
+      ]
+    }
+  }
+}

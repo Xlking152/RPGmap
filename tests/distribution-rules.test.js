@@ -41,7 +41,9 @@ async function checkContents(root, packages, ruleset) {
   for (const [data, count, sha] of [
     [packs,14,'c5a5f5efdc6dc985db80c7361e179afdced795e16beefee8ffc1ec65bc714f76'],
     [await store.builtinEntries('pf1e'),3655,'9ea531a7c1c52d035bdf433aafdd538b6283a214a11b70fc1b974ca53734891c'],
-    [spells,1749,'402f9137da15bfec9917729de074c5220618748da7124075253d81a4f8974a44'],
+    // Keep the original mechanics projection pinned independently of UI icon hints.
+    [spells.map(({icon,...fields})=>fields),1749,'402f9137da15bfec9917729de074c5220618748da7124075253d81a4f8974a44'],
+    [spells,1749,'223b1e997c95f40d6b0874144bdcc53f2bd30a240dea534dd70341a2b87cec0f'],
     [actions,128,'bbbb240d1a063952dc2fc42068c2f4bab92270fb11dc60dee8d16262be3aa88d'],
     [ruleset.actor.templates.presets,12,'c43e67f288f07f8404fe669f3edde6121bc56364b195054bfdf3fe61086e6560'],
   ]) {

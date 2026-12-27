@@ -148,7 +148,7 @@ test('3.7.0 keeps its original map names and fingerprints after the 3.8 map upgr
   assert.equal(legacy.manifest.version, '1.2.0');
 });
 
-test('4.0 through 4.2 select known map catalogues, and unsupported versions fail', () => {
+test('4.0 through 4.3 select known map catalogues, and unsupported versions fail', () => {
   assert.deepEqual(releaseMapsFor('4.0.0-rc.1'), releaseMapsFor('3.8.2'));
   assert.deepEqual(releaseMapsFor('4.0.0-rc.2'), releaseMapsFor('3.8.2'));
   assert.deepEqual(releaseMapsFor('4.0.0-rc.3'), releaseMapsFor('4.0.0'));
@@ -162,7 +162,11 @@ test('4.0 through 4.2 select known map catalogues, and unsupported versions fail
     assert.equal(next[1].version, '1.1.0');
     assert.deepEqual(next.filter((_, i) => i !== 1), prior.filter((_, i) => i !== 1));
   }
-  for (const version of ['4.2.00', '4.2.0-preview', '4.3.0']) assert.throws(() => releaseMapsFor(version));
+  for (const version of ['4.3.0-rc.1', '4.3.0', '4.3.1']) {
+    assert.deepEqual(releaseMapsFor(version), releaseMapsFor('4.2.2'));
+  }
+  assert.deepEqual(releaseFiles('4.3.0'), ['README.md', 'RPGmap-Setup-4.3.0.exe', 'SHA256SUMS.txt']);
+  for (const version of ['4.2.00', '4.2.0-preview', '4.3.00', '4.4.0']) assert.throws(() => releaseMapsFor(version));
   assert.deepEqual(releaseFiles('4.2.1'), ['README.md', 'RPGmap-Setup-4.2.1.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.2.0'), ['README.md', 'RPGmap-Setup-4.2.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.0.1'), ['README.md', 'RPGmap-Setup-4.0.1.exe', 'SHA256SUMS.txt']);
@@ -171,7 +175,7 @@ test('4.0 through 4.2 select known map catalogues, and unsupported versions fail
   for (const v of ['4.0', '4.0.0-snapshot', '4.0.0-rc.', 'v4.0.0', '5.0.0']) assert.throws(() => releaseFiles(v));
 });
 
-for (const version of ['4.0.0', '4.1.0', '4.2.0', '4.2.1', '4.2.2']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
+for (const version of ['4.0.0', '4.1.0', '4.2.0', '4.2.1', '4.2.2', '4.3.0']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
   const f = await fixture(version);
   const result = await assembleDesktopRelease(f);
   const expected = releaseMapsFor(f.version).map(({ id, version, fingerprint }) => ({ id, version, fingerprint }));

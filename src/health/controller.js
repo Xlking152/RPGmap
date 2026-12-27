@@ -1,6 +1,9 @@
 import { deriveActorDocument, performActorOperation } from '../actor/index.js';
 import { EntityStore } from '../entities/store.js';
 import { resolveActorEffects } from '../status/model.js';
+import { isHealthRestricted } from './injury.js';
+
+export { isHealthRestricted };
 
 function uniqueIds(values = []) {
   return [...new Set(values.filter(value => value !== null && value !== undefined).map(String))];
@@ -19,10 +22,12 @@ function healthTargetsForTokens(store, api, tokenIds = []) {
   for (const requestedId of tokenIds.map(String)) {
     const token = store.token(requestedId);
     if (!token) continue;
+    const actor = store.actor(token.actorId);
+    if (!actor || isHealthRestricted(token, actor)) continue;
 
-    if (token.actorLink === false && api.tokens?.resolveActor) {
-      const resolved = api.tokens.resolveActor(token.id);
-      if (!resolved?.actor) continue;
+    if (token.actorLink === false) {
+      const resolved = api.tokens?.resolveActor?.(token.id);
+      if (!resolved?.actor || isHealthRestricted(resolved.token, resolved.actor, resolved.baseActor)) continue;
       result.push({
         tokenId: String(token.id),
         token,
@@ -33,8 +38,6 @@ function healthTargetsForTokens(store, api, tokenIds = []) {
       continue;
     }
 
-    const actor = store.actor(token.actorId);
-    if (!actor) continue;
     result.push({ tokenId: String(token.id), token, actor, baseActor: actor, synthetic: false });
   }
   return result;
@@ -65,20 +68,23 @@ function healthTargetForSubject(store, api, actorId, tokenId = null) {
     return target;
   }
   const actor = store.actor(actorId);
-  return actor ? { actor, baseActor: actor, tokenId: null, synthetic: false } : null;
+  return actor && !actor.audienceRestricted ? { actor, baseActor: actor, tokenId: null, synthetic: false } : null;
 }
 
 export function createHealthController() {
   return {
     register(api) {
-      function readContext(actor, definitions = api.status?.getDefinitions?.() || []) {
-        return { ruleset: api.ruleset, effects: resolveActorEffects(actor, definitions) };
+      function readActorHealth(actor, definitions = api.status?.getDefinitions?.() || []) {
+        if (!actor || actor.audienceRestricted) return null;
+        return resolveActorHealth(actor, { ruleset: api.ruleset, effects: resolveActorEffects(actor, definitions) });
       }
 
-      function readTokenHealth(tokenId, definitions = api.status?.getDefinitions?.() || []) {
+      function readTokenHealth(tokenId, definitions = api.status?.getDefinitions?.() || [], token = null) {
         try {
+          if (isHealthRestricted(token || api.tokens?.get?.(tokenId))) return null;
           const resolved = api.tokens?.resolveActor?.(tokenId);
-          return resolved?.actor ? resolveActorHealth(resolved.actor, readContext(resolved.actor, definitions)) : null;
+          if (!resolved?.actor || isHealthRestricted(resolved.token, resolved.actor, resolved.baseActor)) return null;
+          return readActorHealth(resolved.actor, definitions);
         } catch {
           return null;
         }
@@ -174,19 +180,19 @@ export function createHealthController() {
           const linkedHealth = new Map();
           return tokenIds.map(String).flatMap(tokenId => {
             const token = api.tokens?.get?.(tokenId);
-            if (!token) return [];
-            if (token.actorLink === false) return [{ tokenId, health: readTokenHealth(tokenId, definitions) }];
+            if (!token || isHealthRestricted(token)) return [];
+            if (token.actorLink === false) return [{ tokenId, health: readTokenHealth(tokenId, definitions, token) }];
             const actorId = String(token.actorId || '');
             if (!linkedHealth.has(actorId)) {
               const actor = api.tokens?.getActor?.(actorId);
-              linkedHealth.set(actorId, actor ? resolveActorHealth(actor, readContext(actor, definitions)) : null);
+              linkedHealth.set(actorId, readActorHealth(actor, definitions));
             }
             return [{ tokenId, health: linkedHealth.get(actorId) }];
           });
         },
         resolveActor(actorId) {
           const actor = api.tokens?.getActor?.(actorId);
-          return actor ? resolveActorHealth(actor, readContext(actor)) : null;
+          return readActorHealth(actor);
         },
         resolveToken(tokenId) {
           return readTokenHealth(tokenId);

@@ -39,15 +39,15 @@ export function installVisionSourceRequestQueue(multiplayer) {
 
   const queuedSetVisionSource = (tokenId = null) => {
     const value = tokenId == null ? null : String(tokenId);
-    if (activeRequest?.tokenId === value) return activeRequest.promise;
-    const duplicate = queuedRequests.find(request => request.tokenId === value);
-    if (duplicate) return duplicate.promise;
+    // Only adjacent requests are equivalent. In A → B → A, the last A must
+    // run after B even if the server has not acknowledged the first A yet.
+    const latestIntent = queuedRequests.at(-1) || activeRequest;
+    if (latestIntent?.tokenId === value) return latestIntent.promise;
 
     // A null request is generated automatically when the currently confirmed
     // source disappears. If the user has already selected another Token and
     // that request is still awaiting ACK, clearing here would race the newer
     // selection and incorrectly erase it after the ACK arrives.
-    const latestIntent = queuedRequests.at(-1) || activeRequest;
     if (value === null && latestIntent?.tokenId != null) return latestIntent.promise;
 
     let resolve;

@@ -3,6 +3,7 @@ import { createDamagePreview } from '../engine/state.js';
 import { resolveStatuses } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { normalizeActionDefinition } from './model.js';
+import { attachDefenseReplay } from './reaction-defense.js';
 import { resolveActionTargets, isTargetInActionRange } from './targeting.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 
@@ -407,6 +408,10 @@ function runCheckStage({
       }
     }
 
+    if (context.previewAttack) {
+      return { kind: 'attack', attackType, modifier: effectiveModifier, modifierSources,
+        critThreatMin: checkCfg.critThreatMin };
+    }
     const attack = rollD20WithModifier(effectiveModifier, { rng });
     const nat1 = attack.natural === 1;
     const nat20 = attack.natural === 20;
@@ -601,6 +606,7 @@ function runCheckStage({
   }
 
   const expr = checkCfg.expression || checkCfg.bonusFormula || '1d20';
+  if (context.previewAttack) return { kind: 'ruleset_check', expression: expr };
   const rolled = rollWithRules(expr, {
     ruleset,
     mode: checkCfg.diceMode || 'auto',
@@ -832,6 +838,7 @@ export function executeActionPipeline({
       } : {} };
     };
     const conditionalTriggers = [];
+    const criticalOnly = new Set();
     const queuedApply = [];
     const queuedRemove = [];
 
@@ -901,6 +908,7 @@ export function executeActionPipeline({
           const critical = damageRolls(extra, rolled, critFactor, 0);
           const amount = Math.max(0, Math.floor(critical.sum * mult));
           triggerRecord.extraDamage += amount;
+          if (extra.critOnly) criticalOnly.add(damageSegments.length);
           damageSegments.push({
             label: extra.label || conditional.label,
             formula: rolled.expression,
@@ -956,15 +964,23 @@ export function executeActionPipeline({
     if (outcome?.status) queuedApply.push({ statusId: outcome.status, trigger:'onHit', stacks:1,
       ...(outcome.rounds ? { duration:{unit:'rounds',value:outcome.rounds} } : {}) });
 
-    ruleset?.combat?.beforeMitigation?.({ tactical, check, damageSegments, context });
-    const mitigation = ruleset?.actions?.mitigateWeaponDamage?.({
-      action, segments: damageSegments, check, damageTraits:tactical?.damageTraits, penetration:tactical?.penetration, bypassDR:tactical?.bypassDR, protectionLedger: context.protectionLedger,
-      activeAbility: context.activeAbility === true,
-      defense: targetActor && damageSegments.length && (action.category === 'attack' || context.activeAbility)
-        ? targetDerived?.defense : null,
-    });
-    ruleset?.combat?.afterMitigation?.({ tactical, targetDerived, targetToken, check, damageSegments, context });
+    // Capture the rolled amounts before DR, resistance and finite wards. A
+    // pending AC reaction may free a ward for a later hit in the same attack.
+    const rawDamage = check.kind === 'attack' ? damageSegments.map(({ amount, woundType }) => ({ amount, woundType })) : null;
+    function mitigate(check, damageSegments, context, tactical) {
+      ruleset?.combat?.beforeMitigation?.({ tactical, check, damageSegments, context });
+      const mitigation = ruleset?.actions?.mitigateWeaponDamage?.({
+        action, segments: damageSegments, check, damageTraits:tactical?.damageTraits, penetration:tactical?.penetration, bypassDR:tactical?.bypassDR, protectionLedger: context.protectionLedger,
+        activeAbility: context.activeAbility === true,
+        defense: targetActor && damageSegments.length && (action.category === 'attack' || context.activeAbility)
+          ? targetDerived?.defense : null,
+      });
+      ruleset?.combat?.afterMitigation?.({ tactical, targetDerived, targetToken, check, damageSegments, context });
+      return mitigation;
+    }
+    const mitigation = mitigate(check, damageSegments, context, tactical);
     const totalDamage = damageSegments.reduce((sum, seg) => sum + finite(seg.amount, 0), 0);
+    const beforeRiders = tactical?.onHit?.length && check.isCrit ? structuredClone(queuedApply) : null;
     if (tactical?.onHit?.length) ruleset.actions.resolveWeaponRiders?.({
       effects:tactical.onHit,check,totalDamage,defense:targetDerived?.defense,applied:queuedApply,rng,
       save:(ability,dc)=>runCheckStage({
@@ -991,7 +1007,7 @@ export function executeActionPipeline({
     }
     const primaryWoundType = damageSegments[0]?.woundType || 'L';
 
-    return {
+    const row = {
       targetId: String(targetToken.id),
       tokenId: String(targetToken.id),
       actorId: targetToken.actorId ? String(targetToken.actorId) : null,
@@ -1013,6 +1029,11 @@ export function executeActionPipeline({
       removeStatuses: queuedRemove.map(op => ({ ...op })),
       skipped: false,
     };
+    if (rawDamage) attachDefenseReplay(row, {
+      rawDamage, criticalOnly, mitigate, context, tactical, sight, statuses, beforeRiders,
+      resolveRiders: ruleset?.actions?.resolveWeaponRiders, defense: targetDerived?.defense,
+    });
+    return row;
   });
 
   if (selfStatuses.size && !context.previewAttack && casterToken) {

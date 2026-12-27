@@ -35,11 +35,6 @@ export function cardLabels(system) {
   return rows;
 }
 
-export function detailSlot(button, id, name) {
-  const label = esc('查看「' + name + '」详情');
-  return `<span class="rc-slot">${button}<button type="button" class="rc-info" title="${label}" aria-label="${label}" data-rc-shortcut="${esc(id)}">i</button></span>`;
-}
-
 export const detailButton = (collection, id) =>
   `<button type="button" class="small-button" data-sheet-detail="${collection}" data-rc-id="${esc(id)}">详情</button>`;
 

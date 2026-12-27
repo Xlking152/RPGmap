@@ -42,8 +42,12 @@ export function bindCardDialog(node,api) {
       off.push(api.on(event,check));
     }
   }
-  node.addEventListener('close', () => {
+  function closed() {
+    // Switching between modal and floating modes queues a close event.
+    if (node.open) return;
+    node.removeEventListener('close',closed);
     for (const remove of off) if (typeof remove === 'function') remove();
     node.remove();
-  }, { once:true });
+  }
+  node.addEventListener('close',closed);
 }

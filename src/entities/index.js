@@ -68,7 +68,7 @@ export function createEntitySystem(options = {}) {
         geometryPointer = sheet && key ? { sheet, key } : null;
         if (windowNode.innerWidth <= 760 || event.button || event.target.closest('input,button,select,textarea,a')) return;
         const header = event.target.closest('.entity-sheet-header');
-        if (!header || !sheet) return;
+        if (!header || !sheet || sheet.classList?.contains('is-pinned') || event.target.closest('summary,.jr-side,.jr-pop,[data-cb-pair]')) return;
         const rect = sheet.getBoundingClientRect();
         drag = { sheet, key, x: event.clientX - rect.left, y: event.clientY - rect.top };
         event.preventDefault();
@@ -272,6 +272,7 @@ export function createEntitySystem(options = {}) {
       api.entities = {
         canImportXlsx: typeof api.ruleset?.importers?.xlsx?.importFile === 'function',
         openActor: (...args) => invoke('openActor', ...args),
+        previewCareer: (...args) => invoke('previewCareer', ...args),
         openToken: (...args) => invoke('openToken', ...args),
         placeActor: (...args) => invoke('placeActor', ...args),
         requestImport,

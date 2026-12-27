@@ -27,9 +27,30 @@ function normalizeTurnOrigin(raw, combat) {
   return x === null || y === null ? null : { x, y, elevationMeters: elevation(raw.elevationMeters) };
 }
 
+// An immediate action taken after the actor's turn reserves the next turn.
+// Only that reservation may survive a round change.
+export function turnUsage(raw, round) {
+  const count = key => Number.isSafeInteger(raw?.[key]) && raw[key] > 0 ? raw[key] : 0;
+  const current = raw?.round === round;
+  const reactionRound = raw?.reactionRound ?? raw?.round;
+  const reserved = (current && (reactionRound === round || reactionRound === round + 1)) ||
+    (raw?.round === round - 1 && reactionRound === round);
+  const reaction = reserved ? count('reaction') : 0;
+  const opportunity = current ? count('opportunity') : 0;
+  const includedAttack = current ? count('includedAttack') : 0;
+  return {
+    round, standard: current ? count('standard') : 0, move: current ? count('move') : 0,
+    swift: current ? count('swift') : 0, reaction, ...(reaction && { reactionRound }),
+    ...(opportunity && { opportunity }),
+    ...(includedAttack && { includedAttack }),
+  };
+}
+
 export function normalizeCombatState(raw) {
   if (!raw || typeof raw !== 'object' || !raw.combat) return createEmptyCombatState();
   const source = raw.combat;
+  const state = source.state === 'active' ? 'active' : 'setup';
+  const round = state === 'active' ? Math.max(1, Number(source.round) || 1) : 0;
   const combatants = Array.isArray(source.combatants)
     ? source.combatants.filter(item => item?.tokenId).map((item, index) => ({
         id: String(item.id || `combatant-${item.tokenId}`),
@@ -37,14 +58,15 @@ export function normalizeCombatState(raw) {
         actorId: item.actorId == null ? null : String(item.actorId),
         initiative: finiteInitiative(item.initiative),
         order: Number.isFinite(Number(item.order)) ? Number(item.order) : index,
+        ...(round && item.actionUsage && { actionUsage: turnUsage(item.actionUsage, round) }),
+        ...(source.turnHidden && typeof item.turnEnded === 'boolean' && { turnEnded: item.turnEnded }),
       }))
     : [];
-  const state = source.state === 'active' ? 'active' : 'setup';
   const turnIndex = Math.max(0, Math.min(combatants.length ? combatants.length - 1 : 0, Number(source.turnIndex) || 0));
   const combat = {
     id: String(source.id || uid('combat')),
     state,
-    round: state === 'active' ? Math.max(1, Number(source.round) || 1) : 0,
+    round,
     turnIndex,
     ...(source.turnHidden ? { turnHidden: true } : {}),
     combatants,

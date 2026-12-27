@@ -12,13 +12,13 @@ export function bindSettledInput(field, update) {
   field.addEventListener('compositionend', update);
 }
 
-export function renderDraftReview(config,draft) {
+export function renderDraftReview(config,draft,art) {
   const stats=Object.keys(config.abilities).map(k=>config.abilities[k]+' '+draft.attributes[k]+' ('+signed(draft.modifiers[k])+')');
-  return '<div class="rpg-lu-choice-box"><strong>'+esc(draft.name)+' · '+esc(draft.race.name)+'</strong><div>'+
+  return '<div class="rpg-lu-choice-box"><strong>'+(art?.(draft.race,'races',30)||'')+esc(draft.name)+' · '+esc(draft.race.name)+'</strong><div>'+
     esc(stats.join(' · '))+'</div><small>购点 '+draft.spent+' / '+draft.budget+' · 速度 '+Number(draft.race.speed||30)+' 尺</small></div>';
 }
 
-export function renderAbilityDraft(config,settings,draft) {
+export function renderAbilityDraft(config,settings,draft,art) {
   const labels = Object.entries(config.abilities);
   const field=(name,label,options,current)=>'<label>'+esc(label)+'<select class="rpg-lu-search" data-build="'+name+'">'+
     options.map(([value,text])=>'<option value="'+esc(String(value))+'" '+(current===value?'selected':'')+'>'+esc(String(text))+'</option>').join('')+
@@ -27,7 +27,8 @@ export function renderAbilityDraft(config,settings,draft) {
   const left=draft.budget-draft.spent;
   return '<div class="rpg-builder-fields">'+
     '<label>角色名称<input type="text" autocomplete="off" class="rpg-lu-search" data-build="name" maxlength="80" value="'+esc(settings.name)+'"></label>'+
-    field('raceId','种族',config.races.map(r=>[r.id,r.name]),settings.raceId)+
+    '<div class="ci-race">'+(draft.race && art ? art(draft.race,'races',38):'')+
+      field('raceId','种族',config.races.map(r=>[r.id,r.name]),settings.raceId)+'</div>'+
     (draft.race?.flexible?field('racialAbility','种族加值 +2',labels,settings.racialAbility):'')+
     field('budget','战役购点',config.budgets.map(n=>[n,n+' 点']),settings.budget)+'</div>'+
     '<div class="rpg-lu-row"><span>快速分配</span>'+config.presets.map((p,n)=>'<button type="button" class="rpg-lu-btn" data-build-preset="'+n+'">'+esc(p.name)+'</button>').join('')+'</div>'+

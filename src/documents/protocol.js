@@ -56,6 +56,7 @@ const INTENT_TO_OPERATION = new Map([
   ['scene.content.replace', 'scene.content.replace'],
   ['scene.area.resolve', 'scene.area.resolve'],
   ['scene.spell.cast', 'scene.spell.cast'],
+  ['scene.reaction', 'scene.reaction'],
   ['scene.maneuver', 'scene.maneuver'],
   ['scene.weapon', 'scene.weapon'],
   ['scene.ability', 'scene.ability'],

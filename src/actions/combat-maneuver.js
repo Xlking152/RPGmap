@@ -1,4 +1,6 @@
 import { executeActionPipeline } from './pipeline.js';
+import { retainChat } from '../chat/model.js';
+import { prepareReactions } from './reaction-window.js';
 import { buildActionResolutionData, applyActionResolutionToState, revertActionResolutionInState,
   consumeCasterResourceInState, spendAttackCharges, formatActionSummaryText } from './resolution.js';
 import { resolveTokenActor } from '../token/actor.js';
@@ -54,18 +56,21 @@ function resolveSceneManeuver(state, payload, context, preview) {
   if (pipeline.targets.length !== 1 || pipeline.targets[0].tokenId !== targetTokenId)
     fail('invalid_maneuver_target','战技目标不在触及范围内');
   if (preview) return { check: pipeline.targets[0].check, targetIds: [targetTokenId], gmNotes: [profile.description], errors: [] };
-  const data = buildActionResolutionData(pipeline, { resolutionId, mode:'auto', status:'applied' });
+  const pending = world.settings?.combatResolutionMode === 'gm-review';
+  const data = buildActionResolutionData(pipeline, { resolutionId, mode:pending ? 'gm-review' : 'auto', status:pending ? 'pending' : 'applied' });
   const paid = consumeCasterResourceInState(state, {casterTokenId,action:profile,ruleset});
   spendAttackCharges(paid, casterTokenId, protectionLedger, ruleset);
   Object.assign(data, { sceneId, directManeuver:true, resourceConsumed:paid.resourceConsumed });
+  prepareReactions(paid.state, data, { ...context, force: payload.forceTurnAction === true });
   const sender = { id:source.userId || context.userId || 'offline', role:'gm', name:source.label || 'GM' };
-  const applied = applyActionResolutionToState(paid.state, data, { ruleset, now, mapPackage,
+  const applied = data.status === 'pending' ? { state:paid.state, resolution:data } :
+    applyActionResolutionToState(paid.state, data, { ruleset, now, mapPackage,
     source:{ ...source, authoritativeAction:true }, resolvedBy:sender });
   const chat = applied.state.preferences.chatSystem ||= { schemaVersion:1, messages:[] };
   (chat.messages ||= []).push({ id:context.randomId?.() || globalThis.crypto.randomUUID(), type:'combat',
     sceneId: scene.id, channel: 'scene',
     text:formatActionSummaryText(applied.resolution), createdAt:now, sender, data:applied.resolution });
-  if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
+  retainChat(chat.messages);
   const { check, maneuver:outcome } = applied.resolution.targets[0];
-  return { ...applied, result:{ ...result, status:'applied', casterTokenId, targetTokenId, check, outcome } };
+  return { ...applied, result:{ ...result, status:applied.resolution.status, casterTokenId, targetTokenId, check, outcome } };
 }

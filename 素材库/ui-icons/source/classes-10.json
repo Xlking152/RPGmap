@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "status": "reused",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "side": 256
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "crest-prestige-extra-1069-1",
+      "label": "遗迹探究者徽章",
+      "uses": [
+        {"name":"遗迹探究者","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1069-1"},
+        {"name":"逸闻知识","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-1-1","family":true},
+        {"name":"大师级探险家","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-1-2","family":true},
+        {"name":"脚踏实地","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-2-1","family":true},
+        {"name":"惊险脱逃1次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-3-1","family":true},
+        {"name":"守卫摧毁者","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-3-2","family":true},
+        {"name":"巧妙拆除","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-4-1","family":true},
+        {"name":"警觉斗士","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-4-2","family":true},
+        {"name":"远离死亡","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-5-1","family":true},
+        {"name":"幸运之魂1次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-6-1","family":true},
+        {"name":"惊险脱逃2次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-7-1","family":true},
+        {"name":"惊险脱逃3次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-9-1","family":true},
+        {"name":"真知术1次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-9-2","family":true},
+        {"name":"幸运之魂2次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-10-1","family":true},
+        {"name":"千钧一发","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-1-10-2","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "crest-prestige-extra-1069-2",
+      "label": "远征博学者徽章",
+      "uses": [
+        {"name":"远征博学者","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1069-2"},
+        {"name":"熟练激活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-1-1","family":true},
+        {"name":"大师级学者","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-1-2","family":true},
+        {"name":"秘传魔法","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-2-1","family":true},
+        {"name":"寻找刻文","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-2-2","family":true},
+        {"name":"卷轴大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-3-1","family":true},
+        {"name":"快速鉴定","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-4-1","family":true},
+        {"name":"法印大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-5-1","family":true},
+        {"name":"解析咒文","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-6-1","family":true},
+        {"name":"静默大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-6-2","family":true},
+        {"name":"解消大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-7-1","family":true},
+        {"name":"徽记大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-8-1","family":true},
+        {"name":"施法大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-9-1","family":true},
+        {"name":"奇物大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-2-10-1","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "crest-prestige-extra-1069-3",
+      "label": "战争学徒徽章",
+      "uses": [
+        {"name":"战争学徒","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1069-3"},
+        {"name":"额外技能","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-1-1","family":true},
+        {"name":"战争学徒 · 1 级能力 2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-1-2","family":true},
+        {"name":"战斗专长","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-2-1","family":true},
+        {"name":"智御金铁","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-2-2","family":true},
+        {"name":"额外技能","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-3-1","family":true},
+        {"name":"料敌机先1次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-3-2","family":true},
+        {"name":"知晓汝敌+2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-4-1","family":true},
+        {"name":"额外技能","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-5-1","family":true},
+        {"name":"战斗专长","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-5-2","family":true},
+        {"name":"料敌机先2次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-6-1","family":true},
+        {"name":"有效打击","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-6-2","family":true},
+        {"name":"额外技能","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-7-1","family":true},
+        {"name":"战争学徒 · 7 级能力 13","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-7-2","family":true},
+        {"name":"战斗专长","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-8-1","family":true},
+        {"name":"额外技能","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-9-1","family":true},
+        {"name":"料敌机先3次/每天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-9-2","family":true},
+        {"name":"报应","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-9-3","family":true},
+        {"name":"致死打击","rulesetId":"pf1e","category":"features","id":"prestige-extra-1069-3-10-1","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "crest-prestige-extra-1070-1",
+      "label": "银幕编剧徽章",
+      "uses": [
+        {"name":"银幕编剧","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1070-1"},
+        {"name":"银幕编剧 · 1 级能力 1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-1-1","family":true},
+        {"name":"戏剧奇艺","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-2-1","family":true},
+        {"name":"银幕编剧 · 3 级能力 3","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-3-1","family":true},
+        {"name":"戏剧奇艺","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-4-1","family":true},
+        {"name":"银幕编剧 · 5 级能力 5","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-5-1","family":true},
+        {"name":"戏剧奇艺","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-6-1","family":true},
+        {"name":"银幕编剧 · 7 级能力 7","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-7-1","family":true},
+        {"name":"戏剧奇艺","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-8-1","family":true},
+        {"name":"银幕编剧 · 9 级能力 9","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-9-1","family":true},
+        {"name":"戏剧奇艺","rulesetId":"pf1e","category":"features","id":"prestige-extra-1070-1-10-1","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "crest-prestige-extra-1071-2",
+      "label": "灰海盗徽章",
+      "uses": [
+        {"name":"灰海盗","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1071-2"},
+        {"name":"偏好港口","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-1-1","family":true},
+        {"name":"灰之专注","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-1-2","family":true},
+        {"name":"灰之奖励","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-2-1","family":true},
+        {"name":"灰海盗 · 2 级能力 4","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-2-2","family":true},
+        {"name":"偏好港口","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-3-1","family":true},
+        {"name":"奴贩杀手+2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-3-2","family":true},
+        {"name":"灰之奖励","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-4-1","family":true},
+        {"name":"轻松呼吸（1次）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-4-2","family":true},
+        {"name":"偏好港口","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-5-1","family":true},
+        {"name":"坚毅决心","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-5-2","family":true},
+        {"name":"灰之奖励","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-6-1","family":true},
+        {"name":"奴贩杀手+4","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-6-2","family":true},
+        {"name":"偏好港口","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-7-1","family":true},
+        {"name":"轻松呼吸（2次）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-7-2","family":true},
+        {"name":"灰之奖励","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-8-1","family":true},
+        {"name":"偏好港口","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-9-1","family":true},
+        {"name":"奴贩杀手+6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-9-2","family":true},
+        {"name":"赋予自由","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-9-3","family":true},
+        {"name":"灰之奖励","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-10-1","family":true},
+        {"name":"轻松呼吸（3次）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-10-2","family":true},
+        {"name":"奔向自由","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-2-10-3","family":true}
+      ]
+    },
+    "2-2": {
+      "iconId": "crest-prestige-extra-1071-3",
+      "label": "钢隼徽章",
+      "uses": [
+        {"name":"钢隼","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1071-3"},
+        {"name":"奴役之敌+2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-1-1","family":true},
+        {"name":"自由之心","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-1-2","family":true},
+        {"name":"航海求生","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-1-3","family":true},
+        {"name":"天命之鹰（1次）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-2-1","family":true},
+        {"name":"英雄演讲","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-3-1","family":true},
+        {"name":"天然陷阱1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-3-2","family":true},
+        {"name":"伙伴连结1次/天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-4-1","family":true},
+        {"name":"高等援助","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-4-2","family":true},
+        {"name":"奴役之敌+4","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-5-1","family":true},
+        {"name":"巧妙摆布","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-5-2","family":true},
+        {"name":"钢隼 · 5 级能力 11","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-5-3","family":true},
+        {"name":"斩断枷锁","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-6-1","family":true},
+        {"name":"天然陷阱2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-6-2","family":true},
+        {"name":"天命之鹰（2次）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-6-3","family":true},
+        {"name":"钢隼 · 7 级能力 15","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-7-1","family":true},
+        {"name":"钢隼 · 7 级能力 16","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-7-2","family":true},
+        {"name":"奴役之敌+6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-9-1","family":true},
+        {"name":"天然陷阱3","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-9-2","family":true},
+        {"name":"钢隼 · 10 级能力 19","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-10-1","family":true},
+        {"name":"天命之鹰（3次）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-3-10-2","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "crest-prestige-extra-1071-4",
+      "label": "暮光之爪徽章",
+      "uses": [
+        {"name":"暮光之爪","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1071-4"},
+        {"name":"容身入群","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-1-1","family":true},
+        {"name":"强化刺青1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-2-1","family":true},
+        {"name":"暮光之爪 · 2 级能力 4","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-2-2","family":true},
+        {"name":"观察入微","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-3-1","family":true},
+        {"name":"强化刺青2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-4-1","family":true},
+        {"name":"应急储备（小）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-5-1","family":true},
+        {"name":"暮光之爪 · 5 级能力 9","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-5-2","family":true},
+        {"name":"强化刺青3","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-6-1","family":true},
+        {"name":"谦逊之人","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-6-2","family":true},
+        {"name":"强化刺青4","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-8-1","family":true},
+        {"name":"应急储备（大）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-8-2","family":true},
+        {"name":"暮光之爪 · 9 级能力 15","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-9-1","family":true},
+        {"name":"强化刺青5","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-10-1","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "crest-prestige-extra-1073-1",
+      "label": "古城魔鬼徽章",
+      "uses": [
+        {"name":"古城魔鬼","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1073-1"},
+        {"name":"古典训练","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-1-1","family":true},
+        {"name":"古城魔鬼 · 1 级能力 2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-1-2","family":true},
+        {"name":"议会秘诀","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-2-1","family":true},
+        {"name":"古城魔鬼 · 3 级能力 4","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-3-1","family":true},
+        {"name":"议会秘诀","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-4-1","family":true},
+        {"name":"古城魔鬼 · 4 级能力 7","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-4-2","family":true},
+        {"name":"古城魔鬼 · 5 级能力 8","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-5-1","family":true},
+        {"name":"议会秘诀","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-6-1","family":true},
+        {"name":"古城魔鬼 · 7 级能力 11","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-7-1","family":true},
+        {"name":"议会秘诀","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-8-1","family":true},
+        {"name":"古城魔鬼 · 8 级能力 13","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-8-2","family":true},
+        {"name":"古城魔鬼 · 9 级能力 14","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-9-1","family":true},
+        {"name":"议会秘诀","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-10-1","family":true},
+        {"name":"古城魔鬼 · 10 级能力 17","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-10-2","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "crest-prestige-extra-1277-1",
+      "label": "灵魂守卫徽章",
+      "uses": [
+        {"name":"灵魂守卫","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1277-1"},
+        {"name":"驱散引导1d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-1-1","family":true},
+        {"name":"聚焦法器","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-1-2","family":true},
+        {"name":"引导施法","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-2-1","family":true},
+        {"name":"尸骸语者","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-2-2","family":true},
+        {"name":"奖励专长","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-3-1","family":true,"alternate":true},
+        {"name":"驱散引导2d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-3-2","family":true},
+        {"name":"引导施法","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-4-1","family":true},
+        {"name":"捕获","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-4-2","family":true},
+        {"name":"驱散引导3d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-5-1","family":true},
+        {"name":"强征不死","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-5-2","family":true},
+        {"name":"奖励专长","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-6-1","family":true,"alternate":true},
+        {"name":"引导施法","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-6-2","family":true},
+        {"name":"驱散引导4d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-7-1","family":true},
+        {"name":"负能隔离","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-7-2","family":true},
+        {"name":"引导施法","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-8-1","family":true},
+        {"name":"侵蚀抗力","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-8-2","family":true},
+        {"name":"奖励专长","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-9-1","family":true,"alternate":true},
+        {"name":"驱散引导5d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-9-2","family":true},
+        {"name":"引导施法","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-10-1","family":true},
+        {"name":"生命护罩","rulesetId":"pf1e","category":"features","id":"prestige-extra-1277-1-10-2","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "crest-prestige-extra-1420-1",
+      "label": "巨灵束缚者徽章",
+      "uses": [
+        {"name":"巨灵束缚者","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1420-1"},
+        {"name":"束缚池","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-1-1","family":true},
+        {"name":"巨灵束缚者 · 1 级能力 2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-1-2","family":true},
+        {"name":"巨灵大师","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-1-3","family":true},
+        {"name":"巨灵束缚者 · 2 级能力 4","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-2-1","family":true},
+        {"name":"巨灵召唤者","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-2-2","family":true},
+        {"name":"巨灵束缚者 · 3 级能力 6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-3-1","family":true},
+        {"name":"额外封印1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-3-2","family":true},
+        {"name":"巨灵束缚者 · 4 级能力 8","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-4-1","family":true},
+        {"name":"额外封印2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-5-1","family":true},
+        {"name":"无尽封印","rulesetId":"pf1e","category":"features","id":"prestige-extra-1420-1-5-2","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "crest-prestige-extra-1707-1",
+      "label": "海盗徽章",
+      "uses": [
+        {"name":"海盗","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1707-1"},
+        {"name":"海盗绝活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-2-1","family":true},
+        {"name":"海盗绝活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-3-1","family":true},
+        {"name":"海盗绝活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-5-1","family":true},
+        {"name":"进阶绝活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-6-1","family":true},
+        {"name":"海盗绝活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-6-2","family":true},
+        {"name":"海盗绝活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-8-1","family":true},
+        {"name":"海盗绝活","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-9-1","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "crest-prestige-extra-1748-1",
+      "label": "寻光者徽章",
+      "uses": [
+        {"name":"寻光者","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1748-1"},
+        {"name":"发现预兆","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-1-1","family":true},
+        {"name":"受欢迎的朝圣客","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-1-2","family":true},
+        {"name":"沟通前世","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-2-1","family":true},
+        {"name":"安宁","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-2-2","family":true},
+        {"name":"自然同生","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-3-1","family":true},
+        {"name":"自然变身1次／天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-3-2","family":true},
+        {"name":"自然共生","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-4-1","family":true},
+        {"name":"安宁灵氲","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-4-2","family":true},
+        {"name":"复生","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-5-1","family":true},
+        {"name":"自然变身2次／天","rulesetId":"pf1e","category":"features","id":"prestige-extra-1748-1-5-2","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "crest-prestige-extra-1757-1",
+      "label": "半身人投机客徽章",
+      "uses": [
+        {"name":"半身人投机客","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1757-1"},
+        {"name":"化为己用","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-1-1","family":true},
+        {"name":"陷阱嗅觉","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-1-2","family":true},
+        {"name":"帮大忙了+1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-1-3","family":true},
+        {"name":"超凡幸运+2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-2-1","family":true},
+        {"name":"精通陷阱嗅觉","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-2-3","family":true},
+        {"name":"融入环境","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-3-1","family":true},
+        {"name":"帮大忙了+2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-3-2","family":true},
+        {"name":"超凡幸运+3","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-4-1","family":true},
+        {"name":"借机专家","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-5-1","family":true},
+        {"name":"帮大忙了+3","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-5-2","family":true}
+      ]
+    },
+    "4-2": {
+      "iconId": "crest-prestige-extra-1796-1",
+      "label": "均衡密使徽章",
+      "uses": [
+        {"name":"均衡密使","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1796-1"},
+        {"name":"锐化法术+1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-1-1","family":true},
+        {"name":"禀赋","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-2-1","family":true},
+        {"name":"反律武器","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-3-1","family":true},
+        {"name":"禀赋","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-4-1","family":true},
+        {"name":"伦理悖论","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-5-1","family":true},
+        {"name":"禀赋","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-6-1","family":true},
+        {"name":"同态复仇","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-7-1","family":true},
+        {"name":"禀赋","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-8-1","family":true},
+        {"name":"生死裁决","rulesetId":"pf1e","category":"features","id":"prestige-extra-1796-1-10-1","family":true}
+      ]
+    },
+    "4-3": {
+      "iconId": "crest-prestige-extra-1962-1",
+      "label": "妖精誓缚者徽章",
+      "uses": [
+        {"name":"妖精誓缚者","rulesetId":"pf1e","category":"classes","id":"prestige-extra-1962-1"},
+        {"name":"精类刻印","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-1-1","family":true},
+        {"name":"服从仪典","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-1-2","family":true},
+        {"name":"隙间寻者","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-2-1","family":true},
+        {"name":"妖精之肤","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-2-2","family":true},
+        {"name":"妖精赐福1","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-3-1","family":true},
+        {"name":"妖精誓缚者 · 4 级能力 6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-4-1","family":true},
+        {"name":"异类之心","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-5-1","family":true},
+        {"name":"位面转换","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-5-2","family":true},
+        {"name":"妖精赐福2","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-6-1","family":true},
+        {"name":"妖精之肤（常驻）","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-7-1","family":true},
+        {"name":"妖精誓缚者 · 8 级能力 11","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-8-1","family":true},
+        {"name":"妖精赐福3","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-9-1","family":true},
+        {"name":"撕裂现实","rulesetId":"pf1e","category":"features","id":"prestige-extra-1962-1-10-1","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "crest-prestige-extra-2017-1",
+      "label": "草药炼金师徽章",
+      "uses": [
+        {"name":"草药炼金师","rulesetId":"pf1e","category":"classes","id":"prestige-extra-2017-1"},
+        {"name":"治疗药剂","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-1-1","family":true},
+        {"name":"草药炼金师 · 2 级能力 2","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-2-1","family":true},
+        {"name":"疗效强化","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-3-2","family":true},
+        {"name":"草药炼金师 · 4 级能力 5","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-4-1","family":true},
+        {"name":"疗效强化","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-5-1","family":true},
+        {"name":"草药炼金师 · 6 级能力 8","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-6-2","family":true},
+        {"name":"疗效强化","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-7-1","family":true},
+        {"name":"草药炼金师 · 8 级能力 10","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-8-1","family":true},
+        {"name":"疗效强化","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-9-2","family":true},
+        {"name":"青春永驻","rulesetId":"pf1e","category":"features","id":"prestige-extra-2017-1-10-1","family":true}
+      ]
+    }
+  }
+}

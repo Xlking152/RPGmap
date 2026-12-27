@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "broad-greatsword",
+      "label": "双手巨剑",
+      "uses": [
+        {"name":"巨剑","rulesetId":"pf1e","category":"actions","id":"pf1e-greatsword"},
+        {"name":"巨剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-巨剑"},
+        {"name":"重剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-重剑"},
+        {"name":"重剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-重剑"}
+      ]
+    },
+    "1-2": {
+      "iconId": "bronze-shortsword",
+      "label": "铜柄短剑",
+      "uses": [
+        {"name":"短剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-短剑"},
+        {"name":"短剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-短剑"},
+        {"name":"宽短剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-宽短剑","family":true},
+        {"name":"胁差","rulesetId":"pf1e","category":"actions","id":"chm-weapon-胁差","family":true},
+        {"name":"宽短剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-宽短剑","family":true},
+        {"name":"胁差","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-胁差","family":true},
+        {"name":"短剑","rulesetId":"pf1e","category":"actions","id":"goblin-shortsword","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "oaken-battleaxe",
+      "label": "橡柄战斧",
+      "uses": [
+        {"name":"战斧","rulesetId":"pf1e","category":"actions","id":"chm-weapon-战斧"},
+        {"name":"战斧","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-战斧"}
+      ]
+    },
+    "1-4": {
+      "iconId": "twin-greataxe",
+      "label": "双刃巨斧",
+      "uses": [
+        {"name":"巨斧","rulesetId":"pf1e","category":"actions","id":"chm-weapon-巨斧"},
+        {"name":"巨斧","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-巨斧"}
+      ]
+    },
+    "2-1": {
+      "iconId": "flying-javelin",
+      "label": "飞掷标枪",
+      "uses": [
+        {"name":"标枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-标枪"},
+        {"name":"标枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-标枪"},
+        {"name":"短矛","rulesetId":"pf1e","category":"actions","id":"chm-weapon-短矛","family":true},
+        {"name":"猎猪矛","rulesetId":"pf1e","category":"actions","id":"chm-weapon-猎猪矛","family":true},
+        {"name":"长矛","rulesetId":"pf1e","category":"actions","id":"chm-weapon-长矛","family":true},
+        {"name":"矛","rulesetId":"pf1e","category":"actions","id":"chm-weapon-spear-矛","family":true},
+        {"name":"倒钩矛","rulesetId":"pf1e","category":"actions","id":"chm-weapon-倒钩矛","family":true},
+        {"name":"重标枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-重标枪","family":true},
+        {"name":"鱼叉","rulesetId":"pf1e","category":"actions","id":"chm-weapon-鱼叉","family":true},
+        {"name":"短矛","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-短矛","family":true},
+        {"name":"猎猪矛","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-猎猪矛","family":true},
+        {"name":"长矛","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-长矛","family":true},
+        {"name":"矛","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-spear-矛","family":true},
+        {"name":"倒钩矛","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-倒钩矛","family":true},
+        {"name":"重标枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-重标枪","family":true},
+        {"name":"鱼叉","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-鱼叉","family":true},
+        {"name":"标枪","rulesetId":"pf1e","category":"actions","id":"orc-javelin","family":true},
+        {"name":"巨型标枪","rulesetId":"pf1e","category":"actions","id":"ogre-javelin","family":true}
+      ]
+    },
+    "2-2": {
+      "iconId": "power-swing",
+      "label": "劈斩弧光",
+      "uses": [
+        {"name":"猛力攻击","rulesetId":"pf1e","category":"actions","id":"pf1e-power-attack"},
+        {"name":"强力攻击（开关）","rulesetId":"pf1e","category":"features","id":"preset-power-attack"},
+        {"name":"猛力攻击","rulesetId":"pf1e","category":"features","id":"chm-feat-猛力攻击"},
+        {"name":"猛力攻击","rulesetId":"pf1e","category":"features","id":"feat-power-attack","family":true},
+        {"name":"猛力攻击","rulesetId":"pf1e","category":"features","id":"fighter-feat-1","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "ambush-blade",
+      "label": "暗袭之刃",
+      "uses": [
+        {"name":"偷袭","rulesetId":"pf1e","category":"actions","id":"pf1e-sneak-attack"},
+        {"name":"隐刃手","rulesetId":"pf1e","category":"features","id":"chm-trait-隐刃手"},
+        {"name":"伏击者","rulesetId":"pf1e","category":"features","id":"chm-trait-伏击者"},
+        {"name":"背刺者","rulesetId":"pf1e","category":"features","id":"chm-trait-背刺者"},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"rog-sneak-attack","family":true},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"rogue-3-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"rogue-5-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"rogue-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+5d6","rulesetId":"pf1e","category":"features","id":"rogue-9-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+6d6","rulesetId":"pf1e","category":"features","id":"rogue-11-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+7d6","rulesetId":"pf1e","category":"features","id":"rogue-13-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+8d6","rulesetId":"pf1e","category":"features","id":"rogue-15-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+9d6","rulesetId":"pf1e","category":"features","id":"rogue-17-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+10d6","rulesetId":"pf1e","category":"features","id":"rogue-19-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"ninja-1-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"ninja-3-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"ninja-5-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"ninja-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+5d6","rulesetId":"pf1e","category":"features","id":"ninja-9-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+6d6","rulesetId":"pf1e","category":"features","id":"ninja-11-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+7d6","rulesetId":"pf1e","category":"features","id":"ninja-13-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+8d6","rulesetId":"pf1e","category":"features","id":"ninja-15-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+9d6","rulesetId":"pf1e","category":"features","id":"ninja-17-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+10d6","rulesetId":"pf1e","category":"features","id":"ninja-19-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"slayer-3-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"slayer-6-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"slayer-9-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"slayer-12-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+5d6","rulesetId":"pf1e","category":"features","id":"slayer-15-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+6d6","rulesetId":"pf1e","category":"features","id":"slayer-18-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-1-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-3-3","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-5-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+5d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-9-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+6d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-11-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+7d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-13-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+8d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-15-3","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+9d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-17-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+10d6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-19-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"arcane-trickster-2-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"arcane-trickster-4-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"arcane-trickster-6-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"arcane-trickster-8-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+5d6","rulesetId":"pf1e","category":"features","id":"arcane-trickster-10-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"assassin-1-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"assassin-3-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"assassin-5-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"assassin-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+5d6","rulesetId":"pf1e","category":"features","id":"assassin-9-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1D6","rulesetId":"pf1e","category":"features","id":"prestige-145-1-3","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2D6","rulesetId":"pf1e","category":"features","id":"prestige-145-4-3","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3D6","rulesetId":"pf1e","category":"features","id":"prestige-145-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4D6","rulesetId":"pf1e","category":"features","id":"prestige-145-10-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-289-3-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-289-8-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-292-1-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-292-4-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-292-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"prestige-292-10-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-681-2-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-681-5-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-681-8-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-687-2-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-687-4-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-687-6-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"prestige-687-8-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+5d6","rulesetId":"pf1e","category":"features","id":"prestige-687-10-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-743-2-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-743-6-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-743-10-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-751-3-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-751-6-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-751-9-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-753-1-3","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-753-4-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-753-7-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"prestige-753-10-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-787-1-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-787-5-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-787-9-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-790-5-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-790-10-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-792-3-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-792-6-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-792-9-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-1-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-4-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1071-4-10-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-3-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-6-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1073-1-9-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-1-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-4-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+3d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-7-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+4d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1707-1-10-1","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+1d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-2-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭+2d6","rulesetId":"pf1e","category":"features","id":"prestige-extra-1757-1-4-2","family":true,"aliases":["偷袭"]},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-bard-260-54-grant-10","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-druid-271-331-grant-3","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-alchemist-308-104-grant-1","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-alchemist-309-288-grant-3","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-325-91-grant-2","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-brawler-365-23-grant-1","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-warpriest-390-12-grant-1","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-mesmerist-1023-2-grant-5","family":true},
+        {"name":"背刺者","rulesetId":"pf1e","category":"features","id":"arch-hunter-1406-1-grant-2","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-arcanist-1883-41-grant-4","family":true},
+        {"name":"偷袭","rulesetId":"pf1e","category":"features","id":"arch-warpriest-2087-13-grant-1","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "trip-hook",
+      "label": "钩足",
+      "uses": [
+        {"name":"战技：绊摔","rulesetId":"pf1e","category":"actions","id":"pf1e-trip"},
+        {"name":"精通摔绊","rulesetId":"pf1e","category":"features","id":"chm-feat-精通摔绊"},
+        {"name":"高等摔绊","rulesetId":"pf1e","category":"features","id":"chm-feat-高等摔绊"},
+        {"name":"精通拖拽","rulesetId":"pf1e","category":"features","id":"chm-feat-精通拖拽"},
+        {"name":"高等拖拽","rulesetId":"pf1e","category":"features","id":"chm-feat-高等拖拽"},
+        {"name":"精通移位","rulesetId":"pf1e","category":"features","id":"chm-feat-精通移位"},
+        {"name":"高等移位","rulesetId":"pf1e","category":"features","id":"chm-feat-高等移位"},
+        {"name":"法术击倒","rulesetId":"pf1e","category":"features","id":"chm-feat-法术击倒"},
+        {"name":"摔绊重击","rulesetId":"pf1e","category":"features","id":"chm-feat-摔绊重击"},
+        {"name":"绊摔（CMB）","rulesetId":"pf1e","category":"actions","id":"wolf-trip","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "disarming-parry",
+      "label": "震剑脱手",
+      "uses": [
+        {"name":"战技：缴械","rulesetId":"pf1e","category":"actions","id":"chm-combat-disarm"},
+        {"name":"精通缴械","rulesetId":"pf1e","category":"features","id":"chm-feat-精通缴械"},
+        {"name":"高等缴械","rulesetId":"pf1e","category":"features","id":"chm-feat-高等缴械"},
+        {"name":"战技：缴械","rulesetId":"pf1e","category":"actions","id":"pf1e-disarm"}
+      ]
+    },
+    "3-2": {
+      "iconId": "wrist-grapple",
+      "label": "锁腕",
+      "uses": [
+        {"name":"战技：擒抱","rulesetId":"pf1e","category":"actions","id":"chm-combat-grapple"},
+        {"name":"精通擒抱","rulesetId":"pf1e","category":"features","id":"chm-feat-精通擒抱"},
+        {"name":"高等擒抱","rulesetId":"pf1e","category":"features","id":"chm-feat-高等擒抱"},
+        {"name":"乐于助人","rulesetId":"pf1e","category":"features","id":"chm-trait-乐于助人"},
+        {"name":"协助他人","rulesetId":"pf1e","category":"features","id":"pf1e-aid"},
+        {"name":"被背叛","rulesetId":"pf1e","category":"features","id":"chm-trait-被背叛"},
+        {"name":"受擒","rulesetId":"pf1e","category":"statuses","id":"pf1e-grappled","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "charging-knight",
+      "label": "骑士冲锋",
+      "uses": [
+        {"name":"冲锋攻击","rulesetId":"pf1e","category":"actions","id":"chm-combat-charge"},
+        {"name":"骑乘战斗","rulesetId":"pf1e","category":"features","id":"chm-feat-骑乘战斗"},
+        {"name":"践踏","rulesetId":"pf1e","category":"features","id":"chm-feat-践踏"},
+        {"name":"骑士精神","rulesetId":"pf1e","category":"features","id":"chm-trait-骑士精神"}
+      ]
+    },
+    "3-4": {
+      "iconId": "healing-wand",
+      "label": "绿晶魔杖",
+      "uses": [
+        {"name":"治疗轻伤魔杖","rulesetId":"pf1e","category":"items","id":"preset-wand-clw"}
+      ]
+    },
+    "4-1": {
+      "iconId": "mail-shirt",
+      "label": "锁子甲",
+      "uses": [
+        {"name":"链甲衫","rulesetId":"pf1e","category":"items","id":"preset-chain-shirt"},
+        {"name":"链甲","rulesetId":"pf1e","category":"items","id":"chm-armor-链甲"}
+      ]
+    },
+    "4-2": {
+      "iconId": "wood-torch",
+      "label": "松明火把",
+      "uses": [
+        {"name":"火把","rulesetId":"pf1e","category":"items","id":"preset-torch"}
+      ]
+    },
+    "4-3": {
+      "iconId": "beast-shape",
+      "label": "狼形变化",
+      "uses": [
+        {"name":"野兽形态 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-beast-shape-i"},
+        {"name":"荒野变形","rulesetId":"pf1e","category":"features","id":"drd-wild-shape","family":true},
+        {"name":"自然变身每天2次","rulesetId":"pf1e","category":"features","id":"druid-6-1","family":true,"aliases":["荒野变形"]},
+        {"name":"自然变身每天3次","rulesetId":"pf1e","category":"features","id":"druid-8-1","family":true,"aliases":["荒野变形"]},
+        {"name":"自然变身每天4次","rulesetId":"pf1e","category":"features","id":"druid-10-1","family":true,"aliases":["荒野变形"]},
+        {"name":"自然变身每天5次","rulesetId":"pf1e","category":"features","id":"druid-12-1","family":true,"aliases":["荒野变形"]},
+        {"name":"自然变身每天6次","rulesetId":"pf1e","category":"features","id":"druid-14-1","family":true,"aliases":["荒野变形"]},
+        {"name":"自然变身每天7次","rulesetId":"pf1e","category":"features","id":"druid-16-1","family":true,"aliases":["荒野变形"]},
+        {"name":"自然变身每天8次","rulesetId":"pf1e","category":"features","id":"druid-18-1","family":true,"aliases":["荒野变形"]},
+        {"name":"自然变身每天任意次","rulesetId":"pf1e","category":"features","id":"druid-20-1","family":true,"aliases":["荒野变形"]},
+        {"name":"动物形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-shapes","family":true},
+        {"name":"野兽形态 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-beast-shape-ii","family":true},
+        {"name":"野兽形态 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-beast-shape-iii","family":true},
+        {"name":"野兽形态 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-beast-shape-iv","family":true},
+        {"name":"动物形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-aspect","family":true},
+        {"name":"高等动物形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-aspect-greater","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "phase-blink",
+      "label": "错位残影",
+      "uses": [
+        {"name":"闪现术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blink"},
+        {"name":"朦胧术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blur"},
+        {"name":"移位术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-displacement"},
+        {"name":"相位门","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-phase-door"}
+      ]
+    }
+  }
+}

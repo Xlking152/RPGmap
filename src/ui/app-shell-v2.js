@@ -2,12 +2,14 @@ import { escapeHtml } from './html.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { setTokenHidden } from '../token/properties.js';
 import { installStatusUiStyles, renderStatusStrip, resolveStatusUiSnapshot } from '../status/ui.js';
+import { installPlayWindows } from './play-windows.js';
 import { describeActor } from '../actor/index.js';
 import { restoreCurrentSceneEnvironment, clearCurrentScene } from './scene-reset.js';
 import { renderUiIcon } from './icons.js';
 import { renderIconBadge } from './icon-badge.js';
 import { installWorkbenchChrome } from './workbench.js';
 import { describeObjectInspector, inspectorLocation } from './object-inspector.js';
+import { restrictedHealthSummary } from '../health/summary.js';
 import { updateMoveAction } from './inspector-desk.js';
 import { installVisionPanel } from './vision-panel.js';
 import { worldToLatLng } from '../engine/geometry.js';
@@ -378,7 +380,10 @@ export function createAppShellUiV2() {
         head.append(avatar, title);
         card.append(head);
 
-        if (overview.health) {
+        if (overview.restricted) {
+          const summary=restrictedHealthSummary(token);
+          if (summary) card.insertAdjacentHTML('beforeend',summary);
+        } else if (overview.health) {
           const section = documentNode.createElement('section');
           section.className = 'ui-object-health';
           const label = String(overview.health.label).replace(/(\d)\/(?=\d)/, '$1 / ');
@@ -558,7 +563,7 @@ export function createAppShellUiV2() {
         renderCurrent();
       }
 
-      const off = [];
+      const off = [installPlayWindows(documentNode, api)];
       let summaryFrame = null;
       const windowNode = documentNode.defaultView || globalThis;
       function scheduleCurrent(event) {

@@ -160,6 +160,7 @@ export function resolveStatusUiSnapshot(api, context = {}) {
     derivedStatuses: sortStatuses(derivedStatuses),
     capabilities: resolvedCapabilities || {},
     statusVersion: raw?.statusVersion || 0,
+    resolved: raw != null,
   };
 }
 

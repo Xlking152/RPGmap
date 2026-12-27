@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-arbalest",
+      "label": "绞盘重弩",
+      "uses": [
+        {"name":"重弩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-重弩"},
+        {"name":"双发弩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-双发弩"},
+        {"name":"连发重弩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-连发重弩"},
+        {"name":"重弩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-重弩"},
+        {"name":"双发弩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-双发弩"},
+        {"name":"连发重弩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-连发重弩"}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-pocket",
+      "label": "花枝手弩",
+      "uses": [
+        {"name":"手弩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-手弩"},
+        {"name":"连发手弩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-连发手弩"},
+        {"name":"手弩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-手弩"},
+        {"name":"连发手弩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-连发手弩"}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-boomerang",
+      "label": "回力镖",
+      "uses": [
+        {"name":"回力镖","rulesetId":"pf1e","category":"actions","id":"chm-weapon-回力镖"},
+        {"name":"回力镖","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-回力镖"}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-dart",
+      "label": "赤羽飞镖",
+      "uses": [
+        {"name":"吹箭","rulesetId":"pf1e","category":"actions","id":"chm-weapon-吹箭"},
+        {"name":"飞镖","rulesetId":"pf1e","category":"actions","id":"chm-weapon-飞镖"},
+        {"name":"吹箭","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-吹箭"},
+        {"name":"飞镖","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-飞镖"}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-sling",
+      "label": "投石索",
+      "uses": [
+        {"name":"投石索","rulesetId":"pf1e","category":"actions","id":"chm-weapon-投石索"},
+        {"name":"投石索弹丸","rulesetId":"pf1e","category":"items","id":"gear-ammo-sling"},
+        {"name":"投石索","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-投石索"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-hook",
+      "label": "锚钩飞爪",
+      "uses": [
+        {"name":"绳镖","rulesetId":"pf1e","category":"actions","id":"chm-weapon-绳镖"},
+        {"name":"飞爪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-飞爪"},
+        {"name":"绳镖","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-绳镖"},
+        {"name":"飞爪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-飞爪"}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-hooks",
+      "label": "新月双钩",
+      "uses": [
+        {"name":"蝴蝶双刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-蝴蝶双刀","family":true},
+        {"name":"双钩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-双钩","family":true},
+        {"name":"钩剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-钩剑","family":true},
+        {"name":"双镰","rulesetId":"pf1e","category":"actions","id":"chm-weapon-双镰","family":true},
+        {"name":"双刃剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-双刃剑","family":true},
+        {"name":"蝴蝶双刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-蝴蝶双刀","family":true},
+        {"name":"双钩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-双钩","family":true},
+        {"name":"钩剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-钩剑","family":true},
+        {"name":"双镰","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-双镰","family":true},
+        {"name":"双刃剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-双刃剑","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-fan",
+      "label": "银骨折扇",
+      "uses": [
+        {"name":"铁骨扇","rulesetId":"pf1e","category":"actions","id":"chm-weapon-铁骨扇"},
+        {"name":"铁骨扇","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-铁骨扇"}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-pistol",
+      "label": "赤晶手铳",
+      "uses": [
+        {"name":"双管手枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-双管手枪"},
+        {"name":"手枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-手枪"},
+        {"name":"双管手枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-双管手枪"},
+        {"name":"手枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-手枪"}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-revolver",
+      "label": "银轮转铳",
+      "uses": [
+        {"name":"左轮手枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-左轮手枪"},
+        {"name":"左轮手枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-左轮手枪"}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-musket",
+      "label": "雷光长铳",
+      "uses": [
+        {"name":"滑膛枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-滑膛枪"},
+        {"name":"步枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-步枪"},
+        {"name":"滑膛枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-滑膛枪"},
+        {"name":"步枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-步枪"}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-shotgun",
+      "label": "双管火铳",
+      "uses": [
+        {"name":"霰弹枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-霰弹枪"},
+        {"name":"霰弹枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-霰弹枪"}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-bolts",
+      "label": "铁羽弩矢",
+      "uses": [
+        {"name":"弩矢","rulesetId":"pf1e","category":"items","id":"gear-ammo-bolts"}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-shot",
+      "label": "金色弹丸",
+      "uses": [
+        {"name":"火器子弹","rulesetId":"pf1e","category":"items","id":"gear-ammo-bullets"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-claws",
+      "label": "三刃爪套",
+      "uses": [
+        {"name":"手甲钩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-手甲钩"},
+        {"name":"手甲钩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-手甲钩"}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-wrist",
+      "label": "束腕袖箭",
+      "uses": [
+        {"name":"袖箭","rulesetId":"pf1e","category":"actions","id":"chm-weapon-袖箭"},
+        {"name":"袖箭","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-袖箭"}
+      ]
+    }
+  }
+}

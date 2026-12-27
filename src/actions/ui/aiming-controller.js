@@ -1,4 +1,7 @@
 import L from 'leaflet';
+import { retainChat } from '../../chat/model.js';
+import { prepareReactions } from '../reaction-window.js';
+import { confirmActionCost } from '../../ui/battle/turn-warning.js';
 import { combatScope } from '../../ui/combat-hud-resources.js';
 import { allowsActionUi } from './io.js';
 import {
@@ -23,7 +26,8 @@ import {
 import { installActionUiStyles } from './sheet-panel.js';
 import { isKeyboardShortcutBlocked } from '../../ui/keyboard-guard.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
-import { isWeaponAction, previewWeaponAttack } from '../weapon-attack.js';
+import { isWeaponAction, prepareWeaponCast, previewWeaponAttack, isOpportunity } from '../weapon-attack.js';
+import { listAttackWeapons } from '../attack-weapons.js';
 import { buildAimConfirmState } from './aim-confirm-state.js';
 import { isSupportedSpell, spellAutomation, describeLearnedSpell } from '../spell-cast.js';
 import { castingOptions, commitSpell, spellPreview, spellControls } from './spell-aim.js';
@@ -166,9 +170,13 @@ export function createActionAimingSystem() {
       const renderHud = preview => {
         if (!session) {
           hud?.remove();
+          documentNode.body.removeAttribute?.('data-combat-aim');
           hud = null;
           return;
         }
+        // Do not invalidate the whole body on unrelated dialog insertions.
+        const aimMode = session.spell ? 'spell' : 'action';
+        if (documentNode.body.dataset?.combatAim !== aimMode) documentNode.body.setAttribute?.('data-combat-aim', aimMode);
         if (!hud) {
           hud = documentNode.createElement('div');
           hud.className = 'rpg-aim-hud rpg-aim-confirm-bar';
@@ -249,6 +257,13 @@ export function createActionAimingSystem() {
           ? formatDistance(session.rangeMeters, unit, { showKm: false })
           : '触及';
 
+        if (session.attackPick) {
+          const hint = session.attackPick.quick ? '快速攻击 · 点选目标立即攻击' : '点选目标后返回攻击面板';
+          hud.innerHTML = `${renderIconBadge(session.action, { size: 22 })}
+            <strong>${escapeAimHtml(name)}</strong><span>${hint} · ${escapeAimHtml(rangeText)}</span>
+            <button type="button" class="secondary-cancel" data-aim-cancel="true">取消（Esc）</button>`;
+          return;
+        }
         const selectedTargets = [...session.selectedTargetIds].map(id => {
           const token = api.tokens?.get?.(id) || candidateTokens().find(t => String(t.id) === String(id)) || null;
           const point = tokenPoint(token);
@@ -429,12 +444,14 @@ export function createActionAimingSystem() {
         suppressClickUntil = Date.now() + 250;
         if (aimFrame != null) windowNode.cancelAnimationFrame(aimFrame);
         aimFrame = null;
+        const picker = session.attackPick;
         session = null;
         clearLayers();
         renderHud();
         api.emit?.('action:aim-change', { aiming: false });
         if (api.getTool?.() === 'action-aim') api.setTool?.(previousTool || 'pan');
-        if (message) status(message);
+        if (message) status(picker ? '已取消目标选择' : message);
+        picker?.cancel();
         return true;
       };
 
@@ -452,13 +469,27 @@ export function createActionAimingSystem() {
         forceInfiniteAmmo = false,
         perShotOverride = null,
         preferInlineAction = false,
+        weaponRef = null,
       }) => {
-        const savedId = preferInlineAction ? null : findSavedActionId(api, action, casterActor);
+        const opportunity = isOpportunity(api.ruleset, action, situationalModifiers);
+        if (opportunity && !weaponRef) {
+          // The sheet's older aiming dialog supplies an action, not an item reference.
+          const matches = listAttackWeapons(casterActor, { ruleset: api.ruleset,
+            worldSettings: api.getState().preferences?.worldV2?.settings }).filter(row =>
+              row.action.id === action.id && (!action._weaponItemId || row.item?.id === action._weaponItemId));
+          if (matches.length !== 1) throw new Error('请从普攻的自定义攻击中选择本次借机武器');
+          weaponRef = matches[0].ref;
+        }
+        const savedId = preferInlineAction || weaponRef ? null : findSavedActionId(api, action, casterActor);
+        const turnKind = opportunity ? 'opportunity' : api.ruleset?.combat?.turnActionKind?.(action);
+        const meleeTargetId = weaponRef && action.check?.attackType === 'melee' && targetIds.length === 1 ? targetIds[0] : null;
+        const turn = await confirmActionCost(api, casterToken?.id, turnKind, action.name, meleeTargetId);
         const multiplayer = api.multiplayer?.getStatus?.();
         if (multiplayer?.connected && typeof api.multiplayer?.castAction === 'function') {
           const ack = await api.multiplayer.castAction({
+            ...turn,
             casterTokenId: casterToken ? String(casterToken.id) : null,
-            ...(savedId ? { actionId: savedId } : { action }),
+            ...(weaponRef ? { weaponRef, actionId: action.id } : savedId ? { actionId: savedId } : { action }),
             targetIds,
             origin,
             targetPoint,
@@ -470,12 +501,12 @@ export function createActionAimingSystem() {
             ...(perShotOverride ? { perShotOverride } : {}),
           });
           if (ack?.status === 'pending') {
-            api.chat?.activate?.();
-            status(`【${action.name}】已生成待审批战报，请在记录栏确认结算`);
+            if (!weaponRef) api.chat?.activate?.();
+            status(`【${action.name}】已提交，等待反应或 GM 审批`);
           } else {
             status(`【${action.name}】已完成结算`);
           }
-          return true;
+          return weaponRef ? ack : true;
         }
 
         // 本地离线模式：直接复用同一套 4 段式管线、资源扣减与原子状态提交
@@ -483,13 +514,29 @@ export function createActionAimingSystem() {
         const world = state?.preferences?.worldV2;
         const scene = world?.scenes?.find(item => String(item?.id) === String(world?.activeSceneId)) || null;
         if (!scene) throw new Error('当前活动场景不存在');
+        const actorsById = new Map((world.actors || []).map(actor => [String(actor.id), actor]));
+        const temporaryCost = situationalModifiers?.resourceCost;
+        if (temporaryCost !== undefined || opportunity || meleeTargetId) {
+          action = prepareWeaponCast({ actionId: action.id, weaponRef, situationalModifiers }, {
+            world, scene, mapPackage: api.mapPackage, casterToken, casterActor, ruleset: api.ruleset, role: 'offline', targetIds,
+          });
+          const reach = api.ruleset.actions?.weaponRange?.(action, casterActor);
+          const check = resolveActionTargets({
+            action: reach == null ? action : { ...action, rangeMeters: reach }, geometryOnly: true, casterToken,
+            casterActor, origin: casterToken, explicitTargetIds: targetIds, scene, actorsById, mapPackage: api.mapPackage,
+          });
+          if (check.targets.length !== 1) throw new Error('该武器无法攻击此目标，请重新选择');
+        }
         let baseState = state;
         let resourceConsumed = null;
-        if (consumeResource !== false) {
+        let temporaryReceipt;
+        if (consumeResource !== false || temporaryCost) {
           const consumed = consumeCasterResourceInState(state, {
             casterTokenId: casterToken ? String(casterToken.id) : null,
             casterActorId: casterActor?.id ? String(casterActor.id) : null,
             action,
+            temporaryCost,
+            waiveCost: consumeResource === false,
             force: forceConsume === true,
             ruleset: api.ruleset,
             perShotOverride,
@@ -497,8 +544,8 @@ export function createActionAimingSystem() {
           });
           baseState = consumed.state;
           resourceConsumed = consumed.resourceConsumed;
+          temporaryReceipt = consumed.temporaryCost;
         }
-        const actorsById = new Map((world.actors || []).map(actor => [String(actor.id), actor]));
         const protectionLedger = new Map();
         const pipelineResult = executeActionPipeline({
           context:{protectionLedger},
@@ -526,12 +573,16 @@ export function createActionAimingSystem() {
         const now = new Date().toISOString();
         const pendingData = buildActionResolutionData(pipelineResult, {
           resolutionId,
+          temporaryCost: temporaryReceipt,
           status: resolutionMode === 'gm-review' ? 'pending' : 'applied',
           mode: resolutionMode,
         });
         if (resourceConsumed) pendingData.resourceConsumed = resourceConsumed;
 
-        if (resolutionMode === 'auto') {
+        if (baseState === state) baseState = structuredClone(state);
+        prepareReactions(baseState, pendingData, { ruleset: api.ruleset, mapPackage: api.mapPackage,
+          turnKind, meleeTargetId, force: turn.forceTurnAction === true });
+        if (pendingData.status !== 'pending') {
           const applied = applyActionResolutionToState(baseState, pendingData, {
             now,
             ruleset: api.ruleset,
@@ -540,7 +591,7 @@ export function createActionAimingSystem() {
             resolvedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
           });
           applied.state.preferences.chatSystem = applied.state.preferences.chatSystem || { schemaVersion: 1, messages: [] };
-          applied.state.preferences.chatSystem.messages = [
+          applied.state.preferences.chatSystem.messages = retainChat([
             ...(applied.state.preferences.chatSystem.messages || []),
             {
               id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
@@ -551,14 +602,14 @@ export function createActionAimingSystem() {
               sender: { id: 'offline', name: '本地 GM', role: 'gm' },
               data: applied.resolution,
             },
-          ].slice(-500);
+          ]);
           await Promise.resolve(api.commitState(applied.state, { source: 'action:cast', render: true }));
           api.emit?.('chat:change', { appendedIds: [resolutionId] });
           status(`【${action.name}】已完成本地结算`);
         } else {
           const nextState = structuredClone(baseState);
           nextState.preferences.chatSystem = nextState.preferences.chatSystem || { schemaVersion: 1, messages: [] };
-          nextState.preferences.chatSystem.messages = [
+          nextState.preferences.chatSystem.messages = retainChat([
             ...(nextState.preferences.chatSystem.messages || []),
             {
               id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
@@ -569,17 +620,17 @@ export function createActionAimingSystem() {
               sender: { id: 'offline', name: '本地 GM', role: 'gm' },
               data: pendingData,
             },
-          ].slice(-500);
+          ]);
           await Promise.resolve(api.commitState(nextState, { source: 'action:cast', render: true }));
           api.emit?.('chat:change', { appendedIds: [resolutionId] });
-          api.chat?.activate?.();
-          status(`【${action.name}】已生成待审批战报，请在记录栏确认结算`);
+          if (!weaponRef) api.chat?.activate?.();
+          status(`【${action.name}】已提交，等待反应或 GM 审批`);
         }
-        return true;
+        return weaponRef ? { status: pendingData.status, resolutionId } : true;
       };
 
       const confirmCast = async () => {
-        if (!session || session.submitting) return false;
+        if (!session || session.submitting || session.attackPick) return false;
         if (!session.scope || session.scope !== combatScope(api)) { cancel(''); return false; }
         const active = session;
         active.submitting = true;
@@ -595,7 +646,8 @@ export function createActionAimingSystem() {
           else if (active.fullAttack || active.follow) {
             if (active.follow && targetIds.length<2) throw new Error('请依次选择首名与后续目标');
             if (!active.follow && targetIds.length !== 1) throw new Error('请先选择一个攻击目标');
-            const payload = { ...active.fullWeapon, targetTokenId: targetIds[0],
+            const turn = await confirmActionCost(api, active.casterToken.id, active.fullAttack ? 'full' : 'standard', active.action.name);
+            const payload = { ...active.fullWeapon, ...turn, targetTokenId: targetIds[0],
               ...(active.follow && {fullAttack:false,followMode:active.follow.id,followTargets:targetIds.slice(1)}),
               resolutionId: globalThis.crypto?.randomUUID?.() || 'weapon-' + Date.now() + '-' + Math.random().toString(36).slice(2) };
             await api.world.performOperations([{ type: 'scene.weapon', payload }], { source: 'weapon:full-attack' });
@@ -630,6 +682,7 @@ export function createActionAimingSystem() {
             active.submitting = false;
             renderHud();
           }
+          if (error?.code === 'turn_cancelled') { status(error.message); return false; }
           const msg = `施放失败：${error?.message || error}`;
           status(msg);
           api.showToast?.(msg, 'error');
@@ -638,6 +691,7 @@ export function createActionAimingSystem() {
       };
 
       const castImmediate = async ({
+        weaponRef = null,
         action: rawAction,
         casterTokenId = null,
         casterActorId = null,
@@ -653,8 +707,10 @@ export function createActionAimingSystem() {
         if (!allowsActionUi(api.ruleset, action)) { status('当前规则不支持该操作'); return false; }
         const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
-        if (quickSpell(action) || activeAbility(rawAction, casterActor))
+        if (quickSpell(action) || activeAbility(rawAction, casterActor)) {
+          if (situationalModifiers?.resourceCost !== undefined) throw new Error('临时修正消耗仅支持单次普通攻击');
           return beginCast({ action: rawAction, casterTokenId: resolvedCasterTokenId, casterActorId });
+        }
         const origin = tokenPoint(casterToken) || {
           x: Number(api.mapPackage?.width || 0) / 2,
           y: Number(api.mapPackage?.height || 0) / 2,
@@ -692,6 +748,7 @@ export function createActionAimingSystem() {
             casterToken,
             casterActor,
             targetIds: effectiveTargetIds,
+            weaponRef,
             origin,
             targetPoint: origin,
             headingDeg: 0,
@@ -702,6 +759,7 @@ export function createActionAimingSystem() {
             perShotOverride,
           });
         } catch (error) {
+          if (weaponRef) throw error;
           const msg = `施放失败：${error?.message || error}`;
           status(msg);
           api.showToast?.(msg, 'error');
@@ -710,7 +768,9 @@ export function createActionAimingSystem() {
       };
 
       const beginCast = ({
+        attackPick = null,
         action: rawAction,
+        castingSourceId = null,
         casterTokenId = null,
         casterActorId = null,
         situationalModifiers = null,
@@ -721,6 +781,7 @@ export function createActionAimingSystem() {
       } = {}) => {
         if (!rawAction) return false;
         if (session?.submitting || api.world?.isSceneTransitionPending?.()) return false;
+        if (session?.attackPick || (attackPick && session)) return false;
         const scope = combatScope(api);
         let action = normalizeActionDefinition(rawAction);
         if (!scope || !allowsActionUi(api.ruleset, action)) { status('当前规则不支持该操作'); return false; }
@@ -730,6 +791,14 @@ export function createActionAimingSystem() {
         const spell = (ability || quickSpell(action)) ? { sceneId: api.tokens.getActiveSceneId(), ability } : null;
         if (spell) {
           if (!ability) Object.assign(spell, castingOptions(api, casterActor, action.id));
+          if (!ability && castingSourceId) {
+            if (!spell.options?.some(option=>option.id===castingSourceId)) {
+              status('施法来源已变化，请重新选择');
+              return false;
+            }
+            spell.castingSourceId=castingSourceId;
+            spell.chooseSource=false;
+          }
           if (spell.options && !spell.options.length) {
             const message = '请在角色卡的动作页将该法术登记到可用的施法职业';
             status(message);
@@ -755,6 +824,7 @@ export function createActionAimingSystem() {
         api.setTool?.('action-aim');
         session = {
           scope,
+          attackPick,
           get rangeMeters() { return api.ruleset?.actions?.weaponRange?.(this.action,casterActor) ?? this.action.rangeMeters; },
           action,
           spell,
@@ -774,7 +844,7 @@ export function createActionAimingSystem() {
           submitting: false,
         };
         const attackDialog = api.ruleset?.presentation?.attackDialog;
-        if (!spell && casterToken && attackDialog && api.ruleset.actions?.weaponSeries && api.world?.performOperations &&
+        if (!attackPick && !spell && casterToken && attackDialog && api.ruleset.actions?.weaponSeries && api.world?.performOperations &&
             consumeResource && !forceConsume && !forceInfiniteAmmo && !perShotOverride && isWeaponAction(action) &&
             (rawAction._weaponItemId || casterActor?.system?.actions?.some(a => a.id === action.id))) {
           const choices = attackDialog.weaponSeriesPayload?.(action, situationalModifiers);
@@ -796,8 +866,18 @@ export function createActionAimingSystem() {
         return true;
       };
 
+      const clearAttackPress = () => {
+        if (session?.attackPick) session.attackPress = null;
+      };
+      const movedSincePress = (press, event) =>
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) > 3;
       const onPointerMove = event => {
         if (!session || session.submitting) return;
+        if (session.attackPick) {
+          const press = session.attackPress;
+          if (press && (event.pointerId !== press.pointerId || movedSincePress(press, event))) clearAttackPress();
+          return;
+        }
         const mode = session.action.targeting.mode;
         if (!['circle', 'cone', 'line', 'rect'].includes(mode) || session.locked) return;
         const point = latLngToWorld(api.map.mouseEventToLatLng(event), api.mapPackage.height);
@@ -818,7 +898,7 @@ export function createActionAimingSystem() {
 
       const onPointerDown = event => {
         if (!session || session.submitting || event.button !== 0) return;
-        if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-modal-backdrop,.entity-sheet')) return;
+        if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-float-win,dialog[open],.entity-sheet')) return;
         const mode = session.action.targeting.mode;
         if (mode === 'self' || session.spell?.centered) return;
         event.preventDefault();
@@ -828,6 +908,13 @@ export function createActionAimingSystem() {
           const tokenId = event.target?.closest?.('[data-token-id]')?.dataset?.tokenId
             || event.target?.closest?.('.rpg-token-v2')?.querySelector?.('[data-token-id]')?.dataset?.tokenId
             || null;
+          // A basic attack can resolve on the next click. Never snap empty
+          // space to a nearby unit or fire on a drag that ended elsewhere.
+          if (session.attackPick) {
+            session.attackPress = tokenId && event.isPrimary !== false
+              ? { id: tokenId, pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
+            return;
+          }
           let pickedId = tokenId;
           // Stacked markers can share one DOM hitbox. Prefer the center under
           // the cursor for spell targets, even if a larger marker is on top.
@@ -919,9 +1006,31 @@ export function createActionAimingSystem() {
 
       const onClickCapture = event => {
         if (!session && Date.now() > suppressClickUntil) return;
-        if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-modal-backdrop,.entity-sheet')) return;
+        if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-float-win,dialog[open],.entity-sheet')) return;
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (!session?.attackPick || event.button !== 0) return;
+        const id = event.target?.closest?.('[data-token-id]')?.dataset?.tokenId
+          || event.target?.closest?.('.rpg-token-v2')?.querySelector?.('[data-token-id]')?.dataset?.tokenId;
+        const press = session.attackPress;
+        clearAttackPress();
+        if (!press || !id || id !== press.id || movedSincePress(press, event)) {
+          status('请点选另一个可见的目标');
+          return;
+        }
+        const active = session;
+        const choose = targetId => {
+          if (session !== active || !active.attackPick || targetId === active.casterToken?.id) return;
+          if (active.scope !== combatScope(api)) return void cancel('');
+          const picker = active.attackPick;
+          active.attackPick = null;
+          cancel('');
+          picker.select(targetId);
+        };
+        if (api.renderer?.pickAttackTarget) {
+          if (!api.renderer.pickAttackTarget(id, active.casterToken?.id, choose)) status('请点选同层清晰可见的目标');
+        } else if (id !== active.casterToken?.id) choose(id);
+        else status('请点选另一个可见的目标');
       };
 
       const onWheel = event => {
@@ -967,6 +1076,8 @@ export function createActionAimingSystem() {
 
       mapElement.addEventListener('pointermove', onPointerMove, true);
       mapElement.addEventListener('pointerdown', onPointerDown, true);
+      windowNode.addEventListener('pointercancel', clearAttackPress, true);
+      windowNode.addEventListener('blur', clearAttackPress);
       mapElement.addEventListener('click', onClickCapture, true);
       mapElement.addEventListener('wheel', onWheel, { passive: false, capture: true });
       mapElement.addEventListener('contextmenu', onContextMenu, true);
@@ -990,6 +1101,8 @@ export function createActionAimingSystem() {
           cancel('');
           mapElement.removeEventListener('pointermove', onPointerMove, true);
           mapElement.removeEventListener('pointerdown', onPointerDown, true);
+          windowNode.removeEventListener('pointercancel', clearAttackPress, true);
+          windowNode.removeEventListener('blur', clearAttackPress);
           mapElement.removeEventListener('click', onClickCapture, true);
           mapElement.removeEventListener('wheel', onWheel, { capture: true });
           mapElement.removeEventListener('contextmenu', onContextMenu, true);

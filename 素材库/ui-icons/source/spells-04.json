@@ -1,0 +1,376 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-ward",
+      "label": "鎏金护盾",
+      "uses": [
+        {"name":"波涛护盾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wave-shield","family":true},
+        {"name":"石盾术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stone-shield","family":true},
+        {"name":"熵光护盾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-entropic-shield","family":true},
+        {"name":"防护箭矢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-arrows","family":true},
+        {"name":"护卫他人","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shield-other","family":true},
+        {"name":"虔诚护盾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shield-of-faith","family":true},
+        {"name":"秩序护盾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shield-of-law","family":true},
+        {"name":"防弹护盾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bullet-shield","family":true},
+        {"name":"共用防护箭矢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-arrows-communal","family":true},
+        {"name":"圣盾术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-holy-shield","family":true},
+        {"name":"防护领域","rulesetId":"pf1e","category":"features","id":"dom-protection","family":true},
+        {"name":"防护领域","rulesetId":"pf1e","category":"features","id":"cleric-domains-24","family":true},
+        {"name":"防护学派","rulesetId":"pf1e","category":"features","id":"sch-abjuration","family":true},
+        {"name":"防护学派","rulesetId":"pf1e","category":"features","id":"wizard-schools-1","family":true},
+        {"name":"防护领域","rulesetId":"pf1e","category":"features","id":"inquisitor-domains-24","family":true},
+        {"name":"奥能堡垒","rulesetId":"pf1e","category":"features","id":"magus-arcana-4","family":true},
+        {"name":"防御之力","rulesetId":"pf1e","category":"features","id":"prestige-148-2-1","family":true},
+        {"name":"防御之力","rulesetId":"pf1e","category":"features","id":"prestige-148-4-1","family":true},
+        {"name":"防御之力","rulesetId":"pf1e","category":"features","id":"prestige-148-6-1","family":true},
+        {"name":"防御之力","rulesetId":"pf1e","category":"features","id":"prestige-148-8-1","family":true},
+        {"name":"防御之力","rulesetId":"pf1e","category":"features","id":"prestige-148-10-1","family":true},
+        {"name":"护卫之心","rulesetId":"pf1e","category":"features","id":"prestige-286-1-2","family":true},
+        {"name":"护卫之心","rulesetId":"pf1e","category":"features","id":"prestige-286-3-1","family":true},
+        {"name":"护卫之心","rulesetId":"pf1e","category":"features","id":"prestige-286-5-1","family":true},
+        {"name":"护卫之心","rulesetId":"pf1e","category":"features","id":"prestige-286-7-1","family":true},
+        {"name":"护卫之心","rulesetId":"pf1e","category":"features","id":"prestige-286-9-1","family":true},
+        {"name":"气 · 闪避","rulesetId":"pf1e","category":"actions","id":"pf1e-power-ki-guard","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-dome",
+      "label": "晶格护罩",
+      "uses": [
+        {"name":"反虚体护罩","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-anti-incorporeal-shell","family":true},
+        {"name":"弹丸结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bullet-ward","family":true},
+        {"name":"防衍体结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spawn-ward","family":true},
+        {"name":"防盗结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-theft-ward","family":true},
+        {"name":"防活物护罩","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-antilife-shell","family":true},
+        {"name":"反植物护罩","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-antiplant-shell","family":true},
+        {"name":"铜墙铁壁","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-guards-and-wards","family":true},
+        {"name":"反混乱法阵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-circle-against-chaos","family":true},
+        {"name":"反善良法阵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-circle-against-good","family":true},
+        {"name":"反秩序法阵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-circle-against-law","family":true},
+        {"name":"防护法术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-spells","family":true},
+        {"name":"塑造心像结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-mindscape","family":true},
+        {"name":"高等塑造心像结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-mindscape-greater","family":true},
+        {"name":"侦测心像结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-detect-mindscape","family":true},
+        {"name":"超越之障","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ablative-barrier","family":true},
+        {"name":"冲击屏障","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shock-shield","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-sigil",
+      "label": "掌心法印",
+      "uses": [
+        {"name":"深红罪状","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-crimson-confession","family":true},
+        {"name":"耗费术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-expend","family":true},
+        {"name":"牺牲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-paladins-sacrifice","family":true},
+        {"name":"抑制法墙","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-suppression","family":true},
+        {"name":"矮处求生","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-death-from-below","family":true},
+        {"name":"防护秩序","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-law","family":true},
+        {"name":"隔离术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sequester","family":true},
+        {"name":"条件式恩惠","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-conditional-favor","family":true},
+        {"name":"瓦解沉默","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-disrupt-silence","family":true},
+        {"name":"坚不可摧","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unbreakable-construct","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-rampart",
+      "label": "守护壁垒",
+      "uses": [
+        {"name":"城墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rampart","family":true},
+        {"name":"冲破阵线","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-linebreaker","family":true},
+        {"name":"铁墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-iron","family":true},
+        {"name":"石墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-stone","family":true},
+        {"name":"智能壁垒 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-intellect-fortress-i","family":true},
+        {"name":"智能壁垒 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-intellect-fortress-ii","family":true},
+        {"name":"智能壁垒 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-intellect-fortress-iii","family":true},
+        {"name":"构筑信赖","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-build-trust","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-resist",
+      "label": "冰火抗性",
+      "uses": [
+        {"name":"四季之守护","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ward-of-the-season","family":true},
+        {"name":"宜人暖意","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-healing-warmth","family":true},
+        {"name":"忍受环境","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-endure-elements","family":true},
+        {"name":"火焰护盾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-shield","family":true},
+        {"name":"防护能量伤害","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-energy","family":true},
+        {"name":"抵抗能量伤害","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resist-energy","family":true},
+        {"name":"提升抗力","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resistance","family":true},
+        {"name":"法术免疫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spell-immunity","family":true},
+        {"name":"高等法术免疫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spell-immunity-greater","family":true},
+        {"name":"法术抗力","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spell-resistance","family":true},
+        {"name":"共用忍受环境","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-endure-elements-communal","family":true},
+        {"name":"共用防护能量伤害","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-energy-communal","family":true},
+        {"name":"共用抵抗能量伤害","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resist-energy-communal","family":true},
+        {"name":"共用法术免疫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spell-immunity-communal","family":true},
+        {"name":"共用高等法术免疫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spell-immunity-greater-communal","family":true}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-seal",
+      "label": "封印之锁",
+      "uses": [
+        {"name":"粘液封锁","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-glue-seal","family":true},
+        {"name":"愚者禁令","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fools-forbiddance","family":true},
+        {"name":"禁令印记","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-marks-of-forbiddance","family":true},
+        {"name":"影锚术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shadow-anchor","family":true},
+        {"name":"秘法锁","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-arcane-lock","family":true},
+        {"name":"次元锚","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dimensional-anchor","family":true},
+        {"name":"次元锁","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dimensional-lock","family":true},
+        {"name":"禁制术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-forbiddance","family":true},
+        {"name":"解锢术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-freedom","family":true},
+        {"name":"死灵定身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-halt-undead","family":true},
+        {"name":"动物定身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hold-animal","family":true},
+        {"name":"封门术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hold-portal","family":true},
+        {"name":"禁锢术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-imprisonment","family":true},
+        {"name":"圈套术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-snare","family":true},
+        {"name":"锢魂术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-trap-the-soul","family":true},
+        {"name":"虚魂锁链","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-incorporeal-chains","family":true},
+        {"name":"压制记忆","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-repress-memory","family":true},
+        {"name":"命力封印","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sealed-life","family":true},
+        {"name":"高等命力封印","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sealed-life-greater","family":true},
+        {"name":"反科技法阵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-circle-against-technology","family":true},
+        {"name":"星云锁链","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-chain-of-perdition","family":true},
+        {"name":"行动禁制","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-forbid-action","family":true},
+        {"name":"高等行动禁制","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-forbid-action-greater","family":true},
+        {"name":"封印徽记","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-symbol-of-sealing","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-free",
+      "label": "破除束缚",
+      "uses": [
+        {"name":"诗人逃脱术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bards-escape","family":true},
+        {"name":"无罪术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-innocence","family":true},
+        {"name":"无缚之灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unfetter","family":true},
+        {"name":"破除结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-break-enchantment","family":true},
+        {"name":"行动自如","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-freedom-of-movement","family":true},
+        {"name":"脱身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-refuge","family":true},
+        {"name":"移除目盲/耳聋","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-remove-blindness-deafness","family":true},
+        {"name":"移除诅咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-remove-curse","family":true},
+        {"name":"移除疾病","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-remove-disease","family":true},
+        {"name":"移除恐惧","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-remove-fear","family":true},
+        {"name":"移除麻痹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-remove-paralysis","family":true},
+        {"name":"解除石化","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stone-to-flesh","family":true},
+        {"name":"移除放射性","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-remove-radioactivity","family":true},
+        {"name":"高等移除放射性","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-greater-remove-radioactivity","family":true},
+        {"name":"移除恶心","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-remove-sickness","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-banish",
+      "label": "异界驱逐",
+      "uses": [
+        {"name":"放逐术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-banishment","family":true},
+        {"name":"驱逐术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dismissal","family":true},
+        {"name":"反制混乱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dispel-chaos","family":true},
+        {"name":"反制邪恶","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dispel-evil","family":true},
+        {"name":"反制善良","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dispel-good","family":true},
+        {"name":"反制秩序","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dispel-law","family":true},
+        {"name":"驱离金石","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-repel-metal-or-stone","family":true},
+        {"name":"驱离害虫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-repel-vermin","family":true},
+        {"name":"驱离木材","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-repel-wood","family":true},
+        {"name":"排斥术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-repulsion","family":true},
+        {"name":"反异界法阵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thaumaturgic-circle","family":true},
+        {"name":"放逐者诅咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-curse-of-the-outcast","family":true},
+        {"name":"移至异界","rulesetId":"pf1e","category":"statuses","id":"pf1e-banished","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-reflect",
+      "label": "镜盾反射",
+      "uses": [
+        {"name":"镜面抛光","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mirror-polish","family":true},
+        {"name":"反震屏障","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stunning-barrier","family":true},
+        {"name":"高等反震屏障","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stunning-barrier-greater","family":true},
+        {"name":"偏转术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-deflection","family":true},
+        {"name":"怨毒反击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spite","family":true},
+        {"name":"回避侦测","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-nondetection","family":true},
+        {"name":"法术反转","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spell-turning","family":true},
+        {"name":"反作用力","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-kinetic-reverberation","family":true},
+        {"name":"镜像打击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mirror-strike","family":true},
+        {"name":"共用回避侦测","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-nondetection-communal","family":true},
+        {"name":"反制击","rulesetId":"pf1e","category":"features","id":"magus-16-1","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-negate",
+      "label": "破法符环",
+      "uses": [
+        {"name":"迫退附魔","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-enchantment-foil","family":true},
+        {"name":"表象祛除","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-banish-seeming","family":true},
+        {"name":"反魔场","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-antimagic-field","family":true},
+        {"name":"高等解除魔法","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dispel-magic-greater","family":true},
+        {"name":"抹消术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-erase","family":true},
+        {"name":"法术无效结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-globe-of-invulnerability","family":true},
+        {"name":"次等法术无效结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-globe-of-invulnerability-lesser","family":true},
+        {"name":"法师裂解术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mages-disjunction","family":true},
+        {"name":"断接能源","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-discharge","family":true},
+        {"name":"高等断接能源","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-discharge-greater","family":true},
+        {"name":"否决","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-curse-of-magic-negation","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-valor",
+      "label": "神力之拳",
+      "uses": [
+        {"name":"英雄不屈","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heros-defiance","family":true},
+        {"name":"彪勇骑冲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-saddle-surge","family":true},
+        {"name":"英雄宴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heroes-feast","family":true},
+        {"name":"英雄气概","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heroism","family":true},
+        {"name":"高等英雄气概","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heroism-greater","family":true},
+        {"name":"移除恐惧","rulesetId":"pf1e","category":"statuses","id":"pf1e-remove-fear","family":true},
+        {"name":"决心","rulesetId":"infinite-horror","category":"abilities","id":"resolve","family":true},
+        {"name":"无畏","rulesetId":"pf1e","category":"features","id":"ftr-bravery","family":true},
+        {"name":"无畏","rulesetId":"pf1e","category":"features","id":"arch-ranger-1335-12-grant-4","family":true},
+        {"name":"勇毅","rulesetId":"pf1e","category":"features","id":"rogue-talents-72","family":true},
+        {"name":"无畏","rulesetId":"pf1e","category":"features","id":"arch-rogue-295-50-grant-4","family":true},
+        {"name":"勇毅","rulesetId":"pf1e","category":"features","id":"gunslinger-1-2","family":true},
+        {"name":"勇毅","rulesetId":"pf1e","category":"features","id":"arch-gunslinger-321-33-grant-1","family":true},
+        {"name":"勇毅","rulesetId":"pf1e","category":"features","id":"arch-gunslinger-321-77-grant-1","family":true},
+        {"name":"勇毅","rulesetId":"pf1e","category":"features","id":"slayer-slayer-13","family":true},
+        {"name":"勇毅","rulesetId":"pf1e","category":"features","id":"unchained-rogue-talents-72","family":true},
+        {"name":"无畏","rulesetId":"pf1e","category":"features","id":"arch-unchained-rogue-407-50-grant-4","family":true},
+        {"name":"无畏","rulesetId":"pf1e","category":"features","id":"prestige-801-4-2","family":true},
+        {"name":"热诚 · 接触伤害","rulesetId":"pf1e","category":"actions","id":"pf1e-power-warpriest-touch","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-mend",
+      "label": "翠羽复原",
+      "uses": [
+        {"name":"休养仙环","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fairy-ring-retreat","family":true},
+        {"name":"恒久活力","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-persistent-vigor","family":true},
+        {"name":"转灵强愈剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resurgent-transformation","family":true},
+        {"name":"尸体重塑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sculpt-corpse","family":true},
+        {"name":"向导重塑术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-transmogrify","family":true},
+        {"name":"复原术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-restoration","family":true},
+        {"name":"高等复原术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-restoration-greater","family":true},
+        {"name":"次等复原术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-restoration-lesser","family":true},
+        {"name":"弹药补给","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-abundant-ammunition","family":true},
+        {"name":"幻灵复原术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-restore-eidolon","family":true},
+        {"name":"克服困境","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-surmount-affliction","family":true},
+        {"name":"返老还童","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-youthful-appearance","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-cure",
+      "label": "掌心暖光",
+      "uses": [
+        {"name":"向导治愈术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rejuvenate-eidolon","family":true},
+        {"name":"高等向导治愈术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rejuvenate-eidolon-greater","family":true},
+        {"name":"次等向导治愈术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rejuvenate-eidolon-lesser","family":true},
+        {"name":"治疗致命伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cure-critical-wounds","family":true},
+        {"name":"群体治疗致命伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cure-critical-wounds-mass","family":true},
+        {"name":"群体治疗轻伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cure-light-wounds-mass","family":true},
+        {"name":"治疗中伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cure-moderate-wounds","family":true},
+        {"name":"群体治疗中伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cure-moderate-wounds-mass","family":true},
+        {"name":"治疗重伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cure-serious-wounds","family":true},
+        {"name":"群体治疗重伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cure-serious-wounds-mass","family":true},
+        {"name":"医疗术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heal","family":true},
+        {"name":"医疗坐骑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heal-mount","family":true},
+        {"name":"群体医疗术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heal-mass","family":true},
+        {"name":"治疗窃取","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-healing-thief","family":true},
+        {"name":"医疗徽记","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-symbol-of-healing","family":true},
+        {"name":"治疗中伤（2环）","rulesetId":"pf1e","category":"spells","id":"pf1e-cure-moderate-wounds","family":true},
+        {"name":"圣疗 · 治疗","rulesetId":"pf1e","category":"actions","id":"pf1e-power-paladin-heal","family":true}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-purge",
+      "label": "净毒露珠",
+      "uses": [
+        {"name":"清洁术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cleanse"},
+        {"name":"减缓毒发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-delay-poison"},
+        {"name":"中和毒性","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-neutralize-poison"},
+        {"name":"净化食粮","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-purify-food-and-drink"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-rebirth",
+      "label": "浴火重生",
+      "uses": [
+        {"name":"死者复活","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-raise-dead","family":true},
+        {"name":"再生术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-regenerate","family":true},
+        {"name":"转生术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reincarnate","family":true},
+        {"name":"复生术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resurrection","family":true},
+        {"name":"完全复生术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-true-resurrection","family":true},
+        {"name":"虚假复生术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-false-resurrection","family":true},
+        {"name":"高等虚假复生术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-false-resurrection-greater","family":true},
+        {"name":"转生间谍","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reincarnate-spy","family":true},
+        {"name":"友伴复活","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-raise-animal-companion","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-holy",
+      "label": "翼辉圣徽",
+      "uses": [
+        {"name":"信仰戍卫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-guardian-of-faith","family":true},
+        {"name":"恩典","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bestow-grace","family":true},
+        {"name":"生存勇气祝福","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blessing-of-courage-and-life","family":true},
+        {"name":"热情祝福","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blessing-of-fervor","family":true},
+        {"name":"祓除","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cast-out","family":true},
+        {"name":"匠人祝福","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-crafters-fortune","family":true},
+        {"name":"信仰之火","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flames-of-the-faithful","family":true},
+        {"name":"信仰之卫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ward-the-faithful","family":true},
+        {"name":"城镇恩典","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-urban-grace","family":true},
+        {"name":"祥瑞之祝","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blessing-of-luck-and-resolve","family":true},
+        {"name":"群体祥瑞之助","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blessing-of-luck-and-resolve-mass","family":true},
+        {"name":"神圣空间","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sacred-space","family":true},
+        {"name":"因果祝福","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-karmic-blessing","family":true},
+        {"name":"祝福圣水","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bless-water","family":true},
+        {"name":"通神术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-commune","family":true},
+        {"name":"祝圣术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-consecrate","family":true},
+        {"name":"神恩","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-divine-favor","family":true},
+        {"name":"强大希望","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-good-hope","family":true},
+        {"name":"圣言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-holy-word","family":true},
+        {"name":"祈祷术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-prayer","family":true},
+        {"name":"正气如虹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-righteous-might","family":true},
+        {"name":"圣域术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sanctuary","family":true},
+        {"name":"恩赐","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-virtue","family":true},
+        {"name":"英雄祈祷","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heroic-invocation","family":true},
+        {"name":"防御祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-defense","family":true},
+        {"name":"口才祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-eloquence","family":true},
+        {"name":"纠缠祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-entanglement","family":true},
+        {"name":"脱逃祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-escape","family":true},
+        {"name":"疯狂祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-madness","family":true},
+        {"name":"正义祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-righteousness","family":true},
+        {"name":"视野祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-sight","family":true},
+        {"name":"怠惰祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-sloth","family":true},
+        {"name":"雷霆祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-thunder","family":true},
+        {"name":"复仇祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-vengeance","family":true},
+        {"name":"戒卫祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-warding","family":true},
+        {"name":"虚弱祷言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-litany-of-weakness","family":true},
+        {"name":"赦免术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-absolution","family":true},
+        {"name":"勇士赐福","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bestow-grace-of-the-champion","family":true},
+        {"name":"鼹鼠祝福","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blessing-of-the-mole","family":true},
+        {"name":"天降祥瑞","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-prediction-of-failure","family":true},
+        {"name":"祈祷 · 友方","rulesetId":"pf1e","category":"statuses","id":"pf1e-prayer","family":true},
+        {"name":"制裁邪恶","rulesetId":"pf1e","category":"actions","id":"pf1e-power-smite-paladin","family":true}
+      ]
+    }
+  }
+}

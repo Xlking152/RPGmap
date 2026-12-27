@@ -1,5 +1,7 @@
 import { actorPublicProfileHasContent, normalizeActorPublicProfile } from '../../actor/public-profile.js';
 import { escapeEntityHtml } from '../sheet-renderer.js';
+import { restrictedHealthSummary } from '../../health/summary.js';
+import { visibleTokenHealth } from '../../health/injury.js';
 
 const typeLabel = actor => ({ pc: '玩家角色', monster: '怪物', npc: '非玩家角色', summon: '召唤物', other: '其他' })[String(actor?.type)] || '其他';
 
@@ -18,13 +20,16 @@ function renderPublicStatuses(token) {
 export function renderLimitedSheetBody({ actor, token } = {}) {
   const profile = normalizeActorPublicProfile(actor?.publicProfile);
   const sections = [];
+  const health = restrictedHealthSummary(token);
+  if (health) sections.push(`<section class="entity-section">${health}</section>`);
   if (profile.summary) sections.push(`<section class="entity-section"><h3>简介</h3><p class="entity-description">${escapeEntityHtml(profile.summary)}</p></section>`);
   if (profile.appearance) sections.push(`<section class="entity-section"><h3>外观</h3><p class="entity-description">${escapeEntityHtml(profile.appearance)}</p></section>`);
   if (profile.knownFacts.length) sections.push(`<section class="entity-section"><h3>已知情报</h3><ul class="entity-known-facts">${profile.knownFacts.map(fact => `<li>${escapeEntityHtml(fact)}</li>`).join('')}</ul></section>`);
   const statuses = renderPublicStatuses(token);
   if (statuses) sections.push(statuses);
-  if (!actorPublicProfileHasContent(profile) && !statuses) sections.push('<section class="entity-section"><p class="entity-help">GM 尚未公开更多资料。</p></section>');
-  sections.push('<section class="entity-section entity-limited-privacy"><p class="entity-help">生命、属性、资源、私密状态、权限和实例数据均不可见。</p></section>');
+  if (!actorPublicProfileHasContent(profile) && !statuses && !health) sections.push('<section class="entity-section"><p class="entity-help">GM 尚未公开更多资料。</p></section>');
+  const privateFields=visibleTokenHealth(token)?'属性、资源和私密状态':'精确生命值、属性、资源和私密状态';
+  sections.push(`<section class="entity-section entity-limited-privacy"><p class="entity-help">${privateFields}不可见。</p></section>`);
   return sections.join('');
 }
 

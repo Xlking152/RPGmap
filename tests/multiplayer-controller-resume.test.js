@@ -483,6 +483,80 @@ for (const type of ['status.apply', 'status.remove']) test(`${type} reuses alrea
   assert.equal((await result).revision, 6);
 });
 
+for (const [name, edits] of [
+  ['shortcut', [{ type:'hud.slot', index:0, before:null, slot:{ type:'single', label:'攀爬', refs:['skill:climb'] } }]],
+  ['new meter', [{ type:'resource.add-custom', resourceId:'energy-one', current:1, max:3, name:'内力' },
+    { type:'hud.bars', before:[], entries:[{ id:'resource:energy-one', sheet:true, hud:true, color:'#e95f37' }] }]],
+]) test(`HUD ${name} preserves the original comparison and target across Fog commits`, async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const result = client.api.multiplayer.performOperations(edits.map(operation => ({
+    type:'actor.runtime.perform', payload:{ actorId:'hero', sceneId:'scene', tokenId:'hero-token', operation },
+  })));
+  const original = structuredClone(documentRequests(socket)[0]);
+  await confirmRequest(socket, client, 'background-fog', 5, state => {
+    state.preferences.worldV2.scenes[0].fog.exploredByParty.party.rows[0] = [[0, 7]];
+  });
+  await socket.receive(revisionDenial(original.operationId, 5));
+  assert.deepEqual(documentRequests(socket)[1], { ...original, baseRevision:5 });
+  await confirmRequest(socket, client, original.operationId, 6);
+  assert.equal((await result).revision, 6);
+});
+
+for (const op of [{type:'resource.step',resourceId:'ki',amount:-1}, {type:'item.consume',itemId:'heal'},
+  {type:'hud.slot',index:1,slot:null}]) test(`HUD never replays ${op.type} without a layout comparison`, async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const result = client.api.multiplayer.performOperations([{
+    type:'actor.runtime.perform', payload:{actorId:'hero', sceneId:'scene', tokenId:'hero-token', operation:op},
+  }]);
+  const reject = assert.rejects(result, { code:'revision_conflict' });
+  await socket.receive(revisionDenial(documentRequests(socket)[0].operationId, 5, client.state));
+  await reject;
+  assert.equal(documentRequests(socket).length, 1);
+});
+
+for (const allowed of [true,false]) test(`a meter click waits for an outstanding vision source ${allowed?'commit':'denial'} without replay`, async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const vision = client.api.multiplayer.setVisionSource('hero-token');
+  const complete = allowed ? vision : assert.rejects(vision, { code:'vision_source_not_controlled' });
+  const operation = { type:'resource.customDelta', resourceId:'qi', amount:-1 };
+  const step = client.api.multiplayer.performOperations([{
+    type:'actor.runtime.perform', payload:{actorId:'hero',sceneId:'scene',tokenId:'hero-token',operation},
+  }]);
+  assert.equal(documentRequests(socket).length,0);
+  if (allowed) {
+    await confirmRequest(socket,client,'vision-1',5);
+    assert.equal(documentRequests(socket).length,0);
+    await socket.receive({type:'vision.source.ack',tokenId:'hero-token',revision:5});
+  } else await socket.receive({type:'vision.source.denied',code:'vision_source_not_controlled'});
+  await complete;
+  const [sent] = documentRequests(socket);
+  assert.equal(sent.baseRevision,allowed?5:4);
+  assert.deepEqual(sent.writes[0].data.operation,operation);
+  await confirmRequest(socket,client,sent.operationId,sent.baseRevision+1);
+  await step;
+  assert.equal(documentRequests(socket).length,1);
+});
+
+test('the action editor waits for selection and never resubmits over a concurrent write', async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const vision = client.api.multiplayer.setVisionSource('hero-token');
+  const action = {id:'slash',name:'斩击'};
+  const save = client.api.multiplayer.performOperations([{
+    type:'actor.action.upsert',payload:{actorId:'hero',action},
+  }]);
+  const conflict = assert.rejects(save,{code:'revision_conflict'});
+  await confirmRequest(socket,client,'vision-1',5);
+  assert.equal(documentRequests(socket).length,0);
+  await socket.receive({type:'vision.source.ack',tokenId:'hero-token',revision:5});
+  await vision;
+  const [sent] = documentRequests(socket);
+  assert.equal(sent.baseRevision,5);
+  assert.deepEqual(sent.writes[0].data.action,action);
+  await socket.receive(revisionDenial(sent.operationId,6,client.state));
+  await conflict;
+  assert.equal(documentRequests(socket).length,1);
+});
+
 test('retrying chat preserves queued operation ordering until the first authoritative commit and ACK', async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
   const first = client.api.multiplayer.performOperations([{ type: 'chat.append', payload: { text: 'First' } }],

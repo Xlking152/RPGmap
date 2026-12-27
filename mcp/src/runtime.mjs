@@ -4721,7 +4721,7 @@ export function createMcpRuntime({
         const packId = group?.packId === undefined ? '' : asString(group.packId, 'packId', { maxLength:64 });
         const found = await store.getItem({ rulesetId, packId, itemId });
         if (found?.category !== 'monsters') throw fail('图鉴中找不到指定生物', 'monster_not_found');
-        groups.push({ item:found.item, count:group.count ?? 1 });
+        groups.push({ item:found.item, source:found.source, count:group.count ?? 1 });
       }
       const { operations, tokens } = planEncounter({
         world: activeWorldV2(state), map:getMapForScene(scene), ruleset:getRuleset(), role:'gm', sceneId:scene.id, groups,

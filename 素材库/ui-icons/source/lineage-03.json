@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "lineage-clay",
+      "label": "土灵巨像",
+      "uses": [
+        {"name":"土灵血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-27"}
+      ]
+    },
+    "1-2": {
+      "iconId": "lineage-ether",
+      "label": "灵质",
+      "uses": [
+        {"name":"灵质血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-28"}
+      ]
+    },
+    "1-3": {
+      "iconId": "lineage-psychic",
+      "label": "心灵之眼",
+      "uses": [
+        {"name":"心灵血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-29"},
+        {"name":"额外心智点","rulesetId":"pf1e","category":"features","id":"chm-feat-额外心智点"},
+        {"name":"感灵使","rulesetId":"pf1e","category":"features","id":"chm-trait-感灵使"}
+      ]
+    },
+    "1-4": {
+      "iconId": "lineage-fiend",
+      "label": "邪魔",
+      "uses": [
+        {"name":"邪魔血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-30"}
+      ]
+    },
+    "2-1": {
+      "iconId": "lineage-martyr",
+      "label": "殉难之心",
+      "uses": [
+        {"name":"殉难血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-31"},
+        {"name":"受气包","rulesetId":"pf1e","category":"features","id":"chm-trait-受气包"},
+        {"name":"苦涩经历","rulesetId":"pf1e","category":"features","id":"chm-trait-苦涩经历"},
+        {"name":"伤恸者","rulesetId":"pf1e","category":"features","id":"chm-trait-伤恸者"},
+        {"name":"受污受辱","rulesetId":"pf1e","category":"features","id":"chm-trait-受污受辱"}
+      ]
+    },
+    "2-2": {
+      "iconId": "lineage-oni",
+      "label": "恶鬼面具",
+      "uses": [
+        {"name":"恶鬼血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-33"}
+      ]
+    },
+    "2-3": {
+      "iconId": "lineage-plague",
+      "label": "疫病面罩",
+      "uses": [
+        {"name":"疫病血脉","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-34"},
+        {"name":"感染法术","rulesetId":"pf1e","category":"features","id":"chm-feat-感染法术"},
+        {"name":"毒性抗力+2","rulesetId":"pf1e","category":"features","id":"alchemist-2-2","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒性抗力+4","rulesetId":"pf1e","category":"features","id":"alchemist-5-2","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒性抗力+6","rulesetId":"pf1e","category":"features","id":"alchemist-8-2","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒素抗力+2","rulesetId":"pf1e","category":"features","id":"investigator-2-2","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒素抗力+4","rulesetId":"pf1e","category":"features","id":"investigator-5-2","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒素抗力+6","rulesetId":"pf1e","category":"features","id":"investigator-8-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒性抗力+1","rulesetId":"pf1e","category":"features","id":"assassin-2-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒性抗力+2","rulesetId":"pf1e","category":"features","id":"assassin-4-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒性抗力+3","rulesetId":"pf1e","category":"features","id":"assassin-6-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒性抗力+4","rulesetId":"pf1e","category":"features","id":"assassin-8-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒性抗力+5","rulesetId":"pf1e","category":"features","id":"assassin-10-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒素抗力+2","rulesetId":"pf1e","category":"features","id":"prestige-790-1-2","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒素抗力+4","rulesetId":"pf1e","category":"features","id":"prestige-790-4-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒素抗力+6","rulesetId":"pf1e","category":"features","id":"prestige-790-7-1","family":true,"aliases":["毒素抗力"]},
+        {"name":"毒素免疫","rulesetId":"pf1e","category":"features","id":"drd-venom-immunity","family":true},
+        {"name":"金刚体","rulesetId":"pf1e","category":"features","id":"monk-11-1","family":true,"aliases":["毒素免疫"]},
+        {"name":"毒性免疫","rulesetId":"pf1e","category":"features","id":"alchemist-10-2","family":true,"aliases":["毒素免疫"]},
+        {"name":"毒素免疫","rulesetId":"pf1e","category":"features","id":"investigator-11-2","family":true},
+        {"name":"毒素免疫","rulesetId":"pf1e","category":"features","id":"prestige-790-9-1","family":true},
+        {"name":"免疫毒物","rulesetId":"pf1e","category":"features","id":"prestige-798-6-1","family":true,"aliases":["毒素免疫"]},
+        {"name":"免疫毒素","rulesetId":"pf1e","category":"features","id":"prestige-extra-2263-1-3-1","family":true,"aliases":["毒素免疫"]},
+        {"name":"毒素免疫","rulesetId":"pf1e","category":"features","id":"arch-druid-1022-25-grant-3","family":true},
+        {"name":"毒素抗力","rulesetId":"pf1e","category":"features","id":"arch-rogue-1090-16-grant-2","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "lineage-compass",
+      "label": "紫星罗盘",
+      "uses": [
+        {"name":"可选能力 26","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-26"}
+      ]
+    },
+    "3-1": {
+      "iconId": "steel-helm",
+      "label": "钢盔",
+      "uses": [
+        {"name":"钢铁意志","rulesetId":"pf1e","category":"features","id":"preset-iron-will"},
+        {"name":"甲胄士","rulesetId":"pf1e","category":"features","id":"chm-trait-甲胄士"},
+        {"name":"警备兵","rulesetId":"pf1e","category":"features","id":"chm-trait-警备兵"},
+        {"name":"钢铁意志","rulesetId":"pf1e","category":"features","id":"chm-feat-钢铁意志"},
+        {"name":"百战兵","rulesetId":"pf1e","category":"features","id":"chm-trait-百战兵"},
+        {"name":"护卫兵","rulesetId":"pf1e","category":"features","id":"chm-trait-护卫兵"},
+        {"name":"精锐军","rulesetId":"pf1e","category":"features","id":"chm-trait-精锐军"},
+        {"name":"雇佣兵","rulesetId":"pf1e","category":"features","id":"chm-trait-雇佣兵"},
+        {"name":"金刚之魂","rulesetId":"pf1e","category":"features","id":"mnk-diamond-soul","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "ember-heart",
+      "label": "熔火之心",
+      "uses": [
+        {"name":"强壮体魄","rulesetId":"pf1e","category":"features","id":"preset-great-fortitude"},
+        {"name":"健壮","rulesetId":"pf1e","category":"features","id":"preset-toughness"},
+        {"name":"无畏者","rulesetId":"pf1e","category":"features","id":"chm-trait-无畏者"},
+        {"name":"顽强","rulesetId":"pf1e","category":"features","id":"chm-feat-顽强"},
+        {"name":"难以杀死","rulesetId":"pf1e","category":"features","id":"chm-trait-难以杀死"},
+        {"name":"强韧加强","rulesetId":"pf1e","category":"features","id":"chm-feat-强韧加强"},
+        {"name":"健壮","rulesetId":"pf1e","category":"features","id":"chm-feat-健壮"},
+        {"name":"铁胃人","rulesetId":"pf1e","category":"features","id":"chm-trait-铁胃人"},
+        {"name":"不倦","rulesetId":"pf1e","category":"features","id":"chm-trait-不倦"},
+        {"name":"持久身","rulesetId":"pf1e","category":"features","id":"chm-trait-持久身"},
+        {"name":"肌肉男","rulesetId":"pf1e","category":"features","id":"chm-trait-肌肉男"},
+        {"name":"活雷锋","rulesetId":"pf1e","category":"features","id":"chm-trait-活雷锋"},
+        {"name":"勇抗者","rulesetId":"pf1e","category":"features","id":"chm-trait-勇抗者"},
+        {"name":"不屈不挠","rulesetId":"pf1e","category":"features","id":"chm-trait-不屈不挠"},
+        {"name":"义愤填膺","rulesetId":"pf1e","category":"features","id":"chm-trait-义愤填膺"},
+        {"name":"热诚1d6","rulesetId":"pf1e","category":"features","id":"warpriest-2-1","family":true,"aliases":["热诚"]},
+        {"name":"热诚2d6","rulesetId":"pf1e","category":"features","id":"warpriest-5-1","family":true,"aliases":["热诚"]},
+        {"name":"热诚3d6","rulesetId":"pf1e","category":"features","id":"warpriest-8-1","family":true,"aliases":["热诚"]},
+        {"name":"热诚4d6","rulesetId":"pf1e","category":"features","id":"warpriest-11-1","family":true,"aliases":["热诚"]},
+        {"name":"热诚5d6","rulesetId":"pf1e","category":"features","id":"warpriest-14-1","family":true,"aliases":["热诚"]},
+        {"name":"热诚6d6","rulesetId":"pf1e","category":"features","id":"warpriest-17-1","family":true,"aliases":["热诚"]},
+        {"name":"热诚7d6","rulesetId":"pf1e","category":"features","id":"warpriest-20-2","family":true,"aliases":["热诚"]},
+        {"name":"健壮","rulesetId":"pf1e","category":"features","id":"fighter-feat-4","family":true},
+        {"name":"不屈不挠","rulesetId":"pf1e","category":"features","id":"path-563-41","family":true},
+        {"name":"健壮","rulesetId":"pf1e","category":"features","id":"arch-druid-271-314-grant-1","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "swift-hourglass",
+      "label": "先攻沙漏",
+      "uses": [
+        {"name":"精通先攻","rulesetId":"pf1e","category":"features","id":"preset-improved-init"},
+        {"name":"应变者","rulesetId":"pf1e","category":"features","id":"chm-trait-应变者"},
+        {"name":"法术瞬发","rulesetId":"pf1e","category":"features","id":"chm-feat-法术瞬发"},
+        {"name":"急性子","rulesetId":"pf1e","category":"features","id":"chm-trait-急性子"},
+        {"name":"精通先攻","rulesetId":"pf1e","category":"features","id":"chm-feat-精通先攻"},
+        {"name":"机敏客","rulesetId":"pf1e","category":"features","id":"chm-trait-机敏客"},
+        {"name":"机敏","rulesetId":"pf1e","category":"features","id":"chm-trait-机敏"},
+        {"name":"迅捷协助","rulesetId":"pf1e","category":"features","id":"chm-feat-迅捷协助"},
+        {"name":"快速反应+2","rulesetId":"pf1e","category":"features","id":"duelist-2-1","family":true,"aliases":["快速反应"]},
+        {"name":"快速反应+4","rulesetId":"pf1e","category":"features","id":"duelist-8-1","family":true,"aliases":["快速反应"]},
+        {"name":"巧夺先机","rulesetId":"pf1e","category":"features","id":"inquisitor-2-1","family":true},
+        {"name":"精通先攻","rulesetId":"pf1e","category":"features","id":"fighter-feat-6","family":true},
+        {"name":"快速反应","rulesetId":"pf1e","category":"features","id":"arch-bard-260-242-grant-1","family":true},
+        {"name":"机敏","rulesetId":"pf1e","category":"features","id":"arch-vigilante-445-40-grant-3","family":true},
+        {"name":"机敏","rulesetId":"pf1e","category":"features","id":"arch-paladin-2138-2-grant-2","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "sun-guard",
+      "label": "太阳盾",
+      "uses": [
+        {"name":"寓守于攻","rulesetId":"pf1e","category":"features","id":"chm-feat-寓守于攻"},
+        {"name":"防御式战斗训练","rulesetId":"pf1e","category":"features","id":"chm-feat-防御式战斗训练"},
+        {"name":"盾牌专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-盾牌专攻"},
+        {"name":"谨慎战士","rulesetId":"pf1e","category":"features","id":"chm-trait-谨慎战士"},
+        {"name":"城壁使","rulesetId":"pf1e","category":"features","id":"chm-trait-城壁使"},
+        {"name":"熔炉卫","rulesetId":"pf1e","category":"features","id":"chm-trait-熔炉卫"},
+        {"name":"背水阵","rulesetId":"pf1e","category":"features","id":"chm-trait-背水阵"},
+        {"name":"防御式战斗与全防御","rulesetId":"pf1e","category":"features","id":"pf1e-defense"},
+        {"name":"谨慎战斗","rulesetId":"pf1e","category":"features","id":"chm-feat-谨慎战斗"},
+        {"name":"本能防守","rulesetId":"pf1e","category":"features","id":"chm-feat-本能防守"},
+        {"name":"护家者","rulesetId":"pf1e","category":"features","id":"chm-trait-护家者"},
+        {"name":"保镖","rulesetId":"pf1e","category":"features","id":"chm-feat-保镖"},
+        {"name":"高等盾牌专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-高等盾牌专攻"},
+        {"name":"勇气灵光","rulesetId":"pf1e","category":"features","id":"pal-aura-courage","family":true},
+        {"name":"护甲大师","rulesetId":"pf1e","category":"features","id":"ftr-armor-mastery","family":true},
+        {"name":"寓守于攻","rulesetId":"pf1e","category":"features","id":"fighter-feat-5","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "sightless",
+      "label": "蒙眼战士",
+      "uses": [
+        {"name":"盲斗","rulesetId":"pf1e","category":"features","id":"chm-feat-盲斗"},
+        {"name":"多疑者","rulesetId":"pf1e","category":"features","id":"chm-trait-多疑者"},
+        {"name":"第六感","rulesetId":"pf1e","category":"features","id":"chm-trait-第六感"},
+        {"name":"不好骗","rulesetId":"pf1e","category":"features","id":"chm-trait-不好骗"},
+        {"name":"不注意周围","rulesetId":"pf1e","category":"features","id":"chm-trait-不注意周围"},
+        {"name":"偏执","rulesetId":"pf1e","category":"features","id":"chm-trait-偏执"},
+        {"name":"感知危险+1","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-3-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+2","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-6-2","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+3","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-9-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+4","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-12-2","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+5","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-15-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+6","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-18-2","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+1","rulesetId":"pf1e","category":"features","id":"unchained-rogue-3-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+2","rulesetId":"pf1e","category":"features","id":"unchained-rogue-6-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+3","rulesetId":"pf1e","category":"features","id":"unchained-rogue-9-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+4","rulesetId":"pf1e","category":"features","id":"unchained-rogue-12-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+5","rulesetId":"pf1e","category":"features","id":"unchained-rogue-15-1","family":true,"aliases":["感知危险"]},
+        {"name":"感知危险+6","rulesetId":"pf1e","category":"features","id":"unchained-rogue-18-1","family":true,"aliases":["感知危险"]},
+        {"name":"第六感","rulesetId":"pf1e","category":"features","id":"arch-barbarian-257-41-grant-1","family":true},
+        {"name":"第六感","rulesetId":"pf1e","category":"features","id":"arch-fighter-276-353-grant-2","family":true},
+        {"name":"盲斗","rulesetId":"pf1e","category":"features","id":"arch-rogue-295-275-grant-2","family":true},
+        {"name":"第六感","rulesetId":"pf1e","category":"features","id":"arch-investigator-370-52-grant-4","family":true},
+        {"name":"第六感","rulesetId":"pf1e","category":"features","id":"arch-unchained-barbarian-405-41-grant-1","family":true},
+        {"name":"盲斗","rulesetId":"pf1e","category":"features","id":"arch-unchained-rogue-407-275-grant-2","family":true}
+      ]
+    },
+    "4-2": {
+      "iconId": "quick-draw",
+      "label": "快速拔枪",
+      "uses": [
+        {"name":"快速拔枪","rulesetId":"infinite-horror","category":"features","id":"preset-ih-quick-draw"},
+        {"name":"护枪匠","rulesetId":"pf1e","category":"features","id":"chm-trait-护枪匠"},
+        {"name":"决意铳","rulesetId":"pf1e","category":"features","id":"chm-trait-决意铳"},
+        {"name":"惊魂炮","rulesetId":"pf1e","category":"features","id":"chm-trait-惊魂炮"}
+      ]
+    },
+    "4-3": {
+      "iconId": "battle-standard",
+      "label": "指挥旗",
+      "uses": [
+        {"name":"战术家","rulesetId":"pf1e","category":"features","id":"chm-trait-战术家"},
+        {"name":"领导力","rulesetId":"pf1e","category":"features","id":"chm-feat-领导力"},
+        {"name":"好搭档","rulesetId":"pf1e","category":"features","id":"chm-trait-好搭档"},
+        {"name":"自由战士","rulesetId":"pf1e","category":"features","id":"chm-trait-自由战士"},
+        {"name":"影响力","rulesetId":"pf1e","category":"features","id":"chm-trait-影响力"},
+        {"name":"解放军","rulesetId":"pf1e","category":"features","id":"chm-trait-解放军"},
+        {"name":"兄弟连","rulesetId":"pf1e","category":"features","id":"chm-trait-兄弟连"},
+        {"name":"掠阵搭档","rulesetId":"pf1e","category":"features","id":"chm-feat-掠阵搭档"},
+        {"name":"上头有人","rulesetId":"pf1e","category":"features","id":"chm-trait-上头有人"},
+        {"name":"极具影响力","rulesetId":"pf1e","category":"features","id":"chm-trait-极具影响力"},
+        {"name":"激发勇气+1","rulesetId":"pf1e","category":"features","id":"bard-1-7","family":true,"aliases":["激发勇气"]},
+        {"name":"激发勇气+2","rulesetId":"pf1e","category":"features","id":"bard-5-1","family":true,"aliases":["激发勇气"]},
+        {"name":"激发勇气+3","rulesetId":"pf1e","category":"features","id":"bard-11-2","family":true,"aliases":["激发勇气"]},
+        {"name":"激发勇气+4","rulesetId":"pf1e","category":"features","id":"bard-17-1","family":true,"aliases":["激发勇气"]},
+        {"name":"激发豪情","rulesetId":"pf1e","category":"features","id":"bard-15-2","family":true},
+        {"name":"战术家","rulesetId":"pf1e","category":"features","id":"path-565-53","family":true},
+        {"name":"战术家","rulesetId":"pf1e","category":"features","id":"arch-fighter-276-301-grant-1","family":true},
+        {"name":"战术家","rulesetId":"pf1e","category":"features","id":"arch-slayer-382-57-grant-2","family":true},
+        {"name":"自由战士","rulesetId":"pf1e","category":"features","id":"arch-vigilante-446-42-grant-1","family":true},
+        {"name":"战术家","rulesetId":"pf1e","category":"features","id":"arch-hunter-1190-2-grant-4","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "flash-hand",
+      "label": "闪电之手",
+      "uses": [
+        {"name":"闪电反射","rulesetId":"pf1e","category":"features","id":"preset-lightning-reflexes"},
+        {"name":"战斗施法","rulesetId":"pf1e","category":"features","id":"chm-feat-战斗施法"},
+        {"name":"战斗反射","rulesetId":"pf1e","category":"features","id":"chm-feat-战斗反射"},
+        {"name":"闪电反射","rulesetId":"pf1e","category":"features","id":"chm-feat-闪电反射"},
+        {"name":"战法新奇","rulesetId":"pf1e","category":"features","id":"chm-trait-战法新奇"},
+        {"name":"战斗反射","rulesetId":"pf1e","category":"features","id":"fighter-feat-2","family":true},
+        {"name":"战斗反射","rulesetId":"pf1e","category":"features","id":"duelist-4-1","family":true}
+      ]
+    }
+  }
+}

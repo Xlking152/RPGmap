@@ -1,16 +1,21 @@
 import { performActorOperation } from '../actor/model.js';
+import { refundTurnAction } from '../combat/action-budget.js';
+import { MAX_DEFINITIONS } from '../status/model.js';
+import { installDefenseBasis } from './reaction-defense.js';
 import { findActorAmmoItem, isInfiniteAmmoEnabled, normalizeAmmoSpec } from '../actor/weapon-ammo.js';
 import { describeHealth } from '../health/model.js';
 import { commitDamageEvent, createDamagePreview, undoLastSceneEvent } from '../engine/state.js';
-import { getStatusDefinitions, reduceStatusOperation, resolveActorEffects } from '../status/model.js';
+import { getStatusDefinitions, reduceStatusOperation, resolveActorEffects, resolveStatuses } from '../status/model.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { bindWorldRules, missingOperationCapability } from '../ruleset/context.js';
-import { ACTION_COST_TYPES } from './model.js';
+import { ACTION_COST_TYPES, ACTION_WOUND_TYPES } from './model.js';
 import { prepareManeuver, settleManeuver, undoManeuver } from './maneuver-effects.js';
 import { commitActionArea } from './area-impact.js';
+import { inspectAttackTemporaryCost, listAttackResources, overCapRefundOperation } from './attack-temporary-cost.js';
+import { actionHealthTypes } from './health-types.js';
 
 const clone = structuredClone;
-const VALID_WOUND_TYPES = new Set(['B', 'L', 'A']);
+const VALID_WOUND_TYPES = new Set(ACTION_WOUND_TYPES);
 
 function plainObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -95,6 +100,7 @@ export function buildActionResolutionData(pipelineResult, {
   mode = 'auto',
   resolvedAt = null,
   resolvedBy = null,
+  temporaryCost = null,
 } = {}) {
   const { action, caster, targeting, targets, terrain, situationalModifiers } = pipelineResult;
   const terrainData = {
@@ -118,7 +124,7 @@ export function buildActionResolutionData(pipelineResult, {
     ...(terrain?.impacts && { impacts: clone(terrain.impacts), destructionTier: terrain.destructionTier }),
   };
 
-  return {
+  const data = {
     kind: 'action-resolution',
     resolutionId: String(resolutionId || ''),
     status, // 'pending' | 'applied' | 'dismissed'
@@ -133,7 +139,13 @@ export function buildActionResolutionData(pipelineResult, {
       checkKind: action.check.kind,
       ...(action.cost ? { cost: clone(action.cost) } : {}),
     },
-    ...(situationalModifiers ? { situationalModifiers: clone(situationalModifiers) } : {}),
+    ...(situationalModifiers || temporaryCost ? { situationalModifiers: {
+      ...clone(situationalModifiers),
+      ...(temporaryCost && { resourceCost: {
+        resourceId: temporaryCost.resourceId, label: temporaryCost.label, amount: temporaryCost.amount,
+        ...(temporaryCost.free && { free: true }),
+      } }),
+    } } : {}),
     resourceConsumed: null,
     resourcesRefunded: false,
     caster: caster ? clone(caster) : null,
@@ -214,6 +226,8 @@ export function buildActionResolutionData(pipelineResult, {
     resolvedAt,
     resolvedBy: resolvedBy ? clone(resolvedBy) : null,
   };
+  data.targets.forEach((target, index) => installDefenseBasis(target, targets[index]));
+  return data;
 }
 
 export function formatActionSummaryText(resolutionData) {
@@ -227,13 +241,15 @@ export function formatActionSummaryText(resolutionData) {
       ? ` → ${targetNames.slice(0, 2).join('、')}${targetNames.length > 2 ? `等 ${targetNames.length} 个目标` : ''}`
       : ' · 无目标';
   const status = resolutionData?.status;
-  const statusText = status === 'pending'
-    ? '（待 GM 审批）'
+  const reaction = resolutionData.reactionWindow;
+  const extra = resolutionData.turnAction?.forced ? ` · 强制执行 · ${resolutionData.turnAction.warning}` : '';
+  const statusText = (status === 'pending'
+    ? reaction && !reaction.closed ? '（等待反应）' : '（待 GM 审批）'
     : status === 'dismissed'
       ? (resolutionData?.resourcesRefunded ? '（已取消 · 已返还资源）' : '（已取消）')
       : status === 'reverted'
         ? (resolutionData?.resourcesRefunded ? '（已撤回 · 已返还资源）' : '（已撤回）')
-        : '（已结算）';
+        : reaction?.countered ? '（已反制）' : '（已结算）') + extra;
   if (resolutionData.stabilization) return `${casterName} · ${targets[0]?.check?.label || '稳定检定'}${statusText}`;
   if (resolutionData.directWeapon) {
     const strikes = targets[0]?.attackChecks;
@@ -271,11 +287,11 @@ function readSpellSlotCurrentMax(actor, level, ruleset, casting = null) {
   return { current, max };
 }
 
-function readActorResourceCurrentMax(actor, resourceId, ruleset) {
+function readActorResourceCurrentMax(actor, resourceId, ruleset, effects) {
   const find = rows => Array.isArray(rows) && rows.find(item => String(item?.id) === String(resourceId));
   if (typeof ruleset?.actor?.derive === 'function') {
     try {
-      const res = find(ruleset.actor.derive(actor, { effects: actor?.effects || [] })?.resources);
+      const res = find(ruleset.actor.derive(actor, { effects: effects ?? actor?.effects ?? [] })?.resources);
       if (res) return { current: Math.max(0, Number(res.current) || 0), max: Math.max(0, Number(res.max) || 0), name: res.name || resourceId };
     } catch { /* fallback to raw */ }
   }
@@ -406,7 +422,7 @@ function costFailed(refund) {
   });
 }
 
-function readCostBalance(actor, cost, ruleset) {
+function readCostBalance(actor, cost, ruleset, effects) {
   if (cost.type === 'ammo') {
     // A receipt refers to the actual stack. Only older receipts may lack its id.
     const item = findActorAmmoItem(actor, cost.itemId ? { itemId: cost.itemId } : cost);
@@ -415,13 +431,13 @@ function readCostBalance(actor, cost, ruleset) {
   if (cost.type === 'spellSlot') {
     return readSpellSlotCurrentMax(actor, cost.spellLevel, ruleset, cost.castingSourceId ? cost : null);
   }
-  if (cost.type === 'resource' && cost.resourceId) return readActorResourceCurrentMax(actor, cost.resourceId, ruleset);
+  if (cost.type === 'resource' && cost.resourceId) return readActorResourceCurrentMax(actor, cost.resourceId, ruleset, effects);
   return null;
 }
 
 // Mutate only the caller's detached state. A reported success is insufficient if
 // the adapter or Token delta did not persist the exact debit or credit.
-function changeCost({ state, world, scene, token, actor, ruleset }, cost, before, delta, casting) {
+function changeCost({ state, world, scene, token, actor, ruleset, effects, restore }, cost, before, delta, casting) {
   const refund = delta > 0;
   const after = before + delta;
   let operation;
@@ -434,17 +450,24 @@ function changeCost({ state, world, scene, token, actor, ruleset }, cost, before
       ? { ...casting, type: refund ? 'casting.refund' : 'casting.spend', level: cost.spellLevel }
       : { type: 'spellSlot.step', level: cost.spellLevel, amount: delta };
   } else {
-    operation = { type: 'resource.step', resourceId: cost.resourceId, amount: delta };
+    operation = restore ?? { type: 'resource.step', resourceId: cost.resourceId, amount: delta };
   }
   const scope = world.ruleset && bindWorldRules(world, ruleset);
-  const result = performActorOperation(actor, operation, { ruleset, scope, token });
+  const result = performActorOperation(actor, operation, { ruleset, scope, token, effects });
   if (result?.changed !== true || result.blocked || !writeResolvedActorBack({ world, scene, token, actor, ruleset })) {
     costFailed(refund);
   }
   const saved = token ? resolveTokenActor(world, token.id, { ruleset }).actor : actor;
-  const balance = readCostBalance(saved, cost, ruleset);
+  const balance = readCostBalance(saved, cost, ruleset, effects);
   if (balance?.unavailable || balance?.current !== after) costFailed(refund);
   syncEntitySystemMirror(state, world, scene);
+}
+
+function attackResourceContext({ world, token, actor, ruleset }) {
+  const { statuses: effects } = resolveStatuses({
+    schemaVersion: 4, actors: [actor], tokens: [token], statusDefinitions: world.statusDefinitions || [],
+  }, { actor, token, ruleset });
+  return { token, effects, ruleset, derived: ruleset.actor.derive(actor, { effects }) };
 }
 
 export function consumeCasterResourceInState(rawState, {
@@ -456,6 +479,8 @@ export function consumeCasterResourceInState(rawState, {
   ruleset = null,
   perShotOverride = null,
   forceInfiniteAmmo = false,
+  temporaryCost = null,
+  waiveCost = false,
 } = {}) {
   const state = clone(rawState);
   const world = state?.preferences?.worldV2;
@@ -468,25 +493,58 @@ export function consumeCasterResourceInState(rawState, {
   const token = casterTokenId
     ? (scene.tokens || []).find(item => String(item?.id) === String(casterTokenId)) || null
     : null;
-  const actorLink = token?.actorLink !== false;
   const actor = token
     ? resolveTokenActor(world, token.id, { ruleset }).actor
     : casterActorId && (world.actors || []).find(item => String(item?.id) === String(casterActorId));
 
-  const check = inspectActionResourceCost(action, actor, {
+  let check = inspectActionResourceCost(action, actor, {
     ruleset,
     casting,
     worldSettings: world.settings || null,
     perShotOverride,
     forceInfiniteAmmo,
   });
-  if (!check) return { state, resourceConsumed: null };
+  if (!check && temporaryCost == null) return { state, resourceConsumed: null };
   rejectBlockedCost(check);
   if (casterTokenId && (!token || casterActorId && String(casterActorId) !== String(token.actorId))) costFailed(false);
+  if (temporaryCost != null && (!actor || !token)) costFailed(false);
   if (!actor) {
     if (force || check.infinite) return { state, resourceConsumed: null };
     throw Object.assign(new Error(`${check.label}不足（找不到施放者角色）`), { code: 'insufficient_resource' });
   }
+  const input = { state, world, scene, token, actor, ruleset };
+  const context = temporaryCost == null ? null : attackResourceContext(input);
+  const extra = context && inspectAttackTemporaryCost(temporaryCost, actor, {
+    ...context, baseCost: check, consumeResource: !waiveCost, forceConsume: force,
+  });
+  if (extra?.blocked) throw Object.assign(new Error(extra.blocked), { code: extra.code });
+  if (waiveCost) return { state, resourceConsumed: null, temporaryCost: extra };
+
+  // Both debits share the same detached state. If the second adapter fails
+  // or cannot produce the exact balance, neither change can be committed.
+  // Receipts already include the token id and link state. Keep the original
+  // compact resource scope on disk and validate both bindings on refund.
+  const rows = extra && listAttackResources(actor, { ruleset, derived: context.derived });
+  if (extra && check?.type === 'resource') {
+    const primary = rows.find(row => row.id === check.resourceId);
+    if (!primary) costFailed(false);
+    input.effects = context.effects;
+    check = { ...check, current: primary.current, max: primary.max, sufficient: primary.current >= check.amount,
+      resourceScope: primary.scope };
+  }
+  const receipt = check && payCost(input, check, force, casting && { ...casting, spellId: action.id });
+  if (!extra) return { state, resourceConsumed: receipt };
+  const current = receipt?.resourceId === extra.resourceId ? receipt.afterCurrent : extra.current;
+  const paid = payCost({ ...input, effects: context.effects }, {
+    ...extra, current, sufficient: current >= extra.amount, resourceScope: rows.find(row => row.id === extra.resourceId).scope,
+  }, force);
+  Object.assign(paid, { temporary: true, deducted: paid.beforeCurrent - paid.afterCurrent });
+  if (receipt) receipt.temporaryCost = paid;
+  return { state, resourceConsumed: receipt || paid, temporaryCost: extra };
+}
+
+function payCost(input, check, force, casting) {
+  const { token, actor } = input;
   if (!check.sufficient && !force) {
     const errMsg = check.type === 'ammo'
       ? `${check.label}不足（当前 ${check.current}，需要 ${check.amount}）`
@@ -501,18 +559,19 @@ export function consumeCasterResourceInState(rawState, {
   const deductAmount = check.infinite ? 0 : Math.min(beforeCurrent, check.amount);
   const afterCurrent = beforeCurrent - deductAmount;
   if (deductAmount > 0) {
-    changeCost({ state, world, scene, token, actor, ruleset }, check, beforeCurrent, -deductAmount,
-      casting && { ...casting, spellId: action.id });
+    changeCost(input, check, beforeCurrent, -deductAmount, casting);
   }
 
-  const resourceConsumed = {
+  return {
     casterTokenId: token ? String(token.id) : null,
     casterActorId: String(token?.actorId || actor.id || ''),
-    actorLink,
+    actorLink: token?.actorLink !== false,
     type: check.type,
     ...(check.type === 'spellSlot' ? { spellLevel: check.spellLevel } : {}),
-    ...(casting && check.type === 'spellSlot' ? { ...casting, spellId: action.id } : {}),
-    ...(check.type === 'resource' ? { resourceId: check.resourceId } : {}),
+    ...(casting && check.type === 'spellSlot' ? casting : {}),
+    ...(check.type === 'resource' ? { resourceId: check.resourceId,
+      ...(force && !check.sufficient && { deducted: beforeCurrent - afterCurrent }) } : {}),
+    ...(check.resourceScope && { resourceScope: check.resourceScope }),
     ...(check.type === 'ammo' ? {
       itemId: check.itemId,
       itemName: check.itemName,
@@ -527,7 +586,6 @@ export function consumeCasterResourceInState(rawState, {
     max: check.max,
     ...(force && !check.sufficient ? { forced: true } : {}),
   };
-  return { state, resourceConsumed };
 }
 
 // Reserve "next attack" effects along with ammunition / spell slots when
@@ -616,6 +674,28 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   if (!scene) return { state, refunded: false, refundAmount: 0 };
 
   if (world.ruleset) bindWorldRules(world, ruleset);
+  const input = { state, world, scene, ruleset };
+  const extra = resourceConsumed.temporaryCost;
+  if (!extra) return refundCost(input, resourceConsumed);
+  // Undo the second payment first. An unlimited ammunition stack still
+  // leaves an independently refundable resource. Never return a partial
+  // refund when one of the saved references has become invalid.
+  if (extra.type !== 'resource' || !extra.temporary || !extra.resourceScope ||
+      ['casterTokenId', 'casterActorId', 'actorLink'].some(k => extra[k] !== resourceConsumed[k])) costFailed(true);
+  const temporary = refundCost(input, extra);
+  const primary = refundCost(input, resourceConsumed);
+  if (!temporary.refunded || !primary.refunded) costFailed(true);
+  return { ...primary, temporaryRefundAmount: temporary.refundAmount };
+}
+
+function refundableAmount({ beforeCurrent: before, afterCurrent: after, amount, deducted }) {
+  // Old receipts sometimes have only a nominal amount or a deducted count.
+  return before != null && after != null
+    ? Math.max(0, Number(before) - Number(after))
+    : finiteNonNegativeInt(deducted ?? amount);
+}
+
+function refundCost({ state, world, scene, ruleset }, resourceConsumed) {
   if (resourceConsumed.attackCharges?.length) {
     changeAttackCharges(state, resourceConsumed, ruleset, true);
     if (resourceConsumed.type === 'strike') return { state, refunded: true, refundAmount: 1 };
@@ -625,12 +705,8 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
     return {state, refunded:true, refundAmount:1};
   }
   if (resourceConsumed.infinite === true) return { state, refunded: true, refundAmount: 0 };
-  // Old receipts may only record deducted ammunition or a nominal cost.
-  // Whenever the two actual balances exist, even zero spent is authoritative.
-  const { beforeCurrent: before, afterCurrent: after, deducted, amount, casterActorId, actorLink, type } = resourceConsumed;
-  const requested = before != null && after != null
-    ? Math.max(0, Number(before) - Number(after))
-    : finiteNonNegativeInt(deducted ?? amount);
+  const { beforeCurrent: before, afterCurrent: after, casterActorId, actorLink, type } = resourceConsumed;
+  const requested = refundableAmount(resourceConsumed);
   if (!Number.isFinite(requested)) costFailed(true);
   if (requested <= 0) return { state, refunded: true, refundAmount: 0 };
   rejectBlockedCost(checkCostCapability(ruleset, type));
@@ -638,6 +714,7 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
   const token = resourceConsumed.casterTokenId
     ? (scene.tokens || []).find(item => String(item?.id) === String(resourceConsumed.casterTokenId)) || null
     : null;
+  if (resourceConsumed.resourceScope && !token) costFailed(true);
   if ((resourceConsumed.quickSpell || resourceConsumed.activeCard) && (!token || token.actorId !== casterActorId
     || (token.actorLink !== false) !== actorLink)) throw new Error('施法者已变化，无法返还法术位');
   if (token && casterActorId && String(token.actorId) !== String(casterActorId)) costFailed(true);
@@ -647,13 +724,27 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
     : (world.actors || []).find(item => String(item?.id) === String(casterActorId));
   if (!actor) costFailed(true);
 
-  const info = readCostBalance(actor, resourceConsumed, ruleset);
+  const context = resourceConsumed.resourceScope && attackResourceContext({ world, token, actor, ruleset });
+  if (context && !listAttackResources(actor, { ruleset, derived: context.derived }).some(row =>
+    row.id === resourceConsumed.resourceId && row.scope === resourceConsumed.resourceScope)) costFailed(true);
+  const info = readCostBalance(actor, resourceConsumed, ruleset, context?.effects);
   if (info?.unavailable) return { state, refunded: false, refundAmount: 0 };
   if (!info) costFailed(true);
   const { current: beforeCurrent, max } = info;
-  const refundAmount = max > 0 ? Math.max(0, Math.min(requested, max - beforeCurrent)) : requested;
+  let refundAmount = max > 0 ? Math.max(0, Math.min(requested, max - beforeCurrent)) : requested;
+  let restore;
+  if (context && refundAmount < requested) {
+    if (max === resourceConsumed.max && before > max && beforeCurrent === after) {
+      const pool = context.derived.resources.find(row => row.id === resourceConsumed.resourceId);
+      restore = overCapRefundOperation(actor, pool, requested, context);
+    }
+    if (!restore) throw Object.assign(new Error('资源余额或上限已变化，无法完整返还，请先核对资源'), {
+      code: 'resource_refund_failed',
+    });
+    refundAmount = requested;
+  }
   if (refundAmount > 0) {
-    changeCost({ state, world, scene, token, actor, ruleset }, resourceConsumed, beforeCurrent, refundAmount,
+    changeCost({ state, world, scene, token, actor, ruleset, effects: context?.effects, restore }, resourceConsumed, beforeCurrent, refundAmount,
       resourceConsumed.castingSourceId ? resourceConsumed : null);
   }
 
@@ -664,6 +755,100 @@ export function refundCasterResourceInState(rawState, resourceConsumed, { rulese
     beforeCurrent,
     afterCurrent: beforeCurrent + refundAmount,
   };
+}
+
+export function closeReactionWindow(data) {
+  const reaction = data.reactionWindow;
+  if (!reaction) return;
+  reaction.closed = true;
+  for (const entry of reaction.entries) {
+    if (entry.status === 'waiting' || entry.status === 'queued') entry.status = 'skipped';
+    delete entry.defenseBasis;
+    delete entry.cards;
+  }
+}
+
+// Only cancellation can settle separate costs independently. Reverting an
+// applied action and ordinary programmatic refunds still require one payment.
+function pendingRefunds(payment) {
+  const { temporaryCost, attackCharges, ...base } = payment;
+  const parts = [];
+  if (temporaryCost) parts.push(temporaryCost);
+  for (const charge of attackCharges || []) parts.push({ ...base, type: 'strike', attackCharges: [charge] });
+  if (base.type !== 'strike') parts.push(base);
+  return parts;
+}
+
+function refundPendingCost(state, part, payer, payment, ruleset) {
+  const special = part.type === 'strike' || part.type === 'repeat';
+  const amount = refundableAmount(part);
+  if (!special && (part.infinite === true || amount === 0)) return { state, refunded: true, refundAmount: 0 };
+  const world = state.preferences.worldV2;
+  const id = part.casterTokenId || payer?.tokenId;
+  if (id) {
+    const token = world.scenes.find(s => s.id === world.activeSceneId)?.tokens.find(t => t.id === id);
+    if (!token || !world.actors.some(a => a.id === token.actorId) ||
+        (payer?.tokenId && payer.tokenId !== id) || (payer?.actorId && payer.actorId !== token.actorId) ||
+        (payer?.actorLink != null && payer.actorLink !== (token.actorLink !== false)) ||
+        (part.casterActorId && token.actorId !== part.casterActorId) ||
+        (part.actorLink != null && part.actorLink !== (token.actorLink !== false))) costFailed(true);
+  }
+  if (part === payment.temporaryCost && (part.type !== 'resource' || !part.temporary || !part.resourceScope ||
+      ['casterTokenId', 'casterActorId', 'actorLink'].some(k => part[k] !== payment[k]))) costFailed(true);
+  const paid = refundCasterResourceInState(state, part, { ruleset });
+  if (!paid.refunded) costFailed(true);
+  return { ...paid, short: !special && paid.refundAmount < amount };
+}
+
+function refundResolution(state, data, ruleset, primary = data.resourceConsumed, missing = null) {
+  let refunded = false, refundAmount = 0;
+  for (const record of [...(data.reactionWindow?.entries || [])].reverse().concat(data)) {
+    const payer = record === data ? data.caster : record;
+    const turn = record.turnAction;
+    const member = turn && state.preferences.combatSystem?.combat?.combatants?.find(c => c.tokenId === turn.tokenId);
+    // A pending record can be dismissed after a GM has replaced a combatant.
+    // Release the old reservation only while it still belongs to its payer.
+    if (member && (!member.actorId || !payer?.actorId || member.actorId === payer.actorId)) refundTurnAction(state, turn);
+    const payment = record === data ? primary : record.resourceConsumed;
+    if (!payment) continue;
+    for (const part of missing ? pendingRefunds(payment) : [payment]) {
+      try {
+        const paid = missing ? refundPendingCost(state, part, payer, payment, ruleset)
+          : refundCasterResourceInState(state, part, { ruleset });
+        if (!paid.refunded && data.reactionWindow) costFailed(true);
+        state = paid.state;
+        refunded ||= paid.refunded && (!missing || paid.refundAmount > 0);
+        if (record === data) refundAmount = paid.refundAmount;
+        if (paid.short) costFailed(true);
+      } catch (error) {
+        if (!missing || !['resource_refund_failed', 'attack_charge_conflict', 'spell_repeat_conflict'].includes(error.code)) throw error;
+        const who = record === data ? '发起方' : '反应 ' + (data.reactionWindow.entries.indexOf(record) + 1) + ' ';
+        const what = part.temporary ? '临时修正资源' :
+          ({ ammo: '弹药', spellSlot: '法术位', strike: '下一击次数', repeat: '续用次数' })[part.type] || '资源';
+        missing.push(who + '的' + what);
+      }
+    }
+  }
+  return { state, refunded, refundAmount };
+}
+
+export function dismissResolution(original, raw, { now, ruleset, resolvedBy, source, allowUnrefunded = false }) {
+  if (raw?.status !== 'pending') throw new Error('该战报已处理');
+  const world = original.preferences.worldV2;
+  if (world.ruleset) bindWorldRules(world, ruleset);
+  const resolution = clone(raw);
+  closeReactionWindow(resolution);
+  delete resolution.pendingCastStatuses;
+  const missing = [];
+  const { state, refunded } = refundResolution(clone(original), resolution, ruleset, resolution.resourceConsumed, missing);
+  const note = [...new Set(missing)].join('、') + '未能返还，请 GM 手动核对。';
+  if (missing.length && !(allowUnrefunded === true && ['gm', 'offline'].includes(source?.role ?? resolvedBy?.role)))
+    throw Object.assign(new Error(note), { code: 'resolution_refund_conflict' });
+  Object.assign(resolution, { status: 'dismissed', resolvedAt: now, resolvedBy,
+    ...(missing.length
+      ? { resourcesRefunded: false, refundIncomplete: true, refundNote: note + (refunded ? '其余可退费用已返还。' : '') }
+      : refunded && { resourcesRefunded: true, refundNote: '已自动返还消耗资源' }) });
+  return { state, resolution };
 }
 
 export function normalizeTargetOverrides(rawOverrides) {
@@ -731,6 +916,37 @@ function writeResolvedActorBack({ world, scene, token, actor, ruleset }) {
   return true;
 }
 
+// A token id can outlive the actor or synthetic instance it represented.
+// Compare the facts recorded at roll time, or at application time for undo.
+// Older messages may omit actorLink, sceneId or an entire caster binding.
+function checkResolutionBindings(scene, data, undo = null, refund = true) {
+  const changed = () => { throw Object.assign(new Error(undo
+    ? '场景或棋子绑定已变化，请恢复原绑定后再撤回'
+    : '场景或棋子绑定已变化，请取消战报后重新选择'), {
+    code: 'reaction_target_changed',
+  }); };
+  if (data.sceneId && data.sceneId !== scene.id) changed();
+  const check = (row, link = row?.actorLink) => {
+    const id = row?.tokenId || row?.targetId;
+    if (!id || (!row.actorId && link == null)) return;
+    const token = scene.tokens.find(t => t.id === id);
+    if (!token || (!undo && token.placement && token.placement !== 'map') ||
+        (row.actorId && token.actorId !== row.actorId) ||
+        (link != null && (token.actorLink !== false) !== link)) changed();
+  };
+  for (const row of (undo || data).targets || []) check(row);
+  if (!refund) return;
+  const payment = undo?.resourceConsumed || data.resourceConsumed;
+  const caster = data.caster;
+  if (!undo || payment || data.turnAction) {
+    check(caster, caster?.actorLink ?? data.reactionWindow?.casterLink ??
+      (caster?.tokenId === payment?.casterTokenId ? payment?.actorLink : undefined));
+  }
+  if (undo) for (const row of data.reactionWindow?.entries || []) {
+    if (row.turnAction || row.resourceConsumed) check(row);
+  }
+}
+
 /**
  * 原子化将结算结果应用到 World state 的克隆副本上：
  * 扣血/治疗、Buff 增删（带持续轮数接入回合递减）、可选地形破坏（复用 commitDamageEvent）。
@@ -756,6 +972,25 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   }
   const scene = world.scenes[activeSceneIndex];
   const resolution = clone(rawResolution);
+  if (resolution.reactionWindow || resolution.directWeapon || resolution.turnAction || resolution.mode === 'gm-review')
+    checkResolutionBindings(scene, resolution);
+  closeReactionWindow(resolution);
+  if (resolution.reactionWindow?.countered) {
+    resolution.targets = [];
+    resolution.terrain = null;
+    applyTerrain = false;
+  } else if (resolution.pendingCastStatuses) {
+    const defs = world.statusDefinitions ||= [];
+    for (const def of resolution.pendingCastStatuses) {
+      const exists = defs.find(d => d.id === def.id);
+      if (exists && JSON.stringify(exists) !== JSON.stringify(def)) throw new Error('反应期间状态定义已变化，请 GM 核对');
+      if (!exists) {
+        if (defs.length >= MAX_DEFINITIONS) throw new Error('状态定义过多，无法创建法术效果');
+        defs.push(def);
+      }
+    }
+  }
+  delete resolution.pendingCastStatuses;
   const overrides = normalizeTargetOverrides(targetOverrides);
   if ((resolution.quickSpell || resolution.activeCard) && resolution.sceneId !== scene.id) throw new Error('请返回施法场景后再结算');
   const maneuver = prepareManeuver(resolution, world, scene, overrides, ruleset);
@@ -849,36 +1084,25 @@ export function applyActionResolutionToState(rawState, rawResolution, {
 
     if (desiredDamage > 0) {
       const breakdown = plainObject(targetEntry.woundBreakdown) ? targetEntry.woundBreakdown : null;
-      const slots = breakdown
-        ? ['B', 'L', 'A']
-          .map(slot => [slot, finiteNonNegativeInt(breakdown[slot], 0)])
-          .filter(([, amount]) => amount > 0)
-        : [];
-      const useMultiSlot = override.damage === undefined && slots.length > 1;
-      if (useMultiSlot) {
-        for (const [slot, amount] of slots) {
-          const dmgRes = performActorOperation(actor, {
-            type: 'health.damage',
-            amount,
-            damageType: slot,
-          }, healthContext);
-          beforeHealth ||= dmgRes.before || null;
-          afterHealth = dmgRes.value || afterHealth;
-          appliedDamage += Number(dmgRes.applied) || 0;
-          healthChanged ||= Boolean(dmgRes.changed);
+      const kinds = actionHealthTypes(ruleset, 'damage');
+      const parts = new Map();
+      if (breakdown && override.damage === undefined && !override.woundType) {
+        for (const slot of ACTION_WOUND_TYPES) {
+          const amount = finiteNonNegativeInt(breakdown[slot], 0);
+          const kind = kinds.native(slot);
+          if (amount) parts.set(kind, (parts.get(kind) || 0) + amount);
         }
-      } else {
-        const singleType = override.damage === undefined && slots.length === 1
-          ? slots[0][0]
-          : woundType;
+      }
+      if (!parts.size) parts.set(kinds.native(woundType), desiredDamage);
+      for (const [damageType, amount] of parts) {
         const dmgRes = performActorOperation(actor, {
           type: 'health.damage',
-          amount: desiredDamage,
-          damageType: singleType,
+          amount: parts.size === 1 ? desiredDamage : amount,
+          damageType,
         }, healthContext);
         beforeHealth ||= dmgRes.before || null;
         afterHealth = dmgRes.value || afterHealth;
-        appliedDamage = Number(dmgRes.applied) || 0;
+        appliedDamage += Number(dmgRes.applied) || 0;
         healthChanged ||= Boolean(dmgRes.changed);
       }
     }
@@ -888,7 +1112,7 @@ export function applyActionResolutionToState(rawState, rawResolution, {
       const healRes = performActorOperation(actor, {
         type: 'health.healing',
         amount: desiredHealing,
-        damageType: healType,
+        damageType: actionHealthTypes(ruleset, 'healing').native(healType),
       }, healthContext);
       beforeHealth ||= healRes.before || null;
       afterHealth = healRes.value || afterHealth;
@@ -1238,6 +1462,11 @@ export function revertActionResolutionInState(rawState, rawResolution, {
   if (!scene) throw Object.assign(new Error('活动场景不存在'), { code: 'scene_not_found' });
 
   const resolution = clone(rawResolution);
+  if (resolution.resolutionId && state.preferences.chatSystem?.messages?.some(m =>
+      m.data?.parentCast === resolution.resolutionId && ['applied', 'pending'].includes(m.data.status))) {
+    throw Object.assign(new Error('请先撤销或驳回本次动作的后续战报'),
+      { code: resolution.directWeapon ? 'weapon_undo_conflict' : 'spell_has_followups' });
+  }
   const undo = plainObject(resolution.undoSnapshot) ? resolution.undoSnapshot : {};
   if (resolution.directWeapon) {
     const conflict = () => { throw Object.assign(new Error('攻击后场景、棋子、生命或已用资源发生变化，请先撤回后续结算'), { code: 'weapon_undo_conflict' }); };
@@ -1258,6 +1487,7 @@ export function revertActionResolutionInState(rawState, rawResolution, {
       if (!current || current.current !== paid.afterCurrent) conflict();
     }
   }
+  checkResolutionBindings(scene, resolution, undo, refundResources);
   if (undo.maneuver) {
     for (const snap of undo.targets) {
       const token = scene.tokens.find(t => t.id === snap.tokenId);
@@ -1476,8 +1706,8 @@ export function revertActionResolutionInState(rawState, rawResolution, {
 
   const consumed = undo.resourceConsumed || resolution.resourceConsumed || null;
   let nextState = state;
-  if (refundResources === true && consumed) {
-    const refunded = refundCasterResourceInState(nextState, consumed, { ruleset });
+  if (refundResources === true && (consumed || resolution.reactionWindow || resolution.turnAction)) {
+    const refunded = refundResolution(nextState, resolution, ruleset, consumed);
     nextState = refunded.state;
     summary.resourcesRefunded = refunded.refunded;
     summary.refundAmount = refunded.refundAmount;

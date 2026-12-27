@@ -98,6 +98,16 @@ export function weaponRange(action, actor) {
   return rangeIncrement(action, actor) * count;
 }
 
+// Both the per-attack card and the roll use this rule. Legacy fixed Power
+// Attack actions may already contain part of it in their saved formulas.
+export function weaponTradeoff(step, hand, ranged) {
+  return { attack: -step, damage: step * (ranged ? 2 : hand === 'two' ? 3 : hand === 'off' ? 1 : 2) };
+}
+
+export function vitalWeaponDice(action, adjustedDice) {
+  return /^(\d+)d(\d+)/i.exec(adjustedDice || action.effects?.damage?.[0]?.formula?.trim() || '');
+}
+
 export function contextualAttack(action, casterActor, targetActor, meters, options = {}) {
   const key = maneuverKey(action.id);
   const result = { attack:0, damage:0, defense:0 };
@@ -250,7 +260,7 @@ export function contextualAttack(action, casterActor, targetActor, meters, optio
   if (adjusted) notes.push(adjusted.note);
   if (options.vitalStrike && !options.fullAttack && !options.opportunity) {
     const extra = Math.max(0,...bound.map(f=>f.rule.vital||0));
-    const dice = /^(\d+)d(\d+)/i.exec(result.weaponDice || action.effects.damage[0]?.formula?.trim() || '');
+    const dice = vitalWeaponDice(action, result.weaponDice);
     if (extra && dice) {
       result.vitalDice = Number(dice[1])*extra + 'd' + dice[2];
       notes.push('要害打击 · 额外 ' + result.vitalDice + '，不乘算重击');
@@ -333,7 +343,10 @@ export function contextualAttack(action, casterActor, targetActor, meters, optio
   if (choice?.[1] === true && !hasFeat(casterActor, choice[0])) notes.push(choice[0] + ' · 临时指定，未匹配到已启用的专长，请 GM 核对');
   if (ranged && (options.deadlyAim ?? hasFeat(casterActor, '致命瞄准'))) {
     if (['touch', 'touchAc'].includes(action.check.defenseStat)) notes.push('致命瞄准 · 接触攻击不适用');
-    else add('致命瞄准', -step, 2 * step);
+    else {
+      const { attack, damage } = weaponTradeoff(step, hand, true);
+      add('致命瞄准', attack, damage);
+    }
   }
   if (combat.raging && combat.brutality && (melee && (fixed || power) || thrown.has(weaponId))) {
     const extra=Math.floor(combat.brutality * (hand==='two'?1.5:1));
@@ -345,7 +358,8 @@ export function contextualAttack(action, casterActor, targetActor, meters, optio
     // Old persisted actions contain a literal penalty/bonus. New ones do not.
     const hasPenalty = fixed && /^@(?:system\.)?combat\.meleeAttack-1$/.test(action.check.bonusFormula?.replace(/\s/g,''));
     const hasBonus = fixed && /^1d8\+@(?:system\.)?abilities\.str\.mod\+2$/.test(action.effects?.damage?.[0]?.formula?.replace(/\s/g,''));
-    add('猛力攻击', -step + Number(hasPenalty), step * (hand === 'two' ? 3 : hand === 'off' ? 1 : 2) - Number(hasBonus) * 2);
+    const { attack, damage } = weaponTradeoff(step, hand, false);
+    add('猛力攻击', attack + Number(hasPenalty), damage - Number(hasBonus) * 2);
   }
   if (notes.length && options.explain) result.notes = notes;
   if (sources.length && options.explain) result.sources = sources;

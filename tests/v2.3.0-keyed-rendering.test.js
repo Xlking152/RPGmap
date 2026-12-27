@@ -41,7 +41,11 @@ test('unaffected Actor Sheet Parts and inactive overlays do not enter render que
   assert.match(entityUi, /sheetInstances\.get\(record\.key\)\?\.affectedParts\(changes\)/);
   assert.match(entityUi, /if \(affected && !\['header', 'classification', 'tabs', 'body'\]/);
   assert.match(sceneAreaHandles, /selected\?\.anchor\?\.type === kind/);
-  assert.match(combat, /String\(current\.tokenId\) === String\(event\.detail\?\.tokenId/);
+  // The portrait now carries its own turn ring. Only a change of turn
+  // invalidates the two affected markers, not every movement on the map.
+  assert.doesNotMatch(combat, /api\.on\('token:move'/);
+  assert.match(tokenLayer, /if \(next === turnTokenId\) return;/);
+  assert.match(tokenLayer, /for \(const id of \[previous, next\]\)[^]*views\.has\(id\)\) renderToken\(id,/);
   assert.match(appShell, /if \(!primaryId && \(tokenIds\.length \|\| actorIds\.length\)\) return/);
 });
 

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-dragonfly",
+      "label": "巨蜻蜓",
+      "uses": [
+        {"name":"巨蜻蜓伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨蜻蜓"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-eurypterid",
+      "label": "广翅鲎",
+      "uses": [
+        {"name":"广翅鲎伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-广翅鲎"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-locust",
+      "label": "巨蝗虫",
+      "uses": [
+        {"name":"巨蝗虫伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨蝗虫"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-mantis-shrimp",
+      "label": "巨螳螂虾",
+      "uses": [
+        {"name":"巨螳螂虾伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨螳螂虾"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-mosquito",
+      "label": "巨蚊",
+      "uses": [
+        {"name":"巨蚊伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨蚊"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-solifugid",
+      "label": "巨避日蛛",
+      "uses": [
+        {"name":"巨避日蛛伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨避日蛛"}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-spider-tyrant",
+      "label": "蛛网暴君",
+      "uses": [
+        {"name":"蛛网暴君伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-蛛网暴君"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-termite",
+      "label": "巨白蚁",
+      "uses": [
+        {"name":"巨白蚁伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨白蚁"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-whiptail-centipede",
+      "label": "巨鞭尾蜈蚣",
+      "uses": [
+        {"name":"巨鞭尾蜈蚣伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨鞭尾蜈蚣"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-rhamphorhynchus",
+      "label": "喙嘴翼龙",
+      "uses": [
+        {"name":"喙嘴翼龙","rulesetId":"pf1e","category":"monsters","id":"chm-monster-喙嘴翼龙"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-stitch-vine",
+      "label": "缝线藤",
+      "uses": [
+        {"name":"缝线藤","rulesetId":"pf1e","category":"monsters","id":"chm-monster-缝线藤"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-tarsier",
+      "label": "眼镜猴",
+      "uses": [
+        {"name":"眼镜猴","rulesetId":"pf1e","category":"monsters","id":"chm-monster-眼镜猴"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-ankylosaurus",
+      "label": "甲龙",
+      "uses": [
+        {"name":"甲龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-甲龙"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-bison",
+      "label": "野牛",
+      "uses": [
+        {"name":"野牛伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-野牛"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-brachiosaurus",
+      "label": "腕龙",
+      "uses": [
+        {"name":"腕龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-腕龙"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-rat",
+      "label": "灰鼠",
+      "uses": [
+        {"name":"凶暴鼠伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-凶暴鼠","family":true},
+        {"name":"鼠","rulesetId":"pf1e","category":"monsters","id":"chm-monster-鼠","family":true}
+      ]
+    }
+  }
+}

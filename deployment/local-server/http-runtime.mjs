@@ -97,7 +97,8 @@ export async function servePublicFile(req, res, filePath, { compress = false } =
     ...(encoded ? { 'Content-Encoding': encoding } : {}),
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'same-origin',
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    // A live room owns a WebSocket and a renderer. Keep assets cacheable across room switches.
+    'Cache-Control': name === 'index.html' ? 'no-store' : ext === '.html' ? 'no-cache' : 'public, max-age=3600',
   });
   if (req.method === 'HEAD') return res.end();
   if (encoded) return res.end(encoded);

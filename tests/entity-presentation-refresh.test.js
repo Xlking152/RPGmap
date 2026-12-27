@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matchesEntitySearch, renderEntitySheetSection, decodeEntityData } from '../src/entities/sheet-renderer.js';
+import { matchesEntitySearch } from '../src/ui/campaign-directory.js';
+import { renderEntitySheetSection, decodeEntityData } from '../src/entities/sheet-renderer.js';
 import { renderSheetBadges } from '../src/entities/sheet/parts.js';
 import { createEntityTokenController } from '../src/entities/token-controller.js';
 import { createDefaultActor } from '../src/actor/model.js';

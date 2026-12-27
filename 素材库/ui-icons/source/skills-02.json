@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "status": "style-approved",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      2,
+      316,
+      629,
+      943
+    ],
+    "y": [
+      2,
+      316,
+      629,
+      943
+    ],
+    "side": 308
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "tumbling-arc",
+      "label": "金缎空翻",
+      "uses": [
+        {"name":"特技","rulesetId":"pf1e","category":"skills","id":"acrobatics","aliases":["体操"]},
+        {"name":"运动","rulesetId":"infinite-horror","category":"skills","id":"athletics","alternate":true},
+        {"name":"闪避","rulesetId":"pf1e","category":"features","id":"preset-dodge"},
+        {"name":"特技专家","rulesetId":"pf1e","category":"features","id":"chm-feat-特技专家"},
+        {"name":"灵活移动","rulesetId":"pf1e","category":"features","id":"chm-feat-灵活移动"},
+        {"name":"闪避","rulesetId":"pf1e","category":"features","id":"chm-feat-闪避"},
+        {"name":"特技师","rulesetId":"pf1e","category":"features","id":"chm-trait-特技师"},
+        {"name":"机敏+1","rulesetId":"pf1e","category":"features","id":"gunslinger-2-1","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+2","rulesetId":"pf1e","category":"features","id":"gunslinger-6-1","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+3","rulesetId":"pf1e","category":"features","id":"gunslinger-10-1","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+4","rulesetId":"pf1e","category":"features","id":"gunslinger-14-1","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+5","rulesetId":"pf1e","category":"features","id":"gunslinger-18-1","family":true,"aliases":["闪避加值"]},
+        {"name":"AC加值+1","rulesetId":"pf1e","category":"features","id":"brawler-4-1","family":true,"aliases":["闪避加值"]},
+        {"name":"AC加值+2","rulesetId":"pf1e","category":"features","id":"brawler-9-1","family":true,"aliases":["闪避加值"]},
+        {"name":"AC加值+3","rulesetId":"pf1e","category":"features","id":"brawler-13-1","family":true,"aliases":["闪避加值"]},
+        {"name":"AC加值+4","rulesetId":"pf1e","category":"features","id":"brawler-18-1","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+1","rulesetId":"pf1e","category":"features","id":"swashbuckler-3-2","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+2","rulesetId":"pf1e","category":"features","id":"swashbuckler-7-2","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+3","rulesetId":"pf1e","category":"features","id":"swashbuckler-11-2","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+4","rulesetId":"pf1e","category":"features","id":"swashbuckler-15-2","family":true,"aliases":["闪避加值"]},
+        {"name":"机敏+5","rulesetId":"pf1e","category":"features","id":"swashbuckler-19-2","family":true,"aliases":["闪避加值"]},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"mnk-evasion","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"rog-evasion","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"unchained-rogue-2-1","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"unchained-monk-2-2","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"shadowdancer-2-1","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"rng-evasion","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"monk-9-1","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"unchained-monk-9-1","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"shadowdancer-10-1","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"ranger-16-1","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"bbn-uncanny-dodge","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"rog-uncanny-dodge","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"ninja-4-2","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"bloodrager-2-1","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"skald-4-2","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-2-2","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"unchained-rogue-4-3","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"assassin-2-2","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"shadowdancer-2-3","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"prestige-148-3-1","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"prestige-689-5-1","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"bbn-improved-uncanny","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"rogue-8-2","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"ninja-8-2","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"bloodrager-5-1","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"skald-8-1","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-5-1","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"unchained-rogue-8-1","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"assassin-5-2","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"shadowdancer-5-2","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"prestige-148-7-2","family":true},
+        {"name":"闪避","rulesetId":"pf1e","category":"features","id":"feat-dodge","family":true},
+        {"name":"闪避","rulesetId":"pf1e","category":"features","id":"fighter-feat-3","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"rogue-talents-19","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"ninja-tricks-35","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"slayer-slayer-31","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"unchained-rogue-talents-19","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"vigilante-vigilante-9","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"arch-bard-260-160-grant-2","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-bard-260-160-grant-5","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-bard-260-242-grant-3","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-druid-271-61-grant-5","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-monk-283-63-grant-3","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-monk-283-92-grant-7","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-monk-283-103-grant-5","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"arch-ranger-291-170-grant-2","family":true},
+        {"name":"特技专家","rulesetId":"pf1e","category":"features","id":"arch-rogue-295-3-grant-1","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"arch-alchemist-308-65-grant-4","family":true},
+        {"name":"特技专家","rulesetId":"pf1e","category":"features","id":"arch-unchained-rogue-407-3-grant-1","family":true},
+        {"name":"直觉闪避","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-1028-66-grant-3","family":true},
+        {"name":"精通直觉闪避","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-1028-66-grant-4","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-hunter-1190-2-grant-5","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"arch-hunter-1190-2-grant-8","family":true},
+        {"name":"反射闪避","rulesetId":"pf1e","category":"features","id":"arch-brawler-2080-15-grant-6","family":true},
+        {"name":"精通反射闪避","rulesetId":"pf1e","category":"features","id":"arch-brawler-2080-15-grant-10","family":true},
+        {"name":"跳跃攻击","rulesetId":"pf1e","category":"actions","id":"pf1e-power-spring","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "wave-stroke",
+      "label": "破浪游泳",
+      "uses": [
+        {"name":"游泳","rulesetId":"pf1e","category":"skills","id":"swim"},
+        {"name":"夜泳者","rulesetId":"pf1e","category":"features","id":"chm-trait-夜泳者"},
+        {"name":"海之魂","rulesetId":"pf1e","category":"features","id":"chm-trait-海之魂"},
+        {"name":"海豚流","rulesetId":"pf1e","category":"features","id":"chm-feat-海豚流"}
+      ]
+    },
+    "1-3": {
+      "iconId": "bridled-horse",
+      "label": "马首与缰绳",
+      "uses": [
+        {"name":"骑术","rulesetId":"pf1e","category":"skills","id":"ride"}
+      ]
+    },
+    "1-4": {
+      "iconId": "calm-hound",
+      "label": "安抚猎犬",
+      "uses": [
+        {"name":"驯养动物","rulesetId":"pf1e","category":"skills","id":"handleAnimal"},
+        {"name":"动物亲和","rulesetId":"pf1e","category":"features","id":"chm-feat-动物亲和"},
+        {"name":"看家狗","rulesetId":"pf1e","category":"features","id":"chm-trait-看家狗"},
+        {"name":"驯兽师","rulesetId":"pf1e","category":"features","id":"chm-trait-驯兽师"},
+        {"name":"动物使","rulesetId":"pf1e","category":"features","id":"chm-trait-动物使"},
+        {"name":"忠诚","rulesetId":"pf1e","category":"features","id":"chm-trait-忠诚"},
+        {"name":"驯兽师","rulesetId":"pf1e","category":"features","id":"arch-rogue-295-242-grant-3","family":true},
+        {"name":"驯兽师","rulesetId":"pf1e","category":"features","id":"arch-unchained-rogue-407-242-grant-3","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "broken-rope",
+      "label": "挣断绳索",
+      "uses": [
+        {"name":"脱逃","rulesetId":"pf1e","category":"skills","id":"escapeArtist"}
+      ]
+    },
+    "2-2": {
+      "iconId": "gear-lock",
+      "label": "铜锁与挑针",
+      "uses": [
+        {"name":"解除装置","rulesetId":"pf1e","category":"skills","id":"disableDevice","legacyIds":["disable_device"]},
+        {"name":"巧机锋","rulesetId":"pf1e","category":"features","id":"chm-trait-巧机锋"},
+        {"name":"巧技训练","rulesetId":"pf1e","category":"features","id":"unchained-rogue-1-1","family":true},
+        {"name":"巧技训练","rulesetId":"pf1e","category":"features","id":"unchained-rogue-3-2","family":true},
+        {"name":"巧技训练","rulesetId":"pf1e","category":"features","id":"unchained-rogue-11-1","family":true},
+        {"name":"巧技训练","rulesetId":"pf1e","category":"features","id":"unchained-rogue-19-1","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "coin-flip",
+      "label": "指尖金币",
+      "uses": [
+        {"name":"巧手","rulesetId":"pf1e","category":"skills","id":"sleightOfHand"},
+        {"name":"妙手","rulesetId":"pf1e","category":"features","id":"chm-feat-妙手"},
+        {"name":"精通盗取","rulesetId":"pf1e","category":"features","id":"chm-feat-精通盗取"},
+        {"name":"高等盗取","rulesetId":"pf1e","category":"features","id":"chm-feat-高等盗取"},
+        {"name":"小扒手","rulesetId":"pf1e","category":"features","id":"chm-trait-小扒手"},
+        {"name":"金手","rulesetId":"pf1e","category":"features","id":"chm-trait-金手"},
+        {"name":"从商者","rulesetId":"pf1e","category":"features","id":"chm-trait-从商者"},
+        {"name":"淘金者","rulesetId":"pf1e","category":"features","id":"chm-trait-淘金者"}
+      ]
+    },
+    "2-4": {
+      "iconId": "reading-faces",
+      "label": "冷暖对视",
+      "uses": [
+        {"name":"察言观色","rulesetId":"pf1e","category":"skills","id":"senseMotive","legacyIds":["sense_motive"]},
+        {"name":"察言观色","rulesetId":"pf1e","category":"features","id":"chm-trait-察言观色"},
+        {"name":"值得信赖","rulesetId":"pf1e","category":"features","id":"chm-trait-值得信赖"},
+        {"name":"内部知识","rulesetId":"pf1e","category":"features","id":"chm-trait-内部知识"},
+        {"name":"察言观色","rulesetId":"pf1e","category":"features","id":"expert-skill-18","family":true},
+        {"name":"被背叛","rulesetId":"pf1e","category":"actions","id":"pf1e-power-check-insight"}
+      ]
+    },
+    "3-1": {
+      "iconId": "fox-bluff",
+      "label": "狐狸藏牌",
+      "uses": [
+        {"name":"唬骗","rulesetId":"pf1e","category":"skills","id":"bluff","aliases":["欺骗"]},
+        {"name":"诈欺师","rulesetId":"pf1e","category":"features","id":"chm-feat-诈欺师"},
+        {"name":"大话王","rulesetId":"pf1e","category":"features","id":"chm-trait-大话王"},
+        {"name":"笑面虎","rulesetId":"pf1e","category":"features","id":"chm-trait-笑面虎"},
+        {"name":"鬼话连篇","rulesetId":"pf1e","category":"features","id":"chm-trait-鬼话连篇"},
+        {"name":"腹黑者","rulesetId":"pf1e","category":"features","id":"chm-trait-腹黑者"},
+        {"name":"愧于诈骗","rulesetId":"pf1e","category":"features","id":"chm-trait-愧于诈骗"},
+        {"name":"诈欺师","rulesetId":"pf1e","category":"features","id":"arch-slayer-382-12-grant-1","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "feather-mask",
+      "label": "孔雀羽假面",
+      "uses": [
+        {"name":"易容","rulesetId":"pf1e","category":"skills","id":"disguise"},
+        {"name":"双重身","rulesetId":"pf1e","category":"features","id":"chm-trait-双重身"},
+        {"name":"超时尚","rulesetId":"pf1e","category":"features","id":"chm-trait-超时尚"},
+        {"name":"时尚达人","rulesetId":"pf1e","category":"features","id":"chm-trait-时尚达人"},
+        {"name":"空白面具","rulesetId":"pf1e","category":"features","id":"chm-trait-空白面具"},
+        {"name":"大众脸","rulesetId":"pf1e","category":"features","id":"chm-trait-大众脸"},
+        {"name":"强化伪装","rulesetId":"pf1e","category":"features","id":"chm-trait-强化伪装"},
+        {"name":"千面万相","rulesetId":"pf1e","category":"features","id":"druid-13-1","family":true},
+        {"name":"千面万相","rulesetId":"pf1e","category":"features","id":"shifter-18-1","family":true},
+        {"name":"千面万相","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-1472-0-grant-3","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "golden-lyre",
+      "label": "金弦里拉琴",
+      "uses": [
+        {"name":"表演","rulesetId":"pf1e","category":"skills","id":"perform"},
+        {"name":"影吟者","rulesetId":"pf1e","category":"features","id":"chm-trait-影吟者"},
+        {"name":"乐理通","rulesetId":"pf1e","category":"features","id":"chm-trait-乐理通"},
+        {"name":"表演家","rulesetId":"pf1e","category":"features","id":"chm-trait-表演家"},
+        {"name":"调和师","rulesetId":"pf1e","category":"features","id":"chm-trait-调和师"},
+        {"name":"黄昏舞者","rulesetId":"pf1e","category":"features","id":"chm-trait-黄昏舞者"},
+        {"name":"额外表演","rulesetId":"pf1e","category":"features","id":"chm-feat-额外表演"}
+      ]
+    },
+    "3-4": {
+      "iconId": "ruby-loupe",
+      "label": "透镜下的红宝石",
+      "uses": [
+        {"name":"估价","rulesetId":"pf1e","category":"skills","id":"appraise"},
+        {"name":"解剖师","rulesetId":"pf1e","category":"features","id":"chm-trait-解剖师"},
+        {"name":"技能专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-技能专攻"},
+        {"name":"掘法者","rulesetId":"pf1e","category":"features","id":"chm-trait-掘法者"},
+        {"name":"拾荒者","rulesetId":"pf1e","category":"features","id":"chm-trait-拾荒者"},
+        {"name":"训练得当","rulesetId":"pf1e","category":"features","id":"chm-trait-训练得当"},
+        {"name":"技能专攻","rulesetId":"pf1e","category":"features","id":"arch-cleric-265-20-grant-5","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "crystal-wand",
+      "label": "发光晶杖",
+      "uses": [
+        {"name":"使用魔法装置","rulesetId":"pf1e","category":"skills","id":"useMagicDevice","legacyIds":["use_magic_device"]},
+        {"name":"制造魔杖","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-wand"}
+      ]
+    },
+    "4-2": null,
+    "4-3": null,
+    "4-4": null
+  }
+}

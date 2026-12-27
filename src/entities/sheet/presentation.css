@@ -177,9 +177,10 @@ button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px;
   &[data-sheet-interaction-mode="play"] .entity-health-values { gap: 10px; }
   &[data-sheet-interaction-mode="play"] .entity-health-value b { font-size: 16px; }
   &[data-sheet-interaction-mode="play"] .entity-health-panel { gap: 12px; }
-  .entity-play-health-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .entity-play-health-action { display: grid; grid-template-columns: minmax(60px, 1fr) minmax(60px, 1.2fr) 36px; gap: 7px; align-items: end; min-width: 0; }
-  .entity-play-health-action label { display: grid; gap: 4px; color: var(--ui-muted); font-size: 11px; }
+  .entity-play-health-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px 20px; }
+  .entity-play-health-action { display: grid; grid-template-columns: clamp(64px, 100% - 282px, 42%) minmax(0, 1fr) 36px; gap: 7px; align-items: end; min-width: 0; }
+  .entity-play-health-action label { display: grid; min-width: 0; gap: 4px; color: var(--ui-muted); font-size: 11px; }
+  .entity-play-health-action label:has(+ button) { grid-column: 1 / 3; }
   .entity-play-health-action input, .entity-play-health-action select { width: 100%; min-width: 0; }
   .entity-play-health-action button { display: grid; place-items: center; height: 34px; padding: 0; border: 0; border-radius: 6px; color: #fff; background: var(--ui-success); }
   .entity-play-health-action [data-sheet-health-action="damage"] { background: var(--ui-danger); }
@@ -190,34 +191,6 @@ button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px;
   .entity-health-adjustments[open] > .entity-health-values { margin-top: 12px; }
   .entity-health-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--ui-muted); }
   .entity-health-legend strong { color: var(--ui-ink); margin-left: 4px; }
-  .entity-play-resource-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; }
-  .entity-play-resource { min-width: 0; }
-  .entity-play-resource-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: 15px; }
-  .entity-play-resource-heading > span { font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .entity-play-resource-heading small { font-size: 13px; color: var(--ui-muted); font-weight: 500; }
-  .entity-play-resource:nth-child(even) .entity-resource-bar span { background: #c9993a; }
-  .entity-play-resource-adjust { margin-top: 4px; }
-  .entity-play-resource-adjust summary { display: inline-block; font-size: 11px; }
-  .entity-play-resource-adjust > div { display: flex; gap: 8px; align-items: center; }
-  .entity-play-resource-adjust label { display: flex; gap: 8px; align-items: center; font-size: 12px; }
-  .entity-play-resource-adjust input { width: 72px; }
-  .entity-play-resource-adjust button { width: 34px; height: 34px; display: grid; place-items: center; }
-  .entity-play-section-head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
-  .entity-play-section-head h3 { margin: 0; }
-  .entity-play-section-head button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--ui-accent); font-size: 12px; }
-  .entity-play-status-list { display: flex; flex-wrap: wrap; gap: 16px 22px; }
-  .entity-play-status { display: grid; grid-template-columns: 34px auto; gap: 0 9px; align-items: center; min-width: 0; }
-  .entity-play-status-icon { grid-row: span 2; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--ui-accent-soft); color: var(--ui-accent); }
-  .entity-play-status small { font-size: 11px; color: var(--ui-muted); }
-  .entity-play-checks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 24px; }
-  .entity-play-checks > .entity-play-section-head { grid-column: 1/-1; }
-  .entity-play-check-group h4 { color: var(--ui-muted); font-size: 11px; font-weight: 500; margin: 0 0 6px; }
-  .entity-play-check-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--ui-line); font-variant-numeric: tabular-nums; }
-  .entity-play-check-label { color: var(--ui-muted); font-size: 12px; }
-  .entity-play-details > summary { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; font-size: 13px; }
-  .entity-play-detection > div { display: flex; flex-wrap: wrap; gap: 16px; }
-  .entity-play-detection strong { color: var(--ui-accent); margin-left: 8px; }
-  .entity-play-detection > small { display: inline-block; padding: 5px 10px 0 0; color: var(--ui-muted); }
 
   /* Phase C.7b Modern VTT Sheet Styles */
   > .sheet-hero-header { display: grid; grid-template-columns: minmax(210px, 1.15fr) minmax(240px, 1.35fr) auto; gap: 12px 16px; align-items: start; padding: 14px 16px; border-bottom: 1px solid var(--ui-line); background: var(--ui-surface-2, var(--ui-surface)); }
@@ -234,27 +207,6 @@ button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px;
   .sheet-meta-pill { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; font-size: 11px; background: var(--ui-accent-soft); color: var(--ui-accent); border: 1px solid color-mix(in srgb, var(--ui-accent) 22%, transparent); }
   .sheet-hero-variants { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; padding: 4px 8px; border-radius: var(--ui-radius, 6px); background: var(--ui-surface-alt); border: 1px solid var(--ui-line); }
   .sheet-hero-center { display: grid; gap: 8px; min-width: 0; }
-  .sheet-hero-hp { display: grid; gap: 5px; }
-  .sheet-hero-hp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; }
-  .sheet-hero-hp-label { color: var(--ui-muted); font-weight: 600; }
-  .sheet-hero-hp-nums { font-size: 15px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: baseline; gap: 5px; }
-  .sheet-hero-hp-nums small { color: var(--ui-muted); font-weight: 500; font-size: 12px; }
-  .hp-temp-tag { font-style: normal; font-size: 11px; padding: 1px 5px; border-radius: var(--ui-radius-sm, 4px); background: rgba(59,130,246,.16); color: #2563eb; }
-  .hp-nl-tag { font-style: normal; font-size: 11px; padding: 1px 5px; border-radius: var(--ui-radius-sm, 4px); background: rgba(245,158,11,.18); color: #b45309; }
-  .hp-bla-tag { font-style: normal; font-size: 11px; color: var(--ui-muted); }
-  .sheet-hero-hp-controls { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
-  .sheet-hero-hp-input { width: 52px; padding: 2px 5px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: var(--ui-radius-sm, 4px); }
-  .sheet-hp-track { position: relative; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ui-line) 70%, transparent); overflow: hidden; display: flex; }
-  .sheet-hp-fill { height: 100%; transition: width .2s ease; }
-  .sheet-hp-fill.high { background: #16a34a; }
-  .sheet-hp-fill.mid { background: #eab308; }
-  .sheet-hp-fill.low { background: #f97316; }
-  .sheet-hp-fill.critical { background: #dc2626; }
-  .sheet-hp-temp { height: 100%; background: #3b82f6; opacity: .85; }
-  .sheet-hp-nonlethal { position: absolute; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(245,158,11,.85), rgba(245,158,11,.85) 4px, rgba(180,83,9,.85) 4px, rgba(180,83,9,.85) 8px); }
-  .sheet-bla-track { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 2px; }
-  .sheet-bla-box { width: 20px; height: 20px; border-radius: var(--ui-radius-sm, 4px); border: 1px solid var(--ui-line); display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; box-shadow: inset 0 -1px 0 rgba(15,23,42,.1); }
-  .sheet-bla-box.empty { background: var(--ui-surface); color: var(--ui-muted); box-shadow: none; }
   .sheet-hero-triad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .sheet-triad-badge { display: grid; justify-items: center; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-ink); font-variant-numeric: tabular-nums; }
   .sheet-triad-badge.interactive { cursor: pointer; transition: border-color .15s, background .15s; }
@@ -353,7 +305,6 @@ button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px;
   .sheet-resource-btns { margin-left: auto; display: inline-flex; gap: 3px; }
   .sheet-progress-track { height: 7px; border-radius: 999px; background: var(--ui-line); overflow: hidden; }
   .sheet-progress-track span { display: block; height: 100%; background: var(--ui-accent); }
-  .sheet-senses-details { padding: 8px 12px; border: 1px solid var(--ui-line); border-radius: 8px; }
 
   /* Toolbar, Skills, Spell Slots, Inventory, Features, Modifiers */
   .sheet-checks-root, .sheet-inventory-root, .sheet-features-root { display: grid; gap: 12px; padding-top: 12px; }

@@ -1,17 +1,10 @@
-import { skillKey } from './careers.js';
+import { skillKey, skillName } from './careers.js';
+import { trainingState } from './sheet-checks.js';
 import { rollDice } from '../../dice/evaluator.js';
 import { namedSkillId, skillPaths } from './skill-checks.js';
 
 const signed = (value) => (value > 0 ? '+' + value : value < 0 ? String(value) : '');
 export const allSkillPaths = [...skillPaths.keys()].filter((id) => !skillPaths.get(id).purpose);
-const needTraining = new Set([
-  'disableDevice',
-  'handleAnimal',
-  'linguistics',
-  'spellcraft',
-  'useMagicDevice',
-  'sleightOfHand',
-]);
 const die = (label, bonus, dice = '2d20kh1') => ({ label, bonus, expression: dice + signed(bonus) });
 
 // Only the ID goes back over the wire. Rebuild all bonuses on the authority,
@@ -37,10 +30,10 @@ export function powerChecks(mode, stats, selected) {
     if (mode === 'alchemy' && (key !== 'craft' || !/炼金/.test(s.name))) continue;
     if (
       mode === 'lore' &&
-      (!key?.startsWith('knowledge') || (s.id !== selected && skillKey(s.name) !== skillKey(selected)))
+      (!key?.startsWith('knowledge') || (s.id !== selected && skillName(s) !== skillKey(selected)))
     )
       continue;
-    if (mode !== 'lore' && !s.ranks && !s.allowUntrained && needTraining.has(key)) continue;
+    if (trainingState(s).locked) continue;
     for (const use of [s, ...(s.uses || [])]) {
       const id = 'skill-' + s.id + (s === use ? '' : ':' + use.id);
       const label = s.name + (s === use ? '' : ' · ' + use.label);

@@ -1,7 +1,13 @@
+import { canonicalSkillId } from './careers.js';
+
 export function canonicalizePf1eAttributePath(path) {
   const raw = String(path ?? '').trim();
   if (!raw) return '';
   if (raw === 'skills.all' || raw === 'system.skills.all') return 'system.checks.skills';
+  // Standard checks are portable. Personal skills.<row id> paths remain
+  // actor-local and must never be redirected by a global alias.
+  const check = /^(?:system\.)?checks\.skill\.([^.]+)(.*)$/.exec(raw);
+  if (check) return 'system.checks.skill.'+(canonicalSkillId(check[1]) || check[1])+check[2];
   if (/^(str|dex|con|int|wis|cha)$/.test(raw)) return `system.attributes.${raw}`;
   const abilityScoreMatch = /^(?:system\.)?(?:abilities|attributes)\.(str|dex|con|int|wis|cha)(?:\.score)?$/i.exec(
     raw

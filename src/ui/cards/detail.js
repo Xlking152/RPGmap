@@ -7,6 +7,7 @@ import { rulePanel } from '../../ruleset/interface.js';
 import { summarizeActionCard } from '../../actions/ui/io.js';
 import { inspectActionResourceCost } from '../../actions/resolution.js';
 import { bindCardDialog } from './context.js';
+import { openReader } from './reader.js';
 
 const labels = {
   source: '来源', requirements: '使用条件', resource: '消耗', range: '范围', target: '目标', check: '判定',
@@ -47,17 +48,17 @@ export function cardView({ ruleset, actor, worldSettings, unit, api, ...request 
     }
   }
   const derived = request.derived || (actor && !request.card?.access &&
-    (declaration || !request.card || request.card.modules) && ruleset.actor.derive?.(actor));
+    (declaration || !request.card || request.card.modules) && ruleset.actor.derive?.(actor, request.collection==='skills' ? {includeStandardSkills:true} : undefined));
   const panel = declaration && derived && rulePanel(ruleset, derived);
   const current = panel && (layout.skills.includes(declaration) ? panel.skills : panel.passives)
     .find(row => row.id === declaration.id);
   if (native) request.item = current || { ...request.item, ...native,
     name: native.name || request.item?.name || native.id, description: native.description || request.item?.description };
-  const view = describeCard(library || {}, {
+  const view = describeCard(library || { inspect:ruleset.catalogue?.compendium?.inspect }, {
     ...request, actor, derived,
     summarize(info) {
       const { action } = info;
-      const summary = summarizeActionCard(action, unit);
+      const summary = summarizeActionCard(action, unit, ruleset);
       const spell = action.category === 'spell';
       const combine = (...parts) => [...new Set(parts.filter(Boolean))].join(' · ');
       const range = info.range || request.item?.rangeText;
@@ -116,30 +117,7 @@ export function renderCardFace(view, ruleset) {
 
 export function openCardDetail(doc, context) {
   try {
-    const view = cardView(context);
-    const { ruleset, api } = context;
-    const node = modal(doc, (ruleset.ui?.layout?.aliases?.cards || '规则卡') + '详情', renderCardFace(view, ruleset), 'rc-reader', api);
-    // Older native actions can contain only short combat notes. Fetch the
-    // original on demand, never a merged user override or local book.
-    if (!ruleset.ui?.layout && view.builtin && doc.defaultView.fetch) {
-      const abort = new AbortController();
-      node.addEventListener('close', () => abort.abort(), { once:true });
-      doc.defaultView.fetch('/api/compendiums/item/*/' + encodeURIComponent(view.builtin) +
-        '?builtin=1&rulesetId=' + encodeURIComponent(context.ruleset.id), { signal:abort.signal, cache:'no-store' })
-        .then(res => res.ok && res.json()).then(data => {
-          const item = data?.item;
-          if (!node.open || (api && api.ruleset !== ruleset) || data?.source !== 'builtin' || item?.id !== view.builtin || !item.description) return;
-          if (view.description !== '来源未提供完整描述' && view.description !== item.description &&
-            view.description !== view.notes) view.instructions = view.description;
-          view.description = item.description;
-          view.source = [data.packName,view.source].filter(Boolean).join('\n');
-          view.range ||= item.rangeText;
-          view.target ||= item.targetText || item.areaText;
-          view.check ||= item.saveText;
-          node.querySelector('.rc-face').outerHTML = renderCardFace(view,ruleset);
-        }).catch(() => {}); // Offline, the actor's own copy remains readable.
-    }
-    return node;
+    return openReader(doc, context, cardView);
   } catch (error) {
     return modal(doc, '无法读取规则卡', `<div class="rc-body">${esc(error.message)}</div>`, '', context.api);
   }

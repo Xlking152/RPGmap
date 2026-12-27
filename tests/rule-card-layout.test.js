@@ -3,7 +3,8 @@ import test from 'node:test';
 import { createDefaultActor } from '../src/actor/model.js';
 import { prepareRuleset } from '../src/ruleset/contract.js';
 import { createActiveCardForm } from '../src/ui/active-card-form.js';
-import { buildCompendiumModel, renderDirectoryPanelHtml } from '../src/ui/campaign-directory.js';
+import { libraryDirectory, folders, bookNames } from '../src/ui/compendium/directory.js';
+import { folderView } from '../src/ui/compendium/view.js';
 import { cardView, modal, renderCardFace } from '../src/ui/cards/detail.js';
 import { CATEGORY_TABS, compendiumTabs, nativeEntries } from '../src/ui/compendium-categories.js';
 import tide, { tidePack } from '../examples/tide/tide-ruleset.js';
@@ -17,7 +18,7 @@ function fixture(version = tide.version, char = 'a', ui = tideUi) {
   return { ruleset, actor: createDefaultActor({ ruleset, id: 'pilot' }), assetBase };
 }
 
-test('the original directory follows the selected layout alongside the unified card entry', () => {
+test('the library follows the selected layout and its aliases without inheriting PF1e categories', () => {
   const { ruleset } = fixture();
   assert.equal(compendiumTabs(), CATEGORY_TABS);
   assert.equal(compendiumTabs(ruleset).some(tab => tab.id === 'spells'), false);
@@ -25,12 +26,15 @@ test('the original directory follows the selected layout alongside the unified c
   assert.deepEqual(nativeEntries(ruleset, 'skills', '气息').map(row => row.id), ['dive', 'echo']);
   assert.deepEqual(nativeEntries(ruleset, 'passives').map(row => row.id), ['current']);
   assert.deepEqual(nativeEntries({}, 'all'), []);
-  const html = renderDirectoryPanelHtml({ ruleset, activeTab: 'compendium', hasCardLibrary: true,
-    compendiumModel: buildCompendiumModel({ ruleset }) });
-  assert.match(html, /潮汐手册/);
-  assert.match(html, /data-compendium-open-browser="skills">\s*潮技/);
-  assert.match(html, /data-compendium-open-browser="passives"/);
-  assert.doesNotMatch(html, /法术|专长与特质/);
+  const rows = libraryDirectory(ruleset, [], {});
+  assert.ok([...bookNames(rows, ruleset).values()].includes(ruleset.title));
+  for (const mode of ['grid','list']) {
+    const html = folderView(folders(rows, ruleset), mode);
+    assert.match(html, /data-cb-folder="skills"/);
+    assert.match(html, /潮技/);
+    assert.match(html, /data-cb-folder="passives"/);
+    assert.doesNotMatch(html, /法术|专长与特质|快捷预设/);
+  }
 });
 
 test('native, pack and learned views share a declared identity, without charging resources or changing a save', () => {

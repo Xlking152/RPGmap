@@ -25,15 +25,11 @@ import {
   SITUATIONAL_PRESETS,
 } from '../src/actions/ui/cast-dialog.js';
 import { summarizeActionCard } from '../src/actions/ui/io.js';
-import {
-  handleHotbarKeydown,
-  isEditableKeyboardTarget,
-  parseQuickHpDelta,
-  resolveHotbarSlots,
-} from '../src/ui/action-hotbar.js';
+import { battleRows } from './helpers/battle-deck.js';
 import { resolveTokenHealthBadge, createTokenViewModel } from '../src/render/token-view-model.js';
 import { actionCardHtml, rollCardsHtml } from '../src/chat/controller.js';
-import { renderEntityPlayOverview, renderEntitySheetSection } from '../src/entities/sheet-renderer.js';
+import { renderModernOverviewTab } from '../src/entities/sheet/modern-tabs.js';
+import { renderEntitySheetSection } from '../src/entities/sheet-renderer.js';
 import { createInitialState, deriveSceneState } from '../src/engine/state.js';
 import { createWorldV2FromRuntimeState, projectWorldV2ToRuntimeState } from '../src/world/model.js';
 import { RULESET_API_VERSION } from '../src/ruleset/index.js';
@@ -156,12 +152,9 @@ test('Module 1: PF1e and Infinite Horror sheets expose one-click roll specs and 
 
   const renderedSection = renderEntitySheetSection(pfSheet.tabs.find(t => t.id === 'attributes').sections[0]);
   assert.match(renderedSection, /data-sheet-roll=/);
-  const renderedOverview = renderEntityPlayOverview({
-    sections: pfSheet.tabs.find(t => t.id === 'overview').sections,
-    checks: pfSheet.tabs.find(t => t.id === 'checks').sections,
-    statuses: [],
+  const renderedOverview = renderModernOverviewTab({
+    actor: wiz, ruleset: pf1eRuleset, derived: pf1eRuleset.actor.derive(wiz), runtimeInteractive: true,
   });
-  assert.match(renderedOverview, /快捷检定/);
   assert.match(renderedOverview, /data-sheet-roll=/);
 
   // Infinite Horror one-click roll specs
@@ -448,23 +441,50 @@ test('Module 3: revertActionResolutionInState accurately reverses HP delta, buff
   assert.equal(hRev.state.preferences.worldV2.scenes[0].tokens[gobIdx].actorDelta.system.runtime.health.nonlethal, 4);
 });
 
-test('Module 4: floating editor presets/cost serialization, cast dialog situational presets, and formula display', () => {
+test('PF1e resolves mixed legacy slots once, honors GM changes and reports only native damage kinds', () => {
+  const {mapPackage,state} = buildPf1eState();
+  const ruleset=pf1eRuleset;
+  const world=state.preferences.worldV2, scene=world.scenes[0];
+  const health = current => current.preferences.worldV2.scenes[0].tokens[1].actorDelta.system.runtime.health;
+  const pending = (effects,id) => buildActionResolutionData(executeActionPipeline({
+    action:{ id, name:'混合伤害', category:'ability', targeting:{mode:'single'},check:{kind:'none'},effects },
+    casterToken:scene.tokens[0],casterActor:world.actors[0],explicitTargetIds:['tok-gob'],scene,
+    actorsById:new Map(world.actors.map(actor=>[actor.id,actor])),ruleset,mapPackage,
+  }), {resolutionId:id,status:'pending'});
+  const before=structuredClone(health(state));
+  const hit = pending({ damage:[{formula:'2',woundType:'B'}, {formula:'3',woundType:'L'}, {formula:'1',woundType:'A'}] },'mixed');
+  const card=actionCardHtml(hit, {isGm:true, ruleset});
+  assert.match(card,/非致命/);
+  assert.doesNotMatch(card,/冲击 B|严重 L|恶性 A|B\/L\/A/);
+  const apply=(record,options={})=>applyActionResolutionToState(state,record,{ruleset,mapPackage,...options});
+  const applied=apply(hit);
+  assert.deepEqual(health(applied.state),{...before,current:21,nonlethal:2});
+  const undo=revertActionResolutionInState(applied.state,applied.resolution,{ruleset});
+  assert.deepEqual(health(undo.state),before);
+  const converted=apply(hit,{targetOverrides:{'tok-gob':{woundType:'B'}}});
+  assert.deepEqual(health(converted.state),{...before,nonlethal:6});
+  const adjusted=apply(hit,{targetOverrides:{'tok-gob':{woundType:'L',damage:3}}});
+  assert.deepEqual(health(adjusted.state),{...before,current:22});
+  const heal = pending({healing:{formula:'1',woundType:'B'}},'nonlethal-heal');
+  const restored=applyActionResolutionToState(applied.state,heal,{ruleset,mapPackage});
+  assert.deepEqual(health(restored.state),{...before,current:21,nonlethal:1});
+  assert.deepEqual(health(state),before);
+});
+
+test('Module 4: floating editor costs and categories, cast dialog situational presets, and formula display', () => {
   const wiz = pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'wiz-ed' });
   const derivedWiz = pf1eRuleset.actor.derive(wiz);
   const editorHtml = renderActionEditorHtml(pf1eRuleset.actions.presets.find(a => a.id === 'pf1e-fireball'), {
     statusDefinitions: pf1eRuleset.statuses.definitions,
-    rulesetPresets: pf1eRuleset.actions.presets,
-    worldActions: [{ id: 'w-custom', name: '自定义世界法术', category: 'spell' }],
+    ruleset: pf1eRuleset,
     actorResources: derivedWiz.resources,
     unit: 'ft',
     isGm: true,
     isNew: false,
   });
   assert.match(editorHtml, /rpg-action-float-win/);
-  assert.match(editorHtml, /data-editor-preset-select/);
-  assert.match(editorHtml, /<optgroup label="武器">/);
-  assert.match(editorHtml, /<optgroup label="法术">/);
-  assert.match(editorHtml, /<optgroup label="世界共享技能库">/);
+  assert.doesNotMatch(editorHtml, /data-editor-preset-select|通用预设/);
+  assert.match(editorHtml, /data-damage-kind/);
   assert.match(editorHtml, /name="costType"/);
   assert.match(editorHtml, /name="costSpellLevel"/);
   assert.match(editorHtml, /value="3" selected/);
@@ -488,7 +508,7 @@ test('Module 4: floating editor presets/cost serialization, cast dialog situatio
     dc: '16',
     saveOutcome: 'half',
     healingFormula: '',
-    healingWound: 'L',
+    healingKind: 'L',
     terrainDamage: '0',
   };
   const fakeEditorForm = {
@@ -554,45 +574,16 @@ test('Module 4: floating editor presets/cost serialization, cast dialog situatio
   assert.match(card, /\+ 3\(夹击\)/);
 });
 
-test('Module 5: hotbar slot binding, keyboard input guard, quick HP parser, and dead/dying token badges', async () => {
+test('Module 5: battle deck spell binding, payment status and dead/dying token badges', async () => {
   const wiz = pf1eRuleset.actor.templates.createFromPreset('pf1e-preset-elf-wizard-5', { id: 'wiz-hb' });
   pf1eRuleset.actor.applyRuntimeOperation(wiz, { type: 'spellSlot.step', level: 3, amount: -2 });
-  const slots = resolveHotbarSlots(wiz, { ruleset: pf1eRuleset });
-  assert.equal(slots.length, 9);
-  const fireballSlot = slots.find(s => s.action?.id === 'pf1e-fireball');
-  assert.ok(fireballSlot);
-  assert.equal(fireballSlot.costBadge.text, '0/2');
-  assert.equal(fireballSlot.costBadge.depleted, true);
-
-  // Hotbar keyboard guard
-  assert.equal(isEditableKeyboardTarget({ tagName: 'INPUT' }), true);
-  assert.equal(isEditableKeyboardTarget({ tagName: 'TEXTAREA' }), true);
-  assert.equal(isEditableKeyboardTarget({ tagName: 'SELECT' }), true);
-  assert.equal(isEditableKeyboardTarget({ isContentEditable: true }), true);
-  assert.equal(isEditableKeyboardTarget({ tagName: 'DIV' }), false);
-
-  const triggered = [];
-  assert.equal(handleHotbarKeydown(
-    { key: '1', target: { tagName: 'INPUT' }, defaultPrevented: false },
-    { getSlots: () => slots, onTriggerSlot: s => triggered.push(s.index) },
-  ), false);
-  assert.equal(handleHotbarKeydown(
-    { key: '1', ctrlKey: true, target: { tagName: 'DIV' }, defaultPrevented: false },
-    { getSlots: () => slots, onTriggerSlot: s => triggered.push(s.index) },
-  ), false);
-  assert.equal(handleHotbarKeydown(
-    { key: '1', target: { tagName: 'DIV' }, defaultPrevented: false, preventDefault() {} },
-    { getSlots: () => slots, onTriggerSlot: s => triggered.push(s.index) },
-  ), true);
-  assert.deepEqual(triggered, [1]);
-
-  // Quick HP parser
-  assert.deepEqual(parseQuickHpDelta('-12'), { kind: 'damage', amount: 12 });
-  assert.deepEqual(parseQuickHpDelta(' + 8 '), { kind: 'healing', amount: 8 });
-  assert.equal(parseQuickHpDelta('0'), null);
-  assert.equal(parseQuickHpDelta('-0'), null);
-  assert.equal(parseQuickHpDelta('8'), null);
-  assert.equal(parseQuickHpDelta('abc'), null);
+  const rows = battleRows(wiz, pf1eRuleset);
+  const fireball = rows.find(s => s.ref === 'action:pf1e-fireball');
+  assert.equal(fireball.tab, 'spells');
+  assert.equal(fireball.count, 0);
+  assert.equal(fireball.resource, '法术位已用尽');
+  assert.equal(fireball.castingSourceId, 'wizard');
+  assert.equal(rows.find(s => s.ref === 'action:pf1e-mage-armor').count, 1);
 
   // Health badges (PF1e + Infinite Horror)
   assert.deepEqual(resolveTokenHealthBadge({ mode: 'hp', max: 10, dead: true }, pf1eRuleset), { state: 'dead', label: '死亡', grayscale: true });

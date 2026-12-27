@@ -1,10 +1,13 @@
 import * as casting from './spell-cast.js';
 import * as rounds from './spell-round.js';
 import { planWeapon, rollWeapon } from './weapon-attack.js';
+import { learnedWeapon, normalizeModifiers, validateAttackOptions } from './attack-options.js';
 import { resolveCritical } from './critical.js';
 import { rollEffectDice } from './metamagic.js';
 import { poolDeltas, restoreProtection, spendProtection } from './wards.js';
 import { maneuverProfile } from './maneuvers.js';
+import { activeFeatures } from './gear.js';
+import { includedMovement } from './reactions.js';
 
 function adjustCheck(baseCheck, tactical) {
   const normalMin = baseCheck.critThreatMin || 20;
@@ -21,14 +24,6 @@ function prepareSave({ ability, dc, context, targetToken, targetDerived, saveOut
     ? null : context.savePenalty;
   const evasion = ability === 'ref' && saveOutcome === 'half' ? targetDerived?.defense?.evasion || 0 : 0;
   return { dc, savePenalty, evasion, rerollOnSuccess: context.metamagic?.includes('persistent') && '顽强法术' };
-}
-
-function normalizeModifiers(situationalModifiers) {
-  // The previous PF1e dialog sent -1/+2 in addition to selecting the feat.
-  if (situationalModifiers?.powerAttack &&
-      situationalModifiers.checkBonus === -1 && situationalModifiers.damageBonus === 2) {
-    situationalModifiers.checkBonus = situationalModifiers.damageBonus = 0;
-  }
 }
 
 function damagePlan({ action, effectsCfg, tactical, check, context }) {
@@ -112,12 +107,41 @@ function maneuverEffect(outcome) {
 export const pf1eCombat = Object.freeze({
   ...casting,
   ...rounds,
-  planWeapon, rollWeapon, resolveCritical, rollEffectDice,
+  planWeapon, rollWeapon, learnedWeapon, validateAttackOptions, resolveCritical, rollEffectDice,
   adjustCheck, prepareSave, normalizeModifiers, damagePlan, beforeMitigation, afterMitigation,
   maneuver: (key, actor) => maneuverProfile({ id: 'chm-combat-' + key }, actor),
   maneuverEffect,
   poolDeltas, restoreProtection, spendProtection, validateStabilization, removals,
   attackCharges: true,
+  actionBudget: Object.freeze({
+    stepMeters: 1.5,
+    includedMovement,
+    movementLimit(effects) {
+      if (effects.some(e => e.definitionId === 'pf1e-nauseated')) return 'move';
+      return effects.some(e => ['pf1e-slow', 'pf1e-staggered', 'derived-staggered', 'derived-disabled'].includes(e.definitionId))
+        ? 'either' : null;
+    },
+    opportunity({ actor, effects, flatFooted, ruleset }) {
+      // Only Combat Reflexes needs a second sheet calculation for live Dexterity.
+      const features = activeFeatures(actor.system);
+      const combat = features.some(({ rule }) => rule.name === '战斗反射')
+        ? ruleset.actor.derive(actor, { effects }).combat : null;
+      let warning = '';
+      if (flatFooted && !combat?.canReactFlatFooted) warning = '措手不及时不能进行借机攻击';
+      else if (effects.some(e => e.definitionId === 'pf1e-grappled')) warning = '受擒时不能进行借机攻击';
+      else if (effects.some(e => e.source?.actionId === 'pf1e-power-defense' && e.source.effectChoice === 'total') &&
+        !features.some(({ rule }) => rule.name === '白鹤弹腿')) warning = '全防御时不能进行借机攻击';
+      return { max: combat?.opportunities ?? 1, warning };
+    },
+    flatFooted({ actor, effects, beforeFirstTurn, scene, attackerToken }) {
+      if (!beforeFirstTurn && !effects.some(e => e.definitionId === 'pf1e-flat-footed')) return false;
+      if (activeFeatures(actor?.system).some(({ rule }) => rule.uncanny)) return false;
+      return !effects.some(({ source }) =>
+        source?.actionId === 'pf1e-power-aid' && source.pool?.cover ||
+        source?.actionId === 'pf1e-power-watch' && attackerToken &&
+        source.pool?.sceneId === scene.id && source.pool?.against === attackerToken.id);
+    },
+  }),
   combatantDurationsOnly: true,
   grantedAction: id => id.startsWith('pf1e-power-'),
   castingSnapshot: system => [system.spellcasting, system.runtime.spellSlots],

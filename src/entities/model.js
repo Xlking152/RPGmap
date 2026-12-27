@@ -36,15 +36,19 @@ export function createActorFromImport(imported, { id = uid('actor'), formId, for
 
 // Compendium records may already carry a normalized system. Never reuse the
 // pack's identifier as a world actor ID when importing another instance.
-export function createActorFromCompendium(item, { ruleset, type = 'pc' }) {
-  if (!item.system || typeof item.system !== 'object') {
-    const actor = createActorFromImport(item, { ruleset });
-    return normalizeActorDocument({ ...actor, name: item.name || actor.name, type: item.type || type }, { ruleset });
-  }
+export function createActorFromCompendium(item, { ruleset, type = 'pc', source, category }) {
   const { name, img, prototypeToken, system, effects, disposition } = item;
-  return normalizeActorDocument({
-    id: uid('actor'), name, img, prototypeToken, system, effects, ...(disposition ? { disposition } : {}), type: item.type || type,
+  const imported = system && typeof system === 'object'
+    ? { id: uid('actor'), name, img, prototypeToken, system, effects, ...(disposition ? { disposition } : {}) }
+    : createActorFromImport(item, { ruleset });
+  const actor = normalizeActorDocument({
+    ...imported, name: name || imported.name, type: item.type || type,
   }, { ruleset });
+  if (source === 'builtin' && ['actors', 'monsters'].includes(category) && item.id &&
+      !actor.img && !actor.prototypeToken.texture?.src && !actor.prototypeToken.portraitIcon) {
+    actor.prototypeToken.portraitIcon = 'icon.' + category + '.' + item.id;
+  }
+  return actor;
 }
 
 export function createFormFromImport(imported, { id, name, ruleset } = {}) {

@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "status": "style-approved",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      2,
+      316,
+      629,
+      943
+    ],
+    "y": [
+      2,
+      315,
+      629,
+      942
+    ],
+    "side": 308
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "climbing-rope",
+      "label": "岩壁绳结",
+      "path": "pf1e/skills/climb.webp",
+      "uses": [
+        {"name":"攀爬","rulesetId":"pf1e","category":"skills","id":"climb"}
+      ]
+    },
+    "1-2": {
+      "iconId": "hooded-arch",
+      "label": "斗篷与石拱门",
+      "path": "pf1e/skills/stealth.webp",
+      "uses": [
+        {"name":"隐匿","rulesetId":"pf1e","category":"skills","id":"stealth","aliases":["潜行"]},
+        {"name":"潜行","rulesetId":"infinite-horror","category":"skills","id":"stealth","alternate":true},
+        {"name":"古墓丽影","rulesetId":"pf1e","category":"features","id":"chm-trait-古墓丽影"},
+        {"name":"考古师","rulesetId":"pf1e","category":"features","id":"chm-trait-考古师"}
+      ]
+    },
+    "1-3": {
+      "iconId": "pine-campfire",
+      "label": "松枝营火",
+      "path": "pf1e/skills/survival.webp",
+      "uses": [
+        {"name":"生存","rulesetId":"pf1e","category":"skills","id":"survival"},
+        {"name":"生存","rulesetId":"infinite-horror","category":"skills","id":"survival","alternate":true},
+        {"name":"自给自足","rulesetId":"pf1e","category":"features","id":"chm-feat-自给自足"},
+        {"name":"失落者","rulesetId":"pf1e","category":"features","id":"chm-trait-失落者"},
+        {"name":"小孤儿","rulesetId":"pf1e","category":"features","id":"chm-trait-小孤儿"},
+        {"name":"寒门子","rulesetId":"pf1e","category":"features","id":"chm-trait-寒门子"},
+        {"name":"边缘人","rulesetId":"pf1e","category":"features","id":"chm-trait-边缘人"},
+        {"name":"风霜客","rulesetId":"pf1e","category":"features","id":"chm-trait-风霜客"},
+        {"name":"拓荒者","rulesetId":"pf1e","category":"features","id":"chm-trait-拓荒者"},
+        {"name":"流浪儿","rulesetId":"pf1e","category":"features","id":"chm-trait-流浪儿"},
+        {"name":"郊野客","rulesetId":"pf1e","category":"features","id":"chm-trait-郊野客"},
+        {"name":"好养活","rulesetId":"pf1e","category":"features","id":"chm-trait-好养活"}
+      ]
+    },
+    "1-4": {
+      "iconId": "fanged-helm",
+      "label": "兽首战盔",
+      "path": "pf1e/skills/intimidate.webp",
+      "uses": [
+        {"name":"威吓","rulesetId":"pf1e","category":"skills","id":"intimidate"},
+        {"name":"威吓","rulesetId":"infinite-horror","category":"skills","id":"intimidation","alternate":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "herbal-bandage",
+      "label": "草药绷带",
+      "path": "pf1e/skills/heal.webp",
+      "uses": [
+        {"name":"医疗","rulesetId":"pf1e","category":"skills","id":"heal","aliases":["医术"]},
+        {"name":"医学","rulesetId":"infinite-horror","category":"skills","id":"medicine","alternate":true},
+        {"name":"医护师","rulesetId":"pf1e","category":"features","id":"chm-trait-医护师"},
+        {"name":"智医师","rulesetId":"pf1e","category":"features","id":"chm-trait-智医师"},
+        {"name":"疤痕","rulesetId":"pf1e","category":"features","id":"chm-trait-疤痕"},
+        {"name":"创痕裔","rulesetId":"pf1e","category":"features","id":"chm-trait-创痕裔"},
+        {"name":"救死师","rulesetId":"pf1e","category":"features","id":"chm-trait-救死师"},
+        {"name":"神佑","rulesetId":"pf1e","category":"features","id":"paladin-3-2","family":true,"aliases":["疾病免疫"]},
+        {"name":"净体","rulesetId":"pf1e","category":"features","id":"mnk-purity-body","family":true,"aliases":["疾病免疫"]},
+        {"name":"百病不侵","rulesetId":"pf1e","category":"features","id":"unchained-monk-5-1","family":true,"aliases":["疾病免疫"]}
+      ]
+    },
+    "2-2": {
+      "iconId": "vault",
+      "label": "翻越矮墙",
+      "path": "infinite-horror/skills/athletics.webp",
+      "uses": [
+        {"name":"运动","rulesetId":"infinite-horror","category":"skills","id":"athletics"},
+        {"name":"特技","rulesetId":"pf1e","category":"skills","id":"acrobatics","alternate":true},
+        {"name":"运动健将","rulesetId":"pf1e","category":"features","id":"chm-feat-运动健将"},
+        {"name":"精通闯越","rulesetId":"pf1e","category":"features","id":"chm-feat-精通闯越"},
+        {"name":"高等闯越","rulesetId":"pf1e","category":"features","id":"chm-feat-高等闯越"},
+        {"name":"滚木人","rulesetId":"pf1e","category":"features","id":"chm-trait-滚木人"}
+      ]
+    },
+    "2-3": {
+      "iconId": "wrapped-fist",
+      "label": "缠带拳头",
+      "path": "infinite-horror/skills/brawl.webp",
+      "uses": [
+        {"name":"肉搏","rulesetId":"infinite-horror","category":"skills","id":"brawl"},
+        {"name":"徒手打击","rulesetId":"pf1e","category":"actions","id":"pf1e-unarmed-strike"},
+        {"name":"五形拳","rulesetId":"pf1e","category":"features","id":"chm-trait-五形拳"},
+        {"name":"僧院武术","rulesetId":"pf1e","category":"features","id":"chm-trait-僧院武术"},
+        {"name":"受虐狂","rulesetId":"pf1e","category":"features","id":"chm-trait-受虐狂"},
+        {"name":"徒手击打","rulesetId":"pf1e","category":"features","id":"mnk-unarmed","family":true,"aliases":["徒手打击"]},
+        {"name":"徒手打击","rulesetId":"pf1e","category":"features","id":"unchained-monk-1-4","family":true},
+        {"name":"徒手击打","rulesetId":"pf1e","category":"features","id":"brawler-1-4","family":true,"aliases":["徒手打击"]},
+        {"name":"疾风连击","rulesetId":"pf1e","category":"features","id":"mnk-flurry","family":true},
+        {"name":"疾风连击（奖励攻击）","rulesetId":"pf1e","category":"features","id":"unchained-monk-1-2","family":true,"aliases":["疾风连击"]},
+        {"name":"疾风连击（奖励攻击）","rulesetId":"pf1e","category":"features","id":"unchained-monk-11-1","family":true,"aliases":["疾风连击"]},
+        {"name":"气运丹田（寒铁和炼银）","rulesetId":"pf1e","category":"features","id":"monk-7-1","family":true,"aliases":["斗气击"]},
+        {"name":"气运丹田（秩序）","rulesetId":"pf1e","category":"features","id":"monk-10-2","family":true,"aliases":["斗气击"]},
+        {"name":"气运丹田（精金）","rulesetId":"pf1e","category":"features","id":"monk-16-1","family":true,"aliases":["斗气击"]},
+        {"name":"斗气击（寒铁/银）","rulesetId":"pf1e","category":"features","id":"unchained-monk-7-1","family":true,"aliases":["斗气击"]},
+        {"name":"斗气击（守序）","rulesetId":"pf1e","category":"features","id":"unchained-monk-10-3","family":true,"aliases":["斗气击"]},
+        {"name":"斗气击（精金）","rulesetId":"pf1e","category":"features","id":"unchained-monk-16-2","family":true,"aliases":["斗气击"]},
+        {"name":"斗气击（魔法）","rulesetId":"pf1e","category":"features","id":"unchained-monk-3-3","family":true,"aliases":["斗气击"]},
+        {"name":"疾风连击","rulesetId":"pf1e","category":"features","id":"arch-monk-283-25-grant-1","family":true},
+        {"name":"徒手打击","rulesetId":"pf1e","category":"features","id":"arch-paladin-287-272-grant-2","family":true},
+        {"name":"徒手打击","rulesetId":"pf1e","category":"features","id":"arch-magus-330-166-grant-2","family":true},
+        {"name":"疾风连击","rulesetId":"pf1e","category":"features","id":"arch-warpriest-390-57-grant-1","family":true},
+        {"name":"徒手打击","rulesetId":"infinite-horror","category":"actions","id":"ih-unarmed-strike","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "muzzle-flash",
+      "label": "枪口火光",
+      "path": "infinite-horror/skills/firearms.webp",
+      "uses": [
+        {"name":"枪械","rulesetId":"infinite-horror","category":"skills","id":"firearms"}
+      ]
+    },
+    "3-1": {
+      "iconId": "silent-boot",
+      "label": "探照灯下的靴子",
+      "path": "infinite-horror/skills/stealth.webp",
+      "uses": [
+        {"name":"潜行","rulesetId":"infinite-horror","category":"skills","id":"stealth"},
+        {"name":"隐匿","rulesetId":"pf1e","category":"skills","id":"stealth","alternate":true},
+        {"name":"隐秘","rulesetId":"pf1e","category":"features","id":"chm-feat-隐秘"},
+        {"name":"走私者","rulesetId":"pf1e","category":"features","id":"chm-trait-走私者"},
+        {"name":"悄然脱逃","rulesetId":"pf1e","category":"features","id":"chm-trait-悄然脱逃"}
+      ]
+    },
+    "3-2": {
+      "iconId": "combat-knife",
+      "label": "短刀",
+      "path": "infinite-horror/skills/weaponry.webp",
+      "uses": [
+        {"name":"白刃","rulesetId":"infinite-horror","category":"skills","id":"weaponry"}
+      ]
+    },
+    "3-3": {
+      "iconId": "fingerprint-lens",
+      "label": "指纹与放大镜",
+      "path": "infinite-horror/skills/investigation.webp",
+      "uses": [
+        {"name":"调查","rulesetId":"infinite-horror","category":"skills","id":"investigation"}
+      ]
+    },
+    "3-4": {
+      "iconId": "medical-kit",
+      "label": "听诊器与急救箱",
+      "path": "infinite-horror/skills/medicine.webp",
+      "uses": [
+        {"name":"医学","rulesetId":"infinite-horror","category":"skills","id":"medicine","aliases":["医疗"]},
+        {"name":"医疗","rulesetId":"pf1e","category":"skills","id":"heal","alternate":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "atomic-orbits",
+      "label": "原子轨道",
+      "path": "infinite-horror/skills/science.webp",
+      "uses": [
+        {"name":"科学","rulesetId":"infinite-horror","category":"skills","id":"science"},
+        {"name":"数理通","rulesetId":"pf1e","category":"features","id":"chm-trait-数理通"},
+        {"name":"逻辑学","rulesetId":"pf1e","category":"features","id":"chm-trait-逻辑学"}
+      ]
+    },
+    "4-2": {
+      "iconId": "dialogue",
+      "label": "对话气泡",
+      "path": "infinite-horror/skills/persuasion.webp",
+      "uses": [
+        {"name":"说服","rulesetId":"infinite-horror","category":"skills","id":"persuasion"},
+        {"name":"交涉","rulesetId":"pf1e","category":"skills","id":"diplomacy"},
+        {"name":"谈判专家","rulesetId":"pf1e","category":"features","id":"chm-feat-谈判专家"},
+        {"name":"机灵鬼","rulesetId":"pf1e","category":"features","id":"chm-trait-机灵鬼"},
+        {"name":"爱八卦","rulesetId":"pf1e","category":"features","id":"chm-trait-爱八卦"},
+        {"name":"宗教交流","rulesetId":"pf1e","category":"features","id":"chm-trait-宗教交流"},
+        {"name":"自来熟","rulesetId":"pf1e","category":"features","id":"chm-trait-自来熟"},
+        {"name":"交涉家","rulesetId":"pf1e","category":"features","id":"chm-trait-交涉家"},
+        {"name":"友善","rulesetId":"pf1e","category":"features","id":"chm-trait-友善"},
+        {"name":"消息通","rulesetId":"pf1e","category":"features","id":"chm-trait-消息通"},
+        {"name":"接头人","rulesetId":"pf1e","category":"features","id":"chm-trait-接头人"},
+        {"name":"小团体","rulesetId":"pf1e","category":"features","id":"chm-trait-小团体"},
+        {"name":"一视同仁","rulesetId":"pf1e","category":"features","id":"chm-trait-一视同仁"}
+      ]
+    },
+    "4-3": {
+      "iconId": "stern-glare",
+      "label": "警灯下的面孔",
+      "path": "infinite-horror/skills/intimidation.webp",
+      "uses": [
+        {"name":"威吓","rulesetId":"infinite-horror","category":"skills","id":"intimidation"},
+        {"name":"威吓","rulesetId":"pf1e","category":"skills","id":"intimidate","alternate":true},
+        {"name":"威逼","rulesetId":"pf1e","category":"features","id":"chm-feat-威逼"},
+        {"name":"小霸王","rulesetId":"pf1e","category":"features","id":"chm-trait-小霸王"},
+        {"name":"威风客","rulesetId":"pf1e","category":"features","id":"chm-trait-威风客"},
+        {"name":"盛气凌人","rulesetId":"pf1e","category":"features","id":"chm-trait-盛气凌人"},
+        {"name":"感情用事","rulesetId":"pf1e","category":"features","id":"chm-trait-感情用事"},
+        {"name":"排外","rulesetId":"pf1e","category":"features","id":"chm-trait-排外"},
+        {"name":"严苛凝视","rulesetId":"pf1e","category":"features","id":"inquisitor-1-5","family":true},
+        {"name":"严苛凝视","rulesetId":"pf1e","category":"features","id":"prestige-787-2-2","family":true},
+        {"name":"严苛凝视","rulesetId":"pf1e","category":"features","id":"arch-ninja-334-27-grant-3","family":true},
+        {"name":"威逼","rulesetId":"pf1e","category":"features","id":"arch-skald-1014-32-grant-1","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "trail-compass",
+      "label": "指北针与地图",
+      "path": "infinite-horror/skills/survival.webp",
+      "uses": [
+        {"name":"生存","rulesetId":"infinite-horror","category":"skills","id":"survival"},
+        {"name":"生存","rulesetId":"pf1e","category":"skills","id":"survival","alternate":true},
+        {"name":"知识（地理）","rulesetId":"pf1e","category":"skills","id":"knowledgeGeography"},
+        {"name":"山脉民","rulesetId":"pf1e","category":"features","id":"chm-trait-山脉民"},
+        {"name":"旅行家","rulesetId":"pf1e","category":"features","id":"chm-trait-旅行家"},
+        {"name":"游牧民","rulesetId":"pf1e","category":"features","id":"chm-trait-游牧民"},
+        {"name":"遍历者","rulesetId":"pf1e","category":"features","id":"chm-trait-遍历者"},
+        {"name":"沙之子","rulesetId":"pf1e","category":"features","id":"chm-trait-沙之子"}
+      ]
+    }
+  }
+}

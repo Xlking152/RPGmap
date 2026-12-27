@@ -1,5 +1,5 @@
 import { normalizePf1eSystem, abilityModifier } from './actor.js';
-import { careerSkill } from './careers.js';
+import { standardSkills, careerSkill } from './careers.js';
 
 const abilities = { str:'力量', dex:'敏捷', con:'体质', int:'智力', wis:'感知', cha:'魅力' };
 const races = [
@@ -22,11 +22,7 @@ const presets = [
   {name:'感知施法',order:['wis','con','str','dex','cha','int']},
   {name:'魅力施法',order:['cha','dex','con','wis','int','str']},
 ];
-const knowledge = '奥秘 地城 工程 地理 历史 地方 自然 贵族 位面 宗教'.split(' ');
-const skills = [
-  ...'acrobatics appraise bluff climb craft diplomacy disableDevice disguise escapeArtist fly handleAnimal heal intimidate linguistics perception perform profession ride senseMotive sleightOfHand spellcraft stealth survival swim useMagicDevice'.split(' ').map(careerSkill),
-  ...knowledge.map(s=>careerSkill('知识（'+s+'）')),
-];
+const skills = Object.keys(standardSkills).map(careerSkill);
 function defaults(name='新角色',budget=15,preset=0) {
   const template = presets[preset]||presets[0];
   return {

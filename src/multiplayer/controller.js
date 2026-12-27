@@ -6,6 +6,7 @@ import {
   WORLD_OPERATION_SCHEMA_VERSION,
 } from '../world/operation-intents.js';
 import { applyDocumentChanges } from '../documents/changes.js';
+import { validHudLayoutOperation } from '../actor/hud-layout.js';
 import { worldOperationsToDocumentWrites } from '../documents/protocol.js';
 import { STATUS_SCHEMA_VERSION } from '../status/model.js';
 import { ACCESS_SCHEMA_VERSION, canControlAffiliation, canPlaceActorTemplate } from '../permissions/model.js';
@@ -26,12 +27,24 @@ const REVISION_CONFLICT_RETRY_LIMIT = 3;
 const REVISION_RETRY_INTENTS = new Set(['chat.append', 'status.apply', 'status.remove',
   'token.affiliation.spawn', 'token.affiliation.dismiss']);
 
+// A Fog commit may race a drag. HUD preferences have their own compare-and-set
+// field (before). Retry only that edit, optionally with its atomic, create-only
+// energy pool. Never replay rolls, costs, resource deltas or actor replacement.
+function isHudLayoutEdit(writes) {
+  if (writes.length > 2 || !writes.every(w => w?.intent === 'actor.runtime.perform')) return false;
+  const { actorId, tokenId, sceneId, operation } = writes.at(-1).data || {};
+  if (!actorId || !validHudLayoutOperation(operation)) return false;
+  if (writes.length === 1) return true;
+  const first = writes[0].data, add = first?.operation;
+  return operation.type === 'hud.bars' && add?.type === 'resource.add-custom' && !!add.resourceId
+    && first.actorId === actorId && first.tokenId === tokenId && first.sceneId === sceneId
+    && operation.entries.some(entry => entry.id === 'resource:' + add.resourceId);
+}
+
 function canRetryDocumentIntent(operation) {
   return operation?.documentBatch === true && Array.isArray(operation.writes) && operation.writes.length > 0
-    && operation.writes.every(write => REVISION_RETRY_INTENTS.has(write?.intent)
-      // These intents are reapplied to current authoritative targets. Never
-      // discard a caller's conditional write or retry an absolute replacement.
-      && Object.keys(write.precondition || {}).length === 0);
+    && operation.writes.every(write => !Object.keys(write?.precondition || {}).length)
+    && (operation.writes.every(write => REVISION_RETRY_INTENTS.has(write?.intent)) || isHudLayoutEdit(operation.writes));
 }
 
 
@@ -164,6 +177,7 @@ export function createMultiplayerController() {
         button.dataset.state = pending ? 'pending' : connected ? 'online' : joining ? 'connecting' : 'offline';
         const label = button.querySelector('[data-mp-label]');
         if (label) label.textContent = statusText();
+        button.setAttribute?.('aria-label', `联机房间与玩家权限 · ${statusText()}`);
         button.title = connected
           ? `Local/LAN · RTT ${Number.isFinite(rttMs) ? `${Math.round(rttMs)} ms` : '测量中'} · 待确认 ${operationQueue.length + (activeOperation ? 1 : 0)}`
           : reconnectCountdown > 0 ? `正在重连 · ${reconnectCountdown}s` : '多人联机与角色授权';
@@ -346,6 +360,11 @@ export function createMultiplayerController() {
               <label class="multiplayer-field">玩家名称<input name="userName" maxlength="40" value="${escapeHtml(user.name)}"></label>
               <label class="multiplayer-field">默认角色<select name="defaultActorId">${defaultActorOptions(user.defaultActorId)}</select></label>
             </div>
+            <label class="multiplayer-user-head">
+              <input type="checkbox" name="canSeeMonsterHealth" data-mp-monster-health ${user.canSeeMonsterHealth === true ? 'checked' : ''}>
+              <strong>查看怪物血量</strong>
+              <span class="multiplayer-muted">仅清晰可见的敌人，关闭后只显示伤势</span>
+            </label>
             ${ownershipRows(user)}
             <details><summary>放置授权</summary>${placementGrantRows(user)}</details>
             <div class="multiplayer-actions"><button type="button" class="multiplayer-mini-button" data-mp-reset-key="${escapeHtml(user.id)}">重置玩家密钥</button><button type="button" class="multiplayer-mini-button danger" data-mp-delete-user="${escapeHtml(user.id)}">删除玩家</button><button type="submit" class="multiplayer-mini-button primary">保存权限</button></div>
@@ -719,6 +738,8 @@ export function createMultiplayerController() {
         const world = lastServerState?.preferences?.worldV2;
         if (!applied || !world || String(world.id) !== operation.retryWorldId) {
           error = Object.assign(new Error('无法在当前 World 中重试操作，请重新提交'), { code: 'operation_rebase_failed' });
+        } else if (isHudLayoutEdit(operation.writes) && String(world.activeSceneId || '') !== operation.retrySceneId) {
+          error = Object.assign(new Error('场景已切换，请重新打开快捷栏'), { code: 'hud_rebase_failed' });
         } else if (operation.writes.some(write => write.intent.startsWith('status.'))
           && (!getCapabilities().canManageStatuses || String(world.activeSceneId || '') !== operation.retrySceneId)) {
           error = Object.assign(new Error('状态权限或当前 Scene 已变化，请重新提交'), { code: 'status_rebase_failed' });
@@ -767,6 +788,11 @@ export function createMultiplayerController() {
       function flushOperations() {
         if (!connected || applyingRemote || inFlight || pendingPush || activeAtomicWorldOperation
           || activeOperation || !operationQueue.length) return;
+        // Selecting a different token can itself advance the World revision.
+        // Its commit precedes vision.source.ack on the same socket. Wait for it
+        // before sending the first actor write instead of retrying a spend.
+        if (pendingVisionSource && operationQueue[0].writes?.some(write =>
+          write.intent === 'actor.runtime.perform' || write.intent === 'actor.action.upsert')) return;
         const operation = operationQueue.shift();
         activeOperation = operation;
         operation.sentBaseRevision = revision;
@@ -1180,6 +1206,11 @@ export function createMultiplayerController() {
           return;
         }
 
+        if (message.type === 'action.receipt') {
+          api.emit?.('action:receipt', { resolutionId: message.resolutionId, status: message.status });
+          return;
+        }
+
         if (message.type === 'dice.ghost' && message.ghostDiceHint) {
           api.emit?.('dice:ghost', message.ghostDiceHint);
           return;
@@ -1220,6 +1251,7 @@ export function createMultiplayerController() {
           setActiveVisionSource(source || null);
           if (pendingVisionSource) pendingVisionSource.resolve({ tokenId: source || null, revision: Number(message.revision) || revision });
           pendingVisionSource = null;
+          flushPendingNetworkWork();
           return;
         }
 
@@ -1230,6 +1262,7 @@ export function createMultiplayerController() {
           pendingVisionSource = null;
           setActiveVisionSource(null);
           save('visionSourceTokenId', '');
+          flushPendingNetworkWork();
           return;
         }
 
@@ -1772,6 +1805,7 @@ export function createMultiplayerController() {
             defaultActorId: String(form.get('defaultActorId') || ''),
             ownership: collectOwnership(target),
             placementGrants: collectPlacementGrants(target),
+            canSeeMonsterHealth: form.get('canSeeMonsterHealth') === 'on',
           });
           return;
         }

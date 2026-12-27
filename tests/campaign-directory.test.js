@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildCampaignDirectoryModel,
-  buildCompendiumModel,
+  normalizeDirectoryFolds,
   renderDirectoryPanelHtml,
 } from '../src/ui/campaign-directory.js';
+import { libraryDirectory, selectRows } from '../src/ui/compendium/directory.js';
 import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
 import { createActorFromCompendium } from '../src/entities/model.js';
 import { createWorldV2FromRuntimeState } from '../src/world/model.js';
@@ -71,19 +72,10 @@ test('campaign directory groups PC, NPC, Monster/Summon, World actions, and Mark
   assert.equal(filtered.categories.find(item => item.id === 'monster').totalCount, 1);
   assert.equal(filtered.categories.find(item => item.id === 'pc').totalCount, 0);
 
-  const compendium = buildCompendiumModel({
-    actorPresets: pf1eRuleset.actor.templates.presets,
-    actionPresets: pf1eRuleset.actions.presets,
-  });
-  assert.equal(compendium.categories.find(item => item.id === 'bestiary').totalCount, 8);
-  assert.equal(compendium.categories.find(item => item.id === 'pc-presets').totalCount, 4);
-  assert.equal(compendium.categories.find(item => item.id === 'rule-actions').totalCount, 30);
-
   const worldHtml = renderDirectoryPanelHtml({
-    activeTab: 'world',
     canManageStructure: true,
+    hasSelectedToken: true,
     worldModel: model,
-    compendiumModel: compendium,
     renderActorCard: actor => `<article class="entity-card" data-actor-id="${actor.id}" draggable="true"><button data-entity-action="place">放上地图</button><button data-entity-action="open">角色卡</button></article>`,
   });
   assert.match(worldHtml, /data-directory-folder="pc"/);
@@ -95,18 +87,44 @@ test('campaign directory groups PC, NPC, Monster/Summon, World actions, and Mark
   assert.match(worldHtml, /洞穴伏击/);
   assert.match(worldHtml, /draggable="true"/);
 
-  const compHtml = renderDirectoryPanelHtml({
-    activeTab: 'compendium',
-    canManageStructure: true,
-    worldModel: model,
-    compendiumModel: compendium,
-  });
-  assert.match(compHtml, /data-compendium-folder="bestiary"/);
-  assert.match(compHtml, /data-compendium-folder="pc-presets"/);
-  assert.match(compHtml, /data-compendium-folder="rule-actions"/);
-  assert.match(compHtml, /data-compendium-import-actor="pf1e-preset-goblin-warrior"/);
-  assert.match(compHtml, /data-compendium-place-actor="pf1e-preset-goblin-warrior"/);
-  assert.match(compHtml, /data-compendium-import-action="pf1e-fireball"/);
+  assert.doesNotMatch(worldHtml, /data-compendium-|快捷预设|通用合集/);
+  assert.match(worldHtml, /data-entity-action="new"/);
+  assert.match(worldHtml, /data-entity-action="import"/);
+  assert.match(worldHtml, /data-dir-action-grant="act-1"/);
+  assert.match(worldHtml, /data-dir-action-edit="act-1"/);
+  assert.match(worldHtml, /data-dir-action-delete="act-1"/);
+  const readOnly = renderDirectoryPanelHtml({ worldModel: model });
+  assert.match(readOnly, /data-world-action-id="act-1"/);
+  assert.doesNotMatch(readOnly, /data-dir-action-|data-entity-action="(?:new|import)"/);
+});
+
+test('old fold settings keep world categories and user subfolders without the retired preset tree', () => {
+  const saved = Object.freeze(['world:pc', 'compendium:rule-actions:法术', 'subfolder:深林', 'world:pc', null]);
+  const keys = normalizeDirectoryFolds(saved);
+  assert.deepEqual([...keys], ['world:pc', 'subfolder:深林']);
+  assert.deepEqual(normalizeDirectoryFolds(JSON.parse(JSON.stringify([...keys]))), keys);
+  assert.equal(normalizeDirectoryFolds({}).size, 0);
+  const worldModel = buildCampaignDirectoryModel({ folders: [{ id: '深林', name: '自建目录', category: 'monster' }] });
+  const html = renderDirectoryPanelHtml({ worldModel, foldedKeys: keys });
+  assert.match(html, /data-directory-folder="pc">/);
+  assert.match(html, /data-directory-folder="monster" open>/);
+  assert.match(html, /data-subfolder-id="深林">/);
+});
+
+test('the unified library keeps rule templates and same-ID world actions independently addressable', () => {
+  const preset = pf1eRuleset.actions.presets[0];
+  const custom = { ...preset, name: '战役自制动作' };
+  const rows = libraryDirectory(pf1eRuleset, [], { actions: [custom] });
+  const sources = rows.filter(row => row.source === 'ruleset');
+  assert.equal(sources.filter(row => row.category === 'monsters').length, 8);
+  assert.equal(sources.filter(row => row.category === 'actors').length, 4);
+  assert.equal(sources.filter(row => ['actions', 'spells'].includes(row.category)).length, 30);
+  const builtIn = sources.find(row => row.id === preset.id);
+  const world = selectRows(rows, { scope: 'world', filters: {} });
+  assert.equal(world.length, 1);
+  assert.equal(world[0].item, custom);
+  assert.notEqual(world[0].key, builtIn.key);
+  assert.equal(builtIn.item, preset);
 });
 
 test('world folder operations and actor folder metadata update keep World schema 4 intact', () => {

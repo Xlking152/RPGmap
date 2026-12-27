@@ -47,26 +47,6 @@ export const PF1E_BONUS_TYPE_OPTIONS = [
   ['penalty', '减值'],
 ];
 
-export const PF1E_SKILL_PRESETS = [
-  { id: 'perception', name: '察觉', ability: 'wis' },
-  { id: 'stealth', name: '潜行', ability: 'dex' },
-  { id: 'diplomacy', name: '交涉', ability: 'cha' },
-  { id: 'acrobatics', name: '体操', ability: 'dex' },
-  { id: 'spellcraft', name: '法术辨识', ability: 'int' },
-  { id: 'knowledge_arcana', name: '知识（奥秘）', ability: 'int' },
-  { id: 'knowledge_nature', name: '知识（自然）', ability: 'int' },
-  { id: 'knowledge_religion', name: '知识（宗教）', ability: 'int' },
-  { id: 'sense_motive', name: '察言观色', ability: 'wis' },
-  { id: 'heal', name: '医疗', ability: 'wis' },
-  { id: 'disable_device', name: '解除装置', ability: 'dex' },
-  { id: 'intimidate', name: '威吓', ability: 'cha' },
-  { id: 'bluff', name: '欺骗', ability: 'cha' },
-  { id: 'climb', name: '攀爬', ability: 'str' },
-  { id: 'swim', name: '游泳', ability: 'str' },
-  { id: 'survival', name: '生存', ability: 'wis' },
-  { id: 'use_magic_device', name: '使用魔法装置', ability: 'cha' },
-];
-
 export const PF1E_RESISTANCE_OPTIONS = [
   ['fire', '火焰'],
   ['cold', '寒冷'],
@@ -328,7 +308,6 @@ export const PF1E_STATUS_CHANGE_LABELS = {
 export const PF1E_UI_CONFIG = {
   sheetStyle: 'score-mod',
   healthStyle: 'bar',
-  skillPresetLabel: '快捷添加技能…',
   radar: {
     scaleBase: 24,
     scaleStep: 4,
@@ -405,7 +384,6 @@ export const PF1E_UI_CONFIG = {
   modifierTargetOptions: PF1E_MODIFIER_TARGET_OPTIONS,
   bonusTypeOptions: PF1E_BONUS_TYPE_OPTIONS,
   resistanceOptions: PF1E_RESISTANCE_OPTIONS,
-  skillPresets: PF1E_SKILL_PRESETS,
   itemPresets: PF1E_ITEM_PRESETS,
   featPresets: PF1E_FEAT_PRESETS,
   statusChangeLabels: PF1E_STATUS_CHANGE_LABELS,

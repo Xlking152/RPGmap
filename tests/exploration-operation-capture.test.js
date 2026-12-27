@@ -25,6 +25,36 @@ function step(events, state, operation, mutate, results = []) {
   events.onOperationApplied({ state, operation, prepared, results });
 }
 
+test('HUD-only changes do not write fog before a cast, while a custom vision change still does', () => {
+  const state = fixture(), events = capture(), actor = state.preferences.worldV2.actors[0];
+  const edit = type => ({ type: 'actor.runtime.perform', payload: { actorId: actor.id, operation: { type } } });
+  actor.system = {};
+  step(events, state, edit('hud.slot'), () => { actor.system.hudSlots = [{ type: 'group', refs: ['primary'] }]; });
+  step(events, state, edit('hud.bars'), () => { actor.system.hudBars = [{ id: 'hp', hud: true }]; });
+  assert.deepEqual(events.events, []);
+  const dependent = createExplorationOperationCapture({ sourceIds: ['source'], mapForScene: () => map,
+    describeVision: a => ({ rangeMeters: a.system.hudSlots.length ? 60 : 30 }) });
+  step(dependent, state, edit('hud.slot'), () => { actor.system.hudSlots = []; });
+  assert.equal(dependent.events.length, 1);
+  assert.equal(dependent.events[0].path.length, 1);
+});
+
+test('action edits skip redundant Fog but still refresh senses derived from an action', () => {
+  const state = fixture(), actor = state.preferences.worldV2.actors[0];
+  actor.system = { actions: [] };
+  const save = {type:'actor.action.upsert', payload:{actorId:actor.id,action:{id:'darkvision'}}};
+  const remove = {type:'actor.action.remove', payload:{actorId:actor.id,actionId:'darkvision'}};
+  const edit = events => {
+    step(events, state, save, () => { actor.system.actions = [save.payload.action]; });
+    step(events, state, remove, () => { actor.system.actions = []; });
+    return events.events.map(event => event.vision.rangeMeters);
+  };
+  assert.deepEqual(edit(capture()), []);
+  const conditional = createExplorationOperationCapture({ sourceIds:['source'], mapForScene:()=>map,
+    describeVision:a => ({rangeMeters:a.system.actions.some(item=>item.id==='darkvision') ? 60 : 30}) });
+  assert.deepEqual(edit(conditional), [60,30]);
+});
+
 test('mixed movement and door changes capture geometry at each accepted operation', () => {
   const state = fixture(), events = capture(), scene = state.preferences.worldV2.scenes[0];
   step(events, state, { type: 'scene.door.use', payload: { sceneId: 'scene', featureId: 'door' } },

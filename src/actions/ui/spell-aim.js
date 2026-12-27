@@ -7,6 +7,7 @@ import { escapeHtml } from '../../ui/html.js';
 import { renderIconBadge } from '../../ui/icon-badge.js';
 import { previewAbilityCast, previewSpellCast } from '../spell-cast.js';
 import { summarizeActionCard } from './io.js';
+import { actionLabel, confirmActionCost, inspectAction } from '../../ui/battle/turn-warning.js';
 
 // Targets, role-limited switches and request identity belong to the host.
 const castFields = new Set(['sceneId', 'casterTokenId', 'spellId', 'actionId', 'action', 'resolutionId',
@@ -86,6 +87,8 @@ export function spellControls(api, session, preview, state, allies, unit) {
   const destruction = pitDepth != null ? '造坑 ' + formatDistance(pitDepth, unit)
     : currentAction.environmentDestruction?.mode === 'to_rubble' ? '炸成废墟' : '破坏一层';
   const hints = [];
+  const turn = inspectAction(api, session.casterToken?.id, preview.turnKind);
+  if (turn) hints.push(actionLabel(turn));
   if (preview.action?.effects.applyStatuses.some(s => s.duration)) hints.push('仅战斗计时');
   if (preview.sourceName && !spell.chooseSource) hints.push(`${preview.sourceName} CL ${preview.casterLevel} · DC ${preview.dc}`);
   const modeLabel = { automatic: '自动结算', assisted: '辅助结算', manual: '主持人裁定' }[preview.mode];
@@ -96,7 +99,7 @@ export function spellControls(api, session, preview, state, allies, unit) {
   const details = controls?.details?.(spell, preview) || [];
   if (preview.action && preview.mode !== 'manual') {
     const current = preview.action;
-    const card = summarizeActionCard({ ...current, terrain: null }, unit);
+    const card = summarizeActionCard({ ...current, terrain: null }, unit, api.ruleset);
     if (current.check.kind === 'save') details.push(card.checkLabel);
     if (current.check.kind === 'attack') {
       const roll = preview.attacks?.[0]?.check;
@@ -123,7 +126,7 @@ export function spellControls(api, session, preview, state, allies, unit) {
   const allowed = !session.submitting && !spell.chooseSource && state.canConfirm && !errors.length && (!area || locked)
     && (!spell.excluded?.size || selected.length) && resource?.sufficient !== false;
   const note = gm ? gmNotes.join(' · ') : preview.mode && preview.mode !== 'automatic' ? '部分效果需要主持人裁定' : '';
-  const warning = errors.filter(msg => msg !== '请选择有效目标' || locked).join(' · ') || (resource?.sufficient === false ? '剩余资源不足' : '');
+  const warning = errors.filter(msg => msg !== '请选择有效目标' || locked).join(' · ') || (resource?.sufficient === false ? '剩余资源不足' : turn?.warning);
   const selection = area
     ? locked ? `已圈选 ${selected.length} 名${choices ? ' · 点击姓名可排除' : ''}` : `点击地图定锚 · 命中 ${hitTokens.length} 名`
     : state.summary;
@@ -150,6 +153,10 @@ export function spellControls(api, session, preview, state, allies, unit) {
 export async function commitSpell(api, session) {
   const resolutionId = globalThis.crypto?.randomUUID?.() || 'cast-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   const payload = { ...spellPayload(session, role(api) !== 'player', true, api.ruleset), resolutionId };
+  if (api.ruleset?.combat?.actionBudget && readRuntimeState(api).preferences?.combatSystem?.combat?.state === 'active') {
+    const preview = spellPreview(api, session);
+    Object.assign(payload, await confirmActionCost(api, payload.casterTokenId, preview.turnKind, session.action.name));
+  }
   const type = session.spell.ability ? 'scene.ability' : 'scene.spell.cast';
   await api.world.performOperations([{ type, payload }], { source: session.spell.ability ? 'ability:cast' : 'spell:cast' });
   const messages = readRuntimeState(api).preferences?.chatSystem?.messages || [];

@@ -105,7 +105,7 @@ export function resolveTokenActor(world, tokenId, { ruleset } = {}) {
   return resolveTokenActorDocuments(rawBaseActor, token, { ruleset });
 }
 
-export function resolveTokenActorDocuments(rawBaseActor, token, { ruleset } = {}) {
+export function resolveTokenActorDocuments(rawBaseActor, token, { ruleset } = {}, baseActors) {
   if (!token || typeof token !== 'object') throw new Error('Synthetic Actor resolution requires a Token');
   if (!rawBaseActor || typeof rawBaseActor !== 'object') {
     throw new Error(`Token ${token.id || '(missing)'} references missing Actor: ${token.actorId || '(missing)'}`);
@@ -113,7 +113,12 @@ export function resolveTokenActorDocuments(rawBaseActor, token, { ruleset } = {}
 
   const synthetic = token.actorLink === false;
   const actorOptions = ruleset ? { ruleset } : {};
-  const baseActor = normalizeActorDocument(rawBaseActor, actorOptions);
+  // The runtime owns this index only until its next document revision.
+  // Always apply this Token's own delta and detach both returned Actors.
+  const cached = baseActors?.get(rawBaseActor);
+  const hit = cached && cached.ruleset === ruleset;
+  const baseActor = hit ? cached.actor : normalizeActorDocument(rawBaseActor, actorOptions);
+  if (!hit) baseActors?.set(rawBaseActor, { ruleset, actor: baseActor });
   const actor = synthetic
     ? normalizeActorDocument(mergeActorDelta(rawBaseActor, normalizeActorDelta(rawBaseActor, token.actorDelta, { ruleset })), actorOptions)
     : baseActor;

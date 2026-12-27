@@ -1,5 +1,5 @@
 import { cardShape, checkCard } from '../../actions/rule-card-pack.js';
-import { selectableSkills, skillKey } from './careers.js';
+import { selectableSkills, skillName, standardSkillId, standardSkillOwners } from './careers.js';
 import { classRules } from './class-library.js';
 import { featureRule, featureKey, featureCatalogue } from './gear.js';
 import { pf1eSpellEntries } from './spell-index.js';
@@ -28,15 +28,18 @@ export function featureChoice(actor, feature, weapons = []) {
   const system = actor?.system || {};
   let options;
   if (type === 'skill') {
-    options = selectableSkills(system)
-      .filter((skill) => {
-        const name = skillKey(skill.name);
-        return (
-          (!rule.ability || rule.ability.includes(skill.ability)) &&
-          (!rule.families || rule.families.some((k) => name === k || name.startsWith(k + '（')))
-        );
-      })
-      .map((s) => [skillKey(s.name), s.name]);
+    const skills=selectableSkills(system);
+    const owners=standardSkillOwners(skills), seen=new Set();
+    options=[];
+    for (const skill of skills) {
+      const name=skillName(skill);
+      const owner=owners.get(standardSkillId(skill));
+      const personal=owner ? owner!==skill : seen.has(name);
+      seen.add(name);
+      if (rule.ability && !rule.ability.includes(skill.ability)) continue;
+      if (rule.families && !rule.families.some(k=>name===k || name.startsWith(k+'（'))) continue;
+      options.push(personal ? [skill.id,skill.name+' · '+skill.id] : [name,skill.name]);
+    }
   } else if (type === 'source') {
     options = (system.spellcasting?.sources || []).map(basic);
   } else if (type === 'spell') {

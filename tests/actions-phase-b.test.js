@@ -20,6 +20,8 @@ import {
   renderActionEditorHtml,
 } from '../src/actions/ui/editor-modal.js';
 import { renderActorActionsTab } from '../src/actions/ui/sheet-panel.js';
+import { openActionJsonImport } from '../src/actions/ui/json-import.js';
+import { DOCUMENT_BATCH_LIMIT } from '../src/documents/protocol.js';
 import { createInitialState } from '../src/engine/state.js';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { buildMapArchive } from '../src/packages/map-archive.js';
@@ -240,7 +242,7 @@ test('action editor HTML, form collection (ft -> m), JSON import/export, duplica
   });
   assert.match(editorHtml, /1 · 基础信息/);
   assert.match(editorHtml, /2 · 选区与判定/);
-  assert.match(editorHtml, /3 · 伤害、治疗与 Buff 联动/);
+  assert.match(editorHtml, /3 · 伤害、治疗与状态联动/);
   assert.match(editorHtml, /4 · 地形破坏/);
   assert.match(editorHtml, /status-burning/);
   assert.doesNotMatch(editorHtml, /<img src=x/);
@@ -259,7 +261,7 @@ test('action editor HTML, form collection (ft -> m), JSON import/export, duplica
     angleDeg: '60',
     checkKind: 'none',
     healingFormula: '',
-    healingWound: 'L',
+    healingKind: 'L',
     terrainDamage: '0',
   };
   const checked = { includeAllies: false, includeSelf: false, confirmCrit: true, terrainEnabled: false, saveToWorld: true };
@@ -276,7 +278,7 @@ test('action editor HTML, form collection (ft -> m), JSON import/export, duplica
           querySelector: s => ({
             '[data-dmg-formula]': { value: '1d4+1' },
             '[data-dmg-type]': { value: '力场' },
-            '[data-dmg-wound]': { value: 'L' },
+            '[data-damage-kind]': { value: 'L' },
             '[data-dmg-crit]': { checked: false },
           }[s] || null),
         }];
@@ -296,10 +298,81 @@ test('action editor HTML, form collection (ft -> m), JSON import/export, duplica
   const editableHtml = renderActorActionsTab({ actor: actorWithAction, token: { id: 'tok-1' }, unit: 'ft', canEdit: true, canCast: true });
   assert.match(editableHtml, /data-actor-action-btn="cast"/);
   assert.match(editableHtml, /data-actor-action-btn="edit"/);
+  assert.match(editableHtml, /data-actor-action-btn="import-json"/);
+  assert.match(editableHtml, /data-actor-action-btn="export"/);
+  assert.doesNotMatch(editableHtml, /预设库|data-actor-action-btn="presets"/);
   assert.match(editableHtml, /60 ft/);
   const readonlyHtml = renderActorActionsTab({ actor: actorWithAction, token: { id: 'tok-1' }, unit: 'm', canEdit: false, canCast: false });
   assert.doesNotMatch(readonlyHtml, /data-actor-action-btn="cast"/);
   assert.doesNotMatch(readonlyHtml, /data-actor-action-btn="delete"/);
+  assert.doesNotMatch(readonlyHtml, /data-actor-action-btn="import-json"/);
+  assert.match(readonlyHtml, /data-actor-action-btn="export"/);
+});
+
+test('action JSON exchange preserves complete exports and never silently truncates a write batch', () => {
+  const actions = Array.from({ length: 129 }, (_, i) => ({ id: 'action-' + i, name: '动作 ' + i }));
+  const text = '\uFEFF' + serializeActionsJson(actions);
+  assert.deepEqual(parseActionsImportJson(text).actions.map(item => item.id), actions.map(item => item.id));
+  const tooMany = parseActionsImportJson(text, { maxActions: DOCUMENT_BATCH_LIMIT });
+  assert.equal(tooMany.valid, false);
+  assert.deepEqual(tooMany.actions, []);
+  assert.match(tooMany.errors[0], /分批导入/);
+  const batch = actions.slice(0, DOCUMENT_BATCH_LIMIT);
+  assert.equal(parseActionsImportJson(batch, { maxActions: DOCUMENT_BATCH_LIMIT }).actions.length, batch.length);
+});
+
+test('action JSON dialog reads files, rechecks ownership on retry, and protects existing and repeated IDs', async () => {
+  const controls = new Map();
+  const documentNode = {
+    body: { append() {} },
+    createElement: () => Object.assign(new EventTarget(), {
+      querySelector(key) {
+        if (!controls.has(key)) controls.set(key, {});
+        return controls.get(key);
+      },
+      setAttribute() {}, showModal() { this.open = true; }, remove() {},
+      close() { this.open = false; this.dispatchEvent(new Event('close')); },
+    }),
+  };
+  const existing = [{ id: 'strike', name: '已有动作' }];
+  const writes = [];
+  let allowed = false;
+  const dialog = openActionJsonImport({
+    documentNode, actorName: '角色 <one>',
+    currentActions() {
+      if (!allowed) throw Error('权限已变化');
+      return existing;
+    },
+    async onAddActions(rows) {
+      writes.push(rows);
+      if (writes.length === 1) throw Error('写入失败');
+    },
+  });
+  assert.match(dialog.innerHTML, /角色 &lt;one&gt;/);
+  assert.doesNotMatch(dialog.innerHTML, /预设库|世界共享/);
+  const input = dialog.querySelector('input');
+  const text = dialog.querySelector('textarea');
+  const save = dialog.querySelector('[data-act=save]');
+  const error = dialog.querySelector('[role=alert]');
+  input.files = [{ text: async () => serializeActionsJson([existing[0], existing[0]]) }];
+  await input.onchange();
+  assert.equal(input.value, '');
+  assert.equal(JSON.parse(text.value).actions.length, 2);
+  await save.onclick();
+  assert.match(error.textContent, /权限已变化/);
+  assert.equal(writes.length, 0);
+  allowed = true;
+  await save.onclick();
+  assert.match(error.textContent, /写入失败/);
+  assert.ok(dialog.open && !save.disabled);
+  await Promise.all([save.onclick(), save.onclick()]);
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1], writes[0]);
+  assert.deepEqual(writes[1].map(item => item.id), ['strike-copy', 'strike-copy-2']);
+  assert.deepEqual(existing, [{ id: 'strike', name: '已有动作' }]);
+  assert.equal(dialog.open, false);
+  await save.onclick();
+  assert.equal(writes.length, 2);
 });
 
 test('server Phase B: synthetic caster reads actorDelta, action.cast resolves actor > world > preset, and permissions guard action ops', async () => {

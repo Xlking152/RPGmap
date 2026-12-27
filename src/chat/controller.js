@@ -1,15 +1,19 @@
 import { escapeHtml } from '../ui/html.js';
+import { paymentRows } from '../ui/resource-receipt.js';
+import { openDeckEditor } from '../ui/battle/dialog.js';
+import { reactionReport, reactionPending, watchReactions } from '../ui/battle/reaction-dialog.js';
 import { renderIconBadge } from '../ui/icon-badge.js';
 import { ChatStore } from './store.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { readConnectionState } from '../multiplayer/connection-state.js';
 import { chatDestinations, messageChannelLabel, refreshChatDestination } from './channels.js';
 import { activateSidebarPanel } from '../ui/sidebar-navigation.js';
+import { damageDescription } from '../actions/health-types.js';
 import { describeHealth, healthOperationPresentation, healthTypeLabel } from '../health/model.js';
 import {
   applyActionResolutionToState,
   formatActionSummaryText,
-  refundCasterResourceInState,
+  dismissResolution,
   revertActionResolutionInState,
 } from '../actions/resolution.js';
 import { applyActorEditPatchToState } from '../actor/edit-patch.js';
@@ -45,6 +49,9 @@ function installStyles(documentNode) {
     .chat-composer .wide,.chat-selection-hint { grid-column:1/-1; font-size:12px; }
     .chat-action-card { border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius,6px); background:var(--ui-surface,#fff); overflow:hidden; margin-top:4px; }
     .chat-action-card.is-pending { border-color:#d5a85d; }
+    .chat-action-meta.rc-over { padding:7px; background:#fff0de; border-left:3px solid #d47b32; color:#984a1a; border-radius:4px }
+    .rc-log { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:7px 9px; background:#f1f7f5; border-radius:6px }
+    .rc-log button { display:inline-flex; align-items:center; gap:5px; margin-left:auto; background:#136e64; color:white; border:0; padding:6px 9px; font-size:12px; border-radius:5px; cursor:pointer }
     .chat-action-card.is-dismissed, .chat-action-card.is-reverted { opacity:.72; background:var(--ui-surface-alt,#f5f7f9); }
     .chat-action-summary { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px 10px; cursor:pointer; background:var(--ui-surface-alt,#f5f7f9); list-style:none; font-size:13px; }
     .chat-action-summary::-webkit-details-marker { display:none; }
@@ -97,7 +104,6 @@ function installStyles(documentNode) {
     .chat-action-route { font-weight:700; font-size:13px; color:var(--ui-ink,#222c33); }
     .chat-action-breakdown { font-size:12px; line-height:1.45; color:var(--ui-muted,#64717e); padding:3px 6px 3px 8px; border-left:2px solid var(--ui-line,#dce3e8); display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; overflow-wrap:anywhere; }
     .chat-action-breakdown-chip { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; background:var(--ui-surface-alt,#f5f7f9); border:1px solid var(--ui-line,#dce3e8); border-radius:var(--ui-radius-sm,4px); padding:1px 5px; color:var(--ui-ink,#222c33); }
-    .chat-action-health { font-size:12px; font-weight:700; color:var(--ui-ink,#222c33); }
     .chat-action-badges { display:flex; flex-wrap:wrap; gap:4px; }
     .chat-action-review-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px; font-size:11px; }
     .chat-action-review-row input[type="number"] { width:68px; padding:2px 5px; border:1px solid var(--ui-line,#dce3e8); border-radius:4px; font:inherit; }
@@ -387,7 +393,7 @@ function segmentDice(seg) {
   return Array.isArray(seg.roll?.rolls) ? seg.roll.rolls : [];
 }
 
-function formatDamageSegmentLine(seg) {
+function formatDamageSegmentLine(seg, ruleset) {
   const label = seg.label || '伤害';
   const formula = seg.roll?.normalized || seg.roll?.expression || seg.formula || '';
   const dice = Array.isArray(seg.roll?.rolls) && seg.roll.rolls.length ? ` [${seg.roll.rolls.join(', ')}]` : '';
@@ -411,7 +417,7 @@ function formatDamageSegmentLine(seg) {
   if (seg.minimumDamage) parts.push('最低 1 点非致命伤害');
   if (seg.reduced) parts.push(`物理减伤 −${seg.reduced}`);
   if (seg.resisted) parts.push(`能量抗力 −${seg.resisted}`);
-  const tags = [seg.damageType, seg.woundType && seg.woundType !== 'L' ? seg.woundType : ''].filter(Boolean).join('/');
+  const tags = damageDescription(seg, ruleset);
   const exprText = parts.join(' ');
   const finalAmount = seg.amount ?? rawTotal ?? 0;
   return `${label}：${exprText ? `${exprText} → ` : ''}${finalAmount}${tags ? ` (${tags})` : ''}`;
@@ -529,12 +535,12 @@ function formatDamageBreakdownHtml(seg) {
   return `<div class="chat-action-breakdown">${parts.join('')}</div>`;
 }
 
-function renderFvttDamageRollHtml(seg) {
-  const line = formatDamageSegmentLine(seg);
+function renderFvttDamageRollHtml(seg, ruleset) {
+  const line = formatDamageSegmentLine(seg, ruleset);
   const breakdown = formatDamageBreakdownHtml(seg);
   const label = seg.label || '伤害';
   const formula = seg.roll?.normalized || seg.roll?.expression || seg.formula || '';
-  const tags = [seg.damageType, seg.woundType && seg.woundType !== 'L' ? seg.woundType : ''].filter(Boolean).join('/');
+  const tags = damageDescription(seg, ruleset);
   const rolls = segmentDice(seg);
   const sides = inferDieSides(formula, null);
   const diceTray = renderFvttDiceTrayHtml(rolls, sides, '伤害骰面');
@@ -573,15 +579,48 @@ function fallReport(data) {
   return `<div class="chat-action-meta">坠落（伤害手算） · ${escapeHtml(lines.join('、'))}</div>`;
 }
 
-export function actionCardHtml(data, { isGm = false } = {}) {
+// Leaving the preview untouched must preserve the rolled damage segments,
+// including wards and other protections that spend on impact.
+export function reviewOverrides(card) {
+  const rows = [];
+  for (const row of card.querySelectorAll('[data-action-target-row]')) {
+    const override = {};
+    const skip = row.querySelector('[data-action-skip]');
+    if (skip && skip.checked !== skip.defaultChecked) override.skip = skip.checked;
+    for (const field of ['damage','healing']) {
+      const input = row.querySelector(`[data-action-${field}]`);
+      if (input && input.value !== '' && Number.isFinite(Number(input.value)) &&
+          Number(input.value) !== Number(input.defaultValue)) override[field] = Math.max(0, Math.floor(Number(input.value)));
+    }
+    if (Object.keys(override).length) rows.push([row.dataset.actionTargetRow, override]);
+  }
+  return Object.fromEntries(rows);
+}
+
+export function actionCardHtml(data, { isGm = false, statusDefinitions, ruleset } = {}) {
+  if (data?.kind === 'reaction-prompt' && data.reactionWindow) return reactionReport(data, false);
+  if (data?.kind === 'turn-receipt' && data.turnAction?.forced) {
+    return `<div class="chat-action-card" data-resolution-id="${escapeHtml(data.resolutionId)}">
+      <div class="chat-action-summary">${escapeHtml(data.turnAction.label)} · ${escapeHtml(ACTION_STATUS_LABELS[data.status] || '已提交')}</div>
+      ${reactionReport(data, false)}</div>`;
+  }
   if (!data || typeof data !== 'object' || data.kind !== 'action-resolution') return '';
   const status = ACTION_STATUS_LABELS[data.status] ? data.status : 'applied';
-  const statusLabel = ACTION_STATUS_LABELS[status];
+  const reacting = reactionPending(data);
+  const statusLabel = reacting ? '等待反应' : status === 'applied' && data.reactionWindow?.countered ? '已反制' : ACTION_STATUS_LABELS[status];
   const pending = status === 'pending';
   const categoryLabel = ACTION_CATEGORY_LABELS[data.action?.category] || '动作';
   const resolutionId = escapeHtml(String(data.resolutionId || ''));
   const actionName = escapeHtml(data.action?.name || '技能');
   const casterName = escapeHtml(data.caster?.name || '施放者');
+  // During review a spell can introduce a status before it is registered.
+  // Keep the lookup local to the GM's display, never enrich a player receipt.
+  function statusName(op) {
+    if (op.label || !isGm) return op.label || op.statusId;
+    const find = rows => Array.isArray(rows) && rows.find(def => def?.id === op.statusId);
+    const def = find(data.pendingCastStatuses) || find(statusDefinitions);
+    return def?.label || def?.name || op.statusId;
+  }
   const targets = Array.isArray(data.targets) ? data.targets : [];
   const firstTargetName = targets.length > 0 ? escapeHtml(targets[0].targetName || targets[0].tokenId || targets[0].targetId || '目标') : '';
   const summaryRoute = targets.length === 1
@@ -597,7 +636,7 @@ export function actionCardHtml(data, { isGm = false } = {}) {
     const strikes = Array.isArray(target.attackChecks) ? target.attackChecks.filter(Boolean) : [];
 
     const segments = Array.isArray(target.damageSegments) ? target.damageSegments : [];
-    const damageHtml = segments.map(seg => renderFvttDamageRollHtml(seg)).join('');
+    const damageHtml = segments.map(seg => renderFvttDamageRollHtml(seg, ruleset)).join('');
 
     const conditionalLines = (Array.isArray(target.conditionalTriggers) ? target.conditionalTriggers : [])
       .map(item => `联动：${item.label || '触发'}（命中状态：${item.matchedStatusLabel || item.matchedStatusId}）`);
@@ -624,9 +663,9 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       ...applyList.map(op => {
         const dur = op.duration?.remaining ?? op.duration?.value;
         const unit = op.duration?.unit === 'turns' ? '回合' : '轮';
-        return `<span class="chat-action-badge is-buff">+${escapeHtml(op.label || op.statusId)}${dur ? ` ${escapeHtml(String(dur))}${unit}` : ''}</span>`;
+        return `<span class="chat-action-badge is-buff">+${escapeHtml(statusName(op))}${dur ? ` ${escapeHtml(String(dur))}${unit}` : ''}</span>`;
       }),
-      ...removeList.map(op => `<span class="chat-action-badge is-remove">-${escapeHtml(op.label || op.statusId)}</span>`),
+      ...removeList.map(op => `<span class="chat-action-badge is-remove">-${escapeHtml(statusName(op))}</span>`),
     ].join('');
 
     const dmgValue = Math.max(0, Number(target.appliedDamage ?? target.totalDamage ?? 0) || 0);
@@ -708,19 +747,24 @@ export function actionCardHtml(data, { isGm = false } = {}) {
   </div>` : '';
 
   const resource = data.resourceConsumed || null;
-  const resourceLine = resource ? `<div class="chat-action-meta">消耗：${escapeHtml(resource.label || '资源')} ×${escapeHtml(String(resource.amount || 1))}${resource.forced ? '（强制施放）' : `（${escapeHtml(String(resource.beforeCurrent))} → ${escapeHtml(String(resource.afterCurrent))}）`}${data.resourcesRefunded ? ' · <strong>已返还资源</strong>' : ''}</div>` : '';
+  const paid = resource || data.reactionWindow?.entries.find(e => e.resourceConsumed)?.resourceConsumed;
+  const payments = paymentRows(resource);
+  const resourceLine = payments.map(({ name, amount, temporary, balance, forced }) => {
+    const suffix = [balance, forced && '强制施放'].filter(Boolean).join(' · ');
+    return `<div class="chat-action-meta">${temporary ? '临时修正' : '消耗'}　${escapeHtml(name)} ×${escapeHtml(String(amount))}${suffix ? `（${escapeHtml(suffix)}）` : ''}${data.resourcesRefunded ? ' · <strong>已返还资源</strong>' : ''}</div>`;
+  }).join('');
 
   let reviewFooter = '';
   if (pending) {
     reviewFooter = isGm
       ? `<div class="chat-action-actions" data-action-controls="${resolutionId}">
-          <button type="button" class="primary" data-action-resolve="apply" data-resolution-id="${resolutionId}">应用结算</button>
-          <button type="button" data-action-resolve="dismiss" data-resolution-id="${resolutionId}">取消${resource ? '（返还资源）' : ''}</button>
+          <button type="button" class="primary" data-action-resolve="apply" data-resolution-id="${resolutionId}">${reacting?'直接结算':'应用结算'}</button>
+          <button type="button" data-action-resolve="dismiss" data-resolution-id="${resolutionId}">取消${paid ? '（返还资源）' : ''}</button>
         </div>`
       : '<div class="chat-action-meta">等待 GM 审批结算…</div>';
   } else if (status === 'applied' && isGm) {
-    const refundCheck = resource
-      ? `<label class="rpg-action-inline-check"><input type="checkbox" data-action-undo-refund="${resolutionId}" checked> 同时返还已消耗资源（${escapeHtml(resource.label || '资源')} ×${escapeHtml(String(resource.amount || 1))}）</label>`
+    const refundCheck = paid
+      ? `<label class="rpg-action-inline-check"><input type="checkbox" data-action-undo-refund="${resolutionId}" checked> 同时返还已消耗资源${data.reactionWindow?'（包含反应消耗）':`（${escapeHtml(paid.label || '资源')} ×${escapeHtml(String(paid.amount || 1))}）`}</label>`
       : '';
     reviewFooter = `<div class="chat-action-actions" data-action-undo-bar="${resolutionId}">
         ${data.resolvedBy?.name ? `<span class="chat-action-meta" style="margin-right:auto;align-self:center;">结算者：${escapeHtml(data.resolvedBy.name)}</span>` : ''}
@@ -738,7 +782,8 @@ export function actionCardHtml(data, { isGm = false } = {}) {
     const refundNote = resource ? (data.resourcesRefunded ? ' · 已返还资源' : ' · 未返还资源') : '';
     reviewFooter = `<div class="chat-action-meta">已由 ${escapeHtml(data.revertedBy?.name || 'GM')} 撤回${refundNote}</div>`;
   } else if (status === 'dismissed') {
-    reviewFooter = `<div class="chat-action-meta">${data.resolvedBy?.name ? `已由 ${escapeHtml(data.resolvedBy.name)} 取消` : '已取消'}${resource && data.resourcesRefunded ? ' · 已返还资源' : ''}</div>`;
+    const note = data.refundIncomplete ? ` · ${escapeHtml(data.refundNote)}` : paid && data.resourcesRefunded ? ' · 已返还资源' : '';
+    reviewFooter = `<div class="chat-action-meta">${data.resolvedBy?.name ? `已由 ${escapeHtml(data.resolvedBy.name)} 取消` : '已取消'}${note}</div>`;
   } else if (data.resolvedBy?.name) {
     reviewFooter = `<div class="chat-action-meta">结算者：${escapeHtml(data.resolvedBy.name)}</div>`;
   }
@@ -748,15 +793,16 @@ export function actionCardHtml(data, { isGm = false } = {}) {
       ${data.quickSpell ? renderIconBadge(data.action, { size: 26 }) : ''}
       <span class="chat-action-badge is-${escapeHtml(status)}">${escapeHtml(statusLabel)}</span>
       <span class="chat-action-badge">${escapeHtml(categoryLabel)}</span>
-      ${resource ? `<span class="chat-action-badge is-cost">${escapeHtml(resource.label || '资源')}×${escapeHtml(String(resource.amount || 1))}</span>` : ''}
+      ${payments.map(row => `<span class="chat-action-badge is-cost">${escapeHtml(row.name)}×${escapeHtml(String(row.amount))}</span>`).join('')}
       <strong>${actionName}</strong>
       <span class="chat-action-route">${summaryRoute}</span>
     </summary>
     <div class="chat-action-body">
       ${data.action?.description ? `<div class="chat-action-meta">${escapeHtml(data.action.description)}</div>` : ''}
+      ${reactionReport(data, isGm)}
       ${resourceLine}
       ${data.quickSpell && isGm && Array.isArray(data.gmNotes) && data.gmNotes.length ? `<div class="spell-guide">主持人裁定 · ${escapeHtml(data.gmNotes.join(' '))}</div>` : ''}
-      ${targetHtml || '<div class="chat-action-meta">无命中目标</div>'}
+      ${targetHtml || (data.reactionWindow?.countered ? '<div class="chat-action-meta">法术已被反制，未应用效果</div>' : '<div class="chat-action-meta">无命中目标</div>')}
       ${terrainHtml}
       ${reviewFooter}
     </div>
@@ -817,6 +863,9 @@ function pendingRollCardHtml(data) {
 }
 
 function messageCardSignature(message, isGm, canApplyInit = false, pendingReveal = false) {
+  const data = message?.data;
+  if (data?.reactionWindow) return JSON.stringify([data.kind, isGm, data.status, data.reactionWindow.closed,
+    data.reactionWindow.entries.map(e=>[e.tokenId,e.status,e.label,e.identification?.total,e.counterCheck?.total])]);
   if (message?.type === 'combat' && message?.data?.kind === 'action-resolution') {
     return `${message.type}:${message.data.status || ''}:${message.data.resolvedAt || ''}:${message.data.revertedAt || ''}:${message.data.resourcesRefunded ? 'r1' : 'r0'}:${isGm ? 'gm' : 'p'}:${message.text || ''}`;
   }
@@ -829,15 +878,15 @@ function messageCardSignature(message, isGm, canApplyInit = false, pendingReveal
   return `${message?.type || ''}:${message?.text || ''}:${isGm ? 'gm' : 'p'}`;
 }
 
-function messageHtml(message, { isGm = false, canApplyInitiativeFor = null, pendingReveal = false } = {}) {
+function messageHtml(message, { isGm = false, canApplyInitiativeFor = null, pendingReveal = false, statusDefinitions, ruleset } = {}) {
   const canApplyInit = message.type === 'roll' && message.data?.rollKind === 'initiative' && message.data?.tokenId
     ? Boolean(typeof canApplyInitiativeFor === 'function' ? canApplyInitiativeFor(message.data.tokenId) : canApplyInitiativeFor === true)
     : false;
   const rollHtml = message.type === 'roll'
     ? (pendingReveal ? pendingRollCardHtml(message.data) : rollCardsHtml(message.data, { canApplyInitiativeFor }))
     : '';
-  const actionHtml = message.type === 'combat' && message.data?.kind === 'action-resolution'
-    ? actionCardHtml(message.data, { isGm })
+  const actionHtml = message.type === 'combat' && ['action-resolution','reaction-prompt','turn-receipt'].includes(message.data?.kind)
+    ? actionCardHtml(message.data, { isGm, statusDefinitions, ruleset })
     : '';
   const editRequestHtml = message.data?.kind === 'actor-edit-request'
     ? actorEditRequestCardHtml(message.data, { isGm })
@@ -859,6 +908,64 @@ function createMessageNode(documentNode, message, options = {}) {
   const template = documentNode.createElement('template');
   template.innerHTML = messageHtml(message, options).trim();
   return template.content.firstElementChild;
+}
+
+// Both the chat log and the floating attack receipt address one committed
+// resolution. Re-read the document and the permission at confirmation time.
+export function createCombatUndo(api) {
+  const pending = new Set();
+  return async function undoCombat({ resolutionId, refundResources = true } = {}) {
+    const connection = readConnectionState(api);
+    const state = readRuntimeState(api);
+    if (state.audienceProjection || (connection?.connected && connection.session?.role !== 'gm')) {
+      throw new Error('只有 GM 可以撤回战斗行为');
+    }
+    if (!connection?.connected && (connection?.retainsServerState || connection?.joining || connection?.resuming ||
+      connection?.session?.role === 'player' || api.isLocalWorldActive?.() === false)) {
+      throw new Error('请在重新连接后撤回战斗行为');
+    }
+    if (pending.has(resolutionId)) throw new Error('正在撤回该战斗行为');
+    const messages = state.preferences?.chatSystem?.messages || [];
+    const index = messages.findIndex(item => item?.type === 'combat' && item.data?.kind === 'action-resolution'
+      && item.data.resolutionId === resolutionId);
+    const data = messages[index]?.data;
+    if (!resolutionId || data?.status !== 'applied') throw new Error('未找到可撤回的已结算战报');
+    const sceneId = state.preferences.worldV2?.activeSceneId;
+    if (sceneId && [messages[index].sceneId, data.sceneId].some(id => id && id !== sceneId)) {
+      throw new Error('请在本次结算的场景中撤销');
+    }
+    if (data.directWeapon && messages.some(m => m.data?.parentCast === resolutionId &&
+      ['applied','pending'].includes(m.data.status))) throw new Error('请先撤销或驳回本次攻击的后续战报');
+    pending.add(resolutionId);
+    try {
+      if (data.quickSpell || data.activeCard) {
+        const ability = Boolean(data.activeCard);
+        return await api.world.performOperations([{ type: ability ? 'scene.ability' : 'scene.spell.undo', payload: {
+          sceneId: api.tokens.getActiveSceneId(), resolutionId, refundResources, ...(ability && { action: 'undo' }),
+        } }], { source: ability ? 'ability:undo' : 'spell:undo' });
+      }
+      if (connection?.connected) return await api.multiplayer.undoAction({ resolutionId, refundResources });
+      const now = new Date().toISOString();
+      const reverted = revertActionResolutionInState(state, data, {
+        refundResources, now, ruleset: api.ruleset, revertedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
+      });
+      const next = reverted.state.preferences.chatSystem.messages;
+      next[index].data = reverted.resolution;
+      next[index].text = formatActionSummaryText(reverted.resolution);
+      const payments = paymentRows(reverted.resolution.resourceConsumed);
+      const note = !payments.length ? '' : reverted.resolution.resourcesRefunded
+        ? `（已返还 ${payments.map(row => `${row.name} ×${row.amount}`).join('、')}）` : '（未返还资源）';
+      next.push({
+        id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
+        type: 'system', text: `本地 GM 撤回了【${data.action?.name || '技能'}】${note}`,
+        createdAt: now, sender: { id: 'offline', name: '本地 GM', role: 'gm' },
+      });
+      await api.commitState(reverted.state, { source: 'action:undo', render: true });
+      api.emit?.('chat:change', {});
+    } finally {
+      pending.delete(resolutionId);
+    }
+  };
 }
 
 export function createChatController({ selection } = {}) {
@@ -935,8 +1042,10 @@ export function createChatController({ selection } = {}) {
       }
 
       const isGmUser = () => {
-        const multiplayer = api.multiplayer?.getStatus?.();
-        return !multiplayer?.connected || multiplayer.session?.role === 'gm';
+        const net = readConnectionState(api);
+        if (net?.connected) return net.session?.role === 'gm';
+        return !(net?.joining || net?.resuming || net?.retainsServerState || net?.session?.role === 'player' ||
+          readRuntimeState(api).audienceProjection || api.isLocalWorldActive?.() === false);
       };
       const canApplyInitiativeFor = tokenId => Boolean(
         api.combat?.canManage?.() && api.combat?.hasToken?.(tokenId),
@@ -949,6 +1058,7 @@ export function createChatController({ selection } = {}) {
         const shouldStickToBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 36;
         const expectedIds = new Set(messages.map(message => String(message.id)));
         const isGm = isGmUser();
+        const statusDefinitions = isGm ? currentWorld?.statusDefinitions : undefined;
         for (const node of log.querySelectorAll('[data-chat-message-id]')) {
           if (!expectedIds.has(String(node.dataset.chatMessageId))) node.remove();
         }
@@ -971,10 +1081,10 @@ export function createChatController({ selection } = {}) {
             const prevNode = existing.get(id);
             let node = prevNode;
             if (!node) {
-              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor, pendingReveal });
+              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor, pendingReveal, statusDefinitions, ruleset: api.ruleset });
             } else if (node.dataset.chatCardSig !== sig) {
               const wasOpen = Boolean(node.querySelector('details')?.open);
-              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor, pendingReveal });
+              node = createMessageNode(documentNode, message, { isGm, canApplyInitiativeFor, pendingReveal, statusDefinitions, ruleset: api.ruleset });
               const nextDetails = node.querySelector('details');
               if (nextDetails) nextDetails.open = wasOpen;
               prevNode.replaceWith(node);
@@ -1104,6 +1214,7 @@ export function createChatController({ selection } = {}) {
         healing: (text, data = null) => append('healing', text, data),
         roll: (text, data = null) => append('roll', text, data),
         activate: activateChat,
+        undoCombat: createCombatUndo(api),
       };
 
       chatTab.addEventListener('click', activateChat);
@@ -1143,65 +1254,12 @@ export function createChatController({ selection } = {}) {
           const refundBox = card.querySelector(`[data-action-undo-refund="${resolutionId}"]`);
           const refundResources = refundBox ? refundBox.checked === true : true;
           undoConfirm.disabled = true;
-          const multiplayer = api.multiplayer?.getStatus?.();
-          const ability = card.hasAttribute('data-active-card');
-          const quick = ability || card.hasAttribute('data-quick-spell');
-          if (quick || (multiplayer?.connected && typeof api.multiplayer?.undoAction === 'function')) {
-            const request = quick
-              ? api.world.performOperations([{ type: ability ? 'scene.ability' : 'scene.spell.undo', payload: {
-                sceneId: api.tokens.getActiveSceneId(), resolutionId, refundResources, ...(ability && { action: 'undo' }),
-              } }], { source: ability ? 'ability:undo' : 'spell:undo' })
-              : api.multiplayer.undoAction({ resolutionId, refundResources });
-            void request
-              .then(() => { status('已撤回战斗行为'); })
-              .catch(error => {
-                undoConfirm.disabled = false;
-                status(`撤回失败：${error?.message || error}`);
-              });
-          } else {
-            const state = api.getState();
-            const messages = state?.preferences?.chatSystem?.messages || [];
-            const msgIndex = messages.findIndex(item => item?.type === 'combat' && item?.data?.resolutionId === resolutionId);
-            if (msgIndex < 0 || messages[msgIndex].data?.status !== 'applied') {
-              undoConfirm.disabled = false;
-              status('未找到可撤回的已结算战报');
-              return;
-            }
-            const now = new Date().toISOString();
-            try {
-              const reverted = revertActionResolutionInState(state, messages[msgIndex].data, {
-                refundResources,
-                now,
-                ruleset: api.ruleset,
-                revertedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
-              });
-              const targetMsg = reverted.state.preferences.chatSystem.messages[msgIndex];
-              targetMsg.data = reverted.resolution;
-              targetMsg.text = formatActionSummaryText(reverted.resolution);
-              const resLabel = reverted.resolution.resourceConsumed?.label;
-              const refundNote = resLabel ? (reverted.resolution.resourcesRefunded ? `（已返还 ${resLabel} ×${reverted.resolution.resourceConsumed.amount || 1}）` : '（未返还资源）') : '';
-              reverted.state.preferences.chatSystem.messages.push({
-                id: `msg-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`,
-                type: 'system',
-                text: `本地 GM 撤回了【${reverted.resolution.action?.name || '技能'}】${refundNote}`,
-                createdAt: now,
-                sender: { id: 'offline', name: '本地 GM', role: 'gm' },
-              });
-              Promise.resolve(api.commitState(reverted.state, { source: 'action:undo', render: true }))
-                .then(() => {
-                  store.load();
-                  renderLog();
-                  status(`已撤回【${reverted.resolution.action?.name || '技能'}】${refundNote}`);
-                })
-                .catch(error => {
-                  undoConfirm.disabled = false;
-                  status(`撤回失败：${error?.message || error}`);
-                });
-            } catch (error) {
+          void api.chat.undoCombat({ resolutionId, refundResources })
+            .then(() => status('已撤回战斗行为'))
+            .catch(error => {
               undoConfirm.disabled = false;
               status(`撤回失败：${error?.message || error}`);
-            }
-          }
+            });
           return;
         }
         const editReviewBtn = event.target.closest?.('[data-actor-edit-review]');
@@ -1284,97 +1342,53 @@ export function createChatController({ selection } = {}) {
           if (!isGmUser()) { status('只有 GM 可以审批或修改待结算战报'); return; }
           const controls = [...card.querySelectorAll('[data-action-resolve]')];
           controls.forEach(btn => { btn.disabled = true; });
-          const targetOverrides = {};
-          for (const row of card.querySelectorAll('[data-action-target-row]')) {
-            const targetId = row.dataset.actionTargetRow;
-            const skip = row.querySelector('[data-action-skip]')?.checked === true;
-            const dmgInput = row.querySelector('[data-action-damage]');
-            const healInput = row.querySelector('[data-action-healing]');
-            const override = { skip };
-            if (dmgInput && Number.isFinite(Number(dmgInput.value))) {
-              override.damage = Math.max(0, Math.floor(Number(dmgInput.value)));
-            }
-            if (healInput && Number.isFinite(Number(healInput.value))) {
-              override.healing = Math.max(0, Math.floor(Number(healInput.value)));
-            }
-            targetOverrides[targetId] = override;
-          }
+          const targetOverrides = reviewOverrides(card);
           const terrainCheck = card.querySelector('[data-action-terrain]');
           const applyTerrain = terrainCheck ? terrainCheck.checked === true : undefined;
-          const multiplayer = api.multiplayer?.getStatus?.();
-          if (multiplayer?.connected && typeof api.multiplayer?.resolveAction === 'function') {
-            void api.multiplayer.resolveAction({
-              resolutionId,
-              decision,
-              targetOverrides,
-              ...(applyTerrain !== undefined ? { applyTerrain } : {}),
-            }).then(() => {
-              status(decision === 'dismiss' ? '已取消待审批结算单' : '结算已应用并落盘');
-            }).catch(error => {
-              controls.forEach(btn => { btn.disabled = false; });
-              status(`审批失败：${error?.message || error}`);
-            });
-          } else {
-            const state = api.getState();
-            const messages = state?.preferences?.chatSystem?.messages || [];
-            const msgIndex = messages.findIndex(item => item?.type === 'combat' && item?.data?.resolutionId === resolutionId);
-            if (msgIndex < 0 || messages[msgIndex].data?.status !== 'pending') {
-              controls.forEach(btn => { btn.disabled = false; });
-              status('未找到待审批结算单或已处理');
+          const connected = !!api.multiplayer?.getStatus?.()?.connected;
+          const resolve = async (allowUnrefunded = false) => {
+            if (!isGmUser() || connected !== !!api.multiplayer?.getStatus?.()?.connected) throw new Error('连接已变化，请重新确认');
+            if (connected) {
+              await api.multiplayer.resolveAction({ resolutionId, decision, targetOverrides,
+                ...(allowUnrefunded && { allowUnrefunded }), ...(applyTerrain !== undefined && { applyTerrain }) });
+            } else {
+              const state = api.getState();
+              const messages = state?.preferences?.chatSystem?.messages || [];
+              const index = messages.findIndex(m => m.type === 'combat' && m.data?.resolutionId === resolutionId);
+              const data = messages[index]?.data;
+              if (data?.status !== 'pending') throw new Error('未找到待审批结算单或已处理');
+              const context = { now: new Date().toISOString(), ruleset: api.ruleset,
+                resolvedBy: { id: 'offline', name: '本地 GM', role: 'gm' } };
+              const next = decision === 'dismiss'
+                ? dismissResolution(state, data, { ...context, allowUnrefunded })
+                : applyActionResolutionToState(state, data, { ...context, mapPackage: api.mapPackage,
+                    source: { role: 'offline', authoritativeAction: true }, targetOverrides, applyTerrain });
+              const msg = next.state.preferences.chatSystem.messages[index];
+              msg.data = next.resolution;
+              msg.text = formatActionSummaryText(next.resolution);
+              await api.commitState(next.state, { source: 'action:resolve', render: true });
+              store.load();
+              renderLog();
+            }
+            status(decision === 'dismiss' ? '已取消待审批结算单' : '结算已应用并落盘');
+          };
+          const reset = () => controls.forEach(btn => { btn.disabled = false; });
+          void resolve().catch(error => {
+            if (decision === 'dismiss' && error?.code === 'resolution_refund_conflict') {
+              const dlg = openDeckEditor(documentNode, { title: '部分资源无法返还', glyph: 'backpack',
+                subtitle: '取消本次结算', ok: '仍然取消结算', cancelLabel: '返回', nested: true, onClose: reset,
+                onSubmit: async () => {
+                  if (!card.isConnected) throw new Error('战报已更新，请重新确认');
+                  await resolve(true);
+                  return true;
+                } });
+              dlg.area.textContent = '建议先恢复原棋子和资源。继续会返还仍能核对的消耗，其余记入战报，由 GM 手动核对。';
+              dlg.dialog.querySelector('footer [data-bd-cancel]').focus();
               return;
             }
-            const now = new Date().toISOString();
-            try {
-              let nextState;
-              let nextData;
-              if (decision === 'dismiss') {
-                const origData = messages[msgIndex].data;
-                let baseState = structuredClone(state);
-                let refunded = false;
-                if (origData?.resourceConsumed && !origData.resourcesRefunded) {
-                  const res = refundCasterResourceInState(baseState, origData.resourceConsumed, { ruleset: api.ruleset });
-                  baseState = res.state;
-                  refunded = res.refunded;
-                }
-                nextState = baseState;
-                nextData = {
-                  ...structuredClone(nextState.preferences.chatSystem.messages[msgIndex].data),
-                  status: 'dismissed',
-                  resolvedAt: now,
-                  resolvedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
-                  ...(refunded ? { resourcesRefunded: true, refundNote: '已自动返还消耗资源' } : {}),
-                };
-              } else {
-                const applied = applyActionResolutionToState(state, messages[msgIndex].data, {
-                  now,
-                  ruleset: api.ruleset,
-                  mapPackage: api.mapPackage,
-                  source: { role: 'offline', authoritativeAction: true },
-                  targetOverrides,
-                  applyTerrain,
-                  resolvedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
-                });
-                nextState = applied.state;
-                nextData = applied.resolution;
-              }
-              const targetMsg = nextState.preferences.chatSystem.messages[msgIndex];
-              targetMsg.data = nextData;
-              targetMsg.text = formatActionSummaryText(nextData);
-              Promise.resolve(api.commitState(nextState, { source: 'action:resolve', render: true }))
-                .then(() => {
-                  store.load();
-                  renderLog();
-                  status(decision === 'dismiss' ? '已取消待审批结算单' : '结算已应用并落盘');
-                })
-                .catch(error => {
-                  controls.forEach(btn => { btn.disabled = false; });
-                  status(`审批失败：${error?.message || error}`);
-                });
-            } catch (error) {
-              controls.forEach(btn => { btn.disabled = false; });
-              status(`审批失败：${error?.message || error}`);
-            }
-          }
+            reset();
+            status(`审批失败：${error?.message || error}`);
+          });
           return;
         }
         const mode = event.target.closest?.('[data-chat-mode]')?.dataset.chatMode;
@@ -1507,7 +1521,7 @@ export function createChatController({ selection } = {}) {
         }
       });
 
-      const off = [];
+      const off = [watchReactions(api, documentNode, log)];
       const selectionOff = selection?.subscribe?.(() => {
         if (composerMode === 'damage' || composerMode === 'healing') renderComposer();
       });

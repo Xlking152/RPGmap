@@ -23,13 +23,14 @@ test('static variants have accurate lengths, preserve cold GET/HEAD bytes and ne
   const source = Buffer.from('.panel{display:grid}'.repeat(600));
   const asset = path.join(dir, 'panel-12345678.css');
   await writeFile(asset, source);
+  await writeFile(path.join(dir, 'index.html'), '<main id="app"></main>');
   await writeFile(path.join(dir, 'state.json'), JSON.stringify({ value: 'room'.repeat(200) }));
   const catalogue = Buffer.from(JSON.stringify({ messages: ['查看说明'], styles: ['.unit { color: red; }'.repeat(60)] }));
   const names = ['zh-CN-abc012345678.json', 'rules-catalogues-ab_C-019.json', 'dice-shaders-AE8Wh3QJ.json', 'state-12345678.json', 'zh-CN-abc01234.json'];
   for (const name of names) await writeFile(path.join(dir, name), catalogue);
   const server = createServer((req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1);
-    const file = names.includes(name) ? path.join(dir, name) : name === 'state' ? path.join(dir, 'state.json') : asset;
+    const file = name === 'index.html' || names.includes(name) ? path.join(dir, name) : name === 'state' ? path.join(dir, 'state.json') : asset;
     void servePublicFile(req, res, file,
       { compress: req.url !== '/plain' && !req.url.endsWith('?package') }).catch(() => { res.writeHead(500); res.end(); });
   });
@@ -48,6 +49,12 @@ test('static variants have accurate lengths, preserve cold GET/HEAD bytes and ne
     });
   }
   const [zipped, second, head, identity] = await Promise.all([read(), read(), read('/', 'gzip', 'HEAD'), read('/', 'identity')]);
+  for (const method of ['GET', 'HEAD']) {
+    const entry = await read('/index.html', 'gzip', method);
+    assert.equal(entry.status, 200);
+    assert.equal(entry.headers['cache-control'], 'no-store');
+  }
+  assert.equal(zipped.headers['cache-control'], 'public, max-age=3600');
   assert.equal(zipped.status, 200);
   assert.deepEqual(zipped.body, second.body);
   assert.deepEqual(gunzipSync(zipped.body), source);

@@ -14,7 +14,7 @@ import { minimalRuleset } from '../src/rulesets/minimal/index.js';
 import { buildRulesetPackage } from './build-ruleset.mjs';
 import { closeOwnedBrowser, rejectPendingCdp } from './owned-browser-close.mjs';
 
-const resources = resolve('artifact/desktop-stage/resources');
+const resources = resolve(process.env.RPGMAP_CARD_RESOURCES || 'artifact/desktop-stage/resources');
 const script = join(resources,'server/server.mjs');
 const app = join(resources,'app');
 const chrome = process.env.RPGMAP_CHROME || join(process.env.ProgramFiles || 'C:/Program Files','Google/Chrome/Application/chrome.exe');
@@ -164,7 +164,7 @@ async function exercise(rule) {
   if (rule.id === 'pf1e') {
     const start = performance.now();
     await open('[data-compendium-browser-tool]');
-    await wait('[data-cb-item-id]');
+    await wait('[data-cb-folder]');
     times.normal = Math.round(performance.now()-start);
     const opened = performance.now();
     await open('[data-cb-cards]');
@@ -228,9 +228,11 @@ async function sample(send,origin,room,since) {
   result.encoded = scripts.reduce((n,e)=>n+e.encoded,0);
   result.decoded = scripts.reduce((n,e)=>n+e.decoded,0);
   result.joinKiB = await heap();
+  result.joinDom = await send('Memory.getDOMCounters');
   if (!switching) {
     result.use = await evaluate(exercise,result.rule);
     result.closedKiB = await heap();
+    result.closedDom = await send('Memory.getDOMCounters');
     result.assets = await evaluate(resourcesUsed);
     if (id==='pf1e') {
       const cards = result.assets.filter(e=>e.path.endsWith('/compendiums/cards'));
@@ -239,6 +241,7 @@ async function sample(send,origin,room,since) {
     await evaluate(()=>{document.querySelector('#app').rpgMapApp.destroy();});
     await delay(140);
     result.afterKiB = await heap();
+    result.afterDom = await send('Memory.getDOMCounters');
   }
   return result;
 }

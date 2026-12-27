@@ -15,6 +15,8 @@ import { applyPartyRequest, playerSceneId, routeMessage, validateGroups } from '
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
 import { dueSpellEffects, applySpellRounds, stabilizeParticipant } from '../actions/spell-round.js';
 import { applyAbilityCastToState, applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
+import { applyReaction, replaceReactionCards } from '../actions/reaction-window.js';
+import { retainChat } from '../chat/model.js';
 import { groupCheck } from '../dice/group-check.js';
 import { resolveActorEffects, resolveStatuses } from '../status/model.js';
 import { applySceneWeapon } from '../actions/weapon-attack.js';
@@ -160,6 +162,7 @@ const OPERATION_TYPES = new Set([
   'scene.area.resolve',
   'scene.area.undo',
   'scene.spell.cast',
+  'scene.reaction',
   'scene.maneuver',
   'scene.weapon',
   'scene.ability',
@@ -862,11 +865,19 @@ function applyCanonicalOperation(state, operation, context = {}) {
 
   if (type === 'world.settings.patch') {
     const patch = object(payload.patch, 'world.settings.patch.patch');
-    const allowed = new Set(['combatResolutionMode', 'distanceUnit', 'playerSheetEditMode', 'infiniteAmmo']);
+    const allowed = new Set(['combatResolutionMode', 'distanceUnit', 'playerSheetEditMode', 'infiniteAmmo', 'reactionCards', 'swiftConversion']);
     for (const key of Object.keys(patch)) {
       if (!allowed.has(key)) fail(`Unsupported World setting: ${key}`, 'world_setting_forbidden');
     }
     const next = { ...(plainObject(world.settings) ? world.settings : {}) };
+    if (Object.hasOwn(patch, 'swiftConversion')) {
+      if (!['gm','offline'].includes(context.source?.role) || !context.ruleset?.combat?.actionBudget ||
+          typeof patch.swiftConversion !== 'boolean') fail('不可设置此房规', 'world_setting_forbidden');
+      next.swiftConversion = patch.swiftConversion;
+    }
+    if (Object.hasOwn(patch, 'reactionCards')) {
+      next.reactionCards = replaceReactionCards(state, patch.reactionCards, context);
+    }
     if (Object.hasOwn(patch, 'combatResolutionMode')) {
       const mode = String(patch.combatResolutionMode || '').trim();
       if (!['auto', 'gm-review'].includes(mode)) {
@@ -1444,7 +1455,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
           token: { ...token, ...to }, origin: to,
           waypoints: [...member.waypoints.slice(0,-1).reverse(), from].map(p => ({ x:p.x, y:p.y, elevationMeters:to.elevationMeters })),
         } : { token, origin: from, waypoints: member.waypoints };
-        const validation = context.validateTokenMovePath({ state, world, ...args,
+        const validation = context.validateTokenMovePath({ state, world, ...args, operationType: 'token.undoMove',
           scene: { ...scene, settings: { ...scene.settings, movementBudgetMetersPerTurn: null } },
           movementMode: member.movementMode });
         if (replay && (validation?.supportedRoute?.at(-1)?.floorId !== token.floorId ||
@@ -1690,9 +1701,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
     Object.assign(state, applied.state);
     return applied.result;
   }
-  if (type === 'scene.spell.cast' || type === 'scene.spell.undo') {
+  if (type === 'scene.reaction' || type === 'scene.spell.cast' || type === 'scene.spell.undo') {
     const mapPackage = operationMapForScene(context, activeScene(world));
-    const apply = type === 'scene.spell.cast' ? applySpellCastToState : undoSpellCast;
+    const apply = type === 'scene.reaction' ? applyReaction : type === 'scene.spell.cast' ? applySpellCastToState : undoSpellCast;
     const applied = apply(state, payload, { ...context, mapPackage });
     Object.assign(state, applied.state);
     const featureIds = applied.resolution.terrain?.affectedFeatureIds;
@@ -2151,6 +2162,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return { action: type, sceneId: String(scene.id), partyId, dirtyBounds };
   }
 
+  if ((type === 'combat.advance' || type === 'combat.replace') &&
+      state.preferences.combatSystem?.combat?.state === 'active' &&
+      state.preferences.chatSystem?.messages?.some(({ data }) => data?.sceneId === world.activeSceneId &&
+        data.status === 'pending' && data.reactionWindow && !data.reactionWindow.closed)) {
+    fail('尚有反应未处理，请先在战报中回应或由 GM 直接结算', 'reaction_pending');
+  }
   if (type === 'combat.replace') {
     state.preferences.combatSystem = clone(object(payload.combatSystem, 'combatSystem'));
     return { action: type };
@@ -2233,13 +2250,13 @@ function applyCanonicalOperation(state, operation, context = {}) {
       ? state.preferences.chatSystem.messages
       : [];
     messages.push(clone(message));
-    if (messages.length > 500) messages.splice(0, messages.length - 500);
+    retainChat(messages);
     state.preferences.chatSystem.messages = messages;
     return { action: type, chatId: String(message.id) };
   }
 
   if (type === 'chat.clear') {
-    state.preferences.chatSystem = { schemaVersion: 1, messages: [] };
+    state.preferences.chatSystem = { schemaVersion: 1, messages: retainChat([...(state.preferences.chatSystem?.messages || [])], true) };
     return { action: type };
   }
 
@@ -2352,7 +2369,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
       }
       results.push(applyCanonicalOperation(state, operation, operationContext));
       if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.') || operation.type.startsWith('scene.spell.')
-        || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear', 'scene.maneuver', 'scene.weapon', 'scene.ability'].includes(operation.type)) {
+        || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear', 'scene.maneuver', 'scene.weapon', 'scene.ability', 'scene.reaction'].includes(operation.type)) {
         entityProjectionDirty = true;
       }
       if (generated.length) {
@@ -2374,7 +2391,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
   }
   const shouldRecheckMovement = operations.some(operation => operation.type.startsWith('actor.')
     || operation.type.startsWith('scene.spell.')
-    || operation.type === 'scene.weapon' || operation.type === 'scene.ability'
+    || operation.type === 'scene.weapon' || operation.type === 'scene.ability' || operation.type === 'scene.reaction'
     || operation.type.startsWith('status.')
     || ['token.actorDelta.replace', 'token.upsert', 'token.create'].includes(operation.type));
   const movementAdjudicationChanged = shouldRecheckMovement
@@ -2446,6 +2463,9 @@ export function createWorldOperationPatch(beforeState, afterState, { trustedCano
     patch.world.activeSceneId = String(afterWorld.activeSceneId ?? '');
   }
   patch.world.updatedAt = String(afterWorld.updatedAt || new Date().toISOString());
+  // Review mode and ammunition policy belong to the World, not the scene.
+  // They must survive a restart before the next full WAL checkpoint.
+  if (!same(beforeWorld.settings, afterWorld.settings)) patch.world.settings = clone(afterWorld.settings ?? null);
   if (!same(beforeWorld.sceneRouting, afterWorld.sceneRouting)) patch.world.sceneRouting = clone(afterWorld.sceneRouting || null);
   if (beforeWorld.ruleCardPacks !== afterWorld.ruleCardPacks && !same(beforeWorld.ruleCardPacks,afterWorld.ruleCardPacks)) {
     patch.world.ruleCardPacks = clone(afterWorld.ruleCardPacks || []);
@@ -2531,6 +2551,8 @@ export function applyWorldOperationPatch(rawState, rawPatch, { mutate = false, p
   if (worldPatch.name !== undefined) world.name = String(worldPatch.name);
   if (worldPatch.activeSceneId !== undefined) world.activeSceneId = String(worldPatch.activeSceneId);
   if (worldPatch.updatedAt !== undefined) world.updatedAt = String(worldPatch.updatedAt);
+  if (worldPatch.settings === null) delete world.settings;
+  else if (worldPatch.settings !== undefined) world.settings = clone(object(worldPatch.settings, 'patch.world.settings'));
   if (worldPatch.sceneRouting === null) delete world.sceneRouting;
   else if (worldPatch.sceneRouting) world.sceneRouting = clone(worldPatch.sceneRouting);
   if (worldPatch.ruleCardPacks !== undefined) {

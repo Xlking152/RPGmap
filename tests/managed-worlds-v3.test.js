@@ -15,22 +15,71 @@ import { infiniteHorrorRuleset as ruleset } from '../src/rulesets/infinite-horro
 import { assertWorldState } from '../deployment/local-server/world-schema.mjs';
 import { minimalRuleset } from '../src/rulesets/minimal/index.js';
 import { createDefaultActor } from '../src/actor/model.js';
+import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
+import { legacyPfSkills } from './fixtures/legacy-pf1e-skills.js';
 import { projectWorldV2ToRuntimeState } from '../src/world/model.js';
 
-async function fixture() {
+async function fixture(activeRule=ruleset) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-managed-world-'));
   const maps = await new MapPackageStore({ root: path.join(root, 'packages', 'maps') }).initialize();
   const map = await maps.install(buildMapArchive({ data: createMinimalReferencePackage() }));
   const rulesets = { async get(ref) {
-    if (ref?.id !== ruleset.id || ref?.version !== ruleset.version) throw Object.assign(new Error('unknown_ruleset'), { code: 'unknown_ruleset' });
-    return ruleset;
+    if (ref?.id !== activeRule.id || ref?.version !== activeRule.version) throw Object.assign(new Error('unknown_ruleset'), { code: 'unknown_ruleset' });
+    return activeRule;
   } };
   const worlds = await new ManagedWorldStore({ root, maps, rulesets, validateState: assertWorldState }).initialize();
-  const create = name => worlds.create({ name, ruleset: { id: ruleset.id, version: ruleset.version }, mapPackage: map });
+  const create = name => worlds.create({ name, ruleset: { id: activeRule.id, version: activeRule.version }, mapPackage: map });
   const snapshot = async id => JSON.parse(await readFile(path.join(worlds.worldDirectory(id), 'world.json'), 'utf8'));
   return { root, maps, map, rulesets, worlds, create, snapshot,
     async cleanup() { await rm(root, { recursive: true, force: true }); } };
 }
+
+test('an older PF1e world can be backed up, upgraded, reopened and restored in both directions', async () => {
+  const f = await fixture(pf1eRuleset);
+  try {
+    const {id:worldId} = await f.create('迁移副本');
+    const file = path.join(f.worlds.worldDirectory(worldId), 'world.json');
+    const old = await f.snapshot(worldId);
+    const actor = createDefaultActor({id:'old-pc',name:'修理师',type:'pc',ruleset:pf1eRuleset});
+    actor.system.skills = legacyPfSkills.map(skill => ({...skill,ranks:1,classSkill:true,misc:1}));
+    actor.system.skills.push({id:'own-craft',name:'工艺（修理）',ability:'int',ranks:2});
+    actor.system.hudPins = ['skill:disable_device','skill:own-craft'];
+    actor.system.hudMacros = [{label:'旧检定',formula:'1d20+3'}];
+    actor.system.runtime.health = { current:0,mode:'wound-track',temp:4,nonlethal:3,
+      wounds:{aggravated:1},extension:{localStyle:'amber'} };
+    const oldPrefs = old.state.preferences;
+    oldPrefs.worldV2.actors = [actor];
+    oldPrefs.entitySystem.actors = [structuredClone(actor)];
+    await writeManagedJson(file,old);
+    const original = await f.snapshot(worldId);
+    const checkpoint = await f.worlds.backup({worldId,reason:'before-ui-migration'});
+    const options = {mapPackage:f.maps.get(f.map),ruleset:pf1eRuleset};
+    let upgraded;
+    for (let round=0; round<3; round++) {
+      const doc = await f.worlds.readSnapshot(worldId);
+      doc.state = projectWorldV2ToRuntimeState(doc.state,doc.state.preferences.worldV2,options);
+      await writeManagedJson(file,doc);
+      const persisted = await f.snapshot(worldId);
+      const [pc] = persisted.state.preferences.worldV2.actors;
+      assert.deepEqual(pc,persisted.state.preferences.entitySystem.actors[0]);
+      assert.equal(pc.system.skills.length,18);
+      assert.equal(pc.system.skills.filter(skill=>skill.id==='disable_device').length,1);
+      assert.deepEqual(pc.system.hudPins,actor.system.hudPins);
+      assert.deepEqual(pc.system.hudMacros,actor.system.hudMacros);
+      assert.deepEqual(pc.system.runtime.health,{ mode:'hp',current:0,temp:4,nonlethal:3,
+        maxOverride:null,extension:{localStyle:'amber'} });
+      if (upgraded) assert.deepEqual(persisted,upgraded);
+      upgraded=persisted;
+    }
+    const reopened = await new ManagedWorldStore({root:f.root,maps:f.maps,rulesets:f.rulesets,validateState:assertWorldState}).initialize();
+    await reopened.restore({worldId,backupId:checkpoint.id});
+    assert.deepEqual(await f.snapshot(worldId),original);
+    const forward = (await reopened.backups(worldId)).find(entry=>entry.record.reason==='before-restore');
+    assert.deepEqual(forward.record.snapshot,upgraded);
+    await reopened.restore({worldId,backupId:forward.record.id});
+    assert.deepEqual(await f.snapshot(worldId),upgraded);
+  } finally { await f.cleanup(); }
+});
 
 test('managed Worlds persist Unicode names, independent identities, exact dependencies and the active selection', async () => {
   const f = await fixture();

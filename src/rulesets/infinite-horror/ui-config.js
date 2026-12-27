@@ -186,7 +186,6 @@ export const INFINITE_HORROR_STATUS_CHANGE_LABELS = {
 export const INFINITE_HORROR_UI_CONFIG = {
   sheetStyle: 'rating',
   healthStyle: 'track',
-  skillPresetLabel: '快捷添加技能…',
   radar: {
     scaleBase: 5,
     scaleStep: 5,
@@ -266,7 +265,6 @@ export const INFINITE_HORROR_UI_CONFIG = {
   modifierTargetOptions: INFINITE_HORROR_MODIFIER_TARGET_OPTIONS,
   bonusTypeOptions: INFINITE_HORROR_BONUS_TYPE_OPTIONS,
   resistanceOptions: [],
-  skillPresets: INFINITE_HORROR_SKILL_PRESETS,
   itemPresets: INFINITE_HORROR_ITEM_PRESETS,
   featPresets: INFINITE_HORROR_FEAT_PRESETS,
   statusChangeLabels: INFINITE_HORROR_STATUS_CHANGE_LABELS,

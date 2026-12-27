@@ -4,7 +4,7 @@ import { resolveTokenFloorId } from '../engine/floors.js';
 import { walkingRoute } from './support-route.js';
 import { terrainElevationAt, tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js';
 import { resolvePitMove } from './pit.js';
-import { feetToMeters } from '../measurement/units.js';
+import { movementAllowance, movementSpeedMeters } from '../combat/action-budget.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { resolveStatuses, getStatusDefinitions } from '../status/model.js';
 import { getFeatureState } from '../interaction/feature-state.js';
@@ -183,15 +183,22 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       return failure('movement_takeoff_invalid');
     }
     if (!reposition && verticalAction === 'landing' && finalElevation !== 0) return failure('movement_landing_invalid');
-    let costMeters = 0;
-    const budgetMeters = normalizeMovementBudget(scene.settings?.movementBudgetMetersPerTurn);
-    const turnKey = movementTurnKey(state?.preferences?.combatSystem?.combat);
+    let costMeters = 0, traveledMeters = 0;
+    const speedMeters = movementSpeedMeters(resolvedActor, movement);
+    const voluntary = !reposition && operationType !== 'token.undoMove' && operationType !== 'token.forcedMove';
+    const allowance = movementAllowance(state, {
+      token, scene, ruleset, speedMeters, effects: snapshot.statuses,
+      walking: requestedMode === 'walk' && !verticalAction && !changesElevation && !transition,
+    });
+    let budgetMeters = voluntary
+      ? allowance?.budgetMeters ?? normalizeMovementBudget(scene.settings?.movementBudgetMetersPerTurn) : null;
+    const turnKey = allowance?.turnKey ?? movementTurnKey(state?.preferences?.combatSystem?.combat);
+    let canStep = voluntary && !!allowance?.fiveFootStep;
     const profile = includeSegments ? {
       segments: [], budgetMeters,
       spentMeters: turnKey && token.movement?.turnKey === turnKey ? Number(token.movement.spentMeters) || 0 : 0,
-      speedMeters: Number(movement.speedMeters ?? resolvedActor?.system?.movement?.speedMeters
-        ?? resolvedActor?.system?.combat?.speedMeters ?? feetToMeters(Number(movement.speedFeet
-          ?? resolvedActor?.system?.combat?.speedFeet ?? resolvedActor?.system?.combat?.speed) || 0)) || null,
+      speedMeters,
+      ...(allowance && { speedUnits: allowance.speedUnits }),
     } : null;
     const walk = resolveSupport && !changesElevation && route.every(p => p.elevationMeters === initialElevation)
       ? walkingRoute(mapPackage, derived, from, route, baseMoverContext.floorId) : null;
@@ -226,6 +233,14 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
         segmentIndex: index, blockedCell: inspection.blockedCell || inspection.blockingCell || null, blockingFlags: inspection.blockingFlags || 0,
       });
       const distanceMeters = spatialDistanceMeters(from, waypoint, mapPackage.metersPerUnit ?? 1);
+      traveledMeters += distanceMeters;
+      if (canStep && (inspection.encounteredFlags & 8 || !level)) {
+        canStep = false;
+        if (allowance.stepOnly) {
+          budgetMeters = 0;
+          if (profile) profile.budgetMeters = 0;
+        }
+      }
       const defaultCostMeters = movementTerrainCostMeters(distanceMeters, inspection.terrainCellCounts, {
         difficult: Boolean(inspection.encounteredFlags & 8),
         water: Boolean(inspection.encounteredFlags & 4),
@@ -253,6 +268,14 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
         mode: verticalAction === 'landing' ? 'walk' : requestedMode,
         capabilityAvailable: true,
       });
+      if (voluntary && allowance && costMeters > 1e-9) {
+        const fiveFootStep = canStep && costMeters <= ruleset.combat.actionBudget.stepMeters + 1e-9;
+        // A solitary step stays free. Save its pace in case further travel
+        // converts the step to ordinary walking later in this round.
+        const speedUnits = allowance.speedUnits + costMeters / speedMeters;
+        movementState = Object.freeze({ ...movementState, fiveFootStep, speedUnits,
+          traveledMeters: allowance.traveledMeters + traveledMeters });
+      }
     } catch (error) {
       return failure(error.code || 'movement_budget_exceeded', error.message, {
         ...profile,

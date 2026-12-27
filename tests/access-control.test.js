@@ -18,6 +18,26 @@ import { assertWorldState } from '../deployment/local-server/world-schema.mjs';
 import { INFINITE_HORROR_STATUS_DEFINITIONS } from '../src/rulesets/infinite-horror/statuses.js';
 import { migrateTestStateToWorldV3 } from './helpers/world-v3.js';
 
+test('monster health is a separate, opt-in per-user display grant across access upgrades', () => {
+  const {user} = createBoundUser({name:'侦察员'});
+  assert.equal(user.canSeeMonsterHealth,false);
+  for (const value of [undefined, null, 'true','false',1,{}]) {
+    const legacy={...user,canSeeMonsterHealth:value};
+    if (value===undefined) delete legacy.canSeeMonsterHealth;
+    const [old]=normalizeAccessState({schemaVersion:1,users:[legacy]}).users;
+    assert.equal(old.canSeeMonsterHealth,false);
+    assert.equal(publicUser(old).canSeeMonsterHealth,false);
+  }
+  updateUserRecord(user,{canSeeMonsterHealth:true});
+  updateUserRecord(user,{name:'斥候'});
+  const [restored]=normalizeAccessState({schemaVersion:ACCESS_SCHEMA_VERSION,users:[user]}).users;
+  assert.equal(publicUser(restored).canSeeMonsterHealth,true);
+  assert.deepEqual(restored.ownership,{});
+  assert.deepEqual(restored.placementGrants,user.placementGrants);
+  updateUserRecord(restored,{canSeeMonsterHealth:false});
+  assert.equal(publicUser(restored).canSeeMonsterHealth,false);
+});
+
 function canonicalToken(id, actorId, x, y) {
   return {
     id, actorId, actorLink: true, actorDelta: null,

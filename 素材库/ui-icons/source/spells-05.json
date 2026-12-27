@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-talon",
+      "label": "兽爪异变",
+      "uses": [
+        {"name":"猴爪鱼鳍","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-monkey-fish","family":true},
+        {"name":"血腥之爪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bloody-claws","family":true},
+        {"name":"钳颚术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-lockjaw","family":true},
+        {"name":"铁碎颚","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-strong-jaw","family":true},
+        {"name":"荆刺之躯","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thorn-body","family":true},
+        {"name":"野蛮大嘴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-savage-maw","family":true},
+        {"name":"魔牙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-fang","family":true},
+        {"name":"高等魔牙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-fang-greater","family":true},
+        {"name":"锈蚀爪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rusting-grasp","family":true},
+        {"name":"便捷爪钩","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-handy-grapnel","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-shape",
+      "label": "形体转换",
+      "uses": [
+        {"name":"可调变身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-adjustable-polymorph","family":true},
+        {"name":"音波形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sonic-form","family":true},
+        {"name":"雄鹿之型","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aspect-of-the-stag","family":true},
+        {"name":"变异退化","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-devolution","family":true},
+        {"name":"双子形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-twin-form","family":true},
+        {"name":"完美半精灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-paragon-surge","family":true},
+        {"name":"返祖术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ancestral-regression","family":true},
+        {"name":"焚云形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-scorching-ash-form","family":true},
+        {"name":"化鳍为趾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fins-to-feet","family":true},
+        {"name":"变身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-alter-self","family":true},
+        {"name":"恶意变形术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-baleful-polymorph","family":true},
+        {"name":"变形术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-polymorph","family":true},
+        {"name":"变形万物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-polymorph-any-object","family":true},
+        {"name":"高等变形术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-polymorph-greater","family":true},
+        {"name":"形体变化","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shapechange","family":true},
+        {"name":"雕像术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-statue","family":true},
+        {"name":"转变术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-transformation","family":true},
+        {"name":"换身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mind-swap","family":true},
+        {"name":"强效换身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mind-swap-major","family":true},
+        {"name":"原始退行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-primal-regression","family":true},
+        {"name":"精类形态 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fey-form-i","family":true},
+        {"name":"精类形态 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fey-form-ii","family":true},
+        {"name":"精类形态 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fey-form-iii","family":true},
+        {"name":"精类形态 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fey-form-iv","family":true},
+        {"name":"骇人外形","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-frightful-aspect","family":true},
+        {"name":"类人形态 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-monstrous-physique-i","family":true},
+        {"name":"类人形态 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-monstrous-physique-ii","family":true},
+        {"name":"类人形态 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-monstrous-physique-iii","family":true},
+        {"name":"类人形态IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-monstrous-physique-iv","family":true},
+        {"name":"先知的化身","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-oracles-vessel","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-271-14-grant-4","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-271-76-grant-4","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-271-185-grant-5","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-271-195-grant-3","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-271-203-grant-4","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-271-339-grant-2","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-1201-93-grant-5","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-1201-109-grant-4","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-druid-1525-0-grant-4","family":true},
+        {"name":"野性变形","rulesetId":"pf1e","category":"features","id":"arcanist-exploits-51","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-warpriest-1203-1-grant-3","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"arch-vigilante-446-28-grant-4","family":true},
+        {"name":"自然变身","rulesetId":"pf1e","category":"features","id":"shifter-4-2","family":true},
+        {"name":"进化突变","rulesetId":"pf1e","category":"features","id":"prestige-144-2-1","family":true},
+        {"name":"进化突变","rulesetId":"pf1e","category":"features","id":"prestige-144-4-1","family":true},
+        {"name":"进化突变","rulesetId":"pf1e","category":"features","id":"prestige-144-6-1","family":true},
+        {"name":"进化突变","rulesetId":"pf1e","category":"features","id":"prestige-144-8-1","family":true},
+        {"name":"进化突变","rulesetId":"pf1e","category":"features","id":"prestige-144-10-1","family":true},
+        {"name":"荒野变形","rulesetId":"pf1e","category":"actions","id":"pf1e-power-wild-shape","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-dragon",
+      "label": "火龙吐息",
+      "uses": [
+        {"name":"龙息术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dragons-breath","family":true},
+        {"name":"火焰吐息","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-breath","family":true},
+        {"name":"喷吐虫群","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-vomit-swarm","family":true},
+        {"name":"巨龙形态 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-form-of-the-dragon-i","family":true},
+        {"name":"巨龙形态 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-form-of-the-dragon-ii","family":true},
+        {"name":"巨龙形态 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-form-of-the-dragon-iii","family":true},
+        {"name":"火龙烟花","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-snapdragon-fireworks","family":true},
+        {"name":"毒液喷吐","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spit-venom","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-giant",
+      "label": "巨人之影",
+      "uses": [
+        {"name":"长臂咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-long-arm"},
+        {"name":"变巨术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-enlarge-person"},
+        {"name":"群体变巨术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-enlarge-person-mass"},
+        {"name":"巨人形态 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-giant-form-i"},
+        {"name":"巨人形态 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-giant-form-ii"}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-small",
+      "label": "缩身足迹",
+      "uses": [
+        {"name":"动物缩小术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reduce-animal"},
+        {"name":"缩小术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reduce-person"},
+        {"name":"群体缩小术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reduce-person-mass"},
+        {"name":"缩物术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shrink-item"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-flight",
+      "label": "金色羽翼",
+      "uses": [
+        {"name":"上浮术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-buoyancy","family":true},
+        {"name":"群体飞行术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fly-mass","family":true},
+        {"name":"滑翔术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-glide","family":true},
+        {"name":"强翼术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-strong-wings","family":true},
+        {"name":"凌空而行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-air-walk","family":true},
+        {"name":"翱翔天际","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-overland-flight","family":true},
+        {"name":"共用凌空而行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-air-walk-communal","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-sprint",
+      "label": "疾驰飞靴",
+      "uses": [
+        {"name":"飘渺步伐","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blurred-movement","family":true},
+        {"name":"高等大步奔行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-longstrider-greater","family":true},
+        {"name":"加速毒发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-accelerate-poison","family":true},
+        {"name":"快速挖掘","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-expeditious-excavation","family":true},
+        {"name":"轻羽步","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-feather-step","family":true},
+        {"name":"群体轻羽步","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-feather-step-mass","family":true},
+        {"name":"步步生莲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-lily-pad-stride","family":true},
+        {"name":"群追不舍","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tireless-pursuers","family":true},
+        {"name":"追人不倦","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tireless-pursuit","family":true},
+        {"name":"逃之夭夭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-escaping-ward","family":true},
+        {"name":"脚底抹油","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-expeditious-retreat","family":true},
+        {"name":"跳跃术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-jump","family":true},
+        {"name":"大步奔行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-longstrider","family":true},
+        {"name":"蛛行术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spider-climb","family":true},
+        {"name":"谨慎步伐","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-abjuring-step","family":true},
+        {"name":"速度爆发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-burst-of-speed","family":true},
+        {"name":"共用蛛行术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spider-climb-communal","family":true},
+        {"name":"念动冲锋","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-telekinetic-charge","family":true},
+        {"name":"空间跨步","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-walk-through-space","family":true},
+        {"name":"气 · 加速","rulesetId":"pf1e","category":"actions","id":"pf1e-power-ki-speed-monk","family":true},
+        {"name":"气 · 加速","rulesetId":"pf1e","category":"actions","id":"pf1e-power-ki-speed-ninja","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-time",
+      "label": "时光沙漏",
+      "uses": [
+        {"name":"时间乱流","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-time-shudder","family":true},
+        {"name":"效延迟剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-delayed-consumption","family":true},
+        {"name":"永恒安眠","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rest-eternal","family":true},
+        {"name":"永恒幻影","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-permanent-image","family":true},
+        {"name":"缓慢术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-slow","family":true},
+        {"name":"永恒静滞","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-temporal-stasis","family":true},
+        {"name":"时间静止","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-time-stop","family":true},
+        {"name":"回溯过去","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-retrocognition","family":true},
+        {"name":"共用延迟毒发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-delay-poison-communal","family":true},
+        {"name":"永恒错觉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-permanent-hallucination","family":true},
+        {"name":"衰老之容","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wizened-appearance","family":true},
+        {"name":"岁月抵抗","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-age-resistance","family":true},
+        {"name":"高等岁月抵抗","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-age-resistance-greater","family":true},
+        {"name":"次等岁月抵抗","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-age-resistance-lesser","family":true},
+        {"name":"时之沙","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sands-of-time","family":true},
+        {"name":"迟缓徽记","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-symbol-of-slowing","family":true},
+        {"name":"缓慢","rulesetId":"pf1e","category":"statuses","id":"pf1e-slow","family":true},
+        {"name":"失速点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-33","family":true},
+        {"name":"失速点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-33-light","family":true},
+        {"name":"失速点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-33-severe","family":true},
+        {"name":"失速点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-33-destruction","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-wood",
+      "label": "林木生长",
+      "uses": [
+        {"name":"喘息之林","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-grove-of-respite","family":true},
+        {"name":"自然的流放","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-natures-exile","family":true},
+        {"name":"活化植物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animate-plants","family":true},
+        {"name":"化棍法","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-changestaff","family":true},
+        {"name":"命令植物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-command-plants","family":true},
+        {"name":"操控植物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-control-plants","family":true},
+        {"name":"侦测动植物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-detect-animals-or-plants","family":true},
+        {"name":"植物凋零","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-diminish-plants","family":true},
+        {"name":"金刚木","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ironwood","family":true},
+        {"name":"橡树守卫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-liveoak","family":true},
+        {"name":"植物滋长","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-plant-growth","family":true},
+        {"name":"植物形态 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-plant-shape-i","family":true},
+        {"name":"植物形态 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-plant-shape-ii","family":true},
+        {"name":"植物形态 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-plant-shape-iii","family":true},
+        {"name":"橡棍术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shillelagh","family":true},
+        {"name":"植物交谈","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-speak-with-plants","family":true},
+        {"name":"化铁为木","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-transmute-metal-to-wood","family":true},
+        {"name":"木遁术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-transport-via-plants","family":true},
+        {"name":"树化术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tree-shape","family":true},
+        {"name":"融身入林","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tree-stride","family":true},
+        {"name":"曲木术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-warp-wood","family":true},
+        {"name":"塑木术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wood-shape","family":true},
+        {"name":"丛林之友","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-forest-friend","family":true},
+        {"name":"树脂皮肤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resinous-skin","family":true},
+        {"name":"争战林木","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-siege-of-trees","family":true},
+        {"name":"高等争战林木","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-siege-of-trees-greater","family":true},
+        {"name":"巨树之锤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-arboreal-hammer","family":true},
+        {"name":"树界降诞","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wooden-phalanx","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-vine",
+      "label": "棘蔓缠绕",
+      "uses": [
+        {"name":"足底生根","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-anchored-step","family":true},
+        {"name":"攀行豆茎","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-climbing-beanstalk","family":true},
+        {"name":"毒液纠缠术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sickening-entanglement","family":true},
+        {"name":"飞刺纠缠术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thorny-entanglement","family":true},
+        {"name":"炽焰缠敌","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-of-entanglement","family":true},
+        {"name":"纠缠术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-entangle","family":true},
+        {"name":"蔓生术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shambler","family":true},
+        {"name":"荆棘丛生","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spike-growth","family":true},
+        {"name":"棘墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-thorns","family":true},
+        {"name":"热诚蔓延","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-contagious-zeal","family":true},
+        {"name":"爆射荨麻","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-burst-of-nettles","family":true},
+        {"name":"窒息之发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-strangling-hair","family":true},
+        {"name":"纠缠","rulesetId":"pf1e","category":"statuses","id":"pf1e-entangled","family":true},
+        {"name":"纠缠点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-35","family":true},
+        {"name":"纠缠点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-35-light","family":true},
+        {"name":"纠缠点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-35-severe","family":true},
+        {"name":"纠缠点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-35-destruction","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-paw",
+      "label": "兽灵足印",
+      "uses": [
+        {"name":"短期动物训练","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-purpose-training","family":true},
+        {"name":"熊之型","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aspect-of-the-bear","family":true},
+        {"name":"呼唤动物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-call-animal","family":true},
+        {"name":"野性节拍","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-natural-rhythm","family":true},
+        {"name":"九命天猫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-nine-lives","family":true},
+        {"name":"动物异变","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-growth","family":true},
+        {"name":"迷惑动物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-trance","family":true},
+        {"name":"安抚动物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-calm-animals","family":true},
+        {"name":"魅惑动物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-charm-animal","family":true},
+        {"name":"支配动物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dominate-animal","family":true},
+        {"name":"动物无视术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hide-from-animals","family":true},
+        {"name":"动物召来","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-apport-animal","family":true},
+        {"name":"动物萌化","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-pup-shape","family":true},
+        {"name":"荒野兵团","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wilderness-soldiers","family":true},
+        {"name":"动物人化","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-anthropomorphic-animal","family":true},
+        {"name":"原始野性","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-atavism","family":true},
+        {"name":"群体原始野性","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-atavism-mass","family":true},
+        {"name":"动物伙伴","rulesetId":"pf1e","category":"features","id":"nb-companion","family":true},
+        {"name":"动物之力","rulesetId":"pf1e","category":"features","id":"arch-druid-271-327-grant-1","family":true},
+        {"name":"第二动物之力","rulesetId":"pf1e","category":"features","id":"arch-druid-271-327-grant-2","family":true},
+        {"name":"猎手纽带","rulesetId":"pf1e","category":"features","id":"rng-hunters-bond","family":true},
+        {"name":"动物伙伴","rulesetId":"pf1e","category":"features","id":"bm-full-companion","family":true},
+        {"name":"动物之力","rulesetId":"pf1e","category":"features","id":"arch-ranger-291-193-grant-1","family":true},
+        {"name":"动物伙伴","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-325-82-grant-1","family":true},
+        {"name":"动物之力","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-325-82-grant-3","family":true},
+        {"name":"第二动物之力","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-325-82-grant-6","family":true},
+        {"name":"动物之力","rulesetId":"pf1e","category":"features","id":"arch-summoner-347-119-grant-2","family":true},
+        {"name":"第二动物之力","rulesetId":"pf1e","category":"features","id":"arch-summoner-347-119-grant-3","family":true},
+        {"name":"动物伙伴","rulesetId":"pf1e","category":"features","id":"arch-brawler-365-42-grant-1","family":true},
+        {"name":"动物伙伴","rulesetId":"pf1e","category":"features","id":"hunter-1-1","family":true},
+        {"name":"动物之力","rulesetId":"pf1e","category":"features","id":"hunter-1-2","family":true},
+        {"name":"第二动物之力","rulesetId":"pf1e","category":"features","id":"hunter-8-1","family":true},
+        {"name":"动物之力","rulesetId":"pf1e","category":"features","id":"arch-hunter-1190-2-grant-1","family":true},
+        {"name":"动物伙伴","rulesetId":"pf1e","category":"features","id":"arch-hunter-1190-43-grant-1","family":true},
+        {"name":"动物之力","rulesetId":"pf1e","category":"features","id":"arch-unchained-summoner-398-7-grant-2","family":true},
+        {"name":"第二动物之力","rulesetId":"pf1e","category":"features","id":"arch-unchained-summoner-398-7-grant-3","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-steed",
+      "label": "烈风骏马",
+      "uses": [
+        {"name":"骑士的召唤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-knights-calling","family":true},
+        {"name":"坐骑术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mount","family":true},
+        {"name":"魅影驹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-phantom-steed","family":true},
+        {"name":"魅影战车","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-phantom-chariot","family":true},
+        {"name":"共用魅影驹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-phantom-steed-communal","family":true},
+        {"name":"呼唤马车","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-conjure-carriage","family":true},
+        {"name":"战斗坐骑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wartrain-mount","family":true},
+        {"name":"骑乘战斗 · 已准备","rulesetId":"pf1e","category":"statuses","id":"pf1e-rider-ready","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"arch-barbarian-257-127-grant-4","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"paladin-paladin-2","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"cavalier-1-2","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"arch-cavalier-317-48-grant-2","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"samurai-1-2","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"arch-warpriest-390-21-grant-1","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"arch-unchained-barbarian-405-127-grant-4","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"arch-kineticist-2065-0-grant-3","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"arch-vigilante-445-74-grant-2","family":true},
+        {"name":"坐骑","rulesetId":"pf1e","category":"features","id":"prestige-801-1-2","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-swarm",
+      "label": "甲虫集群",
+      "uses": [
+        {"name":"蜈蚣长鞭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-whip-of-centipedes","family":true},
+        {"name":"蜘蛛长鞭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-whip-of-spiders","family":true},
+        {"name":"血肉虫群","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-swarm-skin","family":true},
+        {"name":"附体虫影","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-jitterbugs","family":true},
+        {"name":"漫天虫蚀","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-creeping-doom","family":true},
+        {"name":"巨虫术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-giant-vermin","family":true},
+        {"name":"疫病虫群","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-insect-plague","family":true},
+        {"name":"飞虫走兽","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-swarm","family":true},
+        {"name":"昆虫探子","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-insect-spies","family":true},
+        {"name":"高等昆虫探子","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-insect-spies-greater","family":true},
+        {"name":"蜂群斗篷","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cape-of-wasps","family":true},
+        {"name":"召唤上古巨虫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-elder-worm","family":true}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-bird",
+      "label": "展翅飞禽",
+      "uses": [
+        {"name":"隼之型","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aspect-of-the-falcon"},
+        {"name":"问询群鸟","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-commune-with-birds"},
+        {"name":"动物信使","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-messenger"},
+        {"name":"动物使节","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animal-ambassador"},
+        {"name":"召唤鹰群","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-eagle-aerie"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-howl",
+      "label": "月下狼影",
+      "uses": [
+        {"name":"狼之型","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aspect-of-the-wolf","family":true},
+        {"name":"猎犬追踪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bloodhound","family":true},
+        {"name":"法师忠犬","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mages-faithful-hound","family":true},
+        {"name":"宿敌","rulesetId":"pf1e","category":"features","id":"arch-barbarian-257-60-grant-2","family":true},
+        {"name":"宿敌","rulesetId":"pf1e","category":"features","id":"rng-favored-enemy","family":true},
+        {"name":"第二宿敌","rulesetId":"pf1e","category":"features","id":"ranger-5-1","family":true},
+        {"name":"第三宿敌","rulesetId":"pf1e","category":"features","id":"ranger-10-1","family":true},
+        {"name":"狩猎目标","rulesetId":"pf1e","category":"features","id":"ranger-11-1","family":true},
+        {"name":"宿敌","rulesetId":"pf1e","category":"features","id":"arch-ranger-291-202-grant-1","family":true},
+        {"name":"狩猎目标","rulesetId":"pf1e","category":"features","id":"arch-ranger-1261-0-grant-6","family":true},
+        {"name":"宿敌","rulesetId":"pf1e","category":"features","id":"arch-ranger-2000-1-grant-1","family":true},
+        {"name":"狩猎目标","rulesetId":"pf1e","category":"features","id":"arch-cavalier-317-103-grant-9","family":true},
+        {"name":"狩猎目标","rulesetId":"pf1e","category":"features","id":"slayer-14-1","family":true},
+        {"name":"宿敌","rulesetId":"pf1e","category":"features","id":"arch-unchained-barbarian-405-60-grant-2","family":true},
+        {"name":"狩猎目标","rulesetId":"pf1e","category":"features","id":"vampire-hunter-14-1","family":true},
+        {"name":"第二宿敌","rulesetId":"pf1e","category":"features","id":"prestige-796-8-1","family":true},
+        {"name":"狩猎目标","rulesetId":"pf1e","category":"features","id":"prestige-804-9-1","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-serpent",
+      "label": "翠鳞灵蛇",
+      "uses": [
+        {"name":"火蜥蜴之祝福","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blessing-of-the-salamander"},
+        {"name":"火蛇术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-snake"},
+        {"name":"灵蛇杖","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-snake-staff"},
+        {"name":"蛇纹法印","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sepia-snake-sigil"},
+        {"name":"守袋蛇","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-pocketful-of-vipers"}
+      ]
+    }
+  }
+}

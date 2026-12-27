@@ -1,4 +1,4 @@
-// The campaign directory and full browser share category IDs and labels.
+// The library uses these IDs for navigation, search and persisted filters.
 export const CATEGORY_TABS = Object.freeze([
   { id: 'all', label: '全部' },
   { id: 'spells', label: '法术' },
@@ -11,7 +11,6 @@ export const CATEGORY_TABS = Object.freeze([
   { id: 'monsters', label: '怪物' },
   { id: 'statuses', label: '状态' },
 ]);
-export const CATEGORY_LABELS = Object.freeze(Object.fromEntries(CATEGORY_TABS.map(({ id, label }) => [id, label])));
 
 // These are read-only package declarations, not actor grants or persisted packs.
 export function compendiumTabs(ruleset) {

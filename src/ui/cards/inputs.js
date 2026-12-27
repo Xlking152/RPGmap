@@ -1,7 +1,6 @@
 import { escapeHtml as esc } from '../html.js';
 
-// Both legacy compendium pickers also accept a single card source. Leave
-// validation and conversion to the active ruleset's card library.
+// Let the active card library validate and convert individual cards and packs.
 export function isCardSource(text) {
   const input = JSON.parse(text.replace(/^\uFEFF/, ''));
   if (input?.kind !== undefined) return ['rule-card-pack','rule-card-extension'].includes(input.kind);

@@ -1,5 +1,6 @@
+import { actionHealthTypes, damageDescription } from '../health-types.js';
 import { formatDistance, normalizeDistanceUnit } from '../../measurement/units.js';
-import { normalizeActionDefinition, validateActionDefinition } from '../model.js';
+import { MAX_ACTOR_ACTIONS, normalizeActionDefinition, validateActionDefinition } from '../model.js';
 
 export const ACTION_CATEGORY_LABELS = Object.freeze({
   attack: '攻击',
@@ -71,10 +72,10 @@ export function serializeActionsJson(actions) {
 /**
  * 解析单条 ActionDefinition、数组，或 `{ schemaVersion, actions }` 格式的导入 JSON。
  */
-export function parseActionsImportJson(rawText) {
+export function parseActionsImportJson(rawText, { existingActions, maxActions = MAX_ACTOR_ACTIONS } = {}) {
   let parsed;
   try {
-    parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
+    parsed = typeof rawText === 'string' ? JSON.parse(rawText.replace(/^\uFEFF/, '')) : rawText;
   } catch (error) {
     return { valid: false, actions: [], errors: [`JSON 解析失败：${error?.message || error}`] };
   }
@@ -88,14 +89,21 @@ export function parseActionsImportJson(rawText) {
   if (!candidates || !candidates.length) {
     return { valid: false, actions: [], errors: ['未找到有效的技能定义（需要对象、数组或含 actions 的 JSON）'] };
   }
+  if (candidates.length > maxActions) {
+    return { valid: false, actions: [], errors: [`一次最多导入 ${maxActions} 条动作，请分批导入`] };
+  }
   const actions = [];
   const errors = [];
-  candidates.slice(0, 128).forEach((item, index) => {
+  const ids = existingActions && new Set(existingActions.map(item => String(item.id)));
+  candidates.forEach((item, index) => {
     const result = validateActionDefinition(item);
     if (!result.valid) {
       errors.push(`第 ${index + 1} 条：${result.errors.join('；')}`);
     } else {
-      actions.push(result.action);
+      // A retry starts with the live actor. Never reserve IDs on a failed write.
+      const action = ids?.has(result.action.id) ? duplicateActionWithNewId(result.action, ids) : result.action;
+      ids?.add(action.id);
+      actions.push(action);
     }
   });
   return {
@@ -128,7 +136,7 @@ export function duplicateActionWithNewId(action, existingIds = new Set()) {
   };
 }
 
-export function summarizeActionCard(rawAction, unit = 'm') {
+export function summarizeActionCard(rawAction, unit = 'm', ruleset) {
   const action = normalizeActionDefinition(rawAction);
   const resolvedUnit = normalizeDistanceUnit(unit);
   const categoryLabel = ACTION_CATEGORY_LABELS[action.category] || '能力';
@@ -159,12 +167,13 @@ export function summarizeActionCard(rawAction, unit = 'm') {
   const parts = [];
   if (action.effects.damage.length) {
     parts.push(...action.effects.damage.map(seg => {
-      const tag = [seg.damageType, seg.woundType].filter(Boolean).join('/');
+      const tag = damageDescription(seg, ruleset);
       return `${seg.formula}${tag ? ` ${tag}` : ''}`;
     }));
   }
   if (action.effects.healing) {
-    parts.push(`治疗 ${action.effects.healing.formula}`);
+    const tag = actionHealthTypes(ruleset, 'healing').tag(action.effects.healing.woundType);
+    parts.push(`治疗 ${action.effects.healing.formula}${tag ? ' ' + tag : ''}`);
   }
   if (action.effects.applyStatuses.length) {
     parts.push(`挂状态×${action.effects.applyStatuses.length}`);

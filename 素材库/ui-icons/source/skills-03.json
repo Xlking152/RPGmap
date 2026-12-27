@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "status": "style-approved",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      2,
+      316,
+      629,
+      943
+    ],
+    "y": [
+      2,
+      316,
+      629,
+      943
+    ],
+    "side": 308
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "smiths-hammer",
+      "label": "锻锤与铁砧",
+      "uses": [
+        {"name":"工艺","rulesetId":"pf1e","category":"skills","id":"craft"},
+        {"name":"实用者","rulesetId":"pf1e","category":"features","id":"chm-trait-实用者"},
+        {"name":"制造魔法武器和防具","rulesetId":"pf1e","category":"features","id":"chm-feat-制造魔法武器和防具"},
+        {"name":"制造构装体","rulesetId":"pf1e","category":"features","id":"chm-feat-制造构装体"},
+        {"name":"工艺协作","rulesetId":"pf1e","category":"features","id":"chm-feat-工艺协作"},
+        {"name":"制造魔法武器和防具","rulesetId":"pf1e","category":"features","id":"arch-warpriest-390-42-grant-4","family":true},
+        {"name":"制造构装体","rulesetId":"pf1e","category":"features","id":"arch-vigilante-446-111-grant-17","family":true},
+        {"name":"制造构装体","rulesetId":"pf1e","category":"features","id":"arch-vigilante-1043-30-grant-5","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "artisans-apron",
+      "label": "工匠围裙",
+      "uses": [
+        {"name":"专业","rulesetId":"pf1e","category":"skills","id":"profession"},
+        {"name":"工薪族","rulesetId":"pf1e","category":"features","id":"chm-trait-工薪族"},
+        {"name":"混饭生","rulesetId":"pf1e","category":"features","id":"chm-trait-混饭生"},
+        {"name":"完美仆人","rulesetId":"pf1e","category":"features","id":"chm-trait-完美仆人"}
+      ]
+    },
+    "1-3": {
+      "iconId": "quill-scroll",
+      "label": "羽笔与卷轴",
+      "uses": [
+        {"name":"语言学","rulesetId":"pf1e","category":"skills","id":"linguistics"},
+        {"name":"举报人","rulesetId":"pf1e","category":"features","id":"chm-trait-举报人"},
+        {"name":"法理通","rulesetId":"pf1e","category":"features","id":"chm-trait-法理通"},
+        {"name":"抄写卷轴","rulesetId":"pf1e","category":"features","id":"chm-feat-抄写卷轴"},
+        {"name":"刻印使","rulesetId":"pf1e","category":"features","id":"chm-trait-刻印使"},
+        {"name":"秘册使","rulesetId":"pf1e","category":"features","id":"chm-trait-秘册使"},
+        {"name":"形式主义","rulesetId":"pf1e","category":"features","id":"chm-trait-形式主义"},
+        {"name":"抄写卷轴","rulesetId":"pf1e","category":"features","id":"arch-cleric-265-45-grant-4","family":true},
+        {"name":"抄写卷轴","rulesetId":"pf1e","category":"features","id":"arch-bard-1723-98-grant-1","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "star-orbits",
+      "label": "解构星环",
+      "uses": [
+        {"name":"法术辨识","rulesetId":"pf1e","category":"skills","id":"spellcraft"}
+      ]
+    },
+    "2-1": {
+      "iconId": "lore-arcana",
+      "label": "星辉紫晶",
+      "uses": [
+        {"name":"知识（奥秘）","rulesetId":"pf1e","category":"skills","id":"knowledgeArcana","legacyIds":["knowledge_arcana"]},
+        {"name":"魔法天赋","rulesetId":"pf1e","category":"features","id":"chm-feat-魔法天赋"},
+        {"name":"奥秘管理者","rulesetId":"pf1e","category":"features","id":"chm-trait-奥秘管理者"},
+        {"name":"魔法裔","rulesetId":"pf1e","category":"features","id":"chm-trait-魔法裔"},
+        {"name":"天生咒","rulesetId":"pf1e","category":"features","id":"chm-trait-天生咒"},
+        {"name":"博术士","rulesetId":"pf1e","category":"features","id":"chm-trait-博术士"},
+        {"name":"额外魔源","rulesetId":"pf1e","category":"features","id":"chm-feat-额外魔源"},
+        {"name":"额外奥能","rulesetId":"pf1e","category":"features","id":"chm-feat-额外奥能"},
+        {"name":"额外奥能力池","rulesetId":"pf1e","category":"features","id":"chm-feat-额外奥能力池"}
+      ]
+    },
+    "2-2": {
+      "iconId": "lore-dungeons",
+      "label": "火把与旋梯",
+      "uses": [
+        {"name":"知识（地下城）","rulesetId":"pf1e","category":"skills","id":"knowledgeDungeons"}
+      ]
+    },
+    "2-3": {
+      "iconId": "lore-engineering",
+      "label": "圆规与齿轮",
+      "uses": [
+        {"name":"知识（工程）","rulesetId":"pf1e","category":"skills","id":"knowledgeEngineering"}
+      ]
+    },
+    "2-4": {
+      "iconId": "lore-history",
+      "label": "沙漏与断柱",
+      "uses": [
+        {"name":"知识（历史）","rulesetId":"pf1e","category":"skills","id":"knowledgeHistory"},
+        {"name":"学院派","rulesetId":"pf1e","category":"features","id":"chm-trait-学院派"},
+        {"name":"图书馆员","rulesetId":"pf1e","category":"features","id":"chm-trait-图书馆员"},
+        {"name":"自学者","rulesetId":"pf1e","category":"features","id":"chm-trait-自学者"},
+        {"name":"域学者","rulesetId":"pf1e","category":"features","id":"chm-trait-域学者"},
+        {"name":"学霸爷","rulesetId":"pf1e","category":"features","id":"chm-trait-学霸爷"},
+        {"name":"指导师","rulesetId":"pf1e","category":"features","id":"chm-trait-指导师"},
+        {"name":"饱学","rulesetId":"pf1e","category":"features","id":"chm-trait-饱学"},
+        {"name":"吟游诗人知识","rulesetId":"pf1e","category":"features","id":"brd-knowledge","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "lore-local",
+      "label": "村镇路标",
+      "uses": [
+        {"name":"知识（地方）","rulesetId":"pf1e","category":"skills","id":"knowledgeLocal"},
+        {"name":"本地通","rulesetId":"pf1e","category":"features","id":"chm-trait-本地通"},
+        {"name":"轶闻知识","rulesetId":"pf1e","category":"features","id":"skald-1-1","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "lore-nature",
+      "label": "橡实与绿叶",
+      "uses": [
+        {"name":"知识（自然）","rulesetId":"pf1e","category":"skills","id":"knowledgeNature","legacyIds":["knowledge_nature"]},
+        {"name":"自然施法","rulesetId":"pf1e","category":"features","id":"chm-feat-自然施法"},
+        {"name":"绿信众","rulesetId":"pf1e","category":"features","id":"chm-trait-绿信众"},
+        {"name":"自然敌","rulesetId":"pf1e","category":"features","id":"chm-trait-自然敌"},
+        {"name":"抗自然诱惑","rulesetId":"pf1e","category":"features","id":"druid-4-1","family":true},
+        {"name":"自然感知","rulesetId":"pf1e","category":"features","id":"drd-nature-sense","family":true},
+        {"name":"抗自然诱惑","rulesetId":"pf1e","category":"features","id":"arch-bard-1197-21-grant-3","family":true},
+        {"name":"抗自然诱惑","rulesetId":"pf1e","category":"features","id":"arch-rogue-1199-51-grant-3","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "lore-nobility",
+      "label": "王冠纹章",
+      "uses": [
+        {"name":"知识（贵族）","rulesetId":"pf1e","category":"skills","id":"knowledgeNobility"},
+        {"name":"私生子","rulesetId":"pf1e","category":"features","id":"chm-trait-私生子"},
+        {"name":"正直","rulesetId":"pf1e","category":"features","id":"chm-trait-正直"},
+        {"name":"名声狼藉","rulesetId":"pf1e","category":"features","id":"chm-trait-名声狼藉"},
+        {"name":"骄傲","rulesetId":"pf1e","category":"features","id":"chm-trait-骄傲"}
+      ]
+    },
+    "3-4": {
+      "iconId": "lore-planes",
+      "label": "双色位面门",
+      "uses": [
+        {"name":"知识（位面）","rulesetId":"pf1e","category":"skills","id":"knowledgePlanes"},
+        {"name":"转变者","rulesetId":"pf1e","category":"features","id":"chm-trait-转变者"},
+        {"name":"凭依者","rulesetId":"pf1e","category":"features","id":"chm-trait-凭依者"},
+        {"name":"转生者","rulesetId":"pf1e","category":"features","id":"chm-trait-转生者"},
+        {"name":"法化命","rulesetId":"pf1e","category":"features","id":"chm-trait-法化命"}
+      ]
+    },
+    "4-1": {
+      "iconId": "lore-religion",
+      "label": "神殿烛光",
+      "uses": [
+        {"name":"知识（宗教）","rulesetId":"pf1e","category":"skills","id":"knowledgeReligion","legacyIds":["knowledge_religion"]},
+        {"name":"坚信徒","rulesetId":"pf1e","category":"features","id":"chm-trait-坚信徒"},
+        {"name":"庙之子","rulesetId":"pf1e","category":"features","id":"chm-trait-庙之子"},
+        {"name":"修道贤","rulesetId":"pf1e","category":"features","id":"chm-trait-修道贤"},
+        {"name":"圣娼姬","rulesetId":"pf1e","category":"features","id":"chm-trait-圣娼姬"},
+        {"name":"严信徒","rulesetId":"pf1e","category":"features","id":"chm-trait-严信徒"},
+        {"name":"神受之力","rulesetId":"pf1e","category":"features","id":"chm-trait-神受之力"},
+        {"name":"专信徒","rulesetId":"pf1e","category":"features","id":"chm-trait-专信徒"},
+        {"name":"无信者","rulesetId":"pf1e","category":"features","id":"chm-trait-无信者"},
+        {"name":"受眷者","rulesetId":"pf1e","category":"features","id":"chm-trait-受眷者"},
+        {"name":"审判师","rulesetId":"pf1e","category":"features","id":"chm-trait-审判师"},
+        {"name":"圣能渠","rulesetId":"pf1e","category":"features","id":"chm-trait-圣能渠"},
+        {"name":"无信者","rulesetId":"pf1e","category":"features","id":"prestige-285-1-2","family":true}
+      ]
+    },
+    "4-2": null,
+    "4-3": null,
+    "4-4": null
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-brass",
+      "label": "黄铜指虎",
+      "uses": [
+        {"name":"黄铜指虎","rulesetId":"pf1e","category":"actions","id":"chm-weapon-黄铜指虎"},
+        {"name":"黄铜指虎","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-黄铜指虎"}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-gauntlet",
+      "label": "棘刺铁拳",
+      "uses": [
+        {"name":"拳套","rulesetId":"pf1e","category":"actions","id":"chm-weapon-拳套","family":true},
+        {"name":"铁手套","rulesetId":"pf1e","category":"actions","id":"chm-weapon-铁手套","family":true},
+        {"name":"带刺铁手套","rulesetId":"pf1e","category":"actions","id":"chm-weapon-带刺铁手套","family":true},
+        {"name":"甲刺","rulesetId":"pf1e","category":"actions","id":"chm-weapon-甲刺","family":true},
+        {"name":"拳套","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-拳套","family":true},
+        {"name":"铁手套","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-铁手套","family":true},
+        {"name":"带刺铁手套","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-带刺铁手套","family":true},
+        {"name":"甲刺","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-甲刺","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-mace",
+      "label": "金棱硬锤",
+      "uses": [
+        {"name":"轻型硬头锤","rulesetId":"pf1e","category":"actions","id":"chm-weapon-轻型硬头锤"},
+        {"name":"重型硬头锤","rulesetId":"pf1e","category":"actions","id":"chm-weapon-重型硬头锤"},
+        {"name":"钉头锤","rulesetId":"pf1e","category":"actions","id":"chm-weapon-钉头锤"},
+        {"name":"轻型硬头锤","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-轻型硬头锤"},
+        {"name":"重型硬头锤","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-重型硬头锤"},
+        {"name":"钉头锤","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-钉头锤"}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-club",
+      "label": "缠皮木棒",
+      "uses": [
+        {"name":"木桩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-木桩","family":true},
+        {"name":"木棒","rulesetId":"pf1e","category":"actions","id":"chm-weapon-木棒","family":true},
+        {"name":"木棍","rulesetId":"pf1e","category":"actions","id":"chm-weapon-木棍","family":true},
+        {"name":"闷棍","rulesetId":"pf1e","category":"actions","id":"chm-weapon-闷棍","family":true},
+        {"name":"旋棍","rulesetId":"pf1e","category":"actions","id":"chm-weapon-旋棍","family":true},
+        {"name":"巨木棒","rulesetId":"pf1e","category":"actions","id":"chm-weapon-巨木棒","family":true},
+        {"name":"禅杖","rulesetId":"pf1e","category":"actions","id":"chm-weapon-禅杖","family":true},
+        {"name":"短棒","rulesetId":"pf1e","category":"actions","id":"chm-weapon-短棒","family":true},
+        {"name":"长棒","rulesetId":"pf1e","category":"actions","id":"chm-weapon-长棒","family":true},
+        {"name":"木桩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-木桩","family":true},
+        {"name":"木棒","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-木棒","family":true},
+        {"name":"木棍","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-木棍","family":true},
+        {"name":"闷棍","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-闷棍","family":true},
+        {"name":"旋棍","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-旋棍","family":true},
+        {"name":"巨木棒","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-巨木棒","family":true},
+        {"name":"禅杖","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-禅杖","family":true},
+        {"name":"短棒","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-短棒","family":true},
+        {"name":"长棒","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-长棒","family":true},
+        {"name":"巨棒","rulesetId":"pf1e","category":"actions","id":"ogre-greatclub","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-sickle",
+      "label": "短柄弯镰",
+      "uses": [
+        {"name":"镰刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-镰刀"},
+        {"name":"钩镰枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-钩镰枪"},
+        {"name":"单镰","rulesetId":"pf1e","category":"actions","id":"chm-weapon-单镰"},
+        {"name":"镰刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-镰刀"},
+        {"name":"钩镰枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-钩镰枪"},
+        {"name":"单镰","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-单镰"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-rapier",
+      "label": "笼手细剑",
+      "uses": [
+        {"name":"细剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-细剑","family":true},
+        {"name":"杖剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-杖剑","family":true},
+        {"name":"软剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-软剑","family":true},
+        {"name":"手杖刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-手杖刀","family":true},
+        {"name":"细剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-细剑","family":true},
+        {"name":"杖剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-杖剑","family":true},
+        {"name":"软剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-软剑","family":true},
+        {"name":"手杖刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-手杖刀","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-saber",
+      "label": "金锋弯刀",
+      "uses": [
+        {"name":"反曲刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-反曲刀","family":true},
+        {"name":"九环大刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-九环大刀","family":true},
+        {"name":"弯刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-弯刀","family":true},
+        {"name":"钩刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-钩刀","family":true},
+        {"name":"反曲剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-反曲剑","family":true},
+        {"name":"水兵刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-水兵刀","family":true},
+        {"name":"反曲刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-反曲刀","family":true},
+        {"name":"九环大刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-九环大刀","family":true},
+        {"name":"弯刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-弯刀","family":true},
+        {"name":"钩刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-钩刀","family":true},
+        {"name":"反曲剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-反曲剑","family":true},
+        {"name":"水兵刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-水兵刀","family":true},
+        {"name":"破损弯刀","rulesetId":"pf1e","category":"actions","id":"skeleton-scimitar","family":true},
+        {"name":"弯刃大刀","rulesetId":"pf1e","category":"actions","id":"orc-falchion","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-katana",
+      "label": "赤缠武士刀",
+      "uses": [
+        {"name":"野太刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-野太刀"},
+        {"name":"武士刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-武士刀"},
+        {"name":"野太刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-野太刀"},
+        {"name":"武士刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-武士刀"}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-pick",
+      "label": "铁喙战镐",
+      "uses": [
+        {"name":"轻型镐","rulesetId":"pf1e","category":"actions","id":"chm-weapon-轻型镐"},
+        {"name":"重型镐","rulesetId":"pf1e","category":"actions","id":"chm-weapon-重型镐"},
+        {"name":"鹤嘴锄","rulesetId":"pf1e","category":"actions","id":"chm-weapon-鹤嘴锄"},
+        {"name":"轻型镐","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-轻型镐"},
+        {"name":"重型镐","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-重型镐"},
+        {"name":"鹤嘴锄","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-鹤嘴锄"}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-flail",
+      "label": "刺球链枷",
+      "uses": [
+        {"name":"轻型链枷","rulesetId":"pf1e","category":"actions","id":"chm-weapon-轻型链枷","family":true},
+        {"name":"重型链枷","rulesetId":"pf1e","category":"actions","id":"chm-weapon-重型链枷","family":true},
+        {"name":"双头链枷","rulesetId":"pf1e","category":"actions","id":"chm-weapon-双头链枷","family":true},
+        {"name":"锁镰","rulesetId":"pf1e","category":"actions","id":"chm-weapon-锁镰","family":true},
+        {"name":"流星锤","rulesetId":"pf1e","category":"actions","id":"chm-weapon-流星锤","family":true},
+        {"name":"刺链","rulesetId":"pf1e","category":"actions","id":"chm-weapon-刺链","family":true},
+        {"name":"轻型链枷","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-轻型链枷","family":true},
+        {"name":"重型链枷","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-重型链枷","family":true},
+        {"name":"双头链枷","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-双头链枷","family":true},
+        {"name":"锁镰","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-锁镰","family":true},
+        {"name":"流星锤","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-流星锤","family":true},
+        {"name":"刺链","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-刺链","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-trident",
+      "label": "破浪三叉戟",
+      "uses": [
+        {"name":"三叉戟","rulesetId":"pf1e","category":"actions","id":"chm-weapon-三叉戟"},
+        {"name":"刺叉","rulesetId":"pf1e","category":"actions","id":"chm-weapon-刺叉"},
+        {"name":"三股叉","rulesetId":"pf1e","category":"actions","id":"chm-weapon-三股叉"},
+        {"name":"三叉戟","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-三叉戟"},
+        {"name":"刺叉","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-刺叉"},
+        {"name":"三股叉","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-三股叉"}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-poleaxe",
+      "label": "赤缨长戟",
+      "uses": [
+        {"name":"新月战斧","rulesetId":"pf1e","category":"actions","id":"chm-weapon-新月战斧"},
+        {"name":"戟","rulesetId":"pf1e","category":"actions","id":"chm-weapon-halberd-戟"},
+        {"name":"新月战斧","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-新月战斧"},
+        {"name":"戟","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-halberd-戟"},
+        {"name":"长戟绊摔（CMB）","rulesetId":"pf1e","category":"actions","id":"guard-halberd-trip"}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-whip",
+      "label": "回旋长鞭",
+      "uses": [
+        {"name":"九节鞭","rulesetId":"pf1e","category":"actions","id":"chm-weapon-九节鞭"},
+        {"name":"长鞭","rulesetId":"pf1e","category":"actions","id":"chm-weapon-长鞭"},
+        {"name":"九节鞭","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-九节鞭"},
+        {"name":"长鞭","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-长鞭"}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-nunchaku",
+      "label": "双节棍",
+      "uses": [
+        {"name":"双节棍","rulesetId":"pf1e","category":"actions","id":"chm-weapon-双节棍"},
+        {"name":"双节棍","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-双节棍"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-chakram",
+      "label": "飞旋刃轮",
+      "uses": [
+        {"name":"飞轮","rulesetId":"pf1e","category":"actions","id":"chm-weapon-飞轮"},
+        {"name":"飞轮","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-飞轮"}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-scythe",
+      "label": "紫焰巨镰",
+      "uses": [
+        {"name":"巨镰","rulesetId":"pf1e","category":"actions","id":"chm-weapon-巨镰"},
+        {"name":"巨镰","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-巨镰"}
+      ]
+    }
+  }
+}

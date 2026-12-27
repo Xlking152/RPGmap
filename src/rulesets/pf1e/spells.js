@@ -117,6 +117,14 @@ export function spellAutomation(id) {
   return { mode: spell.manual ? 'manual' : spell.note ? 'assisted' : 'automatic', gmNotes: spell.note ? [spell.note] : [] };
 }
 
+// The reader describes unmodified level scaling. It must not infer dice or a
+// cap from a single character's effective damage or the stored level-one action.
+export function spellDamageScale(id) {
+  const rule = catalog.get(id) || pf1eSpellMetadata(id)?.spellRule;
+  if (!rule?.die || !rule.cap || rule.boost || rule.repair || rule.formula) return null;
+  return { die:rule.die, cap:rule.cap, divisor:rule.divisor || 1 };
+}
+
 export function pf1eSpellProfile(id, casting, { spellLevel, baseLevel, energyType, effectChoice, metamagic = [], originalCast } = {}) {
   const meta = pf1eSpellMetadata(id);
   const result = resolveProfile(id, meta, casting, spellLevel, energyType, effectChoice, metamagic, originalCast);

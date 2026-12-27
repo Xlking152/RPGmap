@@ -1,6 +1,7 @@
 import { pf1eCombat } from './combat.js';
 import { pf1ePresentation } from './presentation.js';
 import { catalogue } from './catalogue.js';
+import { compendium, registerSkill } from './compendium.js';
 import { createPf1eCards } from './action-cards.js';
 import { createPf1eCardLibrary } from './card-library.js';
 import { allowsLinkedEdit } from '../../rule-cards/links.js';
@@ -34,7 +35,7 @@ export const pf1eRuleset = prepareRuleset({
   apiVersion: 1,
   id: 'pf1e',
   presentation: pf1ePresentation,
-  catalogue,
+  catalogue: { ...catalogue, compendium },
   combat: pf1eCombat,
   runtimeCapabilities: ['resources', 'casting', 'items', 'cards'],
   initiative(actor, { effects }) {
@@ -48,6 +49,7 @@ export const pf1eRuleset = prepareRuleset({
     ruleCards,
     cardLibrary,
     applyRuntimeOperation(actor, operation, context) {
+      if (operation?.type === 'skill.register') return registerSkill(actor, operation.skillId);
       if (operation?.type === 'ruleCard.import' || cardLibrary.handles(operation)) {
         return cardLibrary.apply(actor, operation);
       }

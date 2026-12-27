@@ -2233,13 +2233,32 @@ test('LAN HUD commands enforce owner and turn checks, inventory limits and resou
     const pins = { type: 'hud.setPins', pins: ['item:potion', 'sword'] };
     const consume = { type: 'item.consume', itemId: 'potion', amount: 1 };
     const delta = amount => action({ type: 'resource.customDelta', resourceId: 'ki', amount });
+    const group={type:'group',label:'常用',refs:['primary','item:potion','script:1']};
+    const slot={type:'hud.slot',index:0,slot:group,before:null};
+    const script={type:'hud.slot',index:1,before:null,slot:{type:'check',label:'按气池检定',match:'all',
+      conditions:[{field:'resource',id:'resource:ki',op:'>=',value:2}],then:'ability:str',otherwise:'ability:dex'}};
+    const bars={type:'hud.bars',entries:[{id:'resource:ki',sheet:true,hud:true,color:'#8855cc'}],before:[]};
     await reject(action(pins, 'token-b'), 'token_not_controlled');
+    await reject(action(slot,'token-b'), 'token_not_controlled');
+    await reject(action({...slot,index:4}), 'invalid_hud_operation');
+    await reject(action({...script,slot:{...script.slot,then:'resource.add-custom'}}),'invalid_hud_operation');
+    await reject(action({...bars,entries:[{...bars.entries[0],current:200}]}),'invalid_hud_operation');
     await reject(action({ ...consume, amount: -1 }), 'invalid_hud_operation');
     await reject(action({ type: 'item.upsert', item: { id: 'potion', quantity: 5 } }), 'actor_runtime_operation_forbidden');
-    await commit(player, [action(pins), action({ type: 'hud.setMacros', macros: [{ type: 'roll', payload: '1d20' }] }), action(consume), delta(-10)]);
+    const macros = [{ type: 'roll', payload: '1d20' }, ...Array(6).fill(null), { type: 'chat', payload: '保留第八格' }];
+    const setMacros = { type: 'hud.setMacros', macros };
+    await reject(action(setMacros, 'token-b'), 'token_not_controlled');
+    await reject(action({ ...setMacros, macros: [...macros, null] }), 'invalid_hud_operation');
+    await reject(action({ ...setMacros, macros: [{ type: 'script', payload: 'no' }] }), 'invalid_hud_operation');
+    await commit(player, [action(pins), action(setMacros),
+      action(slot),action(script),action(bars),action(consume),delta(-10)]);
+    await reject(action({...slot,slot:null}),'document_field_conflict');
     const inspect = async () => (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.actors.find(a => a.id === 'actor-a').system;
     const after = await inspect();
     assert.deepEqual(after.hudPins, pins.pins);
+    assert.deepEqual(after.hudMacros, macros);
+    assert.deepEqual(after.hudSlots,[group,script.slot,null,null]);
+    assert.deepEqual(after.hudBars,bars.entries);
     assert.equal(after.runtime.customResources[0].current, 0);
     assert.equal(after.inventory[0].quantity, 0);
     await reject(action(consume), 'insufficient_quantity');
@@ -2253,6 +2272,8 @@ test('LAN HUD commands enforce owner and turn checks, inventory limits and resou
       ],
     } } } }]);
     await reject(delta(-1), 'combat_turn_locked');
+    await reject(action({...slot,before:group,slot:null}),'combat_turn_locked');
+    await reject(action({...bars,before:bars.entries,entries:[]},null),'token_target_required');
     await reject(action(consume, null), 'token_target_required');
   } finally {
     player?.ws.close();
@@ -2704,7 +2725,72 @@ test('LAN access changes rebuild only the affected audience projection without c
   }
 });
 
-test('Status document rebasing across background Fog keeps current permissions, durable state and idempotency', async () => {
+async function exerciseHudAfterExploration(check) {
+  const runtime = await startServer();
+  let gm;
+  try {
+    gm = await openAndHello(runtime.url, { name:'Fog meters', requestedRole:'gm' });
+    const state = initialTokenVisionWorld();
+    for (const actor of [state.preferences.worldV2.actors[0],state.preferences.entitySystem.actors[0]]) {
+      actor.system.forms.push({...structuredClone(actor.system.forms[0]),id:'boost',name:'第二形态'});
+      actor.system.runtime.customResources = [{id:'qi',name:'内力',current:6,max:9,color:'#975baf',showInHud:true}];
+    }
+    const initialized = waitForMessage(gm.ws, m => m.type==='world.snapshot' && m.revision===1);
+    gm.ws.send(JSON.stringify({type:'world.push',baseRevision:0,state,reason:'init'}));
+    await initialized;
+    const ack = waitForMessage(gm.ws, m => m.type==='vision.source.ack');
+    gm.ws.send(JSON.stringify({type:'vision.source.set',tokenId:'token-a'}));
+    const baseRevision = (await ack).revision;
+    const drained = await waitForExplorationDrained(runtime);
+    assert.ok(drained.revision > baseRevision);
+    const submit = (operationId, operation, tokenId = null) => {
+      const reply = waitForMessage(gm.ws, m => m.operationId===operationId &&
+        ['document.batch.ack','document.batch.denied'].includes(m.type));
+      const sceneId = state.preferences.worldV2.activeSceneId;
+      const data = {actorId:'actor-a',sceneId,operation,...(tokenId && {tokenId})};
+      const document = tokenId ? {type:'Token',id:tokenId,parent:{type:'Scene',id:sceneId}}
+        : {type:'Actor',id:'actor-a',parent:null};
+      gm.ws.send(JSON.stringify({type:'document.batch',operationSchema:WORLD_OPERATION_SCHEMA_VERSION,
+        operationId,baseRevision,writes:[{action:'update',document,
+          intent:'actor.runtime.perform',data,precondition:{}}]}));
+      return reply;
+    };
+    const verify = await check(submit, state.preferences.worldV2.actors[0].system.currentFormId);
+    const saved = await durableWorld(runtime.mapDir);
+    verify(saved.state.preferences.worldV2.actors.find(a=>a.id==='actor-a').system);
+    assert.deepEqual(saved.state.preferences.worldV2.scenes[0].fog,drained.state.preferences.worldV2.scenes[0].fog);
+  } finally { gm?.ws.close(); await stopServer(runtime); }
+}
+
+test('HUD meter steps cross only background Fog, remain idempotent and reject a concurrent change', async () => {
+  await exerciseHudAfterExploration(async submit => {
+    const step = (id,amount) => submit(id,{type:'resource.customDelta',resourceId:'qi',amount});
+    assert.equal((await step('too-large',-2)).code,'revision_conflict');
+    const result = await step('meter',-1);
+    assert.equal(result.type,'document.batch.ack',JSON.stringify(result).slice(0,300));
+    assert.equal((await step('meter',-1)).duplicate,true);
+    assert.equal((await step('concurrent',-1)).code,'revision_conflict');
+    return system => assert.equal(system.runtime.customResources.find(r=>r.id==='qi').current,5);
+  });
+});
+
+test('HUD form changes cross only background Fog with an explicit target and matching active form', async () => {
+  await exerciseHudAfterExploration(async (submit,original) => {
+    const set = (id,operation) => submit(id,operation,'token-a');
+    const target = {type:'variant.set',variantId:'boost'};
+    const change = {...target,expectedValue:original};
+    assert.equal((await set('relative',{type:'variant.cycle',direction:1})).code,'revision_conflict');
+    assert.equal((await set('unguarded',target)).code,'revision_conflict');
+    assert.equal((await set('stale',{...target,expectedValue:'boost'})).code,'document_field_conflict');
+    const result = await set('guarded',change);
+    assert.equal(result.type,'document.batch.ack',JSON.stringify(result).slice(0,300));
+    assert.equal((await set('guarded',change)).duplicate,true);
+    assert.equal((await set('changed',{type:'variant.set',variantId:original,expectedValue:'boost'})).code,'revision_conflict');
+    return system => assert.equal(system.currentFormId,'boost');
+  });
+});
+
+async function withPlayerAfterExploration(check) {
   const runtime = await startServer();
   let gm, player;
   try {
@@ -2722,6 +2808,39 @@ test('Status document rebasing across background Fog keeps current permissions, 
     const staleBase = (await sourceAck).revision;
     const drained = await waitForExplorationDrained(runtime);
     assert.ok(drained.revision > staleBase, 'the test must cross actual durable background Fog commits');
+    await check({runtime, player, staleBase, drained});
+  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+}
+
+test('a player saving a custom action can cross only background Fog with the same target and operation ID', async () => {
+  await withPlayerAfterExploration(async ({runtime, player, staleBase, drained}) => {
+    const submit = (operationId, actorId, name = '震荡打击') => {
+      const reply = waitForMessage(player.ws, m => m.operationId === operationId &&
+        ['document.batch.ack', 'document.batch.denied'].includes(m.type));
+      const action = {id:'health-probe', name, category:'attack', targeting:{mode:'single'},
+        check:{kind:'attack',attackType:'melee'}, effects:{damage:[{formula:'1d6',woundType:'A'}]}};
+      player.ws.send(JSON.stringify({type:'document.batch', operationSchema:WORLD_OPERATION_SCHEMA_VERSION,
+        operationId, baseRevision:staleBase, writes:[{action:'update', intent:'actor.action.upsert',
+          document:{type:'Actor',id:actorId,parent:null}, data:{actorId,action}, precondition:{}}]}));
+      return reply;
+    };
+    assert.equal((await submit('action-unowned','actor-b')).code,'instance_target_required');
+    const result = await submit('action-save','actor-a');
+    assert.equal(result.type,'document.batch.ack',JSON.stringify(result).slice(0,200));
+    assert.equal(result.revision,drained.revision+1);
+    assert.equal((await submit('action-save','actor-a')).duplicate,true);
+    assert.equal((await submit('action-conflict','actor-a','过期修改')).code,'revision_conflict');
+    const saved = await waitForExplorationDrained(runtime);
+    const world = saved.state.preferences.worldV2;
+    assert.equal(saved.revision,result.revision,'editing an unchanged vision source must not commit extra Fog');
+    assert.deepEqual(world.scenes[0].fog,drained.state.preferences.worldV2.scenes[0].fog);
+    const actions = world.actors.find(row=>row.id==='actor-a').system.actions.filter(a=>a.id==='health-probe');
+    assert.deepEqual(actions.map(a=>a.name),['震荡打击']);
+  });
+});
+
+test('Status document rebasing across background Fog keeps current permissions, durable state and idempotency', async () => {
+  await withPlayerAfterExploration(async ({runtime, player, staleBase, drained}) => {
     const write = targetId => ({ action: 'update', document: { type: 'Status', id: targetId, parent: null },
       intent: 'status.apply', data: { scope: 'actor', targetId, statusId: 'status-rooted' }, precondition: {} });
     const submit = (operationId, targetId) => player.ws.send(JSON.stringify({ type: 'document.batch',
@@ -2746,7 +2865,7 @@ test('Status document rebasing across background Fog keeps current permissions, 
     const stale = waitForMessage(player.ws, value => value.operationId === 'fog-rebase-after-status' && value.type === 'document.batch.denied');
     submit('fog-rebase-after-status', 'actor-a');
     assert.equal((await stale).code, 'revision_conflict', 'another Status change must retain optimistic conflicts');
-  } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+  });
 });
 
 test('LAN shares explored fog by party while keeping realtime vision per session across reconnect and restart', async () => {
@@ -3931,4 +4050,142 @@ test('physical tavern breach resolves a controlled drag on the server and surviv
     assert.deepEqual(position(restored), landing);
     assert.equal(deriveSceneState(sceneOf(restored).sceneEvents).floorSlabHits[0].id, hole.id);
   } finally { gm?.ws.close(); player?.ws.close(); await stopServer(runtime); }
+});
+
+test('LAN monster health grants remain per player across movement, damage, restart and revocation', async () => {
+  const env = { RPGMAP_TEST_PAUSE_EXPLORATION: '1' };
+  let runtime = await startServer(env);
+  let gm, first, second;
+  try {
+    const startGm = () => openAndHello(runtime.url, { name: 'Health GM', requestedRole: 'gm' });
+    gm = await startGm();
+    const state = initialTokenVisionWorld();
+    const world = state.preferences.worldV2;
+    const [scout, monster] = world.actors;
+    Object.assign(monster, { type: 'monster', disposition: 'hostile' });
+    const ally = rulesetActor({ id: 'actor-c', name: 'Companion', type: 'pc', partyId: scout.partyId, health: 17 });
+    ally.system.forms[0].detection = clone(scout.system.forms[0].detection);
+    world.actors.push(ally);
+    const scene = world.scenes[0];
+    scene.tokens.push(accessToken({ id: 'token-c', actor: ally, x: 12, y: 10, visibility: 'party' }));
+    const enemy = scene.tokens.find(t => t.id === 'token-b');
+    enemy.x = 15;
+    enemy.actorDelta.system.runtime.health.current = 10;
+    state.preferences.entitySystem.actors = clone(world.actors);
+    state.preferences.entitySystem.tokens = clone(scene.tokens);
+    const initialized = waitForMessage(gm.ws, m => m.type === 'world.snapshot' && m.revision === 1);
+    gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'health-init' }));
+    let revision = (await initialized).revision;
+    async function claim(name, id, grants = {}) {
+      const created = waitForMessage(gm.ws, m => m.type === 'access.claim' && m.user.name === name);
+      gm.ws.send(JSON.stringify({ type: 'access.user.create', name, defaultActorId: 'actor-' + id,
+        ownership: { ['actor-' + id]: 'owner', ...grants } }));
+      return openAndClaim(runtime.url, { name, claimCode: (await created).claimCode, visionSourceTokenId: 'token-' + id });
+    }
+    first = await claim('First', 'a', { 'actor-b': 'observer' });
+    second = await claim('Second', 'c');
+    const login = (peer, visionSourceTokenId) => ({
+      requestedRole: 'player', name: peer.welcome.identity.user.name,
+      userId: peer.bound.userId, authToken: peer.bound.authToken, visionSourceTokenId,
+    });
+    const firstLogin = login(first, 'token-a'), secondLogin = login(second, 'token-c');
+    function verify(projection, current, allowed, x = 15) {
+      const view = projection.preferences.worldV2;
+      const actor = id => view.actors.find(a => a.id === id);
+      const tokens = view.scenes[0].tokens;
+      const target = tokens.find(t => t.id === 'token-b');
+      assert.equal(actor('actor-a').system.runtime.health.current, 12);
+      assert.equal(actor('actor-c').system.runtime.health.current, 17);
+      assert.equal(actor('actor-b').audienceRestricted, true);
+      assert.deepEqual(actor('actor-b').system, {});
+      assert.deepEqual(target.actorDelta, { system: {}, effects: [] });
+      assert.equal(target.audienceRestricted, true);
+      assert.equal(target.x, x);
+      assert.equal(target.publicHealthBand, current <= 2 ? '濒死' : '重伤');
+      if (allowed) assert.deepEqual(target.visibleHealth, { current, max: 20 });
+      else assert.doesNotMatch(JSON.stringify(projection), /visibleHealth/);
+      assert.deepEqual(projection.preferences.entitySystem.tokens, tokens);
+      assert.deepEqual(projection.preferences.entitySystem.actors, view.actors);
+      assert.doesNotMatch(JSON.stringify(projection), /token-b2/);
+    }
+    first.state = first.welcome.world.state;
+    second.state = second.welcome.world.state;
+    for (const peer of [first, second]) {
+      assert.equal(peer.welcome.identity.user.canSeeMonsterHealth, false);
+      verify(peer.state, 10, false);
+    }
+    const denied = waitForMessage(second.ws, m => m.type === 'error');
+    second.ws.send(JSON.stringify({ type: 'access.user.update', userId: secondLogin.userId, canSeeMonsterHealth: true }));
+    assert.equal((await denied).code, 'gm_only');
+    async function setGrant(allowed) {
+      const update = waitForMessage(first.ws, m => m.type === 'permissions.update');
+      const refresh = waitForMessage(first.ws, m => m.type === 'audience.snapshot' && m.reason === 'access.permissions.updated');
+      const roster = waitForMessage(second.ws, m => m.type === 'access.snapshot');
+      gm.ws.send(JSON.stringify({ type: 'access.user.update', userId: firstLogin.userId, canSeeMonsterHealth: allowed }));
+      const [permissions, snapshot, other] = await Promise.all([update, refresh, roster]);
+      assert.equal(permissions.user.canSeeMonsterHealth, allowed);
+      assert.equal(snapshot.revision, revision);
+      assert.equal(other.users.find(u => u.id === firstLogin.userId).canSeeMonsterHealth, undefined);
+      assert.equal(other.users.find(u => u.id === secondLogin.userId).canSeeMonsterHealth, false);
+      first.state = snapshot.state;
+      return snapshot;
+    }
+    async function commit(operationId, type, payload) {
+      const broadcasts = [first, second].map(peer => waitForMessage(peer.ws,
+        m => m.type === 'world.operation.committed' && m.operationId === operationId));
+      const done = sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId, baseRevision: revision,
+        operations: [{ type, payload: { sceneId: scene.id, tokenId: enemy.id, ...payload } }] });
+      const [{ ack }, a, b] = await Promise.all([done, ...broadcasts]);
+      revision = ack.revision;
+      first.state = applyDocumentChanges(first.state, a.changes);
+      second.state = applyDocumentChanges(second.state, b.changes);
+      assert.equal(a.revision, revision);
+      assert.equal(b.revision, revision);
+      assert.doesNotMatch(JSON.stringify(b), /visibleHealth|actorDelta|token-b2/);
+      return [a, b];
+    }
+    const grant = await setGrant(true);
+    assert.notEqual(grant.audienceFingerprint, first.welcome.audienceFingerprint);
+    verify(first.state, 10, true);
+    verify((await requestWorldSnapshot(second.ws)).state, 10, false);
+    await commit('health-move', 'token.move', { placement: 'map', x: 16, y: 10 });
+    verify(first.state, 10, true, 16);
+    verify(second.state, 10, false, 16);
+    const damage = amount => ({ operation: { type: 'health.damage', damageType: 'L', amount } });
+    const [updated, unchanged] = await commit('health-same-band', 'actor.runtime.perform', damage(1));
+    assert.match(JSON.stringify(updated.changes), /visibleHealth/);
+    assert.deepEqual(unchanged.changes, []);
+    verify(first.state, 9, true, 16);
+    verify(second.state, 9, false, 16);
+    await stopServer(runtime, { removeMap: false });
+    runtime = await startServer(env, runtime.mapDir);
+    gm = await startGm();
+    first = await openAndHello(runtime.url, firstLogin);
+    second = await openAndHello(runtime.url, secondLogin);
+    first.state = first.welcome.world.state;
+    second.state = second.welcome.world.state;
+    assert.equal(first.welcome.identity.user.canSeeMonsterHealth, true);
+    assert.equal(second.welcome.identity.user.canSeeMonsterHealth, false);
+    verify(first.state, 9, true, 16);
+    verify(second.state, 9, false, 16);
+    const priorFingerprint = first.welcome.audienceFingerprint;
+    const revoked = await setGrant(false);
+    assert.notEqual(revoked.audienceFingerprint, priorFingerprint);
+    verify(first.state, 9, false, 16);
+    const closed = new Promise(resolve => first.ws.addEventListener('close', resolve, { once: true }));
+    first.ws.close();
+    await closed;
+    first = await openAndHello(runtime.url, { ...firstLogin, resumeRevision: revision,
+      audienceFingerprint: priorFingerprint, canSeeMonsterHealth: true });
+    assert.equal(first.welcome.resumeAccepted, false);
+    first.state = first.welcome.world.state;
+    verify(first.state, 9, false, 16);
+    await commit('health-critical', 'actor.runtime.perform', damage(7));
+    verify(first.state, 2, false, 16);
+    verify(second.state, 2, false, 16);
+    const saved = await durableWorld(runtime.mapDir);
+    assert.equal(tokenRuntimeHealth(saved, 'token-b').current, 2);
+    assert.equal(tokenRuntimeHealth(saved, 'token-b2').current, 20);
+    assert.doesNotMatch(JSON.stringify(saved.state), /visibleHealth|publicHealthBand|canSeeMonsterHealth/);
+  } finally { gm?.ws.close(); first?.ws.close(); second?.ws.close(); await stopServer(runtime); }
 });

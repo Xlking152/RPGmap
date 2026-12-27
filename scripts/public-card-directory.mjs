@@ -12,6 +12,8 @@ const store = new CompendiumStore({ruleset:rule,packages,includeLocal:false});
 rule.catalogue.registerSpells(await store.spellIndexFor(rule.id));
 rule.catalogue.registerActions(await store.actionIndexFor(rule.id));
 const packs = await rule.catalogue.cardPacks(store,rule);
-parentPort.postMessage(JSON.stringify({
-  version:1, ruleset:rule.id, rulesetVersion:rule.version, packs:packs.map(compactCardPack),
-}));
+const library = await store.publicLibraryIndex();
+parentPort.postMessage({
+  cards:JSON.stringify({version:1, ruleset:rule.id, rulesetVersion:rule.version, packs:packs.map(compactCardPack)}),
+  library:JSON.stringify({version:1, ruleset:rule.id, packs:library}),
+});

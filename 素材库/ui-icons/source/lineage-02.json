@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "lineage-hell",
+      "label": "地狱三叉戟",
+      "uses": [
+        {"name":"地狱血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-9"},
+        {"name":"地狱血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-9"},
+        {"name":"魔鬼印记","rulesetId":"pf1e","category":"features","id":"chm-trait-魔鬼印记"}
+      ]
+    },
+    "1-2": {
+      "iconId": "lineage-undead",
+      "label": "亡灵颅骨",
+      "uses": [
+        {"name":"亡灵血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-10"},
+        {"name":"亡灵血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-10"}
+      ]
+    },
+    "1-3": {
+      "iconId": "lineage-deep",
+      "label": "深洋巨触",
+      "uses": [
+        {"name":"深洋血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-11"}
+      ]
+    },
+    "1-4": {
+      "iconId": "lineage-ice",
+      "label": "冰晶",
+      "uses": [
+        {"name":"极寒血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-12"}
+      ]
+    },
+    "2-1": {
+      "iconId": "lineage-earth",
+      "label": "后土之拳",
+      "uses": [
+        {"name":"后土血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-13"}
+      ]
+    },
+    "2-2": {
+      "iconId": "lineage-dream",
+      "label": "梦境新月",
+      "uses": [
+        {"name":"梦见血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-14"},
+        {"name":"梦境暗示","rulesetId":"pf1e","category":"features","id":"chm-trait-梦境暗示"},
+        {"name":"追梦人","rulesetId":"pf1e","category":"features","id":"chm-trait-追梦人"},
+        {"name":"嗜睡","rulesetId":"pf1e","category":"features","id":"chm-trait-嗜睡"}
+      ]
+    },
+    "2-3": {
+      "iconId": "lineage-chaos",
+      "label": "无常双骰",
+      "uses": [
+        {"name":"无常血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-15"},
+        {"name":"乌合之众","rulesetId":"pf1e","category":"features","id":"chm-trait-乌合之众"}
+      ]
+    },
+    "2-4": {
+      "iconId": "lineage-snake",
+      "label": "古蛇",
+      "uses": [
+        {"name":"古蛇血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-16"}
+      ]
+    },
+    "3-1": {
+      "iconId": "lineage-shadow",
+      "label": "暗影",
+      "uses": [
+        {"name":"暗影血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-17"},
+        {"name":"忧心忡忡","rulesetId":"pf1e","category":"features","id":"chm-trait-忧心忡忡"},
+        {"name":"不得安宁","rulesetId":"pf1e","category":"features","id":"chm-trait-不得安宁"},
+        {"name":"寂寞","rulesetId":"pf1e","category":"features","id":"chm-trait-寂寞"},
+        {"name":"隐秘耻辱","rulesetId":"pf1e","category":"features","id":"chm-trait-隐秘耻辱"},
+        {"name":"怕黑","rulesetId":"pf1e","category":"features","id":"chm-trait-怕黑"},
+        {"name":"忧虑","rulesetId":"pf1e","category":"features","id":"chm-trait-忧虑"}
+      ]
+    },
+    "3-2": {
+      "iconId": "lineage-astral",
+      "label": "星魄",
+      "uses": [
+        {"name":"星魄血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-18"},
+        {"name":"预言师","rulesetId":"pf1e","category":"features","id":"chm-trait-预言师"},
+        {"name":"星之子","rulesetId":"pf1e","category":"features","id":"chm-trait-星之子"},
+        {"name":"预兆使","rulesetId":"pf1e","category":"features","id":"chm-trait-预兆使"},
+        {"name":"问道本源","rulesetId":"pf1e","category":"features","id":"path-common-0","family":true},
+        {"name":"魅力显现","rulesetId":"pf1e","category":"features","id":"path-common-1","family":true},
+        {"name":"体质显现","rulesetId":"pf1e","category":"features","id":"path-common-2","family":true},
+        {"name":"敏捷显现","rulesetId":"pf1e","category":"features","id":"path-common-3","family":true},
+        {"name":"智力显现","rulesetId":"pf1e","category":"features","id":"path-common-4","family":true},
+        {"name":"力量显现","rulesetId":"pf1e","category":"features","id":"path-common-5","family":true},
+        {"name":"感知显现","rulesetId":"pf1e","category":"features","id":"path-common-6","family":true},
+        {"name":"额外神话专长","rulesetId":"pf1e","category":"features","id":"path-common-7","family":true},
+        {"name":"额外神话之力","rulesetId":"pf1e","category":"features","id":"path-common-8","family":true},
+        {"name":"传说物品","rulesetId":"pf1e","category":"features","id":"path-common-9","family":true},
+        {"name":"永生","rulesetId":"pf1e","category":"features","id":"path-common-10","family":true},
+        {"name":"神工巧匠","rulesetId":"pf1e","category":"features","id":"path-common-11","family":true},
+        {"name":"神话施法能力","rulesetId":"pf1e","category":"features","id":"path-common-12","family":true},
+        {"name":"神力供养","rulesetId":"pf1e","category":"features","id":"path-common-13","family":true},
+        {"name":"看透黑暗","rulesetId":"pf1e","category":"features","id":"path-common-14","family":true},
+        {"name":"超越阵营","rulesetId":"pf1e","category":"features","id":"path-common-15","family":true},
+        {"name":"神力之源","rulesetId":"pf1e","category":"features","id":"path-common-16","family":true},
+        {"name":"增强属性","rulesetId":"pf1e","category":"features","id":"path-common-17","family":true},
+        {"name":"无畏","rulesetId":"pf1e","category":"features","id":"path-common-18","family":true},
+        {"name":"纯洁之躯","rulesetId":"pf1e","category":"features","id":"path-common-19","family":true},
+        {"name":"纯粹命运","rulesetId":"pf1e","category":"features","id":"path-common-20","family":true},
+        {"name":"纯净感官","rulesetId":"pf1e","category":"features","id":"path-common-21","family":true},
+        {"name":"无眠","rulesetId":"pf1e","category":"features","id":"path-common-22","family":true},
+        {"name":"才华横溢","rulesetId":"pf1e","category":"features","id":"path-common-23","family":true},
+        {"name":"不可改变","rulesetId":"pf1e","category":"features","id":"path-common-24","family":true},
+        {"name":"神行","rulesetId":"pf1e","category":"features","id":"path-common-25","family":true},
+        {"name":"神威","rulesetId":"pf1e","category":"features","id":"path-common-26","family":true},
+        {"name":"神眼","rulesetId":"pf1e","category":"features","id":"path-common-27","family":true},
+        {"name":"神言","rulesetId":"pf1e","category":"features","id":"path-common-28","family":true},
+        {"name":"约束仪式","rulesetId":"pf1e","category":"features","id":"path-common-29","family":true},
+        {"name":"诸界声望","rulesetId":"pf1e","category":"features","id":"path-common-30","family":true},
+        {"name":"回力烧瓶","rulesetId":"pf1e","category":"features","id":"path-common-31","family":true},
+        {"name":"飞溅","rulesetId":"pf1e","category":"features","id":"path-common-32","family":true},
+        {"name":"暂借神力","rulesetId":"pf1e","category":"features","id":"path-common-33","family":true},
+        {"name":"神话超载","rulesetId":"pf1e","category":"features","id":"path-common-34","family":true},
+        {"name":"神话联络人","rulesetId":"pf1e","category":"features","id":"path-common-35","family":true},
+        {"name":"异能掌握","rulesetId":"pf1e","category":"features","id":"path-common-36","family":true},
+        {"name":"魅影附体","rulesetId":"pf1e","category":"features","id":"path-common-37","family":true},
+        {"name":"正如预言","rulesetId":"pf1e","category":"features","id":"path-common-38","family":true},
+        {"name":"权能所在地","rulesetId":"pf1e","category":"features","id":"path-common-39","family":true},
+        {"name":"道途能力 99","rulesetId":"pf1e","category":"features","id":"path-common-40","family":true},
+        {"name":"弱化法术","rulesetId":"pf1e","category":"features","id":"path-common-41","family":true},
+        {"name":"深潜之触","rulesetId":"pf1e","category":"features","id":"path-common-42","family":true},
+        {"name":"道途能力 108","rulesetId":"pf1e","category":"features","id":"path-common-43","family":true},
+        {"name":"道途能力 109","rulesetId":"pf1e","category":"features","id":"path-common-44","family":true},
+        {"name":"死亦何惧","rulesetId":"pf1e","category":"features","id":"path-common-45","family":true},
+        {"name":"心灵链接","rulesetId":"pf1e","category":"features","id":"path-common-46","family":true},
+        {"name":"冥思之水","rulesetId":"pf1e","category":"features","id":"path-common-47","family":true},
+        {"name":"法力之痕","rulesetId":"pf1e","category":"features","id":"path-common-48","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "lineage-storm",
+      "label": "暴风",
+      "uses": [
+        {"name":"暴风血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-19"}
+      ]
+    },
+    "3-4": {
+      "iconId": "lineage-green",
+      "label": "苍翠巨木",
+      "uses": [
+        {"name":"苍翠血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-20"}
+      ]
+    },
+    "4-1": {
+      "iconId": "lineage-curse",
+      "label": "诅咒之眼",
+      "uses": [
+        {"name":"咒怨血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-21"}
+      ]
+    },
+    "4-2": {
+      "iconId": "lineage-air",
+      "label": "旋风",
+      "uses": [
+        {"name":"风灵血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-22"}
+      ]
+    },
+    "4-3": {
+      "iconId": "lineage-harmony",
+      "label": "谐律",
+      "uses": [
+        {"name":"谐律血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-24"}
+      ]
+    },
+    "4-4": {
+      "iconId": "lineage-water",
+      "label": "碧水",
+      "uses": [
+        {"name":"水灵血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-25"}
+      ]
+    }
+  }
+}

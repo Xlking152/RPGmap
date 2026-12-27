@@ -130,6 +130,47 @@ test('TokenSystem indexes a large Scene without cloning World per Token read', (
   assert.equal(worldReads, 1);
 });
 
+test('TokenSystem reuses base normalization only in the current read model and always isolates public results', () => {
+  const raw = actor();
+  const tokens = ['a','b','c'].map(id => ({ id, actorId: raw.id, actorLink: id !== 'c' }));
+  const world = { activeSceneId:'room', actors:[raw], scenes:[{id:'room', tokens}] };
+  const events = new Map();
+  let calls = 0;
+  const rules = infiniteHorrorRuleset.actor;
+  const ruleset = { ...infiniteHorrorRuleset, actor:{ ...rules, normalizeSystem(...args) {
+    calls++;
+    return rules.normalizeSystem(...args);
+  } } };
+  const api = { ruleset, world:{ get:()=>world, commit() {} }, documents:{get:()=>raw},
+    on:(type,fn)=>events.set(type,fn) };
+  createTokenRuntimeSystem().register(api);
+  const first = api.tokens.resolveActor('a');
+  first.actor.name = 'edited';
+  first.baseActor.system.forms[0].name = 'edited';
+  first.token.actorLink = false;
+  const second = api.tokens.resolveActor('b');
+  assert.equal(calls,1);
+  assert.equal(second.actor.name,raw.name);
+  assert.notEqual(second.baseActor.system.forms[0].name,'edited');
+  assert.equal(api.tokens.resolveActor('a').actorLink,true);
+  const synthetic = api.tokens.resolveActor('c');
+  assert.equal(synthetic.synthetic,true);
+  assert.notEqual(synthetic.baseActor,synthetic.actor);
+  assert.equal(calls,2,'synthetic context has its own normalization');
+  raw.name='更新后';
+  events.get('document:update')({detail:{document:{type:'Actor',id:raw.id}}});
+  assert.equal(api.tokens.resolveActor('a').actor.name,'更新后');
+  assert.equal(calls,3);
+  api.ruleset={...ruleset};
+  api.tokens.resolveActor('a');
+  assert.equal(calls,4);
+  events.get('state:import')({});
+  api.tokens.resolveActor('a');
+  assert.equal(calls,5);
+  events.get('document:delete')({detail:{action:'delete',document:{type:'Actor',id:raw.id}}});
+  assert.throws(()=>api.tokens.resolveActor('a'),/missing Actor/);
+});
+
 test('TokenSystem move and feature placement update canonical World placement', async () => {
   const fixture = apiFixture();
   await fixture.api.tokens.create({ actorId: 'actor-1', id: 'token-one', x: 1, y: 1 });

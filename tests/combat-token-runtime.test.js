@@ -37,7 +37,10 @@ test('combatant view never falls back to Character documents', () => {
 
 test('combat controller selects and observes canonical Tokens only', () => {
   assert.match(controllerSource, /api\.selection\?\.replace/);
-  assert.match(controllerSource, /api\.on\('token:move'/);
+  const rendererSource = readFileSync(new URL('../src/render/token-layer.js', import.meta.url), 'utf8');
+  assert.match(controllerSource, /api\.renderer\?\.setTurnToken\?\.\(getTurnTokenId\(\)\)/);
+  assert.match(rendererSource, /'token:move'[^]*api\.on\(eventName, renderEventTokens\)/);
+  assert.doesNotMatch(controllerSource, /L\.circleMarker\(/);
   assert.match(controllerSource, /api\.on\('token:delete'/);
   assert.doesNotMatch(controllerSource, /state\(\)\.characters|selectCharacter|character:(?:move|delete)/);
 });

@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "frost-ray",
+      "label": "霜晶射线",
+      "uses": [
+        {"name":"冻结射线","rulesetId":"pf1e","category":"spells","id":"pf1e-ray-of-frost"},
+        {"name":"冻土儿","rulesetId":"pf1e","category":"features","id":"chm-trait-冻土儿"},
+        {"name":"霜冻法术","rulesetId":"pf1e","category":"features","id":"chm-feat-霜冻法术"}
+      ]
+    },
+    "1-2": {
+      "iconId": "dazed-stars",
+      "label": "金星旋绕",
+      "uses": [
+        {"name":"眩晕术","rulesetId":"pf1e","category":"spells","id":"pf1e-daze"},
+        {"name":"脱线儿","rulesetId":"pf1e","category":"features","id":"chm-trait-脱线儿"},
+        {"name":"信息超载","rulesetId":"pf1e","category":"features","id":"chm-trait-信息超载"},
+        {"name":"半瓶醋","rulesetId":"pf1e","category":"features","id":"chm-trait-半瓶醋"},
+        {"name":"晕眩法术","rulesetId":"pf1e","category":"features","id":"chm-feat-晕眩法术"},
+        {"name":"晕眩","rulesetId":"pf1e","category":"statuses","id":"pf1e-dazed"}
+      ]
+    },
+    "1-3": {
+      "iconId": "violet-missiles",
+      "label": "紫晶飞弹",
+      "uses": [
+        {"name":"魔法飞弹","rulesetId":"pf1e","category":"spells","id":"pf1e-magic-missile"}
+      ]
+    },
+    "1-4": {
+      "iconId": "burning-palm",
+      "label": "喷焰之手",
+      "uses": [
+        {"name":"燃烧之手","rulesetId":"pf1e","category":"spells","id":"pf1e-burning-hands"},
+        {"name":"火灵血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-23"},
+        {"name":"晨花焰","rulesetId":"pf1e","category":"features","id":"chm-trait-晨花焰"},
+        {"name":"燃烧法术","rulesetId":"pf1e","category":"features","id":"chm-feat-燃烧法术"},
+        {"name":"挥击（附带点燃）","rulesetId":"pf1e","category":"actions","id":"fire-elemental-slam"}
+      ]
+    },
+    "2-1": {
+      "iconId": "slipping-boot",
+      "label": "滑步油洼",
+      "uses": [
+        {"name":"油腻术","rulesetId":"pf1e","category":"spells","id":"pf1e-grease"},
+        {"name":"失衡","rulesetId":"pf1e","category":"statuses","id":"pf1e-stumble"}
+      ]
+    },
+    "2-2": {
+      "iconId": "spectral-armor",
+      "label": "幽蓝护甲",
+      "uses": [
+        {"name":"法师护甲","rulesetId":"pf1e","category":"spells","id":"pf1e-mage-armor"},
+        {"name":"秽邪护甲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-defile-armor"},
+        {"name":"临时盔甲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-instant-armor"},
+        {"name":"神圣护甲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sanctify-armor"},
+        {"name":"轻便盔甲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-effortless-armor"},
+        {"name":"法师护甲","rulesetId":"pf1e","category":"statuses","id":"pf1e-mage-armor"}
+      ]
+    },
+    "2-3": {
+      "iconId": "arcane-lens",
+      "label": "灵光透镜",
+      "uses": [
+        {"name":"侦测魔法","rulesetId":"pf1e","category":"spells","id":"chm-spell-侦测魔法"},
+        {"name":"法术专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-法术专攻"},
+        {"name":"高等法术专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-高等法术专攻"},
+        {"name":"灵感力","rulesetId":"pf1e","category":"features","id":"chm-trait-灵感力"},
+        {"name":"斯芬克斯之谜","rulesetId":"pf1e","category":"features","id":"chm-trait-斯芬克斯之谜"},
+        {"name":"法术专精","rulesetId":"pf1e","category":"features","id":"chm-feat-法术专精"},
+        {"name":"高等法术专精","rulesetId":"pf1e","category":"features","id":"chm-feat-高等法术专精"},
+        {"name":"额外灵感","rulesetId":"pf1e","category":"features","id":"chm-feat-额外灵感"},
+        {"name":"法术专攻","rulesetId":"pf1e","category":"features","id":"arch-cleric-265-45-grant-5","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "wand-light",
+      "label": "杖尖星光",
+      "uses": [
+        {"name":"光亮术","rulesetId":"pf1e","category":"spells","id":"chm-spell-光亮术"}
+      ]
+    },
+    "3-1": {
+      "iconId": "stilled-drop",
+      "label": "凝血绷带",
+      "uses": [
+        {"name":"稳定伤势","rulesetId":"pf1e","category":"spells","id":"chm-spell-稳定伤势"},
+        {"name":"战地包扎","rulesetId":"infinite-horror","category":"actions","id":"ih-first-aid"}
+      ]
+    },
+    "3-2": {
+      "iconId": "healing-heart",
+      "label": "绿晶之心",
+      "uses": [
+        {"name":"治疗轻伤","rulesetId":"pf1e","category":"spells","id":"chm-spell-治疗轻伤"},
+        {"name":"慈悯法术","rulesetId":"pf1e","category":"features","id":"chm-feat-慈悯法术"},
+        {"name":"额外圣疗","rulesetId":"pf1e","category":"features","id":"chm-feat-额外圣疗"},
+        {"name":"圣疗","rulesetId":"pf1e","category":"features","id":"pal-lay-on-hands","family":true},
+        {"name":"圣疗","rulesetId":"pf1e","category":"features","id":"prestige-690-2-1","family":true},
+        {"name":"治疗轻伤（1环）","rulesetId":"pf1e","category":"spells","id":"pf1e-cure-light-wounds","family":true},
+        {"name":"热诚 · 治疗","rulesetId":"pf1e","category":"actions","id":"pf1e-power-warpriest-heal","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "sun-banner",
+      "label": "赐福旌旗",
+      "uses": [
+        {"name":"祝福术","rulesetId":"pf1e","category":"spells","id":"chm-spell-祝福术"},
+        {"name":"祝福","rulesetId":"pf1e","category":"statuses","id":"pf1e-bless"},
+        {"name":"祝福术（1环）","rulesetId":"pf1e","category":"spells","id":"pf1e-bless"}
+      ]
+    },
+    "3-4": {
+      "iconId": "evil-ward",
+      "label": "圣光拒爪",
+      "uses": [
+        {"name":"防护邪恶","rulesetId":"pf1e","category":"spells","id":"chm-spell-防护邪恶"},
+        {"name":"抗储法","rulesetId":"pf1e","category":"features","id":"chm-trait-抗储法"},
+        {"name":"无伤者","rulesetId":"pf1e","category":"features","id":"chm-trait-无伤者"},
+        {"name":"神圣恩典","rulesetId":"pf1e","category":"features","id":"pal-divine-grace","family":true,"aliases":["神圣恩典或亵渎抗力"]},
+        {"name":"亵渎抗力","rulesetId":"pf1e","category":"features","id":"antipaladin-2-1","family":true,"aliases":["神圣恩典或亵渎抗力"]},
+        {"name":"防死结界","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-death-ward","family":true},
+        {"name":"反邪恶法阵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-circle-against-evil","family":true},
+        {"name":"防护混乱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-chaos","family":true},
+        {"name":"防护善良","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-good","family":true},
+        {"name":"共用防护混乱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-chaos-communal","family":true},
+        {"name":"共用防护邪恶","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-evil-communal","family":true},
+        {"name":"共用防护善良","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-good-communal","family":true},
+        {"name":"共用防护守序","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-law-communal","family":true},
+        {"name":"防护邪恶","rulesetId":"pf1e","category":"statuses","id":"pf1e-protection-from-evil","family":true},
+        {"name":"防护邪恶（1环）","rulesetId":"pf1e","category":"spells","id":"pf1e-protection-from-evil","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "searing-ray",
+      "label": "指尖热线",
+      "uses": [
+        {"name":"灼热射线","rulesetId":"pf1e","category":"spells","id":"chm-spell-灼热射线"},
+        {"name":"高等法术穿透","rulesetId":"pf1e","category":"features","id":"chm-feat-高等法术穿透"},
+        {"name":"法术穿透","rulesetId":"pf1e","category":"features","id":"chm-feat-法术穿透"},
+        {"name":"法术穿刺","rulesetId":"pf1e","category":"features","id":"chm-feat-法术穿刺"},
+        {"name":"灼热射线（2环）","rulesetId":"pf1e","category":"spells","id":"pf1e-scorching-ray"}
+      ]
+    },
+    "4-2": {
+      "iconId": "empty-hood",
+      "label": "朦胧兜帽",
+      "uses": [
+        {"name":"隐形术","rulesetId":"pf1e","category":"spells","id":"chm-spell-隐形术"},
+        {"name":"隐形","rulesetId":"pf1e","category":"statuses","id":"pf1e-invisible"},
+        {"name":"隐身","rulesetId":"infinite-horror","category":"statuses","id":"status-invisible"}
+      ]
+    },
+    "4-3": {
+      "iconId": "mirror-echo",
+      "label": "三重镜像",
+      "uses": [
+        {"name":"镜影术","rulesetId":"pf1e","category":"spells","id":"chm-spell-镜影术"}
+      ]
+    },
+    "4-4": {
+      "iconId": "silver-web",
+      "label": "银丝蛛网",
+      "uses": [
+        {"name":"蛛网术","rulesetId":"pf1e","category":"spells","id":"chm-spell-蛛网术"},
+        {"name":"魅影蛛网","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-phantasmal-web"},
+        {"name":"蛛丝球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-web-bolt"},
+        {"name":"蛛网之云","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-web-cloud"},
+        {"name":"蛛网术（2环）","rulesetId":"pf1e","category":"spells","id":"pf1e-web"}
+      ]
+    }
+  }
+}

@@ -1,8 +1,9 @@
 import { resolveCasting, spellLevelFor } from './casting.js';
 import { pf1eSpellMetadata } from './spell-index.js';
-import { pf1eSpellProfile, spellAutomation, spellReferenceId } from './spells.js';
+import { pf1eSpellProfile, spellAutomation, spellDamageScale, spellReferenceId } from './spells.js';
 import { featureRule } from './gear.js';
-import { careerSkill, skillKey, standardSkills } from './careers.js';
+import { trainingState } from './sheet-checks.js';
+import { careerSkill, standardSkillId, findSkill } from './careers.js';
 
 const line = (...values) => [...new Set(values.filter(Boolean))].join(' · ');
 
@@ -31,12 +32,12 @@ export function nativeCards(actor,active) {
       (ref === a.id || spellLevelFor(s,a.id) === spellLevelFor(s,ref)))) learned.add(ref);
   }
   const featureIds = new Set(features.map(f => !f.ruleCard && !f.invalidRuleCard && featureRule(f)?.id).filter(Boolean));
-  const checks = new Set(skills.map(s => skillKey(s.name)));
+  const checks = new Set(skills.map(standardSkillId).filter(Boolean));
   return card => {
     const {active:attack,check,passive,spell} = card.modules || {};
     if (card.access) return featureIds.has(card.access.ref);
     if (Object.keys(card.modules || {}).length !== 1) return false;
-    if (check) return checks.has(skillKey(standardSkills[check.ref] || check.ref));
+    if (check) return checks.has(standardSkillId({name:check.ref}));
     if (passive?.ref) return featureIds.has(featureRule(passive.ref)?.id);
     if (spell) return (spell.learn ? learned : spells).has(spellReferenceId(spell.ref));
     return attack?.ref && (actionIds.has(attack.ref) || actionIds.has(active.maneuverKey(attack.ref)));
@@ -58,7 +59,7 @@ export function cardSummary(card,actor) {
     modes.every(m => m === 'automatic') ? 'automatic' : 'assisted' };
 }
 
-function spellInfo(info, ref, actor, derived, selection) {
+function spellInfo(info, ref, actor, derived, selection, reader) {
   const entry = pf1eSpellMetadata(spellReferenceId(ref));
   const casting = derived?.spellcasting || actor?.system?.spellcasting;
   const sources = (casting?.sources || []).filter(s => spellLevelFor(s, ref) != null);
@@ -78,6 +79,35 @@ function spellInfo(info, ref, actor, derived, selection) {
   info.requirements = line(entry?.castingTime, entry?.components, entry?.duration && '持续 ' + entry.duration, entry?.materialGp && '材料 ' + entry.materialGp + ' gp',
     entry?.focusGp && '器材 ' + entry.focusGp + ' gp', entry?.spellResistance && '法术抗力 ' + entry.spellResistance);
   info.resource = '按施法来源、准备与法术位计算';
+  if (reader) {
+    const spontaneous = source?.type === 'spontaneous';
+    const list = spontaneous ? source?.knownSpellIds : source?.spellbook;
+    const slots = source?.preparedSlots?.filter(slot => slot.spellId === ref && !slot.spent) || [];
+    const actual = profile.mode !== 'manual';
+    info.spell = {
+      id:spellReferenceId(ref), ref, level, sources:sources.map(s => ({ id:s.id, name:s.name })),
+      ...(actual && {
+        target:profile.action.targeting, scale:spellDamageScale(ref),
+        // With no caster there is no DC, attack bonus or rolled damage.
+        // Expose only the fixed parts of the spell definition.
+        check:{kind:profile.action.check.kind, saveAbility:profile.action.check.saveAbility,
+          saveOutcome:profile.action.check.saveOutcome},
+        element:profile.action.effects.damage[0]?.damageType, terrain:profile.action.terrain,
+        centered:!!profile.centered, alliesOnly:!!profile.alliesOnly, enemiesOnly:!!profile.enemiesOnly,
+        applies:profile.action.effects.applyStatuses.map(row=>row.statusId),
+        removes:profile.action.effects.removeStatuses.map(row=>row.statusId),
+        healing:!!profile.action.effects.healing, damages:!!profile.action.effects.damage.length,
+        choices:(profile.effectOptions || profile.energyOptions)?.map(option=>option.name),
+      }),
+      ...(source && {
+        sourceId:source.id, name:source.name, spontaneous, known:list?.includes(ref) || false,
+        ability:{int:'智力',wis:'感知',cha:'魅力'}[source.ability], modifier:source.abilityMod,
+        casterLevel:profile.casterLevel, scalingLevel:profile.scalingLevel,
+        slot:source.spellSlots?.[level], prepared:slots.length,
+        needsPreparation:!source.legacy && !spontaneous, hybrid:source.type === 'hybrid',
+      }),
+    };
+  }
   if (!actor) return;
   if (casting?.migrationRequired) info.blocked = '需要先分配旧存档的法术位';
   else if (!source) info.blocked = sources.length && !selection ? '请选择施法职业' : '缺少可用的施法来源';
@@ -87,6 +117,14 @@ function spellInfo(info, ref, actor, derived, selection) {
     try {
       const result = resolveCasting(casting, { spellId: ref, castingSourceId: source.id });
       const base = result.slotOptions.find(r => r.selected);
+      if (reader) {
+        info.spell.baseAvailable = Boolean(base?.available);
+        info.spell.payments = result.slotOptions.filter(r => !r.selected && r.available).map(r => r.label);
+        if (result.pool) {
+          info.spell.slot = result.pool.spellSlots[level];
+          info.spell.pool = result.pool.name;
+        }
+      }
       info.resource = base?.label || info.resource;
       if (!base?.available) {
         const reason = result.blocked ? '缺少未使用的准备位' : '法术位不足';
@@ -99,7 +137,7 @@ function spellInfo(info, ref, actor, derived, selection) {
 
 export function cardInspector(cards, parseAction, resolveSkill) {
   const { active } = cards.pack;
-  return function inspect({ actor, card, item, instance, collection, derived, bindings = instance?.bindings || {} }) {
+  return function inspect({ actor, card, item, instance, collection, derived, reader, bindings = instance?.bindings || {} }) {
     const { check, passive, spell, active: attack } = card?.modules || {};
     const info = {};
     if (card?.access) {
@@ -117,12 +155,21 @@ export function cardInspector(cards, parseAction, resolveSkill) {
     const skill = check ? resolveSkill(check) : collection === 'skills' && item;
     if (skill) {
       const current = linked('skills') || skill;
-      const total = derived?.checks?.skills?.find?.(s => s.id === current.id)?.total;
+      const rows = derived?.checks?.skills || [];
+      const data = rows.find(s => s.id === current.id) || (reader && findSkill(rows,standardSkillId(current) || current.name));
+      const total = data?.total;
+      const training = reader && data ? trainingState(data) : null;
+      if (reader) info.skill = { id:data?.id || current.id, value:total, label:'检定调整值', signed:true,
+        detail:training?.locked ? '当前不可检定' : '1d20 + 技能调整值',
+        fields:[['受训状态',training?.state],['使用限制',training?.note],['技能等级',data?.ranks],
+          ['本职技能',data?.classSkill],['本职来源',data?.classSkillSources?.join('、')],
+          ['属性调整值',data?.abilityMod],['本职加值',data?.classBonus],['杂项调整',data?.misc],
+          ...((data?.calculation?.sources || []).filter(s=>s.applied && s.value).map(s=>[s.sourceLabel || s.label || '额外加值',s.value]))] };
       info.mode = 'assisted';
       info.type = '检定技能';
       info.check = line(skill.name, (skill.ability || careerSkill(skill.name)?.ability || '').toUpperCase(), '1d20',
         Number.isFinite(total) && '当前调整值 ' + total);
-      info.requirements = '仅登记检定，不增加等级';
+      info.requirements = line('仅登记检定，不增加等级',training?.state,training?.note);
     }
     const feat = linked('features') || (collection === 'features' && item);
     const part = passive || feat?.ruleCard;
@@ -138,12 +185,18 @@ export function cardInspector(cards, parseAction, resolveSkill) {
         if (actor) info.blocked = gear?.reason || (part.source === 'item' && !gear && '请绑定装备');
       } else {
         info.mode = rule?.mode || (feat?.modifiers?.length ? 'automatic' : 'manual');
+        if (reader && rule && !card && collection==='features') info.builtin=rule.id;
         info.description = rule?.hint;
         const description = card?.description || feat?.description || info.description;
-        info.effect = rule?.hint ? (description === rule.hint ? undefined : rule.hint) :
+        info.effect = rule?.hint ? (!reader && description === rule.hint ? undefined : rule.hint) :
           feat?.modifiers?.map(m => line(m.target, String(m.value), m.bonusType)).join('\n');
         info.source = rule?.category === 'classFeature' ? '职业能力' : undefined;
         info.requirements = line(info.requirements, rule?.toggle && '需要主动启用', feat?.choice, feat?.weaponActionId);
+      }
+      if (reader && actor) {
+        const owned=linked('features') || actor.system.features?.find(row=>
+          row.id===feat?.id || (rule?.id && featureRule(row)?.id===rule.id));
+        info.feature={held:!!owned,enabled:owned && !owned.invalidRuleCard && owned.enabled!==false};
       }
       if (feat?.invalidRuleCard || feat?.enabled === false) info.blocked = line(info.blocked, '被动未启用');
     }
@@ -152,7 +205,9 @@ export function cardInspector(cards, parseAction, resolveSkill) {
       (collection === 'spells' || action?.category === 'spell') && action?.id;
     if (ref && spellAutomation(ref)) {
       const other = { ...info };
-      spellInfo(info, ref, actor, derived, bindings.castingSourceId);
+      const resolved = reader && actor && collection === 'spells'
+        ? existingSpellRef(actor, ref, bindings.castingSourceId) : ref;
+      spellInfo(info, resolved, actor, derived, bindings.castingSourceId, reader);
       if (!card && collection === 'actions') info.builtin = spellReferenceId(ref);
       for (const key of ['effect', 'requirements', 'blocked']) info[key] = line(other[key], info[key]);
     } else if (attack || action) {

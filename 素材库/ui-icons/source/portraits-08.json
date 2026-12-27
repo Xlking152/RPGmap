@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-seahorse",
+      "label": "巨海马",
+      "uses": [
+        {"name":"巨海马伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨海马"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-tortoise",
+      "label": "巨陆龟",
+      "uses": [
+        {"name":"巨陆龟伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨陆龟"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-weasel",
+      "label": "棕鼬",
+      "uses": [
+        {"name":"巨鼬伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨鼬","family":true},
+        {"name":"鼬","rulesetId":"pf1e","category":"monsters","id":"chm-monster-鼬","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-giraffe",
+      "label": "长颈鹿",
+      "uses": [
+        {"name":"长颈鹿伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-长颈鹿"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-styracosaurus",
+      "label": "戟龙",
+      "uses": [
+        {"name":"戟龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-戟龙"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-swan",
+      "label": "号手天鹅",
+      "uses": [
+        {"name":"号手天鹅伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-号手天鹅"}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-walrus",
+      "label": "海象",
+      "uses": [
+        {"name":"海象伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-海象"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-cat",
+      "label": "猫",
+      "uses": [
+        {"name":"猫","rulesetId":"pf1e","category":"monsters","id":"chm-monster-猫"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-donkey-rat",
+      "label": "驴鼠",
+      "uses": [
+        {"name":"驴鼠","rulesetId":"pf1e","category":"monsters","id":"chm-monster-驴鼠"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-flying-squirrel",
+      "label": "鼯鼠",
+      "uses": [
+        {"name":"鼯鼠","rulesetId":"pf1e","category":"monsters","id":"chm-monster-鼯鼠"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-goat",
+      "label": "山羊",
+      "uses": [
+        {"name":"山羊","rulesetId":"pf1e","category":"monsters","id":"chm-monster-山羊"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-green-scorpion",
+      "label": "绿螫蝎",
+      "uses": [
+        {"name":"绿螫蝎","rulesetId":"pf1e","category":"monsters","id":"chm-monster-绿螫蝎"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-hedgehog",
+      "label": "刺猬",
+      "uses": [
+        {"name":"刺猬","rulesetId":"pf1e","category":"monsters","id":"chm-monster-刺猬"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-centipede",
+      "label": "蚰蜒",
+      "uses": [
+        {"name":"蚰蜒","rulesetId":"pf1e","category":"monsters","id":"chm-monster-蚰蜒"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-king-crab",
+      "label": "帝王蟹",
+      "uses": [
+        {"name":"帝王蟹","rulesetId":"pf1e","category":"monsters","id":"chm-monster-帝王蟹"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-lizard",
+      "label": "蜥蜴",
+      "uses": [
+        {"name":"蜥蜴","rulesetId":"pf1e","category":"monsters","id":"chm-monster-蜥蜴"}
+      ]
+    }
+  }
+}

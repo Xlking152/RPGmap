@@ -236,6 +236,9 @@ export default defineConfig(({ command }) => ({
                 if (/\/node_modules\/lucide\//.test(moduleId) || /\/src\/ui\/(?:icons|icon-catalog)\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/(?:leaflet|polygon-clipping)\//.test(moduleId)) return true;
                 if (!moduleId.includes('/src/')) return false;
+                // The battle deck uses character-sheet projections. Keep it behind
+                // the tools entry, including shared drag targets and on-demand editors.
+                if (moduleId.includes('/src/ui/compendium/') || moduleId.includes('/src/ui/battle/')) return false;
                 if (/\/src\/ui\/(?:rule-card-dialog|active-card-form|cards\/(?!controls\.)[^/]+)\.js$/.test(moduleId)) return false;
                 if (/\/src\/adapters\/installed-packages\.js$/.test(moduleId) || /\/src\/app\/desktop-setup\.(?:js|css)$/.test(moduleId)) return false;
                 if (/\/src\/(?:ui\/(?:lazy-runtime-tools|portal-controls|floor-controls|compendium-browser|mcp-endpoint|icon-picker|level-up-wizard|combat-hud|audio-engine|audio-panel|handouts-panel)|aura\/engine|library\/ui|journal\/(?:ui|markdown)|map-package\/default-map|multiplayer\/server-bootstrap|world\/(?:bootstrap|constants|package-upgrades))\.js$/.test(moduleId)) return false;

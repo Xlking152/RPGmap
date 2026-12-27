@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-dolphin",
+      "label": "海豚",
+      "uses": [
+        {"name":"海豚伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-海豚"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-elasmosaurus",
+      "label": "薄片龙",
+      "uses": [
+        {"name":"薄片龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-薄片龙"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-electric-eel",
+      "label": "电鳗",
+      "uses": [
+        {"name":"电鳗伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-电鳗"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-mastodon",
+      "label": "乳齿象",
+      "uses": [
+        {"name":"乳齿象伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-乳齿象"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-frog",
+      "label": "巨蛙",
+      "uses": [
+        {"name":"巨蛙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨蛙"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-moray",
+      "label": "巨海鳗",
+      "uses": [
+        {"name":"巨海鳗伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨海鳗"}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-goblin-dog",
+      "label": "地精犬",
+      "uses": [
+        {"name":"地精犬伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-地精犬"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-hyena",
+      "label": "鬣狗",
+      "uses": [
+        {"name":"鬣狗伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-鬣狗"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-monitor",
+      "label": "巨蜥",
+      "uses": [
+        {"name":"王蜥伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-王蜥","family":true},
+        {"name":"古巨蜥伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-古巨蜥","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-octopus",
+      "label": "章鱼",
+      "uses": [
+        {"name":"章鱼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-章鱼"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-orca",
+      "label": "虎鲸",
+      "uses": [
+        {"name":"虎鲸伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-虎鲸"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-pteranodon",
+      "label": "翼龙",
+      "uses": [
+        {"name":"翼龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-翼龙"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-rhino",
+      "label": "犀牛",
+      "uses": [
+        {"name":"犀牛伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-犀牛"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-roc",
+      "label": "大鹏",
+      "uses": [
+        {"name":"大鹏伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-大鹏"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-stegosaurus",
+      "label": "剑龙",
+      "uses": [
+        {"name":"剑龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-剑龙"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-triceratops",
+      "label": "三角龙",
+      "uses": [
+        {"name":"三角龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-三角龙"}
+      ]
+    }
+  }
+}

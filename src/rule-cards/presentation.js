@@ -33,6 +33,10 @@ export function describeCard(library, request) {
   const description = [card?.description, item?.description, info.description].find(s => typeof s === 'string' && s.trim());
   const body = card || item;
   return {
+    // The full reader needs the same resolved copy, bindings and inspection
+    // as the compact face. Keep list rows and exported definitions unchanged.
+    ...(request.reader && { reader: { item, card, instance, info, derived,
+      pack: held ? actor.system.cardLibrary?.find(group => group.pack.packId === held.packId)?.pack : pack } }),
     name: body.name || '未命名规则卡', icon: body.icon || template?.icon || info.icon,
     type: template?.name || info.type || '规则卡', mode, fields, template,
     source: join([body.source, info.source, request.source, source && source.packId + ' · ' + source.revision]),

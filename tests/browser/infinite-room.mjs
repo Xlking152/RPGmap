@@ -64,8 +64,55 @@ async function exercise({ gmSecret, reference }) {
   if (!requests.includes(entry) || requests.some(url => url.startsWith('/api/packages/rulesets/pf1e/'))) throw Error('Wrong rule requests');
   const actor = () => api.world.get().actors.find(item => item.id === 'scout');
   if (actor().system.currentFormId !== 'b' || actor().system.runtime.resources.stamina.current !== 14) throw Error('Lost legacy form');
-  await api.entities.openToken('tok-scout', 'overview');
+  api.selection.replace(['tok-scout']);
+  const pick = async selector => (await wait(()=>document.querySelector(selector+':not(:disabled)'))).click();
+  await pick('[data-compendium-browser-tool]');
+  await pick('[data-cb-folder=skills]');
+  const library = document.querySelector('[data-compendium-browser]');
+  if (!library.querySelector('[data-cb-ruleset-badge]').textContent.includes('无限恐怖') ||
+    library.querySelectorAll('[data-cb-item-id]').length!==11 ||
+    library.querySelector('[data-cb-filter=spellClass]')) throw Error('Wrong skill directory');
+  await pick('[data-cb-item-id=medicine]');
+  await wait(()=>library.querySelector('.cb-info .cb-art')?.naturalWidth===128);
+  await wait(()=>library.querySelector('.cb-related')?.textContent.includes('PF1e'));
+  const beforeRead=JSON.stringify(actor().system);
+  await pick('[data-cb-card-detail]');
+  const page='.rc-book[open] ';
+  await wait(()=>document.querySelector(page+'.rb-hero img')?.naturalWidth===128);
+  await pick(page+'[data-rb-tab=actor]');
+  const application=document.querySelector(page+'.rb-page').textContent;
+  if (!application.includes('当前形态') || /1d20|法术位/.test(application)) throw Error('Wrong ruleset in skill preview');
+  await pick(page+'[data-rb-tab=settings]');
+  if (document.querySelector(page+'[data-rb=copy]')) throw Error('Unsupported library copy');
+  await pick(page+'[data-rb-tab=origin]');
+  if (JSON.stringify(actor().system)!==beforeRead) throw Error('Reading a skill changed the actor');
+  await pick(page+'[data-rb=grant]');
+  await pick('[data-cb-cancel]');
+  const learned = id => actor().system.forms.find(form=>form.id===id).checks.skills.some(s=>s.id==='medicine');
+  if (learned('a') || learned('b')) throw Error('Cancelling a library preview wrote a skill');
+  await pick('[data-cb-grant]');
+  await pick('dialog[open] [data-cb-confirm]');
+  await wait(()=>{
+    const confirm=document.querySelector('dialog[open] [data-cb-confirm]');
+    if (confirm?.disabled && !document.querySelector('dialog[open] [data-cb-cancel]')?.disabled)
+      throw Error(confirm.closest('dialog').innerText);
+    return learned('b');
+  });
+  if (learned('a') || actor().system.runtime.resources.stamina.current!==14) throw Error('Learning changed another form or stamina');
+  await pick('[data-cb-close]');
+  const beforeSheet=JSON.stringify(actor().system);
+  await api.entities.openToken('tok-scout', 'checks');
   await wait(() => document.querySelector('.entity-sheet')?.textContent.includes('旧角色'));
+  if (document.querySelectorAll('.jc-pool [data-check-state]').length<11 ||
+      document.querySelector('.jr-top [data-sheet-level-up]') ||
+      !document.querySelector('.jc-row[data-skill-id=medicine] .jc-locked')) throw Error('Horror base skill rows or zero pool');
+  await pick('.jc-row[data-skill-id=medicine] .jc-locked');
+  await pick('.jc-detail [data-sheet-detail=skills]');
+  await pick(page+'[data-rb-tab=actor]');
+  if (!document.querySelector(page+'.rb-page').innerText.includes('无可用骰池')) throw Error('Zero pool absent from skill reader');
+  await pick(page+'[data-rb=close]');
+  if (JSON.stringify(actor().system)!==beforeSheet) throw Error('Reading a skill changed form data');
+  await pick('.entity-sheet [data-sheet-tab=overview]');
   const runtime = operation => ({ type: 'actor.runtime.perform', payload: { actorId: 'scout', operation } });
   await api.world.performOperations([runtime({ type: 'variant.set', variantId: 'a' }),
     runtime({ type: 'resource.set-current', resourceId: 'stamina', value: 7 })], { source: 'legacy-test' });
@@ -135,6 +182,8 @@ export async function checkInfiniteRoom({ resources, send, evaluate }) {
     assert.equal(restored.schemaVersion, 4);
     assert.equal(restored.actors[0].system.currentFormId, 'a');
     assert.equal(restored.actors[0].system.runtime.resources.stamina.current, 7);
+    const forms = restored.actors[0].system.forms;
+    assert.deepEqual(forms.filter(f=>f.checks.skills.some(s=>s.id==='medicine')).map(f=>f.id), ['b']);
     console.log(JSON.stringify({ legacy: 'schema 2 / 1.0.0', ...reference, worker, restored: 'schema 4 / a / 7', backup: true }));
   }, { resources, seed });
 }

@@ -105,7 +105,7 @@ export function mountEncounterEditor({ api, root, getRecord, isGm, setStatus }) 
     const key = row.packId + '/' + row.id;
     const found = groups.find(g => g.key === key);
     if (found) found.count++;
-    else groups.push({ key, count:1, item:row.item });
+    else groups.push({ key, count:1, item:row.item, source:row.source });
     render();
   });
   list.addEventListener('click', event => {

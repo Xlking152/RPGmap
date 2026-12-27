@@ -34,7 +34,7 @@ function identityPills({ actor, identity, derived }) {
   const pills = [];
   if (identity.race) pills.push(identity.race);
   const classes = Array.isArray(derived?.classes) && derived.classes.length
-    ? derived.classes.map(c => `${c.name} ${c.level}`).join(' / ')
+    ? derived.classes.map(c => `${c.name} ${c.level} 级`).join(' / ')
     : (identity.className ? `${identity.className}${identity.level ? ` Lv.${identity.level}` : ''}` : (identity.level ? `Lv.${identity.level}` : ''));
   if (classes) pills.push(classes);
   if (identity.cr !== undefined && identity.cr !== null && String(identity.cr) !== '' && actor?.type !== 'pc') {
@@ -190,15 +190,6 @@ function senses({ actor, det, editable, runtimeInteractive, unit }, { formatSpee
   </section>`;
 }
 
-function explainSkill(sk, signed) {
-  const { classSkill } = sk;
-  const ranks = Number(sk.ranks ?? 0), misc = Number(sk.misc ?? 0);
-  const byFeature = sk.classSkillSources?.join('、');
-  const rules = sk.calculation?.sources?.filter(s => s.applied && s.value)
-    .map(s => s.label + ' ' + signed(s.value)).join(' · ');
-  return `属性 ${signed(sk.abilityMod ?? 0)} · 等级 ${ranks}${classSkill && ranks > 0 ? ' · 本职 +3' : ''}${misc ? ` · 杂项 ${signed(misc)}` : ''}${byFeature ? ' · 本职来源 ' + byFeature : ''}${rules ? ' · ' + rules : ''}`;
-}
-
 function weaponChoices({ actor, ui, editingFeature }) {
   const weapons = new Map([...ui.ruleset.actions.presets, ...(actor.system.actions || [])]
     .filter(action => action.category === 'attack' && action.check?.kind === 'attack' && action.check.defenseStat !== 'cmd')
@@ -224,7 +215,7 @@ function classFields(fd) {
 }
 
 function classesSection({ actor, derived, ui, token, features, editable, editingClass }, {
-  signed, renderModifierRowsEditor, renderModifierBadges,
+  signed, renderModifierRowsEditor, renderModifierBadges, renderIconBadge,
 }) {
   const classes = Array.isArray(derived?.classes) ? derived.classes : (Array.isArray(actor?.system?.classes) ? actor.system.classes : []);
   const growth = ui.ruleset.progression?.supported && ['pc','npc'].includes(actor?.type);
@@ -277,7 +268,7 @@ function classesSection({ actor, derived, ui, token, features, editable, editing
         ${classEditorHtml}
         ${classes.length ? `<div class="sheet-class-grid">${classes.map(cls => `<article class="sheet-class-card" data-class-id="${escapeEntityHtml(cls.id)}">
           <div class="sheet-class-top">
-            <strong>${escapeEntityHtml(cls.name || '未命名职业')} <small>Lv.${Number(cls.level) || 1} · ${escapeEntityHtml(cls.hitDie || 'd8')}</small></strong>
+            <strong style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">${renderIconBadge?.({...cls,category:'classes'},{ruleset:ui.ruleset,size:30}) || ''}${escapeEntityHtml(cls.name || '未命名职业')} <small>Lv.${Number(cls.level) || 1} · ${escapeEntityHtml(cls.hitDie || 'd8')}</small></strong>
             ${editable ? `<span class="sheet-inline-btns">
               ${canLevel && cls.classPackId?`<button type="button" class="small-button" data-sheet-level-up="${escapeEntityHtml(cls.classPackId)}">升一级</button>`:''}
               <button type="button" class="small-button" data-sheet-class-edit="${escapeEntityHtml(cls.id)}">编辑</button>
@@ -296,5 +287,5 @@ function classesSection({ actor, derived, ui, token, features, editable, editing
 }
 
 export const sheet = Object.freeze({
-  identityPills, badges, saves, combat, senses, explainSkill, weaponChoices, classFields, classesSection,
+  identityPills, badges, saves, combat, senses, weaponChoices, classFields, classesSection,
 });

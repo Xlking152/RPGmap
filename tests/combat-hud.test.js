@@ -7,16 +7,14 @@ import { normalizePf1eSystem, applyPf1eActorOperation } from '../src/rulesets/pf
 import { createDefaultInfiniteHorrorActor, applyInfiniteHorrorActorOperation } from '../src/rulesets/infinite-horror/actor.js';
 import { isKeyboardShortcutBlocked } from '../src/ui/keyboard-guard.js';
 import {
-  buildCombatHudSlots,
   defaultExtractItemsBySource,
   reorderHudPins,
   clampHudHeight,
   computeHudSnapPosition,
-  evaluateSimpleDiceFormula,
-  normalizeCustomResource,
-  normalizeHudMacro,
-  resolveHudBadgeValue,
 } from '../src/ui/combat-hud.js';
+import { actorMacros, runMacro, normalizeHudMacro } from '../src/ui/battle/macros.js';
+import { commandModel } from '../src/ui/battle/commands.js';
+import { battlePage, initialView } from '../src/ui/battle/pages.js';
 import { buildAimConfirmState } from '../src/actions/ui/aim-confirm-state.js';
 import { collectHudResources, combatScope, watchCombatScope } from '../src/ui/combat-hud-resources.js';
 import { createCombatHud } from '../src/ui/combat-hud.js';
@@ -68,7 +66,7 @@ test('declared combat controls route by token, reset for same IDs in another wor
   const documentNode = {
     body: { dataset: {}, appendChild(node) { nodes.push(node); } },
     createElement() { return {
-      dataset: {}, style: {}, handlers: {}, setAttribute() {}, remove() {},
+      dataset: {}, style: {setProperty(){}}, handlers: {}, setAttribute() {}, remove() {},
       addEventListener(k, cb) { this.handlers[k] = cb; },
       removeEventListener(k) { delete this.handlers[k]; },
     }; },
@@ -76,46 +74,65 @@ test('declared combat controls route by token, reset for same IDs in another wor
   const token = { id: 'token', actorId: 'actor', actorLink: false };
   const actor = { id: 'actor', rulesetId: 'tide', ...tide.actor.createDefault() };
   const world = { id: 'alpha', activeSceneId: 'pier', ruleset: { id: 'tide', version: '1.0.0' } };
-  let role = 'gm';
+  let role = 'gm', connected=true, control=true;
   const api = {
     ruleset: tideRule(),
     getState: () => ({ preferences: { worldV2: world } }),
     on(name, fn) { events.set(name, fn); return () => events.delete(name); },
     selection: { getPrimaryTokenId: () => token.id },
-    multiplayer: { getStatus: () => ({ connected: true, session: { role } }), canControlToken: () => true },
+    multiplayer: { getStatus: () => ({ connected, retainsServerState:true, session: { role } }), canControlToken: () => control },
     tokens: { getActiveSceneId: () => world.activeSceneId, resolveActor: () => ({ token, actor }) },
     world: { async performOperations(ops) {
       writes.push(ops);
       assert.equal(tide.actor.applyRuntimeOperation(actor, ops[0].payload.operation).changed, true);
     } },
   };
-  const hud = createCombatHud(api, { documentNode });
+  const keys=new Map();
+  const win={innerWidth:1400,innerHeight:900,addEventListener:(type,fn)=>keys.set(type,fn),removeEventListener:type=>keys.delete(type)};
+  const hud = createCombatHud(api, { documentNode,windowNode:win });
   const root = nodes[0];
-  const click = async (selector, dataset) => {
-    root.handlers.click({ target: { closest: key => key === selector ? { dataset } : null }, preventDefault() {} });
+  const click = async (dataset,tile,bar) => {
+    const control={dataset,closest:key=>key==='[data-bd-row]'?tile:key==='[data-bd-pool]'?bar:null};
+    root.handlers.click({ target: { closest: key => key==='button'?control:null }, preventDefault() {} });
     await Promise.resolve();
   };
-  const act = hudActionId => click('[data-hud-action-id]', { hudActionId });
+  const act = id => {
+    const tile=[...root.innerHTML.matchAll(/data-bd-row="(\d+)" data-ref="command:([^"]+)"/g)].find(a=>a[2]===id);
+    assert.ok(tile,'missing command '+id);
+    return click({bdUse:tile[1]},{dataset:{bdRow:tile[1],ref:'command:'+id}});
+  };
+  assert.match(root.innerHTML,/class="bd-shell"/);
+  assert.equal(keys.get('keydown') instanceof Function,true);
+  let shortcuts=0;
+  root.querySelector=selector=>selector==='[data-bd-row="0"] .bd-use'?{click:()=>shortcuts++}:null;
+  const press=event=>keys.get('keydown')({key:'1',preventDefault(){},...event});
+  press({target:{tagName:'INPUT'}});
+  press({ctrlKey:true});
+  press({isComposing:true});
+  press({repeat:true});
+  assert.equal(shortcuts,0);
+  press({});
+  assert.equal(shortcuts,1);
   assert.match(root.innerHTML, /data-rc-shortcut="skill:surge"/);
   assert.match(root.innerHTML, /data-rc-shortcut="passive:current"/);
   assert.match(root.innerHTML, /潮能[\s\S]*6 \/ 6[\s\S]*气息[\s\S]*3 \/ 3/);
   assert.ok(root.innerHTML.includes(api.ruleset.metadata.assetBase + 'assets/wave.svg'));
-  assert.doesNotMatch(root.innerHTML, /生命|徒手|法术位|弹药|data-hud-macro|data-hud-tab="__pins"/);
+  assert.doesNotMatch(root.innerHTML, /生命|徒手|法术位|弹药|data-bd-macro|data-hud-tab="__pins"/);
   await act('skill:surge');
   assert.deepEqual(actor.system.resources, { water: 4, breath: 3 });
   assert.deepEqual(writes[0], [{ type: 'actor.runtime.perform', payload: {
     sceneId: 'pier', tokenId: 'token', actorId: 'actor', operation: { type: 'skill.use', skillId: 'surge' },
   } }]);
-  await click('[data-hud-hp-delta]', { hudResId: 'breath', hudHpDelta: '-1' });
+  await click({bdStep:'-1'},null,{dataset:{bdPool:'resource:breath'}});
   assert.deepEqual(actor.system.resources, { water: 4, breath: 2 });
   await act('form:deep');
   assert.equal(actor.system.form, 'deep');
-  await click('[data-hud-tab]', { hudTab: 'stances' });
+  await click({hudTab:'stances'});
   assert.equal(hud.getState().activeMenuId, 'stances');
   const oldBase = api.ruleset.metadata.assetBase;
   world.id = 'beta';
   world.ruleset.version = '2.0.0';
-  await act('skill:surge');
+  await click({bdUse:'0'},{dataset:{bdRow:'0',ref:'command:skill:surge'}});
   assert.equal(root.hidden, true);
   assert.equal(root.innerHTML, '');
   assert.equal(combatScope(api), null);
@@ -129,9 +146,21 @@ test('declared combat controls route by token, reset for same IDs in another wor
   await act('skill:surge');
   assert.equal(writes.length, 3);
   assert.match(root.innerHTML, /data-rc-shortcut="skill:surge"/);
+  control=false;
+  await click({bdStep:'-1'},null,{dataset:{bdPool:'resource:breath'}});
+  assert.equal(root.hidden,true);
+  control=true;
+  connected=false;
+  events.get('multiplayer:capabilities')();
+  assert.equal(root.hidden,true);
+  assert.equal(writes.length,3);
+  connected=true;
+  events.get('multiplayer:capabilities')();
+  assert.equal(root.hidden,false);
   const staleRender = hud.render;
   hud.destroy();
   assert.equal(events.size, 0);
+  assert.equal(keys.size, 0);
   assert.equal(Object.keys(root.handlers).length, 0);
   staleRender();
   assert.equal(documentNode.body.dataset.combatHudActive, undefined);
@@ -185,10 +214,11 @@ test('pin, unpin, and drag sorting preserve order without duplicating entries or
   assert.deepEqual(reorderHudPins(pins, 'spell'), ['bow']);
   const sorted = reorderHudPins(pins, 'bow', 'spell');
   assert.deepEqual(sorted, ['spell', 'bow']);
-  const model = buildCombatHudSlots({ itemsBySource, pinnedIds: sorted, primaryAction: itemsBySource.actions[0] });
-  assert.deepEqual(model.slots.slice(0, 3).map(s => s.id), ['sword', 'spell', 'bow']);
-  const favorites = buildCombatHudSlots({ itemsBySource, activeMenuId: '__pins', pinnedIds: ['missing', ...sorted] });
-  assert.deepEqual(favorites.slots.filter(s => s.kind === 'action').map(s => s.id), sorted);
+  const primary=itemsBySource.actions[0];
+  const actor={system:{hudPins:['missing',...sorted]}};
+  const model=commandModel({actor,derived:{}},{ui:{hud:{}}},{groups:itemsBySource,primary,macros:[],menus:[]});
+  assert.deepEqual(model.menus[0].rows.map(row=>row.actionId), ['sword','spell','bow']);
+  assert.deepEqual(model.pinned.map(row=>row.actionId),sorted);
 });
 
 test('ruleset.ui.hud normalizes safely with fallback defaults', () => {
@@ -271,8 +301,6 @@ test('customResources CRUD, clamping, and hudPins work across both rulesets with
   });
   assert.equal(ihRes.changed, true);
   assert.equal(ihRes.value.color, '#f97316');
-  assert.equal(normalizeCustomResource({ name: 'SAN', max: 100, current: 120, effect: 'bad' }).effect, 'liquid');
-  assert.equal(normalizeCustomResource({ name: 'SAN', max: 100, current: 120 }).current, 100);
 });
 
 test('keyboard-guard blocks editable elements, keyboard traps, and modifier combos', () => {
@@ -287,56 +315,25 @@ test('keyboard-guard blocks editable elements, keyboard traps, and modifier comb
   assert.equal(isKeyboardShortcutBlocked({ target: { tagName: 'DIV', getAttribute: () => null, closest: () => null } }, { activeElement: null }), false);
 });
 
-test('4x3 dual-mode action bar builds 4 pinned + 4 macros + 4 menus on home and 11 paginated + back on submenu', () => {
-  const commandMenus = [
-    { id: 'weapons', label: '武器', source: 'actions', icon: 'sem:weapon.sword' },
-    { id: 'spells', label: '法术', source: 'spells', icon: 'sem:spell.arcane' },
-    { id: 'feats', label: '专长', source: 'features', icon: 'sem:class.fighter' },
-    { id: 'items', label: '物品', source: 'items', icon: 'sem:item.potion' },
-  ];
-  const actions = Array.from({ length: 13 }, (_, i) => ({ id: `a-${i + 1}`, name: `动作 ${i + 1}` }));
-  const macros = [
-    { id: 'm1', label: '察觉检定', type: 'roll', payload: '1d20+7 察觉' },
-    null,
-    { id: 'm3', label: '喊话', type: 'chat', payload: '准备迎敌！' },
-  ];
-  const home = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, pinnedIds: ['a-5', 'a-2'], macros });
-  assert.equal(home.mode, 'home');
-  assert.equal(home.slots.length, 12);
-  assert.equal(home.slots[0].id, 'a-5');
-  assert.equal(home.slots[1].id, 'a-2');
-  assert.equal(home.slots[3].kind, 'action');
-  assert.equal(home.slots[4].kind, 'macro');
-  assert.equal(home.slots[4].key, '5');
-  assert.equal(home.slots[4].label, '察觉检定');
-  assert.equal(home.slots[5].kind, 'macro-empty');
-  assert.equal(home.slots[5].key, '6');
-  assert.equal(home.slots[6].kind, 'macro');
-  assert.equal(home.slots[6].macro.type, 'chat');
-  assert.equal(home.slots[7].kind, 'macro-empty');
-  assert.equal(home.slots[8].kind, 'menu');
-  assert.equal(home.slots[11].kind, 'menu');
-
-  const sub0 = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, activeMenuId: 'weapons', page: 0 });
-  assert.equal(sub0.mode, 'submenu');
-  assert.equal(sub0.totalPages, 2);
-  assert.equal(sub0.slots.length, 12);
-  assert.equal(sub0.slots[0].id, 'a-1');
-  assert.equal(sub0.slots[10].id, 'a-11');
-  assert.equal(sub0.slots[11].kind, 'back');
-  assert.equal(sub0.slots[11].label, '↩ 返回');
-
-  const sub1 = buildCombatHudSlots({ commandMenus, itemsBySource: { actions }, activeMenuId: 'weapons', page: 1 });
-  assert.equal(sub1.slots[0].id, 'a-12');
-  assert.equal(sub1.slots[1].id, 'a-13');
-  assert.equal(sub1.slots[2].kind, 'empty');
-  assert.equal(sub1.slots[11].kind, 'back');
-
-  assert.equal(resolveHudBadgeValue({ summary: { ac: 18 } }, 'summary.ac'), '18');
-  assert.equal(resolveHudBadgeValue({ summary: {} }, 'summary.ac'), '—');
+test('declarative packages use the searchable, paginated battle deck without losing menu items or macros', () => {
+  const actor={system:{hudPins:['a-5','a-2']}};
+  const actions=Array.from({length:13},(_,i)=>({id:'a-'+(i+1),name:'动作 '+(i+1)}));
+  const macros=[{label:'察觉检定',type:'roll',payload:'1d20+7 察觉'},null,{label:'喊话',type:'chat',payload:'准备迎敌！'}];
+  const menus=[{id:'weapons',label:'武器',source:'actions'}];
+  const ruleset={ui:{hud:{commandMenus:menus,leftBadges:[{label:'防御',path:'summary.ac'},{label:'体力',path:'summary.missing'}]}}};
+  const m=commandModel({actor,derived:{summary:{ac:18}}},ruleset,{groups:{actions},macros,menus});
+  const page=(tab,page=0,query='')=>battlePage({ruleset},m,{...initialView(),tab,page,query},8);
+  const home=page('__all');
+  assert.deepEqual(home.visible.slice(0,2).map(r=>r.actionId),['a-5','a-2']);
+  assert.equal(home.pages,2);
+  assert.equal(page('weapons').visible[0].actionId,'a-1');
+  assert.equal(page('weapons',1).visible.length,5);
+  assert.equal(page('weapons',0,'动作 12').visible[0].actionId,'a-12');
+  assert.deepEqual(page('__macros').visible.map(r=>r.index),[0,2]);
+  assert.deepEqual(m.badges.map(b=>b.value),['18','—']);
 });
 
-test('hud macros normalize safely, roll simple dice formulas, and clamp HUD height bounds', () => {
+test('HUD macros normalize legacy fields, delegate rolls and only announce a successful resource change', async () => {
   assert.equal(normalizeHudMacro(null), null);
   assert.equal(normalizeHudMacro({ label: '', type: 'roll', payload: '' }), null);
   const rollMacro = normalizeHudMacro({ label: '火球', type: 'roll', payload: '2d6+3', tone: 'fire' }, 0);
@@ -347,13 +344,32 @@ test('hud macros normalize safely, roll simple dice formulas, and clamp HUD heig
   assert.equal(resMacro.resourceId, 'lay-on-hands');
   assert.equal(resMacro.delta, -1);
 
-  const rolled = evaluateSimpleDiceFormula('2d6+3 伤害');
-  assert.ok(rolled);
-  assert.equal(rolled.formula, '2d6+3');
-  assert.equal(rolled.label, '伤害');
-  assert.ok(rolled.total >= 5 && rolled.total <= 15);
-  assert.equal(evaluateSimpleDiceFormula('invalid'), null);
+  const ctx={scope:'world',tokenId:'t',token:{id:'t'},actor:{id:'a',name:'青',system:{runtime:{customResources:[{id:'ki'}]}}}};
+  const saved=Array(8).fill(null);
+  saved[7]={name:'旧宏',formula:'2d6+3 伤害'};
+  const win={localStorage:{getItem:key=>key==='rpgmap.hudMacros.v1:'+JSON.stringify(['world','a','t'])?JSON.stringify(saved):null}};
+  assert.deepEqual(actorMacros({...ctx,scope:'other'},win),[]);
+  const macro=actorMacros(ctx,win)[7];
+  const rolls=[],chat=[];
+  const api={dice:{roll:spec=>rolls.push(spec)},chat:{message:text=>chat.push(text)}};
+  await runMacro(api,ctx,macro);
+  assert.equal(rolls[0].expression,'2d6+3');
+  assert.equal(rolls[0].mode,'raw');
+  assert.equal(rolls[0].label,'青 · 伤害');
+  assert.equal(rolls[0].actorId,'a');
+  assert.equal(rolls[0].tokenId,'t');
+  await assert.rejects(runMacro(api,ctx,{...macro,payload:'invalid'}));
+  assert.equal(rolls.length,1);
+  const spend={type:'resource',resourceId:'ki',delta:-1,note:'已消耗'};
+  await runMacro(api,ctx,spend,()=>false);
+  assert.equal(chat.length,0);
+  await runMacro(api,ctx,spend,(_,op)=>op.type==='resource.customDelta' && op.amount===-1);
+  assert.deepEqual(chat,['青：已消耗']);
+  ctx.actor.system.hudMacros=[];
+  assert.deepEqual(actorMacros(ctx,win),[]);
+});
 
+test('combat HUD height stays within the original user preference bounds',()=>{
   assert.equal(clampHudHeight(100), 180);
   assert.equal(clampHudHeight(260), 260);
   assert.equal(clampHudHeight(900), 420);

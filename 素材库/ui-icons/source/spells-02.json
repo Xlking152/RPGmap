@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "oak-bark",
+      "label": "橡木树皮",
+      "uses": [
+        {"name":"树肤术","rulesetId":"pf1e","category":"spells","id":"chm-spell-树肤术"},
+        {"name":"树肤术","rulesetId":"pf1e","category":"statuses","id":"pf1e-barkskin"},
+        {"name":"树肤术（2环）","rulesetId":"pf1e","category":"spells","id":"pf1e-barkskin"}
+      ]
+    },
+    "1-2": {
+      "iconId": "moonlit-door",
+      "label": "月光之门",
+      "uses": [
+        {"name":"任意门","rulesetId":"pf1e","category":"spells","id":"chm-spell-任意门"}
+      ]
+    },
+    "1-3": {
+      "iconId": "invisible-blades",
+      "label": "幻影双匕",
+      "uses": [
+        {"name":"高等隐形术","rulesetId":"pf1e","category":"spells","id":"chm-spell-高等隐形术"},
+        {"name":"额外破敌","rulesetId":"pf1e","category":"features","id":"chm-feat-额外破敌"},
+        {"name":"奥术打击","rulesetId":"pf1e","category":"features","id":"chm-feat-奥术打击"},
+        {"name":"奥术打击","rulesetId":"pf1e","category":"features","id":"arch-bard-260-4-grant-1","family":true},
+        {"name":"奥术打击","rulesetId":"pf1e","category":"features","id":"arch-rogue-1388-45-grant-1","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "stone-knuckles",
+      "label": "岩甲拳套",
+      "uses": [
+        {"name":"石肤术","rulesetId":"pf1e","category":"spells","id":"chm-spell-石肤术"},
+        {"name":"原始人","rulesetId":"pf1e","category":"features","id":"chm-trait-原始人"},
+        {"name":"石像","rulesetId":"pf1e","category":"features","id":"chm-trait-石像"},
+        {"name":"伤害减免","rulesetId":"pf1e","category":"features","id":"bbn-dr","family":true},
+        {"name":"伤害减免2/-","rulesetId":"pf1e","category":"features","id":"barbarian-10-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免3/-","rulesetId":"pf1e","category":"features","id":"barbarian-13-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免4/-","rulesetId":"pf1e","category":"features","id":"barbarian-16-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免5/-","rulesetId":"pf1e","category":"features","id":"barbarian-19-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免1/—","rulesetId":"pf1e","category":"features","id":"bloodrager-7-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免2/—","rulesetId":"pf1e","category":"features","id":"bloodrager-10-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免3/—","rulesetId":"pf1e","category":"features","id":"bloodrager-13-2","family":true,"aliases":["伤害减免"]},
+        {"name":"狂血之力伤害减免4/—","rulesetId":"pf1e","category":"features","id":"bloodrager-16-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免5/—","rulesetId":"pf1e","category":"features","id":"bloodrager-19-1","family":true,"aliases":["伤害减免"]},
+        {"name":"DR1/-","rulesetId":"pf1e","category":"features","id":"skald-9-2","family":true,"aliases":["伤害减免"]},
+        {"name":"DR2/-","rulesetId":"pf1e","category":"features","id":"skald-14-1","family":true,"aliases":["伤害减免"]},
+        {"name":"DR3/-","rulesetId":"pf1e","category":"features","id":"skald-19-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免1/-","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-7-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免2/-","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-10-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免3/-","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-13-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免4/-","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-16-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免5/-","rulesetId":"pf1e","category":"features","id":"unchained-barbarian-19-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免“1/-”","rulesetId":"pf1e","category":"features","id":"prestige-148-5-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免“3/-”","rulesetId":"pf1e","category":"features","id":"prestige-148-7-1","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免“5/-”","rulesetId":"pf1e","category":"features","id":"prestige-148-10-2","family":true,"aliases":["伤害减免"]},
+        {"name":"伤害减免","rulesetId":"pf1e","category":"features","id":"arch-barbarian-257-150-grant-4","family":true},
+        {"name":"伤害减免","rulesetId":"pf1e","category":"features","id":"arch-unchained-barbarian-405-150-grant-4","family":true},
+        {"name":"伤害减免","rulesetId":"pf1e","category":"features","id":"arch-shifter-453-73-grant-4","family":true},
+        {"name":"石拳术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stone-fist","family":true},
+        {"name":"金刚拳","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-clenched-fist","family":true},
+        {"name":"钢筋铁骨","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-iron-body","family":true},
+        {"name":"皮肉成钢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ironskin","family":true},
+        {"name":"共用石肤术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stoneskin-communal","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "blue-transit",
+      "label": "蓝光迁跃",
+      "uses": [
+        {"name":"传送术","rulesetId":"pf1e","category":"spells","id":"chm-spell-传送术"}
+      ]
+    },
+    "2-2": {
+      "iconId": "frost-cone",
+      "label": "冰锥风暴",
+      "uses": [
+        {"name":"寒冰锥","rulesetId":"pf1e","category":"spells","id":"chm-spell-寒冰锥"},
+        {"name":"寒冰锥（5环）","rulesetId":"pf1e","category":"spells","id":"pf1e-cone-of-cold"}
+      ]
+    },
+    "2-3": {
+      "iconId": "crumbling-stone",
+      "label": "碎石绿光",
+      "uses": [
+        {"name":"解离术","rulesetId":"pf1e","category":"spells","id":"chm-spell-解离术"}
+      ]
+    },
+    "2-4": {
+      "iconId": "twin-portals",
+      "label": "金色双环",
+      "uses": [
+        {"name":"高等传送术","rulesetId":"pf1e","category":"spells","id":"chm-spell-高等传送术"}
+      ]
+    },
+    "3-1": {
+      "iconId": "prism-spray",
+      "label": "棱镜虹光",
+      "uses": [
+        {"name":"虹光喷射","rulesetId":"pf1e","category":"spells","id":"chm-spell-虹光喷射"},
+        {"name":"闪耀虹光","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blazing-rainbow","family":true},
+        {"name":"彩喷射","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-color-spray","family":true},
+        {"name":"虹光法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-prismatic-sphere","family":true},
+        {"name":"虹光法墙","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-prismatic-wall","family":true},
+        {"name":"虹彩图纹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rainbow-pattern","family":true},
+        {"name":"目眩","rulesetId":"pf1e","category":"statuses","id":"pf1e-dazzled","family":true},
+        {"name":"目眩点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-45","family":true},
+        {"name":"目眩点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-45-light","family":true},
+        {"name":"目眩点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-45-severe","family":true},
+        {"name":"目眩点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-45-destruction","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "solar-burst",
+      "label": "炽日爆发",
+      "uses": [
+        {"name":"阳炎爆","rulesetId":"pf1e","category":"spells","id":"chm-spell-阳炎爆"},
+        {"name":"闪耀法术","rulesetId":"pf1e","category":"features","id":"chm-feat-闪耀法术"},
+        {"name":"激励法术","rulesetId":"pf1e","category":"features","id":"chm-feat-激励法术"},
+        {"name":"额外引导","rulesetId":"pf1e","category":"features","id":"chm-feat-额外引导"},
+        {"name":"精通导能","rulesetId":"pf1e","category":"features","id":"chm-feat-精通导能"},
+        {"name":"屠亡使","rulesetId":"pf1e","category":"features","id":"chm-trait-屠亡使"},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"clr-channel","family":true},
+        {"name":"引导能量2d6","rulesetId":"pf1e","category":"features","id":"cleric-3-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量3d6","rulesetId":"pf1e","category":"features","id":"cleric-5-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量4d6","rulesetId":"pf1e","category":"features","id":"cleric-7-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量5d6","rulesetId":"pf1e","category":"features","id":"cleric-9-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量6d6","rulesetId":"pf1e","category":"features","id":"cleric-11-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量7d6","rulesetId":"pf1e","category":"features","id":"cleric-13-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量8d6","rulesetId":"pf1e","category":"features","id":"cleric-15-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量9d6","rulesetId":"pf1e","category":"features","id":"cleric-17-1","family":true,"aliases":["引导能量"]},
+        {"name":"引导能量10d6","rulesetId":"pf1e","category":"features","id":"cleric-19-1","family":true,"aliases":["引导能量"]},
+        {"name":"正能量引导","rulesetId":"pf1e","category":"features","id":"paladin-4-1","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"warpriest-4-1","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"prestige-142-1-1","family":true},
+        {"name":"正能量引导","rulesetId":"pf1e","category":"features","id":"arch-hospitaler-grant-1","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"arch-cleric-265-130-grant-1","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"arch-antipaladin-313-27-grant-8","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"arch-witch-352-60-grant-2","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"arch-shaman-374-60-grant-1","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"arch-spiritualist-1041-2-grant-10","family":true},
+        {"name":"额外引导","rulesetId":"pf1e","category":"features","id":"arch-cleric-1349-69-grant-1","family":true},
+        {"name":"引导能量","rulesetId":"pf1e","category":"features","id":"arch-bard-1854-1-grant-1","family":true},
+        {"name":"引导能量 · 伤害","rulesetId":"pf1e","category":"actions","id":"pf1e-power-cleric-channel-harm","family":true},
+        {"name":"引导正能量 · 伤害","rulesetId":"pf1e","category":"actions","id":"pf1e-power-paladin-channel-harm","family":true},
+        {"name":"额外引导正能量 · 伤害","rulesetId":"pf1e","category":"actions","id":"pf1e-power-paladin-extra-channel-harm","family":true},
+        {"name":"引导能量 · 伤害","rulesetId":"pf1e","category":"actions","id":"pf1e-power-warpriest-channel-harm","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "quiet-mind",
+      "label": "宁神护幕",
+      "uses": [
+        {"name":"心灵屏障","rulesetId":"pf1e","category":"spells","id":"chm-spell-心灵屏障"},
+        {"name":"自制力","rulesetId":"pf1e","category":"features","id":"chm-trait-自制力"},
+        {"name":"静思者","rulesetId":"pf1e","category":"features","id":"chm-trait-静思者"},
+        {"name":"完全人","rulesetId":"pf1e","category":"features","id":"chm-trait-完全人"},
+        {"name":"心御体","rulesetId":"pf1e","category":"features","id":"chm-trait-心御体"},
+        {"name":"单纯心","rulesetId":"pf1e","category":"features","id":"chm-trait-单纯心"},
+        {"name":"心无尘","rulesetId":"pf1e","category":"features","id":"chm-trait-心无尘"},
+        {"name":"天真","rulesetId":"pf1e","category":"features","id":"chm-trait-天真"},
+        {"name":"镇定","rulesetId":"pf1e","category":"features","id":"chm-trait-镇定"},
+        {"name":"自信心","rulesetId":"pf1e","category":"features","id":"chm-trait-自信心"},
+        {"name":"心如止水","rulesetId":"pf1e","category":"features","id":"monk-3-3","family":true},
+        {"name":"心如止水","rulesetId":"pf1e","category":"features","id":"unchained-monk-4-2","family":true},
+        {"name":"完美自我","rulesetId":"pf1e","category":"features","id":"mnk-perfect-self","family":true},
+        {"name":"安定心神","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-calm-emotions","family":true},
+        {"name":"遮盖思想","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-enshroud-thoughts","family":true},
+        {"name":"精神屏障 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mental-barrier-i","family":true},
+        {"name":"精神屏障 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mental-barrier-ii","family":true},
+        {"name":"精神屏障 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mental-barrier-iii","family":true},
+        {"name":"精神屏障 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mental-barrier-iv","family":true},
+        {"name":"精神屏障 V","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mental-barrier-v","family":true},
+        {"name":"脑力屏蔽","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mental-block","family":true},
+        {"name":"思维护盾 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thought-shield-i","family":true},
+        {"name":"思维护盾 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thought-shield-ii","family":true},
+        {"name":"思维护盾 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thought-shield-iii","family":true},
+        {"name":"思维护盾 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thought-shield-iv","family":true},
+        {"name":"思维护盾 V","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thought-shield-v","family":true},
+        {"name":"意志钢塔 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tower-of-iron-will-i","family":true},
+        {"name":"意志钢塔 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tower-of-iron-will-ii","family":true},
+        {"name":"意志钢塔 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tower-of-iron-will-iii","family":true},
+        {"name":"意志钢塔 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tower-of-iron-will-iv","family":true},
+        {"name":"意志钢塔 V","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tower-of-iron-will-v","family":true},
+        {"name":"共用心灵屏障","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mind-blank-communal","family":true},
+        {"name":"意志","rulesetId":"pf1e","category":"saves","id":"will","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "doom-word",
+      "label": "血雾颅骨",
+      "uses": [
+        {"name":"真言术：死","rulesetId":"pf1e","category":"spells","id":"chm-spell-真言术-死"},
+        {"name":"骇人法术","rulesetId":"pf1e","category":"features","id":"chm-feat-骇人法术"},
+        {"name":"暴怒法术","rulesetId":"pf1e","category":"features","id":"chm-feat-暴怒法术"},
+        {"name":"恐虫","rulesetId":"pf1e","category":"features","id":"chm-trait-恐虫"},
+        {"name":"堕落之触","rulesetId":"pf1e","category":"features","id":"antipaladin-2-2","family":true},
+        {"name":"负能量引导","rulesetId":"pf1e","category":"features","id":"antipaladin-4-1","family":true},
+        {"name":"制裁善良1次/天","rulesetId":"pf1e","category":"features","id":"antipaladin-1-3","family":true,"aliases":["制裁善良"]},
+        {"name":"制裁善良2次/天","rulesetId":"pf1e","category":"features","id":"antipaladin-4-2","family":true,"aliases":["制裁善良"]},
+        {"name":"制裁善良3次/天","rulesetId":"pf1e","category":"features","id":"antipaladin-7-1","family":true,"aliases":["制裁善良"]},
+        {"name":"制裁善良4次/天","rulesetId":"pf1e","category":"features","id":"antipaladin-10-1","family":true,"aliases":["制裁善良"]},
+        {"name":"制裁善良5次/天","rulesetId":"pf1e","category":"features","id":"antipaladin-13-1","family":true,"aliases":["制裁善良"]},
+        {"name":"制裁善良6次/天","rulesetId":"pf1e","category":"features","id":"antipaladin-16-1","family":true,"aliases":["制裁善良"]},
+        {"name":"制裁善良7次/天","rulesetId":"pf1e","category":"features","id":"antipaladin-19-1","family":true,"aliases":["制裁善良"]}
+      ]
+    },
+    "4-1": {
+      "iconId": "unarmed-mastery",
+      "label": "缠带拳峰",
+      "uses": [
+        {"name":"精通徒手打击","rulesetId":"pf1e","category":"features","id":"chm-feat-精通徒手打击"}
+      ]
+    },
+    "4-2": {
+      "iconId": "curved-dagger",
+      "label": "铜格短匕",
+      "uses": [
+        {"name":"匕首","rulesetId":"pf1e","category":"actions","id":"pf1e-dagger"},
+        {"name":"匕首","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-匕首"},
+        {"name":"精通阴招","rulesetId":"pf1e","category":"features","id":"chm-feat-精通阴招"},
+        {"name":"高等阴招","rulesetId":"pf1e","category":"features","id":"chm-feat-高等阴招"},
+        {"name":"通缉犯","rulesetId":"pf1e","category":"features","id":"chm-trait-通缉犯"},
+        {"name":"剥皮匠","rulesetId":"pf1e","category":"features","id":"chm-trait-剥皮匠"},
+        {"name":"犯罪者","rulesetId":"pf1e","category":"features","id":"chm-trait-犯罪者"},
+        {"name":"罪犯之子","rulesetId":"pf1e","category":"features","id":"chm-trait-罪犯之子"},
+        {"name":"杀人鬼","rulesetId":"pf1e","category":"features","id":"chm-trait-杀人鬼"},
+        {"name":"精通阴招","rulesetId":"pf1e","category":"features","id":"arch-rogue-1199-1-grant-2","family":true},
+        {"name":"高等阴招","rulesetId":"pf1e","category":"features","id":"arch-rogue-1199-1-grant-4","family":true},
+        {"name":"精通阴招","rulesetId":"pf1e","category":"features","id":"arch-rogue-1293-1-grant-2","family":true},
+        {"name":"刺刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-刺刀","family":true},
+        {"name":"折剑匕首","rulesetId":"pf1e","category":"actions","id":"chm-weapon-折剑匕首","family":true},
+        {"name":"刺刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-刺刀","family":true},
+        {"name":"折剑匕首","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-折剑匕首","family":true}
+      ]
+    },
+    "4-3": {
+      "iconId": "steel-hammer",
+      "label": "锻钢锤头",
+      "uses": [
+        {"name":"战锤","rulesetId":"pf1e","category":"actions","id":"chm-weapon-战锤"},
+        {"name":"战锤","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-战锤"},
+        {"name":"轻锤","rulesetId":"pf1e","category":"actions","id":"chm-weapon-轻锤"},
+        {"name":"轻锤","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-轻锤"},
+        {"name":"战锤","rulesetId":"pf1e","category":"actions","id":"pf1e-warhammer"}
+      ]
+    },
+    "4-4": {
+      "iconId": "light-crossbow",
+      "label": "栗木弩机",
+      "uses": [
+        {"name":"轻弩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-轻弩"},
+        {"name":"轻弩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-轻弩"},
+        {"name":"快速装填","rulesetId":"pf1e","category":"features","id":"chm-feat-快速装填"},
+        {"name":"快速装填","rulesetId":"pf1e","category":"features","id":"arch-gunslinger-321-51-grant-3","family":true},
+        {"name":"连发轻弩","rulesetId":"pf1e","category":"actions","id":"chm-weapon-连发轻弩","family":true},
+        {"name":"连发轻弩","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-连发轻弩","family":true},
+        {"name":"轻弩","rulesetId":"pf1e","category":"actions","id":"guard-crossbow","family":true}
+      ]
+    }
+  }
+}

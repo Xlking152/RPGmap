@@ -6,7 +6,9 @@ import { formatMeters } from '../elevation/model.js';
 import { resolveStatusUiSnapshot, renderTokenStatusBadges } from '../status/ui.js';
 import { interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration } from './token-motion.js';
 import { createTokenViewModel, crowdedTokenDetails, resolveTokenHealthBadge, tokenStackOptions } from './token-view-model.js';
-import { classifyTokenFloorVisibility } from '../engine/floors.js';
+import { classifyTokenFloorVisibility, resolveTokenFloorId } from '../engine/floors.js';
+import { describeHealth } from '../health/model.js';
+import { healthBandColor, isHealthRestricted, normalizeHealthBand, visibleTokenHealth } from '../health/injury.js';
 
 const TOKEN_PANE = 'tokenV2Pane';
 const STATUS_PANE = 'tokenStatusV2Pane';
@@ -31,12 +33,16 @@ function installStyles(documentNode) {
     .rpg-token-v2 { background:transparent !important; border:0 !important; overflow:visible !important; }
     .rpg-token-v2 .rpg-token-v2-core { position:relative; border:2px solid white; overflow:visible; box-shadow:0 0 0 1px #243c3e,0 2px 5px #17292980; transition:box-shadow 140ms; }
     .rpg-token-v2 .rpg-token-v2-core.selected { box-shadow:0 0 0 3px #007768,0 0 0 4px white,0 0 0 5px #0e453a,0 3px 8px #0007; }
+    .rpg-token-v2 .rpg-token-v2-core.selected.secondary { box-shadow:0 0 0 2px #4e8f96,0 0 0 3px white,0 2px 5px #0007; }
+    .rpg-token-v2-core.rpgmap-combat-current-token::before { content:""; position:absolute; z-index:1; inset:-6px; border:3px solid #ffd484; box-shadow:0 0 0 1px #7f551f,0 2px 6px #35211188; border-radius:inherit; pointer-events:none; }
+    .rpg-token-v2-core.rpgmap-combat-current-token.selected::before { inset:-10px; }
     .rpg-token-v2[data-stack]::after { content:attr(data-stack); position:absolute; bottom:0; right:-8px; min-width:18px; padding:0 3px; text-align:center; color:white; background:#15595b; border:1px solid white; border-radius:10px; font:700 11px/17px system-ui; pointer-events:none; }
     .rpg-token-v2.crowded .rpg-token-v2-flags { display:none; }
     .leaflet-tooltip.token-v2-tooltip { background:#fffe; color:#1e2e31; border-color:#0002; border-radius:4px; padding:3px 7px; }
     .token-stack-picker { position:fixed; z-index:4100; width:min(176px,80vw); background:white; padding:4px; border:1px solid #c8d3d5; border-radius:6px; box-shadow:0 4px 18px #092c3033; overflow:auto; }
     .token-stack-picker button { display:block; width:100%; text-align:left; padding:0 10px; height:42px; border:0; border-radius:3px; background:white; color:#203539; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .token-stack-picker button:is(:hover,:focus) { background:#e0f2f1; color:#006364; }
+    .token-stack-picker[data-attack-picker] strong { display:block; padding:7px 10px; font-size:13px; color:#116860; }
     .rpg-token-v2 .rpg-token-v2-portrait { width:100%; height:100%; display:grid; place-items:center; border-radius:inherit; overflow:hidden; }
     .rpg-token-v2,.rpg-token-v2 * { user-select:none; -webkit-user-select:none; -webkit-user-drag:none; touch-action:none; }
     .rpg-token-v2 .rpg-token-v2-portrait img { width:100%; height:100%; object-fit:cover; -webkit-user-drag:none; pointer-events:none; }
@@ -49,12 +55,12 @@ function installStyles(documentNode) {
     .rpg-token-v2-core[data-health-state="dead"] .rpg-token-v2-portrait { filter:grayscale(1) brightness(.6); opacity:.78; }
     .rpg-token-v2-core[data-health-state="dying"] { box-shadow:0 0 0 2px #c82828,0 2px 6px #6b000080; }
     .rpg-token-v2-dead-x { position:absolute; inset:0; pointer-events:none; display:grid; place-items:center; color:#e03131; font:900 30px/1 system-ui,sans-serif; text-shadow:0 0 4px #fff,0 1px 3px #000; z-index:4; }
-    .rpg-token-v2-health-badge { position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); z-index:5; padding:1px 5px; border-radius:999px; border:1px solid #fff; font:700 9px/1.2 "Microsoft YaHei",system-ui,sans-serif; color:#fff; white-space:nowrap; pointer-events:none; box-shadow:0 1px 3px #0006; }
+    .rpg-token-v2-health-badge { position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); z-index:5; padding:1px 4px; border-radius:999px; border:1px solid #fff; font:600 11px/1.2 "Microsoft YaHei",system-ui,sans-serif; color:#fff; white-space:nowrap; pointer-events:none; box-shadow:0 1px 3px #0006; }
     .rpg-token-v2-health-badge.is-dead { background:#a61e24; }
-    .rpg-token-v2-health-badge.is-dying { background:#c92a2a; }
+    .rpg-token-v2-health-badge.is-injury, .selected-token-summary-body .token-injury { color:var(--injury-color); background:#13242d; border-color:currentColor; font-weight:600; }
+    .selected-token-summary-body .token-injury { justify-self:start; padding:1px 6px; border-radius:4px; }
     .rpg-token-v2-health-badge.is-unconscious { background:#c27d14; }
     .rpg-token-v2-health-badge.is-disabled, .rpg-token-v2-health-badge.is-staggered { background:#495057; }
-    .rpg-token-v2-health-badge.is-severe { background:#d9480f; }
     .rpg-token-v2-core[data-floor-dimmed="true"] { opacity:.72; filter:brightness(.82) saturate(.82); }
     .rpg-token-v2-floor-badge { position:absolute; top:-6px; right:-6px; z-index:6; padding:1px 4px; border-radius:4px; border:1px solid #fff; background:#23494d; color:#fff; font:800 9px/1.15 system-ui,sans-serif; pointer-events:none; box-shadow:0 1px 3px #0006; }
     .token-v2-label-row { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
@@ -84,7 +90,7 @@ function renderSize(api, model) {
   return Math.max(model.selected ? 44 : 36, Math.min(144, model.diameterMeters * pixelsPerMeter(api)));
 }
 
-export function tokenIcon(api, model) {
+export function tokenIcon(api, model, currentTurn = false) {
   const size = renderSize(api, model);
   const portrait = model.avatarDataUrl
     ? `<img ${contentImageAttributes(model.avatarDataUrl, escapeHtml)} alt="" draggable="false">`
@@ -94,13 +100,16 @@ export function tokenIcon(api, model) {
     ...(model.invisible ? ['<span class="rpg-token-v2-flag invisible">隐身</span>'] : []),
   ].join('') : '';
   const gmPrivate = model.gmViewer && (model.gmOnly || model.invisible);
+  const primaryId = model.selected && api.selection?.getPrimaryTokenId?.();
+  const selectionClass = model.selected ? (primaryId && String(primaryId) !== String(model.id) ? ' selected secondary' : ' selected') : '';
   const hb = model.healthBadge || null;
   const deadOverlay = hb?.state === 'dead' ? '<span class="rpg-token-v2-dead-x" aria-hidden="true">×</span>' : '';
-  const healthBadgeHtml = hb ? `<span class="rpg-token-v2-health-badge is-${escapeHtml(hb.state)}">${escapeHtml(hb.label)}</span>` : '';
+  const band = hb && normalizeHealthBand(hb.label);
+  const healthBadgeHtml = hb ? `<span class="rpg-token-v2-health-badge is-${escapeHtml(hb.state)}${band ? ' is-injury' : ''}"${band ? ` style="--injury-color:${healthBandColor(band)}"` : ''}>${escapeHtml(hb.label)}</span>` : '';
   const floorBadgeHtml = model.floorBadge ? `<span class="rpg-token-v2-floor-badge">${escapeHtml(model.floorBadge)}</span>` : '';
   return L.divIcon({
     className: 'rpg-token-v2',
-    html: `<div class="rpg-token-v2-core${model.selected ? ' selected' : ''}" data-token-id="${escapeHtml(model.id)}" data-audience-visibility="${escapeHtml(model.audienceVisibility || '')}" data-gm-private="${gmPrivate}" data-health-state="${escapeHtml(hb?.state || '')}" data-floor-dimmed="${model.floorDimmed ? 'true' : 'false'}" style="--token-color:${model.color};--token-size:${size}px">${flags ? `<span class="rpg-token-v2-flags">${flags}</span>` : ''}${floorBadgeHtml}<div class="rpg-token-v2-portrait" style="transform:rotate(${model.rotation}deg)">${portrait}</div>${deadOverlay}${healthBadgeHtml}</div>`,
+    html: `<div class="rpg-token-v2-core${selectionClass}${currentTurn ? ' rpgmap-combat-current-token' : ''}" data-token-id="${escapeHtml(model.id)}" data-audience-visibility="${escapeHtml(model.audienceVisibility || '')}" data-gm-private="${gmPrivate}" data-health-state="${escapeHtml(hb?.state || '')}" data-floor-dimmed="${model.floorDimmed ? 'true' : 'false'}" style="--token-color:${model.color};--token-size:${size}px">${flags ? `<span class="rpg-token-v2-flags">${flags}</span>` : ''}${floorBadgeHtml}<div class="rpg-token-v2-portrait" style="transform:rotate(${model.rotation}deg)">${portrait}</div>${deadOverlay}${healthBadgeHtml}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -195,6 +204,7 @@ export function createTokenRendererSystem() {
       let eventRenderFrame = null;
       const pendingRenderIds = new Set();
       let pendingFullRender = false;
+      let turnTokenId = String(api.combat?.getTurnTokenId?.() ?? '');
       let selectedIds = new Set(api.selection?.getSelectedTokenIds?.() || []);
       let destroyed = false;
       const off = [];
@@ -241,18 +251,33 @@ export function createTokenRendererSystem() {
           event.preventDefault();
           event.stopImmediatePropagation();
         }
+        showPicker(id, items, select);
+      }
+      function showPicker(id, items, choose, attack = false) {
         closePicker();
         const box = container.getBoundingClientRect();
         const anchor = views.get(id).getElement().getBoundingClientRect();
         picker = documentNode.createElement('div');
         picker.className = 'token-stack-picker';
         picker.setAttribute('role', 'group');
-        picker.setAttribute('aria-label', '选择棋子');
+        picker.setAttribute('aria-label', attack ? '选择攻击目标' : '选择棋子');
+        if (attack) {
+          picker.dataset.attackPicker = '';
+          picker.dataset.keyboardTrap = '';
+          const heading = documentNode.createElement('strong');
+          heading.textContent = '选择攻击目标';
+          picker.append(heading);
+        }
+        const current = picker;
         items.forEach(({ id: key, label }) => {
           const button = documentNode.createElement('button');
           button.type = 'button';
           button.textContent = label;
-          button.onclick = () => { closePicker(); select(key); };
+          button.onclick = () => {
+            if (current !== picker) return;
+            closePicker();
+            choose(key);
+          };
           picker.append(button);
         });
         documentNode.body.append(picker);
@@ -261,7 +286,43 @@ export function createTokenRendererSystem() {
           ? anchor.right + 8 : anchor.left - picker.offsetWidth - 8) + 'px';
         picker.style.top = Math.max(box.top + 6, Math.min(anchor.top, box.bottom - picker.offsetHeight - 6)) + 'px';
         picker.onfocusout = e => { if (e.relatedTarget && !picker?.contains(e.relatedTarget)) closePicker(); };
-        picker.firstChild.focus({ preventScroll: true });
+        picker.querySelector('button').focus({ preventScroll: true });
+      }
+
+      // Aiming must never change the HUD's selected actor. Re-check the live
+      // projection because its visibility can change before the next paint.
+      function pickAttackTarget(id, casterId, choose) {
+        press = null;
+        const caster = api.tokens.get(casterId);
+        const anchor = api.tokens.get(id);
+        if (!caster || !anchor || !views.has(id) || anchor.hidden || anchor.audienceVisibility === 'vague'
+            || animations.has(id) || api.getTool?.() !== 'action-aim') return false;
+        const floor = resolveTokenFloorId(caster, api.mapPackage);
+        const group = new Set(stackFor(id) || [id]);
+        // Co-located tokens can already be painted while the stack index is
+        // still waiting for a frame. Never auto-fire at a stale top marker.
+        if (layoutFrame !== null) {
+          for (const [key, model] of models) {
+            if (model.x === anchor.x && model.y === anchor.y) group.add(key);
+          }
+        }
+        const lookup = key => {
+          if (key === casterId || animations.has(key) || !views.has(key)) return null;
+          const token = api.tokens.get(key);
+          if (!token || (token.audienceRestricted && token.audienceVisibility !== 'precise')
+              || resolveTokenFloorId(token, api.mapPackage) !== floor) return null;
+          // At low zoom even adjacent cells can overlap on screen. Clicking
+          // oneself must not attack a neighbour sharing only a few pixels.
+          if (id === casterId && (token.x !== anchor.x || token.y !== anchor.y)) return null;
+          return token;
+        };
+        const items = tokenStackOptions(group, models, lookup);
+        if (!items.length || (id !== casterId && !items.some(item => item.id === id))) return false;
+        if (items.length === 1) choose(items[0].id);
+        else showPicker(id, items, key => {
+          if (tokenStackOptions([key], models, lookup).length) choose(key);
+        }, true);
+        return true;
       }
 
       function listen(target, type, fn) {
@@ -277,6 +338,9 @@ export function createTokenRendererSystem() {
         if (press && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > 3) press = null;
       });
       listen(documentNode, 'pointercancel', () => { press = null; });
+      listen(windowNode, 'blur', event => {
+        if (event.target === windowNode) press = null;
+      });
       // Map pointer capture may suppress click. Let the movement controller
       // finish and the native click consume the press first if one arrives.
       listen(documentNode, 'pointerup', e => {
@@ -314,10 +378,10 @@ export function createTokenRendererSystem() {
             : { visibility: 'same-floor', floorLabel: '' };
           if (floorVis.visibility === 'hidden-other-floor') return null;
           const resolved = api.tokens.resolveActor(token.id);
-          const statusSnapshot = resolveStatusUiSnapshot(api, { actorId: token.actorId, tokenId: token.id });
-          const healthBadge = (!token.audienceRestricted && token.audienceVisibility !== 'vague')
-            ? resolveTokenHealthBadge(api.health?.resolveToken?.(token.id), api.ruleset)
-            : null;
+          const statusSnapshot = token.audienceRestricted || resolved.actor.audienceRestricted || token.audienceVisibility === 'vague' ? { statuses: [] }
+            : resolveStatusUiSnapshot(api, { actorId: token.actorId, tokenId: token.id });
+          const healthBadge = api.health?.resolveToken && !isHealthRestricted(token, resolved.actor, resolved.baseActor)
+            ? resolveTokenHealthBadge(api.health.resolveToken(token.id), api.ruleset) : null;
           return { model: createTokenViewModel({
             token,
             actor: resolved.actor,
@@ -413,14 +477,25 @@ export function createTokenRendererSystem() {
           ? `<img ${contentImageAttributes(model.avatarDataUrl, escapeHtml)} alt="" draggable="false">`
           : escapeHtml((Array.from(model.name)[0] || '?').toUpperCase());
         let healthText = '';
-        if (!model.audienceRestricted) {
-          const health = api.health?.resolveToken?.(model.id);
-          if (health && Number.isFinite(Number(health.current)) && Number.isFinite(Number(health.max))) {
-            healthText = `<span>生命 ${Number(health.current)} / ${Number(health.max)}</span>`;
-          }
+        const token = api.tokens.get?.(model.id);
+        if (!token || token.hidden || token.audienceVisibility === 'vague' || token.actorId !== model.actorId) {
+          summary.hidden = true;
+          summary.replaceChildren();
+          return;
+        }
+        const restricted = model.audienceRestricted || isHealthRestricted(token);
+        const health = restricted ? visibleTokenHealth(token) : api.health?.resolveToken?.(model.id);
+        if (Number.isFinite(health?.current) && Number.isFinite(health?.max) && health.max > 0) {
+          // A public pair is display-only. It has no private rule state to derive.
+          const view = restricted ? null : describeHealth(health, { ruleset: api.ruleset });
+          const text = view?.compactSummary || view?.summary || `${health.current} / ${health.max}`;
+          healthText = `<span>生命 ${escapeHtml(text)}</span>`;
+        } else if (restricted && token.audienceVisibility === 'precise') {
+          const band = normalizeHealthBand(token.publicHealthBand);
+          if (band) healthText = `<span class="token-injury" style="--injury-color:${healthBandColor(band)}">${band}</span>`;
         }
         summary.style.setProperty('--token-color', model.color);
-        summary.innerHTML = `<div class="selected-token-summary-portrait">${portrait}</div><div class="selected-token-summary-body"><strong>${escapeHtml(model.name)}</strong><span>${model.audienceRestricted ? '公开摘要' : model.actorLink ? '共享角色' : '独立实例'}</span>${healthText}</div>`;
+        summary.innerHTML = `<div class="selected-token-summary-portrait">${portrait}</div><div class="selected-token-summary-body"><strong>${escapeHtml(model.name)}</strong><span>${restricted ? '公开摘要' : model.actorLink ? '共享角色' : '独立实例'}</span>${healthText}</div>`;
         summary.hidden = false;
       }
 
@@ -506,7 +581,7 @@ export function createTokenRendererSystem() {
         const view = views.get(id);
         if (view) tokenLayer.removeLayer(view);
         views.delete(id);
-        models.delete(id);
+        if (models.delete(id)) api.emit?.('token:details', { id, accessChanged: true });
         visualPoints.delete(id);
         preparedRoutes.delete(id);
         removeStatus(id);
@@ -526,8 +601,12 @@ export function createTokenRendererSystem() {
         }
         const previous = models.get(id);
         models.set(id, model);
+        if (previous && (model.audienceRestricted !== previous.audienceRestricted
+          || model.hasVisibleHealth !== previous.hasVisibleHealth || model.audienceVisibility !== previous.audienceVisibility)) {
+          api.emit?.('token:details', { id, accessChanged: true });
+        }
         let view = views.get(id);
-        const icon = tokenIcon(api, model);
+        const icon = tokenIcon(api, model, id === turnTokenId && model.audienceVisibility !== 'vague');
         const oldIcon = view?.options.icon;
         if (!view) {
           const point = normalizeTokenPoint(model);
@@ -551,7 +630,7 @@ export function createTokenRendererSystem() {
         moveView(model, view);
         if (previous?.selected !== model.selected) view.setZIndexOffset?.(model.selected ? 10000 : 0);
         if (oldIcon && oldIcon.options?.html !== icon.options?.html) view.setIcon(icon);
-        const title = model.showName ? model.name : 'Token';
+        const title = [model.showName ? model.name : 'Token', model.healthBadge?.label].filter(Boolean).join(' · ');
         if (view.options.title !== title) {
           view.options.title = title;
           const node = view.getElement?.();
@@ -620,6 +699,14 @@ export function createTokenRendererSystem() {
         const fields = Array.isArray(detail.fields) ? detail.fields : Object.keys(detail.changed || {});
         const positionOnly = ids.size && !actorIds.size && fields.length
           && fields.every(field => ['x', 'y'].includes(String(field)));
+        // A projection can lose its grant mid-frame. Drop cached numbers, status
+        // tooltips and the selection summary before the next animation frame.
+        if (ids.size && (event.type === 'token:delete' || (event.type === 'token:property-change' && !fields.length)
+          || fields.some(field => ['audienceRestricted', 'audienceVisibility', 'visibleHealth', 'publicHealthBand', 'hidden', 'visibility'].includes(field)))) {
+          for (const id of ids) renderToken(id, { summary: false });
+          renderSummary();
+          return;
+        }
         if (!ids.size) pendingFullRender = true;
         else if (positionOnly) {
           for (const id of ids) {
@@ -654,6 +741,7 @@ export function createTokenRendererSystem() {
         off.push(api.on(eventName, renderEventTokens));
       }
       for (const eventName of ['state:import', 'scene:activate', 'floor:change']) off.push(api.on(eventName, () => {
+        if (picker?.dataset.attackPicker !== undefined) closePicker();
         for (const id of [...animations.keys()]) cancelMotion(id);
         preparedRoutes.clear();
         visualPoints.clear();
@@ -693,12 +781,28 @@ export function createTokenRendererSystem() {
 
       api.renderer = Object.freeze({
         canonicalSceneTokens: true,
-        hasTokenDetails: id => models.has(id) && !crowded.has(id) && !models.get(id).audienceRestricted,
+        // The turn marker follows the portrait during movement. Its border
+        // scales with the token and stays behind wound and floor labels.
+        setTurnToken(tokenId) {
+          const next = String(tokenId ?? '');
+          if (next === turnTokenId) return;
+          const previous = turnTokenId;
+          turnTokenId = next;
+          for (const id of [previous, next]) {
+            if (id && views.has(id)) renderToken(id, { summary: false });
+          }
+        },
+        hasTokenDetails(id, { health = false } = {}) {
+          const model = models.get(id);
+          return Boolean(model && !crowded.has(id) && model.audienceVisibility !== 'vague'
+            && (!model.audienceRestricted || (health && model.hasVisibleHealth)));
+        },
         renderTokens: render,
         getVisibleTokenIds() { return [...views.keys()]; },
         getVisualTokenPoint(tokenId) { return normalizeTokenPoint(visualPoints.get(String(tokenId))); },
         isTokenMoving(tokenId) { return animations.has(String(tokenId)); },
         isTokenStacked(tokenId) { return Boolean(stackFor(String(tokenId))); },
+        pickAttackTarget,
         prepareTokenVisualRoute(tokenId, points = []) {
           const id = String(tokenId || '');
           if (!id) return false;
@@ -738,6 +842,15 @@ export function createTokenRendererSystem() {
         },
       });
       render();
+      // The map registers before the health controller. A restored scene can
+      // already contain wounded tokens before its first health:change event.
+      if (!api.health && models.size) off.push(api.on('runtime:ready', () => {
+        const ids = [...models.values()].filter(model => !model.audienceRestricted).map(model => model.id);
+        for (const { tokenId, health } of api.health?.resolveTokens?.(ids) || []) {
+          if (resolveTokenHealthBadge(health, api.ruleset)) renderToken(tokenId, { summary: false });
+        }
+        renderSummary();
+      }));
       api.emit?.('renderer:ready', { canonicalSceneTokens: true, count: views.size });
     },
   });

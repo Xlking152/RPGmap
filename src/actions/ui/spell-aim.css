@@ -1,6 +1,6 @@
 /* Casting replaces the command bar until the player casts or cancels.
  * Keep the original position, collapse setting and pinned slots intact. */
-body:has(> .rpg-aim-hud.is-spell) [data-combat-hud] { visibility: hidden; }
+body[data-combat-aim="spell"] [data-combat-hud] { visibility: hidden; }
 
 .rpg-slot .spell-glyph {
   display: block;
@@ -26,9 +26,7 @@ body:has(> .rpg-aim-hud.is-spell) [data-combat-hud] { visibility: hidden; }
   grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   padding: 10px 13px;
-  border-color: #6fa8b6;
-  background: linear-gradient(110deg, #102638f7, #0b1220fa);
-  box-shadow: 0 8px 24px #02061788;
+  background: linear-gradient(110deg, #143b38fa, #0c2325fa);
   overflow-wrap: anywhere;
 }
 
@@ -49,11 +47,11 @@ body:has(> .rpg-aim-hud.is-spell) [data-combat-hud] { visibility: hidden; }
 }
 
 .spell-aim-main strong { font-size: 15px; }
-.spell-aim-main small, .spell-aim-stats { color: #cce3f8; font-size: 12px; }
-.spell-aim-info { border-top: 1px solid #43566c; padding-top: 7px; }
+.spell-aim-main small, .spell-aim-stats { color: #d2e8df; font-size: 12px; }
+.spell-aim-info { border-top: 1px solid #476c62; padding-top: 7px; }
 .spell-aim-info label:has([data-power-value]) { display:inline-flex; gap:5px; align-items:center; font-size:12px; }
 .spell-aim-info input[type="number"][data-power-value] {
-  width:78px; color:inherit; background:#172a41; border:1px solid #607692; padding:4px; border-radius:5px;
+  width:78px; color:inherit; background:#123331; border:1px solid #63887d; padding:4px; border-radius:5px;
 }
 .spell-aim-info > span { margin-right: auto; }
 .spell-aim-info select,
@@ -64,10 +62,10 @@ body:has(> .rpg-aim-hud.is-spell) [data-combat-hud] { visibility: hidden; }
   font: inherit;
   font-size: 12px;
   padding: 3px 8px;
-  border: 1px solid #536678;
+  border: 1px solid #537e70;
   border-radius: 7px;
-  background: #19283a;
-  color: #f1f5f9;
+  background: #163637;
+  color: #effaf5;
   cursor: pointer;
 }
 .spell-aim-info select { max-width: min(100%, 150px); }
@@ -75,6 +73,6 @@ body:has(> .rpg-aim-hud.is-spell) [data-combat-hud] { visibility: hidden; }
 .spell-aim-choices button[aria-pressed=true] { background: #13444d; border-color: #61c5c1; }
 .spell-aim-choices button[aria-pressed=true]::before { content: '✓ '; }
 .spell-aim-choices button[aria-pressed=false] { color: #bfd1e3; text-decoration: line-through; }
-.is-spell :is(select,button):focus-visible { outline: 2px solid #92e1e6; outline-offset: 1px; }
+.is-spell :is(select,button):focus-visible { outline: 2px solid var(--play-light); outline-offset: 1px; }
 .spell-aim-note, .spell-aim-warning { font-size: 12px; color: #ffe2a5; line-height: 1.5; }
 .spell-aim-warning { color: #ffbdb4; }

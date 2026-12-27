@@ -10,7 +10,6 @@ import { registerPf1eSpells } from '../src/rulesets/pf1e/spell-index.js';
 import { createDefaultActor } from '../src/actor/model.js';
 import { cardView, renderCardFace } from '../src/ui/cards/detail.js';
 import { renderActorActionsTab } from '../src/actions/ui/sheet-panel.js';
-import { detailSlot } from '../src/ui/cards/controls.js';
 import { archiveAsText } from '../src/rule-cards/format.js';
 import { stringifyCardFile } from '../src/rule-cards/data.js';
 
@@ -75,8 +74,6 @@ test('action links, HUD slot and a personalized instance show the same descripti
   assert.match(held.resource,/气.*2.*1/);
   assert.match(held.effect,/1d6/);
   assert.equal(held.mode,'automatic');
-  const bar = detailSlot('<button data-hud-action-id="a">施放</button>',id,active.name);
-  assert.match(bar,/<\/button><button[^>]*data-rc-shortcut/);
   const sheet = renderActorActionsTab({ actor, cardPack:ruleset.actor.ruleCards.pack, cardLibrary:library, canEdit:true, canEditCards:true });
   assert.ok(sheet.includes('data-sheet-detail="actions"'));
   assert.ok(!sheet.includes('data-sheet-active-card="' + id + '"'));

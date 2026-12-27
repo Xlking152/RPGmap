@@ -1,4 +1,3 @@
-import { escapeHtml as esc } from '../html.js';
 import { visibleFields } from '../../rule-cards/templates.js';
 import { createActiveCardForm, automationLabels } from '../active-card-form.js';
 

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-monkey",
+      "label": "猴子",
+      "uses": [
+        {"name":"猴子","rulesetId":"pf1e","category":"monsters","id":"chm-monster-猴子"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-otter",
+      "label": "水獭",
+      "uses": [
+        {"name":"水獭","rulesetId":"pf1e","category":"monsters","id":"chm-monster-水獭"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-pig",
+      "label": "猪",
+      "uses": [
+        {"name":"猪","rulesetId":"pf1e","category":"monsters","id":"chm-monster-猪"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-raccoon",
+      "label": "浣熊",
+      "uses": [
+        {"name":"浣熊","rulesetId":"pf1e","category":"monsters","id":"chm-monster-浣熊"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-scarlet-spider",
+      "label": "猩红蜘蛛",
+      "uses": [
+        {"name":"猩红蜘蛛","rulesetId":"pf1e","category":"monsters","id":"chm-monster-猩红蜘蛛"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-thrush",
+      "label": "画眉鸟",
+      "uses": [
+        {"name":"画眉鸟","rulesetId":"pf1e","category":"monsters","id":"chm-monster-画眉鸟"}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-toad",
+      "label": "蟾蜍",
+      "uses": [
+        {"name":"蟾蜍","rulesetId":"pf1e","category":"monsters","id":"chm-monster-蟾蜍"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-turtle",
+      "label": "龟",
+      "uses": [
+        {"name":"龟","rulesetId":"pf1e","category":"monsters","id":"chm-monster-龟"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-armadillo",
+      "label": "犰狳",
+      "uses": [
+        {"name":"犰狳","rulesetId":"pf1e","category":"monsters","id":"chm-monster-犰狳"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-platypus",
+      "label": "鸭嘴兽",
+      "uses": [
+        {"name":"鸭嘴兽","rulesetId":"pf1e","category":"monsters","id":"chm-monster-鸭嘴兽"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-rabbit",
+      "label": "兔子",
+      "uses": [
+        {"name":"兔子","rulesetId":"pf1e","category":"monsters","id":"chm-monster-兔子"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-squirrel",
+      "label": "松鼠",
+      "uses": [
+        {"name":"松鼠","rulesetId":"pf1e","category":"monsters","id":"chm-monster-松鼠"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-animated-object",
+      "label": "活化物体",
+      "uses": [
+        {"name":"活化物体","rulesetId":"pf1e","category":"monsters","id":"chm-monster-活化物体"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-leopard-slug",
+      "label": "豹纹蛞蝓",
+      "uses": [
+        {"name":"豹纹蛞蝓","rulesetId":"pf1e","category":"monsters","id":"chm-monster-豹纹蛞蝓"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-petrifern",
+      "label": "化石蕨",
+      "uses": [
+        {"name":"化石蕨","rulesetId":"pf1e","category":"monsters","id":"chm-monster-化石蕨"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-poppet",
+      "label": "木制人偶",
+      "uses": [
+        {"name":"超小型人偶","rulesetId":"pf1e","category":"monsters","id":"chm-monster-超小型人偶","family":true},
+        {"name":"小型人偶","rulesetId":"pf1e","category":"monsters","id":"chm-monster-小型人偶","family":true}
+      ]
+    }
+  }
+}

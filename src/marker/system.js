@@ -4,6 +4,7 @@ import { renderUiIcon } from '../ui/icons.js';
 import L from 'leaflet';
 import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
 import { resolveStatusUiSnapshot } from '../status/ui.js';
+import { isHealthRestricted } from '../health/injury.js';
 
 const MARKER_PANE = 'lightweightMarkerPane';
 const STYLE_ID = 'rpgmap-lightweight-marker-style';
@@ -35,7 +36,7 @@ function installStyles(documentNode) {
     .marker-panel nav button { flex:1; min-height:44px; }
     .marker-panel small { color:var(--ui-muted); }
     .marker-instance-row input[type="text"] { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-    .marker-form .marker-instance-row { display:grid; grid-template-columns:18px minmax(60px,1fr) 56px 56px; gap:6px; align-items:center; }
+    .marker-form .marker-instance-row { display:grid; grid-template-columns:18px minmax(0,1fr); gap:6px; align-items:center; }
     .marker-instance-row input { width:100%; box-sizing:border-box; }
     .marker-instance-row small { grid-column:2/-1; color:#687477; }
   `;
@@ -112,12 +113,11 @@ export function createLightweightMarkerSystem() {
       }
 
       function actorTokens(actorId) {
-        return (activeScene(api)?.tokens || []).filter(token => String(token.actorId) === String(actorId));
-      }
-
-      function healthForToken(tokenId) {
-        try { return api.health?.resolveToken?.(tokenId) || null; }
-        catch { return null; }
+        const world = api.world.get();
+        const actor = world.actors?.find(item => String(item.id) === String(actorId));
+        if (!actor || actor.audienceRestricted) return [];
+        const scene = world.scenes?.find(item => String(item.id) === String(world.activeSceneId));
+        return (scene?.tokens || []).filter(token => String(token.actorId) === String(actorId) && !isHealthRestricted(token));
       }
 
       function renderInstanceDrawer(actor) {
@@ -126,11 +126,10 @@ export function createLightweightMarkerSystem() {
         const definitions = api.status?.getDefinitions?.() || [];
         const statusOptions = definitions.map(definition => `<option value="${escapeHtml(definition.id)}">${escapeHtml(definition.label || definition.name || definition.id)}</option>`).join('');
         const rows = tokens.map(token => {
-          const health = healthForToken(token.id);
           const controlled = canControlToken(token);
           const statuses = resolveStatusUiSnapshot(api, { tokenId: token.id, actorId: token.actorId }).statuses
             .map(status => status.label || status.name || status.definitionId).join('、') || '无状态';
-          return `<div class="marker-instance-row" data-marker-instance-row="${escapeHtml(token.id)}"><input type="checkbox" aria-label="选择 ${escapeHtml(token.name || actor.name)}" data-marker-instance-check value="${escapeHtml(token.id)}" ${selectedInstanceIds.has(String(token.id)) ? 'checked' : ''}><input type="text" aria-label="实例名称" maxlength="80" value="${escapeHtml(token.name || actor.name)}" data-marker-instance-name="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><input type="number" min="0" value="${escapeHtml(health?.current ?? 0)}" title="当前生命" data-marker-instance-health="current" data-token-id="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><input type="number" min="0" value="${escapeHtml(health?.max ?? 0)}" title="生命上限" data-marker-instance-health="max" data-token-id="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><small>${escapeHtml(statuses)} · ${token.actorLink === false ? '独立实例' : '共享角色'}</small></div>`;
+          return `<div class="marker-instance-row" data-marker-instance-row="${escapeHtml(token.id)}"><input type="checkbox" aria-label="选择 ${escapeHtml(token.name || actor.name)}" data-marker-instance-check value="${escapeHtml(token.id)}" ${selectedInstanceIds.has(String(token.id)) ? 'checked' : ''}><input type="text" aria-label="实例名称" maxlength="80" value="${escapeHtml(token.name || actor.name)}" data-marker-instance-name="${escapeHtml(token.id)}" ${controlled ? '' : 'disabled'}><small>${escapeHtml(statuses)} · ${token.actorLink === false ? '独立实例' : '共享角色'}</small></div>`;
         }).join('');
         return `<section class="marker-form marker-instance-drawer" data-marker-instance-drawer><h2>${escapeHtml(actor.name)} · 本场实例</h2><div class="marker-instance-toolbar"><button type="button" class="small-button" data-marker-instance-select-all ${tokens.length ? '' : 'disabled'}>全选</button><select aria-label="批量状态" data-marker-batch-status ${statusOptions ? '' : 'disabled'}>${statusOptions || '<option>无可用状态</option>'}</select><button type="button" class="small-button" data-marker-batch-status-action="apply" ${statusOptions ? '' : 'disabled'}>批量添加</button><button type="button" class="small-button" data-marker-batch-status-action="remove" ${statusOptions ? '' : 'disabled'}>批量移除</button></div>${rows || '<div class="ui-current-empty">本场尚未放置此模板。</div>'}</section>`;
       }
@@ -180,6 +179,7 @@ export function createLightweightMarkerSystem() {
         const actorTemplates = (world.actors || []).filter(actor => ['monster', 'npc', 'summon', 'other'].includes(String(actor.type)));
         const counts = new Map();
         for (const token of world.scenes?.find(scene => scene.id === world.activeSceneId)?.tokens || []) {
+          if (isHealthRestricted(token)) continue;
           counts.set(token.actorId, (counts.get(token.actorId) || 0) + 1);
         }
         const actorRows = actors => actors.map(actor => {
@@ -328,18 +328,6 @@ export function createLightweightMarkerSystem() {
           } catch (error) { api.showToast?.(error.message, 'error'); }
           return;
         }
-        const healthInput = event.target.closest('[data-marker-instance-health]');
-        if (healthInput) {
-          const operationType = healthInput.dataset.markerInstanceHealth === 'max' ? 'set-max' : 'set-current';
-          try {
-            await api.world.performOperations([{ type: 'actor.runtime.perform', payload: {
-              sceneId: api.world.get().activeSceneId,
-              tokenId: healthInput.dataset.tokenId,
-              operation: { type: 'health.runtime', operation: { type: operationType, value: Number(healthInput.value) || 0 } },
-            } }], { source: 'markers:instance.health' });
-          } catch (error) { api.showToast?.(error.message, 'error'); }
-          return;
-        }
       });
       const handleMapClick = event => {
         if (!pending || event.target.closest?.('.leaflet-control,.rpg-token-v2,.lightweight-marker-icon')) return;
@@ -375,6 +363,10 @@ export function createLightweightMarkerSystem() {
       off.push(api.on?.('ui:marker-templates', () => showPage('templates')));
       off.push(api.on?.('actor:change', renderPanel));
       off.push(api.on?.('token:delete', renderPanel));
+      off.push(api.on?.('token:property-change', event => {
+        const fields = event?.detail?.fields;
+        if (!fields?.length || fields.some(field => ['audienceRestricted', 'audienceVisibility', 'publicHealthBand', 'visibleHealth'].includes(field))) renderPanel();
+      }));
       off.push(api.on?.('scene:content-change', event => {
         if (event.detail?.types?.includes('Marker')) renderAll();
       }));

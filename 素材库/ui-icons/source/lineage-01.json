@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "race-human",
+      "label": "人类",
+      "uses": [
+        {"name":"人类","rulesetId":"pf1e","category":"races","id":"human"},
+        {"name":"人类战士（1级）","rulesetId":"pf1e","category":"actors","id":"pf1e-preset-human-fighter-1","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "race-dwarf",
+      "label": "矮人",
+      "uses": [
+        {"name":"矮人","rulesetId":"pf1e","category":"races","id":"dwarf"},
+        {"name":"矮人牧师（3级）","rulesetId":"pf1e","category":"actors","id":"pf1e-preset-dwarf-cleric-3","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "race-elf",
+      "label": "精灵",
+      "uses": [
+        {"name":"精灵","rulesetId":"pf1e","category":"races","id":"elf"}
+      ]
+    },
+    "1-4": {
+      "iconId": "race-gnome",
+      "label": "侏儒",
+      "uses": [
+        {"name":"侏儒","rulesetId":"pf1e","category":"races","id":"gnome"}
+      ]
+    },
+    "2-1": {
+      "iconId": "race-half-elf",
+      "label": "半精灵",
+      "uses": [
+        {"name":"半精灵","rulesetId":"pf1e","category":"races","id":"half-elf"}
+      ]
+    },
+    "2-2": {
+      "iconId": "race-half-orc",
+      "label": "半兽人",
+      "uses": [
+        {"name":"半兽人","rulesetId":"pf1e","category":"races","id":"half-orc"},
+        {"name":"兽人血脉","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-32"}
+      ]
+    },
+    "2-3": {
+      "iconId": "race-halfling",
+      "label": "半身人",
+      "uses": [
+        {"name":"半身人","rulesetId":"pf1e","category":"races","id":"halfling"},
+        {"name":"半身人游荡者（3级）","rulesetId":"pf1e","category":"actors","id":"pf1e-preset-halfling-rogue-3","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "gene-break",
+      "label": "基因锁",
+      "uses": [
+        {"name":"第一阶基因锁","rulesetId":"infinite-horror","category":"features","id":"preset-ih-genelock-1"}
+      ]
+    },
+    "3-1": {
+      "iconId": "lineage-eldritch",
+      "label": "虹膜触须",
+      "uses": [
+        {"name":"异怪血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-1"},
+        {"name":"异怪血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-1"},
+        {"name":"魔血裔","rulesetId":"pf1e","category":"features","id":"chm-trait-魔血裔"},
+        {"name":"畸形","rulesetId":"pf1e","category":"features","id":"chm-trait-畸形"}
+      ]
+    },
+    "3-2": {
+      "iconId": "lineage-abyss",
+      "label": "深渊裂隙",
+      "uses": [
+        {"name":"深渊血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-2"},
+        {"name":"深渊血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-2"}
+      ]
+    },
+    "3-3": {
+      "iconId": "lineage-arcane",
+      "label": "奥术水晶",
+      "uses": [
+        {"name":"奥术血脉","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-3"},
+        {"name":"奥秘血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-3"},
+        {"name":"奥术血脉","rulesetId":"pf1e","category":"features","id":"bl-arcane","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "lineage-celestial",
+      "label": "天使光环",
+      "uses": [
+        {"name":"天界血脉","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-4"},
+        {"name":"天界血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-4"},
+        {"name":"天佑者","rulesetId":"pf1e","category":"features","id":"chm-trait-天佑者"},
+        {"name":"乐天派","rulesetId":"pf1e","category":"features","id":"chm-trait-乐天派"},
+        {"name":"天界血脉","rulesetId":"pf1e","category":"features","id":"bl-celestial","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "lineage-fate",
+      "label": "命运纺锤",
+      "uses": [
+        {"name":"命运血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-5"},
+        {"name":"命运血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-5"},
+        {"name":"不屈魂","rulesetId":"pf1e","category":"features","id":"chm-trait-不屈魂"}
+      ]
+    },
+    "4-2": {
+      "iconId": "lineage-dragon",
+      "label": "赤龙",
+      "uses": [
+        {"name":"龙族血脉","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-6"},
+        {"name":"龙裔血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-6"},
+        {"name":"龙族血脉","rulesetId":"pf1e","category":"features","id":"bl-draconic","family":true}
+      ]
+    },
+    "4-3": {
+      "iconId": "lineage-elements",
+      "label": "元素漩涡",
+      "uses": [
+        {"name":"元素血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-7"},
+        {"name":"元素血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-7"},
+        {"name":"元素法术","rulesetId":"pf1e","category":"features","id":"chm-feat-元素法术"},
+        {"name":"元素专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-元素专攻"},
+        {"name":"高等元素专攻","rulesetId":"pf1e","category":"features","id":"chm-feat-高等元素专攻"},
+        {"name":"元素专攻","rulesetId":"pf1e","category":"features","id":"arch-arcanist-357-26-grant-1","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "lineage-fey",
+      "label": "精类蝶翼",
+      "uses": [
+        {"name":"精类血统","rulesetId":"pf1e","category":"features","id":"sorcerer-bloodlines-8"},
+        {"name":"精类血脉","rulesetId":"pf1e","category":"features","id":"bloodrager-bloodrage-8"}
+      ]
+    }
+  }
+}

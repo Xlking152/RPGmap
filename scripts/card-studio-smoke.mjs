@@ -126,6 +126,9 @@ try {
     const { checkRuleInterfaces } = await import('../tests/browser/ruleset-room.mjs');
     await checkRuleInterfaces({ resources:process.env.RPGMAP_CARD_RESOURCES || 'artifact/desktop-stage/resources', send, evaluate });
     if (exceptions.length) throw new Error(exceptions.join('\n'));
+    const { checkReactionRoom } = await import('../tests/browser/reaction-room.mjs');
+    await checkReactionRoom({ resources:process.env.RPGMAP_CARD_RESOURCES || 'artifact/desktop-stage/resources', send, evaluate });
+    if (exceptions.length) throw new Error(exceptions.join('\n'));
   }
   if (process.argv.includes('--room')) {
     const { cardRoomCheck } = await import('../tests/browser/card-room.mjs');

@@ -1,4 +1,5 @@
 import { resolveActorEffects } from '../status/model.js';
+import { retainChat } from '../chat/model.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { rollSpell } from './spell-cast.js';
 import { buildActionResolutionData, applyActionResolutionToState, formatActionSummaryText } from './resolution.js';
@@ -61,6 +62,6 @@ function commitTick(state, rolled, context, extra) {
     text: formatActionSummaryText(applied.resolution),
     data: applied.resolution,
   });
-  if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
+  retainChat(chat.messages);
   return resolutionId;
 }

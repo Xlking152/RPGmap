@@ -31,11 +31,17 @@ const GENERIC_UNARMED_ACTION = Object.freeze({
 /**
  * 解析当前角色已装备主武器对应的攻击动作；未装备武器时回退到规则集默认徒手打击（100% 规则无关）。
  */
-export function resolvePrimaryWeaponAction(
-  actor,
+export function resolvePrimaryWeaponAction(actor, options = {}) {
+  return resolveWeaponItemAction(actor, findPrimaryWeaponItem(actor), options);
+}
+
+// The caller chooses a real inventory entry or null for the ruleset's
+// unarmed action. This also builds the equipped default, without mutating
+// isPrimary/equipped or the character's list of learned actions.
+export function resolveWeaponItemAction(
+  actor, primaryItem,
   { ruleset = null, itemsBySource = {}, inferIcon = () => undefined, worldSettings = null } = {}
 ) {
-  const primaryItem = findPrimaryWeaponItem(actor);
   if (primaryItem) {
     const allActions = [
       ...(Array.isArray(itemsBySource?.actions) ? itemsBySource.actions : []),
@@ -43,30 +49,43 @@ export function resolvePrimaryWeaponAction(
       ...(Array.isArray(ruleset?.actions?.presets) ? ruleset.actions.presets : []),
     ];
     const w = primaryItem.weapon && typeof primaryItem.weapon === 'object' ? primaryItem.weapon : {};
-    const ammoSpec = weaponItemUsesAmmo(primaryItem)
-      ? normalizeAmmoSpec(
-          {
-            itemId: w.ammoItemId,
-            itemName: w.ammoName,
-            perShot: w.ammoPerShot ?? 1,
-            infinite: w.infiniteAmmo === true || primaryItem.unlimited === true,
-          },
-          { allowEmpty: true }
-        )
-      : null;
     const icon = primaryItem.icon || w.icon || inferIcon({ ...primaryItem, category: 'weapon' });
     const linked = primaryItem.actionId
       ? allActions.find((a) => a && String(a.id) === String(primaryItem.actionId))
       : null;
+    // A linked template can describe generic ammunition. A named quiver,
+    // magazine or per-shot rate on an individual weapon takes precedence.
+    const unlimited = primaryItem.unlimited === true || w.infiniteAmmo === true;
+    const linkedAmmo = linked?.cost?.type === 'ammo' ? linked.cost : linked?.ammo;
+    const inherited = !w.ammoItemId && !w.ammoName ? linkedAmmo : null;
+    const useAmmo = !linked?.cost?.type || ['action', 'none', 'ammo'].includes(linked.cost.type);
+    const ammoSpec = useAmmo && weaponItemUsesAmmo(primaryItem) ? normalizeAmmoSpec({
+      itemId: w.ammoItemId || inherited?.itemId,
+      itemName: w.ammoName || inherited?.itemName || (inherited?.label === '弹药' ? '' : inherited?.label),
+      perShot: w.ammoPerShot ?? linkedAmmo?.perShot ?? linkedAmmo?.amount ?? 1,
+      infinite: unlimited || linkedAmmo?.infinite,
+    }, { allowEmpty: true }) : null;
     if (linked) {
-      const unlimited = primaryItem.unlimited || w.infiniteAmmo;
+      // A physical weapon may have been changed to a touch attack on the
+      // sheet. Keep the linked damage and custom bonuses, but honor the
+      // instance's attack type, range and matching default attack attribute.
+      const touch = ['touch', 'ranged_touch'].includes(w.attackType) && linked.category === 'attack'
+        && linked.check?.kind === 'attack' && linked.check.defenseStat !== 'cmd';
+      const defaultBonus = ['@combat.meleeAttack', '@combat.rangedAttack'].includes(linked.check?.bonusFormula);
       const merged = normalizeActionDefinition({
         ...linked,
         name: primaryItem.name || linked.name,
         icon: linked.icon || icon,
+        ...(touch && {
+          rangeMeters: w.rangeMeters ?? linked.rangeMeters,
+          check: {
+            ...linked.check, attackType: w.attackType, defenseStat: 'touchAc',
+            ...(defaultBonus && { bonusFormula: w.attackType === 'ranged_touch' ? '@combat.rangedAttack' : '@combat.meleeAttack' }),
+          },
+        }),
         ...(unlimited && linked.cost?.type === 'ammo' ? { cost: { ...linked.cost, infinite: true } } : {}),
         ...(unlimited && linked.ammo ? { ammo: { ...linked.ammo, infinite: true } } : {}),
-        ...(ammoSpec && !linked.ammo && linked.cost?.type !== 'ammo'
+        ...(ammoSpec
           ? {
               ammo: ammoSpec,
               cost: { type: 'ammo', ...ammoSpec, amount: ammoSpec.perShot, label: ammoSpec.itemName || '弹药' },
@@ -104,7 +123,7 @@ export function resolvePrimaryWeaponAction(
         critThreatMin,
         critMultiplier,
         confirmCrit: true,
-        defenseStat: 'ac',
+        defenseStat: attackType === 'touch' || attackType === 'ranged_touch' ? 'touchAc' : 'ac',
       },
       effects: {
         damage: [
@@ -120,7 +139,7 @@ export function resolvePrimaryWeaponAction(
     return {
       ...built,
       _weaponItemId: primaryItem.id,
-      _isPrimaryWeapon: true,
+      _isPrimaryWeapon: primaryItem === findPrimaryWeaponItem(actor),
       _worldSettings: worldSettings || undefined,
     };
   }

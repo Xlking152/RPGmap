@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../ui/html.js';
+import { planAttack } from './attack-planning.js';
 
 function render({ action, weaponDamageTypes, canFlurry, canLethal, canVital, offhands, criticalFeats }) {
   const melee = action.category === 'attack' && action.check?.attackType === 'melee';
@@ -88,6 +89,7 @@ function weaponSeriesPayload(action, modifiers = {}) {
 }
 
 export const attackDialog = Object.freeze({
+  plan: planAttack,
   render, collect, validate, weaponSeriesPayload,
   allowsPreset: preset => preset.id !== 'power-attack',
   requiresFullAttack: modifiers => Boolean(modifiers?.flurry || modifiers?.offhandActionId),

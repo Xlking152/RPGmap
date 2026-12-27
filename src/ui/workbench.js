@@ -111,6 +111,7 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
   function setInspectorVisible(visible) {
     if (!visible && api.getTool?.() === 'lights') api.setTool('pan');
     const changed = shell.classList.contains('is-inspector-collapsed') === visible;
+    if (!changed && toggle.getAttribute('aria-expanded') === String(visible)) return;
     shell.classList.toggle('is-inspector-collapsed', !visible);
     if (changed) api.emit?.('ui:inspector-visibility', { visible });
     toggle.setAttribute('aria-expanded', String(visible));

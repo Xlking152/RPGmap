@@ -40,8 +40,6 @@ dialog.pf-card-dialog {
 .pf-card-dialog .rc-stack {display:grid;gap:11px}
 .pf-card-dialog .rc-panel summary {cursor:pointer;font-weight:600;font-size:13px}
 .pf-card-dialog .rc-panel[open] summary {margin-bottom:8px}
-.pf-card-dialog .rc-preview {display:grid;gap:6px;font-size:13px;border-radius:9px;padding:10px 12px;
-  background:color-mix(in srgb,#10b981 10%,var(--ui-surface,#fff));overflow-wrap:anywhere}
 .pf-card-dialog [role=alert] {color:#af442c;background:#fff1e6;padding:8px 10px;border-radius:6px;overflow-wrap:anywhere}
 .pf-card-dialog .rc-footer {position:sticky;bottom:0;z-index:1;background:var(--ui-surface,#fff);
   padding:10px 0;border-top:1px solid var(--card-line)}
@@ -54,8 +52,6 @@ dialog.pf-card-dialog {
 @media(max-width:550px) {
   .pf-card-dialog {scroll-padding-bottom:108px}
 }
-.pf-card-dialog .rc-totals {display:flex;flex-wrap:wrap;gap:6px 16px}
-.pf-card-dialog .rc-totals span {font-variant-numeric:tabular-nums}
 .pf-card-dialog .rc-row .rc-trigger {flex:1}
 @media(max-width:550px) {
   .pf-card-dialog .rc-body {padding:13px;gap:9px}
@@ -66,21 +62,12 @@ dialog.pf-card-dialog {
   .pf-card-dialog .rc-footer [data-act=save] {flex-basis:100%}
 }
 
-.pf-card-dialog .rc-mode {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--card-tint);border-radius:11px}
-.pf-card-dialog .rc-layer {grid-template-columns:repeat(4,minmax(0,1fr))}
-.pf-card-dialog .rc-layer button {padding-inline:4px}
-.pf-card-dialog label.rc-bound-toggle {display:flex;align-items:center;justify-content:flex-start;gap:6px}
-@media (max-width:480px) { .pf-card-dialog .rc-layer {grid-template-columns:repeat(2,minmax(0,1fr))} }
 .pf-card-dialog .rc-duration-field {display:grid;gap:6px}
-.pf-card-dialog .rc-mode button {border:1px solid transparent;font-size:14px}
-.pf-card-dialog .rc-mode [aria-pressed=true] {background:var(--ui-surface,#fff);border-color:#15977d;color:var(--ui-ink,#064f45);box-shadow:0 1px 3px #133e3720}
 .pf-card-dialog .rc-effect {display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:8px}
 .pf-card-dialog .rc-effect.rc-duration {grid-template-columns:1fr 1fr 76px auto}
 .pf-card-dialog .rc-buttons {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-.pf-card-dialog .rc-items {display:grid;max-height:min(31dvh,320px);overflow:auto;gap:7px;overscroll-behavior:contain}
 .pf-card-dialog .rc-item {display:grid;gap:4px}
 .pf-card-dialog .rc-item + .rc-item {border-top:1px solid var(--card-line);padding-top:6px}
-.pf-card-dialog .rc-note {border-left:3px solid #ca9639;padding-left:7px}
 .pf-card-dialog [data-ac-part="source"]:empty {display:none}
 .pf-card-dialog [data-ac-remove] {color:#b45336}
 @media(max-width:450px) {
@@ -90,7 +77,6 @@ dialog.pf-card-dialog {
   .pf-card-dialog [data-part=active] .rc-pair .rc-pair {grid-column:1/-1}
 }
 
-.pf-card-dialog .rc-build button {min-height:28px;padding:4px 8px;font-size:13px}
 .pf-card-dialog [data-act=collect],.pf-card-dialog [data-act=more] {color:var(--ui-accent,#096b59);border-color:currentColor}
 .pf-card-dialog [data-act=omit] {padding:2px 7px;min-height:26px;font-size:12px;color:#9f442b}
 .pf-card-dialog .rc-item .rc-row b {margin-right:auto;overflow-wrap:anywhere}
@@ -112,11 +98,6 @@ dialog.rc-reader {width:min(560px,calc(100vw - 24px))}
 .rc-face .rc-verdict {background:var(--card-tint);padding:9px 12px;display:grid;gap:3px;border-radius:7px;white-space:pre-wrap}
 .rc-verdict b {color:var(--rc-accent)}
 .rc-verdict.is-blocked b,.rc-verdict.is-blocked span {color:var(--ui-danger,#a4422e)}
-.rc-slot {position:relative;display:grid;min-width:0}
-.rc-slot .rpg-hud-slot {width:100%;height:100%}
-.rc-slot .rc-info {position:absolute;z-index:1;right:-2px;top:-3px;display:grid;place-content:center;background:#e5f6f3;border:1px solid #39796d;border-radius:50%;color:#135d54;width:18px;height:18px;cursor:pointer;font:700 12px/1 Georgia,serif;padding:0}
-.rc-slot .rc-info:is(:hover,:focus-visible) {background:#136e63;color:white}
-.rc-slot:has(.rpg-hud-slot-ammo) .rc-info {top:10px}
 .rc-owned {display:grid;gap:6px}
 .rc-owned>div {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rc-owned>div>:first-child {margin-right:auto;overflow-wrap:anywhere;white-space:normal;text-align:left}

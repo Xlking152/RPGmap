@@ -29,7 +29,7 @@ button:not(.ui-sidebar-tab), summary { transition: background-color .15s, color 
 body button:focus-visible, body summary:focus-visible, body a:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
 .app-shell.runtime-v2-shell { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 52px minmax(0, 1fr) 28px; height: 100dvh; background: var(--ui-bg); }
 .topbar, .brand, .toolbar-right, .ui-current-head { display: flex; align-items: center; }
-.app-shell.runtime-v2-shell .topbar { padding: 0 16px; gap: 18px; min-height: 0; position: relative; z-index: 1100; border-bottom: 1px solid var(--ui-line); background: var(--ui-surface); }
+.app-shell.runtime-v2-shell .topbar { container: workspace-head / inline-size; padding: 0 16px; gap: 18px; min-height: 0; position: relative; z-index: 1100; border-bottom: 1px solid var(--ui-line); background: var(--ui-surface); }
 .brand { min-width: 0; gap: 9px; flex-shrink: 0; }
 .brand-mark { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 32px; color: white; background: var(--ui-accent); border-radius: 9px; }
 .brand-mark svg { width: 72%; height: 72%; }
@@ -135,14 +135,11 @@ body button:focus-visible, body summary:focus-visible, body a:focus-visible { ou
 .app-shell.runtime-v2-shell.is-inspector-collapsed .workspace { grid-template-columns: 56px minmax(0, 1fr); }
 .app-shell.runtime-v2-shell.is-inspector-collapsed .sidebar { display: none; }
 .app-shell.runtime-v2-shell:not(.is-inspector-collapsed):has(.sidebar [data-panel="current"].active) .selected-token-summary { display: none; }
-body .health-batch-row { grid-template-columns: 52px minmax(76px, 1fr) auto; }
-body .health-batch-row input, body .health-batch-row select, body .health-batch-row button { border-radius: 4px; }
 body .marker-form { border: 0; border-bottom: 1px solid var(--ui-line); border-radius: 0; padding: 16px 0; background: transparent; }
 body .marker-form h2 { font-size: 14px; color: var(--ui-ink); }
 body .marker-form input, body .marker-form select { max-width: 100%; }
 @media (max-width: 1100px) {
   .app-shell.runtime-v2-shell .workspace { grid-template-columns: 56px minmax(0, 1fr) 320px; }
-  .workspace-context { display: none; }
 }
 @media (max-width: 760px) {
   .app-shell.runtime-v2-shell { grid-template-rows: 50px minmax(0, 1fr) 44px; }
@@ -175,16 +172,29 @@ body .marker-form input, body .marker-form select { max-width: 100%; }
   .app-shell.runtime-v2-shell .ui-token-avatar { width: 48px; height: 48px; font-size: 20px; }
   .app-shell.runtime-v2-shell .ui-current-head strong { font-size: 17px; }
   .app-shell.runtime-v2-shell.is-inspector-collapsed .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr); }
-  body .health-batch-row { grid-template-columns: 48px minmax(70px, 1fr) auto; }
-  body .health-batch-row button { grid-column: auto; }
 }
-@media (max-width: 500px) {
-  .app-shell.runtime-v2-shell .brand-copy, [data-saved="true"] { display: none; }
-  .app-shell.runtime-v2-shell .toolbar-right .multiplayer-toolbar { font-size: 11px; padding-inline: 5px; }
-  .multiplayer-toolbar .ui-icon { display: none; }
+/* The top bar uses the device's UI zoom. Fit its contents to the space
+   left after scaling, even when the map viewport itself is wide. */
+@container workspace-head (max-width: 1068px) {
+  .workspace-context, .toolbar-right [data-compendium-browser-tool] > span { display: none; }
+}
+@container workspace-head (max-width: 720px) {
+  .runtime-v2-shell .brand-copy { display: none; }
+  .app-shell.runtime-v2-shell .toolbar-right { gap: 4px; }
+  .app-shell.runtime-v2-shell .toolbar-right > button { padding-inline: 5px; }
+}
+@media (max-width: 560px) {
+  [data-saved="true"] { display: none; }
+  .app-shell.runtime-v2-shell .toolbar-right { gap: 3px; }
+  .app-shell.runtime-v2-shell .toolbar-right > button { min-width: 30px; }
+}
+@container workspace-head (max-width: 560px) {
+  .multiplayer-toolbar > * { display: none; }
+  .multiplayer-toolbar::before { content: "联机"; font-size: 12px; white-space: nowrap; }
+  .multiplayer-toolbar[data-state=online]::before { content: "房间"; }
 }
 @media (max-width: 380px) {
-  [data-ui-selection-label] { display: none; }
+  [data-ui-selection-label], .runtime-v2-shell .brand { display: none; }
 }
 
 /* Scale screen controls only. The map, tokens, cursor coordinates and ruler
@@ -211,6 +221,7 @@ body :is(.sidebar,.ui-command-menu,.entity-sheet) :is(input,textarea,select):foc
   .app-shell.runtime-v2-shell .workspace { grid-template-columns: calc(56px * var(--ui-scale,1)) minmax(0,1fr) var(--inspector-width,352px); }
   .app-shell.runtime-v2-shell.is-inspector-collapsed .workspace { grid-template-columns: calc(56px * var(--ui-scale,1)) minmax(0,1fr); }
   .runtime-v2-shell :is(.topbar,.tool-rail,.sidebar,.workspace-footer) { zoom: var(--ui-scale,1); }
+  .toolbar-right > :is(.multiplayer-toolbar, [data-compendium-browser-tool]) { flex-shrink: 0; white-space: nowrap; }
   .app-shell.runtime-v2-shell .tool-rail button { min-height: clamp(35px, calc(10dvh / var(--ui-scale,1) - 18px), 44px); padding-block: 6px; }
   .app-shell.runtime-v2-shell .sidebar { position: relative; }
   .ui-splitter { display: grid; place-items: center; position: absolute; z-index: 3; inset: 0 auto 0 0; width: 9px; cursor: ew-resize; touch-action: none; }
@@ -224,9 +235,6 @@ body :is(.sidebar,.ui-command-menu,.entity-sheet) :is(input,textarea,select):foc
     position-anchor: --active-tool; top: anchor(center); translate: 0 -50%;
   }
   .ui-scene-create { max-height: calc(100dvh / var(--ui-scale,1) - 76px); }
-}
-@media (max-width: 1100px) {
-  .toolbar-right [data-compendium-browser-tool] > span { display: none; }
 }
 @media (max-width:760px) {
   .app-shell.runtime-v2-shell .toolbar-right > button { padding-inline: 5px; }

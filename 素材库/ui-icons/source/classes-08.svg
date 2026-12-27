@@ -1,0 +1,116 @@
+<svg width="1024" height="1024" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+ <title>PF1e 职业徽章 · classes-08</title>
+ <desc>RPGmap UI, symbols from Lucide. See LICENSE-lucide.txt</desc>
+ <g transform="translate(0 0)">
+  <title>伪装牧师</title>
+  <linearGradient id="fill-96" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#bca368"/><stop offset="1" stop-color="#685635"/></linearGradient>
+  <path fill="url(#fill-96)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M10 11h.01"/><path d="M14 6h.01"/><path d="M18 6h.01"/><path d="M6.5 13.1h.01"/><path d="M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3"/><path d="M17.4 9.9c-.8.8-2 .8-2.8 0"/><path d="M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7"/><path d="M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4"/></svg>
+ </g>
+ <g transform="translate(256 0)">
+  <title>灰花匠</title>
+  <linearGradient id="fill-97" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#5878b8"/><stop offset="1" stop-color="#2b4780"/></linearGradient>
+  <path fill="url(#fill-97)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/></svg>
+ </g>
+ <g transform="translate(512 0)">
+  <title>密封修士</title>
+  <linearGradient id="fill-98" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#bca368"/><stop offset="1" stop-color="#685635"/></linearGradient>
+  <path fill="url(#fill-98)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M10 2v8l3-3 3 3V2"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+ </g>
+ <g transform="translate(768 0)">
+  <title>修行勇士</title>
+  <linearGradient id="fill-99" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#b28463"/><stop offset="1" stop-color="#59452d"/></linearGradient>
+  <path fill="url(#fill-99)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M12.035 17.012a3 3 0 0 0-3-3l-.311-.002a.72.72 0 0 1-.505-1.229l1.195-1.195A2 2 0 0 1 10.828 11H12a2 2 0 0 0 0-4H9.243a3 3 0 0 0-2.122.879l-2.707 2.707A4.83 4.83 0 0 0 3 14a8 8 0 0 0 8 8h2a8 8 0 0 0 8-8V7a2 2 0 1 0-4 0v2a2 2 0 1 0 4 0"/><path d="M13.888 9.662A2 2 0 0 0 17 8V5A2 2 0 1 0 13 5"/><path d="M9 5A2 2 0 1 0 5 5V10"/><path d="M9 7V4A2 2 0 1 1 13 4V7.268"/></svg>
+ </g>
+ <g transform="translate(0 256)">
+  <title>匕痕施毒者</title>
+  <linearGradient id="fill-100" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#d27564"/><stop offset="1" stop-color="#793439"/></linearGradient>
+  <path fill="url(#fill-100)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></svg>
+ </g>
+ <g transform="translate(256 256)">
+  <title>迷纱幻者</title>
+  <linearGradient id="fill-101" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#d39352"/><stop offset="1" stop-color="#784124"/></linearGradient>
+  <path fill="url(#fill-101)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><circle cx="9" cy="9" r="7"/><circle cx="15" cy="15" r="7"/></svg>
+ </g>
+ <g transform="translate(512 256)">
+  <title>解放农夫</title>
+  <linearGradient id="fill-102" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#b28463"/><stop offset="1" stop-color="#59452d"/></linearGradient>
+  <path fill="url(#fill-102)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg>
+ </g>
+ <g transform="translate(768 256)">
+  <title>黑炎使者</title>
+  <linearGradient id="fill-103" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#bca368"/><stop offset="1" stop-color="#685635"/></linearGradient>
+  <path fill="url(#fill-103)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg>
+ </g>
+ <g transform="translate(0 512)">
+  <title>裂隙守卫</title>
+  <linearGradient id="fill-104" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#b28463"/><stop offset="1" stop-color="#59452d"/></linearGradient>
+  <path fill="url(#fill-104)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+ </g>
+ <g transform="translate(256 512)">
+  <title>弧光领主</title>
+  <linearGradient id="fill-105" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#b28463"/><stop offset="1" stop-color="#59452d"/></linearGradient>
+  <path fill="url(#fill-105)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/></svg>
+ </g>
+ <g transform="translate(512 512)">
+  <title>掌灯人</title>
+  <linearGradient id="fill-106" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#83adcf"/><stop offset="1" stop-color="#294769"/></linearGradient>
+  <path fill="url(#fill-106)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M19.929 9.629A1 1 0 0 1 19 11H9a1 1 0 0 1-.928-1.371l2-5A1 1 0 0 1 11 4h6a1 1 0 0 1 .928.629z"/><path d="M6 15a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path d="M8 18h4a2 2 0 0 0 2-2v-5"/></svg>
+ </g>
+ <g transform="translate(768 512)">
+  <title>决斗剑豪</title>
+  <linearGradient id="fill-107" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#83adcf"/><stop offset="1" stop-color="#294769"/></linearGradient>
+  <path fill="url(#fill-107)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg>
+ </g>
+ <g transform="translate(0 768)">
+  <title>苍翠修道者</title>
+  <linearGradient id="fill-108" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#b288ca"/><stop offset="1" stop-color="#61387b"/></linearGradient>
+  <path fill="url(#fill-108)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3"/><path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4"/><path d="M5 21h14"/></svg>
+ </g>
+ <g transform="translate(256 768)">
+  <title>风暴朝拜者</title>
+  <linearGradient id="fill-109" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#5878b8"/><stop offset="1" stop-color="#2b4780"/></linearGradient>
+  <path fill="url(#fill-109)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973"/><path d="m13 12-3 5h4l-3 5"/></svg>
+ </g>
+ <g transform="translate(512 768)">
+  <title>守墓骑士</title>
+  <linearGradient id="fill-110" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#bca368"/><stop offset="1" stop-color="#685635"/></linearGradient>
+  <path fill="url(#fill-110)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></svg>
+ </g>
+ <g transform="translate(768 768)">
+  <title>巨兽驭手</title>
+  <linearGradient id="fill-111" x1="25%" y1="0%" x2="75%" y2="100%"><stop stop-color="#8695aa"/><stop offset="1" stop-color="#334155"/></linearGradient>
+  <path fill="url(#fill-111)" d="M128 1 234 58 234 195 128 255 22 195 22 58Z"/>
+  <path fill="none" stroke="#fff7d6" stroke-opacity=".72" stroke-width="3.4" d="M128 15 222 65 222 187 128 241 34 187 34 65Z"/>
+  <path d="m111 40 17-9 17 9-17 8ZM111 214l17-9 17 9-17 9Z" fill="#fff1b3"/><svg x="66" y="66" width="124" height="124" viewBox="0 0 24 24" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.85"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>
+ </g>
+</svg>

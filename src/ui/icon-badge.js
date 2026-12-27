@@ -119,7 +119,7 @@ export function renderIconBadge(entryOrSpec, options = {}) {
 
   const numSize = Math.max(12, Math.min(96, Math.round(Number(size) || 36)));
   const ruleset = options.ruleset || currentIconScope(globalThis.document)?.ruleset;
-  const url = ruleIconUrl(ruleset, entryOrSpec?.icon ?? entryOrSpec);
+  let url = ruleIconUrl(ruleset, entryOrSpec?.icon ?? entryOrSpec);
   const isMicro = numSize <= 20 && !url;
   const fallback = entryOrSpec && typeof entryOrSpec === 'object' && entryOrSpec.palette && entryOrSpec.fallbackBuiltinId
     ? entryOrSpec
@@ -128,6 +128,23 @@ export function renderIconBadge(entryOrSpec, options = {}) {
       ...(isMicro ? { forceBuiltin: true } : {}),
     });
 
+  if (!url && !isMicro && fallback.source !== 'pack' && entryOrSpec?.id &&
+      (!entryOrSpec.icon || /^sem:/.test(entryOrSpec.icon))) {
+    const item = entryOrSpec;
+    const ref = ruleset?.catalogue?.compendium?.actionIcon?.(item);
+    if (ref) url = ruleIconUrl(ruleset, ref);
+    else if (['feature','features','feat','trait','classFeature','background','bloodline'].includes(item.category)) {
+      url = ruleIconUrl(ruleset, 'icon.features.' + item.id) ||
+        (item.ruleId ? ruleIconUrl(ruleset,'icon.features.' + item.ruleId) : '');
+    } else if (item.category==='classes') url = ruleIconUrl(ruleset,'icon.classes.' + (item.classPackId || item.id));
+    else if (['items','weapon','gear','armor','magic','consumable','ammo'].includes(item.category)) {
+      url = ruleIconUrl(ruleset,'icon.items.' + item.id);
+    } else if (['attack','ability','spell','actions','spells'].includes(item.category) &&
+        (!item.icon || !ruleset?.catalogue?.compendium?.actionIcon)) {
+      const spell = item.category==='spell' || item.category==='spells';
+      url = (spell && ruleIconUrl(ruleset,'icon.spells.' + item.id)) || ruleIconUrl(ruleset,'icon.actions.' + item.id);
+    } else if (item.category==='statuses') url = ruleIconUrl(ruleset,'icon.statuses.' + item.id);
+  }
   const spec = url ? { ...fallback, source: 'pack', url } : fallback;
   const palette = spec.palette || {};
   const styleVars = `--slot-size:${numSize}px;--slot-bg:${escapeHtml(palette.bg || '#1f2830')};--slot-border:${escapeHtml(palette.border || '#6c7c89')};--slot-fg:${escapeHtml(palette.fg || '#e2e9ef')};--slot-glow:${escapeHtml(palette.glow || 'rgba(108,124,137,0.28)')};`;
@@ -135,7 +152,7 @@ export function renderIconBadge(entryOrSpec, options = {}) {
   const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
   const extraClass = className ? ` ${escapeHtml(className)}` : '';
   const extraAttrs = attrs ? ` ${attrs}` : '';
-  const glyph = spec.source !== 'pack' && spellGlyph(entryOrSpec, numSize, ruleset);
+  const glyph = spec.source !== 'pack' && spec.protocol !== 'builtin' && spellGlyph(entryOrSpec, numSize, ruleset);
   if (glyph && !overlays) return `<span class="rpg-slot rpg-slot--${safeVariant}${extraClass}" style="${styleVars}" data-icon-source="builtin" data-icon-tone="${escapeHtml(spec.tone)}"${titleAttr}${extraAttrs}>${glyph}</span>`;
 
   if (isMicro) {

@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-sword",
+      "label": "附魔剑刃",
+      "uses": [
+        {"name":"剑刃鞭笞","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blade-lash","family":true},
+        {"name":"重压之刃","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-lead-blades","family":true},
+        {"name":"暮光之刃","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-twilight-knife","family":true},
+        {"name":"剑刃护壁","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blade-barrier","family":true},
+        {"name":"圣剑术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-holy-sword","family":true},
+        {"name":"锐锋术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-keen-edge","family":true},
+        {"name":"法师之剑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mages-sword","family":true},
+        {"name":"魔化武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-weapon","family":true},
+        {"name":"高等魔化武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-weapon-greater","family":true},
+        {"name":"灵能武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spiritual-weapon","family":true},
+        {"name":"感心之刃","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spirit-bound-blade","family":true},
+        {"name":"剑刃花环","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wreath-of-blades","family":true},
+        {"name":"神圣武器","rulesetId":"pf1e","category":"features","id":"warpriest-1-5","family":true},
+        {"name":"神圣武器","rulesetId":"pf1e","category":"features","id":"arch-warpriest-390-2-grant-2","family":true},
+        {"name":"神圣武器","rulesetId":"pf1e","category":"features","id":"arch-warpriest-1250-2-grant-2","family":true},
+        {"name":"神圣武器","rulesetId":"pf1e","category":"features","id":"arch-warpriest-1262-0-grant-2","family":true},
+        {"name":"神圣武器","rulesetId":"pf1e","category":"features","id":"omdura-5-1","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-arrow",
+      "label": "金光飞矢",
+      "uses": [
+        {"name":"银镖闪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-silver-darts","family":true},
+        {"name":"荆刺标枪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thorn-javelin","family":true},
+        {"name":"箭雨喷发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-arrow-eruption","family":true},
+        {"name":"弓之精魂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bow-spirit","family":true},
+        {"name":"爆音箭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-deafening-song-bolt","family":true},
+        {"name":"重压之箭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-gravity-bow","family":true},
+        {"name":"雷暴箭雨","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stormbolts","family":true},
+        {"name":"毒矢咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-venomous-bolt","family":true},
+        {"name":"黑盲矢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-gloomblind-bolts","family":true},
+        {"name":"弓杖","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bowstaff","family":true},
+        {"name":"破晓之箭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-daybreak-arrow","family":true},
+        {"name":"神箭术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-divine-arrow","family":true},
+        {"name":"长距射击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-longshot","family":true},
+        {"name":"指名狙杀","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-named-bullet","family":true},
+        {"name":"高等指名狙杀","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-named-bullet-greater","family":true},
+        {"name":"一箭双雕","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ricochet-shot","family":true},
+        {"name":"秩序之箭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-arrow-of-law","family":true},
+        {"name":"恐惧之矢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dread-bolt","family":true},
+        {"name":"气灌飞矢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ki-arrow","family":true},
+        {"name":"箭术流派","rulesetId":"pf1e","category":"features","id":"cs-archery","family":true},
+        {"name":"箭术流派","rulesetId":"pf1e","category":"features","id":"ranger-style-1","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-arms",
+      "label": "剑盾强化",
+      "uses": [
+        {"name":"共用阵营武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-align-weapon-communal","family":true},
+        {"name":"武器伪装术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-disguise-weapon","family":true},
+        {"name":"圣冰武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-holy-ice-weapon","family":true},
+        {"name":"强固临时武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-refine-improvised-weapon","family":true},
+        {"name":"邪冰武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unholy-ice-weapon","family":true},
+        {"name":"武器幻化","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-versatile-weapon","family":true},
+        {"name":"敬畏武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-weapon-of-awe","family":true},
+        {"name":"阵营武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-align-weapon","family":true},
+        {"name":"祝福武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bless-weapon","family":true},
+        {"name":"毁灭武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-disrupting-weapon","family":true},
+        {"name":"魔化防具","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-vestment","family":true},
+        {"name":"赋予武器熟练","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bestow-weapon-proficiency","family":true},
+        {"name":"回力武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-returning-weapon","family":true},
+        {"name":"共用回力武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-returning-weapon-communal","family":true},
+        {"name":"阳炎武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sun-metal","family":true},
+        {"name":"精准武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unerring-weapon","family":true},
+        {"name":"戒卫武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-warding-weapon","family":true},
+        {"name":"决死武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-desperate-weapon","family":true},
+        {"name":"消音武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-quieting-weapons","family":true},
+        {"name":"光辉胜利之刃","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blade-of-bright-victory","family":true},
+        {"name":"幽影武器","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shadow-weapon","family":true},
+        {"name":"制造魔法武器和防具","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-gear","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-helm",
+      "label": "英勇头盔",
+      "uses": [
+        {"name":"护卫宠伴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shield-companion"},
+        {"name":"荣誉之辉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blaze-of-glory"},
+        {"name":"守卫刻文","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-glyph-of-warding"},
+        {"name":"高等守卫刻文","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-glyph-of-warding-greater"},
+        {"name":"斗士法衣","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-vestment-of-the-champion"}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-might",
+      "label": "蛮力臂膀",
+      "uses": [
+        {"name":"牛之力量","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bulls-strength"},
+        {"name":"群体牛之力量","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bulls-strength-mass"},
+        {"name":"强化","rulesetId":"infinite-horror","category":"statuses","id":"status-strengthened"},
+        {"name":"力量","rulesetId":"pf1e","category":"abilities","id":"str"},
+        {"name":"力量","rulesetId":"infinite-horror","category":"abilities","id":"strength"},
+        {"name":"突变药剂 · 力量","rulesetId":"pf1e","category":"actions","id":"pf1e-power-mutagen-str"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-swift",
+      "label": "灵巧飞羽",
+      "uses": [
+        {"name":"极度柔韧","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-extreme-flexibility","family":true},
+        {"name":"灵活怒火","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flexible-fury","family":true},
+        {"name":"强化反应","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heightened-reflexes","family":true},
+        {"name":"柔体术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-squeeze","family":true},
+        {"name":"羽落术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-feather-fall","family":true},
+        {"name":"浮空术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-levitate","family":true},
+        {"name":"恶意浮空","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hostile-levitation","family":true},
+        {"name":"战术敏锐","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tactical-acumen","family":true},
+        {"name":"敏锐感官","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-acute-senses","family":true},
+        {"name":"敏捷","rulesetId":"pf1e","category":"abilities","id":"dex","family":true},
+        {"name":"敏捷","rulesetId":"infinite-horror","category":"abilities","id":"dexterity","family":true},
+        {"name":"反射","rulesetId":"pf1e","category":"saves","id":"ref","family":true},
+        {"name":"突变药剂 · 敏捷","rulesetId":"pf1e","category":"actions","id":"pf1e-power-mutagen-dex","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-vigor",
+      "label": "生命脉动",
+      "uses": [
+        {"name":"活体电容","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-body-capacitance","family":true},
+        {"name":"护命屏障","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shield-of-fortification","family":true},
+        {"name":"高等护命屏障","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shield-of-fortification-greater","family":true},
+        {"name":"引导生命","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-life-channel","family":true},
+        {"name":"熊之坚韧","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bears-endurance","family":true},
+        {"name":"群体熊之坚韧","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bears-endurance-mass","family":true},
+        {"name":"生命之息","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-breath-of-life","family":true},
+        {"name":"虚假生命","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-false-life","family":true},
+        {"name":"生命通道","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-life-conduit","family":true},
+        {"name":"高等生命通道","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-life-conduit-greater","family":true},
+        {"name":"高等虚假生命","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-false-life-greater","family":true},
+        {"name":"体质","rulesetId":"pf1e","category":"abilities","id":"con","family":true},
+        {"name":"耐力","rulesetId":"infinite-horror","category":"abilities","id":"endurance","family":true},
+        {"name":"强韧","rulesetId":"pf1e","category":"saves","id":"fort","family":true},
+        {"name":"突变药剂 · 体质","rulesetId":"pf1e","category":"actions","id":"pf1e-power-mutagen-con","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-owl",
+      "label": "夜枭洞察",
+      "uses": [
+        {"name":"感知魂术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sense-spirit-magic","family":true},
+        {"name":"鹰眼术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-eagle-eye","family":true},
+        {"name":"赋予洞察力","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bestow-insight","family":true},
+        {"name":"锐耳术/鹰眼术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-clairaudience-clairvoyance","family":true},
+        {"name":"黑暗视觉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-darkvision","family":true},
+        {"name":"感知位置","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-discern-location","family":true},
+        {"name":"枭之睿智","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-owls-wisdom","family":true},
+        {"name":"群体枭之睿智","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-owls-wisdom-mass","family":true},
+        {"name":"洞察力激增","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-burst-of-insight","family":true},
+        {"name":"感知思维","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thoughtsense","family":true},
+        {"name":"共用黑暗视觉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-darkvision-communal","family":true},
+        {"name":"弱点感知","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-locate-weakness","family":true},
+        {"name":"高等黑暗视觉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-darkvision-greater","family":true},
+        {"name":"感知","rulesetId":"pf1e","category":"abilities","id":"wis","family":true},
+        {"name":"感知","rulesetId":"infinite-horror","category":"abilities","id":"perception","family":true},
+        {"name":"巨枭伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨枭","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-fox",
+      "label": "灵狐巧智",
+      "uses": [
+        {"name":"狐之狡黠","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-foxs-cunning","family":true},
+        {"name":"群体狐之狡黠","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-foxs-cunning-mass","family":true},
+        {"name":"心灵感应","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-telepathy","family":true},
+        {"name":"智力","rulesetId":"pf1e","category":"abilities","id":"int","family":true},
+        {"name":"智力","rulesetId":"infinite-horror","category":"abilities","id":"intelligence","family":true},
+        {"name":"心智灵活","rulesetId":"pf1e","category":"features","id":"rogue-talents-22","family":true},
+        {"name":"心智灵活","rulesetId":"pf1e","category":"features","id":"arch-inquisitor-325-3-grant-1","family":true},
+        {"name":"心智灵活","rulesetId":"pf1e","category":"features","id":"unchained-rogue-talents-22","family":true},
+        {"name":"心智灵活","rulesetId":"pf1e","category":"features","id":"shadowdancer-7-1","family":true},
+        {"name":"心智灵活","rulesetId":"pf1e","category":"features","id":"prestige-145-5-2","family":true},
+        {"name":"狐狸","rulesetId":"pf1e","category":"monsters","id":"chm-monster-狐狸","family":true},
+        {"name":"逻辑学","rulesetId":"pf1e","category":"actions","id":"pf1e-power-check-logic","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-beauty",
+      "label": "魅力披风",
+      "uses": [
+        {"name":"遮阴披风","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cloak-of-shade","family":true},
+        {"name":"优雅步伐","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-grace","family":true},
+        {"name":"海灵优雅","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-nereids-grace","family":true},
+        {"name":"猫之优雅","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cats-grace","family":true},
+        {"name":"群体猫之优雅","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cats-grace-mass","family":true},
+        {"name":"混沌披风","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cloak-of-chaos","family":true},
+        {"name":"鹰之威仪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-eagles-splendor","family":true},
+        {"name":"群体鹰之威仪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-eagles-splendor-mass","family":true},
+        {"name":"魅力四射","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-adoration","family":true},
+        {"name":"羞耻装扮","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shamefully-overdressed","family":true},
+        {"name":"魅力","rulesetId":"pf1e","category":"abilities","id":"cha","family":true},
+        {"name":"风度","rulesetId":"infinite-horror","category":"abilities","id":"presence","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-gold",
+      "label": "点金之术",
+      "uses": [
+        {"name":"诱人赠礼","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-beguiling-gift"},
+        {"name":"创造宝图","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-treasure-map"},
+        {"name":"藏宝刺绣","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-treasure-stitching"},
+        {"name":"秘藏箱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-secret-chest"},
+        {"name":"强索赠礼","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-demand-offering"}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-gears",
+      "label": "魔动力齿轮",
+      "uses": [
+        {"name":"构装体残废术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-disable-construct","family":true},
+        {"name":"金属核心","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heart-of-the-metal","family":true},
+        {"name":"铁须术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ironbeard","family":true},
+        {"name":"灼热金属","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-heat-metal","family":true},
+        {"name":"反科技场","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-antitech-field","family":true},
+        {"name":"机体破坏","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-destroy-robot","family":true},
+        {"name":"防护科技","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protection-from-technology","family":true},
+        {"name":"打击科技","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rebuke-technology","family":true},
+        {"name":"再充能","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-recharge","family":true},
+        {"name":"探知科技","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-technomancy","family":true},
+        {"name":"失衡火药","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-destabilize-powder","family":true},
+        {"name":"造弹术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fabricate-bullets","family":true},
+        {"name":"强固武装","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reinforce-armaments","family":true},
+        {"name":"共用强固武装","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reinforce-armaments-communal","family":true},
+        {"name":"自动装填","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reloading-hands","family":true},
+        {"name":"火药稳定","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stabilize-powder","family":true},
+        {"name":"弱化火药","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-weaken-powder","family":true},
+        {"name":"呼唤构装","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-call-construct","family":true},
+        {"name":"控制构装","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-control-construct","family":true},
+        {"name":"故障术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-malfunction","family":true},
+        {"name":"束布成钢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-silk-to-steel","family":true},
+        {"name":"安抚构装","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-soothe-construct","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"arch-druid-271-339-grant-4","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"arch-rogue-1015-66-grant-2","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-3-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-5-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-7-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-9-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-11-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-13-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-15-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-17-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"investigator-19-1","family":true},
+        {"name":"调查员天赋","rulesetId":"pf1e","category":"features","id":"arch-investigator-370-65-grant-2","family":true},
+        {"name":"制造构装体","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-construct","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-potion",
+      "label": "炼金药剂",
+      "uses": [
+        {"name":"黏性唾液","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-adhesive-spittle","family":true},
+        {"name":"炼金反刍","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-alchemical-allocation","family":true},
+        {"name":"增效灵药","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-amplify-elixir","family":true},
+        {"name":"炼金物转化术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-alchemical-tinkering","family":true},
+        {"name":"禁锢炸弹添加剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-caging-bomb-admixture","family":true},
+        {"name":"呆滞炸弹添加剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-languid-bomb-admixture","family":true},
+        {"name":"电笞炸弹添加剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-lightning-lash-bomb-admixture","family":true},
+        {"name":"暗影炸弹添加剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shadow-bomb-admixture","family":true},
+        {"name":"精确炸弹添加剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-targeted-bomb-admixture","family":true},
+        {"name":"毒蛇炸弹添加剂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-viper-bomb-admixture","family":true},
+        {"name":"浸毒药膏","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-poisonous-balm","family":true},
+        {"name":"万灵秘药","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-polypurpose-panacea","family":true},
+        {"name":"沥青球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tar-ball","family":true},
+        {"name":"软泥之触","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-touch-of-slime","family":true},
+        {"name":"炼金术","rulesetId":"pf1e","category":"features","id":"alchemist-1-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-2-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-4-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-6-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-8-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-10-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-12-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-14-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-16-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"alchemist-18-1","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"arch-alchemist-309-288-grant-5","family":true},
+        {"name":"科研发现","rulesetId":"pf1e","category":"features","id":"arch-alchemist-309-449-grant-3","family":true},
+        {"name":"炼金术","rulesetId":"pf1e","category":"features","id":"investigator-1-1","family":true},
+        {"name":"调和师","rulesetId":"pf1e","category":"actions","id":"pf1e-power-check-alchemy","family":true},
+        {"name":"调制药剂","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-potion","family":true}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-repair",
+      "label": "修复金线",
+      "uses": [
+        {"name":"修复死灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-repair-undead"},
+        {"name":"群体修复死灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-repair-undead-mass"},
+        {"name":"完全修复术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-make-whole"},
+        {"name":"修复术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mending"},
+        {"name":"高等完全修复术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-greater-makewhole"},
+        {"name":"快速修复","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rapid-repair"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-rod",
+      "label": "幽魂法杖",
+      "uses": [
+        {"name":"唤起高等死灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-greater-undead"},
+        {"name":"唤起死灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-undead"},
+        {"name":"打击死灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-disrupt-undead"},
+        {"name":"储法杖","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spellstaff"},
+        {"name":"制造法杖","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-staff"}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-wish",
+      "label": "星芒祈愿",
+      "uses": [
+        {"name":"有限祈愿术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-limited-wish"},
+        {"name":"神迹术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-miracle"},
+        {"name":"魔法恒定术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-permanency"},
+        {"name":"魔法伎俩","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-prestidigitation"},
+        {"name":"祈愿术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wish"}
+      ]
+    }
+  }
+}

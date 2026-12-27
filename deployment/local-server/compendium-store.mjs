@@ -180,6 +180,42 @@ function entryGroups(category, item, catalogue) {
   return [item.category === 'attack' ? '其他攻击' : '其他动作'];
 }
 
+// The folder browser needs names, grouping and filter fields for the visible
+// catalogue. Full documents (including actor sheets) stay behind getItem.
+function libraryRow(entry, catalogue) {
+  const { item, id, name, category, stats, facets, spellLevel } = entry;
+  const fields = { id, name, category, ...stats };
+  const put = (key, value, limit = 80) => {
+    if (typeof value === 'string' && value.trim()) fields[key] = value.trim().slice(0, limit);
+  };
+  put('book', facets.book);
+  put('icon', item.icon, 160);
+  put('iconTone', item.iconTone);
+  const groups = entryGroups(category, item, catalogue);
+  if (groups.length) fields.groups = groups;
+  if (category === 'classes') {
+    put('kind', item.kind);
+    put('hitDie', item.hitDie);
+  }
+  if (category === 'classes' || category === 'archetypes') {
+    put('support', item.support);
+    put('baseClassId', item.baseClassId, 160);
+  }
+  if (category === 'features') put('kind', item.featureType || item.category);
+  if (category === 'items') put('kind', item.category);
+  if (category === 'spells') {
+    if (spellLevel !== null) fields.spellLevel = spellLevel;
+    if (isPlainObject(item.spellLevels)) fields.spellLevels = Object.fromEntries(
+      Object.entries(item.spellLevels).filter(([k,n])=>k.length <= 64 && Number.isInteger(n) && n>=0 && n<=9));
+    if (facets.elements.length) fields.elements = [...facets.elements];
+    put('school', item.school);
+    put('save', item.saveText);
+    put('spellMode', item.spellMode);
+    put('englishName', item.englishName, 140);
+  }
+  return fields;
+}
+
 function classifySingleItem(packCategory, item) {
   if (packCategory && packCategory !== 'mixed' && CATEGORY_SET.has(packCategory)) {
     return packCategory;
@@ -352,6 +388,7 @@ export class CompendiumStore {
     this.includeLocal = includeLocal;
     this.cache = new Map();
     this.referenceCache = new WeakMap();
+    this.libraryCache = new WeakMap();
     this.builtinDir = builtinDir ? path.resolve(builtinDir) : null;
     this.builtinPacks = new Map();
     this.indexes = new Map();
@@ -568,12 +605,12 @@ export class CompendiumStore {
 
   // Declared layouts supply their own catalog. Legacy builtins and local
   // references are keyed by id only and may belong to another version.
-  async _loadMergedPacks(rulesetId, { userOnly = false } = {}) {
+  async _loadMergedPacks(rulesetId, { userOnly = false, reader = false } = {}) {
     const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
     if (this.ruleset !== undefined && this.ruleset?.id !== safeRuleset) return [];
     const [builtinPacks, userPacks] = await Promise.all([
       userOnly ? [] : this._loadBuiltinPacks(safeRuleset),
-      this._readPacksFromDir(this.userDir, safeRuleset, { source: 'user', readonly: false }),
+      reader ? [] : this._readPacksFromDir(this.userDir, safeRuleset, { source: 'user', readonly: false }),
     ]);
 
     const byPackId = new Map();
@@ -619,6 +656,69 @@ export class CompendiumStore {
       return a.packId.localeCompare(b.packId);
     });
     return merged;
+  }
+
+  // Called by the ruleset builder only. Never enumerate user packs or local
+  // reference books while generating resources shipped with a ruleset.
+  async publicLibraryIndex() {
+    const result = [];
+    for (const pack of await this._loadBuiltinPacks(this.ruleset.id)) {
+      const { entries } = pack.load ? await pack.load() : pack;
+      result.push({packId:pack.packId, rows:entries.map(e => libraryRow(e, this.ruleset.catalogue))});
+    }
+    return result;
+  }
+
+  async _readLibraryIndex() {
+    const { id, version, metadata } = this.ruleset;
+    const file = metadata.resources.libraryDirectory;
+    const bytes = await this.packages.readAsset({id,version,fingerprint:metadata.packageFingerprint},file);
+    if (bytes.length > MAX_COMPENDIUM_PACK_BYTES) throw new Error('合集库目录过大');
+    const data = JSON.parse(bytes.toString('utf8'));
+    if (data?.version !== 1 || data.ruleset !== id || !Array.isArray(data.packs)) throw new Error('合集库目录无效');
+    const headers = await this._loadBuiltinPacks(id);
+    const index = new Map();
+    for (const {packId,rows} of data.packs) {
+      const pack = headers.find(p => p.packId === packId);
+      if (index.has(packId) || !pack || !Array.isArray(rows) || rows.length !== pack.ids?.length ||
+        rows.some((row,i)=>row?.id !== pack.ids[i] || !cleanString(row.name) || !CATEGORY_SET.has(row.category))) {
+        throw new Error('合集库索引与资料包不符');
+      }
+      index.set(packId, rows);
+    }
+    return index;
+  }
+
+  async _libraryRows(pack, catalogue) {
+    if (pack.source === 'builtin' && pack.ids && this.ruleset?.metadata?.resources?.libraryDirectory) {
+      this.libraryIndex ??= this._readLibraryIndex().catch(err => { this.libraryIndex = null; throw err; });
+      const rows = (await this.libraryIndex).get(pack.packId);
+      if (rows) return rows;
+    }
+    const { entries } = pack.load ? await pack.load() : pack;
+    if (!this.libraryCache.has(entries)) this.libraryCache.set(entries,entries.map(e=>libraryRow(e,catalogue)));
+    return this.libraryCache.get(entries);
+  }
+
+  // Use the same audience-specific, precedence-ordered packs as search. A
+  // narrowed full-text lookup only returns IDs. Never send the search corpus.
+  async library(rulesetId, { userOnly = false, q = '' } = {}) {
+    const packs = await this._loadMergedPacks(rulesetId, { userOnly });
+    const catalogue = this.catalogue(rulesetId);
+    const terms = cleanString(q).toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const directory = [];
+    for (const pack of packs) {
+      const { packId, source, name, category, readonly } = pack;
+      if (terms.length) {
+        const { entries } = pack.load ? await pack.load() : pack;
+        const ids = entries.filter(e => terms.every(term => e.searchTokens.includes(term))).map(e => e.id);
+        if (ids.length) directory.push({ packId, source, ids });
+      } else {
+        const rows = await this._libraryRows(pack,catalogue);
+        directory.push({packId,source,name,category,readonly,count:rows.length,rows});
+      }
+    }
+    return directory;
   }
 
   async listPacks(rulesetId, options) {
@@ -794,7 +894,7 @@ export class CompendiumStore {
     };
   }
 
-  async getItem({ rulesetId, packId = '', itemId, builtin = false, userOnly = false } = {}) {
+  async getItem({ rulesetId, packId = '', itemId, builtin = false, userOnly = false, reader = false } = {}) {
     const safeRuleset = assertSafeSegment(rulesetId, 'rulesetId');
     const cleanItemId = cleanString(itemId);
     if (!cleanItemId) {
@@ -805,8 +905,10 @@ export class CompendiumStore {
       assertSafeSegment(cleanPackId, 'packId');
     }
 
-    if (userOnly && builtin) return null;
-    const packs = builtin ? await this._loadBuiltinPacks(safeRuleset) : await this._loadMergedPacks(safeRuleset, { userOnly });
+    if (userOnly && (builtin || reader)) return null;
+    // A reference lookup for a held card must not select a same-ID user
+    // override. Only the manager's store can provide a personal book.
+    const packs = builtin ? await this._loadBuiltinPacks(safeRuleset) : await this._loadMergedPacks(safeRuleset, { userOnly, reader });
     const candidates = cleanPackId && cleanPackId !== '*'
       ? packs.filter(p => p.packId === cleanPackId)
       : packs;
@@ -1026,6 +1128,11 @@ export function createCompendiumStore({
           return true;
         }
         const rulesetId = resolveRulesetId(url);
+        if (url.searchParams.get('view') === 'library') {
+          const directory = await store.library(rulesetId, { userOnly, q:url.searchParams.get('q') });
+          await reply({ rulesetId, directory });
+          return true;
+        }
         const packs = await store.listPacks(rulesetId, { userOnly });
         await reply({ rulesetId, packs });
         return true;
@@ -1097,7 +1204,8 @@ export function createCompendiumStore({
         const rulesetId = resolveRulesetId(url);
         const packId = decodeSegmentSafe(itemMatch[1], 'packId');
         const itemId = decodeSegmentSafe(itemMatch[2], 'itemId');
-        const found = await store.getItem({ rulesetId, packId, itemId, userOnly, builtin:url.searchParams.get('builtin') === '1' });
+        const found = await store.getItem({ rulesetId, packId, itemId, userOnly,
+          builtin:url.searchParams.get('builtin') === '1', reader:url.searchParams.get('reader') === '1' });
         if (!found) {
           sendJson(res, 404, { error: 'compendium_item_not_found', message: `未找到合集条目：${packId}/${itemId}` });
           return true;

@@ -7,6 +7,7 @@ import {
   listBuiltinIcons,
   resolveIconSpec,
 } from './icon-catalog.js';
+import { iconCaptions } from './compendium/icon-captions.js';
 import { currentIconScope, renderIconBadge, ruleIconUrl, setGlobalActiveIconPackIndex } from './icon-badge.js';
 
 const PICKER_STYLE_ID = 'rpgmap-icon-picker-style';
@@ -206,6 +207,9 @@ function installPickerStyles(documentNode) {
       border-top: 1px solid var(--ui-line, #dce3e8);
       background: var(--ui-surface-alt, #f5f7f9);
     }
+    .rpg-ip-foot { flex-wrap:wrap; }
+    .rpg-ip-pages { display:flex; align-items:center; gap:8px; font-size:13px; }
+    .rpg-ip-pages[hidden] { display:none; }
     @media (max-width: 640px) {
       .rpg-ip-body { grid-template-columns: 1fr; }
       .rpg-ip-side { border-left: 0; border-top: 1px solid var(--ui-line, #dce3e8); }
@@ -228,11 +232,23 @@ async function fetchIconPacks(fetchFn, signal) {
   }
 }
 
-function buildCatalogCandidates({ packs, activePackIds }, ruleset) {
+function buildCatalogCandidates({ packs, activePackIds }, ruleset, captions) {
   const activeIndex = buildActivePackIndex(packs, activePackIds);
-  const entries = Object.keys(ruleset?.metadata?.resources || {}).filter(id => ruleIconUrl(ruleset, id))
-    .map(id => ({ iconRef: 'resource:' + id, label: id, domain: 'all', tone: 'neutral',
-      source: 'ruleset', search: ('规则包 ' + id).toLowerCase() }));
+  const files = new Map();
+  for (const [id,path] of Object.entries(ruleset?.metadata?.resources || {})) {
+    const existing = files.get(path);
+    const info = captions[id];
+    // A whole progression tree can share a crest. Avoid rebuilding the URL
+    // and repeating an entire list of names for each individual grant.
+    if (existing && !info) continue;
+    const file = existing ? null : ruleIconUrl(ruleset,id);
+    if (!existing && !file) continue;
+    const search = ['规则包',id,info?.name,info?.label,info?.keywords,...(info?.aliases||[]),...(info?.related||[]).map(r=>r.name)].join(' ').toLowerCase();
+    if (!existing || (info && !captions[existing.iconRef.slice(9)])) {
+      files.set(path,{ iconRef:'resource:'+id,label:info?.name||id,domain:'all',tone:'neutral',source:'ruleset',search });
+    } else existing.search += ' '+search;
+  }
+  const entries = [...files.values()];
 
   // Semantic domain slots (recommended default protocol sem:*)
   for (const [semKey, meta] of Object.entries(SEMANTIC_ICON_MAP)) {
@@ -296,9 +312,14 @@ export async function openIconPicker({
   installPickerStyles(documentNode);
 
   const signal = currentIconScope(documentNode)?.signal;
-  let packState = fetchFn ? await fetchIconPacks(fetchFn, signal) : { packs: [], activePackIds: [] };
+  const [packState, captions] = await Promise.all([
+    fetchFn ? fetchIconPacks(fetchFn, signal) : { packs: [], activePackIds: [] },
+    iconCaptions(ruleset, fetchFn),
+  ]);
+  const pageSize = 60;
+  let page = 0;
   if (signal?.aborted) return null;
-  let { entries, activeIndex } = buildCatalogCandidates(packState, ruleset);
+  let { entries, activeIndex } = buildCatalogCandidates(packState, ruleset, captions);
   setGlobalActiveIconPackIndex(activeIndex);
 
   let selectedIcon = String(initialIcon || '').trim() || 'sem:spell.fire.ball';
@@ -318,7 +339,7 @@ export async function openIconPicker({
       const opts = [
         `<option value="all"${sourceFilter === 'all' ? ' selected' : ''}>全部来源</option>`,
         `<option value="semantic"${sourceFilter === 'semantic' ? ' selected' : ''}>语义槽位 (推荐)</option>`,
-        `<option value="builtin"${sourceFilter === 'builtin' ? ' selected' : ''}>内置矢量 (106)</option>`,
+        `<option value="builtin"${sourceFilter === 'builtin' ? ' selected' : ''}>内置矢量</option>`,
       ];
       if (entries.some(item => item.source === 'ruleset')) opts.push('<option value="ruleset">当前规则包</option>');
       for (const pack of packState.packs) {
@@ -374,6 +395,11 @@ export async function openIconPicker({
         </div>
         <footer class="rpg-ip-foot">
           <small style="color:var(--ui-muted,#64717e);" data-ip-count></small>
+          <div class="rpg-ip-pages" data-ip-pages hidden>
+            <button type="button" class="small-button" data-ip-page="-1">上一页</button>
+            <span aria-live="polite" data-ip-page-label></span>
+            <button type="button" class="small-button" data-ip-page="1">下一页</button>
+          </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="small-button" data-ip-clear>清除自定义图标</button>
             <button type="button" class="small-button" data-ip-cancel>取消</button>
@@ -400,7 +426,7 @@ export async function openIconPicker({
       });
     }
 
-    function renderGrid() {
+    function renderGrid(nextPage = 0, keepScroll = false) {
       const q = searchQuery.trim().toLowerCase();
       const filtered = entries.filter(item => {
         if (sourceFilter !== 'all' && item.source !== sourceFilter) return false;
@@ -409,12 +435,20 @@ export async function openIconPicker({
         return true;
       });
       countEl.textContent = `共 ${filtered.length} 个图标`;
+      const pages = Math.ceil(filtered.length / pageSize);
+      page = Math.max(0,Math.min(nextPage,pages-1));
+      backdrop.querySelector('[data-ip-pages]').hidden = pages<=1;
+      backdrop.querySelector('[data-ip-page-label]').textContent = (page+1)+' / '+pages;
+      backdrop.querySelector('[data-ip-page="-1"]').disabled = page<=0;
+      backdrop.querySelector('[data-ip-page="1"]').disabled = page>=pages-1;
+      if (!keepScroll) gridEl.scrollTop=0;
       if (!filtered.length) {
         gridEl.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--ui-muted,#64717e);font-size:12px;">没有匹配的图标</div>';
         return;
       }
-      gridEl.innerHTML = filtered.slice(0, 180).map(item => {
-        const isSelected = item.iconRef === selectedIcon;
+      const file = ruleIconUrl(ruleset,selectedIcon);
+      gridEl.innerHTML = filtered.slice(page*pageSize,(page+1)*pageSize).map(item => {
+        const isSelected = item.iconRef === selectedIcon || (file && file===ruleIconUrl(ruleset,item.iconRef));
         return `<button type="button" class="rpg-ip-cell${isSelected ? ' selected' : ''}" data-ip-pick="${escapeHtml(item.iconRef)}" data-ip-pick-tone="${escapeHtml(item.tone)}" title="${escapeHtml(item.iconRef)}">
           ${renderIconBadge(item.iconRef, { size: 32, ruleset, activePackIndex: activeIndex, tone: item.tone })}
           <span class="rpg-ip-cell-label">${escapeHtml(item.label)}</span>
@@ -470,7 +504,7 @@ export async function openIconPicker({
         packState.activePackIds = nextIds;
       }
       if (closed) return;
-      ({ entries, activeIndex } = buildCatalogCandidates(packState, ruleset));
+      ({ entries, activeIndex } = buildCatalogCandidates(packState, ruleset, captions));
       setGlobalActiveIconPackIndex(activeIndex);
       onThemeChange?.(activeIndex, packState.activePackIds);
       renderGrid();
@@ -494,6 +528,8 @@ export async function openIconPicker({
         cleanup({ icon: selectedIcon, iconTone: selectedTone });
         return;
       }
+      const pageBtn = event.target.closest('[data-ip-page]');
+      if (pageBtn) { renderGrid(page + Number(pageBtn.dataset.ipPage)); return; }
       const domainBtn = event.target.closest('[data-ip-domain]');
       if (domainBtn) {
         domainFilter = domainBtn.dataset.ipDomain || 'all';
@@ -514,12 +550,13 @@ export async function openIconPicker({
         selectedIcon = pickBtn.dataset.ipPick || '';
         const pickTone = pickBtn.dataset.ipPickTone || '';
         if (pickTone && pickTone !== 'neutral') selectedTone = pickTone;
-        renderGrid();
+        renderGrid(page,true);
         renderPreview();
       }
     });
 
-    renderGrid();
+    const selected = entries.findIndex(item=>item.iconRef===initialIcon);
+    renderGrid(Math.floor(Math.max(0,selected)/pageSize));
     renderPreview();
     searchEl?.focus?.();
   });

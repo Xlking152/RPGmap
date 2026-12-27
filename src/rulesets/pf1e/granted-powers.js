@@ -1,6 +1,6 @@
 import { resolveAbilityProfile, abilityAction } from './ability-card.js';
 import { activeFeatures, featureRule } from './gear.js';
-import { careerPoolForGranted, grantPool } from './careers.js';
+import { careerPoolForGranted, findSkill, grantPool } from './careers.js';
 import { registerReactions } from './reactions.js';
 import { registerUtilityPowers, planUtility } from './utility-powers.js';
 import { wildShapes, spellForms } from './forms.js';
@@ -43,6 +43,7 @@ power('arcane-strike', 'chm-feat-奥术打击', null, '奥术打击', ({ system,
   const sources = derived?.spellcasting?.sources || system.spellcasting?.sources || [];
   const cl = Math.max(0, ...sources.filter((s) => s.tradition === 'arcane').map((s) => s.casterLevel || 0));
   return {
+    turnKind: 'swift',
     free: true,
     effects: buff([change('combat.weaponDamage', Math.min(5, 1 + Math.floor(cl / 5)))]),
     note:
@@ -52,6 +53,7 @@ power('arcane-strike', 'chm-feat-奥术打击', null, '奥术打击', ({ system,
 });
 
 power('favored', 'chm-trait-受眷者', null, '受眷者', () => ({
+  turnKind: 'swift',
   pool: daily('favored', '受眷者'),
   effects: buff([change('saves.all', 1, 'trait')]),
   note: '迅捷动作，持续 1 轮。',
@@ -191,6 +193,7 @@ for (const [key, other, name] of [
 }
 
 power('ki-guard', 'mnk-ki-pool', 'monk', '气 · 闪避', () => ({
+  turnKind: 'swift',
   effects: buff([change('defense.ac', 4, 'dodge')]),
   note: '迅捷动作，持续一轮。',
 }));
@@ -199,6 +202,7 @@ for (const [career, source] of [
   ['ninja', 'ninja-2-2'],
 ]) {
   power('ki-speed-' + career, source, career, '气 · 加速', () => ({
+    turnKind: 'swift',
     effects: buff([change('combat.speedFeet', 20)]),
     note: '迅捷动作，持续一轮。',
   }));
@@ -231,16 +235,19 @@ for (const [career, source] of [
   ['ninja', 'ninja-2-2'],
 ]) {
   power('ki-strike-' + career, source, career, '气 · 追加攻击', () => ({
+    turnKind: 'swift',
     effects: buff([]),
     note: '迅捷动作，' + (career === 'ninja' ? '全力攻击' : '疾风连击') + '时以最高命中额外攻击一次，限本轮。',
   }));
 }
 power('ki-stealth', 'ninja-2-2', 'ninja', '气 · 隐匿', () => ({
+  turnKind: 'swift',
   effects: buff([]),
   note: '迅捷动作，隐匿检定获得 +4 洞察加值，持续一轮。',
 }));
 
 power('stabilize', 'chm-trait-救死师', null, '救死师', () => ({
+  turnKind: 'standard',
   ...targets(1.5, 1),
   free: true,
   effects: { applyStatuses: [{ statusId: 'pf1e-stabilized', trigger: 'always', rounds: null }] },
@@ -263,6 +270,7 @@ for (const [key, label, note] of [
   }));
 }
 power('tremor', 'chm-trait-谛听', null, '谛听', ({ level }) => ({
+  turnKind: 'swift',
   pool: daily('tremor', '谛听', Math.min(5, 1 + Math.floor(level / 5))),
   effects: buff([]),
   note: '震颤感知 60 尺，持续 1 轮。请核实是否通过地面接触。',
@@ -300,6 +308,7 @@ power('brutality', 'chm-feat-狂暴猛击', null, '狂暴猛击', ({ system, der
       system.classes.some((c) => (c.classPackId || c.id) === id)
     );
   return {
+    turnKind: 'swift',
     resourceId: 'career-' + (career || 'barbarian'),
     amount: 3,
     effects: buff([]),
@@ -309,7 +318,7 @@ power('brutality', 'chm-feat-狂暴猛击', null, '狂暴猛击', ({ system, der
 });
 
 power('defense', 'pf1e-defense', null, '防御姿态', ({ system, has, derived, choice }) => {
-  const trained = system.skills.some((s) => ['特技', '体操', '杂技'].includes(s.name) && s.ranks >= 3);
+  const trained = findSkill(system.skills,'acrobatics')?.ranks >= 3;
   const feat = (name) => has('chm-feat-' + name);
   const extra = Number(has('chm-trait-剑豪之眼')) + Number(feat('白鹤拳')) + 2 * Number(feat('谨慎战斗'));
   const penalty = feat('白鹤弹腿') ? 1 : feat('白鹤拳') ? 2 : 4;
@@ -340,7 +349,7 @@ power('aid', 'pf1e-aid', null, '协助他人', ({ has }) => ({
   rangeMeters: 0,
   targeting: { mode: 'multi', includeAllies: true, includeSelf: false, maxTargets: 2 },
   effects: buff([]),
-  note: '先选受援者，再选近战范围内的对手。标准动作，需对同一对手行动，阵营和动作时机请核实。',
+  note: '先选受援者，再选对手。普通协助使用标准动作，保镖消耗借机次数，迅捷协助使用迅捷动作。请核实阵营和动作时机。',
 }));
 
 registerUtilityPowers(power);
@@ -403,6 +412,12 @@ function grants(system, derived, choice) {
 export function powerReference(id) {
   const entry = definitions.get(id);
   return entry ? { mode: 'active', type: 'ability', id, grantedBy: entry.source, name: entry.label } : null;
+}
+
+// Read-only identities for resource indexing. Do not expose the builders
+// or offer these derived powers as independently learnable actions.
+export function grantedPowerReferences() {
+  return Array.from(definitions.keys(), powerReference);
 }
 
 function applyExtraUses(system) {
@@ -485,6 +500,8 @@ export function resolvePower(actor, id, getDerived, choice, values) {
   );
   const { card, spec } = granted;
   const profile = resolveAbilityProfile(card, getDerived);
+  // The grant determines the action type. spec.free only waives the resource cost.
+  if (spec.turnKind) profile.turnKind = spec.turnKind;
   if (profile.definition && !profile.definition.changes.length) profile.definition.description = spec.note;
   profile.gmNotes = spec.note ? [spec.note] : [];
   if (spec.utility) {
@@ -498,7 +515,11 @@ export function resolvePower(actor, id, getDerived, choice, values) {
     profile.effectOptions = spec.options;
     profile.effectChoice = spec.options.find((o) => o.id === choice)?.id;
   }
-  if (spec.aid) Object.assign(profile, { aid: true, ...aidOptions(spec.aid, choice) });
+  if (spec.aid) {
+    Object.assign(profile, { aid: true, ...aidOptions(spec.aid, choice) });
+    if (profile.effectChoice === 'guard') profile.turnKind = 'opportunity';
+    if (['swift-attack', 'swift-defend'].includes(profile.effectChoice)) profile.turnKind = 'swift';
+  }
   if (spec.checkMode) {
     const selected = actor.system.features.find((f) => (f.ruleId || f.id) === card.grantedBy)?.choice;
     configurePowerCheck(profile, spec.checkMode, getDerived({ previewSkillPaths: allSkillPaths }), choice, selected);

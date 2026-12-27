@@ -8,7 +8,6 @@ import { CARD_FILE_BYTES, checkCard, checkId, createCardInstanceId, sameData } f
 import { modal, renderCardFace } from './detail.js';
 import { button, field, select } from './fields.js';
 
-const builtin = createTemplateIndex();
 const modules = { active: '主动', passive: '被动', check: '检定', spell: '法术' };
 const types = { text: '文本', number: '数字', select: '选择', boolean: '开关' };
 const blockNames = { description: '完整描述', fields: '自定义字段', mechanics: '条件与结算', rules: '原文与说明', source: '来源' };
@@ -130,8 +129,12 @@ function editCategories(doc, pack, apply, api) {
 
 export function openTemplateEditor({ api, ruleset, documentNode:doc, pack, library, actor, selected, onCommit, onCreate, localKey }) {
   let work = structuredClone(pack);
-  const images = Object.entries(ruleset?.metadata?.resources || {})
-    .filter(([,path]) => /\.(png|webp|jpe?g|gif|svg)$/i.test(path)).map(([id])=>id);
+  const byPath = new Map();
+  for (const [id,path] of Object.entries(ruleset?.metadata?.resources || {})) {
+    if (/\.(png|webp|jpe?g|gif|svg)$/i.test(path) && !byPath.has(path)) byPath.set(path,id);
+    if (byPath.size===48) break;
+  }
+  const images = [...byPath.values()];
   let source, original, raw, parent, resolved, editable, drag;
   const node = modal(doc,'模板与分类',`<div class="rc-layout">
     <nav class="rc-stack">
@@ -210,7 +213,7 @@ export function openTemplateEditor({ api, ruleset, documentNode:doc, pack, libra
       <details class="rc-panel" data-section="appearance"><summary>图标与按钮文字</summary>
         <div class="rc-stack">
           ${field('图标编号','icon',resolved.icon)}
-          <div class="rc-actions">${[...new Set([...images.slice(0,48),...icons])].map(id => `<button type="button" title="${esc(id)}" data-icon="${esc(id)}">${renderIconBadge({ icon:id },{ size:24,ruleset })}</button>`).join('')}${reset('icon')}</div>
+          <div class="rc-actions">${[...new Set([...images,...icons])].map(id => `<button type="button" title="${esc(id)}" data-icon="${esc(id)}">${renderIconBadge({ icon:id },{ size:24,ruleset })}</button>`).join('')}${reset('icon')}</div>
           ${Object.entries(labels).map(([k,text]) => `<div class="rc-label">${field(text,'label:' + k,resolved.labels[k]) + reset('labels:' + k)}</div>`).join('')}
         </div>
       </details>

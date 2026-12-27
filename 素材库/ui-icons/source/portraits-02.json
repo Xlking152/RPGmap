@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-frilled-lizard",
+      "label": "巨伞蜥",
+      "uses": [
+        {"name":"巨伞蜥伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨伞蜥"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-hammerhead",
+      "label": "锤头鲨",
+      "uses": [
+        {"name":"锤头鲨伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-锤头鲨"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-llama",
+      "label": "羊驼",
+      "uses": [
+        {"name":"羊驼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-羊驼"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-devil",
+      "label": "袋獾",
+      "uses": [
+        {"name":"袋獾伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-袋獾"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-marsupial-lion",
+      "label": "袋狮",
+      "uses": [
+        {"name":"袋狮伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-袋狮"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-mole",
+      "label": "巨鼹鼠",
+      "uses": [
+        {"name":"巨鼹鼠伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨鼹鼠"}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-moose",
+      "label": "驼鹿",
+      "uses": [
+        {"name":"驼鹿伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-驼鹿"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-ornithomimus",
+      "label": "似鸟龙",
+      "uses": [
+        {"name":"似鸟龙伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-似鸟龙"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-panda",
+      "label": "熊猫",
+      "uses": [
+        {"name":"熊猫伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-熊猫"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-porcupine",
+      "label": "巨豪猪",
+      "uses": [
+        {"name":"巨豪猪伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨豪猪"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-prionosuchus",
+      "label": "锯齿螈",
+      "uses": [
+        {"name":"锯齿螈伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-锯齿螈"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-reef-snake",
+      "label": "礁蛇",
+      "uses": [
+        {"name":"礁蛇伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-礁蛇"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-reindeer",
+      "label": "驯鹿",
+      "uses": [
+        {"name":"驯鹿伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-驯鹿"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-saber-cat",
+      "label": "剑齿猫",
+      "uses": [
+        {"name":"剑齿猫伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-剑齿猫"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-salamander",
+      "label": "巨蝾螈",
+      "uses": [
+        {"name":"巨蝾螈伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨蝾螈"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-skunk",
+      "label": "巨臭鼬",
+      "uses": [
+        {"name":"巨臭鼬伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨臭鼬"}
+      ]
+    }
+  }
+}

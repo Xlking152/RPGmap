@@ -14,27 +14,81 @@ const skillAttributes = {
   str:['攀爬','游泳'], dex:['特技','解除装置','脱逃','飞行','骑术','巧手','隐匿'],
   wis:['医疗','察觉','专业','察言观色','生存'], cha:['唬骗','交涉','易容','驯养动物','威吓','表演','使用魔法装置'],
 };
+const knowledge = '奥秘 地下城 工程 地理 历史 地方 自然 贵族 位面 宗教'.split(' ').map(area => `知识（${area}）`);
+const fields = ['Arcana','Dungeons','Engineering','Geography','History','Local','Nature','Nobility','Planes','Religion'];
+export const standardSkills = Object.freeze({...skillLabels,...Object.fromEntries(fields.map((area,i)=>['knowledge'+area,knowledge[i]]))});
+const bySkillName = new Map(Object.entries(standardSkills).map(([id, name]) => [name, id]));
+// Only the identifiers and captions which changed need an alias. Stored row
+// ids remain the targets of personal modifiers, links and progression undo.
+export const skillAliases = Object.freeze({
+  acrobatics:'体操', bluff:'欺骗', stealth:'潜行', disableDevice:'disable_device',
+  knowledgeArcana:'knowledge_arcana', knowledgeNature:'knowledge_nature', knowledgeReligion:'knowledge_religion',
+  senseMotive:'sense_motive', useMagicDevice:'use_magic_device',
+});
+const aliases = new Map(Object.entries(skillAliases).map(([id,alias])=>[alias,id]));
+const legacyIds = new Map(Object.keys(standardSkills).map(id=>[id.toLowerCase(),id]));
+export function canonicalSkillId(id) {
+  if (typeof id!=='string') return;
+  if (Object.hasOwn(standardSkills,id)) return id;
+  return aliases.get(id);
+}
 export function careerSkill(skillId) {
-  const name = Object.hasOwn(skillLabels,skillId)?skillLabels[skillId]:skillId;
+  const name = standardSkills[canonicalSkillId(skillId)] || skillId;
   const ability = Object.keys(skillAttributes).find(k=>skillAttributes[k].includes(name?.split?.(/[（(]/)[0])) || 'int';
   return { id:skillId,name,ability };
 }
 export function skillKey(s) {
-  return (careerSkill(s).name||'').replaceAll('(','（').replaceAll(')','）').replace('手艺','工艺')
-    .replace('辨识法术','法术辨识').replace('奥术','奥秘').replace('逃脱','脱逃')
-    .replace('体操','特技').replace('杂技','特技').replace('潜行','隐匿').replace('欺骗','唬骗')
+  if (typeof s!=='string') return '';
+  return standardSkills[canonicalSkillId(s)] || s.replaceAll('(','（').replaceAll(')','）').replace('手艺','工艺')
+    .replace('辨识法术','法术辨识').replace('奥术','奥秘').replace('逃脱','脱逃').replace('杂技','特技')
     .replace('知识（神秘）','知识（奥秘）').replace('知识（地城）','知识（地下城）')
     .replace(/知识（(?:本地|当地)）/,'知识（地方）').replace('工艺（炼金）','工艺（炼金术）');
 }
-const knowledge = '奥秘 地下城 工程 地理 历史 地方 自然 贵族 位面 宗教'.split(' ').map(area => `知识（${area}）`);
-const fields = ['Arcana','Dungeons','Engineering','Geography','History','Local','Nature','Nobility','Planes','Religion'];
-export const standardSkills = Object.freeze({...skillLabels,...Object.fromEntries(fields.map((area,i)=>['knowledge'+area,knowledge[i]]))});
-const standard = Object.values(standardSkills);
+export function standardSkillId(skill) {
+  return canonicalSkillId(skill.id) || bySkillName.get(skillKey(skill.name)) ||
+    legacyIds.get(String(skill.id || '').replaceAll('_','').toLowerCase());
+}
+export function skillName(skill) {
+  return standardSkills[standardSkillId(skill)] || skillKey(skill.name);
+}
+// Prefer exact ids over an old id over an imported name. Other matching
+// rows keep their own sheet references, ranks, favorites and artwork.
+export function standardSkillOwners(skills) {
+  const owners = new Map();
+  for (const skill of skills) {
+    const key=standardSkillId(skill);
+    if (!key) continue;
+    const owner=owners.get(key);
+    if (!owner || skill.id===key || (canonicalSkillId(skill.id) && !canonicalSkillId(owner.id))) owners.set(key,skill);
+  }
+  return owners;
+}
+
+// A named craft, profession or performance has its own ranks, not the ranks
+// of the generic row. A class granting the whole family covers its specialties.
+export function skillClasses(system, skill) {
+  const name = skillName(skill);
+  const family = name.split('（')[0];
+  return (system.classes || []).filter(c => c.classSkills?.some(value => {
+    const key = skillKey(value);
+    return key === name || key === family;
+  })).map(c => c.name || c.id);
+}
+
+// Fill only the view. Do not put these zero-rank rows in the document, the
+// shortcut palette, the linked-card inventory or the progression history.
+export function sheetSkills(skills) {
+  const known = new Set(skills.map(standardSkillId));
+  const result = [...skills];
+  for (const id of bySkillName.values()) {
+    if (known.has(id)) continue;
+    result.push({ ...careerSkill(id), ranks: 0, misc: 0, classSkill: false, virtual: true });
+  }
+  return result;
+}
+
 export function selectableSkills(system) {
-  const all = [...(system?.skills || [])];
-  const existing = new Set(all.map(s => skillKey(s.name)));
-  for (const name of standard) if (!existing.has(name)) all.push(careerSkill(name));
-  return all;
+  return sheetSkills(system?.skills || []);
 }
 
 // Show a granted bonus even on a sheet which has never invested in the skill.
@@ -44,7 +98,10 @@ export function grantedSkills(system, active, named) {
   const add = name => name === '知识' ? knowledge.forEach(k => additions.add(k)) : additions.add(name);
   for (const { rule, entry } of active) {
     const spec = rule.skill;
-    if (rule.select === 'skill' && entry.choice && standard.includes(entry.choice)) add(entry.choice);
+    if (rule.select === 'skill' && entry.choice) {
+      const selected=skillKey(entry.choice);
+      if (bySkillName.has(selected)) add(selected);
+    }
     if (spec?.choice && rule.options.includes(entry.choice)) add(entry.choice);
     if (spec?.choice !== 'one') spec?.matches?.forEach(add);
     spec?.trained?.forEach(add);
@@ -54,7 +111,7 @@ export function grantedSkills(system, active, named) {
   if (named) for (const item of named.values()) add(item.name);
   if (!additions.size) return system.skills;
   const result = [...system.skills];
-  const existing = new Set(system.skills.map(s => skillKey(s.name)));
+  const existing = new Set(system.skills.map(skillName));
   const known = new Set(system.classes.flatMap(c => c.classSkills || []).map(skillKey));
   for (const name of additions) {
     const key = skillKey(name);
@@ -67,13 +124,32 @@ export function grantedSkills(system, active, named) {
   return result;
 }
 export function findSkill(skills,key) {
-  return skills.find(s=>s.id===key || skillKey(s.name)===skillKey(key) || skillKey(s.id)===skillKey(key));
+  const exact=skills.find(s=>s.id===key);
+  if (exact) return exact;
+  const name=skillKey(key);
+  const id=bySkillName.get(name);
+  if (id) return standardSkillOwners(skills).get(id);
+  return skills.find(s=>skillKey(s.name)===name || skillKey(s.id)===name);
+}
+
+// A feat with a skill choice must refer to one row only. Resolve once before
+// computing totals so a renamed skill and two equal captions remain distinct.
+export function bindSkillChoices(active,skills) {
+  const selected=new Map();
+  for (const {rule,entry} of active) {
+    if (rule.select!=='skill' || !entry.choice) continue;
+    const skill=findSkill(skills,entry.choice);
+    if (!skill) continue;
+    if (!selected.has(skill)) selected.set(skill,new Map());
+    selected.get(skill).set(rule.id,entry);
+  }
+  return selected;
 }
 export function promoteClassSkills(sys,classSkills) {
   const changed = [];
   const keys = new Set(classSkills.map(skillKey));
   for (const skill of sys.skills) {
-    if (!skill.classSkill && (keys.has(skillKey(skill.name)) || keys.has(skillKey(skill.id)))) {
+    if (!skill.classSkill && (keys.has(skillName(skill)) || keys.has(skillKey(skill.id)))) {
       changed.push(skill.id);
       skill.classSkill=true;
     }

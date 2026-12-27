@@ -39,6 +39,15 @@ export function movementTurnKey(combat) {
   return `${String(combat.id || 'combat')}:${Math.max(1, Number(combat.round) || 1)}:${Math.max(0, Number(combat.turnIndex) || 0)}`;
 }
 
+// Reordering initiative or hiding participants changes the displayed turn
+// index but does not reset this combatant's travel for the round.
+export function sameMovementRound(turnKey, combat) {
+  const current = movementTurnKey(combat);
+  if (!current || typeof turnKey !== 'string') return false;
+  const prefix = current.slice(0, current.lastIndexOf(':') + 1);
+  return turnKey.startsWith(prefix) && /^\d+$/.test(turnKey.slice(prefix.length));
+}
+
 export function spatialDistanceMeters(from, to, metersPerUnit = 1) {
   return distance3dMeters(from, to, metersPerUnit);
 }
@@ -93,11 +102,17 @@ export function nextMovementState(raw, { costMeters, budgetMeters, turnKey, mode
     error.budgetMeters = Number(budgetMeters);
     throw error;
   }
-  return Object.freeze({
+  const next = {
     ...current,
     mode: normalizeMovementMode(mode, current.mode),
     spentMeters: nextSpent,
     turnKey: turnKey || null,
     adjudicationRequired: !capabilityAvailable,
-  });
+  };
+  if (!turnKey || current.turnKey !== turnKey) {
+    delete next.fiveFootStep;
+    delete next.speedUnits;
+    delete next.traveledMeters;
+  }
+  return Object.freeze(next);
 }

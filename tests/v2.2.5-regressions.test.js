@@ -9,7 +9,7 @@ const movementIndex = readFileSync(new URL('../src/movement/index.js', import.me
 const multiplayerIndex = readFileSync(new URL('../src/multiplayer/index.js', import.meta.url), 'utf8');
 const serverAccess = readFileSync(new URL('../deployment/local-server/access-control.mjs', import.meta.url), 'utf8');
 const healthIndex = readFileSync(new URL('../src/health/index.js', import.meta.url), 'utf8');
-const selectionHud = readFileSync(new URL('../src/health/selection-hud.js', import.meta.url), 'utf8');
+const instanceUi = readFileSync(new URL('../src/health/instance-ui.js', import.meta.url), 'utf8');
 const tokenBars = readFileSync(new URL('../src/health/token-bars.js', import.meta.url), 'utf8');
 
 function token(id, actorId, x, y) {
@@ -182,14 +182,12 @@ test('Movement V5 uses visible RAF route previews and coalesced WASD segments', 
   assert.match(movementController, /dragstart/);
 });
 
-test('selection health HUD stays Ruleset-described and batch edits reuse canonical health operations', () => {
+test('instance health UI stays Ruleset-described and batch edits reuse canonical health operations', () => {
   assert.match(healthIndex, /createHealthTokenBars/);
-  assert.match(healthIndex, /createHealthSelectionHud/);
-  assert.match(selectionHud, /describeHealth\(health, \{ ruleset: api\.ruleset \}\)/);
-  assert.match(selectionHud, /entry\?\.view\?\.title/);
-  assert.match(selectionHud, /applyDamageToTokenIds/);
-  assert.match(selectionHud, /applyHealingToTokenIds/);
-  assert.match(selectionHud, /Health Runtime.*Presentation/);
+  assert.match(healthIndex, /createHealthInstanceUi/);
+  assert.match(instanceUi, /describeHealth\(state, \{ ruleset: api\.ruleset \}\)/);
+  assert.match(instanceUi, /applyDamageToTokenIds/);
+  assert.match(instanceUi, /applyHealingToTokenIds/);
   assert.match(tokenBars, /function upsertToken/);
   assert.match(tokenBars, /\['health:change', 'status:change', 'actor:change'\]/);
   assert.doesNotMatch(tokenBars, /api\.on\('state:commit'/);

@@ -110,12 +110,13 @@ export function buildRadarAxes(actor, derived = {}, { rulesetId = '', ruleset = 
       : score;
     const short = String(attr?.short || label.slice(0, 2));
     const pool = Math.max(1, Math.trunc(score));
-    const roll = attr?.roll && attr.roll.expression
+    const check = ruleset?.catalogue?.compendium?.checks?.attributeRoll;
+    const roll = check ? check(score,label) : attr?.roll && attr.roll.expression
       ? attr.roll
       : { expression: `${pool}d10>=8`, label: `${label}检定`, kind: 'attribute', key: attr?.key || `attr-${idx}` };
     const tooltip = formatBreakdown(label, base, score, score - base, attr?.calculation);
     return {
-      key: String(attr?.key || `attr-${idx}`),
+      key: String(attr?.key || attr?.id || `attr-${idx}`),
       short,
       label,
       score,
@@ -126,7 +127,7 @@ export function buildRadarAxes(actor, derived = {}, { rulesetId = '', ruleset = 
       roll,
     };
   });
-  if (axes.length < 3) {
+  if (axes.length < 3 && !ruleset?.catalogue?.compendium?.checks) {
     while (axes.length < 6) {
       const idx = axes.length;
       axes.push({
@@ -172,13 +173,14 @@ function radarTitle(count) {
   return `${prefix}维能力雷达`;
 }
 
-export function renderAbilityRadarSvg(actor, derived = {}, { rulesetId = '', ruleset = null } = {}) {
+export function renderAbilityRadarSvg(actor, derived = {}, { rulesetId = '', ruleset = null, journal = false } = {}) {
   const { kind, showModifier, scaleMax, axes } = buildRadarAxes(actor, derived, { rulesetId, ruleset });
-  const count = Math.max(3, axes.length);
+  if (axes.length < 3) return '';
+  const count = axes.length;
   const cx = 140;
   const cy = 140;
   const maxR = count >= 8 ? 82 : 86;
-  const labelR = count >= 8 ? maxR + 28 : maxR + 25;
+  const labelR = journal ? 111 : count >= 8 ? maxR + 28 : maxR + 25;
   const ringLevels = [0.25, 0.5, 0.75, 1];
 
   const ringsHtml = ringLevels.map(ratio => {
@@ -204,14 +206,17 @@ export function renderAbilityRadarSvg(actor, derived = {}, { rulesetId = '', rul
   const verticesHtml = axes.map((axis, i) => {
     const pt = effectivePoints[i];
     const labelPt = polygonPoint(cx, cy, labelR, i, count);
+    if (journal) labelPt.x = cx + (labelPt.x-cx) * (count>=8 ? 1.04 : 1.14);
     const rollAttr = axis.roll ? ` data-sheet-roll="${encodeEntityData(axis.roll)}"` : '';
     const subText = showModifier && axis.mod !== null ? `${axis.score} (${signed(axis.mod)})` : `${axis.score}`;
-    return `<g class="sheet-radar-vertex${axis.roll ? ' interactive' : ''}" data-radar-axis="${escapeEntityHtml(axis.key)}"${rollAttr} role="button" tabindex="0" aria-label="${escapeEntityHtml(`${axis.label} ${axis.score}，点击掷检定`)}">
+    const labelValue=journal ? escScore(axis,showModifier) : escapeEntityHtml(subText);
+    return `<g class="sheet-radar-vertex${axis.roll ? ' interactive' : ''}" data-radar-axis="${escapeEntityHtml(axis.key)}"${rollAttr} ${axis.roll?'role="button" tabindex="0"':'aria-disabled="true"'} aria-label="${escapeEntityHtml(`${axis.label} ${axis.score}${axis.roll?'，点击掷检定':'，当前不可检定'}`)}">
       <title>${escapeEntityHtml(axis.tooltip)}</title>
       <circle class="sheet-radar-dot-halo" cx="${pt.x}" cy="${pt.y}" r="9"/>
       <circle class="sheet-radar-dot" cx="${pt.x}" cy="${pt.y}" r="4.5"/>
+      ${journal?`<rect x="${labelPt.x-22}" y="${labelPt.y-20}" width="44" height="40" fill="transparent"/>`:''}
       <text class="sheet-radar-label" x="${labelPt.x}" y="${labelPt.y - 4}" text-anchor="middle">${escapeEntityHtml(axis.label)}</text>
-      <text class="sheet-radar-value" x="${labelPt.x}" y="${labelPt.y + 10}" text-anchor="middle">${escapeEntityHtml(subText)}</text>
+      <text class="sheet-radar-value" x="${labelPt.x}" y="${labelPt.y + (journal?15:10)}" text-anchor="middle">${labelValue}</text>
     </g>`;
   }).join('');
 
@@ -221,11 +226,16 @@ export function renderAbilityRadarSvg(actor, derived = {}, { rulesetId = '', rul
       <strong>${escapeEntityHtml(title)}</strong>
       <small>刻度 0–${scaleMax} · 点击顶点掷检定</small>
     </div>
-    <svg class="sheet-radar-svg" viewBox="0 0 280 280" role="img" aria-label="${escapeEntityHtml(`${title}图`)}">
+    <svg class="sheet-radar-svg" viewBox="0 0 280 280" role="group" aria-label="${escapeEntityHtml(`${title}图`)}">
       <g class="sheet-radar-grid">${ringsHtml}${spokesHtml}</g>
       ${hasDiff ? `<polygon class="sheet-radar-base-poly" points="${pointsAttr(basePoints)}"/>` : ''}
       <polygon class="sheet-radar-poly" points="${pointsAttr(effectivePoints)}"/>
       ${verticesHtml}
     </svg>
   </div>`;
+}
+
+function escScore(axis,showModifier) {
+  const score=escapeEntityHtml(axis.score);
+  return showModifier && axis.mod!==null ? score+'<tspan dx="3">'+signed(axis.mod)+'</tspan>' : score;
 }

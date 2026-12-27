@@ -1,6 +1,7 @@
 import { tokenDiameterMeters, tokenElevationMeters } from '../elevation/model.js';
 import { normalizeTokenRotation } from '../token/properties.js';
 import { deriveActorDocument, describeActor } from '../actor/index.js';
+import { healthBand, isHealthRestricted, normalizeHealthBand, visibleTokenHealth } from '../health/injury.js';
 
 function finite(value) {
   const number = Number(value);
@@ -76,12 +77,15 @@ export function tokenStackOptions(ids, models, lookup) {
   return options;
 }
 
-/**
- * Build the map-facing display model from a canonical Scene Token plus its
- * resolved Actor (Base Actor for linked Tokens; Synthetic Actor for unlinked
- * Tokens). Appearance precedence is explicit Token override -> current Ruleset
- * presentation override -> Core Actor prototype/img fallback.
- */
+const injuryStates = new Map([
+  ['健康', 'healthy'], ['轻伤', 'minor'], ['重伤', 'severe'], ['濒死', 'dying'], ['倒地', 'down'],
+]);
+
+function injuryBadge(band, showAll = false) {
+  if (!injuryStates.has(band) || (!showAll && (band === '健康' || band === '轻伤'))) return null;
+  return { state: injuryStates.get(band), label: band, grayscale: false };
+}
+
 export function resolveTokenHealthBadge(health, ruleset = null) {
   if (!health || typeof health !== 'object') return null;
   const max = Number(health.max) || 0;
@@ -92,15 +96,20 @@ export function resolveTokenHealthBadge(health, ruleset = null) {
     if (health.unconscious) return { state: 'unconscious', label: '昏迷', grayscale: false };
     if (health.disabled) return { state: 'disabled', label: '失能', grayscale: false };
     if (health.staggered) return { state: 'staggered', label: '恍惚', grayscale: false };
-    return null;
+    return injuryBadge(healthBand(health));
   }
   if (health.dead) return { state: 'dead', label: '阵亡', grayscale: true };
   if (health.deteriorating) return { state: 'dying', label: '濒死', grayscale: false };
   if (health.unconscious) return { state: 'unconscious', label: '昏迷', grayscale: false };
-  if (health.injury === 'severe') return { state: 'severe', label: '重伤', grayscale: false };
-  return null;
+  return injuryBadge(healthBand(health)) || (health.injury === 'severe' ? injuryBadge('重伤') : null);
 }
 
+/**
+ * Build the map-facing display model from a canonical Scene Token plus its
+ * resolved Actor (Base Actor for linked Tokens; Synthetic Actor for unlinked
+ * Tokens). Appearance precedence is explicit Token override -> current Ruleset
+ * presentation override -> Core Actor prototype/img fallback.
+ */
 export function createTokenViewModel({
   token,
   actor,
@@ -132,6 +141,14 @@ export function createTokenViewModel({
       ?? presentation.color
       ?? actor?.prototypeToken?.color,
   );
+  const restricted = isHealthRestricted(token, actor);
+  const projected = visibleTokenHealth(token);
+  // Never copy an Actor-derived badge into a restricted or imprecise view.
+  if (token.audienceVisibility === 'vague') healthBadge = null;
+  else if (restricted) {
+    const band = token.audienceVisibility === 'precise' ? normalizeHealthBand(token.publicHealthBand) : null;
+    healthBadge = injuryBadge(band || healthBand(projected), !projected);
+  }
 
   return Object.freeze({
     id: String(token.id),
@@ -147,7 +164,8 @@ export function createTokenViewModel({
     showName: token.showName !== false,
     selected: Boolean(selected),
     actorLink: token.actorLink !== false,
-    audienceRestricted: token.audienceRestricted === true || actor.audienceRestricted === true,
+    audienceRestricted: restricted,
+    hasVisibleHealth: Boolean(projected),
     audienceVisibility: token.audienceVisibility || null,
     gmViewer: Boolean(gmViewer),
     gmOnly: token?.visibility?.mode === 'gm',

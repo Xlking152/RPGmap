@@ -107,6 +107,16 @@ test('ammunition consumption and refund follow the actor and the bow item',()=>{
   assert.equal(amount(spent.state),19);
   assert.equal(amount(refundCasterResourceInState(spent.state,spent.resourceConsumed,{ruleset}).state),20);
 });
+test('GM maneuvers honor the room review mode before applying any target change',()=>{
+  const {state,payload}=fixture();
+  (world(state).settings ||= {}).combatResolutionMode='gm-review';
+  const before=structuredClone(scene(state).tokens);
+  const pending=run(state,payload);
+  assert.equal(pending.results[0].status,'pending');
+  assert.equal(pending.state.preferences.chatSystem.messages.at(-1).data.mode,'gm-review');
+  assert.deepEqual(scene(pending.state).tokens,before);
+});
+
 test('maneuver uses trusted CMB vs CMD, conditional feat bonus, size, scene, duplicate and permission guards',()=>{
   const {state,payload}=fixture('trip',(a,b)=>{
     a.system.features=[{id:'chm-feat-精通摔绊'},{id:'chm-feat-高等摔绊'}];

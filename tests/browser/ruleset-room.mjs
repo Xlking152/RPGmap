@@ -55,13 +55,14 @@ async function exercise({ login, version, fingerprint, label, step }) {
   await click('[data-rc-shortcut="skill:surge"]');
   await read();
   check(JSON.stringify(system()) === start, 'reading mutated the actor');
-  await click('[data-directory-tab=compendium]');
-  await click('[data-compendium-open-browser=skills]');
+  await click('[data-compendium-browser-tool]');
+  await click('[data-cb-folder=skills]');
   await click('[data-cb-item-id=surge]');
   await click('[data-cb-card-detail]');
   await read();
   await click('[data-cb-close]');
-  await click('[data-compendium-open-browser=cards]');
+  await click('[data-compendium-browser-tool]');
+  await click('[data-compendium-browser]:not([hidden]) [data-cb-cards]');
   const catalogue = '.rc-catalogue[open] ';
   const row = await wait(() => many(catalogue + '[data-row]').find(n => n.textContent.includes('涌浪')), 'catalogue row');
   row.click();

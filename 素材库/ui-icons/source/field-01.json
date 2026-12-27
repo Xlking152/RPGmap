@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-ogre",
+      "label": "食人魔",
+      "uses": [
+        {"name":"食人魔","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-ogre"}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-flamekin",
+      "label": "中型火元素",
+      "uses": [
+        {"name":"中型火元素","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-fire-elemental"}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-gargoyle",
+      "label": "石像鬼",
+      "uses": [
+        {"name":"石像鬼","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-gargoyle"}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-sentry",
+      "label": "城卫兵",
+      "uses": [
+        {"name":"城卫兵","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-city-guard"}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-sidearm",
+      "label": "战术手枪",
+      "uses": [
+        {"name":"战术手枪","rulesetId":"infinite-horror","category":"items","id":"preset-ih-pistol"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-assault",
+      "label": "突击步枪",
+      "uses": [
+        {"name":"突击步枪","rulesetId":"infinite-horror","category":"items","id":"preset-ih-rifle"}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-rounds",
+      "label": "手枪弹",
+      "uses": [
+        {"name":"9mm 子弹","rulesetId":"infinite-horror","category":"items","id":"preset-ih-9mm"}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-cartridge",
+      "label": "步枪弹",
+      "uses": [
+        {"name":"5.56mm 子弹","rulesetId":"infinite-horror","category":"items","id":"preset-ih-556"}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-quarterstaff",
+      "label": "木杖",
+      "uses": [
+        {"name":"木杖 / 法杖","rulesetId":"pf1e","category":"items","id":"preset-quarterstaff"}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-bomb",
+      "label": "炼金炸弹",
+      "uses": [
+        {"name":"炼金炸弹","rulesetId":"pf1e","category":"actions","id":"pf1e-power-bomb"}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-brutality",
+      "label": "狂暴猛击",
+      "uses": [
+        {"name":"狂暴猛击","rulesetId":"pf1e","category":"actions","id":"pf1e-power-brutality"}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-cavalier",
+      "label": "骑乘战斗",
+      "uses": [
+        {"name":"骑乘战斗","rulesetId":"pf1e","category":"actions","id":"pf1e-power-ride"}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-favored",
+      "label": "受眷者",
+      "uses": [
+        {"name":"受眷者","rulesetId":"pf1e","category":"actions","id":"pf1e-power-favored"}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-aid",
+      "label": "协助他人",
+      "uses": [
+        {"name":"协助他人","rulesetId":"pf1e","category":"actions","id":"pf1e-power-aid"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-scribe",
+      "label": "抄写卷轴",
+      "uses": [
+        {"name":"抄写卷轴","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-scroll"}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-vigil",
+      "label": "警戒之眼",
+      "uses": [
+        {"name":"警戒之眼","rulesetId":"pf1e","category":"actions","id":"pf1e-power-watch"}
+      ]
+    }
+  }
+}

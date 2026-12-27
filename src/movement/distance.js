@@ -81,9 +81,11 @@ export function summarizeMovementSegments(segments, step = 5) {
 // Color is advisory at the ruleset speed. Only an actual budget or collision
 // prevents movement. A waypoint may straddle both cost thresholds.
 export function movementRouteBands(route, inspection = {}, metersPerUnit = 1) {
-  const speed = inspection.speedMeters > 0 ? inspection.speedMeters : Infinity;
   const budget = inspection.budgetMeters ?? Infinity;
   const spent = inspection.spentMeters || 0;
+  const speed = inspection.speedMeters > 0 ? inspection.speedMeters : Infinity;
+  const normalUntil = Number.isFinite(speed) && inspection.speedUnits > 0
+    ? spent + Math.max(0, speed - inspection.speedUnits * speed) : speed;
   const bands = [], segments = [];
   let distance = 0, cost = 0;
   for (let i = 1; i < route.length; i++) {
@@ -93,14 +95,14 @@ export function movementRouteBands(route, inspection = {}, metersPerUnit = 1) {
     const charge = segment?.costMeters ?? length;
     const blocked = !segment && inspection.valid === false;
     const start = spent + cost, end = start + charge;
-    const cuts = [speed, budget].filter(value => value > start && value < end)
+    const cuts = [normalUntil, budget].filter(value => value > start && value < end)
       .map(value => (value - start) / charge).sort((a, b) => a - b);
     const at = fraction => ({ x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction });
     let left = 0;
     for (const right of [...cuts, 1]) {
       if (right <= left) continue;
       const mid = start + charge * (left + right) / 2;
-      const kind = blocked || mid > budget ? 'blocked' : mid > speed ? 'extended' : 'normal';
+      const kind = blocked || mid > budget ? 'blocked' : mid > normalUntil ? 'extended' : 'normal';
       const last = bands.at(-1);
       if (last?.kind === kind) last.points.push(at(right));
       else bands.push({ kind, points: [at(left), at(right)] });

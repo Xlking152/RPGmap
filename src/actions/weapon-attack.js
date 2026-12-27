@@ -1,7 +1,10 @@
 import { bindWorldRules } from '../ruleset/context.js';
+import { retainChat } from '../chat/model.js';
+import { prepareReactions } from './reaction-window.js';
 import { resolvePrimaryWeaponAction } from './primary-weapon.js';
 import { executeActionPipeline } from './pipeline.js';
-import { normalizeActionDefinition } from './model.js';
+import { isWeaponAction, resolveAttackWeapon } from './attack-weapons.js';
+import { validAttackResourceCost } from './attack-temporary-cost.js';
 import { resolveTokenActor } from '../token/actor.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 import { resolveStatuses } from '../status/model.js';
@@ -15,16 +18,27 @@ import {
   revertActionResolutionInState,
 } from './resolution.js';
 
+export { isWeaponAction };
+
+// Outside the active turn, only a validated weapon selection may use this
+// pool. An inline action or spell cannot grant itself a melee interruption.
+export function isOpportunity(ruleset, action, choices) {
+  return !!ruleset?.combat?.actionBudget?.opportunity && choices?.opportunity === true &&
+    action?.check?.attackType === 'melee';
+}
+
 function fail(code, message) {
   throw Object.assign(new Error(message), { code });
 }
 
 function sceneFor(state, payload, context) {
+  if (payload.resourceCost !== undefined || payload.situationalModifiers?.resourceCost !== undefined)
+    fail('invalid_attack_resource', '临时修正消耗仅支持单次普通攻击');
   if (context.source?.role === 'player') {
     const { casterTokenId, targetTokenId } = payload;
     if (
       payload.action !== 'resolve' ||
-      !(payload.fullAttack === true || payload.followMode || context.validatedFollow) ||
+      !(payload.fullAttack === true || payload.followMode || context.validatedFollow || context.validatedOffhand) ||
       context.authorizedSpellCaster !== casterTokenId ||
       !(context.spellVisibleTokenIds instanceof Set) ||
       !context.spellVisibleTokenIds.has(casterTokenId) ||
@@ -44,6 +58,8 @@ function sceneFor(state, payload, context) {
   const world = state.preferences.worldV2;
   if (!context.ruleset?.combat?.planWeapon || !context.ruleset.combat.rollWeapon)
     fail('weapon_ruleset', '当前规则集不支持武器结算');
+  if (payload.weaponRef !== undefined && !context.ruleset.combat.validateAttackOptions)
+    fail('weapon_ruleset', '当前规则集不支持临时武器连击');
   bindWorldRules(world, context.ruleset);
   const scene = world.scenes.find((s) => s.id === world.activeSceneId);
   if (!scene || scene.id !== payload.sceneId) fail('scene_content_conflict', '场景已切换');
@@ -63,28 +79,49 @@ function derive(world, token, actor, ruleset) {
   return ruleset.actor.derive(actor, { effects });
 }
 
-export function isWeaponAction(raw) {
-  if (!raw || raw.category !== 'attack') return false;
-  const { check, cost, effects, targeting, terrain } = normalizeActionDefinition(raw);
-  return (
-    check.kind === 'attack' &&
-    ['melee', 'ranged'].includes(check.attackType) &&
-    targeting.mode === 'single' &&
-    check.defenseStat !== 'cmd' &&
-    cost?.type !== 'spellSlot' &&
-    !terrain.enabled &&
-    effects.damage.length > 0 &&
-    !effects.healing &&
-    !effects.applyStatuses.length &&
-    !effects.removeStatuses.length &&
-    !effects.conditionalEffects.some((c) => c.applyStatuses.length || c.removeStatuses.length)
-  );
+// Single strikes still run through action.cast. Never use a supplied
+// definition, the client's origin or a dropped target for this path.
+export function prepareWeaponCast(message, { world, scene, mapPackage, casterToken, casterActor, ruleset, role, targetIds }) {
+  const row = resolveAttackWeapon(casterActor, message.weaponRef, { ruleset, worldSettings: world.settings });
+  if (!row || message.action !== undefined || row.action.id !== message.actionId)
+    fail('unknown_weapon', '本次武器已失效，请重新选择');
+  if (role === 'player' && (message.consumeResource === false || message.forceConsume ||
+      message.forceInfiniteAmmo || message.perShotOverride != null))
+    fail('action_cost_override_forbidden', '玩家不能更改本次武器的消耗');
+  const target = targetIds.length === 1 && scene.tokens.find(t => t.id === targetIds[0]);
+  if (!casterToken || !target || casterToken.id === target.id || casterToken.placement !== 'map' ||
+      target.placement !== 'map' || !world.actors.some(actor => actor.id === target.actorId) ||
+      resolveTokenFloorId(casterToken, mapPackage) !== resolveTokenFloorId(target, mapPackage))
+    fail('invalid_weapon_target', '请选择当前场景同一楼层的一个可见目标');
+
+  const choices = message.situationalModifiers ?? {};
+  if (typeof choices !== 'object' || Array.isArray(choices))
+    fail('invalid_weapon_options', '无效的本次攻击设置');
+  // Resource payment belongs to the host. Older rule packs must never have
+  // to accept a new combat option just to use their existing resource.step.
+  const { resourceCost, ...modifiers } = choices;
+  if (resourceCost !== undefined && !validAttackResourceCost(resourceCost))
+    fail('invalid_attack_resource', '请选择有效的临时消耗资源和正整数数量');
+  if (['checkBonus', 'damageBonus'].some(key => modifiers[key] !== undefined &&
+        (!Number.isSafeInteger(modifiers[key]) || Math.abs(modifiers[key]) > 99)) ||
+      (modifiers.label !== undefined && (typeof modifiers.label !== 'string' || modifiers.label.length > 60)))
+    fail('invalid_weapon_options', '临时修正须为 −99 至 +99 的整数，名称最多 60 个字符');
+  const action = row.action;
+  const validate = ruleset.combat?.validateAttackOptions;
+  if (validate) {
+    const reason = validate({ action, actor: casterActor, derived: derive(world, casterToken, casterActor, ruleset),
+      modifiers, fullAttack: false });
+    if (reason) fail('invalid_weapon_options', reason);
+  } else if (Object.keys(modifiers).some(key => !['checkBonus', 'damageBonus', 'label'].includes(key))) {
+    fail('invalid_weapon_options', '当前规则不支持所选武器选项');
+  }
+  return action;
 }
 
 // Supply the selected package with the same read-only helpers for preview
 // and execution. Reservation, permissions, application and undo stay here.
 const weaponServices = Object.freeze({
-  sceneFor, resolveTokenFloorId, resolveTokenActor, resolvePrimaryWeaponAction,
+  sceneFor, resolveTokenFloorId, resolveTokenActor, resolvePrimaryWeaponAction, resolveAttackWeapon,
   isWeaponAction, derive, inspectActionResourceCost, executeActionPipeline,
 });
 
@@ -130,14 +167,14 @@ export function applySceneWeapon(state, payload, context) {
   }
   if (payload.action !== 'resolve') fail('invalid_weapon_options', '请确认攻击或指定要撤销的战报');
   if (prior) fail('duplicate_resolution', '本次武器攻击已经结算');
-  const plan = ruleset.combat.planWeapon(state, payload, context, weaponServices);
+  const { forceTurnAction, ...request } = payload;
+  const plan = ruleset.combat.planWeapon(state, request, context, weaponServices);
   const { input, rend, perShotOverride, preview, follow } = plan;
   if (preview.errors.length) fail(preview.resource?.blocked || 'insufficient_resource', preview.errors[0]);
   const paid = consumeCasterResourceInState(state, { casterTokenId, action: input.action, ruleset, perShotOverride });
   const { pipeline, protectionLedger, rending } = ruleset.combat.rollWeapon(plan, context, weaponServices);
   spendAttackCharges(paid, casterTokenId, protectionLedger, ruleset);
-  const pending =
-    source.role === 'player' && state.preferences.worldV2.settings?.combatResolutionMode === 'gm-review';
+  const pending = state.preferences.worldV2.settings?.combatResolutionMode === 'gm-review';
   const data = buildActionResolutionData(pipeline, {
     resolutionId,
     mode: pending ? 'gm-review' : 'auto',
@@ -157,7 +194,11 @@ export function applySceneWeapon(state, payload, context) {
     role: source.role === 'player' ? 'player' : 'gm',
     name: source.label || input.casterActor.name,
   };
-  const applied = pending
+  const turnKind = preview.fullAttack ? 'full' :
+    isOpportunity(ruleset, input.action, request) ? 'opportunity' : 'standard';
+  prepareReactions(paid.state, data, { ...context, turnKind, force: forceTurnAction === true,
+    meleeTargetId: !follow && input.action.check?.attackType === 'melee' ? payload.targetTokenId : null });
+  const applied = data.status === 'pending'
     ? { state: paid.state, resolution: data, summary: null }
     : applyActionResolutionToState(paid.state, data, {
         ruleset,
@@ -177,7 +218,7 @@ export function applySceneWeapon(state, payload, context) {
     sender,
     data: applied.resolution,
   });
-  if (chat.messages.length > 500) chat.messages.splice(0, chat.messages.length - 500);
+  retainChat(chat.messages);
   const { check, attackChecks, damageSegments, appliedDamage, unresolvedDR } = applied.resolution.targets[0];
   return {
     ...applied,

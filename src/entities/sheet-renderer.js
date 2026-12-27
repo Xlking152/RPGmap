@@ -1,7 +1,6 @@
 import { escapeHtml as escapeEntityHtml } from '../ui/html.js';
 import { describeActor } from '../actor/index.js';
 import { normalizeActorClassification } from '../actor/classification.js';
-import { renderUiIcon } from '../ui/icons.js';
 
 const STYLE_ID = 'rpgmap-entity-system-style';
 
@@ -10,11 +9,6 @@ export { escapeEntityHtml };
 export function editableEntityTarget(target) {
   return target instanceof HTMLElement
     && Boolean(target.closest('input,textarea,select,[contenteditable="true"]'));
-}
-
-export function matchesEntitySearch(text, query) {
-  const normalizedQuery = String(query || '').trim().toLocaleLowerCase();
-  return !normalizedQuery || String(text || '').toLocaleLowerCase().includes(normalizedQuery);
 }
 
 export function installEntityStyles(documentNode) {
@@ -90,7 +84,14 @@ export function installEntityStyles(documentNode) {
     .entity-sheet-v3-mode-toggle { border-radius:7px; cursor:pointer; }
     .entity-sheet-v3[data-sheet-interaction-mode="play"] [data-sheet-edit-only] { display:none !important; }
     .entity-sheet-v3[data-sheet-interaction-mode="play"] [data-actor-name] { border-bottom-color:transparent; color:inherit; opacity:1; cursor:default; }
-    .entity-limited-sheet.entity-sheet-v3 { min-width:360px; width:min(520px,92vw); }
+    .entity-sheet.entity-limited-sheet.entity-sheet-v3 { min-width:0; width:min(410px,92vw); height:auto!important; min-height:0; max-height:calc(100dvh - 24px); resize:none; }
+    .entity-sheet.entity-limited-sheet .entity-sheet-header { background:linear-gradient(120deg,#193f3b,#10292a); color:#f8f5eb; border-top:0; align-items:center; padding:14px 18px; }
+    .entity-sheet.entity-limited-sheet .entity-formbar { color:#bad5cb; margin-top:4px; gap:10px; }
+    .entity-sheet.entity-limited-sheet .entity-formbar strong { color:#f3d995; font-weight:500; }
+    .entity-sheet.entity-limited-sheet .entity-sheet-close { color:#e9f8f3; align-self:flex-start; }
+    .entity-sheet.entity-limited-sheet > .entity-sheet-body { display:block; flex:0 1 auto; min-height:0; padding:14px 18px; overflow:auto; }
+    .entity-sheet.entity-limited-sheet .entity-section { padding:0; border:0; }
+    .entity-sheet.entity-limited-sheet .entity-section+.entity-section { margin-top:12px; }
     .entity-limited-sheet.entity-sheet-v3 .entity-sheet-header .entity-avatar, .entity-limited-sheet.entity-sheet-v3 .entity-sheet-header .entity-avatar img { width:78px; height:78px; border-radius:10px; }
     .entity-public-profile-editor { display:grid; }
     .entity-field-notices { position:sticky; bottom:0; z-index:4; padding:8px 12px; border-top:1px solid #d3b263; font-size:12px; }
@@ -124,7 +125,7 @@ export function installEntityStyles(documentNode) {
 
 export function entityAvatarHtml(actor, ruleset) {
   const presentation = describeActor(actor, { ruleset }) || {};
-  const avatar = presentation.avatarDataUrl;
+  const avatar = presentation.avatarDataUrl || actor?.img;
   if (avatar) return `<span class="entity-avatar"><img ${contentImageAttributes(avatar, escapeEntityHtml)} alt=""></span>`;
   return `<span class="entity-avatar">${escapeEntityHtml((actor?.name?.trim()?.[0] || '?').toUpperCase())}</span>`;
 }
@@ -212,37 +213,6 @@ export function renderEntitySheetSection(section) {
 
 export function renderEntitySheetSections(sections) {
   return (Array.isArray(sections) ? sections : []).map(renderEntitySheetSection).join('');
-}
-
-export function renderEntityPlayOverview({ sections = [], checks = [], statuses = [] } = {}) {
-  const resources = sections.filter(section => section.type === 'resources');
-  const resourceHtml = resources.map(section => `<section class="entity-section entity-play-resources" data-sheet-section-id="${escapeEntityHtml(section.id || '')}"><h3>${escapeEntityHtml(section.title || '资源')}</h3><div class="entity-play-resource-grid">${(section.items || []).map(item => {
-    const ratio = Number(item.max) > 0 ? Math.max(0, Math.min(100, Number(item.current) / Number(item.max) * 100)) : 0;
-    return `<div class="entity-play-resource" data-sheet-role="${escapeEntityHtml(item.role || '')}"><div class="entity-play-resource-heading"><strong>${escapeEntityHtml(item.label || item.id)}</strong><span>${escapeEntityHtml(item.current)} <small>/ ${escapeEntityHtml(item.max)}</small></span></div><div class="entity-resource-bar" aria-hidden="true"><span style="width:${ratio}%"></span></div>${item.currentOperation ? `<details class="entity-play-resource-adjust"><summary>调整</summary><div><button class="small-button" type="button" title="减少${escapeEntityHtml(item.label || item.id)}" aria-label="减少${escapeEntityHtml(item.label || item.id)}"${operationData(item.decrementOperation)}>${renderUiIcon('minus')}</button><label>当前 <input type="number" step="1" aria-label="${escapeEntityHtml(item.label || item.id)}当前值" value="${escapeEntityHtml(item.current)}"${operationData(item.currentOperation)}></label></div></details>` : ''}</div>`;
-  }).join('')}</div></section>`).join('');
-  const active = statuses.filter(status => status.enabled !== false);
-  const statusHtml = `<section class="entity-section entity-play-statuses" data-sheet-section-id="play-statuses"><div class="entity-play-section-head"><h3>当前状态</h3><button type="button" class="small-button" data-sheet-overview-target="status">管理${renderUiIcon('chevron-right')}</button></div><div class="entity-play-status-list">${active.length ? active.map(status => `<div class="entity-play-status" data-status-id="${escapeEntityHtml(status.id || status.definitionId || '')}"><span class="entity-play-status-icon">${renderUiIcon(status.icon || 'circle-dot')}</span><strong>${escapeEntityHtml(status.label || status.name || '状态')}${Number(status.stacks) > 1 ? ` ×${Math.floor(Number(status.stacks))}` : ''}</strong>${status.duration ? `<small>剩余 ${escapeEntityHtml(status.duration.remaining)} ${status.duration.unit === 'rounds' ? '轮' : '回合'}</small>` : '<small>持续</small>'}</div>`).join('') : '<p class="entity-help">无持续状态</p>'}</div></section>`;
-  const tables = checks.filter(section => section.type === 'table' && section.rows?.length);
-  if (!resources.length && !tables.length) return `${renderEntitySheetSections(sections)}${statusHtml}`;
-  const quickRollSections = sections.filter(section => Array.isArray(section.quickRolls) && section.quickRolls.length);
-  const quickRollHtml = quickRollSections.length
-    ? `<section class="entity-section entity-play-quick-rolls" data-sheet-section-id="play-quick-rolls"><h3>快捷检定</h3><div class="entity-quick-rolls">${quickRollSections.flatMap(sec => sec.quickRolls).map(entry => renderRollButton(entry.roll, entry.label)).join('')}</div></section>`
-    : '';
-  const checksHtml = tables.length ? `<section class="entity-section entity-play-checks" data-sheet-section-id="play-checks"><div class="entity-play-section-head"><h3>常用鉴定</h3><button type="button" class="small-button" data-sheet-overview-target="checks">完整列表${renderUiIcon('chevron-right')}</button></div>${tables.slice(0, 2).map(table => `<div class="entity-play-check-group"><h4>${escapeEntityHtml(table.title || '')}</h4>${table.rows.slice(0, 4).map(row => `<div class="entity-play-check-row">${row.slice(0, Math.min(3, row.length)).map((cell, index) => {
-    if (cell && typeof cell === 'object' && cell.roll) {
-      return `<span${index === 0 ? ' class="entity-play-check-label"' : ''}>${renderRollButton(cell.roll, cell.value ?? '')}</span>`;
-    }
-    if (cell && typeof cell === 'object' && Array.isArray(cell.rolls) && cell.rolls.length) {
-      return `<span class="entity-roll-chips">${cell.rolls.map(entry => renderRollButton(entry.roll, entry.label ?? entry.value)).join('')}</span>`;
-    }
-    return `<span${index === 0 ? ' class="entity-play-check-label"' : ''}>${escapeEntityHtml(cell && typeof cell === 'object' ? cell.value ?? '' : cell ?? '')}</span>`;
-  }).join('')}</div>`).join('')}</div>`).join('')}</section>` : '';
-  const extra = sections.filter(section => section.type !== 'resources').map(section => {
-    if (section.type !== 'detection') return renderEntitySheetSection(section);
-    const unit = section.unit || 'm';
-    return `<section class="entity-section entity-play-detection" data-sheet-section-id="${escapeEntityHtml(section.id || '')}"><h3>${escapeEntityHtml(section.title || '侦测')}</h3><div>${(section.ranges || []).map(range => `<span>${escapeEntityHtml(range.label)} <strong>${escapeEntityHtml(range.value)} ${escapeEntityHtml(unit)}</strong></span>`).join('')}</div>${(section.senses || []).filter(sense => sense.value).map(sense => `<small>${escapeEntityHtml(sense.label)}</small>`).join('')}</section>`;
-  }).join('');
-  return `${quickRollHtml}${resourceHtml}${statusHtml}${checksHtml}<details class="entity-play-details" data-sheet-section-id="play-details"><summary>侦测与角色资料${renderUiIcon('chevron-down')}</summary>${extra}</details>`;
 }
 
 export function actorUiCapabilities(ruleset, sheetDescription = {}) {

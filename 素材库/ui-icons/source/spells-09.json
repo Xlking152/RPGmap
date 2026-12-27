@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-summon",
+      "label": "召唤法阵",
+      "uses": [
+        {"name":"即刻召唤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-instant-summons","family":true},
+        {"name":"召唤怪物 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-i","family":true},
+        {"name":"召唤怪物 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-ii","family":true},
+        {"name":"召唤怪物 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-iii","family":true},
+        {"name":"召唤怪物 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-iv","family":true},
+        {"name":"召唤怪物 V","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-v","family":true},
+        {"name":"召唤怪物 VI","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-vi","family":true},
+        {"name":"召唤怪物 VII","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-vii","family":true},
+        {"name":"召唤怪物 VIII","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-viii","family":true},
+        {"name":"召唤怪物 IX","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-monster-ix","family":true},
+        {"name":"物体召来","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-apport-object","family":true},
+        {"name":"高等即刻召唤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-instant-summons-greater","family":true},
+        {"name":"召唤黑布丁怪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-conjure-black-pudding","family":true},
+        {"name":"沼喉怪召唤术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-froghemoth","family":true},
+        {"name":"召唤次级怪物","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-minor-monster","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-portal",
+      "label": "异界之门",
+      "uses": [
+        {"name":"位面适应","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-adaptation","family":true},
+        {"name":"群体位面适应","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-adaptation-mass","family":true},
+        {"name":"星界投射","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-astral-projection","family":true},
+        {"name":"异界之门","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-gate","family":true},
+        {"name":"迷宫术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-maze","family":true},
+        {"name":"穿墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-passwall","family":true},
+        {"name":"异界传送","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-plane-shift","family":true},
+        {"name":"次等星界投射","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-astral-projection-lesser","family":true},
+        {"name":"创造半位面","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-demiplane","family":true},
+        {"name":"高等创造半位面","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-demiplane-greater","family":true},
+        {"name":"次等创造半位面","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-demiplane-lesser","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-bind",
+      "label": "束灵金链",
+      "uses": [
+        {"name":"绊脚沟坎","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stumble-gap","family":true},
+        {"name":"地缚术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-binding-earth","family":true},
+        {"name":"群体地缚术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-binding-earth-mass","family":true},
+        {"name":"束缚大法","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-binding","family":true},
+        {"name":"怪物定身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hold-monster","family":true},
+        {"name":"群体怪物定身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hold-monster-mass","family":true},
+        {"name":"人类定身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hold-person","family":true},
+        {"name":"群体人类定身术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hold-person-mass","family":true},
+        {"name":"异界誓缚","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-binding","family":true},
+        {"name":"高等异界誓缚","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-binding-greater","family":true},
+        {"name":"次等异界誓缚","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-binding-lesser","family":true},
+        {"name":"枷锁束缚","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-leashed-shackles","family":true},
+        {"name":"定身","rulesetId":"infinite-horror","category":"statuses","id":"status-rooted","family":true},
+        {"name":"肢体妨碍","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-41","family":true},
+        {"name":"定身术（2环）","rulesetId":"pf1e","category":"spells","id":"pf1e-hold-person","family":true},
+        {"name":"肢体妨碍 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-41-light","family":true},
+        {"name":"肢体妨碍 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-41-severe","family":true},
+        {"name":"肢体妨碍 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-41-destruction","family":true}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-angel",
+      "label": "天界使者",
+      "uses": [
+        {"name":"神圣化身","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-divine-vessel"},
+        {"name":"守护之灵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-protective-spirit"},
+        {"name":"集结点","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rally-point"},
+        {"name":"圣居","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hallow"},
+        {"name":"纯善之矛","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spear-of-purity"}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-element",
+      "label": "元素化身",
+      "uses": [
+        {"name":"元素力量灌输","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-imbue-with-elemental-might"},
+        {"name":"元素形态 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-elemental-body-i"},
+        {"name":"元素形态 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-elemental-body-ii"},
+        {"name":"元素形态 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-elemental-body-iii"},
+        {"name":"元素形态 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-elemental-body-iv"},
+        {"name":"元素集群","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-elemental-swarm"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-pack",
+      "label": "群兽奔袭",
+      "uses": [
+        {"name":"魔宠投影术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-familiar-double","family":true},
+        {"name":"魔宠变形术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-polymorph-familiar","family":true},
+        {"name":"灵能盟友","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spiritual-ally","family":true},
+        {"name":"异界盟友","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-ally","family":true},
+        {"name":"高等异界盟友","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-ally-greater","family":true},
+        {"name":"次等异界盟友","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-planar-ally-lesser","family":true},
+        {"name":"召唤自然盟友 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-i","family":true},
+        {"name":"召唤自然盟友 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-ii","family":true},
+        {"name":"召唤自然盟友 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-iii","family":true},
+        {"name":"召唤自然盟友 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-iv","family":true},
+        {"name":"召唤自然盟友 V","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-v","family":true},
+        {"name":"召唤自然盟友 VI","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-vi","family":true},
+        {"name":"召唤自然盟友 VII","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-vii","family":true},
+        {"name":"召唤自然盟友 VIII","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-viii","family":true},
+        {"name":"召唤自然盟友 IX","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-natures-ally-ix","family":true},
+        {"name":"魔宠融合","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-familiar-melding","family":true},
+        {"name":"召唤次级盟友","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-summon-minor-ally","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-vortex",
+      "label": "虚空旋涡",
+      "uses": [
+        {"name":"次元弹跃","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dimensional-bounce","family":true},
+        {"name":"虚空之眼","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-eyes-of-the-void","family":true},
+        {"name":"斗转星移","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-draconic-reservoir","family":true},
+        {"name":"漩涡之流","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-vortex","family":true},
+        {"name":"反重力","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-reverse-gravity","family":true},
+        {"name":"扭曲空间","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-twisted-space","family":true},
+        {"name":"虚空法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-orb-of-the-void","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-port",
+      "label": "传送光柱",
+      "uses": [
+        {"name":"镜面传送术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mirror-transport","family":true},
+        {"name":"回城术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-getaway","family":true},
+        {"name":"丑角之旅","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-jesters-jaunt","family":true},
+        {"name":"王车易位","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-kings-castle","family":true},
+        {"name":"降罚传送","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-damnation-stride","family":true},
+        {"name":"物品传送术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-teleport-object","family":true},
+        {"name":"传送法阵","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-teleportation-circle","family":true},
+        {"name":"回返真言","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-word-of-recall","family":true},
+        {"name":"穿越术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-interplanetary-teleport","family":true},
+        {"name":"传送追迹术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-trace-teleport","family":true},
+        {"name":"物品置换术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-trade-items","family":true},
+        {"name":"诡诈传送术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-treacherous-teleport","family":true},
+        {"name":"都市迁跃术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-urban-step","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-hand",
+      "label": "力场之手",
+      "uses": [
+        {"name":"剜心手","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stricken-heart","family":true},
+        {"name":"猴子偷桃","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-prehensile-pilfer","family":true},
+        {"name":"粉碎掌","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-crushing-hand","family":true},
+        {"name":"飞击掌","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-forceful-hand","family":true},
+        {"name":"擒拿掌","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-grasping-hand","family":true},
+        {"name":"引导之手","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-helping-hand","family":true},
+        {"name":"迷幻手稿","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-illusory-script","family":true},
+        {"name":"护身掌","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-interposing-hand","family":true},
+        {"name":"法师之手","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mage-hand","family":true},
+        {"name":"心灵遥控","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-telekinesis","family":true},
+        {"name":"念动战技","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-telekinetic-maneuver","family":true},
+        {"name":"念动射弹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-telekinetic-projectile","family":true},
+        {"name":"稳固抓握","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-certain-grip","family":true},
+        {"name":"神射手传奇","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-deadeyes-lore","family":true},
+        {"name":"第三只手","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-pilfering-hand","family":true},
+        {"name":"念动拼装","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-telekinetic-assembly","family":true},
+        {"name":"法师之令","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mages-decree","family":true},
+        {"name":"笨手笨脚","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bungle","family":true},
+        {"name":"充能之拳","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-force-punch","family":true},
+        {"name":"手忙脚乱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unprepared-combatant","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-make",
+      "label": "塑形之砧",
+      "uses": [
+        {"name":"三相","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-threefold-aspect","family":true},
+        {"name":"活化物体","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animate-objects","family":true},
+        {"name":"鬼斧神工","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fabricate","family":true},
+        {"name":"强效造物术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-major-creation","family":true},
+        {"name":"次级造物术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-minor-creation","family":true},
+        {"name":"填写异能","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-charge-object","family":true},
+        {"name":"以太凝聚场","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-condensed-ether","family":true},
+        {"name":"精制品转化术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-masterwork-transformation","family":true},
+        {"name":"制造奇物","rulesetId":"pf1e","category":"actions","id":"pf1e-power-craft-wondrous","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-rope",
+      "label": "通天之绳",
+      "uses": [
+        {"name":"流水长鞭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-river-whip","family":true},
+        {"name":"兵蚁长鞭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-whip-of-ants","family":true},
+        {"name":"地狱舌鞭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hellmouth-lash","family":true},
+        {"name":"活化绳","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-animate-rope","family":true},
+        {"name":"魔绳术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rope-trick","family":true},
+        {"name":"自性鞭笞 I","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ego-whip-i","family":true},
+        {"name":"自性鞭笞 II","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ego-whip-ii","family":true},
+        {"name":"自性鞭笞 III","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ego-whip-iii","family":true},
+        {"name":"自性鞭笞 IV","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ego-whip-iv","family":true},
+        {"name":"自性鞭笞 V","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ego-whip-v","family":true},
+        {"name":"鬼冥长鞭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ghost-whip","family":true},
+        {"name":"鞭策说服","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-persuasive-goad","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-camp",
+      "label": "庇护营帐",
+      "uses": [
+        {"name":"镜中藏身处","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mirror-hideaway","family":true},
+        {"name":"隐藏营地","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hide-campsite","family":true},
+        {"name":"阴影庇护所","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shadowy-haven","family":true},
+        {"name":"法师豪宅","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mages-magnificent-mansion","family":true},
+        {"name":"法师密室","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mages-private-sanctum","family":true},
+        {"name":"庇护所","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-secure-shelter","family":true},
+        {"name":"避难小屋","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tiny-hut","family":true},
+        {"name":"精神庇护所","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-psychic-asylum","family":true},
+        {"name":"辉煌豪宅","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resplendent-mansion","family":true},
+        {"name":"蛛网庇护所","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-web-shelter","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-food",
+      "label": "丰盛餐宴",
+      "uses": [
+        {"name":"万物化食","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-allfood"},
+        {"name":"饥饿坑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hungry-pit"},
+        {"name":"腐化食粮","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-putrefy-food-and-drink"},
+        {"name":"造粮术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-food-and-water"},
+        {"name":"神莓","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-goodberry"},
+        {"name":"丰盛餐宴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bountiful-banquet"}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-bubble",
+      "label": "水泡世界",
+      "uses": [
+        {"name":"维生气泡","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-life-bubble"},
+        {"name":"底栖魔鱼之肺","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aboleths-lung"},
+        {"name":"水面行走","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-water-walk"},
+        {"name":"气泡术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-air-bubble"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-rune",
+      "label": "符文锥塔",
+      "uses": [
+        {"name":"授予灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bestow-auras","family":true},
+        {"name":"行动触发术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-contingent-action","family":true},
+        {"name":"卷轴触发术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-contingent-scroll","family":true},
+        {"name":"反隐警报","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-invisibility-alarm","family":true},
+        {"name":"警戒线","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-line-in-the-sand","family":true},
+        {"name":"碎法咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spellcrash","family":true},
+        {"name":"高等碎法咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spellcrash-greater","family":true},
+        {"name":"次等碎法咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spellcrash-lesser","family":true},
+        {"name":"灵氲扩展","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-widen-auras","family":true},
+        {"name":"顽勇灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aura-of-greater-courage","family":true},
+        {"name":"烙印术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-brand","family":true},
+        {"name":"高等烙印术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-brand-greater","family":true},
+        {"name":"元素灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-elemental-aura","family":true},
+        {"name":"追踪灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-follow-aura","family":true},
+        {"name":"疱疹咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-pox-pustules","family":true},
+        {"name":"纯化唤回","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-purified-calling","family":true},
+        {"name":"止刃咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stay-the-hand","family":true},
+        {"name":"改善陷阱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-improve-trap","family":true},
+        {"name":"魔法警报","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-alarm","family":true},
+        {"name":"降咒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-bestow-curse","family":true},
+        {"name":"触发术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-contingency","family":true},
+        {"name":"圣洁灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-holy-aura","family":true},
+        {"name":"魔法灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-aura","family":true},
+        {"name":"审判烙印","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mark-of-justice","family":true},
+        {"name":"邪恶灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unholy-aura","family":true},
+        {"name":"改写灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aura-alteration","family":true},
+        {"name":"灵器触发术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-talismanic-implement","family":true},
+        {"name":"漠视灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aura-of-the-unremarkable","family":true},
+        {"name":"咒法障壁","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-conjuration-foil","family":true},
+        {"name":"亡者触发术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-deadmans-contingency","family":true},
+        {"name":"引诱精类","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-entice-fey","family":true},
+        {"name":"高等引诱精类","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-entice-fey-greater","family":true},
+        {"name":"次等引诱精类","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-entice-fey-lesser","family":true},
+        {"name":"藏物鬼印","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ghost-brand","family":true},
+        {"name":"高等魔法灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-aura-greater","family":true},
+        {"name":"选择性警报","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-selective-alarm","family":true},
+        {"name":"无痕陷阱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-undetectable-trap","family":true},
+        {"name":"圣使灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-archons-aura","family":true},
+        {"name":"毁灭灵氲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aura-of-doom","family":true},
+        {"name":"灵氲灌注","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-imbue-with-aura","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-void",
+      "label": "虚空触须",
+      "uses": [
+        {"name":"黑触手","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-black-tentacles"}
+      ]
+    }
+  }
+}

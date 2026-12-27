@@ -14,7 +14,7 @@ const source = server.slice(server.indexOf('const resumeHistory = [];'), server.
 const factory = new Function('world', 'Date', 'structuredClone', 'createHash', 'access', 'findUser', 'WORLD_ID', 'GM_SECRET',
   'createWorldOperationPatch', 'applyWorldOperationPatch', 'createDocumentChanges', 'audienceStateFor',
   'projectMotionForSession', 'encodeResumePatch', 'decodeResumePatch', `${source}; return {
-    rememberResumeCommit, resumableCommits, audienceFingerprint, resetResumeHistory, canRebaseStatusOverBackgroundFog,
+    rememberResumeCommit, resumableCommits, audienceFingerprint, resetResumeHistory, canRebaseOverBackgroundFog,
     history: () => resumeHistory, base: () => ({ revision: resumeBaseRevision, state: resumeBaseState }),
     setWorld: value => { world = value; }
   };`);
@@ -74,36 +74,74 @@ test('Status document intents can rebase only over a complete fresh private back
   const h = harness(), status = [{ type: 'status.apply', payload: { targetId: 'actor-a' } }];
   const fog = state => { state.preferences.worldV2.scenes[0].fog.exploredByParty.party.rows['3'] = [[1, 9]]; };
   h.commit(fog, true); h.commit(fog, true);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(0, status, true), true);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(1, [{ type: 'status.remove' }], true), true);
+  assert.equal(h.canRebaseOverBackgroundFog(0, status, true), true);
+  assert.equal(h.canRebaseOverBackgroundFog(1, [{ type: 'status.remove' }], true), true);
   for (const operations of [[], [{ type: 'scene.fog.reset' }], [{ type: 'chat.append' }],
     [{ type: 'status.setStacks' }], [...status, { type: 'actor.upsert' }]]) {
-    assert.equal(h.canRebaseStatusOverBackgroundFog(0, operations, true), false);
+    assert.equal(h.canRebaseOverBackgroundFog(0, operations, true), false);
   }
-  for (const base of [-1, .5, NaN, 2, 3, '0']) assert.equal(h.canRebaseStatusOverBackgroundFog(base, status, true), false);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(0, status, false), false);
+  for (const base of [-1, .5, NaN, 2, 3, '0']) assert.equal(h.canRebaseOverBackgroundFog(base, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(0, status, false), false);
   h.time(1000 + 5 * 60_000);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(0, status, true), true);
+  assert.equal(h.canRebaseOverBackgroundFog(0, status, true), true);
   h.time(1001 + 5 * 60_000);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(0, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(0, status, true), false);
   h.time(999);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(0, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(0, status, true), false);
+});
+
+test('only a bound skill field change can follow a complete sequence of Fog-only commits', () => {
+  const h=harness();
+  h.commit(undefined,true);
+  const operation={type:'skill.adjust',skillId:'medicine',formId:'base',field:'bonus',before:0,value:2};
+  const update={type:'actor.runtime.perform',payload:{actorId:'actor-a',operation}};
+  const allow=(changes={})=>h.canRebaseOverBackgroundFog(0,[
+    {...update,payload:{...update.payload,operation:{...operation,...changes}}}],true);
+  assert.equal(allow(),true);
+  assert.equal(allow({formId:''}),false);
+  assert.equal(allow({field:'inventory'}),false);
+  assert.equal(allow({type:'skill.upsert'}),false);
+  assert.equal(h.canRebaseOverBackgroundFog(0,[{...update,payload:{operation}}],true),false);
+  assert.equal(h.canRebaseOverBackgroundFog(0,[update],false),false);
+  assert.equal(h.canRebaseOverBackgroundFog(0,[update,update],true),false);
+  delete operation.before;
+  assert.equal(allow(),false);
+  operation.before=0;
+  h.commit(); h.commit(undefined,true);
+  assert.equal(allow(),false);
+});
+
+test('saving one named actor action can cross Fog without admitting deletions, bulk writes or unbound targets', () => {
+  const h=harness();
+  h.commit(undefined,true);
+  const write={type:'actor.action.upsert',payload:{actorId:'actor-a',action:{id:'slash'}}};
+  const eligible=(...ops)=>h.canRebaseOverBackgroundFog(0,ops,true);
+  assert.equal(eligible(write),true);
+  assert.equal(h.canRebaseOverBackgroundFog(0,[write],false),false);
+  assert.equal(eligible({...write,payload:{action:write.payload.action}}),false);
+  assert.equal(eligible({...write,payload:{actorId:'actor-a'}}),false);
+  assert.equal(eligible({...write,type:'actor.action.remove'}),false);
+  assert.equal(eligible(write,write),false);
+  assert.equal(eligible(write,{type:'world.action.upsert'}),false);
+  h.commit();
+  h.commit(undefined,true);
+  assert.equal(eligible(write),false);
 });
 
 test('user commits, missing history, eviction and resets preserve optimistic Status conflicts', () => {
   const h = harness(), status = [{ type: 'status.apply' }];
   h.commit(undefined, true); h.commit(); h.commit(undefined, true);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(0, status, true), false);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(1, status, true), false);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(2, status, true), true);
+  assert.equal(h.canRebaseOverBackgroundFog(0, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(1, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(2, status, true), true);
   h.history()[2].baseRevision = 1;
-  assert.equal(h.canRebaseStatusOverBackgroundFog(2, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(2, status, true), false);
   h.resetResumeHistory(); h.commit(undefined, true);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(2, status, true), false);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(3, status, true), true);
+  assert.equal(h.canRebaseOverBackgroundFog(2, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(3, status, true), true);
   for (let index = 0; index < 257; index++) h.commit(undefined, true);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(3, status, true), false);
-  assert.equal(h.canRebaseStatusOverBackgroundFog(h.base().revision, status, true), true);
+  assert.equal(h.canRebaseOverBackgroundFog(3, status, true), false);
+  assert.equal(h.canRebaseOverBackgroundFog(h.base().revision, status, true), true);
 });
 
 test('actual retained history contains only encoded patches and emits identical permission projections to live history', () => {

@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-bullrush",
+      "label": "肩撞推击",
+      "uses": [
+        {"name":"战技：冲撞","rulesetId":"pf1e","category":"actions","id":"chm-combat-bull-rush"},
+        {"name":"战技：冲撞","rulesetId":"pf1e","category":"actions","id":"pf1e-bull-rush"}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-overrun",
+      "label": "疾步闯越",
+      "uses": [
+        {"name":"战技：闯越","rulesetId":"pf1e","category":"actions","id":"chm-combat-overrun"}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-trick",
+      "label": "扬沙扰敌",
+      "uses": [
+        {"name":"战技：阴招","rulesetId":"pf1e","category":"actions","id":"chm-combat-dirty-trick"}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-drag",
+      "label": "钩索拖拽",
+      "uses": [
+        {"name":"战技：拖拽","rulesetId":"pf1e","category":"actions","id":"chm-combat-drag"}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-reposition",
+      "label": "棋子移位",
+      "uses": [
+        {"name":"战技：移位","rulesetId":"pf1e","category":"actions","id":"chm-combat-reposition"}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-steal",
+      "label": "巧取钱袋",
+      "uses": [
+        {"name":"战技：盗取","rulesetId":"pf1e","category":"actions","id":"chm-combat-steal"}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-punch",
+      "label": "破风重拳",
+      "uses": [
+        {"name":"近战突袭","rulesetId":"infinite-horror","category":"actions","id":"ih-basic-strike"},
+        {"name":"震慑拳","rulesetId":"pf1e","category":"features","id":"monk-1-3","family":true},
+        {"name":"震慑拳","rulesetId":"pf1e","category":"features","id":"unchained-monk-1-3","family":true},
+        {"name":"气 · 追加攻击","rulesetId":"pf1e","category":"actions","id":"pf1e-power-ki-strike-monk"},
+        {"name":"气 · 追加攻击","rulesetId":"pf1e","category":"actions","id":"pf1e-power-ki-strike-unchained-monk"},
+        {"name":"气 · 追加攻击","rulesetId":"pf1e","category":"actions","id":"pf1e-power-ki-strike-ninja"},
+        {"name":"B 伤势","rulesetId":"infinite-horror","category":"statuses","id":"derived-wound-b","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-burst",
+      "label": "爆燃冲击",
+      "uses": [
+        {"name":"爆燃冲击","rulesetId":"infinite-horror","category":"actions","id":"ih-explosive-burst","family":true},
+        {"name":"破片四溅","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sundering-shards","family":true},
+        {"name":"破坏术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-break","family":true},
+        {"name":"自爆术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-detonate","family":true},
+        {"name":"人肉炮弹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-enemy-hammer","family":true},
+        {"name":"内爆术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-implosion","family":true},
+        {"name":"爆头","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-explode-head","family":true},
+        {"name":"爆炎手里剑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fiery-shuriken","family":true},
+        {"name":"散弹爆发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-pellet-blast","family":true},
+        {"name":"高等破坏术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-break-greater","family":true},
+        {"name":"火山暴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-volcanic-storm","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-glaive",
+      "label": "银锋薙刀",
+      "uses": [
+        {"name":"斩马刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-斩马刀"},
+        {"name":"薙刀","rulesetId":"pf1e","category":"actions","id":"chm-weapon-薙刀"},
+        {"name":"斩矛","rulesetId":"pf1e","category":"actions","id":"chm-weapon-斩矛"},
+        {"name":"斩马刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-斩马刀"},
+        {"name":"薙刀","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-薙刀"},
+        {"name":"斩矛","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-斩矛"}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-hatchet",
+      "label": "旋转飞斧",
+      "uses": [
+        {"name":"手斧","rulesetId":"pf1e","category":"actions","id":"chm-weapon-手斧"},
+        {"name":"飞斧","rulesetId":"pf1e","category":"actions","id":"chm-weapon-飞斧"},
+        {"name":"登舰斧","rulesetId":"pf1e","category":"actions","id":"chm-weapon-登舰斧"},
+        {"name":"手斧","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-手斧"},
+        {"name":"飞斧","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-飞斧"},
+        {"name":"登舰斧","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-登舰斧"}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-katar",
+      "label": "双锋拳刃",
+      "uses": [
+        {"name":"拳刃","rulesetId":"pf1e","category":"actions","id":"chm-weapon-拳刃"},
+        {"name":"峨眉刺","rulesetId":"pf1e","category":"actions","id":"chm-weapon-峨眉刺"},
+        {"name":"拳剑","rulesetId":"pf1e","category":"actions","id":"chm-weapon-拳剑"},
+        {"name":"拳刃","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-拳刃"},
+        {"name":"峨眉刺","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-峨眉刺"},
+        {"name":"拳剑","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-拳剑"}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-staff",
+      "label": "三节棍",
+      "uses": [
+        {"name":"三节棍","rulesetId":"pf1e","category":"actions","id":"chm-weapon-三节棍"},
+        {"name":"三节棍","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-三节棍"}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-lance",
+      "label": "蓝旗长枪",
+      "uses": [
+        {"name":"长枪","rulesetId":"pf1e","category":"actions","id":"chm-weapon-长枪"},
+        {"name":"长枪","rulesetId":"pf1e","category":"items","id":"gear-chm-weapon-长枪"}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-sunder",
+      "label": "重锤击破",
+      "uses": [
+        {"name":"战技：击破武器","rulesetId":"pf1e","category":"actions","id":"chm-combat-sunder"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-spa",
+      "label": "绿晶疗愈杖",
+      "uses": [
+        {"name":"治疗中伤魔杖","rulesetId":"pf1e","category":"items","id":"preset-wand-cmw"},
+        {"name":"治疗重伤魔杖","rulesetId":"pf1e","category":"items","id":"preset-wand-csw"}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-flask",
+      "label": "琥珀治疗瓶",
+      "uses": [
+        {"name":"治疗中伤药水","rulesetId":"pf1e","category":"items","id":"preset-potion-cmw"},
+        {"name":"治疗重伤药水","rulesetId":"pf1e","category":"items","id":"preset-potion-csw"}
+      ]
+    }
+  }
+}

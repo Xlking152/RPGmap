@@ -1,20 +1,17 @@
 import { createCardLibrary } from '../../rule-cards/library.js';
 import { cardInspector, cardSummary, existingSpellRef, nativeCards } from './card-info.js';
 import { cardShape, checkCard, sameData } from '../../rule-cards/data.js';
-import { careerSkill, skillKey, standardSkills } from './careers.js';
+import { careerSkill, standardSkillId, standardSkills, standardSkillOwners } from './careers.js';
 import { defaultFeatureChoice, materializeFeature } from './feature-cards.js';
 import { featureKey, featureRule } from './gear.js';
 import { parseRuleCard, ruleCardFeature, exportRuleCard } from './rule-cards.js';
 
-const skills = new Map(Object.entries(standardSkills).map(([id, name]) => [skillKey(name), id]));
-
 function resolveSkill(part) {
   cardShape(part, ['ref'], [], '检定技能');
   checkCard(typeof part.ref === 'string', '检定技能编号无效');
-  const name = skillKey(Object.hasOwn(standardSkills, part.ref) ? standardSkills[part.ref] : part.ref);
-  const id = skills.get(name);
+  const id = standardSkillId({name:part.ref});
   checkCard(id, '未登记的标准检定技能 ' + part.ref);
-  return { id, name, ability: careerSkill(name).ability, ranks: 0, classSkill: false, misc: 0 };
+  return { ...careerSkill(id), ranks: 0, classSkill: false, misc: 0 };
 }
 
 function customPassive(part, name, actor, itemId) {
@@ -129,7 +126,8 @@ export function createPf1eCardLibrary(cards, rulesetVersion) {
     const result = [];
     if (parts.check) {
       const item = resolveSkill(parts.check);
-      const matches = existing => skillKey(existing.name) === item.name;
+      const owner = standardSkillOwners(actor.system.skills || []).get(item.id);
+      const matches = existing => existing.id === owner?.id;
       result.push({ collection: 'skills', item, matches, compatible: matches, detail: '检定 · ' + item.name });
     }
     if (parts.passive) result.push(passiveGrant(actor, card, instance));

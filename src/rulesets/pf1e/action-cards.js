@@ -390,6 +390,16 @@ export function createPf1eCards(derive) {
       const choice = pack.builtIn.choice(actor, card.ref);
       return { card, ...(choice && { choice }) };
     }
+    if (category === 'actions') {
+      // Only an unmodified catalogue action can use an approval by reference.
+      // Never replace a user's custom action just because its id is familiar.
+      const original = lookup(id);
+      if (!original) return null;
+      const equivalent = item.icon === 'resource:icon.actions.' + id ? { ...item, icon: original.icon } : item;
+      if (!sameWeapon(equivalent, original)) return null;
+      const card = fromAction(equivalent);
+      return card && ['weapon','maneuver'].includes(card.type) ? { card } : null;
+    }
     if (category === 'spells' && spellAutomation(id)) {
       const sources = actor ? spellSources(actor, id) : [];
       const choice = sources.length > 1 && {

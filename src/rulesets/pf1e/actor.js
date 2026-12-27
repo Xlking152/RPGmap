@@ -3,7 +3,8 @@ import { activeForm, normalizeFormStats } from './forms.js';
 import { effectiveSize } from './size.js';
 import { markedBy, isDemon } from './creatures.js';
 import { indexSkillEffects, namedSkillId, skillResult } from './skill-checks.js';
-import { grantedSkills } from './careers.js';
+import { skillAdjustment, skillRoll } from './sheet-checks.js';
+import { bindSkillChoices, canonicalSkillId, careerSkill, findSkill, grantedSkills, sheetSkills, skillClasses, standardSkillId } from './careers.js';
 import { classBenefits } from './class-benefits.js';
 import { cardMatches, modifierTargets, equipmentState, exportRuleCard, parseRuleCard, ruleCardFeature, applyRuleCardOperation } from './rule-cards.js';
 import { canonicalizePf1eAttributePath } from './modifier-path.js';
@@ -12,6 +13,8 @@ import { concentrationBonus } from './casting-benefits.js';
 import { castingOperation, derivedCasting, normalizeCasting, restCasting } from './casting.js';
 import { feetToMeters } from '../../measurement/units.js';
 import { catalogueWeaponId } from './weapon-training.js';
+import { applyHudLayoutOperation, HUD_OPERATIONS, normalizeHudPreferences } from '../../actor/hud-layout.js';
+import { steppedResourceValue } from '../../actor/resource-step.js';
 import { normalizeWeaponSpec } from '../../actor/weapon-ammo.js';
 import { BRAVERY_IDS, featureRule, featModifiers, equipmentModifiers, hasFeat, equipmentBlock, equipmentLimits, activeFeatures, featureKey, skillBenefits, healingRoll, trainingRank } from './gear.js';
 import {
@@ -20,7 +23,7 @@ import {
   normalizeBonusType, STATUS_CHANGE_MODES,
 } from '../../status/bonus-stacking.js';
 import { syncPowers } from './granted-powers.js';
-import { PF1E_HEALTH } from './health.js';
+import { PF1E_HEALTH, storedHitPoints } from './health.js';
 import { availablePools, temporaryHp, spendTemporaryHp } from './wards.js';
 import { PF1E_XP_TRACKS, applyPf1eLevelUp, resolvePf1eXpStatus, revertPf1eLastLevelUp } from './progression.js';
 
@@ -161,21 +164,7 @@ function normalizeSpellSlots(raw) {
 
 const VALID_RESOURCE_EFFECTS = new Set(['liquid', 'energy', 'flame', 'calm']);
 
-function normalizeHudPins(raw) {
-  if (!Array.isArray(raw)) return [];
-  const seen = new Set();
-  const out = [];
-  for (const item of raw) {
-    const id = String(item || '').trim();
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    out.push(id);
-    if (out.length >= 10) break;
-  }
-  return out;
-}
-
-function normalizeResources(raw) {
+function normalizeResources(raw, { runtime = false } = {}) {
   if (!Array.isArray(raw)) return [];
   return raw.filter(item => item && typeof item === 'object').map((item, index) => {
     const id = cleanText(item.id, `res-${index + 1}`);
@@ -190,7 +179,9 @@ function normalizeResources(raw) {
       id,
       name: cleanText(item.name || item.label, id),
       max,
-      current: Math.min(max, nonNegInt(item.current, max)),
+      // Stored counters can be uncapped or carry an explicit GM override.
+      // Deriving or reopening the actor must not silently spend that balance.
+      current: runtime ? nonNegInt(item.current, max) : Math.min(max, nonNegInt(item.current, max)),
       ...(color ? { color } : {}),
       ...(effect ? { effect } : {}),
       ...(item.showInHud !== undefined ? { showInHud: item.showInHud !== false } : {}),
@@ -202,14 +193,18 @@ function normalizeSkills(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.filter(item => item && typeof item === 'object').map((item, index) => {
     const id = cleanText(item.id, `skill-${index + 1}`);
-    const ability = PF1E_ABILITY_IDS.includes(String(item.ability)) ? String(item.ability) : 'int';
+    const name = cleanText(item.name || item.label,'');
+    const ability = PF1E_ABILITY_IDS.includes(item.ability) ? item.ability : '';
+    const key = (!name || !ability) && standardSkillId({id,name});
+    const defaults = key && careerSkill(key);
     return {
       id,
-      name: cleanText(item.name || item.label, id),
-      ability,
+      name: name || defaults?.name || id,
+      ability: ability || defaults?.ability || 'int',
       ranks: nonNegInt(item.ranks, 0),
       classSkill: item.classSkill === true,
       misc: intOr(item.misc, 0),
+      ...(typeof item.icon==='string' && item.icon.trim() ? {icon:item.icon.trim()} : {}),
     };
   });
 }
@@ -581,11 +576,17 @@ export function normalizePf1eSystem(rawSystem = {}) {
     };
   }
 
-  const runtimeHealthRaw = rawRuntime.health && typeof rawRuntime.health === 'object' ? rawRuntime.health : null;
+  // Pre-runtime character imports kept the active values next to health.max.
+  const storedHealth = plainObject(rawRuntime.health);
+  const currentHp = storedHitPoints(storedHealth.current, storedHealth.simpleCurrent, rawHealth.current, rawHealth.simpleCurrent);
+  if (currentHp != null) storedHealth.current = currentHp;
+  for (const key of ['temp','nonlethal','maxOverride','stabilizedAt','mode','wounds']) {
+    if (rawHealth[key] != null && !Object.hasOwn(storedHealth, key)) storedHealth[key] = rawHealth[key];
+  }
   const healthStorageMax = Math.max(
     healthBaseMax,
-    nonNegInt(runtimeHealthRaw?.maxOverride, 0),
-    intOr(runtimeHealthRaw?.current, 0),
+    nonNegInt(storedHealth.maxOverride, 0),
+    currentHp ?? 0,
   );
 
   const size = PF1E_SIZES[String(source.identity?.size || source.size || 'medium')]
@@ -647,15 +648,15 @@ export function normalizePf1eSystem(rawSystem = {}) {
       }
       : {}),
     tokenAppearance,
-    ...(Array.isArray(source.hudPins) ? { hudPins: normalizeHudPins(source.hudPins) } : {}),
+    ...normalizeHudPreferences(source),
     notes: typeof source.notes === 'string' ? source.notes : '',
     runtime: {
       ...rawRuntime,
       attributeAdjustments: clone(plainObject(rawRuntime.attributeAdjustments)),
       resources: runtimeResources,
-      customResources: normalizeResources(rawRuntime.customResources),
+      customResources: normalizeResources(rawRuntime.customResources, { runtime: true }),
       spellSlots: runtimeSpellSlots(rawRuntime.spellSlots, spellcasting.spellSlots),
-      health: PF1E_HEALTH.normalizeRuntime(runtimeHealthRaw, {
+      health: PF1E_HEALTH.normalizeRuntime(storedHealth, {
         max: healthStorageMax,
         current: healthBaseMax,
       }),
@@ -1470,10 +1471,14 @@ export function derivePf1eActor(actor, context = {}) {
   const globalSkillSources = effectSourcesFor(normalizedActor, 'system.checks.skills', effectCtx);
   const skillGlobalPenalty = aggregateFor(normalizedActor, 'system.checks.skills', 0, [], effectCtx).result;
   const named = indexSkillEffects(effectCtx.sources,form,context.previewSkillPaths,active);
-  const skills = grantedSkills(system, role.skills,named).map(skill => {
+  const knownSkills = grantedSkills(system, role.skills, named);
+  const choices = bindSkillChoices(role.skills,knownSkills);
+  const skills = (context.includeStandardSkills ? sheetSkills(knownSkills) : knownSkills).map(skill => {
     const name = namedSkillId(skill);
     const applied = named.size && named.get(name);
-    const benefits = skillBenefits(role.skills, skill, abilities, gear.penalty);
+    const benefits = skillBenefits(role.skills, skill, abilities, gear.penalty, choices.get(skill));
+    const careerSources = skillClasses(system, skill);
+    const classSkill = careerSources.length > 0 || benefits.classSkill;
     if (skill.ranks && name?.startsWith('knowledge') && statuses.has('pf1e-spell-heightened-awareness')) {
       benefits.sources.push({sourceId:'status:heightened-awareness',label:'警觉 · 受训知识',value:2,mode:'add',bonusType:'competence'});
     }
@@ -1481,7 +1486,7 @@ export function derivePf1eActor(actor, context = {}) {
       benefits.sources.push({ sourceId:'size:skill',label:'体型变化',mode:'add',bonusType:'size',
         value: -sizeChange * (name === 'stealth' ? 4 : 2) });
     }
-    if (statuses.has('pf1e-power-ki-stealth') && skill.name === '隐匿') {
+    if (statuses.has('pf1e-power-ki-stealth') && name === 'stealth') {
       benefits.sources.push({ sourceId:'power:ki-stealth', label:'气 · 隐匿', value:4, mode:'add', bonusType:'insight' });
     }
     const abMod = abilities[benefits.ability]?.mod ?? 0;
@@ -1491,7 +1496,7 @@ export function derivePf1eActor(actor, context = {}) {
         if (bonus) benefits.sources.push({ ...bonus, sourceId: e.id, label: '神能 · 力量' });
       }
     }
-    const classBonus = benefits.classSkill && skill.ranks > 0 ? 3 : 0;
+    const classBonus = classSkill && skill.ranks > 0 ? 3 : 0;
     const baseTotal = abMod + skill.ranks + classBonus + skill.misc;
     const normal = [...globalSkillSources, ...benefits.sources, ...(applied?.general || [])];
     const calculate = sources=>aggregateFor(normalizedActor, `system.skills.${skill.id}`, baseTotal,sources,effectCtx);
@@ -1503,7 +1508,9 @@ export function derivePf1eActor(actor, context = {}) {
     return {
       ...(uses && {uses}),
       ...skill,
-      ...(benefits.trained.length && { classSkill: true, baseClassSkill: skill.classSkill, classSkillSources: benefits.trained }),
+      ...((benefits.trained.length || careerSources.length) && {
+        classSkill, baseClassSkill: skill.classSkill, classSkillSources: [...new Set([...careerSources, ...benefits.trained])],
+      }),
       ...(benefits.allowUntrained && { allowUntrained: true }),
       ...(benefits.ability !== skill.ability && { ability: benefits.ability, baseAbility: skill.ability }),
       abilityMod: abMod,
@@ -1629,6 +1636,7 @@ export function derivePf1eActor(actor, context = {}) {
       details: saves,
     },
     checks: {
+      ...(context.includeStandardSkills && { includesStandardSkills:true }),
       saves: SAVE_DEFS.map(def => ({
         id: def.id,
         name: def.label,
@@ -1805,6 +1813,13 @@ function explicitInstanceDelta(baseActor, resolvedActor, context = {}) {
 
 function normalizePf1eInstanceDelta(baseActor, delta, context = {}) {
   const merged = mergeValue(baseActor, plainObject(delta));
+  // A detached legacy record describes this instance. Resolve it before an
+  // inherited HP value can mask the instance's own remaining health.
+  const own = delta?.system?.runtime?.health;
+  if (own && storedHitPoints(own.current) == null &&
+      (storedHitPoints(own.simpleCurrent) != null || (own.mode === 'wound-track' && own.wounds))) {
+    merged.system.runtime.health = clone(own);
+  }
   merged.id = baseActor.id;
   merged.system = normalizePf1eSystem(merged.system);
   // Stored effect references do not contain their world definitions. Clamping a
@@ -1914,6 +1929,7 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
       return { changed: false, blocked: 'document_field_conflict' };
     }
   }
+  if (HUD_OPERATIONS.includes(type)) return applyHudLayoutOperation(actor.system, operation);
   if (type.startsWith('casting.') || type.startsWith('spellSlot.') && (actor.system.spellcasting.sources?.length
     || actor.system.spellcasting.migrationRequired || operation.castingSourceId)) {
     return castingOperation(actor.system, operation, context);
@@ -1935,23 +1951,34 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     const custom = actor.system.runtime.customResources.find(item => item.id === resourceId);
     const builtIn = actor.system.resources.find(item => item.id === resourceId);
     if (!custom && !builtIn) return { changed: false, blocked: 'resource_not_found' };
+    if (type === 'resource.step') {
+      const pool = derivePf1eActor(actor, context).resources.find(res => res.id === resourceId);
+      const saved = custom || actor.system.runtime.resources[resourceId];
+      if (!pool || !saved) return { changed: false, blocked: 'resource_not_found' };
+      const next = steppedResourceValue(saved.current, pool, intOr(operation.amount, 0));
+      if (next === null) return { changed: false, blocked: 'resource_step_modified' };
+      saved.current = next;
+      return { changed: true, value: saved.current };
+    }
     if (custom) {
       if (type === 'resource.set-current') custom.current = nonNegInt(operation.value, custom.current);
-      else if (type === 'resource.step') custom.current = Math.max(0, custom.current + intOr(operation.amount, 0));
       else custom.max = nonNegInt(operation.value, custom.max);
       return { changed: true, value: type === 'resource.set-max' ? custom.max : custom.current };
     }
     actor.system.runtime.resources[resourceId] ||= { current: builtIn.max, maxOverride: null };
     const rt = actor.system.runtime.resources[resourceId];
     if (type === 'resource.set-current') { rt.current = nonNegInt(operation.value, rt.current); delete rt.usedExtra; }
-    else if (type === 'resource.step') rt.current = Math.max(0, rt.current + intOr(operation.amount, 0));
     else rt.maxOverride = operation.value === '' || operation.value == null ? null : nonNegInt(operation.value, builtIn.max);
     return { changed: true, value: type === 'resource.set-max' ? (rt.maxOverride ?? builtIn.max) : rt.current };
   }
   if (type === 'resource.add-custom' || type === 'resource.customUpsert') {
     const raw = operation.resource && typeof operation.resource === 'object' ? operation.resource : operation;
     const resourceId = cleanText(raw.resourceId ?? raw.id, (context.idFactory || defaultIdFactory)('res'));
+    if (resourceId === 'hp' || actor.system.resources.some(item => item.id === resourceId)) {
+      return { changed: false, blocked: 'reserved_resource_id' };
+    }
     const existingIndex = actor.system.runtime.customResources.findIndex(item => item.id === resourceId);
+    if (existingIndex >= 0 && type === 'resource.add-custom') return { changed:false, blocked:'duplicate_resource_id' };
     const existing = existingIndex >= 0 ? actor.system.runtime.customResources[existingIndex] : null;
     const max = nonNegInt(raw.max, existing?.max ?? 1);
     const currentRaw = raw.current !== undefined ? nonNegInt(raw.current, existing?.current ?? max) : (existing?.current ?? max);
@@ -1981,24 +2008,21 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     const custom = actor.system.runtime.customResources.find(item => item.id === resourceId);
     if (!custom) return { changed: false, blocked: 'resource_not_found' };
     const delta = intOr(operation.amount ?? operation.delta, 0);
-    const next = custom.current + delta;
-    custom.current = Math.max(0, custom.max > 0 ? Math.min(custom.max, next) : next);
+    const pool = derivePf1eActor(actor, context).resources.find(res => res.id === resourceId && res.custom);
+    const next = steppedResourceValue(custom.current, pool || custom, delta);
+    if (next === null) return { changed: false, blocked: 'resource_step_modified' };
+    custom.current = next;
     return { changed: true, value: custom.current };
   }
   if (type === 'resource.remove-custom' || type === 'resource.customRemove') {
     const resourceId = String(operation.resourceId ?? operation.id ?? '');
     const before = actor.system.runtime.customResources.length;
     actor.system.runtime.customResources = actor.system.runtime.customResources.filter(item => item.id !== resourceId);
-    return { changed: actor.system.runtime.customResources.length !== before };
-  }
-  if (type === 'hud.setPins') {
-    actor.system.hudPins = normalizeHudPins(operation.pins);
-    return { changed: true, value: [...actor.system.hudPins] };
-  }
-  if (type === 'hud.setMacros') {
-    const raw = Array.isArray(operation.macros) ? operation.macros : [];
-    actor.system.hudMacros = raw.slice(0, 8).map(m => (m && typeof m === 'object' ? { ...m } : null));
-    return { changed: true, value: actor.system.hudMacros };
+    const changed = actor.system.runtime.customResources.length !== before;
+    if (changed && actor.system.hudBars) {
+      actor.system.hudBars = actor.system.hudBars.filter(entry => entry.id !== `resource:${resourceId}`);
+    }
+    return { changed };
   }
   if (type === 'spellSlot.set-current' || type === 'spellSlot.step' || type === 'spellSlot.set-max') {
     const level = intOr(operation.level, -1);
@@ -2230,11 +2254,32 @@ export function applyPf1eActorOperation(actor, operation = {}, context = {}) {
     actor.system = normalizePf1eSystem(actor.system);
     return { changed: true, value: derivePf1eActor(actor, context) };
   }
+  if (type === 'skill.adjust') {
+    const { field, value, before, skillId } = operation;
+    const rows = derivePf1eActor(actor,{...context,includeStandardSkills:true}).checks.skills;
+    const row = rows.find(s=>s.id===skillId);
+    if (!row) return {changed:false,blocked:'invalid_skill_target'};
+    if (row[field]!==before) return {changed:false,blocked:'document_field_conflict'};
+    if (!skillAdjustment(row,field,value)) return {changed:false,blocked:'invalid_skill_adjustment'};
+    let skill=actor.system.skills.find(s=>s.id===row.id);
+    if (!skill) {
+      // Materialize only the row the user edited. Derived ability swaps and
+      // automatic class bonuses must not turn into permanent base values.
+      skill={id:row.id,name:row.name,ability:row.baseAbility || row.ability,
+        classSkill:false, ranks:row.ranks, misc:row.misc};
+      actor.system.skills.push(skill);
+    }
+    skill[field]=value;
+    return {changed:true,value:clone(skill)};
+  }
   if (type === 'skill.upsert') {
     const raw = plainObject(operation.skill ?? operation);
     const id = cleanText(raw.id, (context.idFactory || defaultIdFactory)('skill'));
     const next = normalizeSkills([{ ...raw, id }])[0];
     const index = actor.system.skills.findIndex(item => item.id === id);
+    if (index<0 && canonicalSkillId(id) && findSkill(actor.system.skills,id)) {
+      return {changed:false,blocked:'skill_already_known',message:'角色已登记此技能，请调整原有记录'};
+    }
     if (index < 0) actor.system.skills.push(next);
     else actor.system.skills[index] = next;
     return { changed: true, value: clone(next) };
@@ -2653,13 +2698,14 @@ export function describePf1eActorSheet(actor, context = {}) {
             title: '技能表',
             columns: ['技能', '关键属性', '总值', '受训级数', '本职'],
             rows: derived.checks.skills.map(skill => {
-              const roll = buildPf1eRollSpec(skill.total, `${skill.name}检定`, 'skill');
+              const spec = skillRoll(skill);
+              const roll = spec && { ...spec, mode:'high-roll' };
               return [
                 { value: skill.name, roll },
                 skill.ability.toUpperCase(),
                 { value: signed(skill.total), roll },
                 skill.ranks,
-                skill.classSkill ? '+3' : '—',
+                skill.classBonus ? signed(skill.classBonus) : '—',
               ];
             }),
             emptyMessage: '尚未录入技能等级。',

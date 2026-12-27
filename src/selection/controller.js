@@ -1,5 +1,4 @@
-import L from 'leaflet';
-import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
+import { latLngToWorld } from '../engine/geometry.js';
 import { tokenIdsInBounds } from './state.js';
 
 const STYLE_ID = 'rpgmap-token-selection-style';
@@ -21,15 +20,6 @@ function installStyles(documentNode) {
     }
   `;
   documentNode.head.append(style);
-}
-
-function ensureSelectionPane(map) {
-  let pane = map.getPane?.('selectionPane');
-  if (!pane) pane = map.createPane('selectionPane');
-  if (pane) {
-    pane.style.zIndex = '690';
-    pane.style.pointerEvents = 'none';
-  }
 }
 
 function mapTokens(api) {
@@ -68,10 +58,8 @@ export function createSelectionController(state, notify) {
       const shell = mapElement.closest('.app-shell') || documentNode;
       const host = mapElement.parentElement || mapElement;
       installStyles(documentNode);
-      ensureSelectionPane(api.map);
       if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';
 
-      const highlightLayer = L.layerGroup([], { pane: 'selectionPane' }).addTo(api.map);
       const baseSetTool = api.setTool.bind(api);
       let currentTool = 'pan';
       let marquee = null;
@@ -96,28 +84,8 @@ export function createSelectionController(state, notify) {
       };
       const tokens = () => mapTokens(api);
 
-      function renderSelection() {
-        highlightLayer.clearLayers();
-        const selected = new Set(state.snapshot().ids);
-        const primaryId = state.primaryId;
-        for (const tokenId of selected) {
-          const token = api.tokens.get?.(tokenId);
-          if (token?.placement !== 'map' || token.hidden === true) continue;
-          const x = Number(token.x);
-          const y = Number(token.y);
-          if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-          const primary = String(token.id) === String(primaryId);
-          L.circleMarker(worldToLatLng({ x, y }, api.mapPackage.height), {
-            pane: 'selectionPane', radius: primary ? 18 : 16,
-            color: primary ? '#176d76' : '#4e8f96', weight: primary ? 4 : 3,
-            opacity: 1, fill: false, interactive: false,
-            className: primary ? 'rpgmap-token-selected primary' : 'rpgmap-token-selected',
-          }).addTo(highlightLayer);
-        }
-      }
-
       function publish(reason = 'selection') {
-        renderSelection();
+        // The Token V2 renderer draws one moving selection ring below its injury badge.
         notify({ ...state.snapshot(), reason });
       }
 
@@ -253,10 +221,6 @@ export function createSelectionController(state, notify) {
         state.replace([id], id);
         publish('single');
       });
-      on('token:move', event => {
-        const tokenId = String(event.detail?.tokenId || event.detail?.id || '');
-        if (tokenId && state.snapshot().ids.includes(tokenId)) renderSelection();
-      });
       on('token:delete', event => {
         const id = event.detail?.tokenId || event.detail?.id;
         if (!id) return;
@@ -284,11 +248,8 @@ export function createSelectionController(state, notify) {
       });
       on('app:destroy', () => {
         destroyed = true; cleanupMarquee(); spaceHeld = false; state.clear();
-        highlightLayer.clearLayers(); api.map.removeLayer?.(highlightLayer);
         off.splice(0).forEach(dispose => dispose?.());
       });
-
-      renderSelection();
     },
   };
 }

@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-surprise",
+      "label": "措手不及",
+      "uses": [
+        {"name":"措手不及","rulesetId":"pf1e","category":"statuses","id":"pf1e-flat-footed"}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-prone",
+      "label": "仰面倒地",
+      "uses": [
+        {"name":"倒地","rulesetId":"pf1e","category":"statuses","id":"pf1e-prone"}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-shaky",
+      "label": "战栗",
+      "uses": [
+        {"name":"战栗","rulesetId":"pf1e","category":"statuses","id":"pf1e-shaken"}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-tired",
+      "label": "疲惫",
+      "uses": [
+        {"name":"疲乏","rulesetId":"pf1e","category":"statuses","id":"pf1e-fatigued"},
+        {"name":"力竭","rulesetId":"pf1e","category":"statuses","id":"pf1e-exhausted"},
+        {"name":"虚弱","rulesetId":"infinite-horror","category":"statuses","id":"status-weakened"},
+        {"name":"疲乏点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-43"},
+        {"name":"疲乏点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-43-light","family":true},
+        {"name":"疲乏点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-43-severe","family":true},
+        {"name":"疲乏点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-43-destruction","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-deaf",
+      "label": "耳聋",
+      "uses": [
+        {"name":"耳聋","rulesetId":"pf1e","category":"statuses","id":"pf1e-deafened"},
+        {"name":"耳鸣点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-44"},
+        {"name":"耳鸣点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-44-light","family":true},
+        {"name":"耳鸣点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-44-severe","family":true},
+        {"name":"耳鸣点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-44-destruction","family":true}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-spike",
+      "label": "尖刺足伤",
+      "uses": [
+        {"name":"尖刺足伤","rulesetId":"pf1e","category":"statuses","id":"pf1e-spike-wound"},
+        {"name":"跛行","rulesetId":"pf1e","category":"statuses","id":"pf1e-lame"}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-orb",
+      "label": "水牢束缚",
+      "uses": [
+        {"name":"水牢束缚","rulesetId":"pf1e","category":"statuses","id":"pf1e-orb"}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-sick",
+      "label": "恶心反胃",
+      "uses": [
+        {"name":"恶心","rulesetId":"pf1e","category":"statuses","id":"pf1e-sickened"},
+        {"name":"反胃","rulesetId":"pf1e","category":"statuses","id":"pf1e-nauseated"},
+        {"name":"恶心点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-36"},
+        {"name":"恶心点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-36-light","family":true},
+        {"name":"恶心点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-36-severe","family":true},
+        {"name":"恶心点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-36-destruction","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-stunned",
+      "label": "震慑",
+      "uses": [
+        {"name":"震慑","rulesetId":"pf1e","category":"statuses","id":"pf1e-stunned"},
+        {"name":"眩晕点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-40"},
+        {"name":"眩晕点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-40-light","family":true},
+        {"name":"眩晕点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-40-severe","family":true},
+        {"name":"眩晕点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-40-destruction","family":true}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-stone",
+      "label": "石化",
+      "uses": [
+        {"name":"石化","rulesetId":"pf1e","category":"statuses","id":"pf1e-petrified"},
+        {"name":"晶化点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-37"},
+        {"name":"晶化点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-37-light","family":true},
+        {"name":"晶化点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-37-severe","family":true},
+        {"name":"晶化点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-37-destruction","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-unconscious",
+      "label": "昏迷",
+      "uses": [
+        {"name":"昏迷","rulesetId":"pf1e","category":"statuses","id":"pf1e-unconscious"},
+        {"name":"失能","rulesetId":"infinite-horror","category":"statuses","id":"status-incapacitated"},
+        {"name":"昏迷 / 倒地","rulesetId":"pf1e","category":"statuses","id":"derived-unconscious","family":true},
+        {"name":"昏迷","rulesetId":"infinite-horror","category":"statuses","id":"derived-unconscious","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-paralyzed",
+      "label": "麻痹",
+      "uses": [
+        {"name":"麻痹","rulesetId":"pf1e","category":"statuses","id":"pf1e-paralyzed"},
+        {"name":"麻痹点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-38"},
+        {"name":"麻痹点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-38-light","family":true},
+        {"name":"麻痹点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-38-severe","family":true},
+        {"name":"麻痹点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-38-destruction","family":true}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-injury",
+      "label": "属性伤害",
+      "uses": [
+        {"name":"力量伤害","rulesetId":"pf1e","category":"statuses","id":"pf1e-injury-str","family":true},
+        {"name":"敏捷伤害","rulesetId":"pf1e","category":"statuses","id":"pf1e-injury-dex","family":true},
+        {"name":"体质伤害","rulesetId":"pf1e","category":"statuses","id":"pf1e-injury-con","family":true},
+        {"name":"智力伤害","rulesetId":"pf1e","category":"statuses","id":"pf1e-injury-int","family":true},
+        {"name":"感知伤害","rulesetId":"pf1e","category":"statuses","id":"pf1e-injury-wis","family":true},
+        {"name":"魅力伤害","rulesetId":"pf1e","category":"statuses","id":"pf1e-injury-cha","family":true},
+        {"name":"剧痛点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-39","family":true},
+        {"name":"瘫痪边缘（0 HP）","rulesetId":"pf1e","category":"statuses","id":"derived-disabled","family":true},
+        {"name":"A 伤势","rulesetId":"infinite-horror","category":"statuses","id":"derived-wound-a","family":true},
+        {"name":"剧痛点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-39-light","family":true},
+        {"name":"剧痛点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-39-severe","family":true},
+        {"name":"剧痛点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-39-destruction","family":true}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-wither",
+      "label": "属性吸取",
+      "uses": [
+        {"name":"力量吸取","rulesetId":"pf1e","category":"statuses","id":"pf1e-drain-str"},
+        {"name":"敏捷吸取","rulesetId":"pf1e","category":"statuses","id":"pf1e-drain-dex"},
+        {"name":"体质吸取","rulesetId":"pf1e","category":"statuses","id":"pf1e-drain-con"},
+        {"name":"智力吸取","rulesetId":"pf1e","category":"statuses","id":"pf1e-drain-int"},
+        {"name":"感知吸取","rulesetId":"pf1e","category":"statuses","id":"pf1e-drain-wis"},
+        {"name":"魅力吸取","rulesetId":"pf1e","category":"statuses","id":"pf1e-drain-cha"}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-loss",
+      "label": "负向等级",
+      "uses": [
+        {"name":"永久负向等级","rulesetId":"pf1e","category":"statuses","id":"pf1e-level-loss"},
+        {"name":"暂时负向等级","rulesetId":"pf1e","category":"statuses","id":"pf1e-level-loss-temp"},
+        {"name":"待豁免负向等级","rulesetId":"pf1e","category":"statuses","id":"pf1e-level-loss-save"}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-stabilize",
+      "label": "伤势稳定",
+      "uses": [
+        {"name":"伤势稳定","rulesetId":"pf1e","category":"statuses","id":"pf1e-stabilized"},
+        {"name":"救死师","rulesetId":"pf1e","category":"actions","id":"pf1e-power-stabilize"}
+      ]
+    }
+  }
+}

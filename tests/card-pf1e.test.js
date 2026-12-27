@@ -13,7 +13,7 @@ import { registerPf1eActions } from '../src/rulesets/pf1e/action-index.js';
 import { registerPf1eSpells } from '../src/rulesets/pf1e/spell-index.js';
 import { classRules } from '../src/rulesets/pf1e/class-library.js';
 import { featureCatalogue, featureRule } from '../src/rulesets/pf1e/gear.js';
-import { PF1E_SKILL_PRESETS } from '../src/rulesets/pf1e/ui-config.js';
+import { legacyPfSkills } from './fixtures/legacy-pf1e-skills.js';
 import { standardSkills, skillKey } from '../src/rulesets/pf1e/careers.js';
 import { castingDefinition } from '../src/rulesets/pf1e/casting-lists.js';
 import { spellLevelFor } from '../src/rulesets/pf1e/casting.js';
@@ -158,7 +158,7 @@ test('all learnable built-ins survive one-card learning, save, native link looku
 test('standard skills borrow the 17 old aliases and retain ranks, ids and training on reload and removal',() => {
   const actor = fresh(), skills = pack('skills');
   assert.deepEqual(ids(skills.cards),new Set(Object.keys(standardSkills)));
-  actor.system.skills = PF1E_SKILL_PRESETS.map((s,i)=>({...s,ranks:i+1,classSkill:true,misc:1}));
+  actor.system.skills = legacyPfSkills.map((s,i)=>({...s,ranks:i+1,classSkill:true,misc:1}));
   const before = structuredClone(actor.system.skills);
   const original = catalogue(records,library,actor);
   assert.equal(original.search({state:'owned',kind:'check'}).length,17);

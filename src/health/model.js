@@ -1,3 +1,5 @@
+import { healthBand, healthBandColor } from './injury.js';
+
 function presentation(ruleset) {
   return ruleset?.health?.presentation || {};
 }
@@ -9,13 +11,19 @@ function compactHealthSummary(state, view) {
   const current = Number(state?.current);
   const max = Number(state?.max);
   if (segments.length > 1 || !Number.isFinite(current) || !Number.isFinite(max) || max <= 0) return '';
-  return `${Math.max(0, current)}/${Math.max(0, max)}`;
+  return `${current}/${max}`;
 }
 
 function normalizeHealthView(state, view) {
   const source = view && typeof view === 'object' ? view : {};
+  const band = healthBand(state);
   return {
     ...source,
+    band,
+    ...(Array.isArray(source.segments) && {
+      segments: source.segments.map(segment => ['current','healthy'].includes(segment?.id)
+        ? { ...segment, color: healthBandColor(band, segment.color || '#4b9f69') } : segment),
+    }),
     compactSummary: compactHealthSummary(state, source),
   };
 }

@@ -1,4 +1,6 @@
 import { rollDice } from '../../dice/evaluator.js';
+import { feetToMeters } from '../../measurement/units.js';
+import { sameMovementRound } from '../../movement/model.js';
 import { availablePools } from './wards.js';
 import { hasFeat } from './gear.js';
 import { namedSkillId } from './skill-checks.js';
@@ -9,14 +11,16 @@ export function registerReactions(power, buff) {
   const grant = (rounds = 1) => ({ modifier: { ...buff([], rounds).modifier, recipient: 'caster' } });
   power('ride', 'chm-feat-骑乘战斗', null, '骑乘战斗', () => ({
     reaction: 'ride',
+    turnKind: 'free',
     targeting: other,
     rangeMeters: 1.5,
     free: true,
     effects: buff([]),
-    note: '选择正在骑乘的坐骑。预先同意在它下一次被命中时，使用直觉动作尝试骑术检定。每轮一次。',
+    note: '预先指定坐骑不消耗动作。坐骑下一次被命中时自动尝试骑术检定，每轮一次。触发时的直觉动作由 GM 核对。',
   }));
   power('watch', 'chm-trait-警戒之眼', null, '警戒之眼', () => ({
     reaction: 'watch',
+    turnKind: 'free',
     targeting: other,
     free: true,
     effects: grant(null),
@@ -24,23 +28,63 @@ export function registerReactions(power, buff) {
   }));
   power('spring', 'chm-feat-跳跃攻击', null, '跳跃攻击', () => ({
     reaction: 'spring',
+    turnKind: 'full',
     targeting: other,
     free: true,
     effects: grant(),
-    note: '全回合动作，选择本回合开始时未与你邻接的对手。按规划移动，到达攻击点后用单次近战攻击，再完成剩余移动。',
+    note: '全回合动作，选择本回合开始时未与你邻接的对手。先移动至少 10 尺，可对该对手近战攻击一次，再完成剩余移动。',
   }));
   power('withdraw', 'chm-trait-谨慎战士', null, '谨慎撤退', () => ({
     reaction: 'withdraw',
+    turnKind: 'full',
     free: true,
     effects: buff([]),
-    note: '撤退时离开的前两格不视为受可见对手威胁。不可见的对手仍可能借机。请按路线移动。',
+    note: '全回合动作，最多移动两倍速度。前两格不受可见对手威胁，不可见的对手仍可能借机。',
   }));
 }
+
+// Bind an included move to the actual activation. Linked tokens can share
+// effects, and one-round effects may outlive the acting token's turn.
+function movementGrant(combat, caster) {
+  if (combat?.state !== 'active' || combat.turnHidden ||
+      combat.combatants[combat.turnIndex]?.tokenId !== caster.id) return null;
+  const moved = caster.movement?.traveledMeters;
+  return {
+    combatId: combat.id, round: combat.round, tokenId: caster.id, actorId: caster.actorId, linked: caster.actorLink !== false,
+    startMeters: sameMovementRound(caster.movement?.turnKey, combat) && Number.isFinite(moved) ? Math.max(0, moved) : 0,
+  };
+}
+
+export function includedMovement({ effects, scene, token, combat, traveledMeters, usage }) {
+  if (!usage.standard || !usage.move || usage.round !== combat.round || combat.state !== 'active' ||
+      combat.turnHidden || combat.combatants[combat.turnIndex]?.tokenId !== token.id) return null;
+  const current = kind => availablePools(effects, kind).find(({ source }) => {
+    const pool = source.pool;
+    return source.authoritativeAction === true && source.resolutionId && source.actionId === 'pf1e-power-' + kind &&
+      pool.sceneId === scene.id && pool.combatId === combat.id && pool.round === combat.round &&
+      pool.tokenId === token.id && pool.actorId === token.actorId && pool.linked === (token.actorLink !== false);
+  });
+  if (current('withdraw')) return { speeds: 2 };
+  const effect = current('spring');
+  if (!effect) return null;
+  const { pool: spring, resolutionId } = effect.source;
+  // Terrain costs count against movement, but only actual distance qualifies
+  // for the strike. Rebinding the targeted token cannot transfer that strike.
+  if (!usage.includedAttack && traveledMeters - spring.startMeters + 1e-9 >= feetToMeters(10) &&
+      scene.tokens.some(t => t.id === spring.against && t.placement === 'map' &&
+        t.actorId === spring.againstActorId && (t.actorLink !== false) === spring.againstLinked)) {
+    return { speeds: 1, attackTargetId: spring.against, label: '跳跃攻击 · 整轮内近战', parentCast: resolutionId };
+  }
+  return { speeds: 1 };
+}
+
 const number = (id, label, value, min = -1000, max = 1000) => ({ id, label, value, min, max, step: 1 });
 export function prepareReaction(profile, { actor, caster, target, stats, combat, sceneId, values, issue }) {
   const { reaction } = profile;
   const speed = stats.combat.speedFeet;
   if (reaction === 'withdraw') {
+    const grant = movementGrant(combat, caster);
+    if (grant) profile.reactionPool = { kind: reaction, sceneId, initial: 1, remaining: 1, ...grant };
     profile.calculation = {
       max: speed * 2,
       safe: 2,
@@ -72,6 +116,10 @@ export function prepareReaction(profile, { actor, caster, target, stats, combat,
   )
     issue('ability_target', '请指定一个不同的目标');
   const pool = { kind: reaction, sceneId, against: target.id, initial: 1, remaining: 1 };
+  if (reaction === 'spring') {
+    const grant = movementGrant(combat, caster);
+    if (grant) Object.assign(pool, grant, { againstActorId: target.actorId, againstLinked: target.actorLink !== false });
+  }
   if (reaction === 'watch') {
     const actual = combat?.combatants?.find((c) => c.tokenId === target.id)?.initiative;
     if (!Number.isFinite(actual)) issue('initiative_required', '请先在先攻栏记录对手的先攻结果');

@@ -1,16 +1,14 @@
 import { escapeHtml } from '../ui/html.js';
 import { describeHealth, healthModeOptions, healthOperationPresentation } from './model.js';
+import { isHealthRestricted } from './injury.js';
 
 const STYLE_ID = 'rpgmap-ruleset-health-instance-ui-style';
-
 
 function installStyles(documentNode) {
   if (!documentNode?.head || documentNode.getElementById(STYLE_ID)) return;
   const style = documentNode.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    [data-marker-instance-drawer] [data-marker-instance-health] { display:none !important; }
-    .marker-instance-row.ruleset-health-row { grid-template-columns:auto minmax(110px,1fr) !important; align-items:start !important; }
     .marker-instance-health-fields { grid-column:2/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); gap:6px; width:100%; }
     .marker-instance-health-field { display:grid; grid-template-columns:auto minmax(44px,1fr); align-items:center; gap:4px; min-width:0; font-size:10px; color:#617073; }
     .marker-instance-health-field > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -33,7 +31,8 @@ function tokenById(api, tokenId) {
   return (api.tokens?.list?.() || []).find(token => String(token?.id) === String(tokenId)) || null;
 }
 
-function healthPresentation(api, tokenId) {
+function healthPresentation(api, tokenId, token = tokenById(api, tokenId)) {
+  if (!token || isHealthRestricted(token)) return null;
   try {
     const state = api.health?.resolveToken?.(tokenId) || null;
     return state ? { state, view: describeHealth(state, { ruleset: api.ruleset }) } : null;
@@ -79,13 +78,13 @@ function operationTypeControl(operation, ruleset) {
   };
 }
 
-function batchControlsHtml(ruleset) {
+function batchControlsHtml(ruleset, key) {
   const damage = operationTypeControl('damage', ruleset);
   const healing = operationTypeControl('healing', ruleset);
-  return `<div class="marker-health-batch" data-ruleset-health-batch-controls>
+  return `<div class="marker-health-batch" data-ruleset-health-batch-controls="${escapeHtml(key)}">
     <div class="marker-health-batch-row"><input type="number" min="1" step="1" value="1" data-ruleset-health-amount="damage" aria-label="${escapeHtml(damage.config.inputPlaceholder || '伤害数量')}">${damage.html}<button type="button" class="small-button danger" data-ruleset-health-batch="damage" data-default-type="${escapeHtml(damage.defaultType)}">${escapeHtml(damage.config.batchLabel || '批量伤害')}</button></div>
     <div class="marker-health-batch-row"><input type="number" min="1" step="1" value="1" data-ruleset-health-amount="healing" aria-label="${escapeHtml(healing.config.inputPlaceholder || '恢复数量')}">${healing.html}<button type="button" class="small-button" data-ruleset-health-batch="healing" data-default-type="${escapeHtml(healing.defaultType)}">${escapeHtml(healing.config.batchLabel || '批量恢复')}</button></div>
-    <div class="marker-health-batch-help">生命字段、摘要、伤害类型与恢复类型均来自当前 Ruleset 的 Health Presentation；此面板不识别或硬编码任何具体规则的生命体系。</div>
+    <div class="marker-health-batch-help">勾选要调整的棋子。每个棋子按自身的生命规则结算。</div>
   </div>`;
 }
 
@@ -98,18 +97,16 @@ function canControlToken(api, token) {
 export function createHealthInstanceUi() {
   return {
     register(api) {
-      if (!api.health || !api.selection) return;
+      const markerPanel = api.uiPanels?.get?.('markers');
+      if (!api.health || !markerPanel) return;
       const mapElement = api.map.getContainer();
       const documentNode = mapElement.ownerDocument || document;
       const windowNode = documentNode.defaultView || globalThis;
-      const markerPanel = api.uiPanels?.get?.('markers') || null;
-      const mapHost = mapElement.parentElement || documentNode.body;
       installStyles(documentNode);
 
       let scheduled = false;
       let destroyed = false;
       const off = [];
-      const observers = [];
 
       function selectedDrawerTokenIds(drawer) {
         return [...(drawer?.querySelectorAll?.('[data-marker-instance-check]:checked') || [])]
@@ -118,22 +115,31 @@ export function createHealthInstanceUi() {
       }
 
       function decorateInstanceDrawer() {
-        const drawer = markerPanel?.querySelector?.('[data-marker-instance-drawer]');
+        const drawer = markerPanel.querySelector('[data-marker-instance-drawer]');
         if (!drawer) return;
 
         for (const row of drawer.querySelectorAll('[data-marker-instance-row]')) {
           const tokenId = String(row.dataset.markerInstanceRow || '');
           const token = tokenById(api, tokenId);
-          const presentation = healthPresentation(api, tokenId);
-          if (!token || !presentation) continue;
+          if (!token || isHealthRestricted(token, api.tokens.getActor?.(token.actorId))) {
+            row.remove();
+            continue;
+          }
+          const presentation = healthPresentation(api, tokenId, token);
+          if (!presentation) {
+            row.querySelector('[data-ruleset-health-fields]')?.remove();
+            const detail = row.querySelector('small');
+            if (detail?.dataset.rulesetHealthBase != null && detail.textContent !== detail.dataset.rulesetHealthBase) {
+              detail.textContent = detail.dataset.rulesetHealthBase;
+            }
+            continue;
+          }
 
-          row.classList.add('ruleset-health-row');
-          row.querySelectorAll('[data-marker-instance-health]').forEach(input => input.remove());
           const controlled = canControlToken(api, token);
           const fields = editableFields(presentation.view);
           const modeControl = modeHtml(api, presentation.state, tokenId, !controlled);
           const signature = JSON.stringify([
-            presentation.state?.mode,
+            api.ruleset?.id, controlled, modeControl, presentation.state?.mode,
             ...fields.map(field => [field.id, field.label, field.value, field.min, field.max]),
           ]);
           let host = row.querySelector('[data-ruleset-health-fields]');
@@ -154,7 +160,7 @@ export function createHealthInstanceUi() {
 
           const detail = row.querySelector('small');
           if (detail) {
-            if (!detail.dataset.rulesetHealthBase) detail.dataset.rulesetHealthBase = detail.textContent || '';
+            detail.dataset.rulesetHealthBase ??= detail.textContent || '';
             detail.classList.add('marker-instance-health-summary');
             const prefix = [presentation.view.summary, presentation.view.status].filter(Boolean).join(' · ');
             const nextText = [prefix, detail.dataset.rulesetHealthBase].filter(Boolean).join(' · ');
@@ -162,43 +168,19 @@ export function createHealthInstanceUi() {
           }
         }
 
-        if (!drawer.querySelector('[data-ruleset-health-batch-controls]')) {
+        const controls = drawer.querySelector('[data-ruleset-health-batch-controls]');
+        const key = JSON.stringify([api.ruleset?.id, api.ruleset?.version]);
+        if (controls?.dataset.rulesetHealthBatchControls !== key) {
+          controls?.remove();
           const toolbar = drawer.querySelector('.marker-instance-toolbar');
-          toolbar?.insertAdjacentHTML('afterend', batchControlsHtml(api.ruleset));
+          toolbar?.insertAdjacentHTML('afterend', batchControlsHtml(api.ruleset, key));
         }
-      }
-
-      function decorateTokenSummary() {
-        const summary = mapHost?.querySelector?.('.selected-token-summary');
-        if (!summary || summary.hidden) return;
-        const body = summary.querySelector('.selected-token-summary-body');
-        if (!body) return;
-        const tokenId = String(api.selection.getPrimaryTokenId?.() || api.selection.getSelectedTokenIds?.()?.[0] || '');
-        if (!tokenId) return;
-        const presentation = healthPresentation(api, tokenId);
-        const spans = [...body.children].filter(child => child.tagName === 'SPAN');
-        let healthLine = body.querySelector('[data-ruleset-health-summary]');
-        for (const span of spans.slice(1)) {
-          if (span !== healthLine) span.remove();
-        }
-        if (!presentation) {
-          healthLine?.remove();
-          return;
-        }
-        if (!healthLine) {
-          healthLine = documentNode.createElement('span');
-          healthLine.dataset.rulesetHealthSummary = '';
-          body.append(healthLine);
-        }
-        const nextText = `生命 ${presentation.view.compactSummary || presentation.view.summary || '—'}`;
-        if (healthLine.textContent !== nextText) healthLine.textContent = nextText;
       }
 
       function decorate() {
         scheduled = false;
         if (destroyed) return;
         decorateInstanceDrawer();
-        decorateTokenSummary();
       }
 
       function scheduleDecorate() {
@@ -208,12 +190,14 @@ export function createHealthInstanceUi() {
         else windowNode.setTimeout(decorate, 0);
       }
 
-      markerPanel?.addEventListener('change', async event => {
+      async function change(event) {
         const modeSelect = event.target.closest?.('[data-ruleset-health-mode]');
         if (modeSelect) {
           const tokenId = String(modeSelect.dataset.tokenId || '');
           const token = tokenById(api, tokenId);
-          if (!token) return;
+          const modes = healthModeOptions({ruleset:api.ruleset});
+          if (modeSelect.disabled || !token || !canControlToken(api,token) || isHealthRestricted(token) ||
+              modes.length < 2 || !modes.some(mode => String(mode.id) === modeSelect.value)) return;
           modeSelect.disabled = true;
           try {
             await api.health.setMode(token.actorId, modeSelect.value, { tokenId });
@@ -232,7 +216,7 @@ export function createHealthInstanceUi() {
         const token = tokenById(api, tokenId);
         const presentation = healthPresentation(api, tokenId);
         const field = editableFields(presentation?.view).find(item => String(item.id) === String(input.dataset.rulesetHealthField));
-        if (!token || !field) return;
+        if (input.disabled || !token || !field || !canControlToken(api,token)) return;
         const value = Number(input.value);
         if (!Number.isFinite(value)) return;
         input.disabled = true;
@@ -246,9 +230,9 @@ export function createHealthInstanceUi() {
           input.disabled = false;
           scheduleDecorate();
         }
-      });
+      }
 
-      markerPanel?.addEventListener('click', async event => {
+      async function click(event) {
         const button = event.target.closest?.('[data-ruleset-health-batch]');
         if (!button) return;
         event.preventDefault();
@@ -278,39 +262,22 @@ export function createHealthInstanceUi() {
           button.disabled = false;
           scheduleDecorate();
         }
-      });
+      }
 
+      markerPanel.addEventListener('change', change);
+      markerPanel.addEventListener('click', click);
       const MutationObserverCtor = windowNode.MutationObserver || globalThis.MutationObserver;
-      if (MutationObserverCtor && markerPanel) {
-        const observer = new MutationObserverCtor(scheduleDecorate);
-        observer.observe(markerPanel, { childList: true, subtree: true });
-        observers.push(observer);
-      }
-      if (MutationObserverCtor && mapHost) {
-        const observer = new MutationObserverCtor(records => {
-          // Ruins, Fog and map layers share this host. Their DOM updates do not
-          // change health; observe only the selected Token summary and its
-          // insertion/removal. Health/selection events still refresh directly.
-          const inSummary = node => (node?.nodeType === 3 ? node.parentElement : node)
-            ?.closest?.('.selected-token-summary');
-          const containsSummary = node => node?.matches?.('.selected-token-summary')
-            || node?.querySelector?.('.selected-token-summary');
-          if (records.some(record => inSummary(record.target)
-            || [...record.addedNodes, ...record.removedNodes].some(containsSummary))) scheduleDecorate();
-        });
-        observer.observe(mapHost, { childList: true, subtree: true });
-        observers.push(observer);
-      }
-
-      const selectionOff = api.selection.subscribe?.(scheduleDecorate);
-      if (selectionOff) off.push(selectionOff);
-      for (const eventName of ['health:change', 'token:create', 'token:delete', 'state:import']) {
+      const observer = MutationObserverCtor && new MutationObserverCtor(scheduleDecorate);
+      observer?.observe(markerPanel, { childList: true, subtree: true });
+      for (const eventName of ['health:change', 'token:create', 'token:delete', 'token:property-change', 'state:import']) {
         const dispose = api.on?.(eventName, scheduleDecorate);
         if (dispose) off.push(dispose);
       }
       const destroyOff = api.on?.('app:destroy', () => {
         destroyed = true;
-        observers.forEach(observer => observer.disconnect());
+        observer?.disconnect();
+        markerPanel.removeEventListener('change', change);
+        markerPanel.removeEventListener('click', click);
         off.splice(0).forEach(dispose => dispose?.());
       });
       if (destroyOff) off.push(destroyOff);

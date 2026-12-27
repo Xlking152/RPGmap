@@ -41,7 +41,7 @@ function push(state, scene, token, caster, outcome, ruleset, map, stepMeters) {
       const dest = { x:origin.x + dx*scale, y:origin.y + dy*scale };
       if (dest.x < 0 || dest.y < 0 || dest.x > map.width || dest.y > map.height ||
           crossesTrigger(scene, token, dest) || blockedByToken(scene, token, dest, map)) break;
-      if (!validate({ state, scene:stationary, ruleset, token:{ ...token, movement:null },
+      if (!validate({ state, scene:stationary, ruleset, operationType:'token.forcedMove', token:{ ...token, movement:null },
         origin:point(token), waypoints:[dest], capabilities:{canMove:true} }).valid) break;
       Object.assign(token, dest);
       moved += stepMeters;

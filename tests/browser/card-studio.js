@@ -109,8 +109,22 @@ window.runCardChecks = async () => {
   const snapshot = JSON.stringify(actor);
   const reader = openCardDetail(document,{ruleset,actor,instanceId});
   check(reader.textContent.includes(description),'Missing or truncated description');
-  check(reader.querySelectorAll('button').length === 1,'Reader has an action');
-  fits(reader);
+  const pages=[...reader.querySelectorAll('[role=tab]')];
+  check(pages.map(el=>el.textContent.trim()).join(',')==='规则原文,规则效果,角色应用,规则设置','Missing reader pages');
+  check(!reader.querySelector('.rc-face button'),'Reader prose has an action');
+  check(reader.querySelector('[data-rb-tab=origin]').getAttribute('aria-selected')==='true','Not opened on the original');
+  const surface=reader.querySelector('[role=tabpanel]');
+  for (const tab of pages) {
+    tab.click();
+    check(tab.getAttribute('aria-selected')==='true' && surface.getAttribute('aria-labelledby')===tab.id,'Wrong reader tab');
+    check(!reader.querySelector('[data-sheet-roll],[data-action-cast],[data-rc=apply]'),'Reader can execute a rule');
+    fits(reader);
+    fits(surface);
+    check(snapshot === JSON.stringify(actor),'Changing tabs modified actor');
+  }
+  check(reader.querySelector('[data-rb=copy]') && !reader.querySelector('[data-rb-module=damage]'),'Incorrect text-only settings');
+  reader.querySelector('[role=tab][aria-selected=true]').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+  check(reader.querySelector('.rc-face')?.textContent.includes(description),'Keyboard navigation lost the text');
   reader.close();
   check(snapshot === JSON.stringify(actor),'Reading modified actor');
   const custom = openPersonalization({ ...options,instanceId,onChange:plan => library.apply(actor,plan.operation).changed });

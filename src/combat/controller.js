@@ -1,4 +1,3 @@
-import L from 'leaflet';
 import { worldToLatLng } from '../engine/geometry.js';
 import {
   formatSignedBonus,
@@ -41,7 +40,7 @@ function runtimeTokenView(api, tokenId) {
         actor,
         synthetic: resolved?.synthetic === true,
         name: presentation.name || actor?.name || `Token ${token.id}`,
-        avatar: presentation.avatarDataUrl || actor?.img || null,
+        avatar: token.texture?.src || token.img || presentation.avatarDataUrl || actor?.img || actor?.prototypeToken?.texture?.src || null,
       };
     }
   }
@@ -67,15 +66,6 @@ export function captureCurrentTurnOrigin(api, combat) {
   return setCombatTurnOrigin(combat, token);
 }
 
-function ensureCombatPane(map) {
-  let pane = map.getPane?.('combatPane');
-  if (!pane) pane = map.createPane('combatPane');
-  if (pane) {
-    pane.style.zIndex = '700';
-    pane.style.pointerEvents = 'none';
-  }
-}
-
 export function createCombatController({ selection } = {}) {
   return {
     register(api) {
@@ -85,12 +75,10 @@ export function createCombatController({ selection } = {}) {
       const mapCard = mapElement.parentElement || mapElement;
       const toolbar = shell.querySelector?.('.toolbar');
       installCombatStyles(documentNode);
-      ensureCombatPane(api.map);
       if (mapCard && getComputedStyle(mapCard).position === 'static') mapCard.style.position = 'relative';
 
       const store = new CombatStore(api);
       store.load();
-      const turnLayer = L.layerGroup([], { pane: 'combatPane' }).addTo(api.map);
       let draggingCombatantId = null;
 
       const tracker = documentNode.createElement('aside');
@@ -146,32 +134,38 @@ export function createCombatController({ selection } = {}) {
         return selectedIds().filter(id => !existing.has(String(id))).length;
       }
 
-      function renderTurn() {
-        turnLayer.clearLayers();
+      function getTurnTokenId() {
         const combat = store.state.combat;
-        const current = combat?.state === 'active' ? currentCombatant(combat) : null;
-        if (!current) return;
-        const point = tokenMapPoint(api, current.tokenId);
-        if (!point) return;
-        L.circleMarker(worldToLatLng(point, api.mapPackage.height), {
-          pane: 'combatPane',
-          radius: 22,
-          color: '#c86b24',
-          weight: 4,
-          opacity: 1,
-          fillColor: '#f0a44d',
-          fillOpacity: 0.08,
-          interactive: false,
-          className: 'rpgmap-combat-current-token',
-        }).addTo(turnLayer);
+        return combat?.state === 'active' ? currentCombatant(combat)?.tokenId ?? null : null;
+      }
+
+      // With the compact initiative strip, keep the full order editor one
+      // click away. Setup still shows the editable list by default.
+      let compactCombatId;
+      function setTrackerExpanded(expanded) {
+        const list = tracker.querySelector?.('.combat-tracker-list');
+        if (!list) return;
+        list.hidden = !expanded;
+        tracker.querySelector('[data-combat-fold]').setAttribute('aria-expanded', String(expanded));
+      }
+      function toggleTracker() {
+        setTrackerExpanded(tracker.querySelector?.('.combat-tracker-list')?.hidden);
+        api.emit?.('combat:tracker', {});
       }
 
       function render(selectionOnly = false) {
         const appState = api.getState();
         const combat = store.state.combat;
-        if (!selectionOnly) renderCombatTracker(tracker, combat, appState, resolveTokenView);
+        if (!selectionOnly) {
+          renderCombatTracker(tracker, combat, appState, resolveTokenView);
+          const compact = combat?.state === 'active' && !api.ruleset?.ui?.layout &&
+            api.ruleset?.catalogue?.compendium?.checks;
+          if (compact && compactCombatId !== combat.id) setTrackerExpanded(false);
+          if (!compact && compactCombatId != null) setTrackerExpanded(true);
+          compactCombatId = compact ? combat.id : null;
+        }
         renderCombatTopbar(top, combat, appState, selectedIds().length, addableSelectedCount(), resolveTokenView);
-        renderTurn();
+        api.renderer?.setTurnToken?.(getTurnTokenId());
         applyPermissionUi();
       }
 
@@ -393,9 +387,7 @@ export function createCombatController({ selection } = {}) {
         }
         const fold = event.target.closest?.('[data-combat-fold]');
         if (fold) {
-          const list = tracker.querySelector('.combat-tracker-list');
-          list.hidden = !list.hidden;
-          fold.setAttribute('aria-expanded', String(!list.hidden));
+          toggleTracker();
           return;
         }
         const remove = event.target.closest?.('[data-combat-remove]');
@@ -477,10 +469,6 @@ export function createCombatController({ selection } = {}) {
       });
 
       selection?.subscribe?.(() => render(true));
-      api.on('token:move', event => {
-        const current = store.state.combat?.state === 'active' ? currentCombatant(store.state.combat) : null;
-        if (current && String(current.tokenId) === String(event.detail?.tokenId || event.detail?.id || '')) renderTurn();
-      });
       api.on('token:delete', event => {
         if (store.commitPending) return;
         const combat = store.state.combat;
@@ -515,12 +503,15 @@ export function createCombatController({ selection } = {}) {
 
       api.combat = Object.freeze({
         getCombat: () => store.state.combat ? structuredClone(store.state.combat) : null,
+        getTurnTokenId,
         tokenView: resolveTokenView,
         focusToken,
         nextTurn: advanceTurn,
         endCombat,
         hasToken: tokenId => Boolean(store.state.combat?.combatants?.some(item => String(item.tokenId) === String(tokenId))),
         canManage: canManageCombat,
+        toggleTracker,
+        trackerExpanded: () => tracker.querySelector?.('.combat-tracker-list')?.hidden === false,
         rerollAll: () => rerollAllInitiative(),
         setInitiative(tokenId, value) {
           if (!requireCombatManager()) return false;

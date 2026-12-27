@@ -1,4 +1,4 @@
-import { skillKey, standardSkills } from './careers.js';
+import { findSkill, skillKey, standardSkillId, standardSkills } from './careers.js';
 
 // Standard skill keys survive transfer between actors even if their sheet
 // row identifiers and display aliases differ. Personal skill IDs stay local.
@@ -36,9 +36,7 @@ const uses = {
 };
 const prefix = 'system.checks.skill.';
 export const skillPaths = new Map();
-const byName = new Map();
 for (const [id, name] of Object.entries(standardSkills)) {
-  byName.set(name, id);
   skillPaths.set(prefix + id, { id, name, label: '标准技能 · ' + name });
   for (const [purpose, title] of Object.entries(uses[id] || {})) {
     skillPaths.set(prefix + id + '.' + purpose, { id, name, purpose, title, label: name + ' · ' + title });
@@ -47,13 +45,12 @@ for (const [id, name] of Object.entries(standardSkills)) {
 export const skillTargets = [...skillPaths].map(([path, s]) => [path, s.label]);
 export const skillLabel = (path) => skillPaths.get(path)?.label;
 export function namedSkillId(skill) {
-  const key = skillKey(skill.name || skill.id);
-  return byName.get(key) || byName.get(key.split('（')[0]);
+  return standardSkillId(skill) || standardSkillId({name:skillKey(skill.name || skill.id).split('（')[0]});
 }
 export function skillResult(checks, path) {
   const spec = skillPaths.get(path);
   if (!spec) return;
-  const skill = checks.skills.find((s) => namedSkillId(s) === spec.id);
+  const skill = findSkill(checks.skills,spec.id);
   return spec.purpose ? skill?.uses?.find((u) => u.id === spec.purpose) : skill;
 }
 

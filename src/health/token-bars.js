@@ -5,6 +5,7 @@ import L from 'leaflet';
 import { worldToLatLng } from '../engine/geometry.js';
 import { tokenDiameterMeters } from '../elevation/model.js';
 import { describeHealth } from './model.js';
+import { healthBand, healthBandColor, isHealthRestricted, visibleTokenHealth } from './injury.js';
 
 const PANE = 'healthBarPane';
 const STYLE_ID = 'rpgmap-token-healthbar-v2-style';
@@ -27,30 +28,35 @@ function installStyles(documentNode) {
     .rpgmap-healthbar-marker { background:transparent !important; border:0 !important; pointer-events:none !important; }
     .rpgmap-token-resource { position:relative; display:table; left:50%; transform:translateX(-50%); margin-top:2px; padding:1px 4px; white-space:nowrap; color:#c6e9ff; border-radius:4px; background:#102438ed; font:600 10px/14px system-ui,sans-serif; }
     .rpgmap-token-healthbar { position:relative; width:54px; height:16px; display:flex; overflow:hidden; border:1px solid #182f28; border-radius:5px; background:#243536; box-shadow:0 1px 3px #0005; }
-    .rpgmap-token-healthbar > span { height:100%; min-width:0; filter:saturate(1.4) brightness(.86); }
-    .rpgmap-token-healthbar-value { position:absolute; inset:0; display:grid; place-items:center; color:#fff; font:700 11px/14px system-ui,sans-serif; text-shadow:0 1px 2px #000; }
+    .rpgmap-token-healthbar > span { height:100%; min-width:0; }
+    .rpgmap-token-healthbar > span:not(.injury) { filter:saturate(1.4) brightness(.86); }
+    .rpgmap-token-healthbar-value { position:absolute; inset:0; display:grid; place-items:center; color:#fff; font:700 11px/14px system-ui,sans-serif; text-shadow:0 1px 2px #000,0 0 3px #000; }
   `;
   documentNode.head.append(style);
 }
 
-function segment(width, color, label) {
+function segment(width, color, label, band) {
+  const fill = healthBandColor(band, color || '#4b9f69');
   return width > 0
-    ? `<span style="width:${Math.max(0, width)}%;background:${escapeHtml(color || '#4b9f69')}" title="${escapeHtml(label || '')}"></span>`
+    ? `<span${band && fill !== color ? ' class="injury"' : ''} style="width:${Math.max(0, width)}%;background:${escapeHtml(fill)}" title="${escapeHtml(label || '')}"></span>`
     : '';
 }
 
-export function barHtml(health, ruleset, band = null) {
-  if (band) {
-    const color = { 健康: '#20734e', 轻伤: '#856414', 重伤: '#a63b20', 危急: '#931f41', 倒地: '#475569' }[band];
-    if (!color) return '';
-    return `<div class="rpgmap-token-healthbar"><b class="rpgmap-token-healthbar-value" style="background:${color}">${escapeHtml(band)}</b></div>`;
-  }
+export function barHtml(health, ruleset, publicBand = null) {
+  // Older callers pass a public band as the third argument. Its only visual
+  // representation now lives on the portrait, even if stale HP was supplied.
+  if (publicBand != null) return '';
   const max = Math.max(0, Number(health?.max) || 0);
-  if (!max) return '';
+  if (!max || !Number.isFinite(max)) return '';
   const view = describeHealth(health, { ruleset });
+  const band = healthBand(health);
   const pct = value => Math.max(0, Math.min(100, (Number(value) || 0) / max * 100));
-  const segments = (view.segments || []).map(item => segment(pct(item.value), item.color, item.label)).join('');
-  const compact = String(view.compactSummary || '').trim();
+  const segments = (view.segments || []).map((item, index) =>
+    segment(pct(item.value), item.color, item.label, index === 0 ? band : null)).join('');
+  let compact = String(view.compactSummary || '').trim();
+  if (Number.isFinite(health.current) && (health.current < 0 || (!compact && view.segments?.length > 1))) {
+    compact = `${health.current}/${max}`;
+  }
   if (!segments && !compact) return '';
   return `<div class="rpgmap-token-healthbar" title="${escapeHtml(view.summary)}">${segments}${compact ? `<b class="rpgmap-token-healthbar-value">${escapeHtml(compact)}</b>` : ''}</div>`;
 }
@@ -94,10 +100,10 @@ export function createHealthTokenBars() {
       }
 
       function resourceHtml(token, id) {
-        if (token.audienceRestricted || token.publicHealthBand || api.selection?.getPrimaryTokenId?.() !== id) return '';
+        if (isHealthRestricted(token) || api.selection?.getPrimaryTokenId?.() !== id) return '';
         if (api.multiplayer?.getStatus?.()?.connected && !api.multiplayer.canControlToken?.(id)) return '';
         const resolved = api.tokens.resolveActor?.(id);
-        if (!resolved?.actor) return '';
+        if (!resolved?.actor || isHealthRestricted(token, resolved.actor, resolved.baseActor)) return '';
         const derived = resolved.derived || api.ruleset.actor.derive?.(resolved.actor, { token });
         if (!derived) return '';
         const hud = api.ruleset.ui?.hud;
@@ -119,13 +125,16 @@ export function createHealthTokenBars() {
         if (!id) return;
         const token = resolvedToken || api.tokens.get?.(id);
         if (!token || token.hidden === true || token.placement !== 'map') { removeToken(id); return; }
-        if ((token.audienceRestricted && !token.publicHealthBand) || token.audienceVisibility === 'vague' || api.renderer?.hasTokenDetails?.(id) === false
+        // A public wound label belongs to the portrait, never a proportional
+        // bar. Only an explicit pair on the projection can authorize a bar.
+        const projected = visibleTokenHealth(token);
+        if ((isHealthRestricted(token) && !projected) || api.renderer?.hasTokenDetails?.(id, { health: true }) === false
           || movingTokenIds.has(id) || api.renderer?.isTokenMoving?.(id)) { removeToken(id); return; }
         const x = Number(token.x);
         const y = Number(token.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) { removeToken(id); return; }
-        const health = token.audienceRestricted ? null : resolvedHealth === undefined ? api.health?.resolveToken?.(id) : resolvedHealth;
-        const html = barHtml(health, api.ruleset, token.audienceRestricted ? token.publicHealthBand : null);
+        const health = projected || (resolvedHealth === undefined ? api.health?.resolveToken?.(id) : resolvedHealth);
+        const html = barHtml(health, projected ? null : api.ruleset);
         const resource = resourceHtml(token, id);
         if (!html && !resource) { removeToken(id); return; }
         const tokenPixels = Math.max(44, Math.min(144, tokenDiameterMeters(token) * pixelsPerMeter()));
@@ -156,18 +165,21 @@ export function createHealthTokenBars() {
         if (destroyed) return;
         const live = new Set();
         const tokens = api.tokens.list();
-        const healthById = new Map((api.health?.resolveTokens?.(tokens.filter(token => !token.audienceRestricted).map(token => token.id)) || [])
+        const healthById = new Map((api.health?.resolveTokens?.(tokens.filter(token => !isHealthRestricted(token)).map(token => token.id)) || [])
           .map(entry => [String(entry.tokenId), entry.health]));
         for (const token of tokens) {
           const id = String(token?.id || '');
           if (!id) continue;
           live.add(id);
-          upsertToken(id, token, healthById.get(id) || null);
+          upsertToken(id, token, healthById.get(id));
         }
         for (const id of [...markers.keys()]) if (!live.has(id)) removeToken(id);
       }
 
-      function scheduleFullRender() {
+      function scheduleFullRender(event) {
+        if (['state:import', 'scene:activate', 'floor:change'].includes(event?.type)) {
+          for (const id of markers.keys()) removeToken(id);
+        }
         pendingFullRender = true;
         scheduleTokenRender();
       }
@@ -205,7 +217,8 @@ export function createHealthTokenBars() {
         const token = api.tokens.get?.(id);
         const x = Number(token?.x);
         const y = Number(token?.y);
-        if (!token || token.placement !== 'map' || !Number.isFinite(x) || !Number.isFinite(y)) {
+        if (!token || token.hidden || token.placement !== 'map' || (isHealthRestricted(token) && !visibleTokenHealth(token))
+          || !Number.isFinite(x) || !Number.isFinite(y)) {
           removeToken(id);
           return;
         }
@@ -213,7 +226,10 @@ export function createHealthTokenBars() {
       }
 
       off.push(api.on('token:create', event => scheduleTokenRender(tokenIdFromEvent(event))));
-      off.push(api.on('token:details', event => scheduleTokenRender(event.detail.id)));
+      off.push(api.on('token:details', event => {
+        if (event.detail.accessChanged) removeToken(event.detail.id);
+        scheduleTokenRender(event.detail.id);
+      }));
       off.push(api.on('token:move', moveTokenBar));
       off.push(api.on('token:delete', event => removeToken(tokenIdFromEvent(event))));
       off.push(api.on('token:size-change', event => scheduleTokenRender(tokenIdFromEvent(event))));
@@ -226,6 +242,8 @@ export function createHealthTokenBars() {
         }));
       }
       off.push(api.on('state:import', scheduleFullRender));
+      off.push(api.on('scene:activate', scheduleFullRender));
+      off.push(api.on('floor:change', scheduleFullRender));
       let primaryId = api.selection?.getPrimaryTokenId?.();
       if (api.selection?.subscribe) off.push(api.selection.subscribe(() => {
         if (primaryId) scheduleTokenRender(primaryId);

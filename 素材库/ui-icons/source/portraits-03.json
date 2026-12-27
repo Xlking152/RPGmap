@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-cobra",
+      "label": "射毒眼镜蛇",
+      "uses": [
+        {"name":"射毒眼镜蛇伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-射毒眼镜蛇"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-squid",
+      "label": "深海乌贼",
+      "uses": [
+        {"name":"巨乌贼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨乌贼","family":true},
+        {"name":"乌贼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-乌贼","family":true}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-wolfdog",
+      "label": "狼狗",
+      "uses": [
+        {"name":"狼狗伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-狼狗"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-yak",
+      "label": "牦牛",
+      "uses": [
+        {"name":"牦牛伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-牦牛"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-zebra",
+      "label": "斑马",
+      "uses": [
+        {"name":"斑马伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-斑马"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-carrion-fungus",
+      "label": "食腐真菌",
+      "uses": [
+        {"name":"食腐真菌伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-食腐真菌"}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-puffball",
+      "label": "喷孢爬球",
+      "uses": [
+        {"name":"喷孢爬球伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-喷孢爬球"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-gulper",
+      "label": "植物吞咽者",
+      "uses": [
+        {"name":"植物吞咽者伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-植物吞咽者"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-hunter-cactus",
+      "label": "猎人掌",
+      "uses": [
+        {"name":"猎人掌伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-猎人掌"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-rash-creeper",
+      "label": "疹爬蔓",
+      "uses": [
+        {"name":"疹爬蔓伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-疹爬蔓"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-sundew",
+      "label": "滑行捕虫草",
+      "uses": [
+        {"name":"滑行捕虫草伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-滑行捕虫草"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-flytrap",
+      "label": "咬蝇草",
+      "uses": [
+        {"name":"咬蝇草伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-咬蝇草"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-sniper-cactus",
+      "label": "狙人掌",
+      "uses": [
+        {"name":"狙人掌伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-狙人掌"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-assassin-bug",
+      "label": "巨猎蝽",
+      "uses": [
+        {"name":"巨猎蝽伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨猎蝽"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-caterpillar",
+      "label": "巨毛虫",
+      "uses": [
+        {"name":"巨毛虫伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨毛虫"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-cockroach",
+      "label": "褐甲蟑螂",
+      "uses": [
+        {"name":"巨蟑螂伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-巨蟑螂","family":true},
+        {"name":"蟑螂","rulesetId":"pf1e","category":"monsters","id":"chm-monster-蟑螂","family":true}
+      ]
+    }
+  }
+}

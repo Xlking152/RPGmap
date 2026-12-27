@@ -1396,7 +1396,11 @@ test('two weapon attacks alternate actual weapons, respect action costs and appl
     done.result.damageSegments.map((s) => s.amount),
     [5, 4, 5, 4, 5, 4, 8]
   );
-  const again = run.resolve({ ...choice, resolutionId: 'next' }, [...hits], done.state);
+  const extra = { ...choice, resolutionId: 'next' };
+  assert.throws(() => run.resolve(extra, [...hits], done.state), { code: 'action_budget_insufficient' });
+  const again = run.resolve({ ...extra, forceTurnAction: true }, [...hits], done.state);
+  assert.equal(again.resolution.turnAction.forced, true);
+  assert.deepEqual(again.resolution.turnAction.slots, ['standard', 'move']);
   assert.equal(again.result.damageSegments.length, 6);
   const back = applySceneWeapon(done.state, { ...run.action, action: 'undo' }, context).state;
   assert.equal(getActor(back, 'a').system.runtime.health.current, 200);

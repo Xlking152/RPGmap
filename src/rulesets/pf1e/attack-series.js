@@ -117,6 +117,22 @@ export function weaponSeries(action, actor, combat, options = {}) {
   return { offsets, canFlurry: !!style, manyshot, notes };
 }
 
+// Keep initiative order, hand penalties and first-strike effects identical
+// in the HUD projection and in the authoritative series.
+export function sequenceAttacks({ offsets, secondary }, preview, offPreview) {
+  const series = offsets.map(penalty => ({ penalty, off: false }));
+  if (secondary) {
+    series.push(...secondary.map(penalty => ({ penalty, off: true })));
+    series.sort((a, b) => b.penalty - a.penalty || Number(a.off) - Number(b.off));
+  }
+  const attackBonuses = !Number.isFinite(preview?.check?.modifier) || secondary && !Number.isFinite(offPreview?.check?.modifier) ? [] :
+    series.map(({ penalty, off }, i) => {
+      const row = off ? offPreview : preview;
+      return row.check.modifier + penalty - (i ? preview.firstAttack || 0 : 0);
+    });
+  return { series, attackBonuses };
+}
+
 export function kiStrikeTraits(system, active) {
   const tags = [];
   for (const career of ['monk', 'unchained-monk']) {

@@ -10,12 +10,12 @@ import { parseActorSheets } from '../src/entities/xlsx-importer.js';
 import { spellControls, spellPayload } from '../src/actions/ui/spell-aim.js';
 import { renderCastDialogHtml } from '../src/actions/ui/cast-dialog.js';
 import { openLevelUpWizard } from '../src/ui/level-up-wizard.js';
-import { resolveHotbarSlots } from '../src/ui/action-hotbar.js';
+import { battleRows } from './helpers/battle-deck.js';
 import { spellGlyph } from '../src/ui/spell-glyphs.js';
 
-// Fixed phase-four fixture. Only the sprite's base URL and formatting whitespace
-// vary between source, standalone file and fingerprinted HTTP assets.
-const expected = 'd92167a61795bb0056fe08e7fff9df31ed40fe6d0bbc64e0e808127cdf4c9f87';
+// Keep the markup fixture free of package fingerprints. Also compare the
+// installed renderer with source rendered against the same bound WebPs.
+const expected = 'a0a50855604559cd80616fda24ec9e526cc87c9864e1fcc0e8b46024f76269c7';
 
 function sheetModel(ruleset) {
   const projection = {};
@@ -30,8 +30,14 @@ function sheetModel(ruleset) {
       view.renderModernSheetHero, view.renderModernOverviewTab, view.renderModernChecksTab,
       view.renderModernInventoryTab, view.renderModernFeaturesTab, view.renderSpellSlotsStrip,
     ].map(render => clean(render(props)));
+    assert.match(screens[3], /data-sheet-item-form/);
+    assert.match(screens[4], /data-sheet-feature-form/);
+    const markup = screens.join('');
+    assert.equal(markup.split('data-sheet-show-health').length - 1, 1);
+    assert.doesNotMatch(markup, /data-sheet-(?:item|feat|skill)-preset|data-hero-hp-mode|data-sheet-hp-(?:delta|set)|伤势槽|冲击 B|恶性 A/);
     screens.push(clean(view.renderSpellSlotsStrip({ ...props, editable:false })));
-    projection[preset.id] = { screens, slots:resolveHotbarSlots(actor, { ruleset }).map(s => [s.action?.id, s.costBadge]),
+    projection[preset.id] = { screens, actions:battleRows(actor,ruleset)
+      .filter(row=>row.kind==='action').map(row=>[row.ref,row.tab,row.level,row.count,row.resource]),
       stats:[actor.system.identity.level, derived.defense.ac, derived.combat.initiative] };
     assert.deepEqual(actor, copied, 'previews and renderers may not modify characters');
   }
@@ -52,7 +58,7 @@ function sheetModel(ruleset) {
   return projection;
 }
 
-test('the independent PF1e package preserves 12 sheets, hotbar costs, attack dialogs and spreadsheet imports', async () => {
+test('the independent PF1e package preserves 12 sheets, combat deck costs, attack dialogs and spreadsheet imports', async () => {
   const { bytes } = await buildRulesetPackage(source);
   const { files, manifest, fingerprint, resources } = inspectRulesetArchive(bytes);
   const { default: module } = await import('data:text/javascript;base64,' + Buffer.from(files.get(manifest.entry)).toString('base64'));
@@ -62,8 +68,13 @@ test('the independent PF1e package preserves 12 sheets, hotbar costs, attack dia
   assert.notEqual(installed.presentation.renderCastingList, source.presentation.renderCastingList);
   const control = sheetModel(source);
   assert.deepEqual(control.imported, ['cleric', 'wis', 2, [], 2]);
+  const channel=control['pf1e-preset-dwarf-cleric-3'].actions.filter(([ref])=>ref.startsWith('action:pf1e-power-cleric-channel-'));
+  assert.deepEqual(channel.map(([, , ,remaining,resource])=>[remaining,resource]),[[4,'引导正能量（2d6） 4'],[4,'引导正能量（2d6） 4']]);
   assert.equal(createHash('sha256').update(JSON.stringify(control)).digest('hex'), expected);
-  assert.deepEqual(sheetModel(installed), control);
+  const withAssets=sheetModel({ ...source, metadata:installed.metadata });
+  assert.ok(Object.values(withAssets).some(row=>row.screens?.[2].includes('/assets/icons/')));
+  assert.deepEqual(sheetModel(installed), withAssets);
+  assert.deepEqual(sheetModel(prepareRuleset({...module,metadata:source.metadata})), control);
 
   const session = { action:{ id:'probe', targeting:{ mode:'circle' } }, locked:true, casterToken:{ id:'w' },
     targetPoint:{ x:3, y:5 }, headingDeg:0, spell:{ sceneId:'s', terrainEnabled:true, areaId:'gm-only' } };

@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      316,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "deck-ember",
+      "label": "烈火之冠",
+      "uses": [
+        {"name":"束缚爆破","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-burst-bonds","family":true},
+        {"name":"游荡烈焰","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-contagious-flame","family":true},
+        {"name":"火焰之躯","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fiery-body","family":true},
+        {"name":"圣炎裁判","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-of-judgment","family":true},
+        {"name":"复仇圣炎","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-of-vengeance","family":true},
+        {"name":"火焰纹章","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-firebrand","family":true},
+        {"name":"连环炽焰","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-chains-of-fire","family":true},
+        {"name":"火焰之流","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-firestream","family":true},
+        {"name":"不灭明焰","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-continual-flame","family":true},
+        {"name":"妖火","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-faerie-fire","family":true},
+        {"name":"火种术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-seeds","family":true},
+        {"name":"焰击术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flame-strike","family":true},
+        {"name":"焚云术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-incendiary-cloud","family":true},
+        {"name":"燃火术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-produce-flame","family":true},
+        {"name":"灭火术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-quench","family":true},
+        {"name":"酷烈苛责","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blistering-invective","family":true},
+        {"name":"黑曜之流","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-obsidian-flow","family":true},
+        {"name":"擦枪走火","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-recoil-fire","family":true},
+        {"name":"欲火焚身","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unnatural-lust","family":true},
+        {"name":"点燃","rulesetId":"pf1e","category":"statuses","id":"pf1e-burning","family":true},
+        {"name":"燃烧法术 · 火焰","rulesetId":"pf1e","category":"statuses","id":"pf1e-burn-fire","family":true},
+        {"name":"燃烧","rulesetId":"infinite-horror","category":"statuses","id":"status-burning","family":true},
+        {"name":"燃烧点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-34","family":true},
+        {"name":"燃烧点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-34-light","family":true},
+        {"name":"燃烧点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-34-severe","family":true},
+        {"name":"燃烧点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-34-destruction","family":true}
+      ]
+    },
+    "1-2": {
+      "iconId": "deck-blade",
+      "label": "烈焰剑",
+      "uses": [
+        {"name":"火焰箭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flame-arrow"},
+        {"name":"火焰刀","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flame-blade"}
+      ]
+    },
+    "1-3": {
+      "iconId": "deck-meteor",
+      "label": "天降陨火",
+      "uses": [
+        {"name":"流星爆","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-meteor-swarm"},
+        {"name":"天降之蛙","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rain-of-frogs"}
+      ]
+    },
+    "1-4": {
+      "iconId": "deck-flash",
+      "label": "交错电弧",
+      "uses": [
+        {"name":"雷霆重踏","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thunderstomp","family":true},
+        {"name":"高等雷霆重踏","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thunderstomp-greater","family":true},
+        {"name":"球形闪电","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ball-lightning","family":true},
+        {"name":"连环闪电","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-chain-lightning","family":true},
+        {"name":"电爪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shocking-grasp","family":true},
+        {"name":"闪电之盾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-defensive-shock","family":true},
+        {"name":"闪电弧","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-lightning-arc","family":true},
+        {"name":"驭雷而行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ride-the-lightning","family":true}
+      ]
+    },
+    "2-1": {
+      "iconId": "deck-sound",
+      "label": "震音碎晶",
+      "uses": [
+        {"name":"乐器变音","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-alter-musical-instrument","family":true},
+        {"name":"渐强钟鸣","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magnifying-chime","family":true},
+        {"name":"音爆狂嚎","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sonic-scream","family":true},
+        {"name":"扰神唤音","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cacophonous-call","family":true},
+        {"name":"群体扰神唤音","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cacophonous-call-mass","family":true},
+        {"name":"叱责","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-rebuke","family":true},
+        {"name":"轰鸣击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resounding-blow","family":true},
+        {"name":"尖叫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-screech","family":true},
+        {"name":"注目术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-enthrall","family":true},
+        {"name":"塑声术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sculpt-sound","family":true},
+        {"name":"粉碎音波","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shatter","family":true},
+        {"name":"挑拨曲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-song-of-discord","family":true},
+        {"name":"音鸣爆","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sound-burst","family":true},
+        {"name":"共振术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sympathetic-vibration","family":true},
+        {"name":"共鸣术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sympathy","family":true},
+        {"name":"女妖之嚎","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wail-of-the-banshee","family":true},
+        {"name":"音源切替","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shifted-steps","family":true},
+        {"name":"锋鸣碎片","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-chord-of-shards","family":true},
+        {"name":"集结号","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-horn-of-pursuit","family":true},
+        {"name":"厉声尖啸","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-piercing-shriek","family":true},
+        {"name":"音波冲击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sonic-thrust","family":true},
+        {"name":"盗取嗓音","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-steal-voice","family":true},
+        {"name":"扭曲嗓音","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-vocal-alteration","family":true},
+        {"name":"音墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-sound","family":true}
+      ]
+    },
+    "2-2": {
+      "iconId": "deck-frost",
+      "label": "六芒霜晶",
+      "uses": [
+        {"name":"蠕行冰川","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-creeping-ice","family":true},
+        {"name":"冬之羽","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-winter-feathers","family":true},
+        {"name":"冻寒金属","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-chill-metal","family":true},
+        {"name":"冰封法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-freezing-sphere","family":true},
+        {"name":"极冰射线","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-polar-ray","family":true},
+        {"name":"冰墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-ice","family":true},
+        {"name":"冰河瀑布","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-frost-fall","family":true},
+        {"name":"碎冰之击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cold-ice-strike","family":true},
+        {"name":"冻伤","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-frostbite","family":true},
+        {"name":"神圣冰川","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-holy-ice","family":true},
+        {"name":"寒冰之躯","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ice-body","family":true},
+        {"name":"冰晶传送","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ice-crystal-teleport","family":true},
+        {"name":"寒冰匕首","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-icicle-dagger","family":true},
+        {"name":"冰封之牢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-icy-prison","family":true},
+        {"name":"群体冰封之牢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-icy-prison-mass","family":true},
+        {"name":"冷酷凛冬","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-polar-midnight","family":true},
+        {"name":"秽邪冰川","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unholy-ice","family":true},
+        {"name":"覆体之寒","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unshakable-chill","family":true},
+        {"name":"冻结点数","rulesetId":"infinite-horror","category":"statuses","id":"bad-status-32","family":true},
+        {"name":"冻结点数 · 轻度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-32-light","family":true},
+        {"name":"冻结点数 · 重度","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-32-severe","family":true},
+        {"name":"冻结点数 · 毁灭","rulesetId":"infinite-horror","category":"statuses","id":"derived-bad-bad-status-32-destruction","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "deck-wave",
+      "label": "碧蓝潮涌",
+      "uses": [
+        {"name":"气泉喷升","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-air-geyser","family":true},
+        {"name":"酸池坑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-acid-pit","family":true},
+        {"name":"水牢法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aqueous-orb","family":true},
+        {"name":"液体形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fluid-form","family":true},
+        {"name":"间歇泉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-geyser","family":true},
+        {"name":"水流冲击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hydraulic-push","family":true},
+        {"name":"水流爆发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-hydraulic-torrent","family":true},
+        {"name":"光明之泉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-pillar-of-life","family":true},
+        {"name":"水幕天华","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-seamantle","family":true},
+        {"name":"水流术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-slipstream","family":true},
+        {"name":"津波","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tsunami","family":true},
+        {"name":"惩戒之池","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resilient-reservoir","family":true},
+        {"name":"水灵掌控","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-marids-mastery","family":true},
+        {"name":"操纵水位","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-control-water","family":true},
+        {"name":"造水术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-water","family":true},
+        {"name":"弹药受潮","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-damp-powder","family":true},
+        {"name":"沥青池","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-tar-pool","family":true},
+        {"name":"共用水上行走","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-water-walk-communal","family":true},
+        {"name":"犯罪浪潮","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-crime-wave","family":true},
+        {"name":"酸液喷发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-acidic-spray","family":true},
+        {"name":"酸液爆发","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-caustic-eruption","family":true},
+        {"name":"驭波术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ride-the-waves","family":true}
+      ]
+    },
+    "2-4": {
+      "iconId": "deck-gust",
+      "label": "清风卷叶",
+      "uses": [
+        {"name":"踏风而行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-air-step","family":true},
+        {"name":"和风吹拂","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-gentle-breeze","family":true},
+        {"name":"风力变化","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-alter-winds","family":true},
+        {"name":"风之衣","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cloak-of-winds","family":true},
+        {"name":"风之河","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-river-of-wind","family":true},
+        {"name":"燃烧之风","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sirocco","family":true},
+        {"name":"复仇之风","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-winds-of-vengeance","family":true},
+        {"name":"化云术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cloud-shape","family":true},
+        {"name":"风刃术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wind-blades","family":true},
+        {"name":"风闪术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-windy-escape","family":true},
+        {"name":"操纵风相","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-control-winds","family":true},
+        {"name":"气化形体","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-gaseous-form","family":true},
+        {"name":"造风术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-gust-of-wind","family":true},
+        {"name":"御风而行","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wind-walk","family":true},
+        {"name":"风吹草动","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-underbrush-decoy","family":true},
+        {"name":"无相之风","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fickle-winds","family":true},
+        {"name":"冲搅之风","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-scouring-winds","family":true}
+      ]
+    },
+    "3-1": {
+      "iconId": "deck-twister",
+      "label": "螺旋风暴",
+      "uses": [
+        {"name":"狂风法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-gusting-sphere"},
+        {"name":"旋风术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-whirlwind"},
+        {"name":"风墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wind-wall"},
+        {"name":"卷入旋风","rulesetId":"pf1e","category":"statuses","id":"pf1e-whirled"}
+      ]
+    },
+    "3-2": {
+      "iconId": "deck-storm",
+      "label": "雷暴云团",
+      "uses": [
+        {"name":"雷云侵袭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aggressive-thundercloud","family":true},
+        {"name":"高等雷云侵袭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-aggressive-thundercloud-greater","family":true},
+        {"name":"火焰之雨","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-firefall","family":true},
+        {"name":"雷鸣鼓击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thundering-drums","family":true},
+        {"name":"召雷术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-call-lightning","family":true},
+        {"name":"召唤雷暴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-call-lightning-storm","family":true},
+        {"name":"操控天气","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-control-weather","family":true},
+        {"name":"火焰风暴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-storm","family":true},
+        {"name":"冰风暴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ice-storm","family":true},
+        {"name":"雪风暴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sleet-storm","family":true},
+        {"name":"复仇风暴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-storm-of-vengeance","family":true},
+        {"name":"雷鸣枪击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-thunder-fire","family":true},
+        {"name":"灰烬风暴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ash-storm","family":true}
+      ]
+    },
+    "3-3": {
+      "iconId": "deck-quake",
+      "label": "地裂熔岩",
+      "uses": [
+        {"name":"熔融铁球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-molten-orb","family":true},
+        {"name":"碍事淤泥","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-slowing-mud","family":true},
+        {"name":"石盘术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stone-discus","family":true},
+        {"name":"重负术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ant-haul","family":true},
+        {"name":"巨石碾压","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-clashing-rocks","family":true},
+        {"name":"造坑术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-create-pit","family":true},
+        {"name":"尘埃之饮","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cup-of-dust","family":true},
+        {"name":"尘埃之宴","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-feast-of-ashes","family":true},
+        {"name":"流沙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-shifting-sand","family":true},
+        {"name":"刺坑","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spiked-pit","family":true},
+        {"name":"召岩术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stone-call","family":true},
+        {"name":"世界波","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-world-wave","family":true},
+        {"name":"隆地术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-groundswell","family":true},
+        {"name":"泥球糊脸","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mudball","family":true},
+        {"name":"御土击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-mighty-fist-of-the-earth","family":true},
+        {"name":"肆虐锐石","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-raging-rubble","family":true},
+        {"name":"潜地","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-earth-glide","family":true},
+        {"name":"地震术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-earthquake","family":true},
+        {"name":"石化术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flesh-to-stone","family":true},
+        {"name":"魔石术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-magic-stone","family":true},
+        {"name":"融身入石","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-meld-into-stone","family":true},
+        {"name":"地动术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-move-earth","family":true},
+        {"name":"柔石术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-soften-earth-and-stone","family":true},
+        {"name":"刺石术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-spike-stones","family":true},
+        {"name":"塑石术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stone-shape","family":true},
+        {"name":"化泥为石","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-transmute-mud-to-rock","family":true},
+        {"name":"化石为泥","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-transmute-rock-to-mud","family":true},
+        {"name":"共用重负术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-ant-haul-communal","family":true},
+        {"name":"沙化形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dust-form","family":true},
+        {"name":"潜沙走石","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-burrow","family":true},
+        {"name":"陷入地面","rulesetId":"pf1e","category":"statuses","id":"pf1e-trapped","family":true}
+      ]
+    },
+    "3-4": {
+      "iconId": "deck-firewall",
+      "label": "火焰之墙",
+      "uses": [
+        {"name":"营火之墙","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-campfire-wall"},
+        {"name":"熔岩墙","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-lava"},
+        {"name":"火焰陷阱","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fire-trap"},
+        {"name":"火墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-fire"}
+      ]
+    },
+    "4-1": {
+      "iconId": "deck-acid",
+      "label": "酸蚀滴液",
+      "uses": [
+        {"name":"强酸箭","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-acid-arrow"},
+        {"name":"酸蚀术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-corrosive-consumption"},
+        {"name":"燃烧法术 · 强酸","rulesetId":"pf1e","category":"statuses","id":"pf1e-burn-acid"}
+      ]
+    },
+    "4-2": {
+      "iconId": "deck-fumes",
+      "label": "毒雾弥漫",
+      "uses": [
+        {"name":"臭气四溢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-nauseating-trail","family":true},
+        {"name":"暮色烟云","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-twilight-haze","family":true},
+        {"name":"消除气味","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-negate-aroma","family":true},
+        {"name":"气味之痕","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-scent-trail","family":true},
+        {"name":"瘴气形态","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-miasmatic-form","family":true},
+        {"name":"酸雾术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-acid-fog","family":true},
+        {"name":"死云术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cloudkill","family":true},
+        {"name":"云雾术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-fog-cloud","family":true},
+        {"name":"烟火术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-pyrotechnics","family":true},
+        {"name":"重雾术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-solid-fog","family":true},
+        {"name":"臭云术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-stinking-cloud","family":true},
+        {"name":"辐射污染","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-irradiate","family":true},
+        {"name":"硫酸之雾","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-vitriolic-mist","family":true}
+      ]
+    },
+    "4-3": {
+      "iconId": "deck-force",
+      "label": "星轨力场",
+      "uses": [
+        {"name":"击破反冲","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sunder-breaker","family":true},
+        {"name":"秘法调和","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-arcane-concordance","family":true},
+        {"name":"自法充盈","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-recharge-innate-magic","family":true},
+        {"name":"神能","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-divine-power","family":true},
+        {"name":"浮碟术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-floating-disk","family":true},
+        {"name":"力场监牢","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-forcecage","family":true},
+        {"name":"法术灌输","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-imbue-with-spell-ability","family":true},
+        {"name":"弹力法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-resilient-sphere","family":true},
+        {"name":"灵动法球","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-telekinetic-sphere","family":true},
+        {"name":"力墙术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wall-of-force","family":true},
+        {"name":"结点冲击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-node-of-blasting","family":true},
+        {"name":"奥术大炮","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-arcane-cannon","family":true},
+        {"name":"能量炮击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-energy-siege-shot","family":true},
+        {"name":"高等能量炮击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-energy-siege-shot-greater","family":true},
+        {"name":"缓冲护垫","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-cushioning-bands","family":true},
+        {"name":"力场钩链","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-force-hook-charge","family":true}
+      ]
+    },
+    "4-4": {
+      "iconId": "deck-shine",
+      "label": "圣光飞矢",
+      "uses": [
+        {"name":"刺目强光","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-unbearable-brightness","family":true},
+        {"name":"灼热凝视","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-burning-gaze","family":true},
+        {"name":"暮光之尘","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-dust-of-twilight","family":true},
+        {"name":"闪光爆","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flare-burst","family":true},
+        {"name":"光之枪","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-light-lance","family":true},
+        {"name":"光之尾迹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wake-of-light","family":true},
+        {"name":"游荡星尘","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-wandering-star-motes","family":true},
+        {"name":"炫目射线","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-blinding-ray","family":true},
+        {"name":"闪光术","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flare","family":true},
+        {"name":"闪光尘","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-glitterdust","family":true},
+        {"name":"圣光击","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-holy-smite","family":true},
+        {"name":"闪光图纹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-scintillating-pattern","family":true},
+        {"name":"灼热光辉","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-searing-light","family":true},
+        {"name":"阳炎射线","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-sunbeam","family":true},
+        {"name":"闪光弹","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-flash-fire","family":true},
+        {"name":"审判之光","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-judgment-light","family":true},
+        {"name":"光荣时刻","rulesetId":"pf1e","category":"spells","id":"pf1e-spell-moment-of-greatness","family":true},
+        {"name":"轮廓光","rulesetId":"pf1e","category":"statuses","id":"pf1e-illuminated","family":true},
+        {"name":"圣疗 · 接触伤害","rulesetId":"pf1e","category":"actions","id":"pf1e-power-paladin-touch","family":true}
+      ]
+    }
+  }
+}

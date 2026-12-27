@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { describeHealth } from '../src/health/model.js';
 
 const model = readFileSync(new URL('../src/health/model.js', import.meta.url), 'utf8');
 const tokenBars = readFileSync(new URL('../src/health/token-bars.js', import.meta.url), 'utf8');
@@ -10,7 +11,7 @@ const healthController = readFileSync(new URL('../src/health/controller.js', imp
 
 test('compact health text is generic presentation derived from current/max, not a BLA special case', () => {
   assert.match(model, /segments\.length > 1/);
-  assert.match(model, /return `\$\{Math\.max\(0, current\)\}\/\$\{Math\.max\(0, max\)\}`/);
+  assert.equal(describeHealth({ current: -3, max: 15 }).compactSummary, '-3/15');
   assert.doesNotMatch(model, /wound-track|HEALTH_MODE_SIMPLE|HEALTH_MODE_WOUND_TRACK/);
 });
 

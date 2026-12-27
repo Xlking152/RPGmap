@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-review",
+  "rulesetNames": {
+    "pf1e": "PF1e",
+    "infinite-horror": "无限恐怖"
+  },
+  "grid": {
+    "rows": 4,
+    "columns": 4,
+    "x": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "y": [
+      3,
+      317,
+      630,
+      944
+    ],
+    "side": 307
+  },
+  "cells": {
+    "1-1": {
+      "iconId": "portrait-elf-mage",
+      "label": "精灵法师",
+      "uses": [
+        {"name":"精灵法师（5级）","rulesetId":"pf1e","category":"actors","id":"pf1e-preset-elf-wizard-5"}
+      ]
+    },
+    "1-2": {
+      "iconId": "portrait-skeleton",
+      "label": "骷髅兵",
+      "uses": [
+        {"name":"骷髅兵","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-skeleton"}
+      ]
+    },
+    "1-3": {
+      "iconId": "portrait-orc",
+      "label": "兽人勇士",
+      "uses": [
+        {"name":"兽人勇士","rulesetId":"pf1e","category":"monsters","id":"pf1e-preset-orc-warrior"}
+      ]
+    },
+    "1-4": {
+      "iconId": "portrait-survivor",
+      "label": "资深轮回者",
+      "uses": [
+        {"name":"资深轮回者（示例）","rulesetId":"infinite-horror","category":"actors","id":"ih-sample-pc"}
+      ]
+    },
+    "2-1": {
+      "iconId": "portrait-mutant",
+      "label": "异变兽",
+      "uses": [
+        {"name":"舔食者（示例怪物）","rulesetId":"infinite-horror","category":"monsters","id":"ih-sample-licker"}
+      ]
+    },
+    "2-2": {
+      "iconId": "portrait-bat",
+      "label": "暗夜蝙蝠",
+      "uses": [
+        {"name":"蝙蝠","rulesetId":"pf1e","category":"monsters","id":"chm-monster-蝙蝠","family":true},
+        {"name":"凶暴蝙蝠伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-凶暴蝙蝠","family":true}
+      ]
+    },
+    "2-3": {
+      "iconId": "portrait-blue-octopus",
+      "label": "蓝环章鱼",
+      "uses": [
+        {"name":"蓝环章鱼","rulesetId":"pf1e","category":"monsters","id":"chm-monster-蓝环章鱼"}
+      ]
+    },
+    "2-4": {
+      "iconId": "portrait-anglerfish",
+      "label": "鮟鱇鱼",
+      "uses": [
+        {"name":"鮟鱇鱼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-鮟鱇鱼"}
+      ]
+    },
+    "3-1": {
+      "iconId": "portrait-archaeopteryx",
+      "label": "始祖鸟",
+      "uses": [
+        {"name":"始祖鸟伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-始祖鸟"}
+      ]
+    },
+    "3-2": {
+      "iconId": "portrait-armorfish",
+      "label": "盾皮鱼",
+      "uses": [
+        {"name":"盾皮鱼伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-盾皮鱼"}
+      ]
+    },
+    "3-3": {
+      "iconId": "portrait-bustard",
+      "label": "鸨",
+      "uses": [
+        {"name":"鸨伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-鸨"}
+      ]
+    },
+    "3-4": {
+      "iconId": "portrait-capybara",
+      "label": "水豚",
+      "uses": [
+        {"name":"水豚伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-水豚"}
+      ]
+    },
+    "4-1": {
+      "iconId": "portrait-cattle",
+      "label": "家牛",
+      "uses": [
+        {"name":"家牛伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-家牛"}
+      ]
+    },
+    "4-2": {
+      "iconId": "portrait-chimpanzee",
+      "label": "黑猩猩",
+      "uses": [
+        {"name":"黑猩猩伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-黑猩猩"}
+      ]
+    },
+    "4-3": {
+      "iconId": "portrait-eohippus",
+      "label": "始祖马",
+      "uses": [
+        {"name":"始祖马伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-始祖马"}
+      ]
+    },
+    "4-4": {
+      "iconId": "portrait-falcon",
+      "label": "猎鹰",
+      "uses": [
+        {"name":"猎鹰伙伴","rulesetId":"pf1e","category":"monsters","id":"pf1e-companion-猎鹰","family":true},
+        {"name":"猎鹰","rulesetId":"pf1e","category":"monsters","id":"chm-monster-猎鹰","family":true}
+      ]
+    }
+  }
+}

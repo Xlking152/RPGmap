@@ -1,7 +1,7 @@
 import { publicFeatures as feats } from './public-features.js';
 import { classRules } from './class-library.js';
 import { featureLibrary } from './feature-library.js';
-import { skillKey } from './careers.js';
+import { skillKey, skillName } from './careers.js';
 
 // Rule IDs are code-owned. Prose and imported modifier guesses are not used
 // to decide whether a conditional feat or a consumable may run.
@@ -156,22 +156,22 @@ export function equipmentLimits(actor) {
   return { maxDex, penalty, shieldPenalty, armor: armorWeight, shield: hasShield };
 }
 const skillMatches = (name, key) => name === key || name.startsWith(key + '（');
-export function skillBenefits(active, skill, abilities, penalty) {
+export function skillBenefits(active, skill, abilities, penalty, choices) {
   const sources = [];
-  const name = skillKey(skill.name);
+  const name = skillName(skill);
   const trained = new Set();
   let ability = skill.ability;
   let allowUntrained = false;
   for (const { rule, entry } of active) {
     const spec = rule.skill;
     if (spec?.minRanks && skill.ranks<spec.minRanks) continue;
-    const selected = entry.choice && (entry.choice === skill.id || name === skillKey(entry.choice));
     if (spec?.trained?.some(key => skillMatches(name, key))) trained.add(rule.name);
     if (rule.select === 'skill') {
-      if (!selected || (rule.ability && !rule.ability.includes(skill.ability)) ||
+      if (choices?.get(rule.id)!==entry || (rule.ability && !rule.ability.includes(skill.ability)) ||
           (rule.families && !rule.families.some(key => skillMatches(name, key)))) continue;
       if (rule.makeClass) trained.add(rule.name);
     } else if (spec) {
+      const selected = entry.choice && (entry.choice === skill.id || name === skillKey(entry.choice));
       if (spec.choice && selected && rule.options.includes(skillKey(entry.choice))) trained.add(rule.name);
       if (spec.choice === 'one' && (!selected || !rule.options.includes(skillKey(entry.choice)))) continue;
       if (spec.matches && !spec.matches.some(key => skillMatches(name, key))) continue;

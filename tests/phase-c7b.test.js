@@ -82,8 +82,9 @@ test('Phase C.7b Module 1: Hero header, 3-state permission pills, GM ownership b
   assert.match(gmHero, /data-actor-ownership-open/);
   assert.match(gmHero, /归属权限/);
   assert.match(gmHero, /9\.1 m/);
-  assert.match(gmHero, /\+5 临时/);
-  assert.match(gmHero, /3 非致命/);
+  assert.match(gmHero, /data-sheet-show-health[^>]*PF1e HP/);
+  assert.match(gmHero, /临时 \+5 · 非致命 3/);
+  assert.doesNotMatch(gmHero, /data-hero-hp-mode|data-sheet-hp-(?:set|delta)/);
 
   const playerApprovalCtx = createSheetContext({ permissionLevel: 'owner', mode: 'edit', canRuntimeEdit: true, sheetEditMode: 'approval' });
   assert.equal(playerApprovalCtx.requiresApproval, true);
@@ -106,7 +107,7 @@ test('Phase C.7b Module 1: Hero header, 3-state permission pills, GM ownership b
   assert.match(approvalBar, /data-sheet-approval-submit/);
   assert.match(approvalBar, /data-sheet-approval-discard/);
 
-  // Infinite Horror B/L/A wound track in Hero
+  // Simple mode exposes only a health summary.
   const ihActor = createInfiniteHorrorActorFromImport({ identity: { name: '楚轩' } });
   const ihDerived = deriveInfiniteHorrorActor(ihActor);
   const ihHero = renderModernSheetHero({
@@ -118,8 +119,8 @@ test('Phase C.7b Module 1: Hero header, 3-state permission pills, GM ownership b
     ruleset: infiniteHorrorRuleset,
     runtimeAllowed: true,
   });
-  assert.match(ihHero, /data-hero-hp-mode="track"/);
-  assert.match(ihHero, /sheet-bla-track/);
+  assert.match(ihHero, /data-sheet-show-health[^>]*生命值/);
+  assert.doesNotMatch(ihHero, /sheet-health-track|冲击 B|严重 L|恶性 A|非致命/);
   assert.match(ihHero, /data-form-select/);
 });
 
@@ -152,7 +153,9 @@ test('Phase C.7b Module 3: Overview, Checks, Spell Slots, Inventory & Features t
 
   const checksEdit = renderModernChecksTab({ actor, derived, rulesetId: 'pf1e@1.0.0', editable: true, searchQuery: '' });
   assert.match(checksEdit, /data-sheet-skill-search/);
-  assert.match(checksEdit, /data-sheet-skill-preset/);
+  assert.doesNotMatch(checksEdit, /data-sheet-skill-preset/);
+  assert.match(checksEdit, /data-check-library/);
+  assert.ok((checksEdit.match(/data-check-state=/g)||[]).length>=35);
   assert.match(checksEdit, /data-sheet-skill-add/);
 
   const spellStrip = renderSpellSlotsStrip({ actor, derived, rulesetId: 'pf1e@1.0.0', editable: false, runtimeInteractive: true });
@@ -171,7 +174,8 @@ test('Phase C.7b Module 3: Overview, Checks, Spell Slots, Inventory & Features t
   assert.match(invHtml, /sheet-encumbrance-track/);
   assert.match(invHtml, /data-sheet-item-consume="item-pot"/);
   assert.match(invHtml, /data-sheet-item-equip="item-armor"/);
-  assert.match(invHtml, /data-sheet-item-preset/);
+  assert.doesNotMatch(invHtml, /data-sheet-item-preset/);
+  assert.match(invHtml, /data-sheet-item-form/);
   assert.match(invHtml, /data-sheet-mod-add/);
 
   const featHtml = renderModernFeaturesTab({
@@ -184,7 +188,8 @@ test('Phase C.7b Module 3: Overview, Checks, Spell Slots, Inventory & Features t
   assert.match(featHtml, /游荡者/);
   assert.match(featHtml, /精通先攻/);
   assert.match(featHtml, /先攻 \+4/);
-  assert.match(featHtml, /data-sheet-feat-preset/);
+  assert.doesNotMatch(featHtml, /data-sheet-feat-preset/);
+  assert.match(featHtml, /data-sheet-feature-form/);
 });
 
 test('Phase C.7b Module 3.6: Status card wall renders explicit modifier tags, duration controls & quick library', () => {

@@ -19,7 +19,7 @@ export class ActorSheet {
       render: input => renderSheetBadges({ actor: this.actor, token: this.token, context: this.context, description: input.description || {} }),
     });
     this.definePart('limited', {
-      dependencies: { Actor: ['name', 'img', 'publicProfile'], Token: ['name', 'img'] },
+        dependencies: { Actor: ['name', 'img', 'publicProfile'], Token: ['name', 'img', 'audienceRestricted', 'audienceVisibility', 'publicStatuses', 'publicHealthBand', 'visibleHealth'] },
       render: () => renderLimitedSheetBody({ actor: this.actor, token: this.token }),
     });
     this.definePart('public-profile', {

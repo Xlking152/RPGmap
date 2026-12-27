@@ -10,6 +10,15 @@ export function combatScope(api) {
   return JSON.stringify([world?.id, world?.activeSceneId, rules?.id, rules?.version, rules?.metadata?.packageFingerprint]);
 }
 
+// Ordinary movement and edits are turn-locked. An owner may still respond
+// to an incoming attack or open the HUD to make a verified opportunity.
+export function canRespond(api, token) {
+  if (api.multiplayer?.canControlToken?.(token.id)) return true;
+  if (token.affiliationType || token.audienceRestricted ||
+      api.multiplayer?.getActorAccessLevel?.(token.actorId) !== 'owner') return false;
+  return readRuntimeState(api).preferences?.worldV2?.actors?.some(a => a.id === token.actorId && a.type === 'pc');
+}
+
 export function watchCombatScope(api, close) {
   if (!api?.on) return () => {};
   const origin = combatScope(api);
