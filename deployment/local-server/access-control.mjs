@@ -214,7 +214,8 @@ export function normalizeAccessState(raw) {
         ...normalizePlacementGrants(item.placementGrants) },
       tokenHash: typeof item.tokenHash === 'string' && item.tokenHash.length === 64 ? item.tokenHash : null,
       playerKeyHash: keyHash, claimHash: keyHash, disabled: item.disabled === true,
-      canSeeMonsterHealth: item.canSeeMonsterHealth === true,
+      // Keep pre-4.3 identities unchanged on disk. publicUser defaults missing grants to false.
+      ...(Object.hasOwn(item, 'canSeeMonsterHealth') ? { canSeeMonsterHealth: item.canSeeMonsterHealth === true } : {}),
       lineOfSightOverride: typeof item.lineOfSightOverride === 'boolean' ? item.lineOfSightOverride : null,
       createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
       updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),

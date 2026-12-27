@@ -25,7 +25,7 @@ test('monster health is a separate, opt-in per-user display grant across access 
     const legacy={...user,canSeeMonsterHealth:value};
     if (value===undefined) delete legacy.canSeeMonsterHealth;
     const [old]=normalizeAccessState({schemaVersion:1,users:[legacy]}).users;
-    assert.equal(old.canSeeMonsterHealth,false);
+    if (value !== undefined) assert.equal(old.canSeeMonsterHealth,false);
     assert.equal(publicUser(old).canSeeMonsterHealth,false);
   }
   updateUserRecord(user,{canSeeMonsterHealth:true});
@@ -36,6 +36,24 @@ test('monster health is a separate, opt-in per-user display grant across access 
   assert.deepEqual(restored.placementGrants,user.placementGrants);
   updateUserRecord(restored,{canSeeMonsterHealth:false});
   assert.equal(publicUser(restored).canSeeMonsterHealth,false);
+});
+
+test('legacy player identity survives a restart until the GM sets monster health access', () => {
+  const { user, playerKey } = createBoundUser({ name: '斥候', defaultActorId: 'scout' });
+  delete user.canSeeMonsterHealth;
+  const restart = record => normalizeAccessState({
+    schemaVersion: ACCESS_SCHEMA_VERSION, users: [JSON.parse(JSON.stringify(record))],
+  }).users[0];
+  let restored = restart(user);
+  assert.equal(Object.hasOwn(restored, 'canSeeMonsterHealth'), false);
+  assert.equal(JSON.stringify(restored), JSON.stringify(user));
+  assert.equal(publicUser(restored).canSeeMonsterHealth, false);
+  for (const grant of [true, false]) {
+    updateUserRecord(restored, { canSeeMonsterHealth: grant });
+    restored = restart(restored);
+    assert.equal(publicUser(restored).canSeeMonsterHealth, grant);
+    assert.equal(verifyPlayerKey(restored, playerKey), true);
+  }
 });
 
 function canonicalToken(id, actorId, x, y) {
