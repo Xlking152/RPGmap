@@ -15,6 +15,16 @@ const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const timeout=15000;
 const title='离线制图验收';
 
+// NSIS sends --rpgmap-exit-existing to the default Electron single-instance
+// lock, before the app switches to its data directory. Keep test data isolated
+// throughout, and use a separate Chromium profile after the running update.
+export function desktopAuditProfile(root, {editorAudit, installerHandoff}) {
+  return {
+    args: editorAudit && !installerHandoff ? ['--user-data-dir=' + join(root,'config')] : [],
+    env: { RPGMAP_DATA_DIR: root, ...(editorAudit && { RPGMAP_DISCOVERY_DIR: join(root,'discovery') }) },
+  };
+}
+
 export function verifyEditorSession({executable,installed,installer,hasBundledMaps,reuseData,
     legacyDirectory,preparing,sceneAudit,affiliationAudit,slabDropAudit,exerciseExistingInput}) {
   assert.ok(installer&&executable===installed&&hasBundledMaps&&!reuseData&&!legacyDirectory&&!preparing&&

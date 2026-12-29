@@ -16,7 +16,7 @@ import { applyWorldOperationPatch } from '../src/world/operations.js';
 import { runDesktopSceneLifecycleAudit, validateSceneLifecycleOptions } from './desktop-scene-lifecycle-audit.mjs';
 import { createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
 import { expectedUpgradeFixture, selectInstalledMap, upgradeFixtureState, verifyBundledCatalogue } from './desktop-map-selection.mjs';
-import { checkEditorImport, prepareStreetSample, runDesktopEditorAudit, verifyEditorSession } from './desktop-editor-audit.mjs';
+import { checkEditorImport, desktopAuditProfile, prepareStreetSample, runDesktopEditorAudit, verifyEditorSession } from './desktop-editor-audit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argumentsByName = new Map(process.argv.slice(2).map(argument => {
@@ -187,18 +187,17 @@ class DevTools {
   close() { this.socket.close(); }
 }
 
-async function launch(profileRoot = dataRoot) {
+async function launch(profileRoot = dataRoot, { installerHandoff = false } = {}) {
   await ensureNoExistingDesktop();
   assert.equal(await sha256(path.join(path.dirname(executable), 'resources', 'INSTALL-MANIFEST.json')), manifestSha256, 'Restart must use the same frozen manifest');
   assert.equal(await sha256(executable), executableSha256, 'Restart must use the same frozen executable');
   const startedAt = performance.now();
   const port = await freePort();
-  const profile = editorAudit ? ['--user-data-dir=' + path.join(profileRoot, 'config')] : [];
-  child = spawn(executable, [`--remote-debugging-port=${port}`, ...profile], {
+  const profile = desktopAuditProfile(profileRoot, { editorAudit, installerHandoff });
+  child = spawn(executable, [`--remote-debugging-port=${port}`, ...profile.args], {
     cwd: path.dirname(executable), windowsHide: true,
     // Real pointer acceptance uses a visible window and active animation frames.
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, RPGMAP_DATA_DIR: profileRoot, RPGMAP_PORT: '0', NODE_ENV: 'test', RPGMAP_TEST_HIDE_WINDOW: '0',
-      ...(editorAudit && { RPGMAP_DISCOVERY_DIR: path.join(profileRoot, 'discovery') }) },
+    env: { ...process.env, ...profile.env, ELECTRON_RUN_AS_NODE: undefined, RPGMAP_PORT: '0', NODE_ENV: 'test', RPGMAP_TEST_HIDE_WINDOW: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', chunk => { logs += String(chunk).slice(-20000); });
@@ -683,11 +682,19 @@ async function closeDesktop(upgradeInstaller) {
       installProcess.once('error', reject);
       installProcess.once('exit', code => code === 0 ? resolve() : reject(new Error(`Installer while running exited: ${code}`)));
     });
-    installerEnded.catch(() => {});
   } else await debuggerClient.evaluate('window.rpgmapDesktop.exit()').catch(() => {});
   let timeout;
   try {
-    const exitCode = await Promise.race([ended, new Promise((_resolve, reject) => { timeout = setTimeout(() => reject(new Error('Desktop did not shut down gracefully')), upgradeInstaller ? 45000 : 20000); })]);
+    // Surface an early installer error without accepting installer completion as a desktop exit.
+    const limit = upgradeInstaller ? 45000 : 20000;
+    const action = upgradeInstaller ? 'NSIS running update' : 'normal exit';
+    const exitCode = await Promise.race([
+      ended,
+      ...(installerEnded ? [installerEnded.then(() => ended)] : []),
+      new Promise((_resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error(`Desktop did not shut down gracefully during ${action} (${limit} ms)`)), limit);
+      }),
+    ]);
     assert.equal(exitCode, 0, 'desktop exit must complete normally before an update can count as passed');
   }
   finally { clearTimeout(timeout); }
@@ -743,7 +750,7 @@ async function runBundledMapLifecycle(initial, upgradeInstaller, primary) {
 }
 
 try {
-  await launch();
+  await launch(dataRoot, { installerHandoff: Boolean(installer) });
   const privileges = await debuggerClient.evaluate(`({node: typeof require, process: typeof process, cookieVisible: document.cookie.includes('rpgmap_manager'), launcher: Object.keys(window.rpgmapDesktop)})`);
   assert.equal(privileges.node, 'undefined');
   assert.equal(privileges.process, 'undefined');

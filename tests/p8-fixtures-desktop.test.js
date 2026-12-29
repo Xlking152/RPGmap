@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkEditorImport, prepareStreetSample, verifyEditorSession } from '../scripts/desktop-editor-audit.mjs';
+import { checkEditorImport, desktopAuditProfile, prepareStreetSample, verifyEditorSession } from '../scripts/desktop-editor-audit.mjs';
 import { blueprintStudioRequest } from '../deployment/local-server/blueprint-studio.mjs';
 import { studioRequest } from '../src/map-editor/rehearsal.js';
 import { buildProjectArchive } from '../src/map-editor/export.js';
@@ -17,6 +17,18 @@ test('P8 desktop: only the fresh, installed application can report an editor acc
     {affiliationAudit:true},{slabDropAudit:true},{exerciseExistingInput:true}]) {
     assert.throws(()=>verifyEditorSession({...session,...bad}),/isolated bundled installer/);
   }
+});
+
+test('P8 desktop: NSIS reaches the running instance while editor and recipient data stay isolated',()=>{
+  const root=join(tmpdir(),'P8 desktop','UserData');
+  const env={RPGMAP_DATA_DIR:root,RPGMAP_DISCOVERY_DIR:join(root,'discovery')};
+  assert.deepEqual(desktopAuditProfile(root,{editorAudit:true,installerHandoff:true}),{args:[],env});
+  for(const dir of [root,join(root,'river-reader')]){
+    const profile=desktopAuditProfile(dir,{editorAudit:true});
+    assert.deepEqual(profile.args,['--user-data-dir='+join(dir,'config')]);
+    assert.deepEqual(profile.env,{RPGMAP_DATA_DIR:dir,RPGMAP_DISCOVERY_DIR:join(dir,'discovery')});
+  }
+  assert.deepEqual(desktopAuditProfile(root,{editorAudit:false}),{args:[],env:{RPGMAP_DATA_DIR:root}});
 });
 
 test('P8 desktop: an editor import adds exactly its package and leaves the pre-existing World alone',()=>{
@@ -36,6 +48,8 @@ test('P8 desktop: the installed NSIS run invokes the editor driver with the real
   const installer=await read('desktop-installer-smoke.ps1'),driver=await read('desktop-browser-smoke.mjs');
   assert.match(installer,/\$browserArguments = @\('scripts\/desktop-browser-smoke\.mjs', \('--exe=' \+ \$program\), \('--installer=' \+ \$Installer\)\)/);
   assert.match(installer,/\$browserArguments \+= '--editor-audit'[\s\S]*& node @browserArguments/);
+  assert.match(driver,/await launch\(dataRoot, \{ installerHandoff: Boolean\(installer\) \}\);/);
+  assert.match(driver,/desktopAuditProfile\(profileRoot, \{ editorAudit, installerHandoff \}\)/);
   assert.match(driver,/await runDesktopEditorAudit\(\{ client: debuggerClient/);
   assert.match(driver,/await closeDesktop\(\);\s+await launch\(\);\s+const reopened = await catalogue\(\);\s+checkEditorImport/);
   assert.match(driver,/await sourceInventory\(worlds\), before/);
