@@ -5,6 +5,7 @@ import L from 'leaflet';
 import { worldToLatLng } from '../engine/geometry.js';
 import { tokenDiameterMeters } from '../elevation/model.js';
 import { describeHealth } from './model.js';
+import { inViewport } from '../render/viewport.js';
 import { healthBand, healthBandColor, isHealthRestricted, visibleTokenHealth } from './injury.js';
 
 const PANE = 'healthBarPane';
@@ -124,7 +125,7 @@ export function createHealthTokenBars() {
         const id = String(tokenId || '');
         if (!id) return;
         const token = resolvedToken || api.tokens.get?.(id);
-        if (!token || token.hidden === true || token.placement !== 'map') { removeToken(id); return; }
+        if (!token || token.hidden === true || token.placement !== 'map' || !inViewport(api,token,72)) { removeToken(id); return; }
         // A public wound label belongs to the portrait, never a proportional
         // bar. Only an explicit pair on the projection can authorize a bar.
         const projected = visibleTokenHealth(token);
@@ -164,7 +165,8 @@ export function createHealthTokenBars() {
         fullRenderFrame = null;
         if (destroyed) return;
         const live = new Set();
-        const tokens = api.tokens.list();
+        const tokens = api.tokens.list().filter(t=>t.placement==='map'&&!t.hidden&&inViewport(api,t,72)
+          && api.renderer?.hasTokenDetails?.(String(t.id), { health:true }) !== false);
         const healthById = new Map((api.health?.resolveTokens?.(tokens.filter(token => !isHealthRestricted(token)).map(token => token.id)) || [])
           .map(entry => [String(entry.tokenId), entry.health]));
         for (const token of tokens) {
@@ -217,7 +219,7 @@ export function createHealthTokenBars() {
         const token = api.tokens.get?.(id);
         const x = Number(token?.x);
         const y = Number(token?.y);
-        if (!token || token.hidden || token.placement !== 'map' || (isHealthRestricted(token) && !visibleTokenHealth(token))
+        if (!token || token.hidden || token.placement !== 'map' || !inViewport(api,token,72) || (isHealthRestricted(token) && !visibleTokenHealth(token))
           || !Number.isFinite(x) || !Number.isFinite(y)) {
           removeToken(id);
           return;
@@ -264,6 +266,8 @@ export function createHealthTokenBars() {
       }));
       api.map.on('zoomend', scheduleFullRender);
       api.map.on('resize', scheduleFullRender);
+      // Panning translates existing markers with Leaflet. The token layer
+      // emits token:details for viewport entry/exit and crowding changes.
       off.push(api.on('app:destroy', () => {
         destroyed = true;
         if (fullRenderFrame !== null) cancelFrame(fullRenderFrame);

@@ -360,6 +360,132 @@ async function confirmRequest(socket, client, operationId, revision, change = ()
   await socket.receive({ type: 'document.batch.ack', operationId, revision, results: [] });
 }
 
+function revisedMap(client) {
+  const next = structuredClone(client.state);
+  next.preferences.worldV2.scenes[0].mapPackage.version = 'design-' + '1'.repeat(32);
+  return next;
+}
+
+const submitMove = (client, requestedOperationId) => client.api.multiplayer.performOperations([
+  { type: 'token.move', payload: { sceneId: 'scene', tokenId: 'scout', x: 50, y: 20 } },
+], { requestedOperationId });
+
+for (const handoff of ['reconnect', 'scene.design']) test(`${handoff} never replays a move or a queued write on a revised map`, async t => {
+  const client = await runtime(t), first = FakeWebSocket.instances.at(-1);
+  let reloads = 0;
+  client.view.location.reload = () => { reloads++; };
+  const firstFailure = assert.rejects(submitMove(client, 'stale-move'), { code: 'map_design_changed' });
+  const secondFailure = assert.rejects(submitMove(client, 'queued-move'), { code: 'map_design_changed' });
+  assert.deepEqual(documentRequests(first).map(m => [m.operationId, m.baseRevision]), [['stale-move', 4]]);
+  const next = revisedMap(client);
+  const socket = handoff === 'reconnect' ? client.reconnect() : first;
+  let listenerFailure;
+  if (handoff === 'reconnect') client.api.on('multiplayer:capabilities', () => {
+    if (client.api.multiplayer.getStatus().connected) {
+      listenerFailure = assert.rejects(submitMove(client, 'on-join'), { code: 'map_design_changed' });
+    }
+  });
+  await socket.receive(handoff === 'reconnect' ? welcome(next, 5) : {
+    type: 'audience.snapshot', audienceRevision: 1, revision: 5, reason: handoff, state: next,
+  });
+  if (handoff === 'reconnect') assert.ok(listenerFailure);
+  await Promise.all([firstFailure, secondFailure, listenerFailure]);
+  assert.equal(reloads, 1);
+  assert.equal(client.api.multiplayer.getStatus().pendingOperationCount, 0);
+  assert.equal(client.imports.length, 1, 'the old Runtime must never draw the new geometry');
+  await assert.rejects(submitMove(client, 'after-reload-start'), { code: 'map_design_changed' });
+  await assert.rejects(client.api.multiplayer.performDocumentBatch([{intent:'token.move'}]), { code: 'map_design_changed' });
+  await assert.rejects(client.api.multiplayer.castAction(), { code: 'map_design_changed' });
+  assert.equal(documentRequests(socket).length, socket === first ? 1 : 0);
+  assert.equal(socket.messages.some(m => m.type === 'action.cast'), false);
+});
+
+for (const resumed of [false, true]) test(`a same-map ${resumed ? 'resume' : 'reconnect'} can still recover an unconfirmed move by its original ID`, async t => {
+  const client = await runtime(t);
+  const move = submitMove(client, 'same-map');
+  const socket = client.reconnect();
+  if (resumed) {
+    await socket.receive(welcome(null, 5, true));
+    await confirmRequest(socket, client, 'unrelated', 5, state => { state.preferences.worldV2.scenes[0].tokens[1].x++; });
+    assert.deepEqual(documentRequests(socket), []);
+    await socket.receive({ type: 'resume.complete', revision: 5, audienceRevision: 0 });
+  } else await socket.receive(welcome(client.state, 5));
+  assert.deepEqual(documentRequests(socket).map(m => [m.operationId, m.baseRevision]), [['same-map', 5]]);
+  await confirmRequest(socket, client, 'same-map', 6);
+  assert.equal((await move).revision, 6);
+});
+
+test('a resume waits for all missed commits before retransmission, including a later map switch', async t => {
+  const client = await runtime(t);
+  const cancelled = assert.rejects(submitMove(client, 'stale-move'), { code: 'map_design_changed' });
+  const socket = client.reconnect();
+  await socket.receive(welcome(null, 6, true));
+  await confirmRequest(socket, client, 'unrelated', 5, state => { state.preferences.worldV2.scenes[0].tokens[1].x++; });
+  assert.deepEqual(documentRequests(socket), []);
+  const after = revisedMap(client);
+  await socket.receive({ type: 'document.batch.committed', operationId: 'switch-map', baseRevision: 5, revision: 6,
+    changes: createDocumentChanges(client.state, after) });
+  await socket.receive({ type: 'resume.complete', revision: 6, audienceRevision: 0 });
+  await cancelled;
+  assert.deepEqual(documentRequests(socket), []);
+});
+
+test('a design change for another party leaves the current map and its operation channel live', async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  client.view.location.reload = () => assert.fail('unaffected map reloaded');
+  const move = submitMove(client, 'our-move');
+  const queued = submitMove(client, 'next-move');
+  await socket.receive({ type: 'audience.snapshot', audienceRevision: 1, revision: 5, reason: 'scene.design', state: client.state });
+  await confirmRequest(socket, client, 'our-move', 6);
+  assert.equal((await move).revision, 6);
+  assert.deepEqual(documentRequests(socket).map(m => [m.operationId, m.baseRevision]), [['our-move', 4], ['next-move', 6]]);
+  await confirmRequest(socket, client, 'next-move', 7);
+  assert.equal((await queued).revision, 7);
+});
+
+test('an accepted scene switch keeps its own receipt and a cast reply while cancelling queued old-map input', async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const cast = client.api.multiplayer.castAction();
+  const castId = socket.messages.at(-1).operationId;
+  const switched = client.api.multiplayer.performOperations([{ type: 'scene.activate', payload: { sceneId: 'other' } }],
+    { requestedOperationId: 'go-to-other' });
+  const cancelled = assert.rejects(submitMove(client, 'queued-move'), { code: 'map_design_changed' });
+  const next = structuredClone(client.state), world = next.preferences.worldV2;
+  world.scenes.push({ ...structuredClone(world.scenes[0]), id: 'other', mapPackage: { id: 'other-map', version: '1' } });
+  world.activeSceneId = 'other';
+  await socket.receive({ type: 'document.batch.committed', operationId: 'go-to-other', baseRevision: 4, revision: 5,
+    changes: createDocumentChanges(client.state, next) });
+  await cancelled;
+  const results = [{ action: 'scene.activate', sceneId: 'other' }];
+  await socket.receive({ type: 'document.batch.ack', operationId: 'go-to-other', revision: 5, results });
+  await socket.receive({ type: 'action.cast.ack', operationId: castId, resolutionId: 'cast-ok' });
+  assert.deepEqual((await switched).results, results);
+  assert.equal((await cast).resolutionId, 'cast-ok');
+  assert.equal(documentRequests(socket).length, 1);
+  assert.equal(client.events.filter(e => e.type === 'scene:switch-starting').length, 1);
+});
+
+test('a durable ACK before disconnect is preserved if the next snapshot needs a new map', async t => {
+  const client = await runtime(t), first = FakeWebSocket.instances.at(-1);
+  const result = submitMove(client, 'already-recorded');
+  const results = [{ action: 'token.move', tokenId: 'scout' }];
+  await first.receive({ type: 'document.batch.ack', operationId: 'already-recorded', revision: 5, results });
+  const socket = client.reconnect();
+  await socket.receive(welcome(revisedMap(client), 6));
+  assert.deepEqual(await result, { operationId: 'already-recorded', revision: 5, results });
+  assert.deepEqual(documentRequests(socket), []);
+});
+
+test('an explicit world restore can switch map packages and still report success once', async t => {
+  const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
+  const state = revisedMap(client);
+  const result = client.api.multiplayer.performWorldOperation(state, {reason:'backup-restore:sample'});
+  const {operationId} = socket.messages.at(-1);
+  await socket.receive({ type: 'world.snapshot', operationId, revision: 5, state });
+  assert.deepEqual(await result, {operationId, revision: 5});
+  assert.equal(socket.messages.filter(m => m.type === 'world.push').length, 1);
+});
+
 test('document patches and actions read the live scene id without copying the whole scene', async t => {
   const client = await runtime(t, { internalReader: true }), socket = FakeWebSocket.instances.at(-1);
   const { api, snapshots, events } = client;

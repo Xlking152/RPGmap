@@ -18,7 +18,7 @@ function installStyles(documentNode) {
 
 function ignoredTarget(target) {
   return Boolean(target?.closest?.(
-    '.rpg-token-v2,.feature-map-control,.leaflet-control,.aoe-handle,.fvtt-move-confirm,[data-area-handle="true"]',
+    '.rpg-token-v2,.feature-map-control,.rpgmap-portal-icon-host,.leaflet-control,.aoe-handle,.fvtt-move-confirm,[data-area-handle="true"]',
   ));
 }
 

@@ -1,4 +1,8 @@
 import { worldToLatLng } from '../engine/geometry.js';
+import { guardMapPress } from './action-press.js';
+import { openingIcon } from './opening-art.js';
+import { isFeatureWindow } from '../vision/lighting-model.js';
+import { isMapGm, mapActionGate } from './map-action.js';
 import {
   featureControlAction,
   featureControlDescriptor,
@@ -43,63 +47,16 @@ function installStyles(documentNode) {
     .feature-map-control[hidden] { display:none !important; }
 
     .feature-map-control .feature-control-glyph {
-      position:relative;
-      display:block;
-      width:12px;
-      height:15px;
-      box-sizing:border-box;
-      border:1.7px solid currentColor;
-      border-bottom-width:2px;
-      border-radius:1px 1px 0 0;
-      pointer-events:none;
-      filter:drop-shadow(0 1px 1px rgba(0,0,0,.16));
+      display:grid; place-items:center; border-radius:5px; background:#281c13c9; color:#fff0d3;
+      pointer-events:none; box-shadow:0 0 0 1px #40382c42,0 1px 3px #34271955;
     }
-    .feature-map-control .feature-control-glyph::before {
-      content:'';
-      position:absolute;
-      left:2px;
-      top:2px;
-      width:6px;
-      height:10px;
-      box-sizing:border-box;
-      border:1.4px solid currentColor;
-      background:rgba(248,246,236,.38);
-      transform-origin:left center;
-      transition:transform .14s ease, width .14s ease;
-    }
-    .feature-map-control .feature-control-glyph::after {
-      content:'';
-      position:absolute;
-      left:7px;
-      top:7px;
-      width:1.7px;
-      height:1.7px;
-      border-radius:50%;
-      background:currentColor;
-      transition:left .14s ease, transform .14s ease;
-    }
-    .feature-map-control[data-control-state="open"] .feature-control-glyph::before {
-      width:8px;
-      transform:translateX(1px) skewY(-16deg) scaleX(.48);
-    }
-    .feature-map-control[data-control-state="open"] .feature-control-glyph::after {
-      left:5px;
-      transform:translateX(-1px);
-    }
+    .feature-map-control .feature-control-glyph svg { width:17px; height:17px; }
+    .feature-map-control[data-control-state="open"] .feature-control-glyph { background:#103c32c9; color:#cbffe7; }
+    .feature-map-control:is(:hover,:focus-visible) .feature-control-glyph { background:#176b63; color:white; }
+    .feature-map-control:focus-visible { outline:2px solid var(--ui-accent); }
+    @media (prefers-reduced-motion:reduce) { .feature-map-control {transition:none;} }
   `;
   documentNode.head?.append(style);
-}
-
-function setFeedback(shell, message) {
-  const node = shell?.querySelector?.('[data-role="map-status"]');
-  if (node && message) node.textContent = message;
-}
-
-function canOperateFeatureControl(api) {
-  const status = api.multiplayer?.getStatus?.();
-  if (!status?.connected || !status.session) return true;
-  if (status.session.role === 'gm') return true;
-  return status.permissions?.interactFeatures === true;
 }
 
 export function canProjectMapCoordinates(map) {
@@ -114,6 +71,7 @@ export function canProjectMapCoordinates(map) {
 export function positionFeatureControls(map, controls, mapHeight) {
   if (!canProjectMapCoordinates(map)) return false;
   for (const { descriptor, button } of controls.values()) {
+    if (button.hidden) continue;
     const point = map.latLngToContainerPoint(
       worldToLatLng({ x: descriptor.anchor[0], y: descriptor.anchor[1] }, mapHeight),
     );
@@ -132,14 +90,16 @@ export function createFeatureControlLayer() {
       installStyles(documentNode);
 
       const controls = new Map();
+      const run = mapActionGate(api);
       const layer = documentNode.createElement('div');
+      guardMapPress(layer);
       layer.className = 'feature-control-layer';
       layer.dataset.featureControlLayer = 'true';
       mapElement.append(layer);
 
       for (const feature of api.mapPackage?.features || []) {
         const descriptor = featureControlDescriptor(feature);
-        if (!descriptor) continue;
+        if (!descriptor || isFeatureWindow(feature)) continue;
         const button = documentNode.createElement('button');
         button.type = 'button';
         button.className = 'feature-map-control';
@@ -150,11 +110,17 @@ export function createFeatureControlLayer() {
         button.setAttribute('aria-label', descriptor.label);
         const glyph = documentNode.createElement('span');
         glyph.className = 'feature-control-glyph';
+        glyph.setAttribute('aria-hidden', 'true');
         button.append(glyph);
 
         const stopPointer = (event) => event.stopPropagation();
         button.addEventListener('pointerdown', stopPointer);
         button.addEventListener('mousedown', stopPointer);
+        button.addEventListener('touchstart', stopPointer);
+        button.addEventListener('keydown', event => {
+          if (event.repeat) event.preventDefault();
+          event.stopPropagation();
+        });
         button.addEventListener('dblclick', (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -163,39 +129,49 @@ export function createFeatureControlLayer() {
         button.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
-          if (!canOperateFeatureControl(api)) {
-            setFeedback(layer.closest('.app-shell') || documentNode, '只有 GM 可以修改地图 Feature 的开关与结构状态');
-            syncControls();
-            return;
-          }
+          if (layer.hidden || button.hidden || button.inert || !isMapGm(api) || api.vision?.getSource?.()) return;
           const state = api.interaction.stateForFeature(feature.id);
           const action = featureControlAction(state);
           if (!action) {
             syncControls();
             return;
           }
-          void api.interaction.execute(action, { featureId: feature.id, source: 'map-control' });
-          syncControls();
+          void run(feature.id, () => api.interaction.execute(action, { featureId: feature.id, source: 'map-control' }));
         });
         layer.append(button);
-        controls.set(String(feature.id), { feature, descriptor, button });
+        controls.set(String(feature.id), { feature, descriptor, button, glyph });
       }
 
       const positionControls = () => positionFeatureControls(api.map, controls, api.mapPackage.height);
 
-      function syncControls() {
-        const allowed = canOperateFeatureControl(api);
-        for (const { feature, button } of controls.values()) {
+      function syncControls(event) {
+        const allowed = isMapGm(api) && !api.vision?.getSource?.();
+        layer.hidden = !allowed;
+        const floorId = api.floors?.getActiveFloorId?.();
+        let visible;
+        for (const { feature, button, glyph, descriptor } of controls.values()) {
+          const away = floorId && feature.floorId && feature.floorId !== floorId;
+          // On a GM floor switch only the target storey needs fresh controls.
+          // Ownership, state and scene changes still refresh every label.
+          if (away && allowed && event?.type === 'floor:change') {
+            if (!button.hidden) button.hidden = true;
+            continue;
+          }
           const state = api.interaction.stateForFeature(feature.id);
           const action = featureControlAction(state);
-          button.hidden = Boolean(state?.destroyed);
-          button.dataset.controlState = state?.open ? 'open' : 'closed';
+          const covered = feature.interiorZoneId &&
+            !(visible ??= api.floors?.getState?.().hiddenZoneIds)?.has(feature.interiorZoneId);
+          button.hidden = Boolean(state?.destroyed || covered || away);
+          const next = state?.open ? 'open' : state?.locked ? 'locked' : 'closed';
+          if (button.dataset.controlState !== next) {
+            button.dataset.controlState = next;
+            glyph.innerHTML = openingIcon('door', next);
+          }
+          button.setAttribute('aria-label', featureControlTitle({ name: descriptor.label }, state));
           button.dataset.controlPermission = allowed ? 'allowed' : 'denied';
           button.setAttribute('aria-pressed', state?.open ? 'true' : 'false');
           button.setAttribute('aria-disabled', allowed && action ? 'false' : 'true');
-          button.title = allowed
-            ? featureControlTitle(feature, state)
-            : `${featureControlTitle(feature, state)} · Player 暂无权限`;
+          button.title = featureControlTitle(feature, state) + (allowed ? '' : ' · Player 暂无权限');
         }
         positionControls();
       }
@@ -203,6 +179,13 @@ export function createFeatureControlLayer() {
       const mapEvents = ['move', 'zoom', 'viewreset', 'resize'];
       mapEvents.forEach((eventName) => api.map.on?.(eventName, positionControls));
       const unsubscribers = [
+        api.on?.('floor:change', syncControls),
+        api.on?.('token:select', syncControls),
+        api.on?.('vision:source-change', syncControls),
+        api.on?.('feature:state-change', syncControls),
+        api.on?.('scene:activate', syncControls),
+        api.on?.('scene:content-change', event => { if (event.detail?.types?.includes('SceneEvent')) syncControls(); }),
+        api.on?.('multiplayer:capabilities', syncControls),
         api.on?.('interaction:state-change', syncControls),
         api.on?.('interaction:executed', syncControls),
         api.on?.('scene:damage', syncControls),
@@ -210,11 +193,24 @@ export function createFeatureControlLayer() {
         api.on?.('state:import', syncControls),
       ].filter(Boolean);
 
-      api.map.whenReady?.(positionControls);
       syncControls();
+      api.map.whenReady?.(positionControls);
 
       api.featureControls = Object.freeze({
         sync: syncControls,
+        // The token overlay checks range, line of sight to the near face and
+        // lock state. Never render both that action and the GM centre toggle.
+        useTokenControls(enabled, drawn) {
+          layer.hidden = enabled;
+          if (!enabled) for (const [id, { button }] of controls) {
+            const custom = Boolean(drawn?.has(id));
+            if (button.inert !== custom) {
+              button.inert = custom;
+              button.style.display = custom ? 'none' : '';
+            }
+          }
+        },
+        hasControl: id => controls.has(String(id)),
         descriptors: () => [...controls.values()].map(({ feature, descriptor }) => Object.freeze({
           featureId: String(feature.id),
           ...descriptor,

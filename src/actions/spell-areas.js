@@ -33,8 +33,14 @@ export function castArea({ action, casterToken, casterActor, actorsById, scene, 
       area.origin = { x: point.x - Math.sin(angle) * area.length / 2, y: point.y + Math.cos(angle) * area.length / 2 };
     }
     if (centres) profile.impacts=combat.impactAreas(centres,area,attackAreaToPolygon);
-    const { targetIds, areaTerrain } = previewActionArea({ scene, map, action, area, casterToken, floorId,
-      terrainEnabled, impacts: profile.impacts });
+    const { targetIds, areaTerrain, path, review, blocked } = previewActionArea({ scene, map, action, area, floorId,
+      casterToken: profile.releaseFrom || casterToken, terrainEnabled, impacts: profile.impacts, manual: profile.mode === 'manual' });
+    if (blocked) issue('spell_path_blocked', '施法路径被实体阻挡，请重新选择落点。');
+    if (path) {
+      if (profile.releaseFrom) path.emitter = profile.releaseFrom.id;
+      stage.path = path;
+    }
+    if (review?.size) stage.review = review;
     if (areaTerrain) stage.areaTerrain = areaTerrain;
     targets = tokens.filter(token => {
       if (!targetIds.has(token.id)) return false;

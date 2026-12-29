@@ -51,11 +51,25 @@ test('main and pull requests build the Windows desktop installer with the locked
   assert.doesNotMatch(workflow, /gh release|contents: write|package:local-server|RPGmap-v\*\.zip/);
 });
 
-test('fresh Windows runners exercise all eight upgrade paths against the exact release installer', () => {
+test('P8 verifies editor isolation and passes only the exported inn to the 4.3.0 upgrade machine', () => {
+  const [build,upgrade] = workflow.split('\n  windows-upgrade:');
+  assert.match(build,/RPGMAP_P8_INN_EXPORT: '1'[\s\S]+desktop-installer-smoke\.ps1/);
+  assert.match(build,/externalRequests -ne 0.*unchangedWorldFiles -lt 1/);
+  assert.match(build,/RPGmap-inn-\$\{\{ github.sha \}\}\s+path: artifact\/desktop-smoke\/evidence\/river-inn\.rpgmap\s+if-no-files-found: error/);
+  assert.doesNotMatch(workflow,/\.rpgmap-project\.json/);
+  assert.match(upgrade,/if: matrix.previous == '4.3.0'\s+uses: actions\/download-artifact@\w+\s+with:\s+name: RPGmap-inn-/);
+  assert.match(upgrade,/RPGMAP_P8_INN_SHA256: \$\{\{ needs.desktop-build.outputs.inn_sha256 \}\}/);
+  assert.match(upgrade,/riverInn.fingerprint -cne \$env:RPGMAP_P8_INN_FINGERPRINT/);
+  assert.match(upgrade,/riverInn.sha256 -ne \$env:RPGMAP_P8_INN_SHA256/);
+});
+
+test('fresh Windows runners exercise eleven upgrade paths against the exact release installer', () => {
   const upgrade = workflow.split('\n  windows-upgrade:')[1]?.split('\n  backend-gates:')[0];
   assert.ok(upgrade);
   for (const required of [
     'needs: desktop-build', 'runs-on: windows-latest', 'fail-fast: false',
+    "previous: '4.3.0'", '6b4b20d5666bbaef5fde97dc54dcdafe69a2a191',
+    'RPGmap-Setup-4.3.0.exe', '118d1f5693a82fc8d33a8eb2f85e4b56abd3339e1d93f189a9d078cfd98cf5fa',
     "previous: '3.7.0'", 'c4c71f27a9f3c764ac83071e61cc0a06ccda4342',
     "previous: '3.8.0'", 'c1313deb3b65835a11075a78fc25df5c0bb184e0',
     "previous: '3.8.1'", '54b53bb7a5ba4b7dd97869bac6cc8482a02f2732',

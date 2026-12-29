@@ -443,7 +443,7 @@ test('server Phase B: synthetic caster reads actorDelta, action.cast resolves ac
     await api('/api/manage/worlds/activate', { method: 'POST', body: { worldId: world.id } });
     await s1.exited;
 
-    const s2 = await startServer();
+    let s2 = await startServer();
     try {
       const connect = async (role, extra = {}) => {
         const ws = new WebSocket(`ws://127.0.0.1:${s2.port}/ws`);
@@ -483,7 +483,9 @@ test('server Phase B: synthetic caster reads actorDelta, action.cast resolves ac
         { type: 'actor.upsert', payload: { actor: hero } },
         { type: 'actor.upsert', payload: { actor: mob } },
         { type: 'token.create', payload: { sceneId, token: { id: 'tok-hero', actorId: 'actor-hero', actorLink: true, placement: 'map', x: 5, y: 5, diameterMeters: 1, effects: [] } } },
-        { type: 'token.create', payload: { sceneId, token: { id: 'tok-mob', actorId: 'actor-mob', actorLink: false, placement: 'map', x: 6, y: 5, diameterMeters: 1, effects: [] } } },
+        // Monster tokens default to GM-only. This positive cast requires a visible opponent
+        // while its private sheet and applied HP remain restricted.
+        { type: 'token.create', payload: { sceneId, token: { id: 'tok-mob', actorId: 'actor-mob', actorLink: false, placement: 'map', x: 6, y: 5, diameterMeters: 1, effects: [], visibility: { mode: 'public', userIds: [] } } } },
       ]);
 
       const claimP = receive(gm, m => m.type === 'access.claim');
@@ -588,6 +590,42 @@ test('server Phase B: synthetic caster reads actorDelta, action.cast resolves ac
       assert.equal(wAck.type, 'action.cast.ack', JSON.stringify(wAck));
       assert.equal(wAck.resolution.action.name, '世界共享箭');
       assert.equal(wAck.resolution.targets[0].totalDamage, 4);
+
+      // Neither the transient message history nor the sender's bounded
+      // transport cache is a ledger. Reconnect against the same disk World.
+      const request=async (sender,body)=>{
+        const result=receive(sender,m=>m.operationId===body.operationId&&m.type.startsWith(body.type+'.'));
+        sender.send(JSON.stringify(body));
+        return result;
+      };
+      const delayed={type:'action.cast',operationId:'cast-world-1',casterTokenId:'tok-mob',
+        actionId:'shared-bolt',targetIds:['tok-hero']};
+      const foreign=await request(player,delayed);
+      assert.equal(foreign.type,'action.cast.denied');
+      assert.equal(foreign.resolutionId,undefined);
+      await sendWorldOp(gm,'clear-p5',[{type:'chat.clear',payload:{}}]);
+      for(const socket of sockets)socket.close();
+      await s2.stop();
+      s2=await startServer();
+      const restored=await connect('gm');
+      const current=async()=> (await snapshot(restored)).state.preferences.worldV2.actors
+        .find(a=>a.id==='actor-hero').system.runtime.health.current;
+      assert.equal(await current(),17);
+      const retry=await request(restored,delayed);
+      assert.equal(retry.duplicate,true);
+      assert.equal(retry.resolutionId,wAck.resolutionId);
+      assert.equal(await current(),17);
+      const undo=await request(restored,{type:'action.undo',operationId:'undo-after-restart',resolutionId:wAck.resolutionId});
+      assert.equal(undo.type,'action.undo.ack',JSON.stringify(undo));
+      assert.equal(await current(),21);
+      const stale=await request(restored,delayed);
+      assert.equal(stale.duplicate,true);
+      assert.equal(stale.status,'reverted');
+      assert.equal(await current(),21);
+      const fresh=await request(restored,{...delayed,operationId:'cast-world-2'});
+      assert.equal(fresh.type,'action.cast.ack',JSON.stringify(fresh));
+      assert.notEqual(fresh.resolutionId,wAck.resolutionId);
+      assert.equal(await current(),17);
     } finally {
       for (const s of sockets) s.close();
       await s2.stop();

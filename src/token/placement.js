@@ -1,3 +1,7 @@
+import { calibratedGrid, gridCenter, gridFootprintFits } from '../engine/tactical-grid.js';
+import { deriveSceneState } from '../engine/state.js';
+import { supportAt, playableFloors } from '../engine/support.js';
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -11,14 +15,16 @@ function finite(value, fallback = 0) {
  * UI placement policy for the current square-grid map shell.
  *
  * Token Runtime intentionally accepts arbitrary world coordinates; this adapter
- * owns the map shell's 1 m cell-centre snapping without teaching canonical
+ * owns calibrated cell snapping and the legacy 1 m fallback without teaching canonical
  * Token mutation APIs about one particular map UI.
  */
-export function snapActorTokenPlacementPoint(api, point = {}) {
+export function snapActorTokenPlacementPoint(api, point = {}, diameterMeters=1) {
   const width = Math.max(1, finite(api?.mapPackage?.width, 1));
   const height = Math.max(1, finite(api?.mapPackage?.height, 1));
   const x = clamp(finite(point.x, 0), 0, width);
   const y = clamp(finite(point.y, 0), 0, height);
+  const grid = api.mapPackage?.gridSnap === 'cell' && calibratedGrid(api.mapPackage);
+  if (grid) return Object.freeze(gridCenter({x,y},grid,1,Math.ceil(diameterMeters/api.mapPackage.gridSizeMeters)));
   return Object.freeze({
     x: clamp(Math.floor(x) + 0.5, 0.5, Math.max(0.5, width - 0.5)),
     y: clamp(Math.floor(y) + 0.5, 0.5, Math.max(0.5, height - 0.5)),
@@ -27,14 +33,21 @@ export function snapActorTokenPlacementPoint(api, point = {}) {
 
 export function inspectActorTokenPlacement(api, point = {}, {
   tokenId = null,
+  floorId = undefined,
   diameterMeters = undefined,
   elevationMeters = undefined,
 } = {}) {
-  const snapped = snapActorTokenPlacementPoint(api, point);
+  const snapped = snapActorTokenPlacementPoint(api, point, diameterMeters);
+  const map=api?.mapPackage;
+  const grid=map?.gridSnap==='cell' && calibratedGrid(map);
+  if (grid && !gridFootprintFits(map,grid,snapped,diameterMeters)) {
+    return Object.freeze({point:snapped,valid:false,inspection:{valid:false,code:'movement_out_of_bounds',reason:'终点占格超出地图边界。'}});
+  }
   const placementTokenId = tokenId == null ? null : String(tokenId).trim() || null;
   const inspection = api?.inspectTokenPlacement?.(placementTokenId, snapped, {
     diameterMeters,
     elevationMeters,
+    ...(floorId ? {floorId} : {}),
   }) || { valid: true };
   return Object.freeze({
     point: snapped,
@@ -51,10 +64,19 @@ export async function createActorTokenAtPoint(api, actorId, point, options = {})
   const targetActorId = String(actorId || '').trim();
   if (!targetActorId) throw new Error('Actor Token placement requires actorId');
 
-  const placement = inspectActorTokenPlacement(api, point, {
-    diameterMeters: options.diameterMeters ?? 1,
-    elevationMeters: options.elevationMeters ?? 0,
-  });
+  const diameterMeters = options.diameterMeters ?? 1;
+  const floorId = options.floorId ?? api.floors?.getActiveFloorId?.();
+  let elevationMeters = options.elevationMeters;
+  if (floorId && api.mapPackage?.floors?.length) {
+    const map=api.mapPackage, floors=playableFloors(map);
+    const where=snapActorTokenPlacementPoint(api,point,diameterMeters);
+    const derived=deriveSceneState(api.world?.getActiveScene?.()?.sceneEvents || []);
+    const base=supportAt(where,map,derived,floorId,floors);
+    if (base.unsupported || base.floorId !== floorId || !floors.some(f=>f.id===floorId))
+      return {ok:false,valid:false,token:null,point:where,inspection:{valid:false,code:'no_support'}};
+    elevationMeters ??= base.elevationMeters;
+  }
+  const placement = inspectActorTokenPlacement(api, point, {diameterMeters,elevationMeters:elevationMeters ?? 0,floorId});
   if (!placement.valid) return Object.freeze({ ok: false, token: null, ...placement });
 
   const token = await api.tokens.create({
@@ -66,7 +88,8 @@ export async function createActorTokenAtPoint(api, actorId, point, options = {})
     actorDelta: options.actorDelta ?? null,
     diameterMeters: options.diameterMeters ?? 1,
     rotation: options.rotation ?? 0,
-    elevationMeters: options.elevationMeters ?? 0,
+    elevationMeters: elevationMeters ?? 0,
+    ...(floorId ? {floorId} : {}),
     visibility: options.visibility || (options.hidden === true ? { mode: 'gm', userIds: [] } : null),
     locked: options.locked === true,
     showName: options.showName !== false,

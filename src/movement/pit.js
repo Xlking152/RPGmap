@@ -4,7 +4,7 @@ import { normalizePolygonGeometry, pointInPolygon } from '../engine/geometry.js'
 
 // Both the marker and the movement authority use the nearest rim, not an
 // arbitrary polygon vertex or the centre of a potentially very large pit.
-export function resolvePitMove(token, map, derived) {
+export function resolvePitMove(token, map, derived, onRim) {
   if (token?.placement !== 'map' || token.locked || token.flying || token.levitating
     || (token.floorId && token.floorId !== primaryFloorId(map))) return null;
   const elevation = Number(token.elevationMeters) || 0;
@@ -49,6 +49,8 @@ export function resolvePitMove(token, map, derived) {
       if (x < 0 || y < 0 || x > map.width || y > map.height) continue;
       const elevationMeters = terrainElevationAt({ x, y }, map, derived);
       if (climbing ? elevationMeters === 0 : elevationMeters < 0) {
+        // Keep preview geometry out of the movement operation.
+        onRim?.({ x:edge.x, y:edge.y });
         return { x, y, elevationMeters, verticalAction };
       }
     }

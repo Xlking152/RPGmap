@@ -1,3 +1,4 @@
+import { fieldVision } from '../scene/field-space.js';
 import { deriveSceneState } from '../engine/state.js';
 import { deriveVisionOccluders, deriveSceneLightSources, releaseOcclusionGeometryCache } from '../spatial/kernel.js';
 import { isImmutableVisionData as immutable } from './immutable-data.js';
@@ -45,21 +46,23 @@ export function sceneVisionContext(map, scene = {}, isCanonicalData = null, opti
   if (!entries) { entries = new Map(); contexts.set(map, entries); }
   const mapRefs = [map.features, map.visionOccluders, map.occlusionShapes, map.metersPerUnit, map.floors];
   const mapKey = mapGeometrySignature(map, mapRefs);
-  const geometryRefs = [scene.id, scene.featureStates, scene.sceneEvents, scene.occlusionShapes, floorId];
-  const immutableGeometry = geometryRefs.slice(0, 4).every(immutableInput);
+  const geometryRefs = [scene.id, scene.featureStates, scene.sceneEvents, scene.occlusionShapes, scene.fields, floorId];
+  const immutableGeometry = geometryRefs.slice(0, 5).every(immutableInput);
   let value = immutableGeometry ? [...entries.values()].find(entry => entry.geometryRefs
     && entry.mapKey === mapKey && geometryRefs.every((reference, index) => reference === entry.geometryRefs[index])) : null;
   let derivedScene = null, key = null, effectiveKey = null;
   if (!value) {
-    key = JSON.stringify([scene.id, scene.featureStates || {}, scene.sceneEvents || [], scene.occlusionShapes || [], floorId]);
+    const fields=fieldVision(scene.fields);
+    key = JSON.stringify([scene.id, scene.featureStates || {}, scene.sceneEvents || [], scene.occlusionShapes || [], fields, floorId]);
     if (immutableGeometry && mapRefs.every(reference => immutable(reference))
-      && ['id', 'featureStates', 'sceneEvents', 'occlusionShapes']
+      && ['id', 'featureStates', 'sceneEvents', 'occlusionShapes', 'fields']
         .every((field, index) => fixedLightInput(scene, field, geometryRefs[index]))
       && ['features', 'visionOccluders', 'occlusionShapes', 'metersPerUnit', 'floors']
         .every((field, index) => fixedLightInput(map, field, mapRefs[index]))) {
       derivedScene = deriveSceneState(scene.sceneEvents || []);
       effectiveKey = JSON.stringify([scene.id, scene.featureStates || {}, scene.occlusionShapes || [],
-        derivedScene.destroyedObjectIds, derivedScene.destroyedLightIds || [],
+        derivedScene.destroyedObjectIds, derivedScene.destroyedLightIds || [], fields,
+        ...(fields?.length?[derivedScene.floorSlabHits,derivedScene.l0DepthBands]:[]),
         derivedScene.clipHits.map(hit => [hit.featureId, hit.polygon]), floorId,
         (derivedScene.structuralCuts || []).filter(cut => cut.shapeIds?.length || cut.featureIds?.length)]);
     }

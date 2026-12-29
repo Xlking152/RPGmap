@@ -1,10 +1,33 @@
 import { attackAreaToPolygon, pointInPolygon } from '../engine/geometry.js';
 import { commitDamageEvent, commitProgressiveDamageEvent, createDamagePreview, deriveSceneState } from '../engine/state.js';
 import { resolveTokenFloorId, resolveFloorZRange, zRangeCoversElevation } from '../engine/floors.js';
-import { openColumn, playableFloors, impactFalls } from '../engine/support.js';
+import { openColumn, playableFloors, impactFalls, groundLevel } from '../engine/support.js';
 import { resolveEffectiveSceneLights } from '../vision/lighting-model.js';
 import { resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
 import { stableHash } from '../status/model.js';
+import { fieldFeatures } from './field-space.js';
+import { areaBarriers } from './area-barriers.js';
+import { clip, merge, simpleRings } from '../engine/damage-space.js';
+
+// Legacy save readers validate objectIds/clipHits against the base package.
+// Carry a runtime wall in the same P4 record that a GM cut would produce,
+// including any earlier surviving holes on this particular surface.
+function captureWallCuts(event,walls,derived){
+  const hits=new Set([...event.objectIds,...event.clipHits.map(h=>h.featureId)]);
+  const items=[];
+  for(const wall of walls){
+    const {id,floorId}=wall;
+    if(!hits.has(id))continue;
+    const whole=derived.destroyedObjectIds.includes(id),polygon=wall.geometry.points;
+    const holes=derived.clipHits.filter(h=>h.featureId===id).map(h=>h.polygon);
+    const rings=whole?[polygon]:simpleRings(clip(merge(holes),polygon));
+    items.push({id,floorId,whole,rings,tier:'L4'});
+  }
+  if(!items.length)return event;
+  const ids=new Set(items.map(f=>f.id));
+  return {...event,objectIds:event.objectIds.filter(id=>!ids.has(id)),
+    clipHits:event.clipHits.filter(h=>!ids.has(h.featureId)),precision:{version:1,items,levels:[]}};
+}
 
 function position(item, map) {
   if (item?.placement === 'feature') {
@@ -23,7 +46,7 @@ export function resolveAreaGeometry(scene, map, area, floorId) {
   const floors = playableFloors(map);
   if (map.floors?.length) {
     const selected = !['all', 'auto', 'local', 'custom'].includes(mode) ? mode : null;
-    out.sourceFloorId = selected || bound?.floorId || area.sourceFloorId || floorId || floors[0].id;
+    out.sourceFloorId = selected || bound?.floorId || area.sourceFloorId || floorId || groundLevel(floors).id;
     if (!floors.some(f => f.id === out.sourceFloorId)) {
       if (!map.floors.some(f => f.id === out.sourceFloorId)) throw new Error('目标楼层不存在');
       out.sourceFloorId = floors.at(-1).id;
@@ -42,7 +65,7 @@ export function areaContainsToken(token, map, area, polygon, point = position(to
   if (area.damageFloorMode === 'all') return true;
   const floor = resolveTokenFloorId(token, map);
   if (area.zRange && !zRangeCoversElevation(area.zRange, token.elevationMeters ?? resolveFloorZRange(map, floor)?.[0] ?? 0)) return false;
-  const from = area.sourceFloorId || floors[0].id;
+  const from = area.sourceFloorId || groundLevel(floors).id;
   if (from === floor) return true;
   if (floors.length === 1) return !area.sourceFloorId;
   if (area.damageFloorMode === 'local') return false;
@@ -55,27 +78,48 @@ export function previewSceneArea(scene, map, area, floorId) {
   const enabled = resolved.destructionEnabled && resolved.destructionMode !== 'none';
   const categories = enabled ? resolved.destructionTargets : [];
   const before = { sceneEvents: scene.sceneEvents || [] };
+  // Snapshot only the IDs of destructible walls that exist at impact.
+  // Later placements, including a new wall in the same spot, stay intact.
+  const walls=enabled&&scene.fields?.some(f=>f.breakable)
+    ? fieldFeatures(scene.fields.filter(f=>f.breakable),true) : [];
+  const features=walls.length?[...map.features||[],...walls]:map.features||[];
   const simulation = enabled && (resolved.destructionVersion === 2 || resolved.destructionMode || map.destructionRules)
-    ? commitProgressiveDamageEvent(before, resolved, map.features || [], categories, {
+    ? commitProgressiveDamageEvent(before, resolved, features, categories, {
       ...map, lights: resolveEffectiveSceneLights({ lights: scene.lights ?? map.lights }, before.sceneEvents),
       occlusionShapes: scene.occlusionShapes?.length || map.occlusionShapes?.length ? resolveEffectiveOcclusionShapes(map, scene) : [],
     }) : null;
-  const preview = simulation?.preview ?? createDamagePreview(enabled ? resolved : { ...resolved, destructionMode: 'none' }, map.features || [], categories, map);
+  const preview = simulation?.preview ?? createDamagePreview(enabled ? resolved : { ...resolved, destructionMode: 'none' }, features, categories, map);
   const next = simulation?.state ?? (enabled ? commitDamageEvent(before, resolved, preview) : before);
-  const event = next !== before ? next.sceneEvents.at(-1) : null;
+  let event = next !== before ? next.sceneEvents.at(-1) : null;
   const polygon = attackAreaToPolygon(resolved);
   const floors = playableFloors(map);
   const derived = floors.length > 1 || event ? deriveSceneState(next.sceneEvents) : {};
-  const targets = (scene.tokens || []).filter(t => t.actorId &&
-    areaContainsToken(t, map, resolved, polygon, position(t, map), derived.floorSlabHits, floors));
+  if(event&&walls.length)event=captureWallCuts(event,walls,derived);
+  const review = [];
+  let beforeWall, afterWall;
+  const targets = (scene.tokens || []).filter(t => {
+    const at = position(t, map);
+    if (!t.actorId || !areaContainsToken(t, map, resolved, polygon, at, derived.floorSlabHits, floors)) return false;
+    if (beforeWall === undefined) beforeWall = areaBarriers(scene, map, resolved.sourceFloorId, null, [resolved.origin, polygon]);
+    const target = t.placement === 'map' ? t : { ...t, ...at };
+    if (!beforeWall?.(resolved.origin, target)) return true;
+    if (!event) return false;
+    if (afterWall === undefined) afterWall = areaBarriers(scene, map, resolved.sourceFloorId, derived, [resolved.origin, polygon]);
+    if (afterWall?.(resolved.origin, target)) return false;
+    // A new side opening permits a GM ruling, never an automatic extra hit.
+    review.push(t.id);
+    return true;
+  });
   const fallenTokens = event ? impactFalls(scene.tokens, map, derived, event) : [];
   const impacts = e => e && [e.id, e.type, e.areaSnapshot?.id, e.targetEventId, e.objectIds,
     e.clipHits?.map(h => h.featureId), e.destroyedLightIds, e.destructionTier, e.layerOps,
     e.areaSnapshot?.deepenMeters, e.areaSnapshot?.pitDepthMeters, e.craterPolygon,
-    e.floorSlabHits, e.roofBreaches, e.shapeIds];
+    e.floorSlabHits, e.roofBreaches, e.shapeIds, e.precision];
   const guard = stableHash([scene.id, preview.signature, before.sceneEvents.map(impacts), impacts(event),
-    targets.map(t => [t.id, t.actorId, t.actorLink !== false, position(t, map), t.floorId, t.elevationMeters]), fallenTokens]);
+    targets.map(t => [t.id, t.actorId, t.actorLink !== false, position(t, map), t.floorId, t.elevationMeters]), fallenTokens,
+    ...review]);
   return { ...preview, areaId: area.id, event, guard, fallenTokens, targetIds: targets.map(t => t.id),
+    ...(review.length && { review }),
     craterPolygon: event?.craterPolygon || null, objectIds: event?.objectIds || [], clipHits: event?.clipHits || [] };
 }
 

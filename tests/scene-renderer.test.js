@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mapArt } from '../src/render/map-art.js';
+import { syncOpeningArt } from '../src/interaction/opening-art.js';
 import { createSceneRenderer } from '../src/render/scene-renderer.js';
 import { commitProgressiveDamageEvent } from '../src/engine/state.js';
 import { buildStandardMapFromSource } from '../scripts/build-standard-map.mjs';
@@ -19,7 +21,18 @@ function fakeDocument() {
   }
   const document = { root: null, createElementNS(_namespace, tag) {
     const node = {
+      namespaceURI: 'http://www.w3.org/2000/svg', localName: tag, dataset: {},
       tagName: tag, ownerDocument: document, attributes: new Map(), children: [], parentNode: null, listeners: new Map(),
+      hasAttribute(name) { return this.attributes.has(name); },
+      get childNodes() { return this.children; },
+      get firstElementChild() { return this.children[0]; },
+      replaceWith(...children) { for(const child of children) this.parentNode.insertBefore(child,this); this.remove(); },
+      cloneNode(deep) {
+        const copy = document.createElementNS(_namespace,tag);
+        copy.attributes = new Map(this.attributes);
+        if (deep) copy.append(...this.children.map(c=>c.cloneNode(true)));
+        return copy;
+      },
       setAttribute(name, value) { this.attributes.set(name, String(value)); },
       getAttribute(name) { return this.attributes.get(name) ?? null; },
       removeAttribute(name) { this.attributes.delete(name); },
@@ -62,7 +75,7 @@ function feature(id = 'building', category = 'building', geometry = { type: 'pol
 }
 function damage(id, options = {}) { return { id, type: 'damage', objectIds: [], clipHits: [], ...options }; }
 
-function fixture(t, features = [feature()], artAssets = {}) {
+function fixture(t, features = [feature()], artAssets = {}, independentSurfaceArt = false) {
   const document = fakeDocument();
   const previousCSS = globalThis.CSS;
   globalThis.CSS = { escape: (value) => String(value) };
@@ -86,6 +99,10 @@ function fixture(t, features = [feature()], artAssets = {}) {
   svg.append(ground, staticRuins, structures, damageLayer, floods, labels);
   let events = [], preview = null;
   const mapPackage = { width: 1000, height: 1000, metersPerUnit: 1, features, artAssets, liquidBodies: [] };
+  if (independentSurfaceArt) {
+    mapPackage.independentSurfaceArt = true;
+    ground.append(node('g', { id: 'editor-substrate' }), node('g', { id: 'editor-surfaces' }));
+  }
   const renderer = createSceneRenderer({ baseSvg: svg, mapPackage, getSceneEvents: () => events, getDamagePreview: () => preview });
   return { svg, renderer, structures, staticRuins, mapPackage,
     setEvents(value) { events = value; }, setPreview(value) { preview = value; },
@@ -230,6 +247,29 @@ test('physical rubble and pits cover liquid and static decoration only within th
   assert.equal(f.svg.querySelector('#layer-l5').getAttribute('mask'), null);
   assert.equal(f.svg.querySelector('#layer-flood').getAttribute('mask'), null);
   assert.equal(f.original('building').getAttribute('mask'), null);
+});
+
+test('P2 repairing an annotated wall removes its local cut while the printed substrate stays covered', t => {
+  const f = fixture(t, [feature('wall', 'wall')], {}, true);
+  const substrate = f.svg.querySelector('#editor-substrate');
+  const surfaces = f.svg.querySelector('#editor-surfaces');
+  const wall = f.original('wall');
+  const polygon = ring(12, 5, 8, 10);
+  const hit = damage('crush', { areaSnapshot: { destructionVersion: 2 },
+    destructionTier: 'L1', craterPolygon: polygon, clipHits: [{ featureId: 'wall', polygon }] });
+  f.setEvents([hit]);
+  f.renderer.render();
+  assert.equal(substrate.nextSibling, f.svg.querySelector('#layer-scene-ruins'));
+  assert.equal(substrate.nextSibling.nextSibling, surfaces);
+  assert.equal(f.structures.getAttribute('mask'), null);
+  assert.ok(wall.getAttribute('mask'));
+  f.setEvents([hit, { id: 'repair', type: 'restore', featureIds: ['wall'] }]);
+  f.renderer.render();
+  assert.equal(wall.getAttribute('mask'), null);
+  assert.equal(substrate.getAttribute('mask'), 'url(#scene-surface-cuts)');
+  f.setEvents([]);
+  f.renderer.render();
+  assert.equal(substrate.getAttribute('mask'), null);
 });
 
 test('stacked holes reveal lower floor art and props only where the openings overlap', t => {
@@ -692,4 +732,134 @@ test('asset resolution keeps legacy building atlases and supports explicit style
   assert.equal(layout.viewBox, '1024 512 512 512');
   assert.deepEqual([layout.x, layout.y, layout.width, layout.height], [-10, 20, 120, 100]);
   assert.deepEqual(ruinsImageLayout(source, { minX: 0, minY: 0, maxX: 100, maxY: 50 }, atlas), ruinsImageLayout(source, { minX: 0, minY: 0, maxX: 100, maxY: 50 }, atlas));
+});
+
+test('P4 mixed legacy and precise events never punch a new ground-only pit through upright artwork', t => {
+  const f=fixture(t),left=ring(1,1,8,8),right=ring(60,60,8,8);
+  const first=damage('legacy',{areaSnapshot:{destructionVersion:2},destructionTier:'L1',craterPolygon:left});
+  const pit=damage('dig',{areaSnapshot:{destructionVersion:2},precision:{version:1,items:[],levels:[],trimGround:[],
+    ground:[{tier:'L0',polygon:right,pitDepthMeters:1.4}]}});
+  f.setEvents([first,pit]);f.renderer.render();
+  assert.equal(f.structures.getAttribute('mask'),'url(#scene-column-cuts)');
+  assert.deepEqual(f.svg.querySelector('#scene-column-cuts').querySelectorAll('path').map(p=>p.getAttribute('d')),[ruinsPath([left])]);
+  assert.equal(f.svg.querySelector('#scene-surface-cuts').querySelectorAll('path').length,2);
+  f.setEvents([first]);f.renderer.render();
+  assert.equal(f.structures.getAttribute('mask'),'url(#scene-surface-cuts)');
+  assert.equal(f.svg.querySelector('#scene-column-cuts'),null);
+  f.setEvents([pit]);f.renderer.render();
+  assert.equal(f.structures.getAttribute('mask'),null);
+  assert.equal(f.svg.querySelector('#layer-terrain').getAttribute('mask'),'url(#scene-surface-cuts)');
+});
+
+test('P4 ground-only masks expose the substrate beneath road and water without hiding bridges or altering old artwork', t=>{
+  const f=fixture(t,[feature('bridge','bridge')],{},true);
+  f.mapPackage.surfaceLayerVersion=2;
+  const water=f.svg.ownerDocument.createElementNS('','g');
+  water.setAttribute('id','layer-l3');f.svg.append(water);
+  const road=f.svg.querySelector('#editor-surfaces');
+  const old=damage('legacy',{areaSnapshot:{destructionVersion:2},destructionTier:'L0',craterPolygon:ring(10,9,4,4)});
+  const dig=damage('trench',{areaSnapshot:{destructionVersion:2},precision:{version:1,items:[],levels:[],trimGround:[],
+    ground:[{tier:'L0',polygon:ring(42,20,5,3),pitDepthMeters:1.4}]}});
+  for (const [events,mask] of [[[dig],'url(#scene-surface-cuts)'],[[old,dig],'url(#scene-terrain-cuts)'],[[old],null],[[],null]]){
+    f.setEvents(events); f.renderer.render();
+    assert.equal(road.getAttribute('mask'),mask);
+    assert.equal(water.getAttribute('mask'),mask);
+    assert.equal(f.original('bridge').getAttribute('mask'),null);
+    assert.equal(f.structures.getAttribute('mask'),null);
+  }
+});
+
+test('default destruction tiles load on first cut, regional art and custom tiles survive', t => {
+  for (const authored of [true,false]) {
+    const f=fixture(t), doc=f.svg.ownerDocument;
+    const tiles = new Map();
+    for(const [id,name] of [['standard-l0-crater','crater-l0'],['standard-l1-scorch','ruins-l1'],['standard-l3-ruin','ruins-default']]) {
+      const pattern=doc.createElementNS('','pattern'), image=doc.createElementNS('','image');
+      pattern.setAttribute('id',id);
+      const file = authored ? (id==='standard-l3-ruin'?'ruin-surface.webp':'my-'+name+'.svg') : name+'.svg';
+      const href='/api/packages/maps/test/1.0.0/files/assets/'+file;
+      image.setAttribute('href',href); pattern.append(image); f.svg.append(pattern);
+      tiles.set(id,{image,href});
+    }
+    f.renderer.render();
+    for(const {image,href} of tiles.values()) assert.equal(image.getAttribute('href'),href);
+    const cut = (id,tier,x) => damage(id,{areaSnapshot:{destructionVersion:2,deepenMeters:1.2},
+      destructionTier:tier,craterPolygon:ring(x,5,4,4)});
+    f.setEvents([cut('surface','L1',5),cut('pit','L0',16)]);
+    f.renderer.render();
+    for(const [id,{image,href}] of tiles) assert.equal(image.getAttribute('href'),
+      authored ? href : id==='standard-l0-crater'?mapArt.crater:mapArt.rubble);
+    f.setEvents([]);f.renderer.render();
+    assert.equal(f.svg.querySelector('.scene-crater'),null);
+    assert.equal(f.svg.querySelector('.scene-scorch-l1'),null);
+  }
+});
+
+test('a shared legacy wall stays cut beneath both door and window across destruction and reset', t => {
+  const wall=feature('host','wall',{type:'polygon',points:ring(0,3,18,1).slice(0,4)});
+  const make=(kind,x)=>({...feature(kind,kind,{type:'polygon',points:ring(x,3.2,2,.6).slice(0,4)}),
+    interaction:{kind,hostFeatureId:'host'}});
+  const f=fixture(t,[wall,make('door',4),make('window',11)]);
+  const host=f.original('host'), original=f.svg.ownerDocument.createElementNS('','image');
+  host.append(original);
+  f.renderer.render();
+  const cut=f.svg.querySelector('#scene-openings-0').querySelector('path');
+  assert.equal(cut.getAttribute('clip-rule'),'evenodd');
+  assert.equal(cut.getAttribute('d').split('M').length,4);
+  assert.equal(original.parentNode.getAttribute('clip-path'),'url(#scene-openings-0)');
+  f.setEvents([damage('whole',{objectIds:['door']})]); f.renderer.render();
+  assert.ok(f.original('door').classList.contains('scene-destroyed'));
+  assert.equal(f.svg.querySelectorAll('#scene-openings-0').length,1);
+  assert.equal(host.getAttribute('mask'),null);
+  f.renderer.reset();
+  assert.equal(original.parentNode,host);
+  f.renderer.render();
+  assert.equal(f.svg.querySelectorAll('#scene-openings-0').length,1);
+});
+
+test('stock wide doors swing on their own axes, carry scars and restore printed art on image failure', t => {
+  const f=fixture(t), doc=f.svg.ownerDocument, group=f.original('building');
+  const base='/api/packages/maps/inn/1.1.0/files/assets/';
+  const door={id:'building',assetId:'L4-05C',interaction:{kind:'door',
+    closedAsset:base+'l4_05c_door_closed.webp',openAsset:base+'l4_05d_door_open.webp'},
+    geometry:{points:[[6,4],[9,7],[8.5,7.5],[5.5,4.5]]}};
+  for(let i=0;i<2;i++){
+    const print=doc.createElementNS('','image');
+    print.setAttribute('href',door.interaction.closedAsset);
+    group.append(print);
+  }
+  const mark=doc.createElementNS('','g'), body=doc.createElementNS('','g');
+  body.append(doc.createElementNS('','path'));mark.setAttribute('data-damage-mark','severe');mark.append(body);group.append(mark);
+  syncOpeningArt(group,door,{open:false});
+  assert.equal(group.dataset.openingSkin,'oak');
+  assert.match(group.querySelector('[data-opening-art]').getAttribute('transform'),/^rotate\(45\)/);
+  const closed=group.querySelector('[data-joinery="door"]');
+  syncOpeningArt(group,door,{open:true});
+  closed.dispatchEvent({type:'error'});
+  assert.equal(group.dataset.openingSkin,'oak','an old request cannot remove newer art');
+  assert.equal(group.querySelectorAll('[data-joinery="leaf"]').length,2);
+  assert.equal(group.querySelector('[data-leaf-wear]').children.length,2);
+  assert.equal(body.getAttribute('display'),'none');
+  syncOpeningArt(group,door,{open:true});
+  assert.equal(group.querySelectorAll('[data-opening-art]').length,1);
+  syncOpeningArt(group,door,{open:false});
+  assert.equal(body.getAttribute('display'),null);
+  assert.equal(group.querySelector('[data-leaf-wear]'),null);
+  group.querySelector('[data-joinery="door"]').dispatchEvent({type:'error'});
+  assert.equal(group.dataset.openingSkin,undefined);
+  assert.equal(group.querySelectorAll('image').length,2);
+  syncOpeningArt(group,door,{open:true});
+  group.querySelector('[data-joinery="leaf"]').dispatchEvent({type:'error'});
+  assert.ok(group.querySelectorAll('image').every(image=>image.getAttribute('href')===door.interaction.openAsset));
+  assert.equal(body.getAttribute('display'),null);
+  syncOpeningArt(group,door,{destroyed:true});
+  assert.equal(group.dataset.openingState,'broken');
+  assert.equal(group.querySelector('[data-opening-art]'),null);
+  syncOpeningArt(group,door,{open:false});
+  assert.ok(group.querySelector('[data-joinery="door"]'));
+  for(const shuttered of [false,true,false]){
+    syncOpeningArt(group,{id:'window',geometry:door.geometry},{shuttered});
+    assert.ok(group.querySelector('[data-joinery="'+(shuttered?'shutters':'glass')+'"]'));
+    assert.equal(group.querySelector('[data-joinery="leaf"]'),null);
+  }
 });

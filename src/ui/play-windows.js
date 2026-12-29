@@ -103,30 +103,46 @@ function watchBackdrop(doc, api) {
   const win = doc.defaultView, root = doc.documentElement;
   if (!api?.on || !win?.requestAnimationFrame || !root?.dataset) return;
   let frame = null;
-  const off = api.on('token:visual-move-start', () => {
+  const misses = new WeakMap();
+  function probe() {
     if (frame !== null || doc.hidden || root.dataset.reduceMotion === 'true' || root.dataset.simpleShade) return;
-    let last, samples = 0, slow = 0;
+    const queued = win.performance?.now();
+    let panel, last, samples = 0, slow = 0;
     function sample(now) {
       frame = null;
       if (doc.hidden || root.dataset.reduceMotion === 'true') return;
       if (last === undefined) {
-        if (!doc.querySelector(shadedWindows)) return;
+        panel = doc.querySelector(shadedWindows);
+        if (!panel) return;
+        if (now - queued > 32 && now - queued <= 250) slow++;
       } else {
-        // Ignore a single scheduling hiccup and time spent in a background tab.
-        if (now - last > 250) return;
-        if (now - last > 32 && ++slow >= 3) {
-          if (doc.querySelector(shadedWindows)) root.dataset.simpleShade = 'true';
+        if (now - last > 250) { misses.delete(panel); return; }
+        if (now - last > 32) slow++;
+        // A short move can stall one or two frames without ever reaching
+        // three stalls in the same probe. Count closely spaced bursts for
+        // the same open panel only. A smooth burst clears the history.
+        if (++samples >= 8 || slow >= 3) {
+          const prior = misses.get(panel);
+          const count = slow && prior && now - prior.time < 1600 ? slow + prior.count : slow;
+          if (count >= 3 && doc.querySelector(shadedWindows) === panel) root.dataset.simpleShade = 'true';
+          else if (count) misses.set(panel, { time:now, count });
+          else misses.delete(panel);
           return;
         }
-        if (++samples >= 8) return;
       }
       last = now;
       frame = win.requestAnimationFrame(sample);
     }
     frame = win.requestAnimationFrame(sample);
-  });
+  }
+  // A move outside the viewport still updates the visible sheet, but it
+  // deliberately has no Token view or visual-move-start. Share the same
+  // bounded probe between prediction, visual movement and confirmation.
+  const offVisual = api.on('token:visual-move-start', probe);
+  const offCommit = api.on('movement:committed', probe);
   return () => {
-    off?.();
+    offVisual?.();
+    offCommit?.();
     if (frame !== null) win.cancelAnimationFrame(frame);
     delete root.dataset.simpleShade;
   };

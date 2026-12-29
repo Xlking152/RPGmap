@@ -1,3 +1,6 @@
+import { checkFields, openingFields } from '../scene/field-config.js';
+import { MAX_SCENE_LIGHTS } from '../vision/lighting-model.js';
+import { partId } from '../scene/field-space.js';
 import { createHash } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { prepareMapPackage, MAP_PACKAGE_API_VERSION } from '../map-package/contract.js';
@@ -177,11 +180,39 @@ function visitAssets(value, files, label = 'artAssets') {
 function validateData(data, svg, files, manifest) {
   graph(data);
   if (data.id !== manifest.id || data.version !== manifest.version) fail('Map identity differs from manifest', 'map_archive_identity_mismatch');
-  for (const key of ['svg', 'createSvg', 'tokens', 'actors', 'sceneEvents', 'featureStates', 'world', 'characters', 'markers', 'attackAreas', 'fog']) {
+  for (const key of ['svg', 'createSvg', 'tokens', 'actors', 'sceneEvents', 'featureStates', 'world', 'characters', 'markers', 'attackAreas', 'fog',
+    'fields', 'fieldClock', 'fieldJournal', 'fieldTasks', 'resolutionBook']) {
     if (Object.hasOwn(data, key)) fail(`map.json cannot contain ${key}`);
+  }
+  // Never silently reinterpret a broken cell calibration as the legacy grid.
+  if (data.gridSnap==='cell' && (data.gridMode!=='tactical' ||
+      !Number.isFinite(data.gridSizeMeters) || data.gridSizeMeters<=0 ||
+      data.metersPerUnit!==undefined && (!Number.isFinite(data.metersPerUnit)||data.metersPerUnit<=0) ||
+      data.gridRotationDeg!==undefined && !Number.isFinite(data.gridRotationDeg) ||
+      data.gridOrigin!==undefined && (!Array.isArray(data.gridOrigin)||data.gridOrigin.length!==2||
+        !data.gridOrigin.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e6)))) {
+    fail('Invalid tactical grid / 整格地图的格距、原点或旋转角度无效', 'map_archive_grid_invalid');
   }
   const normalized = prepareMapPackage({ ...data, svg }, { source: 'map-archive' });
   const ids = new Set(normalized.features.map(feature => feature.id));
+  // Static lights and illuminated fields share one scene budget. Ordinary
+  // map archives usually omit openingFields altogether.
+  let lights = normalized.lights.length;
+  if (lights > MAX_SCENE_LIGHTS) fail('Too many map lights');
+  if (data.openingFields !== undefined) {
+    checkFields(data.openingFields,true);
+    for (const field of data.openingFields) {
+      const floor=normalized.floors?.find(f=>f.id===field.floorId);
+      if (!floor || Number(floor.baseElevationMeters??floor.zRange?.[0]??0)!==field.base) fail('Unknown opening field floor');
+      lights+=field.light?.points.length||0;
+      if (lights>MAX_SCENE_LIGHTS) fail('Too many map lights');
+      for (const [i,ring] of field.rings.entries()) {
+        if (ids.has(partId(field,i))) fail('Field conflicts with an authored feature');
+        if (ring.some(([x,y])=>x<0||y<0||x>normalized.width||y>normalized.height)) fail('Opening field outside map');
+        validatePolygon(ring,'Opening field '+field.id);
+      }
+    }
+  }
   if (normalized.features.length > 20000) fail('Map exceeds 20000 features');
   for (const feature of normalized.features) {
     if (feature.geometry?.type !== 'polygon') fail(`Feature ${feature.id} requires polygon geometry`, 'map_archive_geometry_invalid');
@@ -718,7 +749,12 @@ export function registerRegionBundleScenes(world, inspected, { activateSceneKey 
       String(s?.id) === sceneId
       || (String(s?.bundleGroupId || '') === bundleGroupId && String(s?.sceneKey || '') === meta.sceneKey),
     );
+    const saved=nextWorld.scenes[existingIndex];
+    const fieldState=saved
+      ? Object.fromEntries(['fields','fieldClock','fieldJournal','fieldTasks'].filter(k=>Object.hasOwn(saved,k)).map(k=>[k,saved[k]]))
+      : openingFields(inspected.scenes?.get(meta.sceneKey)?.data);
     const sceneRecord = {
+      ...fieldState,
       id: existingIndex >= 0 ? nextWorld.scenes[existingIndex].id : sceneId,
       name: meta.name,
       role: meta.role,

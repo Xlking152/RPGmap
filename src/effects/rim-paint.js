@@ -9,7 +9,6 @@ export function createRimPaint(doc) {
   const rand = (seed) => () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const color = (rgb, a) => 'rgba(' + rgb + ',' + Math.min(1, Math.max(0, a)) + ')';
   const ink = '40,24,16',
-    bone = '255,237,194',
     core = '255,253,232';
   const palette = {
     fire: ['255,52,4', '255,166,39'],
@@ -105,7 +104,7 @@ export function createRimPaint(doc) {
     }
     return { points, total, scale };
   }
-  function staticEdge(ctx, ring, pit, seed) {
+  function staticEdge(ctx, ring, pit, seed, sheet, kind) {
     const rnd = rand(seed),
       { points: p, scale: k } = ring,
       n = p.length;
@@ -127,59 +126,28 @@ export function createRimPaint(doc) {
     }
     strip(1.8, pit ? -10 : -2.8, ink, pit ? 0.46 : 0.33);
     if (pit) strip(-0.3, -5, '38,24,19', 0.7);
-    for (let i = 0; i < n; i++) {
-      const a = p[i],
-        l = -a.nx * 0.4 - a.ny * 0.74;
-      if (rnd() < 0.16) {
-        const steps = 2 + Math.floor(rnd() * 4);
-        const crack = [a.at()],
-          len = 3 + rnd() * 10;
-        for (let f = 1; f <= steps; f++) crack.push(a.at(1 + len * (f / steps), f * 1.1 + (rnd() - 0.5) * 4));
-        trace(ctx, crack, color(ink, 0.4), k * (0.32 + rnd() * 0.77));
-      }
-      if (rnd() < 0.6)
-        trace(
-          ctx,
-          [a.at(0.1), p[(i + 1) % n].at(-0.7), p[(i + 2) % n].at(0.4)],
-          color(l > 0 ? bone : ink, 0.12 + rnd() * 0.29),
-          k * (0.4 + 1.1 * rnd()),
-        );
-      const density = pit ? 3 : 2;
-      for (let j = 0; j < density; j++) {
-        const weight = rnd() ** 2,
-          dist = (rnd() - 0.5) * (j === 0 ? 6 : 23);
-        const [x, y] = a.at(dist, (rnd() - 0.5) * 6);
-        const size = (0.4 + weight * (pit ? 5.1 : 3.9)) * k * a.heft * (j === 0 ? 1 : 0.64);
-        const theta = rnd() * TAU;
-        const stone = Array.from({ length: 5 }, (_, v) => {
-          const b = theta + (v * TAU) / 5,
-            r = (0.58 + 0.63 * rnd()) * size;
-          return [x + Math.cos(b) * r, y + Math.sin(b) * r * 0.8];
-        });
-        const grey = rnd() * (pit ? 85 : 75) + (pit ? 54 : 75);
-        const tone = [grey * 1.16, grey * 0.95, grey * 0.74].map(Math.round).join(',');
-        const op = 0.5 + 0.45 * rnd();
-        if (size > 1)
-          poly(
-            ctx,
-            stone.map(([x, y]) => [x + 0.8 * k, y + 1.3 * k]),
-            color(ink, 0.74 * op),
-          );
-        poly(ctx, stone, color(tone, op));
-        if (size > 1.1) {
-          let idx = 0;
-          for (let m = 1; m < 5; m++) if (stone[m][0] + stone[m][1] < stone[idx][0] + stone[idx][1]) idx = m;
-          poly(
-            ctx,
-            [stone[(idx + 4) % 5], stone[idx], stone[(idx + 1) % 5], [x, y]],
-            color(bone, 0.1 + 0.38 * rnd()),
-          );
-          poly(
-            ctx,
-            [stone[(idx + 1) % 5], stone[(idx + 2) % 5], stone[(idx + 3) % 5], [x, y]],
-            color(ink, 0.22 + rnd() * 0.38),
-          );
-        }
+    // Each strip in the 2 x 4 atlas has a transparent fringe. Place samples
+    // along the local tangent, with the denser broken face inside the cut.
+    // Bounded by ring length, never by the screen's pixel count.
+    if (sheet) {
+      const alternate = pit ? 1 : 0;
+      const damage = ['fire','cold','acid','lightning','force','bludgeoning'].indexOf(kind);
+      const count = Math.min(64, Math.max(3, Math.ceil(ring.total / (25 * k))));
+      const step = ring.total / count;
+      for (let i = 0; i < count; i++) {
+        const a = p[Math.floor(n * (i + .34 + .3 * rnd()) / count)];
+        const patch = damage < 0 || rnd() < .24 ? alternate : damage + 2;
+        const [x,y] = a.at(pit ? -2.6 : -1);
+        const width = step * (1.42 + rnd() * .56);
+        const height = Math.min(width * .53, (pit ? 32 : 24) * k) * (.8 + rnd() * .4);
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(a.angle + (rnd() - .5) * .27);
+        if (rnd() < .5) ctx.scale(-1,1);
+        ctx.globalAlpha = .8 + rnd() * .2;
+        ctx.drawImage(sheet, (patch % 2) * 384, (patch >> 1) * 160, 384, 160,
+          -width / 2, -height / 2, width, height);
+        ctx.restore();
       }
     }
     ctx.restore();

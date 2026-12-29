@@ -1,9 +1,82 @@
 ---
 name: rpgmap-map-authoring
-description: RPGmap 标准战术地图制作与校验工作流。涵盖题材与格数规划、查阅 素材库/资源索引.json、编写声明式 map-source.json、调用 build-standard-map.mjs 装配六层可破坏静态 SVG、运行 validate-map-source.mjs 打包前质量门禁以及打包导出 .rpgmap 外置归档。
+description: RPGmap 标准战术地图制作与校验工作流。涵盖建筑蓝图取样和街区铺排、保留手改的版本联动、查阅素材库、可编辑工程、声明式 map-source.json、六层地图装配与 .rpgmap 归档复核。
 ---
 
 # RPGmap 标准地图制作指南（v3.7.0+）
+
+## v4.4.0 建筑蓝图和街区复用
+
+改已有地图时先取得作者提供的 `*.rpgmap-project.json` 或 `*.rpgmap-blueprint.json`。检查工程蓝图库、已有实例和素材索引。只有游玩包或普通图片时须先补标结构，不能从外观猜测原件身份。工具只在本机处理文件，输出到空目录。跑团时无需安装制图脚本或连接模型。
+
+### 从青石街学会铺排
+
+在仓库根目录运行以下命令。示例使用已有宋风素材与一栋双层民宅，先补三户，再把四户、青石路、两条沟、门前小桥与三盏路灯存成完整街段。保留原段并向东再接四段，第 7 户换客栈，第 14 户换药铺。缺少制图素材库时可在 `--sample` 后加 `--plain` 只验几何和规则。
+
+```powershell
+node scripts/map-blueprints.mjs --sample --out output/p7-street
+$street = 'output/p7-street/project.rpgmap-project.json'
+node scripts/map-blueprints.mjs --project $street --list --query 宋风 --filters '{"roadWidth":6,"floors":2}'
+node scripts/map-blueprints.mjs --project $street --out output/p7-check
+node scripts/map-blueprints.mjs --project output/p7-street/start.rpgmap-project.json --plan output/p7-street/plan.json --preview --out output/p7-review
+$token = (Get-Content -Raw -Encoding utf8 output/p7-review/report.json | ConvertFrom-Json).token
+node scripts/map-blueprints.mjs --project output/p7-street/start.rpgmap-project.json --plan output/p7-street/plan.json --confirm $token --out output/p7-confirmed
+node scripts/map-blueprints.mjs --project $street --undo output/p7-street --out output/p7-undo
+node scripts/validate-map-source.mjs output/p7-street --min-slots 6
+node scripts/validate-map-source.mjs output/p7-street/editor-p7-house-1.0.0.rpgmap --min-slots 6
+```
+
+在「地图编辑」打开 `start.rpgmap-project.json`，选「蓝图 → 载入清单」，载入 `plan.json`。这会用与脚本相同的逻辑预览。检查 20 户、20 段双向楼梯、6 个出生位、40 个门窗、35 盏灯、主路净宽 6 米。街段之间 4 处衔接，最东和最西各有一处待接道路。确认前可保存放置清单。确认后可一次撤销、重做。在脚本中用 `--undo` 生成操作前的副本，已有手改时请先比较差异。重做时复用同一份清单和原始工程。
+
+需要分步演练时，先载入同一目录中的 `plan-homes.json`，让 20 户都跟随民宅蓝图。可以先测试楼梯更新，再加载 `plan-shops.json` 单独替换第 7 和 14 户。两户保留各自的户号，整栋替换后跟随对应商铺蓝图。单层模板要投放到另一已有楼层时，用 `place.targetFloorId` 指定目标。
+
+要在兰州坊市的实际占地练习同图改造时，运行 `node scripts/map-blueprints-lanzhou.mjs --houses 2 --out output/p7-lanzhou`。从新目录打开工程和对照报告，核对原临街外墙、南门、西窗、南窗和灯位。原兰州区域包保持不变。
+
+### 编写清单
+
+文件顶层为一条操作，整批使用 `{"action":"batch","requests":[...]}`，最多 128 步。给每个蓝图、批次、对象稳定的英文小写编号，用数字和连字符区分。清单不嵌入可执行代码或确认令牌。读取 `--list` 获取名称、版本、占地、楼层、连接点、标签与素材依赖。可组合 `theme`、`purpose`、`tags`、`version`、`maxWidth`、`maxHeight`、`floors`、`roadWidth`、`connector`、`dependency` 过滤。`facing` 按入口最靠近的一侧查询 `north`、`east`、`south` 或 `west`，实际对齐使用 `entrance` 坐标。需加随机变化时保留 `seed` 和最后实际使用的完整操作，重做时沿用该份清单。
+
+以下示例只将青石街第 14 户改为客栈。先对作者最新保存的工程做 `--preview`，通过后在另一空目录用返回的 `--confirm` 令牌生成。保留第 3 户已有的手改。
+
+```json
+{
+  "action": "replace", "instanceId": "row-copy-3", "buildingIndex": 2,
+  "blueprintId": "bp-inn", "version": 1, "mode": "full"
+}
+```
+
+| 操作 | 作者需给出的信息 |
+| --- | --- |
+| `sample` | 指定 `blueprintId`、`name`、`points` 闭合范围或 `ids`。可选 `floorIds`、`kinds`、`terrains`、`anchor`、`entrance`、`connectors`、`tags`。跨界默认 `exclude`，完整扩选用 `expand`，明确裁切用 `clip`。保留整栋原件关联时设 `linkOriginal:true` 并指定 `instanceId` |
+| `place` | 指定 `blueprintId`、`version`、`batchId`、`anchor:[x,y]`。成排用 `count`、`columns` 和 `step:[dx,dy]`，沿线用 `path` 和 `spacing`。坐标与距离用米。`turn:0..3` 为顺时针四分之一圈数，`mirror` 为镜像，`linked` 控制跟随。跨图默认保留米数，仅明确要求保留格数时设 `scaleMode:"cells"`。同一批重做沿用原 `batchId` |
+| `replace`、`restore` | 使用 `instanceId` 加 `buildingId` 或从 1 开始的 `buildingIndex`。替换指定蓝图与版本，`mode` 可选 `full`、`interior`、`facade`。完全重叠的共墙或灯具可独立用 `seam` 选择 `keepId` 与 `removeId` |
+| `export`、`import` | 前者指定蓝图与版本，得到含依赖的 `blueprint.json`。后者将该文件内容作为 `bundle`。编辑器也可直接「导入蓝图」 |
+| `checkout`、`publish` | 指定蓝图与当前版本，先取得 `checkout.rpgmap-project.json` 在局部坐标编辑，再把整个工程放进 `publish.checkout` 保存新版。也可明确选 `instanceId` 从一户提取新版本。只改这一户时直接改工程内对应对象，别回写整栋母版 |
+| `inspect`、`update` | 前者可带 `instanceId`。后者指定 `blueprintId`、目标 `version`，可用 `instanceIds` 限定范围。逐项读取 `report.conflicts` 的 `key`、`before`、`local`、`next`，通过 `resolutions` 选择 `skip` 暂缓整栋、`local` 固定本地项、`master` 采用新版。重新预览后再确认。涉及结构冲突时先处理落点和支撑 |
+| `pin`、`reset`、`unlink`、`link` | 按 `instanceId` 操作。固定或解除版本用 `pinned`，单项加 `objectId`、`field`，`reset` 恢复跟随。先用 `discover` 查同源候选，复核其 `request`。缺少来源时 `relink` 须提供原版、放置变换及每个源对象到现场对象的 `mapping` |
+
+### 输出检查
+
+- `layout.json` 记录来源、实际版本、锚点、变换、替换户和待接处。`preview.svg` 是一层几何示意图。检查 `report.json` 的 `check.issues`、`report.capacity`、`report.changes` 和 `report.conflicts`。修改清单后重新预览，保留涉及冲突的户号与处理选择。
+- 交接给制图者时保留 `project.rpgmap-project.json`、`start.rpgmap-project.json`、清单和报告。脚本在 `map-source.json` 中记录装配几何和 `editorProject` 引用。必须同时保留同目录下的独立原文件 `project.rpgmap-project.json`。标准装配器复核文件名、SHA-256 和工程几何后，用工程内的门窗状态素材、贴图与实例来源重建游玩包。编辑后请从新工程重新生成，勿单改几何或手填校验值。已有无此标记的历史图源仍走原装配流程。
+- 脚本调用源校验并复读归档，确认 `ok` 且存在 `fingerprint` 后再交付 `.rpgmap`。只有检查操作且未指定清单时，`--project ... --out ...` 输出 `result.json`，不会生成游玩包。
+- 已发布同图再次导出前提升地图版本。开团中的修正由 GM 从战役管理界面单独预览和确认，制作清单不会改写战役。
+
+## v4.4.0 预制素材与可编辑工程
+
+需要交付可继续编辑的工程时，优先从与「地图编辑 → 预制库」相同的目录选物件。按项目根目录运行，命令只读本地目录或新建指定输出，不访问已开的战役。
+
+```powershell
+node scripts/map-prefabs.mjs --list --theme song-east --group 交通 --json
+node scripts/map-prefabs.mjs --query 楼梯
+node scripts/map-prefab-samples.mjs output/my-prefab-examples
+node scripts/map-prefabs.mjs --input output/my-prefab-examples/editor-p55-court.plan.json --out output/my-prefab-map
+```
+
+- 使用 `id` 作为 `preset`。保留独立对象编号，坐标及 `stamp` 长宽均为米。灯具、树、家具和桥按中心 `at` 放置。楼板、地表和持续区域使用轮廓 `points`。门窗写同层 `wallId` 和沿墙的 `offset`，用途及开合状态由配方带入。普通家具保持可穿行。
+- 楼梯从下层 `start` 指向上层 `end`。选 `kit-stair-oak`、`kit-stair-rose` 或 `kit-stair-stone`。高端平台敞开，不在上端加横栏，不把上下层贴图反向。检查上层确有承重楼板，两端向前或侧面至少能走出一格，实际试走上行、离开平台和下行。旧酒馆的静态楼梯只供原图复现。
+- 按主题放置图片和规则。需要持续区域时用 `field-*`，油面与火场可触发主持人裁定。单纯的晶体、瘴雾和酸池覆面不会自动施法。灯具的亮、灭、门窗的开、合不可拆成相互独立的两个物件。
+- 读取导出摘要中的 `issues`、`slots` 和 `checked` 并检查画面。示例含三份输入、三个可编辑工程和三个可游玩归档。输出文件重名时换新目录，沿用旧图编号重发游玩包时提升版本。详细字段及边界见 [P5.5 阶段记录](../../../文档/v4.4.0地图P5.5预制素材与验收.md)。已有声明式地图仍走下方标准流水线。
 
 ## 一、标准制图流水线
 

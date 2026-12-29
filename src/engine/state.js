@@ -123,7 +123,7 @@ export function deriveL0DepthBands(l0Entries = []) {
 const recentDepthBands = [];
 function replayDepthBands(craters) {
   if (!craters.length) return [];
-  const keys = craters.map(c => JSON.stringify([c.polygon, c.deepenMeters, c.pitDepthMeters]));
+  const keys = craters.map(c => JSON.stringify([c.polygon, c.deepenMeters, c.pitDepthMeters, c.hits]));
   const previous = recentDepthBands.find(item => item.keys.length <= keys.length
     && item.keys.every((key, i) => key === keys[i]));
   const start = previous?.keys.length || 0;
@@ -199,7 +199,7 @@ function extendDepthBands(bands, l0Entries) {
         nextBands.push({
           polygon: rem,
           bounds: b,
-          hitCount: 1,
+          hitCount: entry.hits || 1,
           ...depthFor(entry, null),
         });
       }
@@ -570,6 +570,7 @@ export function normalizeAttackArea(raw, index = 0) {
         ),
     };
     if (area.destructionVersion === 2) normalized.destructionVersion = 2;
+    if (['only','protect','include'].includes(area.bridgePolicy)) normalized.bridgePolicy = area.bridgePolicy;
     if (area.damageFloorMode) normalized.damageFloorMode = asId(area.damageFloorMode, 'damageFloorMode');
     if (area.destructionLayers !== undefined) {
         const layers = area.destructionLayers;
@@ -621,7 +622,7 @@ export function damagePreviewSignature(area, categories = null) {
         maxMaterialTier: normalized.maxMaterialTier,
         categories: selectedCategories,
     };
-    for (const key of ['destructionVersion', 'destructionLayers', 'deepenMeters', 'pitDepthMeters', 'damageFloorMode']) {
+    for (const key of ['destructionVersion', 'destructionLayers', 'deepenMeters', 'pitDepthMeters', 'damageFloorMode', 'bridgePolicy']) {
         if (normalized[key] !== undefined) geometry[key] = normalized[key];
     }
     if (normalized.sourceFloorId) geometry.sourceFloorId = normalized.sourceFloorId;
@@ -812,6 +813,7 @@ function normalizeFloorSlabHits(raw, label) {
             floorId: asId(obj.floorId, `${label}[${index}].floorId`),
             polygon: normalizePolygon(obj.polygon, `${label}[${index}].polygon`).map((p) => [p.x, p.y]),
             createsDropTo: asId(obj.createsDropTo, `${label}[${index}].createsDropTo`),
+            ...(obj.slabFeatureId ? {slabFeatureId:asId(obj.slabFeatureId,`${label}[${index}].slabFeatureId`)} : {}),
             fallHeightMeters: Math.max(0, asFiniteNumber(obj.fallHeightMeters ?? 0, `${label}[${index}].fallHeightMeters`)),
         };
     });
@@ -1349,6 +1351,104 @@ function eventIdAndType(event, index) {
     };
 }
 
+// The host has already clipped these per-object replacements. Never intersect a
+// historical blast with today's map. Only the records named here are replaced.
+function trimGroundRegions(source,tier,patch,id,cuts) {
+    const changes=patch.trimGround.filter(t=>t.tier===tier);
+    if (!changes.length) return;
+    const prior=[...source.values()].sort((a,b)=>a.eventId.localeCompare(b.eventId));
+    const edits=new Map();
+    for(const change of changes){
+        const row=prior[change.index];
+        if (!row || row.eventId!==change.eventId) throw validationError('地表记录顺序已变化');
+        edits.set(row,change.rings);
+    }
+    // Keep any wall/shape cuts made by the older blast independent of its
+    // ground. Physical surface masks correspond to the source rows in order.
+    const masks=new Map();
+    for(const c of cuts)if(c.tier===tier) {
+        if(!masks.has(c.eventId))masks.set(c.eventId,[]);
+        masks.get(c.eventId).push(c);
+    }
+    const original=[...source];
+    source.clear();
+    let n=0;
+    for(const [key,row] of original){
+        const candidates=masks.get(row.eventId);
+        const mask=candidates?.length===1?candidates[0]:candidates?.find(c=>c.polygon===row.polygon);
+        if(!edits.has(row)){source.set(key,row);continue}
+        if(mask)mask.tier='mask';
+        for(const polygon of edits.get(row)){
+            source.set(id+'-outside-'+n++,{...row,polygon});
+            if(mask)cuts.push({...mask,tier,polygon,featureIds:[],shapeIds:[]});
+        }
+    }
+}
+
+function applyPrecision(patch, id, stores) {
+    const { objectSources, clipSources, structuralCuts, slabHitSources, roofBreachSources,
+        craterSources, l1Sources, featureLayers, marks } = stores;
+    if (patch.version !== 1) throw validationError('不支持的环境记录版本');
+    const items = patch.items || [];
+    const ids = new Set(items.filter(o => !o.shape).map(o => o.id));
+    const shapes = new Set(items.flatMap(o => o.shapeIds || []));
+    for (const cut of structuralCuts) {
+        cut.featureIds = cut.featureIds.filter(key => !ids.has(key));
+        cut.shapeIds = cut.shapeIds.filter(key => !shapes.has(key));
+        if (patch.ground && !patch.trimGround && ['L0','L1'].includes(cut.tier)) cut.tier = 'mask';
+    }
+    for (const item of items) {
+        const { id:featureId, floorId, rings, shapeIds = [] } = item;
+        if (!item.shape) {
+            objectSources.delete(featureId);
+            clipSources.delete(featureId);
+            marks.delete(featureId);
+            delete featureLayers[featureId];
+            if (item.whole) objectSources.set(featureId,new Set([id]));
+            else if (rings.length) clipSources.set(featureId,rings.map(polygon=>({polygon,featureId,eventId:id})));
+            if (item.marks?.length) marks.set(featureId,item.marks);
+            if (rings.length) featureLayers[featureId] = item.tier || 'L4';
+        }
+        for (const polygon of rings) structuralCuts.push({tier:'L4',floorId,polygon,shapeIds,
+            featureIds:item.shape ? [] : [featureId], eventId:id, precise:true});
+    }
+    for (const level of patch.levels || []) {
+        const target = level.roof ? roofBreachSources : slabHitSources;
+        if(level.trim){
+            for(const [i,part] of level.trim.entries()){
+                const original=target.get(part.id);
+                if(original?.floorId!==level.floorId)throw validationError('楼板记录已变化');
+                target.delete(part.id);
+                for(const [n,polygon] of part.rings.entries()){
+                    const key=id+'-remaining-'+level.floorId+'-'+i+'-'+n;
+                    target.set(key,{...original,id:key,polygon});
+                }
+            }
+        }else{
+            for(const [k,h] of target) if (h.floorId===level.floorId) target.delete(k);
+        }
+        for (const [i,h] of level.parts.entries()) {
+            const key = id+'-'+level.floorId+'-'+i;
+            target.set(key,{...h,id:key,eventId:id,floorId:level.floorId,physical:true});
+        }
+    }
+    if (patch.ground) {
+        if(patch.trimGround){
+            trimGroundRegions(craterSources,'L0',patch,id,structuralCuts);
+            trimGroundRegions(l1Sources,'L1',patch,id,structuralCuts);
+        }else{
+            craterSources.clear();
+            l1Sources.clear();
+        }
+        for (const [i,entry] of patch.ground.entries()) {
+            const {tier,polygon} = entry;
+            const source = tier === 'L0' ? craterSources : l1Sources;
+            source.set(id+'-'+i,{...entry,eventId:id,deepenMeters:0});
+            structuralCuts.push({tier,polygon,eventId:id,shapeIds:[],featureIds:[],precise:true});
+        }
+    }
+}
+
 export function deriveSceneState(events) {
     if (!Array.isArray(events)) throw validationError('events must be an array');
     const seen = new Map();
@@ -1378,6 +1478,7 @@ export function deriveSceneState(events) {
     const craterSources = new Map();
     const l1Sources = new Map();
     const structuralCuts = [];
+    const marks = new Map();
     const slabHitSources = new Map();
     const roofBreachSources = new Map();
     const destroyedLightSources = new Map();
@@ -1394,21 +1495,29 @@ export function deriveSceneState(events) {
             craterSources.clear();
             l1Sources.clear();
             structuralCuts.length = 0;
+            marks.clear();
             slabHitSources.clear();
             roofBreachSources.clear();
             destroyedLightSources.clear();
             for (const key of Object.keys(featureLayers)) delete featureLayers[key];
             continue;
         }
+        if (value.precision) applyPrecision(value.precision,id,{ objectSources,clipSources,structuralCuts,slabHitSources,
+            roofBreachSources,craterSources,l1Sources,featureLayers,marks });
         if (type === 'restore') {
             for (const featureId of uniqueIds(value.featureIds ?? [], `sceneEvents[${index}].featureIds`)) {
                 objectSources.delete(featureId);
                 clipSources.delete(featureId);
+                marks.delete(featureId);
                 delete featureLayers[featureId];
                 for (const cut of structuralCuts) cut.featureIds = cut.featureIds.filter(id => id !== featureId);
+                for (const [id,hit] of slabHitSources) if (hit.slabFeatureId===featureId) slabHitSources.delete(id);
             }
             if (Array.isArray(value.lightIds)) {
                 for (const lightId of value.lightIds) destroyedLightSources.delete(String(lightId));
+            }
+            if (value.precision && Array.isArray(value.destroyedLightIds)) {
+                for (const lightId of value.destroyedLightIds) destroyedLightSources.set(String(lightId),new Set([id]));
             }
             continue;
         }
@@ -1483,6 +1592,7 @@ export function deriveSceneState(events) {
     const damagedFeatureIds = [...new Set([
         ...destroyedObjectIds,
         ...clipHits.map((hit) => hit.featureId),
+        ...marks.keys(),
     ])].sort();
     const craterRegions = [...craterSources.values()].sort((left, right) => left.eventId.localeCompare(right.eventId));
     const l1Regions = [...l1Sources.values()].sort((left, right) => left.eventId.localeCompare(right.eventId));
@@ -1496,7 +1606,8 @@ export function deriveSceneState(events) {
 
     return {
         destroyedObjectIds,
-        ...(structuralCuts.length ? { structuralCuts } : {}),
+        ...(structuralCuts.length ? { structuralCuts: structuralCuts.filter(c=>!c.precise || c.tier!=='mask' && (c.tier!=='L4' || c.featureIds.length || c.shapeIds.length)) } : {}),
+        ...(marks.size ? { surfaceMarks:Object.fromEntries(marks) } : {}),
         destroyedLightIds: [...destroyedLightSources.keys()].sort(),
         clipHits,
         damagedFeatureIds,
@@ -1891,7 +2002,7 @@ export function undoLastSceneEvent(state) {
     if (events.length === 0) return state;
     return {
         ...restoreLightSnapshots(state, [events.at(-1)], events.at(-1).destroyedLightIds),
-        ...(events.at(-1).type === 'restore' && events.at(-1).lightIds?.length && Array.isArray(state.lights)
+        ...(!events.at(-1).precision && events.at(-1).type === 'restore' && events.at(-1).lightIds?.length && Array.isArray(state.lights)
             ? { lights: state.lights.map(light => events.at(-1).lightIds.includes(light.id) ? { ...light, state: 'destroyed' } : light) } : {}),
         // Linear history makes undo a real rollback: the last record is
         // removed instead of being shadowed by another event.
@@ -1992,6 +2103,7 @@ function normalizeSceneEvents(rawEvents, knownFeatureIds) {
                 }
             }
             event = { id, type, ...(createdAt ? { createdAt } : {}), featureIds,
+                ...(value.precision && value.destroyedLightIds ? { destroyedLightIds: uniqueIds(value.destroyedLightIds, 'destroyedLightIds') } : {}),
                 ...(value.lightIds ? { lightIds: uniqueIds(value.lightIds, 'lightIds') } : {}) };
         } else if (type === 'reset') {
             event = { id, type, ...(createdAt ? { createdAt } : {}) };
@@ -2004,6 +2116,12 @@ function normalizeSceneEvents(rawEvents, knownFeatureIds) {
             event = { id, type, ...(createdAt ? { createdAt } : {}), targetEventId };
         } else {
             throw validationError(`sceneEvents[${index}].type is unsupported`);
+        }
+        if (value.precision && (type === 'damage' || type === 'restore')) {
+            event.precision = sanitizeJsonValue(value.precision, 'precision');
+            if (value.anchors) event.anchors = sanitizeJsonValue(value.anchors, 'anchors');
+            if (value.areaSnapshot) event.areaSnapshot = snapshotAttackArea(value.areaSnapshot);
+            if (value.operationId) event.operationId = asId(value.operationId, 'operationId');
         }
         normalized.push(event);
         if (ACTION_EVENT_TYPES.has(type)) priorActions.set(id, type);

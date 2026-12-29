@@ -108,7 +108,7 @@ export const LANZHOU_REGION = Object.freeze({
 
 // 4.2.2 updates only the inn. The earlier catalogue must remain reproducible.
 function usesV4Maps(version) {
-  return ['4.0.0', '4.0.1'].includes(version) || /^4\.[123]\.(0|[1-9]\d*)$/.test(version);
+  return ['4.0.0', '4.0.1', '4.4.0'].includes(version) || /^4\.[123]\.(0|[1-9]\d*)$/.test(version);
 }
 
 export function releaseMapFor(appVersion) {
@@ -130,7 +130,7 @@ export function releaseMapFor(appVersion) {
 export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
-  const scenarios = baseVersion.startsWith('4.3.')
+  const scenarios = baseVersion === '4.4.0' || baseVersion.startsWith('4.3.')
     || (baseVersion.startsWith('4.2.') && Number(baseVersion.split('.')[2]) >= 2)
     ? STANDARD_BUNDLED_MAPS : ORIGINAL_V4_MAPS;
   const extra = baseVersion === '3.7.0' ? historical370

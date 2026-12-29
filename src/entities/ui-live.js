@@ -342,9 +342,12 @@ export function createEntityUiTool(options = {}) {
         if (record) applyGeometry(record);
         return Boolean(record);
       }
-      function closeSheet(key = activeSheetKey) {
+      function closeSheet(key = activeSheetKey, { ifClean = false } = {}) {
         const target = String(key || '');
         if (!target) return false;
+        if (ifClean && (sheetManager.get(target)?.pinned
+          || [publicProfileDrafts, pendingApprovalDrafts, editingItemMap, editingFeatureMap, editingClassMap].some(m => m.has(target))
+          || [...(fieldDrafts.get(target)?.fields.values() || [])].some(f => f.dirty || f.pending || f.error || f.conflict))) return false;
         backdropForKey(target)?.remove();
         sheetInstances.get(target)?.dispose?.();
         sheetInstances.delete(target);

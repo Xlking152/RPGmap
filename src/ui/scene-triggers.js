@@ -19,6 +19,20 @@ export function triggerRect(from, to, bounds) {
   return x1 < x2 && y1 < y2 ? { x1, y1, x2, y2 } : null;
 }
 
+// Imported public hints are inert templates. Pick only text and a rectangle,
+// never scene effects, target IDs, roll definitions or already fired state.
+export function publicTriggerAreas(map) {
+  if (!Array.isArray(map?.publicTriggerAreas)) return [];
+  return map.publicTriggerAreas.slice(0,2000).flatMap(item => {
+    const r = item?.rect;
+    if (typeof item?.name !== 'string' || typeof item.note !== 'string' || !r
+        || ![r.x1,r.y1,r.x2,r.y2].every(Number.isFinite)) return [];
+    const rect = triggerRect({x:r.x1,y:r.y1},{x:r.x2,y:r.y2},map);
+    const name = item.name.trim().slice(0,60), text = item.note.trim().slice(0,96);
+    return rect && name && text ? [{name,text,rect}] : [];
+  });
+}
+
 // An initial snapshot, reconnect or scene switch establishes a baseline.
 // Subsequent document patches can retain earlier notices or change their projection.
 export function createTriggerNoticeReader() {
@@ -315,6 +329,10 @@ export function installSceneTriggers(api, shell, commands) {
       <strong>${escapeHtml(t.name)}</strong>
       <small>${t.enabled ? modes[t.mode] : '已停用'} · 已触发 ${t.fired?.length || 0}</small></button>`).join('')
       || '<small>此场景还没有触发器</small>';
+    const areas = publicTriggerAreas(api.mapPackage);
+    if (areas.length) list.insertAdjacentHTML('beforeend','<small>地图公开区域 · 选择后可编辑</small>' +
+      areas.map((item,i) => `<button type="button" data-trigger-template="${i}"><strong>${escapeHtml(item.name)}</strong>
+        <small>${escapeHtml(dimensions(item.rect,api))}</small></button>`).join(''));
   }
   function select(trigger) {
     current = trigger || null;
@@ -396,6 +414,17 @@ export function installSceneTriggers(api, shell, commands) {
     if (data.triggerReset != null) return void commit('reset');
     confirmAction = null;
     if (data.triggerEdit) return select(triggers().find(t => t.id === data.triggerEdit));
+    if (data.triggerTemplate != null) {
+      const area = publicTriggerAreas(api.mapPackage)[Number(data.triggerTemplate)];
+      if (!area) return;
+      select(null);
+      inputs.title.value = area.name;
+      setArea(area.rect);
+      rows.querySelector('textarea[name=text]').value = area.text;
+      status.textContent = '已带入地图公开提示，保存后才会在当前场景生效。';
+      inputs.title.focus();
+      return;
+    }
     if (data.triggerNew != null) { select(null); inputs.title.focus(); return; }
     const row = button.closest('fieldset');
     if (data.triggerRemove != null) { row.remove(); controls(); }

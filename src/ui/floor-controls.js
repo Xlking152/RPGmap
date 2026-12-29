@@ -1,3 +1,4 @@
+import { floorStrip } from './floor-strip.js';
 import { readConnectionState } from '../multiplayer/connection-state.js';
 import { listMapFloors } from '../engine/floors.js';
 
@@ -8,8 +9,8 @@ function installStyles(doc) {
   const style = doc.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    .rpgmap-floor-controls { position:absolute; right:14px; bottom:52px; z-index:1620; display:flex; flex-direction:column; align-items:flex-end; gap:6px; pointer-events:none; }
-    .rpgmap-floor-pill, .rpgmap-roof-pill { display:inline-flex; align-items:center; gap:4px; padding:4px 6px; border-radius:999px; border:1px solid rgba(36,60,62,.24); background:rgba(248,250,247,.94); box-shadow:0 4px 14px rgba(16,32,34,.18); pointer-events:auto; backdrop-filter:blur(6px); }
+    .rpgmap-floor-controls { position:absolute; right:14px; top:16px; z-index:1620; display:flex; flex-direction:column; align-items:flex-end; gap:6px; pointer-events:none; }
+    .rpgmap-roof-pill { display:inline-flex; align-items:center; gap:4px; padding:4px 6px; border-radius:999px; border:1px solid rgba(36,60,62,.24); background:rgba(248,250,247,.94); box-shadow:0 4px 14px rgba(16,32,34,.18); pointer-events:auto; backdrop-filter:blur(6px); }
     .rpgmap-floor-btn { border:0; border-radius:999px; padding:4px 9px; font:700 11px/1.2 "Microsoft YaHei",system-ui,sans-serif; color:#274044; background:transparent; cursor:pointer; transition:background 120ms,color 120ms; }
     .rpgmap-floor-btn:hover { background:#e2f0ef; }
     .rpgmap-floor-btn.active { background:#0d6e66; color:#fff; }
@@ -36,10 +37,15 @@ export function createFloorControlsSystem() {
       root.className = 'rpgmap-floor-controls';
       root.dataset.rpgmapFloorControls = 'true';
 
-      const floorBar = doc.createElement('div');
-      floorBar.className = 'rpgmap-floor-pill';
-      floorBar.setAttribute('role', 'group');
-      floorBar.setAttribute('aria-label', '楼层切换');
+      const blocked = () => {
+        const phase=api.movementUi?.getState?.()?.phase;
+        if ((!phase || phase==='idle') && !api.actions?.isAiming?.() && !api.world?.isSceneTransitionPending?.()) return false;
+        api.showToast?.('请先完成或取消移动与瞄准。','warning');
+        return true;
+      };
+      const rail=floorStrip(doc,id => {if (!blocked()) api.floors.setActiveFloor(id,true);},
+        () => {if (!blocked()) api.floors.returnToActor();});
+      const floorBar=rail.bar;
 
       const roofBar = doc.createElement('div');
       roofBar.className = 'rpgmap-roof-pill';
@@ -54,40 +60,35 @@ export function createFloorControlsSystem() {
         return (!mp.connected && !mp.retainsServerState) || mp.session?.role === 'gm' || mp.role === 'gm';
       };
 
+      let previousMode;
       const render = () => {
-        const state = api.floors.getState();
         const gm = isGmViewer();
-        floorBar.replaceChildren();
-        const ordered = [...floors].sort((a, b) => Number(b.floorIndex ?? 0) - Number(a.floorIndex ?? 0));
-        for (const floor of ordered) {
-          if (!gm && (floor.isRoof || floor.kind === 'roof')) continue;
-          const btn = doc.createElement('button');
-          btn.type = 'button';
-          btn.className = `rpgmap-floor-btn${state.activeFloorId === floor.id ? ' active' : ''}`;
-          btn.dataset.floorId = floor.id;
-          btn.textContent = floor.label || floor.name || floor.id;
-          btn.onclick = () => api.floors.setActiveFloor(floor.id);
-          floorBar.append(btn);
-        }
-
+        const pin=api.floors.actorFloor?.();
+        const ordered=floors.filter(f => gm || f.id===pin && !f.isRoof && f.kind!=='roof')
+          .sort((a,b) => a.floorIndex-b.floorIndex);
+        rail.update(ordered,api.floors.getActiveFloorId(),pin);
+        const roofMode = api.floors.getRoofMode();
+        const modeKey = gm + ':' + roofMode;
+        if (modeKey === previousMode) return;
+        previousMode = modeKey;
         roofBar.hidden = false;
         roofBar.replaceChildren();
         if (gm) {
           for (const mode of ROOF_MODES) {
             const btn = doc.createElement('button');
             btn.type = 'button';
-            btn.className = `rpgmap-floor-btn${state.roofMode === mode.id ? ' active' : ''}`;
+            btn.className = `rpgmap-floor-btn${roofMode === mode.id ? ' active' : ''}`;
             btn.dataset.roofMode = mode.id;
             btn.textContent = mode.label;
-            btn.onclick = () => api.floors.setRoofMode(mode.id);
+            btn.onclick = () => { if (isGmViewer() && !blocked()) api.floors.setRoofMode(mode.id); };
             roofBar.append(btn);
           }
         } else {
           const hint = doc.createElement('span');
           hint.className = 'rpgmap-floor-btn';
           hint.style.cursor = 'default';
-          hint.dataset.roofStatusHint = state.roofMode || 'auto';
-          hint.textContent = state.roofMode === 'show-roof' ? '屋顶：显示' : (state.roofMode === 'reveal-interior' ? '室内透视' : '自动掀顶');
+          hint.dataset.roofStatusHint = roofMode || 'auto';
+          hint.textContent = roofMode === 'show-roof' ? '屋顶：显示' : (roofMode === 'reveal-interior' ? '室内透视' : '自动掀顶');
           roofBar.append(hint);
         }
       };
@@ -95,8 +96,11 @@ export function createFloorControlsSystem() {
       render();
       const off = [
         api.on?.('floor:change', render),
-        api.on?.('multiplayer:status', render),
+        ...['token:select','token:move','token:property-change'].map(event => api.on?.(event,render)),
+        ...['multiplayer:status','multiplayer:capabilities','vision:source-change','scene:activate'].map(event =>
+          api.on?.(event,() => {rail.cancel();api.floors.reconcileAccess?.();render();})),
         api.on?.('app:destroy', () => {
+          rail.cancel();
           off.forEach(fn => fn?.());
           root.remove();
         }),

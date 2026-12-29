@@ -15,6 +15,8 @@ import {
 import { bindWorldRules } from '../ruleset/context.js';
 import { rulesetRegistry } from '../ruleset/index.js';
 import { castArea } from './spell-areas.js';
+import { groundArea, groundRecord, pendingGround } from './spell-ground.js';
+import { spendTurnAction } from '../combat/action-budget.js';
 
 // Historical callers omitted the ruleset. Only that overload reads the
 // fixed v1 registration. A supplied ruleset always owns its own catalogue.
@@ -51,7 +53,7 @@ function spellScene(state, payload) {
 
 // Spells and custom abilities share targeting, visibility, spending, review,
 // receipts and undo. Only the registered ruleset can supply an ability.
-function planCast(state, payload, context, ability = false) {
+function planCast(state, payload, context, ability = false, host = false) {
   const { world, scene } = spellScene(state, payload);
   const { mapPackage: map, ruleset, source } = context;
   const combat = ruleset?.combat;
@@ -80,6 +82,10 @@ function planCast(state, payload, context, ability = false) {
     ({ profile, selection, blocked, choices, caster, level, slotLevel, effectiveLevel, slotOptions, repeat, components } =
       combat.resolveCastProfile({ learned, casterActor, deriveCaster, payload, ruleset, combat: state.preferences.combatSystem?.combat }));
   }
+  if ((payload.ground!==undefined)!==!!profile.ground || !profile.ground && (payload.groundGuard!=null || payload.groundAvoidIds!=null)
+      || profile.ground && (ability || payload.areaId!=null || payload.terrainEnabled!=null || payload.includeAllies!=null
+        || payload.repeatOf!=null || payload.excludedTargetIds!=null || payload.targetIds?.length || payload.focusedTargetId!=null))
+    fail('invalid_spell_ground','无法使用此法术的地图参数或指定目标。');
   let holderActions;
   if (profile.weaponBuff && !profile.weaponBuff.all) {
     const holder=profile.action.targeting.mode==='self'?casterToken:scene.tokens.find(t=>t.id===payload.targetIds?.[0] && t.placement==='map' && !t.hidden &&
@@ -116,6 +122,7 @@ function planCast(state, payload, context, ability = false) {
   if (!Array.isArray(ids) || ids.length > 64 || ids.some(id => typeof id !== 'string' || !id)
     || new Set(ids).size !== ids.length) fail('invalid_spell_target', '请选择最多 64 个不同的目标');
   let point = profile.centered ? origin : payload.targetPoint;
+  if (profile.ground && point) point = {x:point.x,y:point.y};
   if (point && (![point.x, point.y].every(Number.isFinite) || point.x < 0 || point.y < 0 || point.x > map?.width || point.y > map?.height)) {
     issue('invalid_spell_point', '施法落点无效');
   }
@@ -130,9 +137,9 @@ function planCast(state, payload, context, ability = false) {
   const terrainEnabled = !player && payload.terrainEnabled === true && action.terrain.enabled &&
     action.environmentDestruction?.mode !== 'none';
   const actorsById = new Map(world.actors.map(a => [a.id, a]));
-  const visible = scene.tokens.filter(t => t.placement === 'map' && !t.hidden
-    && t.audienceVisibility !== 'vague'
-    && (!player || !context.spellVisibleTokenIds || context.spellVisibleTokenIds.has(t.id)));
+  const visible = scene.tokens.filter(t => t.placement === 'map' && (
+    profile.ground && !player || !t.hidden && t.audienceVisibility !== 'vague'
+      && (!player || !context.spellVisibleTokenIds || context.spellVisibleTokenIds.has(t.id))));
   const tokens = visible.filter(t => !floorId || resolveTokenFloorId(t, map) === floorId);
   if (profile.repeat?.anchor && profile.repeatUse) {
     const anchor=profile.repeatUse.anchor;
@@ -150,12 +157,14 @@ function planCast(state, payload, context, ability = false) {
   }
   const centres=combat?.impactCentres?.(profile,payload,tokens,point,origin,map,action,issue,isTargetInActionRange);
   if (centres) point={x:centres[0].x,y:centres[0].y};
-  const { stage, area, targets: candidates } = castArea({ action, casterToken, casterActor, actorsById, scene,
+  const { stage, area, targets:candidates, groundPlan,ground,stamp } = profile.ground
+    ? groundArea({state,world,scene,action,profile,casterToken,origin,point,floorId,visible,map,payload,player,host,issue,resource,selection})
+    : castArea({ action, casterToken, casterActor, actorsById, scene,
     tokens: areaSpell && map.floors?.length > 1 ? visible : tokens,
     origin, point, payload, ids, map, player, profile, floorId, terrainEnabled, issue, centres, combat });
   let targetPlan;
   if (combat?.castTargets) {
-    targetPlan = combat.castTargets({ profile, payload, targets:[...candidates], scene, casterToken, casterActor, action,
+    targetPlan = combat.castTargets({ profile, payload, groundPlan, targets:[...candidates], scene, casterToken, casterActor, action,
       deriveCaster, combat:state.preferences.combatSystem?.combat, issue,
       resolve:token=>resolveTokenActor(world, token.id, {ruleset}).actor, origin, map, area, isTargetInActionRange,
       ability, terrainEnabled, centres });
@@ -163,7 +172,7 @@ function planCast(state, payload, context, ability = false) {
     const targets = candidates;
     if (payload.powerValues!==undefined && !profile.powerInputs) issue('invalid_ability_options','此动作不接受额外数值');
     if (targets.length > 64) issue('spell_target_limit', '受影响目标超过 64 个');
-    if (!targets.length && (ability || !terrainEnabled && !(area && !action.effects.damage.length && !action.effects.applyStatuses.length)))
+    if (!targets.length && !ground && (ability || !terrainEnabled && !(area && !action.effects.damage.length && !action.effects.applyStatuses.length)))
       issue('spell_target_required', '请选择有效目标');
     targetPlan = { targets };
   }
@@ -175,7 +184,13 @@ function planCast(state, payload, context, ability = false) {
   if (!Array.isArray(targets) || targets.some(token => !allowed.delete(token)))
     fail('invalid_spell_target', '规则返回了重复或不可用的法术目标');
   const targetIds = targets.map(token => token.id);
-  const preview = { action, area, resource, errors, targetIds, terrainEnabled,
+  if (stage.path?.hits) stage.path.hits = stage.path.hits.map(ids => ids.filter(id => targetIds.includes(id)));
+  if (stage.review && targetIds.some(id => stage.review.has(id))) {
+    profile.reviewOpening = true;
+    if (stage.path) stage.path.review = targetIds.filter(id => stage.review.has(id));
+    (profile.gmNotes ??= []).push('侧墙破口由本击造成，请 GM 核对墙后目标，并跳过未受波及者。');
+  }
+  const preview = { action, area, resource, errors, targetIds, terrainEnabled, ...(ground && {ground}),
     ...(combat?.turnActionKind && state.preferences.combatSystem?.combat?.state === 'active' &&
       { turnKind: combat.turnActionKind(action, profile, caster) }),
     ...(profile.meteors && {meteors:centres || []}),
@@ -194,7 +209,7 @@ function planCast(state, payload, context, ability = false) {
       dc: profile.dc, casterLevel: profile.casterLevel, ...(profile.bonuses.length && { benefits: profile.bonuses,
         scalingLevel: profile.scalingLevel, penetration: profile.penetration }) }),
     centered: Boolean(profile.centered), alliesOnly: Boolean(profile.alliesOnly) };
-  return { preview, code, profile, pipeline: {
+  return { preview, code, profile, groundPlan, stamp, pipeline: {
     ward: profile.ward ? { x: origin.x, y: origin.y, sceneId: scene.id, floorId: floorId ?? null } : null,
     defenseFor: combat?.castDefense?.({ scene, world, ruleset, actorsById, floorId, map, casterToken, casterActor,
       profile, action, ability, isAlly, resolveTokenActor, resolveStatuses, resolveTokenFloorId }),
@@ -304,7 +319,40 @@ export function applyAbilityCastToState(state, payload, context) {
   return applyCast(state, payload, context, true);
 }
 
-function applyCast(state, payload, context, ability) {
+function appendCast(state,resolution,sender,context,now) {
+  const chat = state.preferences.chatSystem ||= { schemaVersion: 1, messages: [] };
+  chat.messages ||= [];
+  chat.messages.push({ id: context.randomId?.() || globalThis.crypto.randomUUID(), type: 'combat',
+    sceneId: resolution.sceneId, channel: 'scene',
+    text: formatActionSummaryText(resolution), createdAt: now, sender, data: resolution });
+  retainChat(chat.messages);
+}
+
+// A pending ground cast is a request, never a paid or rolled outcome.
+// Approval and the last automatic reaction both enter here via the normal
+// action resolver. Reconstruct from the stored request rather than GM input.
+export function resolveGroundRequest(state, pending, context) {
+  const {source,groundAvoidIds,reaction} = context;
+  const existing=state.preferences.chatSystem?.messages?.find(m=>m.data?.resolutionId===pending.resolutionId);
+  if (!existing?.data.groundIntent || existing.data.status!=='pending' || pending.status!=='pending')
+    fail('resolution_already_finalized','施法申请已处理或已过期。');
+  const auto=reaction && existing.data.mode==='auto' && pending.reactionWindow?.closed;
+  if (!auto && !['gm','offline'].includes(source?.role)) fail('action_resolve_gm_only','请由 GM 处理施法申请。');
+  const {request,stamp,role}=existing.data.groundIntent;
+  if (request.resolutionId!==pending.resolutionId || request.casterTokenId!==pending.caster?.tokenId
+      || request.spellId!==pending.action.id || request.sceneId!==pending.sceneId)
+    fail('spell_ground_stale','施法申请绑定已变化。');
+  const review={...context,source:{role:'gm',authoritativeAction:true},spellSender:existing.sender};
+  const planned=planCast(state,request,review,false,true);
+  if (!stamp || !planned.groundPlan || planned.stamp!==stamp || planned.code)
+    fail('spell_ground_stale','场景、施法者或资源已变化。请驳回后重新瞄准。');
+  if (role==='player' && planned.preview.ground.kind!=='pit' && groundAvoidIds?.length)
+    fail('invalid_spell_ground','当前施法不接受避险指定。');
+  const adjusted=groundAvoidIds===undefined ? request : {...request,groundAvoidIds};
+  return applyCast(state,adjusted,review,false,pending,adjusted===request?planned:null);
+}
+
+function applyCast(state, payload, context, ability, pending=null, checked=null) {
   const { world, scene } = spellScene(state, payload);
   const { resolutionId, casterTokenId, spellId } = payload;
   const { source, ruleset, now = new Date().toISOString() } = context;
@@ -317,24 +365,49 @@ function applyCast(state, payload, context, ability) {
   } else if (!['gm', 'offline'].includes(source?.role)) fail('permission_denied', '无法施放法术');
   if (typeof resolutionId !== 'string' || !resolutionId || resolutionId !== resolutionId.trim() || resolutionId.length > 160)
     fail('invalid_resolution_id', '请指定本次结算 ID');
-  if (state.preferences.chatSystem?.messages?.some(m => m.data?.resolutionId === resolutionId))
+  if (!pending && (state.preferences.chatSystem?.messages?.some(m => m.data?.resolutionId === resolutionId)
+      || world.resolutionBook?.some(r=>r.id===resolutionId)))
     fail('duplicate_resolution', '本次法术已经提交');
-  const { preview, profile, code, pipeline } = planCast(state, payload, context, ability);
+  const { preview, profile, code, pipeline, groundPlan, stamp } = checked||planCast(state, payload, context, ability, true);
   if (code) fail(code, preview.errors[0]);
+  if (preview.ground && (!groundPlan || !pending && (!preview.ground.guard || payload.groundGuard!==preview.ground.guard)))
+    fail('spell_ground_stale','请核对最新的施法范围、资源与落点。');
   const { action, resource, targetIds, gmNotes } = preview;
-  const paid = consumeCasterResourceInState(state, { casterTokenId, action, ruleset, casting: preview.selection });
   const castingInfo = ability ? { actionId: payload.actionId, ...(profile.calculation && {calculation:profile.calculation}), ...(preview.effectChoice && {effectChoice:preview.effectChoice}) } : { ...preview.selection,
     ...(preview.focusedTargetId && {focusedTargetId:preview.focusedTargetId,focusedDc:preview.focusedDc}),
     ...(preview.excludedTargetIds?.length && {excludedTargetIds:preview.excludedTargetIds}), spellLevel: preview.spellLevel, slotLevel: preview.slotLevel, effectiveLevel: preview.effectiveLevel, sourceName: preview.sourceName,
     ...(preview.components && {components:preview.components}),
     dc: preview.dc, casterLevel: preview.casterLevel, ...(preview.effectChoice && {effectChoice:preview.effectChoice}), ...(preview.volley && { volley:preview.volley }), ...(preview.meteors && {meteors:preview.meteors}) };
+  const sender = context.spellSender || { id: context.userId || 'offline', role: source.role === 'player' ? 'player' : 'gm',
+    name: source.label || pipeline.casterActor.name || '施法者' };
+  const ground=groundPlan && groundRecord(preview.ground);
+  const mode=pending?.mode || (world.settings?.combatResolutionMode==='gm-review' || preview.ground?.requiresApproval || profile.reviewOpening ? 'gm-review' : 'auto');
+  const turnOptions={...context,force:payload.forceTurnAction===true,turnKind:preview.turnKind};
+  if (ground && !pending && (mode==='gm-review' || world.settings?.reactionCards?.length)) {
+    const t=pipeline.casterToken;
+    const request=buildActionResolutionData({action,targets:[],caster:{tokenId:t.id,actorId:t.actorId,
+      actorLink:t.actorLink!==false,name:t.name||pipeline.casterActor.name}}, {resolutionId,mode,status:'pending'});
+    Object.assign(request,{...castingInfo,sceneId:scene.id,quickSpell:true,automation:profile.mode,gmNotes,ground});
+    // Validate the action budget without reserving a turn or touching a slot.
+    prepareReactions(structuredClone(state),request,turnOptions);
+    if(mode==='gm-review'||request.reactionWindow){
+      delete request.turnAction;
+      request.groundIntent=pendingGround(payload,stamp,source);
+      const next=structuredClone(state);
+      appendCast(next,request,sender,context,now);
+      return {state:next,resolution:request,summary:null,result:{action:'scene.spell.cast',sceneId:scene.id,resolutionId,
+        status:'pending',casterTokenId,spellId,targetIds:[],resourceConsumed:null}};
+    }
+  }
+  const paid = consumeCasterResourceInState(state, { casterTokenId, action, ruleset, casting: preview.selection });
   if (profile.repeatUse) paid.resourceConsumed = spendRepeat(paid.state, casterTokenId, profile.repeatUse, targetIds, ruleset);
   const flag = ability ? 'activeCard' : 'quickSpell';
   if (resource && (profile.repeatUse ? paid.resourceConsumed?.amount
     : paid.resourceConsumed?.beforeCurrent - paid.resourceConsumed?.afterCurrent) !== resource.amount)
     fail(ability ? 'resource_conflict' : 'spell_slot_conflict', '资源已变化，请重新预览');
-  const mode = world.settings?.combatResolutionMode === 'gm-review' ? 'gm-review' : 'auto';
-  const rolled = ability ? executeActionPipeline(pipeline) : rollSpell(pipeline, profile);
+  const rolled = pending?.reactionWindow?.countered
+    ? {action,targets:[],caster:pending.caster}
+    : ability ? executeActionPipeline(pipeline) : rollSpell(pipeline, profile);
   if (pipeline.resolvedTargets.areaTerrain) rolled.terrain = pipeline.resolvedTargets.areaTerrain;
   spendAttackCharges(paid, casterTokenId, pipeline.context.protectionLedger, ruleset);
   const { resourceConsumed } = paid;
@@ -354,29 +427,30 @@ function applyCast(state, payload, context, ability) {
   }
   if (profile.grantCaster || profile.drain || profile.repeatGrant) routeCasterGrant(rolled, profile, pipeline);
   const data = buildActionResolutionData(rolled, {
-    resolutionId, mode, status: mode === 'auto' ? 'applied' : 'pending',
+    resolutionId, mode, status: pending || mode === 'auto' ? 'applied' : 'pending',
   });
   Object.assign(data, { ...castingInfo, ...(profile.repeatUse && { parentCast:payload.repeatOf }), sceneId: scene.id, [flag]: true, gmNotes, automation: profile.mode, resourceConsumed });
-  prepareReactions(paid.state, data, { ...context, force: payload.forceTurnAction === true, turnKind: preview.turnKind });
+  if (ground) {
+    data.ground=ground;
+    data.caster.actorLink=pipeline.casterToken.actorLink!==false;
+    if (pending?.reactionWindow) data.reactionWindow=structuredClone(pending.reactionWindow);
+    const cost=spendTurnAction(paid.state,casterTokenId,preview.turnKind||'standard',turnOptions);
+    if(cost)data.turnAction=cost;
+  } else prepareReactions(paid.state,data,turnOptions);
   ensureCastStatuses(paid.state, profile, data, ruleset);
   if (!ability && source.role === 'gm' && Number.isSafeInteger(payload.previewRevision) && typeof payload.spellPreviewId === 'string'
       && /^[0-9a-f]{32}$/.test(payload.spellPreviewId)) {
     data.previewRevision = payload.previewRevision;
     data.spellPreviewId = payload.spellPreviewId;
   }
-  const sender = context.spellSender || { id: context.userId || 'offline', role: source.role === 'player' ? 'player' : 'gm',
-    name: source.label || pipeline.casterActor.name || '施法者' };
   const applied = data.status !== 'pending'
     ? applyActionResolutionToState(paid.state, data, { now, ruleset, mapPackage: context.mapPackage,
-      source: { ...source, authoritativeAction: true }, resolvedBy: sender })
+      source: { ...source, authoritativeAction: true }, resolvedBy: context.resolvedBy||sender,
+      ...(ground && {groundPlan,rng:context.rng}) })
     : { state: paid.state, resolution: data, summary: null };
+  if (pending) return applied;
   const { resolution, summary } = applied;
-  const chat = applied.state.preferences.chatSystem ||= { schemaVersion: 1, messages: [] };
-  chat.messages ||= [];
-  chat.messages.push({ id: context.randomId?.() || globalThis.crypto.randomUUID(), type: 'combat',
-    sceneId: scene.id, channel: 'scene',
-    text: formatActionSummaryText(resolution), createdAt: now, sender, data: resolution });
-  retainChat(chat.messages);
+  appendCast(applied.state,resolution,sender,context,now);
   return { ...applied, result: { action: ability ? 'scene.ability' : 'scene.spell.cast', sceneId: scene.id, resolutionId, status: resolution.status,
     ...(profile.powerCheck && { powerCheck: resolution.targets[0]?.check }),
     casterTokenId, ...(!ability && { spellId }), targetIds, resourceConsumed, gmNotes, automation: profile.mode, summary, ...castingInfo } };
@@ -394,7 +468,7 @@ function undoCast(state, payload, context, ability) {
   if (!previous?.[ability ? 'activeCard' : 'quickSpell'] || previous.sceneId !== scene.id) fail('resolution_not_found', '找不到当前场景的动作战报');
   // The common undo guard also covers GM chat and direct action.undo requests.
   const reverted = revertActionResolutionInState(state, previous, {
-    now: context.now, ruleset: context.ruleset, revertedBy: context.source, refundResources: payload.refundResources !== false,
+    now: context.now, ruleset: context.ruleset, mapPackage:context.mapPackage, revertedBy: context.source, refundResources: payload.refundResources !== false,
   });
   const message = reverted.state.preferences.chatSystem.messages.find(m => m.data?.resolutionId === resolutionId);
   message.data = reverted.resolution;

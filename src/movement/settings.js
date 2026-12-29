@@ -17,7 +17,7 @@ export class MovementSettings {
     return this;
   }
   beginSession(map, mapPackage) {
-    if (this.autoStep) this.setStep(recommendedMovementStepForMap(map, mapPackage, this.step), { persist: false, source: 'auto' });
+    if (this.autoStep) this.setStep(mapPackage?.gridSnap === 'cell' ? 1 : recommendedMovementStepForMap(map, mapPackage, this.step), { persist: false, source: 'auto' });
     return this.step;
   }
   setStep(value, { persist = true, source = 'manual' } = {}) {

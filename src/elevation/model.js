@@ -1,4 +1,18 @@
-import { pointInPolygon } from '../engine/geometry.js';
+import { featureToPolygon, pointInPolygon } from '../engine/geometry.js';
+
+const decksByFeatures = new WeakMap();
+function onIntactBridge(point, map, state) {
+  const features=map?.features;
+  if(!Array.isArray(features))return false;
+  let decks=decksByFeatures.get(features);
+  if(!decks){
+    const ids=new Set(map.navigation?.bridgeFeatureIds);
+    decks=features.filter(f=>f.bridgeOverWater||ids.has(f.id)).map(f=>({id:f.id,polygon:featureToPolygon(f)}));
+    decksByFeatures.set(features,decks);
+  }
+  return decks.some(d=>pointInPolygon(point,d.polygon)&&!state?.destroyedObjectIds?.includes(d.id)
+    &&!state?.clipHits?.some(h=>h.featureId===d.id&&pointInPolygon(point,h.polygon)));
+}
 
 export const CRATER_DEPTH_STEP_FEET = 5;
 export const CRATER_DEPTH_STEP_METERS = 1.524;
@@ -94,6 +108,9 @@ export function terrainElevationAt(point, mapPackage = null, sceneState = null) 
       }
     } catch { /* ignore invalid band */ }
   }
+  // A walkable bridge hides the bed below. Only an actual gap exposes
+  // the negative elevation within the damaged part of the deck.
+  if(base-maxDepth<0&&onIntactBridge({x:px,y:py},mapPackage,sceneState))return 0;
   return Math.round((base - maxDepth) * 1000) / 1000;
 }
 

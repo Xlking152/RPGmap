@@ -3,40 +3,55 @@ import { parseSync } from 'vite';
 
 // Store copy and static panel styles in separate lists in each chunk's existing
 // UI catalogue. This preserves lazy loading and the order of style installation.
-export function extractCopy(code) {
+export function extractCopy(code, { shortLabels = false } = {}) {
   const dictionary=new Map(), styles=new Map(), edits=[];
   function message(value) {
     if (!dictionary.has(value)) dictionary.set(value,dictionary.size);
     return '__rpgText['+dictionary.get(value)+']';
   }
-  // Include template and condition names such as “主动卡”. Keep keys and two-character captions inline.
-  const isCopy = val => typeof val==='string' && /[\u3400-\u9fff]{2}/.test(val) && val.length>=3;
+  function style(value) {
+    if (!styles.has(value)) styles.set(value, styles.size);
+    return '__rpgStyles[' + styles.get(value) + ']';
+  }
+  // Large panels share many short captions. In their existing locale asset,
+  // even “楼梯” and the literal parts of a dynamic caption are cheap to share.
+  // Static, localised markup can be shared just like its captions. Never
+  // stringify a tag function or move dynamic expressions into the catalogue.
+  const isCopy = val => typeof val==='string' && (shortLabels && val.length>=2 && /[\u3400-\u9fff]/.test(val)
+    || val.length>=3 && /[\u3400-\u9fff]{2}/.test(val)
+    || val.length>=28 && /<\/?[a-z][a-z0-9-]*(?:[\s>]|$)|\b(?:class|aria-label|data-\w+)="/i.test(val));
   function visit(n,parent) {
     if (!n || typeof n!=='object') return;
-    // Extract the cooked value only for a complete, literal stylesheet.
-    // Keep computed styles, concatenation and tagged templates intact.
-    if (n.type === 'TemplateLiteral' && !n.expressions.length &&
-        parent.type === 'AssignmentExpression' && parent.right === n && parent.operator === '=' &&
-        parent.left.type === 'MemberExpression' && !parent.left.computed && parent.left.property.name === 'textContent') {
-      const css = n.quasis[0].value.cooked;
-      if (/^\s*[.#\[][^{}]+\{[^{}]+:[^{}]+\}/.test(css)) {
-        if (!styles.has(css)) styles.set(css, styles.size);
-        edits.push([n.start, n.end, '__rpgStyles[' + styles.get(css) + ']']);
-        return;
-      }
-    }
-    if (n.type==='Literal' && isCopy(n.value) && parent.key!==n && parent.source!==n && parent.type!=='ImportExpression') {
+    // Validation messages are displayed verbatim by the same panels. Include
+    // only text passed directly to built-in errors, never keys, codes or selectors.
+    const error = (parent?.type === 'NewExpression' || parent?.type === 'CallExpression') &&
+      ['Error','TypeError','RangeError'].includes(parent.callee?.name) && parent.arguments[0] === n;
+    const copy = value => isCopy(value) || (error && typeof value === 'string' &&
+      value.length >= 20 && /[a-z]{3,} [a-z]{3,}/i.test(value));
+    if (n.type==='Literal' && copy(n.value) && parent.key!==n && parent.source!==n && parent.type!=='ImportExpression') {
       edits.push([n.start,n.end,'('+message(n.value)+')']);
       return;
     }
     if (n.type==='TemplateLiteral' && parent.type!=='TaggedTemplateExpression') {
+      // A panel can also keep its stylesheet in a constant. Keep the
+      // expressions (including resource URLs) in JS and move only literal CSS.
+      const assignment = parent.type === 'AssignmentExpression' && parent.right === n && parent.operator === '=' &&
+        parent.left.type === 'MemberExpression' && !parent.left.computed && parent.left.property.name === 'textContent';
+      const declared = parent.type === 'VariableDeclarator' && parent.init === n;
+      const css = n.quasis[0].value.cooked;
+      const sheet = (assignment || declared) && /^\s*(?:\/\*[\s\S]*?\*\/\s*)*(?:[.#\[:@]|[a-z]+[.#\[])[^{}]*\{[^{}]*:/i.test(css);
+      if (sheet && !n.expressions.length) {
+        edits.push([n.start,n.end,style(css)]);
+        return;
+      }
       for (let i=0;i<n.quasis.length;i++) {
         const q=n.quasis[i];
-        if (!isCopy(q.value.cooked)) continue;
+        const part = sheet && q.value.cooked?.length >= 256;
+        if (!part && !copy(q.value.cooked)) continue;
         const start=i===0?n.start+1:q.start;
         const end=start+q.value.raw.length;
         if (code.slice(start,end)!==q.value.raw) continue;
-        edits.push([start,end,'$'+'{'+message(q.value.cooked)+'}']);
+        edits.push([start,end,'$'+'{'+(part ? style : message)(q.value.cooked)+'}']);
       }
     }
     for (const obj of Object.values(n)) {
@@ -57,8 +72,10 @@ export function uiMessages() {
   return {
     name:'rpgmap-zh-cn',apply:'build',
     renderChunk(code,chunk) {
-      if (!['map-runtime-core','lazy-runtime-tools','portal-controls','floor-controls','compendium-browser','rule-card-editor'].includes(chunk.name)) return;
-      const extracted=extractCopy(code);
+      if (!['desktop-setup','map-editor','map-runtime-core','lazy-runtime-tools','portal-controls','floor-controls',
+        'compendium-browser','compendium-items','rule-card-editor','card-reader','attack-controller','slot-editor','reaction-editor',
+        'view','browser','map-field-tools','hosted-map-runtime','bar-editor','dialog'].includes(chunk.name)) return;
+      const extracted=extractCopy(code,{shortLabels:true});
       if (!extracted.messages.length) return;
       const source=JSON.stringify({ messages: extracted.messages, styles: extracted.styles });
       const hash=createHash('sha256').update(source).digest('hex').slice(0,12);

@@ -1,0 +1,11 @@
+{
+  "id": "kit-snag",
+  "purpose": "枯枝老树",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · forest",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": true
+}

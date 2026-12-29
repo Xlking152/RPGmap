@@ -3,6 +3,7 @@ import { latLngToWorld, worldToLatLng, formatDistance } from '../engine/geometry
 import { resolveActiveDistanceUnit } from '../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../path/labels.js';
 import { snapMovementPoint } from './snap.js';
+import { calibratedGrid, gridCenter, gridPoint } from '../engine/tactical-grid.js';
 import { movementRouteBands } from './distance.js';
 import { escapeHtml } from '../ui/html.js';
 
@@ -65,7 +66,7 @@ export function createMovementController({ settings } = {}) {
       const off = [];
       let destroyed = false;
       let interaction = null;
-      let suppressClickUntil = 0;
+      let dragRelease = null;
       let previousTool = 'pan';
       let pointerFrame = null;
       let pendingPointerClient = null;
@@ -77,7 +78,7 @@ export function createMovementController({ settings } = {}) {
 
       const mapToken = tokenId => {
         const token = tokenId ? api.tokens.get(tokenId) : null;
-        return token?.placement === 'map' ? token : null;
+        return token?.placement === 'map' && api.floors?.onActiveFloor?.(token)!==false ? token : null;
       };
 
       function worldPointFromClient(point) {
@@ -89,7 +90,13 @@ export function createMovementController({ settings } = {}) {
         return latLngToWorld(latLng, api.mapPackage.height);
       }
 
+      const grid = api.mapPackage?.gridSnap === 'cell' && calibratedGrid(api.mapPackage);
+      const stride = () => settings.step;
       const snapPoint = point => {
+        if (grid) {
+          const actor = mapToken(interaction?.tokenId || api.selection.getPrimaryTokenId?.());
+          return gridCenter(point,grid,stride(),Math.ceil((Number(actor?.diameterMeters) || 1)/api.mapPackage.gridSizeMeters));
+        }
         const snapped = snapMovementPoint(point, settings.step);
         return {
           x: Math.max(0, Math.min(api.mapPackage.width, snapped.x)),
@@ -132,7 +139,8 @@ export function createMovementController({ settings } = {}) {
         // Re-selecting the same group also requests vision and fog writes.
         // Opening a move preview from the inspector must be read-only.
         const selected = api.selection.getSelectedTokenIds?.() || [];
-        if (mode !== 'click' || api.selection.getPrimaryTokenId?.() !== leader.id ||
+        if ((mode !== 'click' && api.vision?.getSource?.() !== leader.id)
+            || api.selection.getPrimaryTokenId?.() !== leader.id ||
             selected.length !== members.length || members.some((member, index) => member.tokenId !== selected[index])) {
           api.selection.replace?.(members.map(member => member.tokenId), leader.id);
         }
@@ -159,6 +167,7 @@ export function createMovementController({ settings } = {}) {
 
       function drawPreview(target, { valid = true, pending = false } = {}) {
         if (!interaction) return;
+        interaction.hover = null;
         clearPreview();
         const route = [interaction.start, ...interaction.waypoints, target];
         const inspection = inspectRoute(interaction, route) || { valid };
@@ -202,11 +211,15 @@ export function createMovementController({ settings } = {}) {
           if (!inspection.valid) details.push('超出额度');
           else if (profile.bands.some(b => b.kind === 'extended')) details.push('超出移速');
         }
+        for(const hit of inspection.contacts?.slice(0,3)||[]){
+          details.push(escapeHtml([hit.when+' '+hit.name,hit.source,hit.remaining&&'余 '+hit.remaining+' 轮'].filter(Boolean).join(' ')));
+        }
         addPathDistanceLabel(labelLayer, api.mapPackage, target, `${pending ? '验证中 · ' : ''}${details.join(' · ')}`, { total: true });
       }
 
       function reset(message = '') {
         const mode = interaction?.mode || null;
+        if (interaction?.dragged && activePointerId != null) dragRelease = activePointerId;
         clearPreview();
         api.movement.cancelPending?.();
         interaction = null;
@@ -253,7 +266,6 @@ export function createMovementController({ settings } = {}) {
             current.pending = false;
             return false;
           }
-          suppressClickUntil = Date.now() + 250;
           status(`${members.length > 1 ? `群组 ${members.length} Token` : 'Token'} 已移动 ${formatDistance(Number(result.distance) || 0, resolveActiveDistanceUnit(api))} · ${current.waypoints.length} 个拐点`);
           reset();
           return true;
@@ -274,8 +286,20 @@ export function createMovementController({ settings } = {}) {
         const raw = worldPointFromClient(point);
         if (!inside(raw, api.mapPackage)) return;
         const target = snapPoint(raw);
+        // Reuse only the current hover outline. A release still validates
+        // the exact final point and every waypoint against the live scene.
+        const revision = api.getStateRevision?.();
+        const mode = api.movement.getPreferredMode?.(current.tokenId);
+        const unit = resolveActiveDistanceUnit(api);
+        const prev = current.hover;
+        if (prev && prev.revision === revision && prev.mode === mode && prev.unit === unit
+            && target.x === current.current.x && target.y === current.current.y) {
+          prev.point = point;
+          return;
+        }
         current.current = target;
         drawPreview(target, { valid: true });
+        current.hover = { revision, mode, unit, point };
       }
 
       function scheduleDragPreview(point) {
@@ -284,7 +308,18 @@ export function createMovementController({ settings } = {}) {
         pointerFrame = requestFrame(updateDragPreview);
       }
 
+      function refreshHover() {
+        if (!interaction?.hover || interaction.pending) return;
+        if (!pendingPointerClient) scheduleDragPreview(interaction.hover.point);
+        interaction.hover = null;
+      }
+      for (const event of ['state:patch', 'state:commit', 'multiplayer:capabilities', 'floor:change']) {
+        off.push(api.on?.(event, refreshHover));
+      }
+
       function pointerDown(event) {
+        if (activePointerId !== null || event.isPrimary === false) return;
+        dragRelease = null;
         if (destroyed || api.world?.isSceneTransitionPending?.() || event.button !== 0 || interaction?.pending) return;
         if ((api.getTool?.() || 'pan') !== 'pan') return;
         const tokenId = tokenIdFromTarget(event.target);
@@ -312,6 +347,8 @@ export function createMovementController({ settings } = {}) {
 
       function pointerMove(event) {
         if (!interaction || interaction.pending) return;
+        if (interaction.mode === 'drag' && (event.pointerId !== activePointerId ||
+            event.buttons != null && !(event.buttons & 1))) return;
         const point = clientPoint(event);
         interaction.modifierSeen ||= Boolean(event.ctrlKey || event.metaKey);
         if (interaction.mode === 'click') {
@@ -332,7 +369,7 @@ export function createMovementController({ settings } = {}) {
       }
 
       function pointerUp(event) {
-        if (!interaction || interaction.mode !== 'drag') return;
+        if (interaction?.mode !== 'drag' || event.pointerId !== activePointerId) return;
         const current = interaction;
         if (!current.dragged) {
           reset();
@@ -341,7 +378,7 @@ export function createMovementController({ settings } = {}) {
         event.preventDefault();
         event.stopPropagation();
         releaseActivePointer();
-        suppressClickUntil = Date.now() + 250;
+        dragRelease = event.pointerId;
         const raw = worldPointFromClient(clientPoint(event));
         const target = inside(raw, api.mapPackage) ? snapPoint(raw) : current.current;
         current.current = target;
@@ -359,13 +396,17 @@ export function createMovementController({ settings } = {}) {
         void commitDirect(target);
       }
 
-      function pointerCancel() {
-        if (interaction?.mode === 'drag') reset('已取消 Token 拖动');
+      function pointerCancel(event) {
+        if (event.pointerId !== activePointerId || interaction?.mode !== 'drag') return;
+        if (event.type === 'lostpointercapture' && event.target !== mapElement) return;
+        reset('已取消 Token 拖动');
       }
 
       function clickCapture(event) {
-        if (Date.now() >= suppressClickUntil) return;
-        if (!event.target?.closest?.('.rpg-token-v2,[data-token-id]')) return;
+        // Pointer capture retargets the release click to the map. Consume
+        // only this drag's click so it cannot also inspect the floor below.
+        if (dragRelease == null || !event.detail || (event.pointerId != null && event.pointerId !== dragRelease)) return;
+        dragRelease = null;
         event.preventDefault();
         event.stopImmediatePropagation();
       }
@@ -394,9 +435,11 @@ export function createMovementController({ settings } = {}) {
             const count = Math.max(1, Math.min(MAX_KEYBOARD_BATCH_STEPS, Number(segment.count) || 1));
             if (Number(segment.count) > count) keyboardQueue.unshift({ ...segment, count: Number(segment.count) - count });
             const waypoints = [];
+            const [dx,dy] = grid ? gridPoint([segment.x,segment.y],grid,false,true) : [segment.x,segment.y];
+            const unit = grid ? grid.meters * stride() : settings.step;
             for (let step = 1; step <= count; step += 1) waypoints.push(snapPoint({
-              x: Number(token.x) + segment.x * settings.step * step,
-              y: Number(token.y) + segment.y * settings.step * step,
+              x: Number(token.x) + dx * unit * step,
+              y: Number(token.y) + dy * unit * step,
             }));
             const result = await api.movementFast.moveTokenPath(
               [token.id], token.id, waypoints, { method: 'keyboard' },
@@ -421,7 +464,7 @@ export function createMovementController({ settings } = {}) {
         if (destroyed || api.world?.isSceneTransitionPending?.()) return;
         const editable = 'input,textarea,select,[contenteditable],.entity-sheet,.actor-sheet,[data-actor-sheet],dialog,[role="dialog"],[data-keyboard-trap],.ui-command-menu[open]';
         const focusTarget = event.target?.closest?.(editable) || documentNode.activeElement?.closest?.(editable);
-        if (event.defaultPrevented || event.isComposing || focusTarget) return;
+        if (event.defaultPrevented || event.isComposing || focusTarget || event.target?.closest?.('.rpgmap-floor-pill')) return;
         if (interaction?.mode === 'drag' && (event.key === 'Control' || event.key === 'Meta')) {
           interaction.modifierSeen = true;
           return;
@@ -545,7 +588,7 @@ export function createMovementController({ settings } = {}) {
           interaction.current = snapPoint(interaction.current);
           drawPreview(interaction.current, { valid: true });
         }
-        status(`移动吸附 ${settings.step} m`);
+        status(grid ? '移动吸附 '+stride()+' 格' : `移动吸附 ${settings.step} m`);
       }
 
       api.movementUi = Object.freeze({
@@ -636,6 +679,7 @@ export function createMovementController({ settings } = {}) {
       documentNode.addEventListener('pointermove', pointerMove, true);
       documentNode.addEventListener('pointerup', pointerUp, true);
       documentNode.addEventListener('pointercancel', pointerCancel, true);
+      mapElement.addEventListener('lostpointercapture', pointerCancel);
       mapElement.addEventListener('click', clickCapture, true);
       mapElement.addEventListener('click', mapClick, true);
       mapElement.addEventListener('contextmenu', contextMenu, true);
@@ -651,6 +695,7 @@ export function createMovementController({ settings } = {}) {
         documentNode.removeEventListener('pointermove', pointerMove, true);
         documentNode.removeEventListener('pointerup', pointerUp, true);
         documentNode.removeEventListener('pointercancel', pointerCancel, true);
+        mapElement.removeEventListener('lostpointercapture', pointerCancel);
         mapElement.removeEventListener('click', clickCapture, true);
         mapElement.removeEventListener('click', mapClick, true);
         mapElement.removeEventListener('contextmenu', contextMenu, true);

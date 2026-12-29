@@ -110,6 +110,7 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
 
   function setInspectorVisible(visible) {
     if (!visible && api.getTool?.() === 'lights') api.setTool('pan');
+    if (!visible && api.getTool?.() === 'environment') api.environmentEditor?.close();
     const changed = shell.classList.contains('is-inspector-collapsed') === visible;
     if (!changed && toggle.getAttribute('aria-expanded') === String(visible)) return;
     shell.classList.toggle('is-inspector-collapsed', !visible);
@@ -119,7 +120,9 @@ export function installWorkbenchChrome(api, { shell, documentNode }) {
     toggle.setAttribute('aria-label', toggle.title);
     toggle.innerHTML = renderUiIcon(visible ? 'panel-right-close' : 'panel-right-open');
     syncTools();
-    api.map.invalidateSize?.({ animate: false });
+    // The inspector grows from the right. Keep the world point under the
+    // cursor fixed when the first pointer press selects its token.
+    api.map.invalidateSize?.({ animate: false, pan: false });
   }
   toggle.addEventListener('click', () => setInspectorVisible(shell.classList.contains('is-inspector-collapsed')));
   setInspectorVisible(Boolean(api.selection.getPrimaryTokenId?.()));

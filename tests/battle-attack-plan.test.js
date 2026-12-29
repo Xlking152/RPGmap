@@ -136,7 +136,10 @@ test('the targeting preview uses token radii, same-floor visibility, and project
     Object.assign(target, original);
   }
   api.renderer = { getVisibleTokenIds: () => [ctx.tokenId] };
-  assert.equal(plan().target, null);
+  assert.equal(plan().target.id, target.id, 'panning away keeps a legal target');
+  target.audienceVisibility='vague';
+  assert.equal(plan().target,null, 'revoked access still drops the target while off screen');
+  delete target.audienceVisibility;
   api.renderer.getVisibleTokenIds = () => [ctx.tokenId, target.id];
   Object.assign(target, { audienceRestricted: true, audienceVisibility: 'precise' });
   const projected = plan();

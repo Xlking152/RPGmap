@@ -10,6 +10,8 @@ import {
 import { pruneProjectedWorldReferences } from './references.js';
 import { assertWorldRuleset } from './validation.js';
 import { reduceStatusOperation, STATUS_SCHEMA_VERSION } from '../status/model.js';
+import { previewEnvironment } from '../scene/environment-change.js';
+import { previewPreset } from '../scene/environment-presets.js';
 import { applyWorldOperations, deriveWorldOperations, prepareFogOperation } from './operations.js';
 import { createDocumentChanges } from '../documents/changes.js';
 import { createMovementAuthority } from '../movement/authority.js';
@@ -467,6 +469,11 @@ export function createWorldSystem({ worldId = 'world-default', worldName = '' } 
         async commit(world, options = {}) {
           await commitWorld(world, options);
           return snapshot();
+        },
+        async previewEnvironment({sceneId,environment,resolutionId,preset}) {
+          const scene=activeWorldScene(snapshot());
+          if(scene.id!==sceneId)throw Error('当前场景已切换');
+          return preset?previewPreset(snapshot(),scene,mapPackage,preset):previewEnvironment(scene,mapPackage,environment,resolutionId,snapshot());
         },
         async createScene(options = {}) {
           const next = createEmptyWorldScene(snapshot(), { mapPackage, ...options, ruleset: runtimeRuleset });

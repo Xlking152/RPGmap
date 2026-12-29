@@ -1,0 +1,11 @@
+{
+  "id": "kit-stair-oak",
+  "purpose": "橡木楼梯 · 下层上行",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · flights",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

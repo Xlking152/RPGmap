@@ -1,0 +1,15 @@
+{
+  "id": "kit-candles-off",
+  "purpose": "烛台 · 熄灭",
+  "material": "fragile",
+  "source": "RPGmap v4.4.0 P5.5 · lights",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    0.333,
+    0.333
+  ]
+}

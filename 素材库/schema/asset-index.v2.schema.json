@@ -47,7 +47,7 @@
     },
     "material": {
       "type": "string",
-      "enum": ["fragile", "wood", "stone", "cliff", "ground", "water"]
+      "enum": ["fragile", "wood", "stone", "cliff", "ground", "water", "metal", "brick"]
     },
     "pairingMode": {
       "type": "string",

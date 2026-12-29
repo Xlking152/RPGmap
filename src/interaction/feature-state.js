@@ -1,9 +1,11 @@
 import { featureSceneStatus } from '../engine/feature-selection.js';
+import { isFeatureWindow } from '../vision/lighting-model.js';
 import {
   FEATURE_STATE_KEY,
   LEGACY_FEATURE_INTERACTION_STATE_KEY,
   applyFeatureStateMergePatch,
   effectiveFeatureOpen,
+  effectiveFeatureShuttered,
 } from '../world/feature-states.js';
 
 export { FEATURE_STATE_KEY, LEGACY_FEATURE_INTERACTION_STATE_KEY };
@@ -43,7 +45,7 @@ export function getFeatureState(state, feature, derivedScene = null) {
   const saved = persistedState(state, String(feature.id));
   const status = derivedScene
     ? derivedScene.destroyedObjectIds.includes(String(feature.id)) ? 'destroyed'
-      : derivedScene.clipHits.some(hit => String(hit.featureId) === String(feature.id)) ? 'partial' : 'intact'
+      : derivedScene.surfaceMarks?.[feature.id] || derivedScene.clipHits.some(hit => String(hit.featureId) === String(feature.id)) ? 'partial' : 'intact'
     : featureSceneStatus(feature.id, state?.sceneEvents || []);
   const open = effectiveFeatureOpen(saved, feature);
   const custom = Object.freeze({
@@ -52,6 +54,8 @@ export function getFeatureState(state, feature, derivedScene = null) {
   });
   return Object.freeze({
     open,
+    ...(saved.locked===true || saved.locked!==false && feature.interaction?.locked===true ? {locked:true} : {}),
+    ...(isFeatureWindow(feature) ? { shuttered: effectiveFeatureShuttered(saved, feature) } : {}),
     status,
     damaged: status !== 'intact',
     destroyed: status === 'destroyed',

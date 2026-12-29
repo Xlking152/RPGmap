@@ -357,6 +357,46 @@ export function assertWorldState(value) {
   return assertWorldStateStructure(value);
 }
 
+// An environment transaction owns a private deep copy because falls,
+// reactions and terrain effects can change Tokens and Actors. Restore only
+// exact, ordered copies of previously accepted frozen documents, after the
+// ordinary-data proof and before the normal validation of the complete result.
+function shareEnvironmentDocuments(previous, candidate) {
+  let remaining = WORLD_LIMITS.maxNodes;
+  function equal(a,b) {
+    if (--remaining < 0) return false;
+    if (a === b) return a !== 0 || 1/a === 1/b;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object'
+        || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+    const left = Reflect.ownKeys(a), right = Reflect.ownKeys(b);
+    if (left.length !== right.length) return false;
+    for (let i=0; i<left.length; i++) {
+      if (left[i] !== right[i] || !equal(a[left[i]], b[right[i]])) return false;
+    }
+    return true;
+  }
+  const plain = v => v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+  const own = (v,k) => plain(v) && Object.hasOwn(v,k) ? v[k] : undefined;
+  const before = own(previous,'preferences'), next = own(candidate,'preferences');
+  const oldWorld = own(before,'worldV2'), world = own(next,'worldV2');
+  if (!Array.isArray(own(oldWorld,'scenes')) || !Array.isArray(own(world,'scenes'))
+      || own(oldWorld,'id') !== own(world,'id') || oldWorld.scenes.length !== world.scenes.length) return candidate;
+  const updated = { ...world };
+  for (const name of ['actors','statusDefinitions']) {
+    if (Array.isArray(own(world,name)) && equal(own(oldWorld,name),world[name])) updated[name] = oldWorld[name];
+  }
+  updated.scenes = world.scenes.map((scene,index) => {
+    const old = oldWorld.scenes[index];
+    return Array.isArray(own(scene,'tokens')) && own(old,'id') === own(scene,'id') && equal(own(old,'tokens'),scene.tokens)
+      ? { ...scene, tokens:old.tokens } : scene;
+  });
+  const preferences = { ...next, worldV2:updated };
+  if (plain(own(next,'entitySystem')) && equal(own(before,'entitySystem'),next.entitySystem)) {
+    preferences.entitySystem = before.entitySystem;
+  }
+  return { ...candidate, preferences };
+}
+
 // This validator belongs to one server's canonical state stream. It is never
 // used for client messages, imports, persisted JSON or replay patches. A branch
 // enters the cache only after the entire canonical candidate passes validation,
@@ -424,7 +464,7 @@ export function createCanonicalWorldValidator({ diagnostics = false, compactMeta
   const verifiedDocuments = weakMap('documents');
   const verifiedCollections = weakMap('collections');
   const measurements = [];
-  const validate = value => {
+  const validateCandidate = (value, previous) => {
     const times = diagnostics ? { start: diagnosticNow() } : null;
     const pending = [];
     const pendingDocuments = [];
@@ -437,6 +477,7 @@ export function createCanonicalWorldValidator({ diagnostics = false, compactMeta
     if (wholeSnapshotProofAllowed()) {
       const proven = [], frozenProven = [];
       if (readOnlyJsonGraph(value, acceptedDataProof, null, proven, true, frozenProven)) {
+        if (previous && isImmutableData(previous)) value = shareEnvironmentDocuments(previous, value);
         const localProof = new WeakSet(proven);
         snapshotData = { has: current => localProof.has(current) || acceptedDataProof.has(current) };
         singleSummaryAllowed = true;
@@ -634,6 +675,8 @@ export function createCanonicalWorldValidator({ diagnostics = false, compactMeta
     }
     return value;
   };
+  const validate = value => validateCandidate(value);
+  validate.environment = (previous, value) => validateCandidate(value, previous);
   // Data graphs are proved lazily; repeated queries are O(1). Consumers never
   // receive the private set, and rejected or accessor/Proxy graphs cannot seed it.
   const immutableProofDescriptor = Object.create(null);

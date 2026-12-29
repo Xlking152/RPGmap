@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { inViewport } from '../src/render/viewport.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration } from '../src/render/token-motion.js';
@@ -74,11 +75,11 @@ function rendererFixture() {
     }),
     DomEvent: { stopPropagation() {}, preventDefault() {} },
   };
-  const createTokenRendererSystem = new Function('worldToLatLng', 'formatMeters',
+  const createTokenRendererSystem = new Function('inViewport', 'worldToLatLng', 'formatMeters',
     'resolveStatusUiSnapshot', 'renderTokenStatusBadges', 'interpolateTokenPoint',
     'normalizeTokenPoint', 'sameTokenPoint', 'tokenMoveDuration', 'createTokenViewModel', 'resolveTokenHealthBadge', 'L', 'readConnectionState', 'escapeHtml',
     `${rendererSource}\nreturn createTokenRendererSystem;`)(
-    (point, height) => ({ lat: height - point.y, lng: point.x }), String,
+    inViewport, (point, height) => ({ lat: height - point.y, lng: point.x }), String,
     () => ({ statuses: [], capabilities: {} }), () => '',
     interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration,
     ({ token: value }) => ({ ...value, name: 'Actor', avatarDataUrl: null, color: '#336699',

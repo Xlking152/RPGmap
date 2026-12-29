@@ -128,13 +128,15 @@ async function pickImport(kind, repair) {
   const selection = await dialog.showOpenDialog(window, {
     title: `导入${spec.name}`,
     properties: ['openFile'],
-    filters: [{ name: spec.name, extensions: [spec.extension] }],
+    filters: [{ name: spec.name, extensions: kind === 'world' ? ['json','zip'] : [spec.extension] }],
   });
   if (selection.canceled || !selection.filePaths[0]) return { canceled: true };
   const selected = selection.filePaths[0];
-  if (path.extname(selected).toLowerCase() !== `.${spec.extension}`) throw new Error(`请选择 .${spec.extension} 文件。`);
+  const worldZip=kind==='world' && path.extname(selected).toLowerCase()==='.zip';
+  if (!worldZip && path.extname(selected).toLowerCase() !== `.${spec.extension}`) throw new Error(`请选择 .${spec.extension} 文件。`);
   const info = await stat(selected);
-  if (!info.isFile() || info.size > spec.maximum) throw new Error(`请选择不超过 ${spec.maximum / 1024 / 1024} MiB 的普通文件。`);
+  const limit=worldZip?64*1024*1024:spec.maximum;
+  if (!info.isFile() || info.size > limit) throw new Error(`请选择不超过 ${limit / 1024 / 1024} MiB 的普通文件。`);
   const bytes = await readFile(selected);
   if (kind !== 'world') {
     const preview = await management(`${spec.endpoint}/inspect`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes });
@@ -147,7 +149,7 @@ async function pickImport(kind, repair) {
   }
   return management(spec.endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': kind === 'world' ? 'application/json' : 'application/octet-stream' },
+    headers: { 'Content-Type': worldZip ? 'application/zip' : kind === 'world' ? 'application/json' : 'application/octet-stream' },
     body: bytes,
   });
 }

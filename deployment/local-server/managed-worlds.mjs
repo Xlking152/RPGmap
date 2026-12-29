@@ -18,6 +18,8 @@ import {
   projectWorldOperationState, WORLD_OPERATION_SCHEMA_VERSION,
 } from '../../src/world/operations.js';
 import { createAccessState, normalizeAccessState } from './access-control.mjs';
+import { designReferences, requiredDesigns, matchesDesign } from './design-files.mjs';
+import { inspectMapArchive } from '../../src/packages/map-archive.js';
 
 function fail(code, message = code) { throw Object.assign(new Error(message), { code }); }
 function safeId(value) {
@@ -58,7 +60,18 @@ async function readJson(file, fallback = null) {
 }
 function stateReferences(state) {
   const world = state?.preferences?.worldV2;
-  return (world?.scenes || []).map(scene => ({ ...scene.mapPackage, worldId: world.id, sceneId: scene.id, name: scene.name }));
+  const refs=(world?.scenes || []).flatMap(scene => {
+    const refs=[scene.mapPackage,...designReferences(scene)];
+    return [...new Map(refs.map(r=>[JSON.stringify([r.id,r.version]),r])).values()]
+      .map(r=>({...r,worldId:world.id,sceneId:scene.id,name:scene.name}));
+  });
+  // A saved opening still needs its map even after the last matching scene
+  // has been deleted. Include ordinary presets in removal and presence checks.
+  for(const preset of world?.environmentPresets||[]) {
+    const map=preset.data?.map;
+    if(map?.id&&map.version)refs.push({...map,worldId:world.id,name:preset.name});
+  }
+  return refs;
 }
 function assertStoredIdentity(id, snapshot) {
   if (snapshot?.worldId !== id || snapshot?.state?.preferences?.worldV2?.id !== id) fail('world_identity_mismatch');
@@ -189,12 +202,37 @@ export class ManagedWorldStore {
       ? { ...world, ruleset: { id: ruleset.id, version: ruleset.version } } : world);
     await this.persistCatalog({ ...this.catalog, worlds });
   }
-  async validateDependencies(state) {
+  // Check ordinary maps (including orphaned opening presets) as well as all
+  // reversible design versions before any startup migration or WAL cleanup.
+  missingMaps(world) {
+    const issues = new Map();
+    const check = (ref, design) => {
+      let map;
+      try { map = this.maps.get(ref); }
+      catch (e) { if (e.code !== 'map_package_not_found') throw e; }
+      if (!map || (design ? !matchesDesign(ref, map) : ref.fingerprint && map.fingerprint !== ref.fingerprint)) {
+        issues.set(JSON.stringify([ref.id,ref.version]), {id:ref.id,version:ref.version,
+          code:design ? '地图修正版缺失或不匹配' : '请在地图库恢复原地图'});
+      }
+    };
+    for (const scene of world?.scenes || []) if (scene.mapPackage) check(scene.mapPackage, false);
+    for (const preset of world?.environmentPresets || []) if (preset.data?.map) check(preset.data.map, false);
+    for (const ref of requiredDesigns(world)) check(ref, true);
+    return [...issues.values()];
+  }
+  async validateDependencies(state,{incomingDesigns=[]}={}) {
     this.validateState(state);
     const world = state?.preferences?.worldV2;
     if (!world?.id || !world?.ruleset?.version) fail('world_ruleset_missing');
     const ruleset = await loadExactRuleset(this.rulesets, world.ruleset);
-    for (const scene of world.scenes) if (!this.maps.get(scene.mapPackage)) fail('map_package_not_found');
+    for (const ref of stateReferences(state)) {
+      // An incoming package is checked against its full immutable inventory
+      // before installation. All other maps must already be available.
+      if (incomingDesigns.some(r=>r.id===ref.id&&r.version===ref.version&&
+          (!ref.fingerprint||ref.fingerprint===r.fingerprint)))continue;
+      const pkg=this.maps.get(ref);
+      if (!pkg || ref.fingerprint && ref.fingerprint!==pkg.fingerprint) fail('map_package_not_found');
+    }
     return ruleset;
   }
   async create({ name, ruleset, mapPackage }) {
@@ -262,7 +300,7 @@ export class ManagedWorldStore {
       throw error;
     }
   }
-  async preflightStoredState(state) {
+  async preflightStoredState(state, options) {
     const world = state.preferences.worldV2;
     if ([2, 3].includes(Number(world.schemaVersion))) {
       // Preflight a detached copy only. Startup owns the upgrade transaction
@@ -272,7 +310,7 @@ export class ManagedWorldStore {
         statusDefinitions: rule.statuses?.definitions,
       }).state;
     }
-    await this.validateDependencies(state);
+    await this.validateDependencies(state,options);
     return state;
   }
   async activate(id) {
@@ -286,26 +324,16 @@ export class ManagedWorldStore {
     const targetId = safeId(id);
     const existing = this.catalog.worlds.find(world => world.id === targetId);
     if (!existing) fail('world_not_found');
+    // Finish validating the complete recovery inventory before touching
+    // either the catalogue or the World. Corrupt data cannot identify an owner.
+    const files = await this.#readBackups({ worldId: targetId, namesOnly: true });
     const nextWorlds = this.catalog.worlds.filter(world => world.id !== targetId);
     const nextActiveWorldId = this.catalog.activeWorldId === targetId ? null : this.catalog.activeWorldId;
     await this.persistCatalog({ ...this.catalog, activeWorldId: nextActiveWorldId, worlds: nextWorlds });
     await rm(this.worldDirectory(targetId), { recursive: true, force: true });
     const backupsDir = path.join(this.root, 'backups');
-    let removedBackups = 0;
-    try {
-      const files = await readdir(backupsDir);
-      for (const file of files.filter(name => name.endsWith('.json'))) {
-        const fullPath = path.join(backupsDir, file);
-        const item = await readJson(fullPath);
-        if (item?.record?.worldId === targetId) {
-          await rm(fullPath, { force: true });
-          removedBackups += 1;
-        }
-      }
-    } catch (error) {
-      if (error?.code !== 'ENOENT') throw error;
-    }
-    return { id: targetId, name: existing.name, deleted: true, removedBackups };
+    for (const file of files) await rm(path.join(backupsDir, file), { force: true });
+    return { id: targetId, name: existing.name, deleted: true, removedBackups: files.length };
   }
   // A dormant world may have acknowledged operations beyond its checkpoint.
   // Replay into a detached envelope without projecting through the active
@@ -328,6 +356,66 @@ export class ManagedWorldStore {
     }
     return current;
   }
+  // Recovery points share immutable, separately verified map archives. They
+  // must survive moving the backup directory without the editor project.
+  async preserveDesignMaps(world,sceneId) {
+    const refs=requiredDesigns(world);
+    const scene=sceneId&&world.scenes.find(s=>s.id===sceneId);
+    if (scene && !scene.mapDesign && scene.mapPackage?.id?.startsWith('editor-') &&
+        !refs.some(r=>matchesDesign(r,scene.mapPackage))) {
+      const {id,version,fingerprint}=this.maps.get(scene.mapPackage);
+      refs.push({id,version,fingerprint});
+    }
+    if (!refs.length)return [];
+    const dir=await ensureManagedDirectory(this.root,'backups/designs');
+    for (const ref of refs) {
+      const file=path.join(dir,ref.fingerprint+'.rpgmap');
+      try {
+        if (!(await lstat(file)).isFile())fail('backup_map_invalid');
+      } catch(e) {
+        if (e.code!=='ENOENT')throw e;
+        const {archive}=await this.maps.verifiedMap(ref);
+        const tmp=path.join(dir,randomUUID()+'.tmp');
+        const handle=await open(tmp,'wx');
+        try {await handle.writeFile(archive);await handle.sync()} finally {await handle.close()}
+        await rename(tmp,file);
+      }
+      if (inspectMapArchive(await readFile(file)).fingerprint!==ref.fingerprint)fail('backup_map_invalid');
+    }
+    return refs;
+  }
+  async recoverDesignMaps(refs) {
+    if (!refs?.length)return;
+    const dir=await ensureManagedDirectory(this.root,'backups/designs');
+    const needed=[],versions=new Set();
+    // Validate the complete set, including local collisions, before writing
+    // the first map. Recheck each file immediately before installation.
+    const read=async (ref,file)=>{
+      if (!(await lstat(file)).isFile())fail('backup_map_invalid');
+      const archive=await readFile(file);
+      const {manifest,fingerprint}=inspectMapArchive(archive);
+      if(!matchesDesign(ref,{...manifest,fingerprint}))fail('backup_map_invalid');
+      return archive;
+    };
+    for (const ref of refs) {
+      if (!/^[a-f0-9]{64}$/.test(ref?.fingerprint))fail('backup_map_invalid');
+      const key=JSON.stringify([ref.id,ref.version]);
+      if (versions.has(key))fail('backup_map_invalid');
+      versions.add(key);
+      try {
+        if (!matchesDesign(ref,this.maps.get(ref)))fail('backup_map_invalid');
+        await this.maps.verifiedMap(ref);
+        continue;
+      } catch(e) {if(e.code!=='map_package_not_found')throw e}
+      const file=path.join(dir,ref.fingerprint+'.rpgmap');
+      await read(ref,file);
+      needed.push({ref,file});
+    }
+    for (const {ref,file} of needed) {
+      await this.maps.install(await read(ref,file));
+      await this.maps.verifiedMap(ref);
+    }
+  }
   async backup({ worldId, snapshot, access, reason = 'manual', sceneId = null }) {
     const id = `${Date.now()}-${randomUUID()}`;
     const world = snapshot || await this.readSnapshot(worldId);
@@ -336,32 +424,64 @@ export class ManagedWorldStore {
     const record = { schemaVersion: 1, id, worldId: safeId(worldId), sceneId, reason, createdAt: new Date().toISOString(),
       snapshot: structuredClone(world), access: access === undefined
         ? await readStoredAccess(this.worldDirectory(worldId)) : checkedAccess(access) };
+    const refs=await this.preserveDesignMaps(world.state.preferences.worldV2,reason==='before-map-design'?sceneId:null);
+    if(refs.length)record.designMaps=refs;
     const bytes = JSON.stringify(record);
     const checksum = createHash('sha256').update(bytes).digest('hex');
     await writeManagedJson(path.join(this.root, 'backups', `${id}.json`), { checksum, record });
     return { id, worldId, sceneId, reason, createdAt: record.createdAt, checksum };
   }
-  async backups(worldId = null) {
-    const files = await readdir(path.join(this.root, 'backups'));
+  async #readBackups({ worldId, unreadable, namesOnly = false }) {
+    const files = await readdir(path.join(this.root, 'backups'), { withFileTypes: true });
     const results = [];
-    for (const file of files.filter(file => file.endsWith('.json'))) {
-      const item = await readJson(path.join(this.root, 'backups', file));
-      if (!item?.record || createHash('sha256').update(JSON.stringify(item.record)).digest('hex') !== item.checksum) fail('backup_checksum_invalid');
-      if (!worldId || item.record.worldId === worldId) results.push(item);
+    for (const file of files) {
+      if (!file.name.endsWith('.json')) continue;
+      let item;
+      try {
+        if (!file.isFile() || file.isSymbolicLink()) fail('backup_unreadable');
+        item = await readJson(path.join(this.root, 'backups', file.name));
+        if (!item?.record || createHash('sha256').update(JSON.stringify(item.record)).digest('hex') !== item.checksum)
+          fail('backup_checksum_invalid');
+      } catch (error) {
+        if (!unreadable) {
+          if (error instanceof SyntaxError) fail('backup_unreadable');
+          throw error;
+        }
+        // Only the read-only catalogue may omit a failed entry. Its name
+        // comes from the directory, never from an unverified record.
+        unreadable.push(file.name);
+        continue;
+      }
+      if (!worldId || item.record.worldId === worldId) results.push(namesOnly ? file.name : item);
     }
     return results;
+  }
+  backups(worldId = null) { return this.#readBackups({ worldId }); }
+  async backupCatalog() {
+    const unreadableBackups = [];
+    const backups = await this.#readBackups({ unreadable: unreadableBackups });
+    return { backups, unreadableBackups };
   }
   async restore({ worldId, backupId, accessPolicy }) {
     const item = (await this.backups(worldId)).find(item => item.record.id === backupId);
     if (!item) fail('backup_not_found');
     assertStoredIdentity(worldId, item.record.snapshot);
-    await this.preflightStoredState(item.record.snapshot.state);
     const saved = item.record.access;
     if (accessPolicy !== undefined && (saved != null || !['keep-current', 'reset'].includes(accessPolicy))) {
       fail('backup_access_policy_invalid');
     }
     const currentAccess = await readStoredAccess(this.worldDirectory(worldId));
     if (saved == null && currentAccess.users.length && accessPolicy === undefined) fail('backup_access_unknown');
+    const state=item.record.snapshot.state;
+    const supplied=item.record.designMaps||[];
+    const required=requiredDesigns(state.preferences?.worldV2);
+    if(!Array.isArray(supplied)||required.some(r=>!supplied.some(p=>matchesDesign(p,r))) ||
+       supplied.some(r=>!required.some(p=>matchesDesign(p,r))&&!state.preferences.worldV2.scenes.some(s=>
+         s.id===item.record.sceneId&&r?.id===s.mapPackage.id&&r.version===s.mapPackage.version &&
+         (!s.mapPackage.fingerprint||r.fingerprint===s.mapPackage.fingerprint))))fail('backup_map_invalid');
+    if (supplied.length) await this.preflightStoredState(state,{incomingDesigns:supplied});
+    await this.recoverDesignMaps(supplied);
+    await this.preflightStoredState(state);
     const restoredAccess = saved != null ? checkedAccess(saved)
       : accessPolicy === 'reset' ? createAccessState() : currentAccess;
     await this.backup({ worldId, reason: 'before-restore', access: currentAccess });
@@ -457,11 +577,14 @@ export class ManagedWorldStore {
     }
     const result = [];
     const inspect = (state, extra = {}) => {
-      for (const reference of stateReferences(state)) if (reference.id === ref.id && reference.version === ref.version) result.push({ ...reference, ...extra });
+      for (const reference of stateReferences(state)) {
+        const used = this.maps?.referencesMap?.(ref, reference) ?? (reference.id === ref.id && reference.version === ref.version);
+        if (used) result.push({ ...reference, ...extra });
+      }
     };
     for (const descriptor of this.catalog.worlds) {
       const state = descriptor.id === activeSnapshot?.worldId ? activeSnapshot.state
-        : (await readJson(path.join(this.worldDirectory(descriptor.id), 'world.json')))?.state;
+        : (await this.readSnapshot(descriptor.id)).state;
       inspect(state);
       for await (const { snapshot, backupId } of retainedWorldSnapshots(this.worldDirectory(descriptor.id), descriptor.id)) inspect(snapshot?.state, { backupId });
     }

@@ -1,4 +1,5 @@
 import polygonClipping from 'polygon-clipping';
+import { boundsOverlap, polygonBounds } from './geometry.js';
 
 export const DEFAULT_FLOOR_ID = 'L4-1';
 export const ROOF_REVEAL_AREA_THRESHOLD_SQ_METERS = 0.25;
@@ -32,7 +33,10 @@ export function normalizePolygonRing(raw) {
 }
 
 export function isPointInPolygon(x, y, polygon) {
-  const ring = normalizePolygonRing(polygon);
+  return pointInRing(x,y,normalizePolygonRing(polygon));
+}
+
+function pointInRing(x,y,ring) {
   if (!ring) return false;
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
@@ -188,7 +192,7 @@ export function listRoofAutoHideZones(mapPackage) {
  * Compute per-zone roof hiding state for independent multi-building courtyards.
  * A zone is revealed when:
  * - forceMode === 'reveal-interior', OR
- * - viewer is already viewing an upper interior floor (floorIndex > 0 && !isRoof), OR
+ * - legacy map viewing an upper interior, or GM inspecting an occupied floor, OR
  * - forceMode === 'auto' AND (any observer point is inside zone.polygon
  *   OR any 2D visibility polygon intersects zone.polygon by > 0.25 m^2).
  */
@@ -198,6 +202,7 @@ export function evaluateRoofAutoHideZones({
   observerPoints = [],
   visibilityPolygons = [],
   forceMode = 'auto',
+  browseFloor = false,
   thresholdSqMeters = ROOF_REVEAL_AREA_THRESHOLD_SQ_METERS,
 } = {}) {
   const zones = listRoofAutoHideZones(mapPackage);
@@ -211,7 +216,7 @@ export function evaluateRoofAutoHideZones({
   if (forceMode === 'show-roof' || isViewingRoof) {
     return { zones, hiddenZoneIds };
   }
-  if (forceMode === 'reveal-interior' || isViewingUpperInterior) {
+  if (forceMode === 'reveal-interior' || isViewingUpperInterior && !mapPackage.interiorDetails?.length) {
     for (const zone of zones) hiddenZoneIds.add(zone.id);
     return { zones, hiddenZoneIds };
   }
@@ -219,12 +224,24 @@ export function evaluateRoofAutoHideZones({
   const metersPerUnit = Math.max(1e-6, Number(mapPackage?.metersPerUnit) || 1);
   const activeId = activeFloor?.id || primaryFloorId(mapPackage);
 
+  // Free GM browsing has no observer on the target storey. Reveal only
+  // buildings represented there, keeping shorter neighbours under cover.
+  if (browseFloor && Array.isArray(mapPackage.interiorDetails) && mapPackage.interiorDetails.length) {
+    const ids = new Set(mapPackage.features.filter(f => f.floorId === activeId).map(f => f.id));
+    for (const detail of mapPackage.interiorDetails) {
+      if (detail?.zone && ids.has(detail.id)) hiddenZoneIds.add(detail.zone);
+    }
+    return { zones, hiddenZoneIds };
+  }
+
   for (const zone of zones) {
     let revealed = false;
     for (const pt of observerPoints || []) {
       const obsFloor = pt?.floorId ? String(pt.floorId) : activeId;
+      if (mapPackage.interiorDetails?.length && obsFloor!==activeId) continue;
       if (obsFloor !== zone.revealsFloorId && obsFloor !== activeId) continue;
-      if (isPointInPolygon(Number(pt.x), Number(pt.y), zone.polygon)) {
+      // listRoofAutoHideZones already validated this ring once per zone.
+      if (pointInRing(Number(pt.x), Number(pt.y), zone.polygon)) {
         revealed = true;
         break;
       }
@@ -262,16 +279,20 @@ export function computeRoofPeekPolygons({
   const hidden = hiddenZoneIds instanceof Set ? hiddenZoneIds : new Set(hiddenZoneIds || []);
   const scale = Math.max(1e-6, Number(mapPackage?.metersPerUnit) || 1);
   const peekPolygons = [];
+  // A moving eye may see just one opening in a whole street. Do not
+  // rebuild the same sight polygon for every closed roof on the map.
+  const views = visibilityPolygons.map(normalizePolygonRing).filter(Boolean)
+    .map(ring => ({ bounds: polygonBounds(ring), shape: [[closedRing(ring)]] }));
   for (const zone of targetZones) {
     if (hidden.has(zone.id)) continue;
     const zRing = normalizePolygonRing(zone.polygon);
     if (!zRing) continue;
     const closedZone = [[closedRing(zRing)]];
-    for (const visPoly of visibilityPolygons) {
-      const vRing = normalizePolygonRing(visPoly);
-      if (!vRing) continue;
+    const bounds = polygonBounds(zRing);
+    for (const view of views) {
+      if (!boundsOverlap(bounds, view.bounds)) continue;
       try {
-        const clipped = polygonClipping.intersection([[closedRing(vRing)]], closedZone);
+        const clipped = polygonClipping.intersection(view.shape, closedZone);
         if (!Array.isArray(clipped) || !clipped.length) continue;
         for (const poly of clipped) {
           if (!Array.isArray(poly) || !poly.length) continue;

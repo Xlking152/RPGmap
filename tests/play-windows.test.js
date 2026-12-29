@@ -4,7 +4,8 @@ import { installPlayWindows } from '../src/ui/play-windows.js';
 
 function playback() {
   const frames = new Map(), dataset = {}, win = new EventTarget(), doc = new EventTarget();
-  let sequence = 0, motion, visible = true;
+  let sequence = 0, visible = true;
+  const listeners = new Map(), panel = {};
   Object.assign(win, {
     requestAnimationFrame(fn) { frames.set(++sequence,fn); return sequence; },
     cancelAnimationFrame(id) { frames.delete(id); },
@@ -12,18 +13,19 @@ function playback() {
   Object.assign(doc, {
     head: { append() {} }, documentElement: { dataset }, defaultView: win,
     createElement: () => ({ remove() {} }),
-    querySelector: () => visible ? {} : null,
+    querySelector: () => visible ? panel : null,
   });
   const dispose = installPlayWindows(doc, {
     on(name, fn) {
-      assert.equal(name,'token:visual-move-start');
-      motion = fn;
-      return () => { motion = null; };
+      assert.ok(['token:visual-move-start','movement:committed'].includes(name));
+      listeners.set(name, fn);
+      return () => listeners.delete(name);
     },
   });
   return {
     doc, frames, dataset, dispose,
-    move() { motion?.(); }, close() { visible = false; },
+    move() { listeners.get('token:visual-move-start')?.(); },
+    commit() { listeners.get('movement:committed')?.(); }, close() { visible = false; },
     tick(...times) {
       for (const now of times) {
         const current = [...frames.values()];
@@ -81,4 +83,35 @@ test('a closed window, suspended tab or teardown cannot change display settings'
   ui.dispose();
   assert.equal(ui.frames.size,0);
   assert.deepEqual(ui.dataset,{reduceMotion:'false'});
+});
+
+test('offscreen movement still checks backdrop cost without creating a token view or extra animation', () => {
+  const ui=playback();
+  ui.commit();
+  assert.equal(ui.frames.size,1);
+  ui.move();
+  assert.equal(ui.frames.size,1);
+  ui.tick(0,16,32,48,64,80,96,112,128);
+  assert.deepEqual(ui.dataset,{});
+  ui.commit();
+  ui.tick(500,536,572,610);
+  assert.deepEqual(ui.dataset,{simpleShade:'true'});
+  ui.dispose();
+  ui.commit();
+  assert.equal(ui.frames.size,0);
+});
+
+test('short movement bursts share evidence of repeated stalls only for the same recently active panel', () => {
+  const ui = playback();
+  const burst = t => {
+    ui.commit();
+    ui.tick(...[0,38,54,70,86,102,118,134,150].map(ms=>ms+t));
+  };
+  burst(0); burst(500);
+  assert.deepEqual(ui.dataset,{});
+  burst(4000); burst(4500);
+  assert.deepEqual(ui.dataset,{});
+  burst(5000);
+  assert.deepEqual(ui.dataset,{simpleShade:'true'});
+  ui.dispose();
 });

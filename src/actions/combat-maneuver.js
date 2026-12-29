@@ -32,7 +32,7 @@ function resolveSceneManeuver(state, payload, context, preview) {
   if (action === 'undo') {
     if (!previous?.directManeuver || previous.sceneId !== sceneId)
       fail('resolution_not_found','当前场景没有该战技记录');
-    const reverted = revertActionResolutionInState(state, previous, { ruleset, now, revertedBy:source });
+    const reverted = revertActionResolutionInState(state, previous, { ruleset, now, mapPackage, revertedBy:source });
     const record = reverted.state.preferences.chatSystem.messages.find(m => m.data?.resolutionId === resolutionId);
     record.data = reverted.resolution;
     record.text = formatActionSummaryText(record.data);
@@ -64,7 +64,7 @@ function resolveSceneManeuver(state, payload, context, preview) {
   prepareReactions(paid.state, data, { ...context, force: payload.forceTurnAction === true });
   const sender = { id:source.userId || context.userId || 'offline', role:'gm', name:source.label || 'GM' };
   const applied = data.status === 'pending' ? { state:paid.state, resolution:data } :
-    applyActionResolutionToState(paid.state, data, { ruleset, now, mapPackage,
+    applyActionResolutionToState(paid.state, data, { ruleset, now, mapPackage, rng:context.rng,
     source:{ ...source, authoritativeAction:true }, resolvedBy:sender });
   const chat = applied.state.preferences.chatSystem ||= { schemaVersion:1, messages:[] };
   (chat.messages ||= []).push({ id:context.randomId?.() || globalThis.crypto.randomUUID(), type:'combat',

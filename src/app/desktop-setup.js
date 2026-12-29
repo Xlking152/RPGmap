@@ -1,6 +1,6 @@
 import './desktop-setup.css';
 import { mcpEndpoint, mcpProfiles } from '../ui/mcp-endpoint.js';
-import { createElement, Layers, BookOpen, Check, Copy, Download, ExternalLink, FolderOpen, Globe, History, Map as MapIcon, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Trash2, Upload, X } from 'lucide';
+import { createElement, Layers, BookOpen, Check, Copy, Download, ExternalLink, FolderOpen, Globe, History, Map as MapIcon, Pencil, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Trash2, Upload, X } from 'lucide';
 
 const displayName = item => item?.name || item?.title || item?.manifest?.name || item?.id || '未命名';
 const bundledShortName = item => String(displayName(item)).replace(/（[^（）]*）$/, '');
@@ -132,6 +132,10 @@ export async function startDesktopSetup({ container = document.getElementById('a
 
   function page(id, title, count, actions = []) {
     const body = element('div', { className: 'setup-view-body' });
+    const failed = catalog.unreadableBackups;
+    if (failed?.length && (id === 'worlds' || id === 'backups')) body.append(element('p', {
+      className: 'setup-warning', text: `${failed.length} 个恢复点未通过校验，恢复和删除已暂停。请用完整备份修复 backups 目录下的 ${failed.join('、')}。`,
+    }));
     const node = element('section', { className: `setup-view setup-view-${id}`, 'aria-labelledby': `setup-title-${id}`, dataset: { view: id } }, [
       element('div', { className: 'setup-view-heading' }, [
         element('div', { className: 'setup-title-group' }, [element('h1', { id: `setup-title-${id}`, text: title }), ...(count === undefined ? [] : [element('span', { className: 'setup-count', text: count })])]),
@@ -159,7 +163,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
 
   async function importFile(kind, repair) {
     if (desktop) return kind === 'world' ? desktop.importWorld() : desktop.importPackage(kind, repair);
-    const spec = { map: { accept: '.rpgmap', endpoint: 'maps' }, ruleset: { accept: '.rpgrules', endpoint: 'rulesets' }, world: { accept: '.json', endpoint: 'worlds/import' } }[kind];
+    const spec = { map: { accept: '.rpgmap', endpoint: 'maps' }, ruleset: { accept: '.rpgrules', endpoint: 'rulesets' }, world: { accept: '.json,.zip', endpoint: 'worlds/import' } }[kind];
     return new Promise((resolve, reject) => {
       const input = element('input', { type: 'file', accept: spec.accept });
       input.addEventListener('cancel', () => resolve({ canceled: true }), { once: true });
@@ -167,6 +171,8 @@ export async function startDesktopSetup({ container = document.getElementById('a
         const file = input.files?.[0];
         if (!file) { resolve({ canceled: true }); return; }
         try {
+          if (kind==='world' && /\.zip$/i.test(file.name) && file.size>64*1024*1024)
+            throw Error('请使用 64 MiB 以内的完整世界压缩包。');
           if (kind === 'ruleset' && file.size > 256 * 1024 * 1024) throw new Error('浏览器导入的规则包不能超过 256 MiB。');
           const bytes = await file.arrayBuffer();
           if (kind !== 'world') {
@@ -179,7 +185,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
             if (!confirm(lines.join('\n'))) { resolve({ canceled: true }); return; }
           }
           const response = await fetchImpl(`/api/manage/${spec.endpoint}`, {
-            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': kind === 'world' ? 'application/json' : 'application/octet-stream' }, body: bytes,
+            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': kind === 'world' ? (/\.zip$/i.test(file.name)?'application/zip':'application/json') : 'application/octet-stream' }, body: bytes,
           });
           const result = await response.json();
           if (!response.ok) throw new Error(managementError(result, response.status));
@@ -340,12 +346,34 @@ export async function startDesktopSetup({ container = document.getElementById('a
     if (worlds.length) select(worlds.find(world => worldId(world) === selectedWorldId) || worlds[0]); else detail.hidden = true;
   }
 
+  async function editMap(event) {
+    if (openDialog || busy) return;
+    const previous = event.currentTarget;
+    previous.disabled = true;
+    try {
+      const { openMapEditor } = await import('../map-editor/editor.js');
+      if (openDialog || !previous.isConnected) return;
+      openDialog = openMapEditor({ container, fetchImpl, element, button, field, icon,
+        onClose() { openDialog = null; previous.focus(); } });
+    } catch (error) {
+      notify('地图编辑器打开失败。' + error.message, true);
+    } finally { previous.disabled = false; }
+  }
+
   function renderMaps() {
     const maps = catalog.maps || [];
     const bundledMaps = catalog.bundledMaps || [];
     const missingBundled = bundledMaps.filter(item => !item.installed && !item.conflict);
     const conflictingBundled = bundledMaps.filter(item => item.conflict);
-    const body = page('maps', '地图库', maps.length, [button('导入地图', () => importFile('map'), { primary: !missingBundled.length, symbol: () => Upload })]);
+    const body = page('maps', '地图库', maps.length, [
+      button('地图编辑', editMap, { local: true, symbol: () => Pencil }),
+      button('导入地图', () => importFile('map'), { primary: !missingBundled.length, symbol: () => Upload }),
+    ]);
+    for (const item of catalog.unavailableMaps || []) {
+      const step = item.fingerprint ? '请重新导入同指纹的原地图包，修复时会保留损坏目录。'
+        : '无法确认原地图指纹，请从完整备份恢复。';
+      body.append(element('p', { className:'setup-warning', text:`地图 ${referenceLabel(item)} 文件缺失或损坏。${step}` }));
+    }
     if (missingBundled.length) {
       const restoreAllButtons = missingBundled.length >= 2
         ? [button('重装全部缺失内置地图', () => request('maps/restore-bundled', { method: 'POST', body: {} }),
@@ -373,7 +401,8 @@ export async function startDesktopSetup({ container = document.getElementById('a
     const grid = element('div', { className: 'setup-map-grid' }), rows = [];
     for (const item of maps) {
       const worlds = (catalog.worlds || []).filter(world =>
-        [world.mapPackage, ...(world.scenes || []).map(scene => scene.mapPackage)].some(ref => ref?.id === item.id && ref.version === item.version));
+        [world.mapPackage, ...(world.scenes || []).map(scene => scene.mapPackage)].some(ref =>
+          ref?.version === item.version && (ref.id === item.id || item.scenes?.some(scene => scene.id === ref.id))));
       const media = item.previewUrl ? element('img', { className: 'setup-map-preview', src: item.previewUrl, alt: displayName(item), loading: 'lazy' }) : element('div', { className: 'setup-map-placeholder' }, [icon(() => MapIcon), element('span', { text: '暂无预览' })]);
       const removeButton = button('删除地图', async () => {
         if (!confirm(`删除地图“${displayName(item)} ${item.version}”？引用中的内容不能删除。`)) return { canceled: true };

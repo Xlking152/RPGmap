@@ -92,7 +92,7 @@ export function interactionsForToken(scene, map, token) {
         name: w.name,
         shuttered: w.shuttered,
         transparent: w.transparent,
-        canToggleShutter: !w.destroyed && inReach,
+        canToggleShutter: !w.destroyed && inReach && result.code !== 'window_line_of_sight_blocked',
         direction: result.direction,
         ...feasibility({ ...result, distanceMeters, rangeMeters: WINDOW_TRAVERSE_MAX_RANGE_METERS }),
       };

@@ -99,13 +99,21 @@ function mapFixture(t, { restored = false } = {}) {
   const doc = { ...document, defaultView: win, head: element(), body: host, getElementById: () => null };
   const container = { ownerDocument: doc, parentElement: host };
   const token = makeToken(), reads = [];
+  const listeners = new Map();
   const getHealth = id => { reads.push(id); return { mode: 'hp', current: 313, max: 997 }; };
   const api = {
     mapPackage: { height: 100 },
     map: {
       layers: {}, getContainer: () => container, getPane: element,
       latLngToContainerPoint: ({ lat, lng }) => ({ x: lng, y: lat }),
-      on() {}, off() {}, removeLayer() {},
+      on(events, fn) {
+        for(const type of events.split(' ')){
+          if(!listeners.has(type))listeners.set(type,new Set());
+          listeners.get(type).add(fn);
+        }
+      },
+      fire(type) { for(const fn of listeners.get(type)||[])fn({type}); },
+      off() {}, removeLayer() {},
     },
     tokens: { get: () => token, list: () => [token], resolveActor: () => ({ actor }) },
     status: { resolve: () => ({ derivedStatuses: [
@@ -144,6 +152,31 @@ function mapFixture(t, { restored = false } = {}) {
   flush();
   return { api, token, summary, bars, surface, change, flush, reads };
 }
+
+test('P8 panning reuses health, removes offscreen bars, and restores only current, authorized values',t=>{
+  const {api,token,reads,flush,bars,change}=mapFixture(t);
+  const map=api.map;
+  map.getSize=()=>({x:800,y:600});
+  let pan=0;
+  map.latLngToContainerPoint=({lat,lng})=>({x:lng+pan,y:lat});
+  const move=delta=>{pan=delta;map.fire('moveend');flush();};
+  reads.length=0;
+  for(const x of [15,30,75,100,157,321])move(x);
+  assert.deepEqual(reads,[]);
+  assert.match(bars(),/313\/997/);
+  move(910);
+  assert.equal(bars(),'');
+  move(200);
+  assert.match(bars(),/313\/997/);
+  move(920);
+  change({audienceRestricted:true,audienceVisibility:'precise',publicHealthBand:'轻伤'});
+  flush();
+  reads.length=0;
+  move(300);
+  assert.deepEqual(reads,[]);
+  assert.equal(bars(),'');
+  assert.equal(api.renderer.getVisibleTokenIds().includes(token.id),true);
+});
 
 test('turn highlight travels with the selected portrait and leaves the public wound label intact', t => {
   const { api, token, surface, change, flush, reads } = mapFixture(t);

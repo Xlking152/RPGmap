@@ -107,7 +107,7 @@ function independentSvgLabel(node, baseSvg) {
 
 export function createMapPresentation({ map, baseSvg, mapPackage }) {
   if (!map || !baseSvg || !mapPackage) throw new Error('地图呈现控制器缺少必要参数');
-  let frame = null;
+  let frame = null, measuredZoom;
   const labelNodes = [...baseSvg.querySelectorAll('[data-map-label]')];
   labelNodes.forEach(node => {
     node.dataset.labelBaseTransform = node.getAttribute('transform') || '';
@@ -122,11 +122,16 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
 
   function refresh() {
     frame = null;
+    // In Leaflet's simple CRS a pan does not change the zoom tier. With
+    // no labels there are no viewport collisions to recompute either.
+    const zoom = !labelNodes.length ? map.getZoom?.() : undefined;
+    if (Number.isFinite(zoom) && zoom === measuredZoom) return;
     const svgRect = baseSvg.getBoundingClientRect();
     if (!svgRect.width || !svgRect.height) return;
     const pixelsPerWorldUnit = svgRect.width / mapPackage.width;
     const tier = zoomTierForScale(pixelsPerWorldUnit);
-    baseSvg.dataset.zoomTier = tier;
+    measuredZoom = zoom;
+    if (baseSvg.dataset.zoomTier !== tier) baseSvg.dataset.zoomTier = tier;
 
     labelNodes.forEach(resetLabel);
     for (const node of labelNodes) {

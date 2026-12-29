@@ -5,7 +5,7 @@ import { sceneVisionContext, releaseVisionContexts } from './context.js';
 import { createVisionBackground } from './background.js';
 import { createVisionViewport, visionZoomTransform } from './viewport.js';
 import { createFogFinish } from './fog-finish.js';
-import { createContinuousMaskRenderer, copyViewportCanvas } from './mask-renderer.js';
+import { createContinuousMaskRenderer, copyViewportCanvas, sightCoversViewport } from './mask-renderer.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { ruleProfile } from '../ruleset/execution-profile.js';
 import { classifyVisionChange, tokenVisionLight, visionStatusTargets, visionScene as runtimeScene } from './invalidation.js';
@@ -138,6 +138,10 @@ export function createVisionFogSystem() {
       // Keys include source, coordinates, geometry, lighting, and observer abilities.
       const lastFloorViews = new Map();
       let displayedVisibilityFrame = null;
+      // The floor image belongs to one worker answer only. It never
+      // enters the per-floor cache, the world state or player projections.
+      let roomImage = null, roomImageKey, roomRects, backdropRevision = 0;
+      const prepareRooms = !!api.mapPackage?.interiorDetails?.length && typeof OffscreenCanvas === 'function';
       let visibilityBackground = createVisionBackground({ diagnostics: api.diagnostics });
       let visibilityPending = false;
       let latestVisibilityRequest = null;
@@ -155,6 +159,8 @@ export function createVisionFogSystem() {
 
       function cancelVisibility() {
         visibilityGeneration += 1;
+        roomImage?.bitmap.close();
+        roomImage = null;
         visibilityRowsCache = null;
         displayedVisibilityFrame = null;
         latestVisibilityRequest = null;
@@ -186,8 +192,14 @@ export function createVisionFogSystem() {
             return computeVisibilityRowsAsync(next.input, { signal: controller.signal });
           }
         };
-        run().then(result => {
-          if (destroyed || generation !== visibilityGeneration || controller.signal.aborted) return;
+        run().then(({frame, ...result}) => {
+          if (destroyed || generation !== visibilityGeneration || controller.signal.aborted) {
+            frame?.bitmap.close();
+            return;
+          }
+          roomImage?.bitmap.close();
+          roomImage = frame;
+          roomImageKey = next.input.roomView?.key;
           // There is only one running task. Its completed frame is newer than
           // the displayed frame even when movement has queued a later sample;
           // source/geometry generations still reject invalidated results.
@@ -337,7 +349,16 @@ export function createVisionFogSystem() {
         const visualPoint = animated && sourceTokenId
           ? api.renderer?.getVisualTokenPoint?.(sourceTokenId) || null
           : null;
-        return resolveLiveAudienceVision(audience, runtimeScene(visionState()), sourceTokenId, visualPoint);
+        const scene = runtimeScene(state);
+        const live = resolveLiveAudienceVision(audience, scene, sourceTokenId, visualPoint);
+        if (!live?.source || !api.floors?.hasMultiFloor?.()) return live;
+        const eye = scene.tokens.find(t => t.id===live.source.tokenId);
+        if (!eye || api.floors.canObserve?.(eye)===false) return {...live,source:null};
+        // A GM browsing another floor has no eye there. Never project the
+        // previous observer onto that floor or record fog for the new view.
+        if (api.floors.onActiveFloor?.(eye)===false)
+          return api.floors.isBrowsing?.() ? null : {...live,source:null};
+        return live;
       }
 
       function clearUnavailableConnectedSource() {
@@ -382,6 +403,7 @@ export function createVisionFogSystem() {
         const audience = liveVisionState();
         if (!audience) {
           lightSpillLayer?.clear();
+          api.floors?.presentFieldMask?.(null);
           canvases.forEach(canvas => { canvas.hidden = true; });
           finish.reset();
           return;
@@ -463,7 +485,7 @@ export function createVisionFogSystem() {
         } else {
           perception.clearRect(0, 0, size.x, size.y);
         }
-        const drawRows = (context, rowEntries) => {
+        const drawRows = (context, rowEntries, rects) => {
           for (const [row, spans] of rowEntries) {
             if (Number(row) < rowMin || Number(row) > rowMax) continue;
             for (const [rawStart, rawEnd] of spans) {
@@ -473,13 +495,16 @@ export function createVisionFogSystem() {
               // Adjacent cells must share one device edge: overdrawing translucent
               // memory by even one pixel produces stripes across the whole map.
               const x = Math.round(rect.x * dpr), y = Math.round(rect.y * dpr);
-              context.fillRect(x / dpr, y / dpr, (Math.round((rect.x + rect.width) * dpr) - x) / dpr,
-                (Math.round((rect.y + rect.height) * dpr) - y) / dpr);
+              const w = (Math.round((rect.x + rect.width) * dpr) - x) / dpr;
+              const h = (Math.round((rect.y + rect.height) * dpr) - y) / dpr;
+              context.fillRect(x / dpr, y / dpr, w, h);
+              if (rects && rects.length <= 4096) rects.push(x / dpr, y / dpr, w, h);
             }
           }
         };
-        const drawExplored = context => drawRows(context, rows);
         const source = audience.source;
+        const moving = source && api.renderer?.isTokenMoving?.(source.tokenId);
+        let roomPainted = false;
         const drawCurrentCircle = (context, rawRange) => {
           const range = Number(rawRange) || 0;
           if (!source || range <= 0) return;
@@ -518,6 +543,8 @@ export function createVisionFogSystem() {
               const input = { kind: 'visibility', source, occluders, lights, ignoresOcclusion, continuous: true,
                 contextVersion: geometryVersion, lightVersion,
                 map: { width: api.mapPackage.width, height: api.mapPackage.height, metersPerUnit } };
+              if (roomKey) input.roomView = { key: roomKey, width:size.x, height:size.y, dpr,
+                scaleX, scaleY, zero, rects:roomRects, palette:FOG_PALETTE, radiusUnits:rangeMeters / metersPerUnit };
               if (signatureChanged || (!visibilityPending && !latestVisibilityRequest))
                 requestVisibility({ signature, input, floorId: activeFloorId, requestedAt: performance.now(), stateRevision: api.getStateRevision?.() ?? null });
             }
@@ -528,6 +555,12 @@ export function createVisionFogSystem() {
           // for this context. Context/source changes already clear the cache.
           // This avoids an all-fog frame between movement samples.
           if (visibilityRowsCache) {
+            if (context===perception && roomKey && roomImage && roomImageKey === roomKey) {
+              context.globalCompositeOperation = 'copy';
+              copyViewportCanvas(context, roomImage.bitmap, size.x, size.y, dpr);
+              roomPainted = true;
+              return;
+            }
             const geometry = visibilityRowsCache.continuous;
             if (geometry && !geometry.fallback && !(kind === 'precise' && geometry.illumination.regions.some(region => region.fallback))) {
               continuousMasks.draw(context, { key: `${kind}:${rangeMeters}:${visibilityRowsCache.signature}:${zero.x}:${zero.y}:${scaleX}:${scaleY}:${size.x}:${size.y}:${dpr}`, geometry, source: visibilityRowsCache.source,
@@ -538,16 +571,18 @@ export function createVisionFogSystem() {
         };
 
         if (explorationDirty || resized) {
+          backdropRevision++;
+          roomRects = prepareRooms ? [] : null;
           exploration.clearRect(0, 0, size.x, size.y);
           exploration.globalCompositeOperation = 'source-over';
           exploration.fillStyle = FOG_PALETTE.unexplored;
           exploration.fillRect(0, 0, size.x, size.y);
           exploration.globalCompositeOperation = 'destination-out';
           exploration.fillStyle = '#000';
-          drawExplored(exploration);
+          drawRows(exploration, rows, roomRects);
           exploration.globalCompositeOperation = 'source-over';
           exploration.fillStyle = FOG_PALETTE.explored;
-          drawExplored(exploration);
+          drawRows(exploration, rows);
           explorationDirty = false;
         }
 
@@ -559,6 +594,14 @@ export function createVisionFogSystem() {
         // pixel inside the same range. Avoid constructing and tinting that
         // completely overwritten mask, without changing either sight range.
         const preciseCoversVague = preciseRange >= vagueRange && source?.lighting === 'normal';
+        // OffscreenCanvas and the document differ at antialiased circle
+        // boundaries. Only transfer full, aligned, daylight room frames.
+        // Large backing stores and complex fog lists use the local path.
+        const roomKey = preciseCoversVague && roomRects?.length <= 4096
+          && Number.isInteger(size.x * dpr) && Number.isInteger(size.y * dpr)
+          && size.x * size.y * dpr * dpr <= 3000000
+          && sightCoversViewport(viewport, source, preciseRange / metersPerUnit, size.x, size.y, dpr)
+          ? [activeFloorId,backdropRevision,zero.x,zero.y,scaleX,scaleY,size.x,size.y,dpr].join(':') : null;
         if (!preciseCoversVague) {
           perception.globalCompositeOperation = 'destination-out';
           perception.fillStyle = '#000';
@@ -570,9 +613,10 @@ export function createVisionFogSystem() {
         perception.globalCompositeOperation = 'destination-out';
         perception.fillStyle = '#000';
         drawCurrent(perception, preciseRange, 'precise');
+        if(scene.fields?.length)api.floors?.presentFieldMask?.(ctx=>drawCurrent(ctx,preciseRange,'precise'));
         perception.globalCompositeOperation = 'source-over';
-        finish.paint(perception, perceptionCanvas, size.x, size.y,
-          source && api.renderer?.isTokenMoving?.(source.tokenId));
+        if (roomPainted) finish.updateLabels(moving ? null : roomImage.labels, size.x, size.y);
+        else finish.paint(perception, perceptionCanvas, size.x, size.y, moving);
         perception.restore();
         if (visibilityRowsCache && !visibilityRowsCache.feedbackRecorded) {
           visibilityRowsCache.feedbackRecorded = true;
@@ -739,6 +783,7 @@ export function createVisionFogSystem() {
         }));
       }
       retain(api.on?.('vision:source-change', () => {
+        lightSpillLayer?.clear();
         observedState = visionState(); observedSourceTokenId = confirmedSourceTokenId();
         scheduleRender(null);
       }));
@@ -800,7 +845,11 @@ export function createVisionFogSystem() {
         observeStateChange({ fog: [{ sceneId: detail.sceneId, dirtyBounds: detail.dirtyBounds ?? null }] });
       }));
       retain(api.on?.('multiplayer:capabilities', () => {
+        lightSpillLayer?.clear();
+        lastFloorViews.clear();
+        cancelVisibility();
         observeStateChange();
+        scheduleRender(null);
       }));
       const scheduleViewportRender = () => {
         explorationDirty = true;
@@ -816,6 +865,8 @@ export function createVisionFogSystem() {
         destroyed = true;
         cachedState = null; observedState = null; cachedSubject = null; spatial = null; exploredCache = []; exploredFogReference = null;
         displayedVisibilityFrame = null; visibilityRowsCache = null;
+        roomImage?.bitmap.close();
+        roomImage = roomRects = null;
         releaseVisionContexts(api.mapPackage);
         visibilityAbort?.abort();
         visibilityBackground?.dispose();

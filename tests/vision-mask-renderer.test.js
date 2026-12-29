@@ -406,3 +406,52 @@ test('full viewports, fractional dimensions, unknown passes and non-string style
   assert.equal(document.canvases.some(canvas => canvas.getContext('2d').calls.some(call => call.name === 'drawImage' && call.composite === 'copy')), false);
   renderer.dispose();
 });
+
+test('P3 motion suppresses labels without layout and uses the matching unblurred label mask on stop', () => {
+  let layouts=0;
+  const box=()=>{layouts++;return {left:5,top:0,bottom:5,right:10,width:5,height:5}};
+  const label={dataset:{},style:{removeProperty(key){delete this[key];}},getBoundingClientRect:box,
+    hasAttribute:key=>key==='data-feature-control-id'};
+  const root={querySelectorAll:()=>[label],getBoundingClientRect:()=>({left:0,top:0})};
+  const finish=createFogFinish(root);
+  finish.updateLabels(null,10,5);
+  assert.equal(layouts,0);
+  assert.equal(label.style.visibility,'hidden');
+  const alpha = new Uint8ClampedArray(8);
+  alpha[3]=255;
+  finish.updateLabels(alpha,10,5);
+  assert.equal(label.style.visibility,undefined);
+  alpha[7]=61;
+  finish.updateLabels(alpha,10,5);
+  assert.equal(label.style.visibility,'hidden');
+  assert.equal(layouts,2);
+});
+
+test('P3 shadow culling keeps a polygon entering from offscreen, even when every corner is outside', () => {
+  const doc=fakeDocument(),target=doc.createElement().getContext('2d');
+  target.globalCompositeOperation='destination-out';
+  const renderer=createContinuousMaskRenderer(doc);
+  const view={scaleX:1,scaleY:1,project:(x,y)=>({x,y}),unproject:(x,y)=>({x,y})};
+  const shadows=[[[[-150,-40],[-2,-40],[-2,-15],[-150,-15]]],
+    [[[-30,50],[450,50],[450,110],[-30,110]]]];
+  renderer.draw(target,{key:'room',kind:'precise',radiusUnits:1000,viewport:view,width:400,height:300,dpr:1,
+    source:{x:30,y:50},geometry:{shadows,illumination:{mode:'all'}}});
+  const ctx=preparedSource(target).getContext('2d');
+  assert.deepEqual(ctx.calls.filter(c=>c.name==='moveTo').map(c=>c.args),[[-30,50]]);
+  renderer.dispose();
+});
+
+test('P3 room frame selection keeps the circle edge and unsupported lighting on the local renderer', async () => {
+  const { sightCoversViewport } = await import('../src/vision/mask-renderer.js');
+  const { roomFrame } = await import('../src/vision/room-frame.js');
+  const view = { scaleX: 1, project: (x,y) => ({x,y}) };
+  const eye = { x: 200, y: 150 };
+  assert.equal(sightCoversViewport(view, eye, 250, 400, 300, 1), false);
+  assert.equal(sightCoversViewport(view, eye, 252, 400, 300, 1), false);
+  assert.equal(sightCoversViewport(view, eye, 254, 400, 300, 1), true);
+  assert.equal(sightCoversViewport(view, {x:30,y:10}, 254, 400, 300, 2), false);
+  for (const mode of ['lit','normal','dark-and-normal']) {
+    assert.equal(roomFrame({roomView:{},source:eye}, {illumination:{mode}}, 1), null);
+  }
+  assert.equal(roomFrame({source:eye}, {illumination:{mode:'all'}}, 2), null);
+});

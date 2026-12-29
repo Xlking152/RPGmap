@@ -10,9 +10,14 @@ import {
 } from './feature-states.js';
 import { AFFILIATION_TYPES, createAffiliationTokenDraft, syncInventoryItemLight } from '../vision/token-vision.js';
 import { normalizeStatusDefinition, stableHash } from '../status/model.js';
+import { guardedResolution, retainOldResolutions } from './settlements.js';
+import { resetFields } from '../scene/field-config.js';
+import { editField, fieldBatch, needsFieldBatch, checkFieldTurn } from '../scene/field-session.js';
 import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
 import { applyPartyRequest, playerSceneId, routeMessage, validateGroups } from './scene-parties.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
+import { normalizeSceneLights } from '../vision/lighting-model.js';
+import { changePreset, resetEnvironment } from '../scene/environment-presets.js';
 import { dueSpellEffects, applySpellRounds, stabilizeParticipant } from '../actions/spell-round.js';
 import { applyAbilityCastToState, applySpellCastToState, undoSpellCast } from '../actions/spell-cast.js';
 import { applyReaction, replaceReactionCards } from '../actions/reaction-window.js';
@@ -64,7 +69,7 @@ import { movementCapabilityFailure, normalizeMovementBudget } from '../movement/
 export { createMovementHistory } from '../movement/history.js';
 import { setCombatTurnOrigin } from '../combat/model.js';
 import { validateDoorInteraction } from '../interaction/door-authority.js';
-import { resolveWindowTraversal, listSceneWindows, distanceTokenToWindowMeters, WINDOW_TRAVERSE_MAX_RANGE_METERS } from '../interaction/window-authority.js';
+import { canSeeWindowFace, resolveWindowTraversal, listSceneWindows, distanceTokenToWindowMeters, WINDOW_TRAVERSE_MAX_RANGE_METERS } from '../interaction/window-authority.js';
 import { normalizeJournalEntry } from '../journal/model.js';
 import { isCurrentRuntimeOperationInput } from '../engine/state-access.js';
 import { ruleProfile } from '../ruleset/execution-profile.js';
@@ -155,6 +160,8 @@ const OPERATION_TYPES = new Set([
   'marker.delete',
   'scene.upsert',
   'scene.trigger',
+  'scene.environment.preset',
+  'scene.field',
   'scene.party',
   'scene.activate',
   'scene.delete',
@@ -396,9 +403,20 @@ function privateSceneEventsInput(rawState, operations, context) {
 
 function cloneOperationInput(rawState, operations, context, privateEvents = false) {
   if (operations.some(op => op.type === 'scene.activate')) return clone(rawState);
-  // A crossing may also mutate a linked Actor, doors, other Tokens and notices.
-  if (operations.some(op => ['token.move', 'token.movePath'].includes(op.type))
-    && rawState?.preferences?.worldV2?.scenes?.some(scene => scene.triggers?.some(t => t.enabled))) return clone(rawState);
+  // A legacy trigger can edit other Tokens, doors and notices. A single
+  // canonical field route has a smaller write set, even if it hits a hazard.
+  let fieldRoute = false;
+  if (operations.some(op => ['token.move','token.movePath','token.reposition','window.traverse'].includes(op.type))) {
+    const scenes = rawState?.preferences?.worldV2?.scenes;
+    if (scenes?.some(scene => scene.triggers?.some(t => t.enabled))) return clone(rawState);
+    if (scenes?.some(scene => scene.fields?.length || scene.fieldTasks?.length)) {
+      if (operations.length !== 1 || operations[0].type !== 'token.movePath'
+        || context.trustedOperationHooks !== true || typeof context.isCanonicalData !== 'function'
+        || context.isCanonicalData(rawState) !== true) return clone(rawState);
+      // Cosmetic/cost-only regions cannot trigger a field write.
+      fieldRoute = scenes.some(needsFieldBatch);
+    }
+  }
   if (!privateEvents && operations.some(operation => !COPY_ON_WRITE_TYPES.has(operation.type) && !STATUS_TYPES.has(operation.type))) return clone(rawState);
   const hasChat = operations.some(operation => CHAT_TYPES.has(operation.type));
   const chatOnly = hasChat && operations.every(operation => CHAT_TYPES.has(operation.type));
@@ -419,7 +437,8 @@ function cloneOperationInput(rawState, operations, context, privateEvents = fals
   preferences.entitySystem = plainObject(preferences.entitySystem)
     ? { ...preferences.entitySystem }
     : preferences.entitySystem;
-  if (hasChat && plainObject(preferences.chatSystem)) {
+  if (fieldRoute) world.actors = [...rawWorld.actors];
+  if ((hasChat || fieldRoute) && plainObject(preferences.chatSystem)) {
     preferences.chatSystem = { ...preferences.chatSystem,
       messages: Array.isArray(preferences.chatSystem.messages) ? [...preferences.chatSystem.messages] : preferences.chatSystem.messages };
   }
@@ -446,6 +465,17 @@ function cloneOperationInput(rawState, operations, context, privateEvents = fals
     if (index < 0) continue;
     const scene = { ...world.scenes[index] };
     if (changes.tokens) scene.tokens = [...(scene.tokens || [])];
+    if (fieldRoute) {
+      // fieldImpact replaces linked Actors or writes a moving Token's delta.
+      // Only tasks and the undo journal are mutated below their top level.
+      const ids = operations[0].payload?.tokenIds;
+      const moving = new Set(Array.isArray(ids) ? ids.map(id => String(id).trim()) : []);
+      for (const [i, token] of scene.tokens.entries()) {
+        if (token.actorLink === false && moving.has(String(token.id))) scene.tokens[i] = { ...token };
+      }
+      if (scene.fieldTasks) scene.fieldTasks = clone(scene.fieldTasks);
+      if (scene.fieldJournal) scene.fieldJournal = clone(scene.fieldJournal);
+    }
     if (changes.featureStates) scene.featureStates = { ...(scene.featureStates || {}) };
     if (changes.settings) scene.settings = { ...(scene.settings || {}) };
     if (changes.lights) scene.lights = [...(scene.lights || [])];
@@ -534,6 +564,18 @@ function normalizeMarker(raw) {
   finite(source.x, 'marker.x');
   finite(source.y, 'marker.y');
   return normalizeLightweightMarker(source);
+}
+
+function reprice(context,state,world,scene,actors,token,route,payload){
+  const unchanged={...scene,tokens:scene.tokens.map(t=>t.id===token.id?token:t)};
+  const original={...world,actors,scenes:world.scenes.map(s=>s.id===scene.id?unchanged:s)};
+  const result=context.validateTokenMovePath?.({state,world:original,scene:unchanged,token,
+    origin:{x:token.x,y:token.y,elevationMeters:token.elevationMeters},
+    waypoints:(payload.movementMode||token.movement?.mode||'walk')==='walk'&&!payload.verticalAction
+      ? route.map(({x,y})=>({x,y,elevationMeters:token.elevationMeters||0})):clone(route),
+    method:payload.method,movementMode:payload.movementMode,verticalAction:payload.verticalAction});
+  if(result===false||result?.valid===false)fail(result?.reason||'请重新选择路线。',result?.code||'path_blocked');
+  return result;
 }
 
 function updateTokenAnchors(scene, tokenId, point) {
@@ -1397,7 +1439,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
           }
         }
         const validation = context.validateTokenMovePath?.({
-          state, world, scene, token, origin: clone(origin), waypoints: clone(route), method: payload.method,
+          state, world, scene, token, origin: clone(origin), waypoints: clone(route), method: payload.method, checkLanding: true,
           movementMode: payload.movementMode, verticalAction: payload.verticalAction,
         });
         if (validation === false || validation?.valid === false) {
@@ -1409,7 +1451,17 @@ function applyCanonicalOperation(state, operation, context = {}) {
         }
         return { ...record, tokenId, origin, route, validation };
       });
+      const batch=scene.fields?.length||scene.fieldTasks?.length?fieldBatch(state,scene,operationMapForScene(context,scene),context,'move'):null;
+      const priorActors=batch&&world.actors.slice();
       for (const record of records) {
+        if(batch) {
+          const token={...record.token};
+          const short=batch.move(record.token,record.route,record.validation?.movementMode||payload.movementMode||'walk',false,record.validation?.contactRoute);
+          if(short){
+            record.route=short;
+            record.validation=reprice(context,state,world,scene,priorActors,token,short,payload);
+          }
+        }
         const destination = record.route.at(-1);
         scene.tokens[record.index] = {
           ...record.token,
@@ -1432,7 +1484,8 @@ function applyCanonicalOperation(state, operation, context = {}) {
           costMeters: Number(record.validation?.costMeters) || 0,
         });
       }
-      const triggered = applyMovementTriggers(world, scene, motion, context);
+      const legacy = applyMovementTriggers(world, scene, motion, context);
+      const triggered=batch?.finish({irreversible:legacy})||legacy;
       return { action: type, sceneId: String(scene.id), tokenId: leaderId, tokenIds, motion,
         ...(triggered ? { triggered: true } : context.movementHistory ? { moveId: context.movementHistory.nextId() } : {}) };
     }
@@ -1489,8 +1542,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
       const validation = context.validateTokenMovePath?.({ state, world, scene, token,
         origin: { x: token.x, y: token.y, elevationMeters: token.elevationMeters }, destination: next, operationType: type });
       if (validation === false || validation?.valid === false) fail(validation?.reason || 'Movement is not allowed', validation?.code || 'path_blocked');
+      const landing=fieldBatch(state,scene,mapPackage,context,'fall');
+      landing?.move(token,[next],'walk',true);
+      if(token.actorLink===false)next.actorDelta=token.actorDelta;
       scene.tokens[index] = next;
       updateTokenAnchors(scene, token.id, next);
+      landing?.finish();
       return { action: type, sceneId: scene.id, tokenId: token.id, portalId: portal.id, ...plan.movedTokens[0] };
     }
     if (type === 'token.move' || type === 'token.reposition') {
@@ -1517,7 +1574,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
         }
       }
       const validation = context.validateTokenMovePath?.({ state, world, scene, token,
-        origin: { x: token.x, y: token.y, elevationMeters: token.elevationMeters }, destination: next, operationType: type,
+        origin: { x: token.x, y: token.y, elevationMeters: token.elevationMeters }, destination: next, operationType: type, checkLanding: true,
         movementMode: payload.movementMode, verticalAction: payload.verticalAction });
       if (validation === false || validation?.valid === false) {
         fail(validation?.reason || 'Movement is not allowed', validation?.code || 'path_blocked');
@@ -1525,10 +1582,25 @@ function applyCanonicalOperation(state, operation, context = {}) {
       for (const operation of validation?.statusOperations || []) context.enqueueStatusOperation(operation);
       if (validation?.supportedRoute) Object.assign(next, validation.supportedRoute.at(-1));
       if (validation?.movementState) next.movement = clone(validation.movementState);
+      const batch=(scene.fields?.length||scene.fieldTasks?.length)&&token.placement==='map'&&next.placement==='map'?
+        fieldBatch(state,scene,operationMapForScene(context,scene),context,type==='token.reposition'?'reposition':'move'):null;
+      if(batch){
+        const actors=world.actors.slice(),original={...token};
+        const short=batch.move(token,validation?.supportedRoute||[next],validation?.movementMode||payload.movementMode||'walk',
+          type==='token.reposition'||payload.verticalAction==='pit-jump'||payload.verticalAction==='pit-climb',validation?.contactRoute);
+        if(short){
+          const changed=reprice(context,state,world,scene,actors,original,short,payload);
+          Object.assign(next,short.at(-1));
+          if(validation?.anchorPoint)validation.anchorPoint=short.at(-1);
+          if(changed?.movementState)next.movement=clone(changed.movementState);
+        }
+        if(token.actorLink===false)next.actorDelta=token.actorDelta;
+      }
       scene.tokens[index] = next;
       updateTokenAnchors(scene, String(token.id), validation?.anchorPoint || (next.placement === 'map' ? next : null));
-      if (type === 'token.move' && token.placement === 'map' && next.placement === 'map'
-        && applyMovementTriggers(world, scene, [{ tokenId: token.id, from: token, waypoints: [next] }], context)) {
+      const legacy=type === 'token.move' && token.placement === 'map' && next.placement === 'map'
+        && applyMovementTriggers(world, scene, [{ tokenId: token.id, from: token, waypoints: [next] }], context);
+      if (batch?.finish({irreversible:legacy})||legacy) {
         return { action: type, sceneId: String(scene.id), tokenId: String(token.id), triggered: true };
       }
       return { action: type, sceneId: String(scene.id), tokenId: String(token.id) };
@@ -1585,6 +1657,18 @@ function applyCanonicalOperation(state, operation, context = {}) {
     return applyPartyRequest(world, payload, scene => operationMapForScene(context, scene));
   }
 
+  if(type==='scene.field'){
+    const scene=activeScene(world);
+    return editField(state,scene,operationMapForScene(context,scene),payload,context);
+  }
+
+  if (type === 'scene.environment.preset') {
+    if (!['gm','offline'].includes(context.source?.role)) fail('只有 GM 可管理预设','permission_denied');
+    const scene=activeScene(world);
+    if(scene.id!==payload.sceneId)fail('当前场景已切换','scene_content_conflict');
+    return {action:type,...changePreset(world,scene,payload,context,s=>operationMapForScene(context,s))};
+  }
+
   if (type === 'scene.trigger') {
     if (!['gm', 'offline'].includes(context.source?.role)) fail('仅主持人可管理触发器', 'permission_denied');
     const scene = sceneById(world, payload.sceneId);
@@ -1596,6 +1680,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const scene = clone(object(payload.scene, 'scene.upsert.scene'));
     const sceneId = identifier(scene.id, 'scene.id');
     const index = (world.scenes || []).findIndex(item => String(item?.id ?? '') === sceneId);
+    const previous = world.scenes[index];
+    if (!same(previous?.mapDesign, scene.mapDesign) ||
+        previous?.mapDesign && !same(previous.mapPackage, scene.mapPackage)) {
+      fail('请通过场景菜单预览并同步地图修正。', 'map_design_changed');
+    }
     if (index < 0) {
       context.seedSceneTriggers?.(scene);
       world.scenes.push(scene);
@@ -1629,6 +1718,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     for (const token of scene.tokens || []) detachTokenAnchors(scene, token);
     scene.tokens = [];
     scene.sceneEvents = [];
+    resetFields(scene,operationMapForScene(context,scene));
     return { action: type, sceneId: String(scene.id), tokenIds };
   }
 
@@ -1642,10 +1732,20 @@ function applyCanonicalOperation(state, operation, context = {}) {
         || String(scene.id) !== String(world.activeSceneId))) {
       fail('当前场景已切换，请重新操作', 'scene_content_conflict');
     }
-    scene.sceneEvents = [];
-    scene.featureStates = {};
-    scene.occlusionShapes = [];
-    scene.fog = normalizeFogState();
+    if(type==='scene.environment.reset'&&payload.restore){
+      if(scene.id!==world.activeSceneId)fail('当前场景已切换','scene_content_conflict');
+      resetEnvironment(world,scene,operationMapForScene(context,scene),payload);
+      if(payload.restore==='original')scene.fog=normalizeFogState();
+    }else{
+      const map=operationMapForScene(context,scene);
+      scene.sceneEvents = [];
+      resetFields(scene,map);
+      scene.featureStates = {};
+      scene.occlusionShapes = [];
+      scene.fog = normalizeFogState();
+      if(scene.lights||map.lights)scene.lights=normalizeSceneLights((map.lights||[]).filter(l=>l.enabled!==false&&l.state!==undefined));
+      delete scene.lighting;
+    }
     const tokenIds = type === 'scene.clear' ? (scene.tokens || []).map(token => String(token.id)) : [];
     if (type === 'scene.clear') {
       scene.tokens = [];
@@ -1717,7 +1817,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     if (scene.id !== payload.sceneId) fail('当前场景已切换', 'scene_content_conflict');
     const resolutionId = identifier(payload.resolutionId, 'resolutionId');
     if (type === 'scene.area.undo') {
-      Object.assign(state, undoSceneArea(state, scene, resolutionId, context));
+      Object.assign(state, undoSceneArea(state, scene, resolutionId, { ...context, mapPackage: operationMapForScene(context,scene) }));
       return { action: type, resolutionId };
     }
     const map = operationMapForScene(context, scene);
@@ -1746,6 +1846,12 @@ function applyCanonicalOperation(state, operation, context = {}) {
       if (!sameSceneContent(scene[field] || [], previous)) {
         fail(field === 'sceneEvents' ? '场景破坏历史已更新，请重新操作' : '场景范围已更新，请重新编辑', 'scene_content_conflict');
       }
+    }
+    if (payload.sceneEvents !== undefined) {
+      // Timed pits and their recovery records belong to the linked cast.
+      const pits = events => events.filter(e => String(e?.id).startsWith('cut-env-spell-'));
+      if (!sameSceneContent(pits(scene.sceneEvents || []),pits(array(payload.sceneEvents,'sceneEvents'))))
+        fail('临时坑须从来源效果结束，或从施法战报撤回。','scene_content_conflict');
     }
     const priorEvents = new Map((scene.sceneEvents || []).map(event => [String(event.id), event]));
     for (const key of ['markers', 'attackAreas', 'sceneEvents']) {
@@ -1866,12 +1972,15 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: context.source || {} });
     if (!resolved.valid) fail(resolved.reason, resolved.code);
     if (resolved.kind === 'same-map') {
+      const batch=scene.fields?.length||scene.fieldTasks?.length?fieldBatch(state,scene,mapPackage,context,'window'):null;
+      batch?.move(token,[resolved.to],'walk',true);
       scene.tokens = scene.tokens.map((item, idx) => (
         idx === tokenEntry.index
           ? { ...item, placement: 'map', x: resolved.to.x, y: resolved.to.y, floorId: resolved.to.floorId }
           : item
       ));
       updateTokenAnchors(scene, tokenId, resolved.to);
+      batch?.finish();
     }
     return {
       action: type,
@@ -1899,6 +2008,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
           distanceTokenToWindowMeters(token, feature, map.metersPerUnit) > WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6) {
         fail('Window out of reach', 'window_out_of_range');
       }
+      if (!canSeeWindowFace(scene, token, feature, map)) fail('Window not visible', 'window_line_of_sight_blocked');
     }
     const shuttered = payload.shuttered;
     scene.featureStates = plainObject(scene.featureStates) ? scene.featureStates : {};
@@ -1943,7 +2053,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       ...(typeof rawLight.fixtureAssetId === 'string' && rawLight.fixtureAssetId.trim() ? { fixtureAssetId: rawLight.fixtureAssetId.trim() } : {}),
     }, 'light');
     const lights = Array.isArray(scene.lights) ? [...scene.lights] : [];
-    if (lights.length >= MAX_SCENE_LIGHTS) fail('Scene light limit exceeded', 'light_limit');
+    if (lights.length + (scene.fields||[]).reduce((n,f)=>n+(f.light?.points.length||0),0) >= MAX_SCENE_LIGHTS) fail('Scene light limit exceeded', 'light_limit');
     if (lights.some(item => String(item?.id) === candidate.id)) {
       fail(`Light already exists: ${candidate.id}`, 'light_duplicate');
     }
@@ -2169,7 +2279,13 @@ function applyCanonicalOperation(state, operation, context = {}) {
     fail('尚有反应未处理，请先在战报中回应或由 GM 直接结算', 'reaction_pending');
   }
   if (type === 'combat.replace') {
+    const previous=state.preferences.combatSystem?.combat;
     state.preferences.combatSystem = clone(object(payload.combatSystem, 'combatSystem'));
+    const combat=state.preferences.combatSystem.combat;
+    const first=combat?.combatants?.[combat.turnIndex??0]?.tokenId;
+    const local=activeScene(world);
+    if(first&&combat.state==='active'&&previous?.state!=='active'&&local.fields?.length)
+      checkFieldTurn(state,local,operationMapForScene(context,local),context,null,first,false);
     return { action: type };
   }
 
@@ -2181,6 +2297,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     if (!plainObject(combat) || combat.state !== 'active' || !Array.isArray(combat.combatants) || !combat.combatants.length) {
       fail('combat.advance requires active Combat', 'combat_not_active');
     }
+    const previousToken=combat.combatants[combat.turnIndex]?.tokenId;
     const previousRound = Math.max(1, Math.floor(Number(combat.round) || 1));
     combat.turnIndex = Math.max(0, Math.floor(Number(combat.turnIndex) || 0)) + 1;
     if (combat.turnIndex >= combat.combatants.length) {
@@ -2214,6 +2331,8 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const check = stabilizeParticipant(state,combat,context);
     const receipts = due.length ? applySpellRounds(state, due, context) : [];
     if (check) receipts.unshift(check);
+    const local=activeScene(worldFromState(state));
+    if(local.fields?.length)checkFieldTurn(state,local,operationMapForScene(context,local),context,previousToken,current?.id,combat.round>previousRound);
     return {
       ...(receipts.length && { ongoing: receipts }),
       action: type,
@@ -2224,6 +2343,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
   }
 
   if (type === 'chat.append') {
+    if (payload.data?.kind === 'action-resolution' && (payload.data.groundIntent || payload.data.ground || payload.data.undoSnapshot?.ground))
+      fail('地图施法战报由宿主生成。', 'invalid_chat');
+    if (payload.data?.kind === 'field-result') fail('区域战报由宿主结算生成。', 'invalid_chat');
     const text = String(payload.text || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 4_000);
     if (!text) fail('chat.append requires non-empty text', 'invalid_chat');
     const createMessage = typeof context.createChatMessage === 'function'
@@ -2249,6 +2371,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const messages = Array.isArray(state.preferences.chatSystem.messages)
       ? state.preferences.chatSystem.messages
       : [];
+    if(messages.length>=500)retainOldResolutions(world,messages);
     messages.push(clone(message));
     retainChat(messages);
     state.preferences.chatSystem.messages = messages;
@@ -2256,6 +2379,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
   }
 
   if (type === 'chat.clear') {
+    retainOldResolutions(world,state.preferences.chatSystem?.messages);
     state.preferences.chatSystem = { schemaVersion: 1, messages: retainChat([...(state.preferences.chatSystem?.messages || [])], true) };
     return { action: type };
   }
@@ -2353,7 +2477,7 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
         const computed = yield { input: preparedFog.input, fog: preparedFog.scene.fog };
         fogContext = { preparedFog, computeFogExploration: () => computed };
       }
-      const operationContext = { ...context, ...fogContext, enqueueStatusOperation(value) {
+      const operationContext = { ...context, ...fogContext, operationIndex:index, enqueueStatusOperation(value) {
         const status = normalizeWorldOperation(value);
         if (!STATUS_TYPES.has(status.type)) fail('Movement may only generate status operations', 'invalid_world_operation');
         generated.push(status);
@@ -2367,8 +2491,8 @@ function* worldOperationSteps(rawState, rawOperations, context = {}) {
         }
         operationContext[immutableFogResetScopeKey] = immutableFogResetScope;
       }
-      results.push(applyCanonicalOperation(state, operation, operationContext));
-      if (operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.') || operation.type.startsWith('scene.spell.')
+      results.push(guardedResolution(state, operation, () => applyCanonicalOperation(state, operation, operationContext)));
+      if (operation.type==='scene.field'||operation.type.startsWith('actor.') || operation.type.startsWith('token.') || operation.type.startsWith('scene.area.') || operation.type.startsWith('scene.spell.')
         || ['scene.activate', 'scene.upsert', 'scene.delete', 'scene.reset', 'scene.clear', 'scene.maneuver', 'scene.weapon', 'scene.ability', 'scene.reaction'].includes(operation.type)) {
         entityProjectionDirty = true;
       }
@@ -2439,9 +2563,61 @@ function diffById(beforeItems = [], afterItems = []) {
   return { upsert, remove };
 }
 
+// The private field journal rolls forward at every contact. Keep its
+// unchanged window in place in the save log, even at the 8/80 entry caps.
+// Initial imports and unusual rewrites can always fall back to replacement.
+function journalWindow(oldRows=[],rows=[]) {
+  let skip=0;
+  if(rows.length&&typeof rows[0]==='object')skip=Math.max(0,oldRows.findIndex(r=>r.id===rows[0].id));
+  let keep=0;
+  while(keep<rows.length&&keep+skip<oldRows.length&&same(oldRows[keep+skip],rows[keep]))keep++;
+  return {skip,keep,append:clone(rows.slice(keep))};
+}
+
+function fieldDelta(previous,scene) {
+  const delta={};
+  for(const key of ['fieldClock','fieldTasks'])if(!same(previous[key],scene[key]))delta[key]=clone(scene[key]??null);
+  if(!same(previous.fields,scene.fields)){
+    // Order breaks ties for simultaneous contacts. Restoring a removed middle
+    // object must put it back between the same neighbours.
+    delta.fields=scene.fields?{...diffById(previous.fields,scene.fields),order:scene.fields.map(f=>f.id)}:null;
+  }
+  const old=previous.fieldJournal,next=scene.fieldJournal;
+  if(!same(old,next)){
+    delta.journal=next?{seq:next.seq}:null;
+    if(next)for(const key of ['undo','log','spent'])delta.journal[key]=journalWindow(old?.[key],next[key]);
+  }
+  return Object.keys(delta).length?{sceneId:scene.id,...delta}:null;
+}
+
+function replayFields(scene,delta) {
+  for(const key of ['fieldClock','fieldTasks']){
+    if(delta[key]===null)delete scene[key];
+    else if(delta[key]!==undefined)scene[key]=clone(delta[key]);
+  }
+  if(delta.fields===null)delete scene.fields;
+  else if(delta.fields){
+    const fields=mapById(applyIdPatch(scene.fields||[],delta.fields));
+    scene.fields=delta.fields.order.map(id=>{
+      if(!fields.has(id))fail('Missing field in scene patch','invalid_reference');
+      return fields.get(id);
+    });
+  }
+  if(delta.journal===null)delete scene.fieldJournal;
+  else if(delta.journal){
+    const journal={seq:delta.journal.seq};
+    for(const key of ['undo','log','spent']){
+      const {skip,keep,append}=delta.journal[key],rows=scene.fieldJournal?.[key]||[];
+      if(skip+keep>rows.length)fail('Missing field journal entries','invalid_reference');
+      journal[key]=rows.slice(skip,skip+keep).concat(clone(append));
+    }
+    scene.fieldJournal=journal;
+  }
+}
+
 function sceneMetadata(scene) {
   if (!plainObject(scene)) return scene;
-  const { tokens, markers, attackAreas, sceneEvents, featureStates, occlusionShapes, fog, settings, ...metadata } = scene;
+  const { tokens, markers, attackAreas, sceneEvents, featureStates, occlusionShapes, fog, settings, fields, fieldClock, fieldTasks, fieldJournal, ...metadata } = scene;
   return clone(metadata);
 }
 
@@ -2465,10 +2641,19 @@ export function createWorldOperationPatch(beforeState, afterState, { trustedCano
   patch.world.updatedAt = String(afterWorld.updatedAt || new Date().toISOString());
   // Review mode and ammunition policy belong to the World, not the scene.
   // They must survive a restart before the next full WAL checkpoint.
+  // A new cast after a restart must resolve the same world definition,
+  // including overrides and removals that predate the latest receipt.
+  if (!same(beforeWorld.actions, afterWorld.actions)) patch.world.actions = clone(afterWorld.actions ?? null);
   if (!same(beforeWorld.settings, afterWorld.settings)) patch.world.settings = clone(afterWorld.settings ?? null);
   if (!same(beforeWorld.sceneRouting, afterWorld.sceneRouting)) patch.world.sceneRouting = clone(afterWorld.sceneRouting || null);
   if (beforeWorld.ruleCardPacks !== afterWorld.ruleCardPacks && !same(beforeWorld.ruleCardPacks,afterWorld.ruleCardPacks)) {
     patch.world.ruleCardPacks = clone(afterWorld.ruleCardPacks || []);
+  }
+  if(beforeWorld.resolutionBook!==afterWorld.resolutionBook&&!same(beforeWorld.resolutionBook,afterWorld.resolutionBook)){
+    patch.world.resolutionBook=diffById(beforeWorld.resolutionBook,afterWorld.resolutionBook);
+  }
+  if (!same(beforeWorld.environmentPresets,afterWorld.environmentPresets)) {
+    patch.world.environmentPresets = diffById(beforeWorld.environmentPresets,afterWorld.environmentPresets);
   }
   if (!same(beforeWorld.templateLibrary, afterWorld.templateLibrary)) {
     patch.world.templateLibrary = diffById(Object.values(beforeWorld.templateLibrary || {}), Object.values(afterWorld.templateLibrary || {}));
@@ -2489,6 +2674,8 @@ export function createWorldOperationPatch(beforeState, afterState, { trustedCano
       scenes.upsert.push(clone(scene));
       continue;
     }
+    const fields = fieldDelta(previous, scene);
+    if (fields) (scenes.fieldData ??= []).push(fields);
     const tokens = diffById(previous.tokens, scene.tokens);
     if (tokens.upsert.length || tokens.remove.length) scenes.tokens.push({ sceneId, ...tokens });
     // Only the server's validated immutable stream may reuse all four content
@@ -2513,7 +2700,7 @@ export function createWorldOperationPatch(beforeState, afterState, { trustedCano
       fog: trustedCanonical && Object.isFrozen(scene.fog) ? scene.fog : normalizeFogState(scene.fog) });
   }
   for (const sceneId of beforeScenes.keys()) if (!afterScenes.has(sceneId)) scenes.remove.push(sceneId);
-  if (scenes.upsert.length || scenes.remove.length || scenes.tokens.length || scenes.content.length || scenes.featureStates.length || scenes.occlusionShapes.length || scenes.fog.length) {
+  if (scenes.fieldData?.length || scenes.upsert.length || scenes.remove.length || scenes.tokens.length || scenes.content.length || scenes.featureStates.length || scenes.occlusionShapes.length || scenes.fog.length) {
     patch.world.scenes = scenes;
   }
   if (!same(beforeState?.preferences?.combatSystem, afterState?.preferences?.combatSystem)) {
@@ -2551,6 +2738,8 @@ export function applyWorldOperationPatch(rawState, rawPatch, { mutate = false, p
   if (worldPatch.name !== undefined) world.name = String(worldPatch.name);
   if (worldPatch.activeSceneId !== undefined) world.activeSceneId = String(worldPatch.activeSceneId);
   if (worldPatch.updatedAt !== undefined) world.updatedAt = String(worldPatch.updatedAt);
+  if (worldPatch.actions === null) delete world.actions;
+  else if (worldPatch.actions !== undefined) world.actions = clone(array(worldPatch.actions, 'patch.world.actions'));
   if (worldPatch.settings === null) delete world.settings;
   else if (worldPatch.settings !== undefined) world.settings = clone(object(worldPatch.settings, 'patch.world.settings'));
   if (worldPatch.sceneRouting === null) delete world.sceneRouting;
@@ -2559,6 +2748,8 @@ export function applyWorldOperationPatch(rawState, rawPatch, { mutate = false, p
     assertWorldPacks(worldPatch.ruleCardPacks,world.ruleset.id);
     world.ruleCardPacks = clone(worldPatch.ruleCardPacks);
   }
+  if(worldPatch.resolutionBook)world.resolutionBook=applyIdPatch(world.resolutionBook||[],worldPatch.resolutionBook);
+  if(worldPatch.environmentPresets)world.environmentPresets=applyIdPatch(world.environmentPresets||[],worldPatch.environmentPresets);
   if (worldPatch.templateLibrary) {
     world.templateLibrary = Object.fromEntries(applyIdPatch(Object.values(world.templateLibrary || {}), worldPatch.templateLibrary).map(entry => [entry.id, entry]));
     assertTemplateLibrary(world.templateLibrary);
@@ -2569,6 +2760,11 @@ export function applyWorldOperationPatch(rawState, rawPatch, { mutate = false, p
   if (worldPatch.scenes) {
     world.scenes = applyIdPatch(world.scenes, worldPatch.scenes);
     const scenes = mapById(world.scenes);
+    for (const delta of worldPatch.scenes.fieldData || []) {
+      const scene = scenes.get(identifier(delta.sceneId, 'sceneId'));
+      if (!scene) fail('Missing field scene', 'invalid_reference');
+      replayFields(scene, delta);
+    }
     for (const tokenPatch of worldPatch.scenes.tokens || []) {
       const scene = scenes.get(identifier(tokenPatch.sceneId, 'sceneId'));
       if (!scene) fail(`Patch references missing Scene: ${tokenPatch.sceneId}`, 'invalid_reference');

@@ -209,7 +209,7 @@ export function resolveActionTargets({
 
   let selected = [];
   let polygon = null;
-  let areaTerrain;
+  let areaTerrain, path, review, pathBlocked;
   const outOfRangeTargetIds = [];
   const outOfRangeTargets = [];
   let targetPointOutOfRange = false;
@@ -270,17 +270,24 @@ export function resolveActionTargets({
     if (!geometryOnly && !targetPointOutOfRange) {
       const floor = casterToken && resolveTokenFloorId(casterToken, mapPackage);
       const layered = mapPackage && (mapPackage.floors?.length > 1 || mapPackage.destructionRules || action.environmentDestruction);
-      const impact = layered && previewActionArea({
-        scene: terrainScene || { tokens }, map: mapPackage, action, area: areaSnapshot, casterToken, floorId: floor,
-        terrainEnabled: terrainEnabled !== false && !!action.terrain?.enabled && action.terrain.damageValue > 0 &&
+      const impact = (layered || mapPackage && action.effects?.damage?.length) && previewActionArea({
+        scene: terrainScene || { tokens }, map: mapPackage, action, area: layered ? areaSnapshot : { ...areaSnapshot },
+        casterToken, floorId: floor,
+        terrainEnabled: !!layered && terrainEnabled !== false && !!action.terrain?.enabled && action.terrain.damageValue > 0 &&
           action.environmentDestruction?.mode !== 'none',
       });
+      pathBlocked = impact?.blocked;
       areaTerrain = impact?.areaTerrain;
+      path = impact?.path;
       selected = tokens.filter(token => {
         const point = tokenPoint(token);
-        return point && token.hidden !== true &&
-          (impact ? impact.targetIds.has(token.id) :
-            (!floor || resolveTokenFloorId(token, mapPackage) === floor) && pointInPolygon(point, polygon)) && allowToken(token);
+        if (!point || token.hidden === true || !allowToken(token)) return false;
+        if (impact?.review?.has(token.id)) {
+          review = true;
+          return false;
+        }
+        return impact ? impact.targetIds.has(token.id) :
+          (!floor || resolveTokenFloorId(token, mapPackage) === floor) && pointInPolygon(point, polygon);
       });
       if (action.targeting.maxTargets) selected = selected.slice(0, action.targeting.maxTargets);
     }
@@ -292,6 +299,9 @@ export function resolveActionTargets({
     targetPoint: targetPoint || resolvedOrigin,
     areaSnapshot,
     ...(areaTerrain && { areaTerrain }),
+    ...(path && { path }),
+    ...(pathBlocked && { pathBlocked }),
+    ...(review && { review }),
     polygon,
     targets: selected,
     targetIds: selected.map(token => String(token.id)),

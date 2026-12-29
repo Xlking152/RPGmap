@@ -1,0 +1,15 @@
+{
+  "id": "kit-coals",
+  "purpose": "赤铜炭盆 · 点亮",
+  "material": "fragile",
+  "source": "RPGmap v4.4.0 P5.5 · lights",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    0.633,
+    0.633
+  ]
+}

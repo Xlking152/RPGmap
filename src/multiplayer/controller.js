@@ -21,6 +21,7 @@ import { mcpEndpoint, mcpProfiles } from '../ui/mcp-endpoint.js';
 import { renderUiIcon } from '../ui/icons.js';
 
 const REVISION_CONFLICT_RETRY_LIMIT = 3;
+const mapChangedError = () => Object.assign(new Error('地图已更换，请在新地图上核对操作结果并重新选择目标。'), { code: 'map_design_changed' });
 // A portal arrival can publish exploration while the form is being submitted.
 // Spawn/dismiss target a stable token ID. The server revalidates ownership
 // and the target on retry. Never replay an absolute share-mode replacement.
@@ -74,6 +75,7 @@ export function createMultiplayerController() {
       let connected = false;
       let joining = false;
       let applyingRemote = false;
+      let mapReloadPending = false;
       let revision = 0;
       let audienceRevision = 0;
       let pendingVisionSource = null;
@@ -125,6 +127,19 @@ export function createMultiplayerController() {
         const world = readRuntimeState(api)?.preferences?.worldV2;
         if (world && api.ruleset) assertWorldRuleset(world, api.ruleset);
         return world?.activeSceneId ?? api.world?.getActiveScene?.()?.id;
+      }
+
+      function selectedScene(world) {
+        const scenes = Array.isArray(world?.scenes) ? world.scenes : [];
+        return scenes.find(scene => String(scene?.id || '') === String(world?.activeSceneId || '')) || scenes[0];
+      }
+
+      function needsMapReload(requestedScene) {
+        const current = api.mapPackage;
+        const loadedMapId = String(current?.id || current?.mapId || '');
+        const requestedMapId = String(requestedScene?.mapPackage?.id || '');
+        return loadedMapId && requestedMapId && (requestedMapId !== loadedMapId
+          || String(current.version || current.mapVersion || '') !== String(requestedScene.mapPackage.version || ''));
       }
 
       function prepareSceneReload(mapPackage, worldId = readRuntimeState(api)?.preferences?.worldV2?.id) {
@@ -402,7 +417,31 @@ export function createMultiplayerController() {
 
       function socketUrl() { return multiplayerSocketUrl(documentNode.defaultView?.location); }
 
-      function applyRemoteState(state, nextRevision, reason = 'remote', { serverState = state, sourceAudienceSnapshot = false } = {}) {
+      // A reconnect can be holding an unconfirmed move from the old map.
+      // Never assign it the incoming revision while the browser is reloading.
+      // An accepted switch (or an earlier, durable ACK) still owns its receipt.
+      function suspendMapWrites(nextRevision, committedOperationId) {
+        mapReloadPending = true;
+        pendingPush = false;
+        deferredChat = [];
+        const error = mapChangedError();
+        if (!activeOperation && operationQueue[0]?.acknowledged) activeOperation = operationQueue.shift();
+        if (activeOperation?.acknowledged && activeOperation.revision <= nextRevision) {
+          activeOperation.patchApplied = true;
+          maybeFinishOperation();
+        } else if (activeOperation && activeOperation.operationId !== committedOperationId && !activeOperation.patchApplied) {
+          api.diagnostics?.end('network.confirm', activeOperation.operationId);
+          finishOperation(error);
+        }
+        rejectQueuedOperations(error);
+        if (!activeAtomicWorldOperation || activeAtomicWorldOperation.operationId !== committedOperationId) {
+          rejectAtomicWorldOperations(error.message);
+        }
+      }
+
+      function applyRemoteState(state, nextRevision, reason = 'remote', {
+        serverState = state, sourceAudienceSnapshot = false, committedOperationId = null,
+      } = {}) {
         if (!state || typeof state !== 'object') return Promise.resolve(false);
         const epoch = remoteEpoch;
         const requestedState = structuredClone(state);
@@ -413,25 +452,21 @@ export function createMultiplayerController() {
           if (epoch !== remoteEpoch) return false;
           try {
             const requestedWorld = requestedState?.preferences?.worldV2;
-            const requestedScenes = Array.isArray(requestedWorld?.scenes) ? requestedWorld.scenes : [];
-            const requestedScene = requestedScenes.find(scene => String(scene?.id || '') === String(requestedWorld?.activeSceneId || '')) || requestedScenes[0] || null;
-            const requestedMapId = String(requestedScene?.mapPackage?.id || '');
-            const loadedMapId = String(api.mapPackage?.id || api.mapPackage?.mapId || '');
-            const requestedVersion = String(requestedScene?.mapPackage?.version || '');
-            const loadedVersion = String(api.mapPackage?.version || api.mapPackage?.mapVersion || '');
-            if (requestedScene?.id !== currentSceneId()) api.emit?.('scene:switch-starting', { sceneId: requestedScene?.id, mapPackage: requestedScene?.mapPackage });
-            if (requestedMapId && loadedMapId && (requestedMapId !== loadedMapId || requestedVersion !== loadedVersion)) {
+            const requestedScene = selectedScene(requestedWorld);
+            if (needsMapReload(requestedScene)) {
+              suspendMapWrites(requestedRevision, committedOperationId);
               api.emit?.('scene:switch-starting', { sceneId: requestedScene.id, mapPackage: requestedScene.mapPackage });
               revision = requestedRevision;
               lastServerState = structuredClone(serverState);
               lastObservedLocalState = structuredClone(requestedState);
-              setMapStatus(`Scene 已切换到 ${requestedMapId}，正在重新载入地图…`);
+              setMapStatus(`Scene 已切换到 ${requestedScene.mapPackage.id}，正在重新载入地图…`);
               if (!prepareSceneReload(requestedScene.mapPackage, requestedWorld.id)) {
                 throw new Error('当前标签页无法保存换图信息，请启用会话存储并重新加入。');
               }
               queueMicrotask(() => documentNode.defaultView?.location?.reload?.());
               return true;
             }
+            if (requestedScene?.id !== currentSceneId()) api.emit?.('scene:switch-starting', { sceneId: requestedScene?.id, mapPackage: requestedScene?.mapPackage });
             const sourceChanges = sourceAudienceSnapshot && typeof api.applyAuthoritativePatchState === 'function'
               ? sourceAudienceSnapshotChanges(readRuntimeState(api), requestedState, {
                 reason, loadedMap: api.mapPackage, loadedRuleset: api.ruleset, currentRevision: revision,
@@ -513,7 +548,7 @@ export function createMultiplayerController() {
       }
 
       function appendChatAfterWorld(message = {}) {
-        if (!connected) return false;
+        if (!connected || mapReloadPending) return false;
         deferredChat.push(chatPayload(message));
         flushDeferredChat();
         return true;
@@ -617,6 +652,7 @@ export function createMultiplayerController() {
       }
 
       function performWorldOperation(state, { reason = 'atomic-world' } = {}) {
+        if (mapReloadPending) return Promise.reject(mapChangedError());
         if (!connected) return Promise.reject(new Error('当前未连接局域网服务器'));
         if (!permissions.worldWrite) return Promise.reject(new Error('当前身份没有 World 写入权限'));
         if (lastServerState && !/^(?:file-import:|backup-restore:|recovery:)/.test(String(reason || ''))) {
@@ -786,7 +822,7 @@ export function createMultiplayerController() {
       }
 
       function flushOperations() {
-        if (!connected || applyingRemote || inFlight || pendingPush || activeAtomicWorldOperation
+        if (!connected || applyingRemote || resuming || mapReloadPending || inFlight || pendingPush || activeAtomicWorldOperation
           || activeOperation || !operationQueue.length) return;
         // Selecting a different token can itself advance the World revision.
         // Its commit precedes vision.source.ack on the same socket. Wait for it
@@ -795,6 +831,9 @@ export function createMultiplayerController() {
           write.intent === 'actor.runtime.perform' || write.intent === 'actor.action.upsert')) return;
         const operation = operationQueue.shift();
         activeOperation = operation;
+        // Retain any earlier ACK until we know this is a same-map retry.
+        operation.acknowledged = false;
+        operation.patchApplied = false;
         operation.sentBaseRevision = revision;
         const message = operation.documentBatch
           ? {
@@ -825,6 +864,7 @@ export function createMultiplayerController() {
       }
 
       function performOperations(operations, { kind = 'world', requestedOperationId = null } = {}) {
+        if (mapReloadPending) return Promise.reject(mapChangedError());
         if (!connected) return Promise.reject(new Error('当前未连接局域网服务器'));
         const values = Array.isArray(operations) ? structuredClone(operations) : [];
         if (!values.length) return Promise.resolve({ unchanged: true, revision, results: [] });
@@ -857,6 +897,7 @@ export function createMultiplayerController() {
       }
 
       function performDocumentBatch(writes, { requestedOperationId = null } = {}) {
+        if (mapReloadPending) return Promise.reject(mapChangedError());
         if (!connected) return Promise.reject(new Error('当前未连接局域网服务器'));
         const values = Array.isArray(writes) ? structuredClone(writes) : [];
         if (!values.length) return Promise.resolve({ unchanged: true, revision, results: [] });
@@ -885,6 +926,7 @@ export function createMultiplayerController() {
       }
 
       function setVisionSource(tokenId = null) {
+        if (mapReloadPending) return Promise.reject(mapChangedError());
         if (!connected) return Promise.reject(new Error('Not connected to the Local/LAN server'));
         if (pendingVisionSource) {
           const error = new Error('Another vision source request is pending');
@@ -938,7 +980,7 @@ export function createMultiplayerController() {
       }
 
       function queueCommittedOperations(nextState, source = 'state:commit') {
-        if (!connected) return false;
+        if (!connected || mapReloadPending) return false;
         const after = structuredClone(nextState);
         const before = lastObservedLocalState || lastServerState;
         lastObservedLocalState = structuredClone(after);
@@ -1071,9 +1113,14 @@ export function createMultiplayerController() {
           session = message.session || null;
           contentToken = typeof message.contentToken === 'string' ? message.contentToken : null;
           permissions = message.permissions || permissions;
-          publishCapabilities();
-          if (message.resumeAccepted !== true) revision = Number(message.world?.revision) || 0;
           resuming = message.resumeAccepted === true;
+          if (!resuming) {
+            revision = Number(message.world?.revision) || 0;
+            // Capability and vision listeners may synchronously enqueue writes
+            // before application of the welcome snapshot starts.
+            if (needsMapReload(selectedScene(message.world?.state?.preferences?.worldV2))) mapReloadPending = true;
+          }
+          publishCapabilities();
           audienceFingerprint = String(message.audienceFingerprint || '');
           audienceRevision = Math.max(0, Number(message.audienceRevision) || 0);
           // An accepted resume omits the snapshot. Its audience fingerprint
@@ -1217,7 +1264,7 @@ export function createMultiplayerController() {
         }
 
         if ([
-          'action.cast.ack', 'action.resolve.ack', 'action.undo.ack',
+          'action.ground.preview.ack','action.cast.ack', 'action.resolve.ack', 'action.undo.ack',
           'actor.edit.request.ack', 'actor.edit.review.ack',
         ].includes(message.type)) {
           const pending = pendingActionRequests.get(message.operationId);
@@ -1230,7 +1277,7 @@ export function createMultiplayerController() {
         }
 
         if ([
-          'action.cast.denied', 'action.resolve.denied', 'action.undo.denied',
+          'action.ground.preview.denied','action.cast.denied', 'action.resolve.denied', 'action.undo.denied',
           'actor.edit.request.denied', 'actor.edit.review.denied',
         ].includes(message.type)) {
           const pending = pendingActionRequests.get(message.operationId);
@@ -1349,12 +1396,11 @@ export function createMultiplayerController() {
           const expectedOperationId = matchesActive ? activeOperation.operationId : null;
           const applyPromise = Promise.resolve().then(() => {
                 const nextWorld = canonicalState.preferences.worldV2;
-                const nextScene = nextWorld.scenes.find(scene => scene.id === nextWorld.activeSceneId);
-                if (nextScene?.id !== currentSceneId()) api.emit?.('scene:switch-starting', { sceneId: nextScene?.id, mapPackage: nextScene?.mapPackage });
-                if (nextScene?.mapPackage?.id && (nextScene.mapPackage.id !== String(api.mapPackage?.id || api.mapPackage?.mapId || '')
-                  || String(nextScene.mapPackage.version || '') !== String(api.mapPackage?.version || api.mapPackage?.mapVersion || ''))) {
-                  return applyRemoteState(canonicalState, incomingRevision, 'scene.map-package');
+                const nextScene = selectedScene(nextWorld);
+                if (needsMapReload(nextScene)) {
+                  return applyRemoteState(canonicalState, incomingRevision, 'scene.map-package', { committedOperationId: expectedOperationId });
                 }
+                if (nextScene?.id !== currentSceneId()) api.emit?.('scene:switch-starting', { sceneId: nextScene?.id, mapPackage: nextScene?.mapPackage });
                 const started = api.diagnostics?.enabled ? windowNode.performance.now() : null;
                 api.applyAuthoritativeDocumentChanges(message.changes, {
                   source: 'document.batch', revision: incomingRevision, updatedAt: message.updatedAt, operationId: message.operationId,
@@ -1451,7 +1497,7 @@ export function createMultiplayerController() {
           if (genericOperation || canonicalOperationReload) {
             const expectedOperationId = activeOperation.operationId;
             activeOperation.revision = incomingRevision;
-            applyRemoteState(message.state, incomingRevision, message.reason || 'operation-reload').then(applied => {
+            applyRemoteState(message.state, incomingRevision, message.reason || 'operation-reload', { committedOperationId: expectedOperationId }).then(applied => {
               if (!activeOperation || String(activeOperation.operationId) !== String(expectedOperationId)) return;
               if (!applied) {
                 finishOperation(new Error('服务器已经保存操作，但客户端无法载入最新快照'));
@@ -1463,7 +1509,7 @@ export function createMultiplayerController() {
             });
           } else if (atomicWorldOperation) {
             const expectedOperationId = activeAtomicWorldOperation.operationId;
-            applyRemoteState(message.state, incomingRevision, message.reason || 'atomic-world').then(applied => {
+            applyRemoteState(message.state, incomingRevision, message.reason || 'atomic-world', { committedOperationId: expectedOperationId }).then(applied => {
               if (!activeAtomicWorldOperation
                 || String(activeAtomicWorldOperation.operationId) !== String(expectedOperationId)) return;
               if (!applied) {
@@ -1570,6 +1616,7 @@ export function createMultiplayerController() {
         pendingPush = false;
         activeWorldOperationId = null;
         if (!resume) {
+          mapReloadPending = false;
           deferredChat = [];
           rejectAtomicWorldOperations('正在重新连接局域网服务器');
           rejectOperations('正在重新连接局域网服务器');
@@ -1633,14 +1680,14 @@ export function createMultiplayerController() {
           rejectPendingActionRequests('局域网连接已断开，未确认的技能请求已取消');
           activeWorldOperationId = null;
           rejectAtomicWorldOperations('局域网连接已断开，未确认的 World 操作已取消');
-          if (activeOperation) {
-            activeOperation.acknowledged = false;
-            activeOperation.patchApplied = false;
+          if (mapReloadPending) rejectOperations(mapChangedError().message);
+          else if (activeOperation) {
             operationQueue.unshift(activeOperation);
             activeOperation = null;
           }
           renderButton();
           publishCapabilities();
+          if (mapReloadPending) return;
           if (!intentionalClose && (joined || resume)) scheduleReconnect();
           else if (!intentionalClose) stopJoining('无法连接房间。请确认房间已开启，并使用主持人发来的游戏地址重试。');
         });
@@ -1847,17 +1894,37 @@ export function createMultiplayerController() {
         return response;
       }
 
+      // Ground previews are read-only. Reuse the action channel's correlated
+      // replies and disconnect handling, without putting drafts in the WAL.
+      function actionRequest(type, prefix, payload, timeout, failed) {
+        if (mapReloadPending) return Promise.reject(mapChangedError());
+        if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
+        const operationId = createOperationId(prefix);
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            if (pendingActionRequests.delete(operationId)) reject(new Error(timeout));
+          }, 15_000);
+          pendingActionRequests.set(operationId, {resolve, reject, timer});
+          if (!send({ ...payload, type, operationId })) {
+            clearTimeout(timer);
+            pendingActionRequests.delete(operationId);
+            reject(new Error(failed));
+          }
+        });
+      }
+      const previewGround = payload => actionRequest('action.ground.preview','aim',{payload},'落点核对超时','无法核对落点');
+
       api.multiplayer = {
         fetchCompendium,
         async fetchManagement(path, options = {}) {
-          if (path !== '/api/manage/worlds/scene-backup') throw new Error('invalid_management_path');
+          if (!['/api/manage/worlds/scene-backup','/api/manage/worlds/environment-preview','/api/manage/worlds/design','/api/manage/worlds/design-files'].includes(path)) throw new Error('invalid_management_path');
           if (!connected || !contentToken || session?.role !== 'gm' || session?.identityStatus !== 'active') throw new Error('gm_required');
           const headers = new Headers(options.headers);
           headers.set('Authorization', `Bearer ${contentToken}`);
           const response = await windowNode.fetch(path, { ...options, headers, cache: 'no-store', credentials: 'same-origin', redirect: 'error' });
           if (!response.ok) {
             const value = await response.json().catch(() => ({}));
-            throw Object.assign(new Error(value.error || 'management_request_failed'), { code: value.error, status: response.status });
+            throw Object.assign(new Error(value.message || value.error || 'management_request_failed'), { code: value.error, status: response.status });
           }
           return response;
         },
@@ -1930,85 +1997,21 @@ export function createMultiplayerController() {
             }
           });
         },
+        get previewGround() { return connected ? previewGround : undefined; },
         castAction(payload = {}) {
-          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
-          const operationId = createOperationId('action');
-          return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-              if (!pendingActionRequests.delete(operationId)) return;
-              reject(new Error('技能施放确认超时'));
-            }, 15_000);
-            pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.cast', operationId, sceneId: currentSceneId(), ...payload })) {
-              clearTimeout(timer);
-              pendingActionRequests.delete(operationId);
-              reject(new Error('技能施放请求发送失败'));
-            }
-          });
+          return actionRequest('action.cast','action',{sceneId:currentSceneId(),...payload},'技能施放确认超时','技能施放请求发送失败');
         },
         resolveAction(payload = {}) {
-          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
-          const operationId = createOperationId('resolve');
-          return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-              if (!pendingActionRequests.delete(operationId)) return;
-              reject(new Error('技能审批确认超时'));
-            }, 15_000);
-            pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.resolve', operationId, sceneId: currentSceneId(), ...payload })) {
-              clearTimeout(timer);
-              pendingActionRequests.delete(operationId);
-              reject(new Error('技能审批请求发送失败'));
-            }
-          });
+          return actionRequest('action.resolve','resolve',{sceneId:currentSceneId(),...payload},'技能审批确认超时','技能审批请求发送失败');
         },
         undoAction(payload = {}) {
-          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
-          const operationId = createOperationId('undo');
-          return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-              if (!pendingActionRequests.delete(operationId)) return;
-              reject(new Error('技能撤回确认超时'));
-            }, 15_000);
-            pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'action.undo', operationId, sceneId: currentSceneId(), ...payload })) {
-              clearTimeout(timer);
-              pendingActionRequests.delete(operationId);
-              reject(new Error('技能撤回请求发送失败'));
-            }
-          });
+          return actionRequest('action.undo','undo',{sceneId:currentSceneId(),...payload},'技能撤回确认超时','技能撤回请求发送失败');
         },
         requestActorEdit(payload = {}) {
-          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
-          const operationId = createOperationId('actor-edit');
-          return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-              if (!pendingActionRequests.delete(operationId)) return;
-              reject(new Error('角色卡修改请求确认超时'));
-            }, 15_000);
-            pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'actor.edit.request', operationId, ...payload })) {
-              clearTimeout(timer);
-              pendingActionRequests.delete(operationId);
-              reject(new Error('角色卡修改请求发送失败'));
-            }
-          });
+          return actionRequest('actor.edit.request','actor-edit',payload,'角色卡修改请求确认超时','角色卡修改请求发送失败');
         },
         reviewActorEdit(payload = {}) {
-          if (!connected) return Promise.reject(new Error('当前未连接到服务器'));
-          const operationId = createOperationId('actor-review');
-          return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-              if (!pendingActionRequests.delete(operationId)) return;
-              reject(new Error('角色卡审批确认超时'));
-            }, 15_000);
-            pendingActionRequests.set(operationId, { resolve, reject, timer });
-            if (!send({ type: 'actor.edit.review', operationId, ...payload })) {
-              clearTimeout(timer);
-              pendingActionRequests.delete(operationId);
-              reject(new Error('角色卡审批请求发送失败'));
-            }
-          });
+          return actionRequest('actor.edit.review','actor-review',payload,'角色卡审批确认超时','角色卡审批请求发送失败');
         },
         performStatusOperation,
         performOperations,

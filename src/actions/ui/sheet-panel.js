@@ -111,12 +111,12 @@ export function renderActorActionsTab({
             ${!card ? `<span class="rpg-action-badge">${escapeHtml(summary.categoryLabel)}</span>` : ''}
             ${!unresolved && summary.costText ? `<span class="rpg-action-badge is-cost">${escapeHtml(summary.costText)}</span>` : ''}
           </div>
-          ${unresolved ? '' : `<span class="rpg-action-card-meta">${escapeHtml(summary.rangeText)} · ${escapeHtml(summary.targetingLabel)}</span>`}
+          ${unresolved ? '' : `<span class="rpg-action-card-meta">${escapeHtml(summary.rangeText)} · ${spell?.groundCapable ? '地图落点' : escapeHtml(summary.targetingLabel)}</span>`}
         </div>
         ${unresolved ? '' : `<div class="rpg-action-card-meta">${escapeHtml(detail)}</div>`}
         ${current ? `<div class="rpg-action-card-meta"><strong>${escapeHtml(current)}</strong></div>` : ''}
         ${spell?.hint || item.description ? `<div class="rpg-action-card-meta">${escapeHtml(spell?.hint || item.description)}</div>` : ''}
-        ${spell ? `<div class="spell-guide">${spell.mode === 'manual' ? '主持人裁定' : spell.mode === 'assisted' ? '辅助结算' : '自动结算'} · ${token ? '瞄准后按 Enter 释放，Esc 取消' : '从地图上的角色棋子施放'}</div>` : ''}
+        ${spell ? `<div class="spell-guide">${spell.mode === 'manual' ? '主持人裁定' : spell.mode === 'assisted' ? '辅助结算' : '自动结算'} · ${!token ? '从地图上的角色棋子施放' : spell.groundCapable ? '点击地图定位，Enter 确认，Esc 取消' : '瞄准后按 Enter 释放，Esc 取消'}</div>` : ''}
         <div class="rpg-action-card-ops">
           ${canReadCards ? detailButton('actions', item.id) : ''}
           ${canCast && token && allowsActionUi(ruleset, item) ? `<button type="button" class="small-button primary" data-actor-action-btn="cast" data-action-id="${escapeHtml(item.id)}">${escapeHtml(held?.use || aliases.use || (spell ? '瞄准施放' : '施放'))}</button>` : ''}

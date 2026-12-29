@@ -89,6 +89,7 @@ export function createHostedWorldSystem() {
     });
     api.on?.('app:destroy', () => { api.runtimeSession.dispose(); invalidateExploration(); });
     api.world = {
+      requiresConnection: true,
       queuesConfirmedExploration: true,
       isSceneTransitionPending: () => Boolean(transition),
       get: snapshot,
@@ -111,6 +112,13 @@ export function createHostedWorldSystem() {
         return receipt;
       },
       async commit(world, options = {}) { await commitWorld(world, options); return snapshot(); },
+      async previewEnvironment(payload) {
+        requireConnected();
+        const response=await api.multiplayer.fetchManagement('/api/manage/worlds/environment-preview', {
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,worldId:worldOf(state()).id}),
+        });
+        return response.json();
+      },
       async createScene(options = {}) {
         const world = createEmptyWorldScene(snapshot(), { mapPackage, ...options, ruleset });
         await commitWorld(world, { source: 'world-v2:scene.create', reason: 'scene.create', render: false });

@@ -1,6 +1,7 @@
 import { resolveCasting, spellLevelFor } from './casting.js';
 import { pf1eSpellMetadata } from './spell-index.js';
 import { pf1eSpellProfile, spellAutomation, spellDamageScale, spellReferenceId } from './spells.js';
+import { applyGroundSpell } from './ground-spells.js';
 import { featureRule } from './gear.js';
 import { trainingState } from './sheet-checks.js';
 import { careerSkill, standardSkillId, findSkill } from './careers.js';
@@ -66,6 +67,7 @@ function spellInfo(info, ref, actor, derived, selection, reader) {
   const source = selection ? sources.find(s => s.id === selection) : sources.length === 1 && sources[0];
   const level = source ? spellLevelFor(source, ref) : entry?.spellLevel;
   const profile = pf1eSpellProfile(ref, source || {}, { spellLevel: level });
+  if (source && profile.mapKind) applyGroundSpell(profile,{});
   info.type = '法术';
   info.mode = profile.mode;
   info.notes = profile.gmNotes?.join('\n');
@@ -75,7 +77,7 @@ function spellInfo(info, ref, actor, derived, selection, reader) {
   info.target = line(entry?.targetText, entry?.areaText);
   info.check = line(info.check, entry?.saveText);
   if (source && profile.mode !== 'manual') info.action = profile.action;
-  info.effect = line(entry?.effectText, info.action && profile.definition?.description);
+  info.effect = line(profile.ground?.summary, entry?.effectText, info.action && profile.definition?.description);
   info.requirements = line(entry?.castingTime, entry?.components, entry?.duration && '持续 ' + entry.duration, entry?.materialGp && '材料 ' + entry.materialGp + ' gp',
     entry?.focusGp && '器材 ' + entry.focusGp + ' gp', entry?.spellResistance && '法术抗力 ' + entry.spellResistance);
   info.resource = '按施法来源、准备与法术位计算';

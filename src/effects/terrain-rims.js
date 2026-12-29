@@ -1,6 +1,7 @@
 import { pointInPolygon } from '../engine/geometry.js';
 import { ruinsBounds, ruinsPolygons } from '../render/ruins-geometry.js';
 import { createRimPaint } from './rim-paint.js';
+import { materialImages } from '../render/map-art.js';
 
 const types = new Set(['fire', 'lightning', 'force', 'acid', 'cold', 'bludgeoning']);
 const PIXEL_BUDGET = 5_000_000;
@@ -56,12 +57,14 @@ function intersects(a, b) {
 
 // Paint one footprint at a fixed world resolution. Pan, zoom and changes of
 // floor reuse it. Stagger large history restores instead of blocking movement.
-function bake(doc, painter, site, ppm) {
+function bake(doc, painter, site, ppm, sheet, density) {
   const { polygon, bounds, kind, tier, seed } = site;
   const w = bounds.maxX - bounds.minX,
     h = bounds.maxY - bounds.minY;
-  const unit = Math.min(ppm, 544 / Math.max(w, h));
-  const k = Math.max(0.15, Math.min(1, (Math.max(w, h) * unit) / 70));
+  const unit = Math.min(ppm * density, 544 / Math.max(w, h));
+  // Keep the same physical thickness on dense displays. Large cuts still
+  // obey the original long-edge cap and share the same pixel budget.
+  const k = Math.max(0.15, Math.min(Math.max(1,unit / ppm), (Math.max(w, h) * unit) / 70));
   const padding = Math.ceil(50 * k);
   const x = bounds.minX - padding / unit,
     y = bounds.minY - padding / unit;
@@ -75,11 +78,11 @@ function bake(doc, painter, site, ppm) {
     const local = ring.map(([a, b]) => [(a - x) * unit, (b - y) * unit]);
     const points = painter.sample(local, seed, k);
     if (!points) continue;
-    painter.staticEdge(ctx, points, tier === 'L0', seed);
+    painter.staticEdge(ctx, points, tier === 'L0', seed, sheet, kind);
     if (!kind) continue;
-    painter.scars(ctx, points, kind, seed);
+    if (!sheet) painter.scars(ctx, points, kind, seed);
     for (const m of painter.anchorList(points, kind, seed)) {
-      marks.push({ ...m, x: x + m.x / unit, y: y + m.y / unit, size: m.size / unit });
+      marks.push({ ...m, x: x + m.x / unit, y: y + m.y / unit, size: m.size / unit, alpha: sheet ? m.alpha * .38 : m.alpha });
     }
   }
   return {
@@ -135,6 +138,7 @@ export function createTerrainRims({ doc, map, mapPackage }) {
   // Leaflet gives SVG 200 and canvas 100, even within the same base pane.
   Object.assign(canvas.style, { position: 'absolute', zIndex: '201', pointerEvents: 'none', display: 'none' });
   const front = canvas.getContext('2d');
+  let density = 1;
   const ppm = 32 * (mapPackage.metersPerUnit || 1);
   const tiles = new Map(),
     views = new Map();
@@ -150,11 +154,21 @@ export function createTerrainRims({ doc, map, mapPackage }) {
   let disposed = false,
     zooming = false;
 
+  function invalidateTextures() {
+    tiles.clear();
+    views.clear();
+    cachedPixels = 0;
+  }
+  const art = materialImages(doc, () => {
+    invalidateTextures();
+    refresh();
+  });
+
   function getTile(site) {
     let tile = tiles.get(site.key);
     if (tile) tiles.delete(site.key);
     else {
-      tile = bake(doc, painter, site, ppm);
+      tile = bake(doc, painter, site, ppm, art.get('edges'), density);
       builds++;
       cachedPixels += tile.pixels;
     }
@@ -238,6 +252,11 @@ export function createTerrainRims({ doc, map, mapPackage }) {
       current = null;
       return;
     }
+    const ratioLimit = Math.max(1, Math.min(2, win.devicePixelRatio || 1));
+    if (density !== ratioLimit) {
+      density = ratioLimit;
+      invalidateTextures();
+    }
     const signature = JSON.stringify([scale, viewport, visible.map((s) => s.order + ':' + s.seed), quality.limit]);
     if (views.has(signature)) {
       const view = views.get(signature);
@@ -259,7 +278,7 @@ export function createTerrainRims({ doc, map, mapPackage }) {
     const h =
       Math.ceil(scale * Math.min(viewport.maxY, Math.max(...visible.map((s) => s.bounds.maxY)) + margin)) - y;
     if (w <= 0 || h <= 0) return;
-    const ratio = Math.min(1, 1920 / Math.max(w, h), Math.sqrt(1_600_000 / (w * h)));
+    const ratio = Math.min(density, 1920 / Math.max(w, h), Math.sqrt(1_600_000 / (w * h)));
     const back = doc.createElement('canvas');
     back.width = Math.ceil(w * ratio);
     back.height = Math.ceil(h * ratio);
@@ -333,9 +352,7 @@ export function createTerrainRims({ doc, map, mapPackage }) {
     stop();
     sites = [];
     current = null;
-    tiles.clear();
-    views.clear();
-    cachedPixels = 0;
+    invalidateTextures();
     canvas.remove();
     canvas.width = canvas.height = 1;
   }
@@ -385,6 +402,7 @@ export function createTerrainRims({ doc, map, mapPackage }) {
   configure();
   function dispose() {
     disposed = true;
+    art.clear();
     reset();
     map.off('moveend resize', refresh);
     map.off('zoomstart', zoomStart);

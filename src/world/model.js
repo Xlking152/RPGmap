@@ -1,4 +1,5 @@
 import { mergeWorldStatusDefinitions } from './status-definitions.js';
+import { sceneEdition } from '../scene/design-references.js';
 import { canonicalAttackAreas } from './attack-anchors.js';
 import { normalizeActorDocument } from '../actor/index.js';
 import { removeStaleItemLights } from '../actor/item-light.js';
@@ -48,7 +49,9 @@ function mapMetadata(mapPackage = {}) {
   const manifest = object(mapPackage.manifest);
   const mapId = id(mapPackage.mapId ?? mapPackage.id ?? manifest.mapId ?? manifest.id, 'default-map');
   const version = text(mapPackage.mapVersion ?? mapPackage.version ?? manifest.mapVersion ?? manifest.version, '1');
-  return { id: mapId, version };
+  const ref={ id: mapId, version };
+  if (sceneEdition(ref)&&mapPackage.fingerprint) ref.fingerprint=mapPackage.fingerprint;
+  return ref;
 }
 
 function runtimeEntityState(state) {
@@ -268,6 +271,7 @@ export function createWorldV2FromRuntimeState(state, { mapPackage, ruleset, worl
       markers: clone(array(state?.markers)),
       attackAreas: canonicalAttackAreas(state?.attackAreas),
       sceneEvents: clone(array(state?.sceneEvents)),
+      ...openingFields(mapPackage),
       featureStates: {},
       fog: normalizeFogState(),
       settings: { gridVisible: state?.preferences?.gridVisible !== false },
@@ -357,6 +361,8 @@ export function attachWorldV2(state, world) {
   return next;
 }
 
+import { openingFields } from '../scene/field-config.js';
+
 export function createEmptyWorldScene(world, { mapPackage, ruleset = null, id: sceneId, name = '' } = {}) {
   const normalized = normalizeWorldV2(world, { mapPackage, ruleset });
   const mapRef = mapMetadata(mapPackage || {});
@@ -368,6 +374,7 @@ export function createEmptyWorldScene(world, { mapPackage, ruleset = null, id: s
     mapPackage: mapRef,
     ...(mapPackage?.lighting ? { lighting: clone(mapPackage.lighting) } : {}),
     tokens: [], markers: [], attackAreas: [], sceneEvents: [], featureStates: {}, fog: normalizeFogState(),
+    ...openingFields(mapPackage),
     settings: createDefaultSceneSettings(),
   }, { mapPackage, ruleset, actorIds: new Set(normalized.actors.map(actor => String(actor.id))) });
   return normalizeWorldV2({ ...normalized, scenes: [...normalized.scenes, scene], updatedAt: new Date().toISOString() }, { mapPackage, ruleset });

@@ -1,4 +1,5 @@
 import { escapeHtml } from '../ui/html.js';
+import { previewAvoidance, groundReport } from '../actions/ui/spell-ground.js';
 import { paymentRows } from '../ui/resource-receipt.js';
 import { openDeckEditor } from '../ui/battle/dialog.js';
 import { reactionReport, reactionPending, watchReactions } from '../ui/battle/reaction-dialog.js';
@@ -627,7 +628,7 @@ export function actionCardHtml(data, { isGm = false, statusDefinitions, ruleset 
     ? `${casterName} → ${firstTargetName}`
     : targets.length > 1
       ? `${casterName} → ${firstTargetName} 等 ${targets.length} 个目标`
-      : `${casterName} · 无目标`;
+      : `${casterName} · ${data.ground?'地图落点':'无目标'}`;
 
   const targetHtml = targets.map(target => {
     const targetId = escapeHtml(String(target.tokenId || target.targetId || ''));
@@ -705,6 +706,7 @@ export function actionCardHtml(data, { isGm = false, statusDefinitions, ruleset 
     const impactRow = impactParts.length ? `<div class="chat-action-impact-row">${impactParts.join('')}</div>` : '';
 
     const reviewControls = pending && isGm ? `<div class="chat-action-review-row" data-action-target-row="${targetId}">
+      ${data.targeting?.path?.review?.includes(target.tokenId) ? '新破口波及待裁定' : ''}
       <label><input type="checkbox" data-action-skip="${targetId}" ${target.skipped ? 'checked' : ''}> 跳过</label>
       <label>伤害 <input type="number" min="0" step="1" value="${escapeHtml(String(Math.max(0, Math.floor(Number(target.totalDamage) || 0))))}" data-action-damage="${targetId}" aria-label="${targetDisplayName} 伤害"></label>
       ${Number(target.totalHealing) > 0 || target.healing ? `<label>治疗 <input type="number" min="0" step="1" value="${escapeHtml(String(Math.max(0, Math.floor(Number(target.totalHealing) || 0))))}" data-action-healing="${targetId}" aria-label="${targetDisplayName} 治疗"></label>` : ''}
@@ -758,8 +760,8 @@ export function actionCardHtml(data, { isGm = false, statusDefinitions, ruleset 
   if (pending) {
     reviewFooter = isGm
       ? `<div class="chat-action-actions" data-action-controls="${resolutionId}">
-          <button type="button" class="primary" data-action-resolve="apply" data-resolution-id="${resolutionId}">${reacting?'直接结算':'应用结算'}</button>
-          <button type="button" data-action-resolve="dismiss" data-resolution-id="${resolutionId}">取消${paid ? '（返还资源）' : ''}</button>
+          <button type="button" class="primary" data-action-resolve="apply" data-resolution-id="${resolutionId}">${reacting?'直接结算':data.ground?'批准施放':'应用结算'}</button>
+          <button type="button" data-action-resolve="dismiss" data-resolution-id="${resolutionId}">${data.ground?'驳回':'取消'}${paid ? '（返还资源）' : ''}</button>
         </div>`
       : '<div class="chat-action-meta">等待 GM 审批结算…</div>';
   } else if (status === 'applied' && isGm) {
@@ -771,8 +773,8 @@ export function actionCardHtml(data, { isGm = false, statusDefinitions, ruleset 
         <button type="button" data-action-undo-toggle="${resolutionId}">撤回</button>
       </div>
       <div class="chat-action-undo-box" data-action-undo-confirm-box="${resolutionId}" hidden>
-        <div>确认撤回此战斗行为？（将逆向恢复 HP 与状态${terrain?.applied ? '并回滚地形破坏' : ''}）</div>
-        ${refundCheck}
+        <div>${data.ground ? '恢复本次角色变化并撤销地图效果。现场有冲突时无法撤回。' : `确认撤回此战斗行为？（将逆向恢复 HP 与状态${terrain?.applied ? '并回滚地形破坏' : ''}）`}</div>
+        ${refundCheck}${data.ground && paid ? '<small>取消勾选将保留消耗。</small>' : ''}
         <div class="chat-action-actions">
           <button type="button" class="primary" data-action-undo-confirm="${resolutionId}">确认撤回</button>
           <button type="button" data-action-undo-cancel="${resolutionId}">取消</button>
@@ -801,8 +803,9 @@ export function actionCardHtml(data, { isGm = false, statusDefinitions, ruleset 
       ${data.action?.description ? `<div class="chat-action-meta">${escapeHtml(data.action.description)}</div>` : ''}
       ${reactionReport(data, isGm)}
       ${resourceLine}
-      ${data.quickSpell && isGm && Array.isArray(data.gmNotes) && data.gmNotes.length ? `<div class="spell-guide">主持人裁定 · ${escapeHtml(data.gmNotes.join(' '))}</div>` : ''}
-      ${targetHtml || (data.reactionWindow?.countered ? '<div class="chat-action-meta">法术已被反制，未应用效果</div>' : '<div class="chat-action-meta">无命中目标</div>')}
+      ${isGm && Array.isArray(data.gmNotes) && data.gmNotes.length ? `<div class="spell-guide">主持人裁定 · ${escapeHtml(data.gmNotes.join(' '))}</div>` : ''}
+      ${targetHtml || (data.reactionWindow?.countered ? '<div class="chat-action-meta">法术已被反制，未应用效果</div>' : data.ground?'':'<div class="chat-action-meta">无命中目标</div>')}
+      ${groundReport(data.ground,isGm,pending)}
       ${terrainHtml}
       ${reviewFooter}
     </div>
@@ -944,7 +947,11 @@ export function createCombatUndo(api) {
           sceneId: api.tokens.getActiveSceneId(), resolutionId, refundResources, ...(ability && { action: 'undo' }),
         } }], { source: ability ? 'ability:undo' : 'spell:undo' });
       }
+      if(data.undoSnapshot?.areaSceneId)return await api.world.performOperations([
+        {type:'scene.area.undo',payload:{sceneId,resolutionId}}
+      ],{source:'area:undo'});
       if (connection?.connected) return await api.multiplayer.undoAction({ resolutionId, refundResources });
+      if(typeof __RPGMAP_HOSTED__!=='undefined'&&__RPGMAP_HOSTED__)throw Error('请重新连接后再撤销。');
       const now = new Date().toISOString();
       const reverted = revertActionResolutionInState(state, data, {
         refundResources, now, ruleset: api.ruleset, revertedBy: { id: 'offline', name: '本地 GM', role: 'gm' },
@@ -1220,6 +1227,12 @@ export function createChatController({ selection } = {}) {
       chatTab.addEventListener('click', activateChat);
 
       panel.addEventListener('click', event => {
+        if (event.target.matches?.('input[data-ground-avoid]')) {
+          const card=event.target.closest('.chat-action-card');
+          if (!card || !isGmUser()) return;
+          const data=store.state.messages.find(m=>m.data?.resolutionId===card.dataset.resolutionId)?.data;
+          return previewAvoidance(card,data?.groundIntent?.request,api.multiplayer?.previewGround);
+        }
         const initBtn = event.target.closest?.('[data-roll-apply-init]');
         if (initBtn) {
           const tokenId = initBtn.dataset.rollApplyInit;
@@ -1340,18 +1353,21 @@ export function createChatController({ selection } = {}) {
           const card = resolveBtn.closest('.chat-action-card');
           if (!resolutionId || !card || resolveBtn.disabled) return;
           if (!isGmUser()) { status('只有 GM 可以审批或修改待结算战报'); return; }
-          const controls = [...card.querySelectorAll('[data-action-resolve]')];
+          const controls = [...card.querySelectorAll('[data-action-resolve],input[data-ground-avoid]')];
           controls.forEach(btn => { btn.disabled = true; });
           const targetOverrides = reviewOverrides(card);
+          const safe = [...card.querySelectorAll('input[data-ground-avoid]')];
+          const groundAvoidIds = safe.length ? safe.filter(t=>t.checked).map(t=>t.dataset.groundAvoid) : undefined;
           const terrainCheck = card.querySelector('[data-action-terrain]');
           const applyTerrain = terrainCheck ? terrainCheck.checked === true : undefined;
           const connected = !!api.multiplayer?.getStatus?.()?.connected;
           const resolve = async (allowUnrefunded = false) => {
             if (!isGmUser() || connected !== !!api.multiplayer?.getStatus?.()?.connected) throw new Error('连接已变化，请重新确认');
             if (connected) {
-              await api.multiplayer.resolveAction({ resolutionId, decision, targetOverrides,
+              await api.multiplayer.resolveAction({ resolutionId, decision, targetOverrides, ...(groundAvoidIds && {groundAvoidIds}),
                 ...(allowUnrefunded && { allowUnrefunded }), ...(applyTerrain !== undefined && { applyTerrain }) });
             } else {
+              if(typeof __RPGMAP_HOSTED__!=='undefined'&&__RPGMAP_HOSTED__)throw Error('请重新连接后再审批。');
               const state = api.getState();
               const messages = state?.preferences?.chatSystem?.messages || [];
               const index = messages.findIndex(m => m.type === 'combat' && m.data?.resolutionId === resolutionId);
@@ -1362,7 +1378,7 @@ export function createChatController({ selection } = {}) {
               const next = decision === 'dismiss'
                 ? dismissResolution(state, data, { ...context, allowUnrefunded })
                 : applyActionResolutionToState(state, data, { ...context, mapPackage: api.mapPackage,
-                    source: { role: 'offline', authoritativeAction: true }, targetOverrides, applyTerrain });
+                    source: { role: 'offline', authoritativeAction: true }, targetOverrides, applyTerrain, groundAvoidIds });
               const msg = next.state.preferences.chatSystem.messages[index];
               msg.data = next.resolution;
               msg.text = formatActionSummaryText(next.resolution);
@@ -1555,6 +1571,8 @@ export function createChatController({ selection } = {}) {
         if (detail?.appendedIds?.length) {
           const appendedSet = new Set(detail.appendedIds.map(String));
           const newlyAppended = (store.state.messages || []).filter(item => appendedSet.has(String(item.id)));
+          if (isGmUser() && newlyAppended.some(m=>m.data?.groundIntent?.role==='player' && m.data.status==='pending'
+            && !knownMessageIds.has(String(m.id)))) api.showToast?.('有地图施法申请，请在「记录」中核对。','info');
           triggerDice3dForMessages(newlyAppended);
         }
         if (panel.classList.contains('active')) {

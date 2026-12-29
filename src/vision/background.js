@@ -30,7 +30,7 @@ export function createVisionBackground({ diagnostics = null } = {}) {
         diagnostics?.record('vision.workerStart', 1);
         worker.onmessage = ({ data }) => {
           const request = pending.get(data.id);
-          if (!request) return;
+          if (!request) { data.result?.frame?.bitmap.close(); return; }
           pending.delete(data.id);
           diagnostics?.record('vision.worker', performance.now() - request.started);
           if (data.error) request.reject(new Error(data.error));

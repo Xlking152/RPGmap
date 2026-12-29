@@ -46,7 +46,7 @@ function setup({ prior=[], connected=true, motion=false, level='medium' } = {}) 
     multiplayer:{ getConnectionState:() => connection },
     floors:{ getActiveFloorId:() => 'L4-1' },
     renderer:{ hasTokenDetails:id => id !== 'absent' },
-    map:{ getPane:() => pane, getSize:() => ({ x:360, y:150 }), containerPointToLayerPoint:() => ({ x:0,y:0 }),
+    map:{ getPane:() => pane, getBounds:()=>({contains:p=>p.lng>=0&&p.lng<=360&&p.lat>=0&&p.lat<=150}), getSize:() => ({ x:360, y:150 }), containerPointToLayerPoint:() => ({ x:0,y:0 }),
       latLngToContainerPoint(p) { positions.push(p); return { x:p.lng, y:p.lat }; } },
   };
   const controller = createCombatEffects({ api, doc });

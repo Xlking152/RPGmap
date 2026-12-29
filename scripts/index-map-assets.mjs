@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PIXELS_PER_GRID = 128;
 const THEMES = ['neutral-nature', 'song-east', 'classic-fantasy'];
 const LAYERS = ['L0', 'L1', 'L2', 'L3', 'L4'];
-const VALID_MATERIALS = new Set(['fragile', 'wood', 'stone', 'cliff', 'ground', 'water']);
+const VALID_MATERIALS = new Set(['fragile', 'wood', 'stone', 'cliff', 'ground', 'water', 'metal', 'brick']);
 const VALID_PAIRING_MODES = new Set(['paired', 'material-tile', 'none']);
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');

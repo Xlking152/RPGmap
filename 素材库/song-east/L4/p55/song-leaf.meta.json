@@ -1,0 +1,11 @@
+{
+  "id": "kit-song-leaf",
+  "purpose": "朱漆单侧门扇",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · song",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": false
+}

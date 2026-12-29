@@ -4,6 +4,7 @@ import { createNavigationGrid, NAVIGATION_CELL_FLAGS } from '../engine/navigatio
 import { deriveSceneState } from '../engine/state.js';
 import { primaryFloorId, resolveFloorRecord, resolveTokenFloorId } from '../engine/floors.js';
 import { floorBase, hasSlab } from '../engine/support.js';
+import { calibratedGrid,gridCenter,gridFootprintFits,gridPoint } from '../engine/tactical-grid.js';
 import { structuralMasksByFeature } from '../engine/wall-collision.js';
 import { isIndexableOccluderCollection, queryOccluders } from './index.js';
 import { occlusionShapeFloor, resolveEffectiveOcclusionShapes, shapeDamagePolygons } from '../vision/occlusion-model.js';
@@ -309,8 +310,11 @@ export function normalizeVisionOccluder(value) {
   return normalized;
 }
 
+import { fieldFeatures, fieldLights } from '../scene/field-space.js';
+
 export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = null, options = {}) {
   const features = new Map((mapPackage?.features || []).map(feature => [String(feature.id), feature]));
+  for(const f of fieldFeatures(scene?.fields,true))features.set(f.id,f);
   const shapes = resolveEffectiveOcclusionShapes(mapPackage, scene);
   const bindings = new Map(shapes.filter(shape => shape.enabled && shape.featureId).map(shape => [shape.featureId, shape]));
   const destroyed = new Set((derivedScene?.destroyedObjectIds || []).map(String));
@@ -344,7 +348,7 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
     const vision = feature?.capabilities?.vision;
     const binding = bindings.get(String(feature.id));
     const isWindow = isFeatureWindow(feature);
-    if (legacy && (states[feature.id]?.vision?.occluder !== true
+    if (legacy && !feature.fieldId && (states[feature.id]?.vision?.occluder !== true
       || legacyIds.has(String(vision?.id || feature.id)) || legacyIds.has(String(feature.id)))) return [];
     if (!isWindow && states[feature.id]?.vision?.occluder !== true && !binding && vision?.occluder !== true && vision?.blocksSight !== true) return [];
     const navigation = feature?.capabilities?.navigation || {};
@@ -811,7 +815,9 @@ export function deriveSceneLightSources(mapPackage, scene = null, options = {}) 
     if (filterFloorId && source.floorId !== filterFloorId) return [];
     return [source];
   });
-  return [...declared, ...tokenLights, ...sceneLights].flatMap(value => normalizeLightSource(value) || []);
+  const fields=scene?.fields?.some(f=>f.light?.lit)
+    ? fieldLights(scene.fields,deriveSceneState(scene.sceneEvents||[]),filterFloorId,mapPackage):[];
+  return [...declared, ...tokenLights, ...sceneLights,...fields].flatMap(value => normalizeLightSource(value) || []);
 }
 
 export function resolveLightingAtPoint(point, ambient = 'normal', lights = [], options = {}) {
@@ -918,7 +924,8 @@ export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options =
   const cx = Number.isFinite(Number(spawnPoint?.x)) ? Number(spawnPoint.x) : (hasBounds ? mapWidth / 2 : 0);
   const cy = Number.isFinite(Number(spawnPoint?.y)) ? Number(spawnPoint.y) : (hasBounds ? mapHeight / 2 : 0);
   const formation = (options.formation ?? spawnPoint?.defaultFormation) === 'spread' ? 'spread' : 'compact';
-  const spacingMeters = formation === 'spread' ? 3.0 : 1.5;
+  const tactical = map?.gridSnap === 'cell' && calibratedGrid(map);
+  const spacingMeters = (tactical ? map.gridSizeMeters : 1.5)*(formation === 'spread' ? 2 : 1);
   const radiusMeters = Number.isFinite(Number(options.maxRadiusMeters ?? spawnPoint?.radiusMeters))
     && Number(options.maxRadiusMeters ?? spawnPoint?.radiusMeters) > 0
     ? Number(options.maxRadiusMeters ?? spawnPoint?.radiusMeters)
@@ -950,6 +957,7 @@ export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options =
       derivedScene,
       null,
       {
+        fields:sceneState?.fields,
         appState: { preferences: { featureStates, occlusionShapes: sceneState?.occlusionShapes } },
         moverContext: { floorId, elevationMeters: explicitElevation ?? baseElevation, diameterMeters, movementMode: 'walk' },
       },
@@ -970,10 +978,16 @@ export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options =
   const terrainFlags = grid?.queryCellFlags(true);
   const sweep = grid?.querySweep();
   const allocated = [];
+  const r = diameterMeters/(2*metersPerUnit);
+  const center = tactical && gridCenter({x:cx,y:cy},tactical,1,Math.ceil(diameterMeters/map.gridSizeMeters));
 
   const isWalkable = (x, y) => {
     if (hasBounds && (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight)) return false;
     if (!grid) return true;
+    if (tactical && (!gridFootprintFits(map,tactical,{x,y},diameterMeters) ||
+        Math.hypot(x-cx,y-cy)*metersPerUnit > radiusMeters+1e-6 ||
+        [[r,0],[0,r],[-r,0],[0,-r],[0,0]].some(([dx,dy]) =>
+          !hasSlab(floor,{x:x+dx,y:y+dy},derivedScene.floorSlabHits)))) return false;
     const cell = { x: Math.floor(x / grid.cellSize), y: Math.floor(y / grid.cellSize) };
     const point = { x, y };
     return !(terrainFlags(cell) & blockedMask) && (!upstairs || hasSlab(floor, point, derivedScene.floorSlabHits))
@@ -999,26 +1013,29 @@ export function allocateSpawnSlots(map, sceneState, spawnPoint, count, options =
     const offsets = buildSpawnOffsets(maxRing);
     for (const { gx, gy } of offsets) {
       if (allocated.length >= total) break;
-      const x = cx + gx * stepUnits;
-      const y = cy + gy * stepUnits;
+      const [x,y] = tactical ? gridPoint([gx*stepUnits,gy*stepUnits],{...tactical,origin:[center.x,center.y]})
+        : [cx+gx*stepUnits,cy+gy*stepUnits];
       if (!isWalkable(x, y)) continue;
       if (!isClear(x, y, clearanceUnits)) continue;
       allocated.push({ x, y });
     }
   };
 
-  const primaryRing = Math.max(2, Math.ceil(radiusMeters / spacingMeters));
-  tryPass(spacingMeters, minClearanceMeters, primaryRing);
-  if (allocated.length < total) {
+  const primaryRing = Math.max(2, Math.min(256,Math.ceil(radiusMeters / spacingMeters)));
+  tryPass(spacingMeters,tactical ? Math.max(diameterMeters,minClearanceMeters) : minClearanceMeters,primaryRing);
+  if (!tactical && allocated.length < total) {
     tryPass(spacingMeters, minClearanceMeters, primaryRing + Math.max(4, Math.ceil(Math.sqrt(total + occupied.length)) + 2));
   }
-  if (allocated.length < total) {
+  if (!tactical && allocated.length < total) {
     tryPass(Math.min(0.75, spacingMeters * 0.5), Math.min(0.6, minClearanceMeters * 0.5), primaryRing + 8);
   }
 
+  // Rounding a rotated or offset centre to millimetres would break the
+  // relative offsets of the party on its first host-validated group move.
+  const precision=tactical?6:3;
   return allocated.map(pt => ({
-    x: Number(pt.x.toFixed(3)),
-    y: Number(pt.y.toFixed(3)),
+    x: Number(pt.x.toFixed(precision)),
+    y: Number(pt.y.toFixed(precision)),
     elevationMeters: explicitElevation ?? (baseElevation + (upstairs ? 0 : terrainElevationAt(pt, map, derivedScene))),
     rotation,
   }));

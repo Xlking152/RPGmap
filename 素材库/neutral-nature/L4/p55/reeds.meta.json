@@ -1,0 +1,11 @@
+{
+  "id": "kit-reeds",
+  "purpose": "香蒲草",
+  "material": "fragile",
+  "source": "RPGmap v4.4.0 P5.5 · forest",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

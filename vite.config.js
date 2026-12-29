@@ -165,6 +165,9 @@ export default defineConfig(({ command }) => ({
     format: 'es',
     rollupOptions: { treeshake: { moduleSideEffects: false } },
   },
+  // hosted-main always connects to a local or remote world host. A dropped
+  // connection must not start a second combat settlement on the projection.
+  define: command === 'build' ? { __RPGMAP_HOSTED__: 'true' } : {},
   build: {
     manifest: true,
     target: 'esnext',
@@ -188,6 +191,19 @@ export default defineConfig(({ command }) => ({
         codeSplitting: {
           groups: [
             {
+              // The editor, game and worker all use the same pure geometry
+              // and surface helpers. Keep one dependency and no UI imports.
+              name: 'map-geometry',
+              test: /[\\/]src[\\/](?:engine[\\/](?:geometry|state-access|tactical-grid|damage-space|floors|support)|measurement[\\/]units|elevation[\\/]model|vision[\\/]lighting-model|scene[\\/]field-space)\.js$|[\\/]node_modules[\\/](?:polygon-clipping|splaytree|robust-predicates)[\\/]/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // Shared browser controls used by both the map and editor.
+              name: 'map-field-tools',
+              test: /[\\/]src[\\/](?:interaction[\\/](?:opening-art|action-press)|ui[\\/]floor-strip|scene[\\/]field-(?:config|editor)|render[\\/]map-art|effects[\\/](?:terrain-fields|rim-paint)|status[\\/]stable-hash)\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            {
               name: 'runtime-contracts',
               test: id => runtimeWorkers.bootDependencies.has(id.replaceAll('\\', '/')),
               includeDependenciesRecursively: false,
@@ -200,6 +216,23 @@ export default defineConfig(({ command }) => ({
             {
               name: 'desktop-setup',
               test: /[\\/]src[\\/]app[\\/]desktop-setup\.(?:js|css)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // Shared by the card reader, character sheet and library. A
+              // single text catalogue avoids fetching each tiny panel.
+              name: 'compendium-items',
+              test: /[\\/]src[\\/]ui[\\/](?:compendium[\\/](?:view|directory|transfer|preferences)|cards[\\/](?:context|download))\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'card-reader',
+              test: /[\\/]src[\\/]ui[\\/]cards[\\/](?:detail|reader(?:-[a-z]+)?)\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'map-editor',
+              test: /[\\/]src[\\/](?:map-editor[\\/].+|map-package[\\/]polygon-validation)\.(?:js|css)$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -234,10 +267,15 @@ export default defineConfig(({ command }) => ({
                 if (/\/node_modules\/(?:three|cannon-es)\//.test(moduleId)
                   || /\/src\/ui\/dice3d\/(?:engine|physics|geometry|texture-atlas|audio|editor-modal|glb-loader)\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/lucide\//.test(moduleId) || /\/src\/ui\/(?:icons|icon-catalog)\.js$/.test(moduleId)) return false;
+                if (/\/src\/(?:map-editor\/|map-package\/polygon-validation\.js$)/.test(moduleId)) return false;
+                if (/\/src\/(?:engine\/opening-frame|interaction\/(?:opening-art|action-press)|render\/map-art)\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/(?:leaflet|polygon-clipping)\//.test(moduleId)) return true;
                 if (!moduleId.includes('/src/')) return false;
                 // The battle deck uses character-sheet projections. Keep it behind
                 // the tools entry, including shared drag targets and on-demand editors.
+                // The JSON import dialog imports the entire rules card reader.
+                // Only the explicit import action needs it.
+                if (moduleId.endsWith('/src/actions/ui/json-import.js')) return false;
                 if (moduleId.includes('/src/ui/compendium/') || moduleId.includes('/src/ui/battle/')) return false;
                 if (/\/src\/ui\/(?:rule-card-dialog|active-card-form|cards\/(?!controls\.)[^/]+)\.js$/.test(moduleId)) return false;
                 if (/\/src\/adapters\/installed-packages\.js$/.test(moduleId) || /\/src\/app\/desktop-setup\.(?:js|css)$/.test(moduleId)) return false;

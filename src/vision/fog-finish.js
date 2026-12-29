@@ -1,6 +1,6 @@
 // A small, deterministic pigment field. No map pixels are sampled here.
-function pigment(doc) {
-  const tile = doc.createElement('canvas');
+function pigment(createCanvas) {
+  const tile = createCanvas();
   tile.width = tile.height = 128;
   // Match the CPU-backed edge canvas so the pattern never forces a GPU readback on blur.
   const brush = tile.getContext('2d', { willReadFrequently: true });
@@ -18,8 +18,7 @@ function pigment(doc) {
   return tile;
 }
 
-export function createFogFinish(root) {
-  const doc = root.ownerDocument;
+export function createFogFinish(root, createCanvas = () => root.ownerDocument.createElement('canvas')) {
   let edge, paper, pattern;
   const selector = '[data-map-label],.feature-map-control';
   function reset() {
@@ -28,17 +27,51 @@ export function createFogFinish(root) {
       el.style.removeProperty('visibility');
     });
   }
+  function hideMovingLabels() {
+    for (const el of root?.querySelectorAll(selector) || []) {
+      if (el.dataset.fogHidden) continue;
+      el.dataset.fogHidden = '1';
+      el.style.visibility = 'hidden';
+    }
+  }
   function paint(target, canvas, width, height, moving) {
-    if (!doc || !width || !height || !('filter' in target)) return;
+    if (!width || !height || !('filter' in target)) return;
     const w = Math.ceil(width / 5), h = Math.ceil(height / 5);
-    edge ||= doc.createElement('canvas');
+    edge ||= createCanvas();
     if (edge.width !== w || edge.height !== h) { edge.width = w; edge.height = h; }
     const small = edge.getContext('2d', { willReadFrequently: true });
     small.clearRect(0, 0, w, h);
     small.drawImage(canvas, 0, 0, w, h);
 
     // Suppress the whole label rather than leaving half a name on a fog boundary.
-    const alpha = moving ? null : small.getImageData(0, 0, w, h).data;
+    // All labels are suppressed in motion. Avoid a synchronous SVG layout
+    // after each roof mask update until we actually need screen coordinates.
+    const labels = moving ? null : small.getImageData(0, 0, w, h).data;
+    if (root) updateLabels(labels, width, height);
+
+    // Only add pigment over the original mask. A blurred hole must never
+    // lighten a previously opaque pixel, even with partial viewport updates.
+    small.save();
+    small.globalCompositeOperation = 'source-in';
+    small.fillStyle = '#1b242a';
+    small.fillRect(0, 0, w, h);
+    small.globalCompositeOperation = 'source-atop';
+    paper ||= pigment(createCanvas);
+    pattern ||= small.createPattern(paper, 'repeat');
+    small.fillStyle = pattern;
+    small.fillRect(0, 0, w, h);
+    small.restore();
+    small.save();
+    small.filter = 'blur(4px)';
+    small.drawImage(edge, 0, 0);
+    small.restore();
+    target.globalAlpha = .74;
+    target.drawImage(edge, 0, 0, width, height);
+    return labels;
+  }
+  function updateLabels(alpha, width, height) {
+    if (!alpha) return hideMovingLabels();
+    const w = Math.ceil(width / 5), h = Math.ceil(height / 5);
     const box = root.getBoundingClientRect();
     const entries = [...root.querySelectorAll(selector)].map(el => [el, el.getBoundingClientRect()]);
     for (const [el, rect] of entries) {
@@ -48,7 +81,7 @@ export function createFogFinish(root) {
       const right = Math.min(w, Math.ceil((rect.right - box.left) * w / width));
       const bottom = Math.min(h, Math.ceil((rect.bottom - box.top) * h / height));
       const threshold = el.hasAttribute('data-feature-control-id') ? 60 : 180;
-      let hidden = !alpha || left >= right || top >= bottom;
+      let hidden = left >= right || top >= bottom;
       for (let y = top; !hidden && y < bottom; y++) for (let x = left; x < right; x++) {
         if (alpha[(y*w+x)*4+3] > threshold) { hidden = true; break; }
       }
@@ -61,25 +94,6 @@ export function createFogFinish(root) {
         el.style.removeProperty('visibility');
       }
     }
-
-    // Only add pigment over the original mask. A blurred hole must never
-    // lighten a previously opaque pixel, even with partial viewport updates.
-    small.save();
-    small.globalCompositeOperation = 'source-in';
-    small.fillStyle = '#1b242a';
-    small.fillRect(0, 0, w, h);
-    small.globalCompositeOperation = 'source-atop';
-    paper ||= pigment(doc);
-    pattern ||= small.createPattern(paper, 'repeat');
-    small.fillStyle = pattern;
-    small.fillRect(0, 0, w, h);
-    small.restore();
-    small.save();
-    small.filter = 'blur(4px)';
-    small.drawImage(edge, 0, 0);
-    small.restore();
-    target.globalAlpha = .74;
-    target.drawImage(edge, 0, 0, width, height);
   }
-  return { paint, reset };
+  return { paint, reset, updateLabels };
 }

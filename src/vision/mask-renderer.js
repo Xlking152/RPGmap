@@ -13,7 +13,7 @@ export function copyViewportCanvas(context, canvas, width, height, dpr) {
 }
 
 function canvasSurface(documentNode, options) {
-  const canvas = documentNode.createElement('canvas');
+  const canvas = documentNode ? documentNode.createElement('canvas') : new OffscreenCanvas(1, 1);
   return { canvas, context: canvas.getContext('2d', options) };
 }
 
@@ -29,6 +29,14 @@ export function continuousMaskBounds(viewport, source, radiusUnits, width, heigh
   const bottom = Math.min(Math.ceil(height * dpr), Math.ceil((center.y + radius + 2) * dpr));
   return { x: left / dpr, y: top / dpr,
     width: Math.max(0, right - left) / dpr, height: Math.max(0, bottom - top) / dpr };
+}
+
+// Leave the entire antialiased edge outside the backing store, including
+// any partial pixel added by a fractional device scale.
+export function sightCoversViewport(viewport, source, radiusUnits, width, height, dpr) {
+  const p = viewport.project(source.x, source.y);
+  const far = Math.hypot(Math.max(p.x, width - p.x), Math.max(p.y, height - p.y));
+  return radiusUnits * Math.abs(viewport.scaleX) > far + 3 / dpr;
 }
 
 export function createContinuousMaskRenderer(documentNode, options) {
@@ -189,6 +197,21 @@ export function createContinuousMaskRenderer(documentNode, options) {
       for (const rings of polygons) polygon(context, viewport, rings);
     }
   }
+  function paintShadows(context, viewport, shadows, width, height) {
+    // Skip only polygons wholly outside one edge. In particular an
+    // offscreen wall may still cast a shadow across the entire view.
+    const a = viewport.unproject?.(-2, -2), b = viewport.unproject?.(width + 2, height + 2);
+    const left = a && Math.min(a.x, b.x), right = a && Math.max(a.x, b.x);
+    const top = a && Math.min(a.y, b.y), bottom = a && Math.max(a.y, b.y);
+    for (const rings of shadows || []) {
+      if (a && rings.length === 1) {
+        const ring = rings[0];
+        if (ring.every(p => p[0] < left) || ring.every(p => p[0] > right)
+          || ring.every(p => p[1] < top) || ring.every(p => p[1] > bottom)) continue;
+      }
+      polygon(context, viewport, rings);
+    }
+  }
   function lightUnion(regions, normal, viewport, width, height, dpr) {
     const key = currentLightingKey == null ? null : `${currentLightingKey}:${normal}`;
     if (key !== null && key === preparedLightingKey) return illumination.canvas;
@@ -199,7 +222,7 @@ export function createContinuousMaskRenderer(documentNode, options) {
       size(light, width, height, dpr);
       circle(light.context, viewport, region.x, region.y, radius); light.context.fill();
       light.context.globalCompositeOperation = 'destination-out';
-      for (const rings of region.shadows || []) polygon(light.context, viewport, rings);
+      paintShadows(light.context, viewport, region.shadows, width, height);
       copyViewportCanvas(illumination.context, light.canvas, width, height, dpr);
     }
     preparedLightingKey = key;
@@ -227,9 +250,13 @@ export function createContinuousMaskRenderer(documentNode, options) {
         if (!geometry.blocked) {
           const context = mask.context;
           circle(context, viewport, source.x, source.y, radiusUnits);
-          context.save(); context.clip(); context.fill();
+          // A fully enclosing sight circle needs no antialiased clip on
+          // each shadow. Keep a margin around all four device corners.
+          context.save();
+          if (!sightCoversViewport(viewport, source, radiusUnits, width, height, dpr)) context.clip();
+          context.fill();
           context.globalCompositeOperation = 'destination-out';
-          for (const rings of geometry.shadows || []) polygon(context, viewport, rings);
+          paintShadows(context, viewport, geometry.shadows, width, height);
           context.globalCompositeOperation = 'source-over';
           paintFacades(context, geometry, viewport);
           context.restore();
@@ -245,7 +272,7 @@ export function createContinuousMaskRenderer(documentNode, options) {
               clipSurface(tint.context, paintBounds);
               circle(tint.context, viewport, source.x, source.y, radiusUnits); tint.context.fill();
               tint.context.globalCompositeOperation = 'destination-out';
-              for (const rings of geometry.shadows || []) polygon(tint.context, viewport, rings);
+              paintShadows(tint.context, viewport, geometry.shadows, width, height);
               tint.context.globalCompositeOperation = 'source-over';
               tint.context.save(); circle(tint.context, viewport, source.x, source.y, radiusUnits); tint.context.clip();
               paintFacades(tint.context, geometry, viewport);

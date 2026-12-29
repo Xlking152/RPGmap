@@ -1,6 +1,7 @@
 import { computeFogExplorationAsync } from './fog.js';
 import { computeFogExplorationDeltaAsync } from './exploration-delta.js';
 import { computeVisibilityRows } from './visibility.js';
+import { roomFrame } from './room-frame.js';
 import { normalizeVisionOccluder } from '../spatial/kernel.js';
 
 let context = {};
@@ -18,7 +19,10 @@ self.onmessage = async ({ data: { id, input, cancelIds } }) => {
       lights: Object.freeze(input.lights || []) };
     input = { ...context, ...input, occluders: context.occluders, lights: context.lights };
     if (input.kind === 'visibility') {
-      self.postMessage({ id, result: computeVisibilityRows(input) });
+      const result = computeVisibilityRows(input);
+      const frame = roomFrame(input, result.continuous, id);
+      if (frame) self.postMessage({ id, result: { ...result, frame } }, [frame.bitmap,frame.labels.buffer]);
+      else self.postMessage({ id, result });
       return;
     }
     const result = await (input.explorationDelta === true

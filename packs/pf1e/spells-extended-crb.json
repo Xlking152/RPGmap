@@ -44407,7 +44407,7 @@
       "description": "塑能系 [火] · 标准动作 · 中距",
       "spellMode": "assisted",
       "spellNotes": [
-        "按同一距离分组，续用时可切换。不死生物伤害翻倍。持续专注并额外每级 1 轮，结束请移除。"
+        "直墙最长每级 6 米。穿越与热侧 3、6 米内分组结算，不死生物伤害翻倍。专注后每级另 1 轮。环形、特殊抗力由 GM 裁定。手选续用与地图施法分开。"
       ],
       "automation": "assisted",
       "spellRule": {
@@ -44418,6 +44418,7 @@
         "formulaCap": 20,
         "element": "火焰",
         "against": "fire-wall",
+        "mapKind": "fireWall",
         "repeat": {
           "free": true,
           "indefinite": true,
@@ -44731,20 +44732,19 @@
       "spellResistance": "否",
       "components": "语言、姿势、材料、法器",
       "description": "咒法系 (创造) · 标准动作 · 中距 · 立即 · 豁免 见后文 · 抗力 否",
-      "spellMode": "manual",
+      "spellMode": "assisted",
       "spellNotes": [
-        "仅登记施法和资源消耗。请由 GM 选择实际目标、位置并裁定效果。"
+        "地图施法生成永久石墙，挡路并遮挡视线。GM 确认岩石支撑、占位及受困者豁免。直墙上限每级 2.25 平方米，异形与加厚另裁定。"
       ],
-      "automation": "manual",
+      "automation": "assisted",
       "spellRule": {
-        "range": 0,
+        "range": "medium",
         "mode": "self",
-        "boost": true,
         "noSr": true,
-        "manual": true
+        "mapKind": "stoneWall"
       },
       "spellGlyph": 36,
-      "rangeMeters": 0,
+      "rangeMeters": 33,
       "cost": {
         "type": "spellSlot",
         "spellLevel": 4,
@@ -44754,7 +44754,7 @@
         "mode": "self",
         "angleDeg": 90,
         "maxTargets": null,
-        "includeAllies": true,
+        "includeAllies": false,
         "includeSelf": true
       },
       "check": {

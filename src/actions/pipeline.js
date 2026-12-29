@@ -7,6 +7,10 @@ import { attachDefenseReplay } from './reaction-defense.js';
 import { resolveActionTargets, isTargetInActionRange } from './targeting.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 
+// The hosted client inspects the same attack modifiers and damage expressions
+// as the host. Only the host may roll, settle targets or plan destruction.
+const hostedPreview = typeof __RPGMAP_HOSTED__ !== 'undefined' && __RPGMAP_HOSTED__;
+
 function finite(value, fallback = 0) {
   const num = Number(value);
   return Number.isFinite(num) ? num : fallback;
@@ -104,7 +108,7 @@ function evaluateBonusValue(formula, { actor = null, ruleset = null, rng = undef
   const text = cleanText(formula == null ? '' : String(formula), '0');
   if (/^[+-]?\d+$/.test(text)) return { value: Number(text), formula: text, roll: null };
   const substituted = resolveSimpleAttributePlaceholder(text, actor, ruleset, effects, context);
-  if (context.previewAttack) {
+  if (hostedPreview || context.previewAttack) {
     parseDiceExpression(substituted);
     if (/[dD]/.test(substituted)) throw Object.assign(new Error('命中加值含额外随机骰，需由 GM 确认'), { code: 'random_attack_bonus' });
   }
@@ -408,7 +412,7 @@ function runCheckStage({
       }
     }
 
-    if (context.previewAttack) {
+    if (hostedPreview || context.previewAttack) {
       return { kind: 'attack', attackType, modifier: effectiveModifier, modifierSources,
         critThreatMin: checkCfg.critThreatMin };
     }
@@ -481,6 +485,7 @@ function runCheckStage({
   }
 
   if (checkCfg.kind === 'save') {
+    if (hostedPreview || context.previewAttack) return { kind:'save', saveAbility:checkCfg.saveAbility };
     const ability = checkCfg.saveAbility || 'ref';
     const abilityLabel = { fort: '强韧', ref: '反射', will: '意志' }[ability] || ability;
     let dc = null;
@@ -606,7 +611,7 @@ function runCheckStage({
   }
 
   const expr = checkCfg.expression || checkCfg.bonusFormula || '1d20';
-  if (context.previewAttack) return { kind: 'ruleset_check', expression: expr };
+  if (hostedPreview || context.previewAttack) return { kind: 'ruleset_check', expression: expr };
   const rolled = rollWithRules(expr, {
     ruleset,
     mode: checkCfg.diceMode || 'auto',
@@ -666,6 +671,7 @@ export function executeActionPipeline({
   situationalModifiers: rawSituational = null,
   context = {},
 } = {}) {
+  if (hostedPreview && !context.previewAttack) throw Error('请连接主持人结算动作。');
   const maneuver = ruleset?.actions?.maneuverProfile?.(rawAction, casterActor);
   const action = maneuver || normalizeActionDefinition(rawAction);
   const situationalModifiers = normalizeSituationalModifiers(rawSituational);
@@ -693,6 +699,7 @@ export function executeActionPipeline({
     terrainEnabled,
   });
 
+  if (targetStage.pathBlocked) throw new Error('施法路径被实体阻挡，请重新选择落点。');
   if (maneuver) {
     const target = targetStage.targets[0];
     const scale = mapPackage?.metersPerUnit || 1;
@@ -808,7 +815,7 @@ export function executeActionPipeline({
       ?? { damageRows: effectsCfg.damage, conditions: effectsCfg.conditionalEffects };
     if (tactical?.selfStatus) selfStatuses.add(tactical.selfStatus);
     const firstDamageBonus = check.kind === 'attack' ? casterDamageBonus + (tactical?.damage || 0) : 0;
-    if (context.previewAttack) {
+    if (hostedPreview || context.previewAttack) {
       const segmentInfo = (segment, bonus = 0) => {
         const formula = resolveSimpleAttributePlaceholder(segment.formula, casterActor, ruleset, casterEffects, damageContext);
         parseDiceExpression(formula);
@@ -1036,6 +1043,7 @@ export function executeActionPipeline({
     return row;
   });
 
+  if (hostedPreview) return { targets: targetResults };
   if (selfStatuses.size && !context.previewAttack && casterToken) {
     const token = casterToken;
     targetResults.push({tokenId:token.id,targetId:token.id,actorId:token.actorId,actorLink:token.actorLink !== false,
@@ -1124,6 +1132,8 @@ export function executeActionPipeline({
         targetPointDistanceMeters: targetStage.targetPointDistanceMeters,
       } : {}),
       areaSnapshot: targetStage.areaSnapshot,
+      ...(targetStage.path && { path: targetStage.path }),
+      ...(targetStage.review === true && { review: true }),
     },
     targets: targetResults,
     terrain,

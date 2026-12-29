@@ -2,6 +2,7 @@ import { attackAreaToPolygon, worldToLatLng } from '../engine/geometry.js';
 import { primaryFloorId, resolveTokenFloorId } from '../engine/floors.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { readConnectionState } from '../multiplayer/connection-state.js';
+import { inViewport } from '../render/viewport.js';
 import { createPainter } from './paint.js';
 
 const storageKey = 'rpgmap.combatEffects.v1';
@@ -114,15 +115,18 @@ export function createCombatEffects({ api, doc, commands }) {
     ctx.clearRect(0,0,size.x,size.y);
     for (let i=queue.length-1; i>=0; i--) {
       const effect = queue[i], elapsed = now - effect.start;
-      if (elapsed > 920) queue.splice(i,1);
+      if (elapsed > 920 || !onScreen(effect)) queue.splice(i,1);
       else paint(effect, project, Math.max(0,elapsed), sparks);
     }
     if (!queue.length) return clear();
     canvas.hidden = false;
     frame = win.requestAnimationFrame(draw);
   }
+  function onScreen(effect) {
+    return inViewport(api,effect.point)||effect.ring?.some(p=>inViewport(api,p));
+  }
   function enqueue(effect) {
-    if (!effect || !limit || doc.hidden || !ctx) return;
+    if (!effect || !limit || doc.hidden || !ctx || !onScreen(effect)) return;
     if (!canvas.parentNode) {
       const pane = map.getPane('combatEffectsPane') || map.createPane('combatEffectsPane');
       // Fog and tokens stay above the effects, so hits cannot reveal a target.
@@ -137,9 +141,11 @@ export function createCombatEffects({ api, doc, commands }) {
   // Baseline imports, reconnects and scene transitions without replaying their
   // logs. A pending GM review becomes eligible only on the applied transition.
   const seen = new Set();
-  let sceneId, lastDamage;
+  let sceneId, lastDamage, lastCommit;
   function scan(play, changedIds) {
     const { worldV2:world, chatSystem } = readRuntimeState(api).preferences || {};
+    const previous = lastCommit;
+    lastCommit = world?.updatedAt;
     const scene = world?.scenes?.find(item => item.id === world.activeSceneId);
     const connection = readConnectionState(api);
     if (!play || scene?.id !== sceneId) {
@@ -185,7 +191,18 @@ export function createCombatEffects({ api, doc, commands }) {
       if (!message || (message.sceneId && message.sceneId !== scene.id)
         || (data?.sceneId && data.sceneId !== scene.id)
         || (changedIds && !changedIds.has(message.id)) || message.type !== 'combat'
-        || data?.kind !== 'action-resolution' || !data.resolutionId) continue;
+        ) continue;
+      if(data?.kind==='field-result'){
+        const key='contact/'+message.id;
+        if(seen.has(key))continue;
+        seen.add(key);
+        const age=Date.parse(world.updatedAt)-Date.parse(message.createdAt);
+        if(!play||!limit||data.reverted||!data.impact||online&&!(Math.abs(age)<=3000))continue;
+        const point=visible(data.tokenId);
+        if(point)enqueue({kind:element(data.impact,'impact'),point});
+        continue;
+      }
+      if(data?.kind !== 'action-resolution' || !data.resolutionId) continue;
       if (data.status === 'reverted' && changedIds) { clear(); continue; }
       const id = 'resolution/' + data.resolutionId;
       if (data.status !== 'applied' || !data.resolvedAt || seen.has(id)) continue;
@@ -195,6 +212,10 @@ export function createCombatEffects({ api, doc, commands }) {
       const age = Date.parse(world.updatedAt) - Date.parse(data.resolvedAt);
       if (!play || !limit || (!gm && data.visibility === 'gm')
         || (online && (!Number.isFinite(age) || Math.abs(age) > 3000))) continue;
+      // Revealing a room can append a previously private ground receipt.
+      // Its resolution must postdate the preceding server revision, even
+      // when the reveal falls inside the normal three-second freshness window.
+      if (online && data.ground && Date.parse(data.resolvedAt) <= Date.parse(previous)) continue;
       for (const effect of actionEffects(data, visible)) enqueue(effect);
     }
     while (seen.size > 1024) seen.delete(seen.values().next().value);
@@ -207,7 +228,10 @@ export function createCombatEffects({ api, doc, commands }) {
       if (detail.source === 'action:undo') clear();
     }),
     api.on('state:patch', ({ detail:{ changeSet:set, source='' } }) => {
-      if (!set?.chat?.appendedIds?.length && !set?.sceneContent?.some(e => e.types.includes('SceneEvent'))) return;
+      if (!set?.chat?.appendedIds?.length && !set?.sceneContent?.some(e => e.types.includes('SceneEvent'))) {
+        lastCommit = readRuntimeState(api).preferences?.worldV2?.updatedAt;
+        return;
+      }
       const committed = source.startsWith('document.') || source === 'world.operation';
       scan(committed, committed ? new Set(set.chat?.appendedIds) : null);
     }),

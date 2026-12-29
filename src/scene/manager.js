@@ -1,3 +1,4 @@
+import { readRuntimeState } from '../engine/state-access.js';
 import { renderUiIcon } from '../ui/icons.js';
 import { openInputDialog, openConfirmDialog } from '../ui/input-dialog.js';
 import { createViewpointNavigation } from './viewpoints.js';
@@ -37,14 +38,34 @@ function installSceneSelector(api, sceneApi) {
 
   const wrap = documentNode.createElement('div');
   wrap.dataset.sceneManager = 'true';
-  wrap.innerHTML = `<span>/</span><select aria-label="当前场景" data-scene-manager-select></select><details class="ui-command-menu" data-scene-create-menu><summary aria-label="创建场景" title="创建场景">${renderUiIcon('plus')}</summary><div class="ui-command-popover ui-scene-create"><label>起始地图<select aria-label="新场景的地图" data-scene-manager-map></select></label><button type="button" data-scene-manager-create>创建场景</button><button type="button" class="danger" data-scene-manager-delete>删除当前场景</button></div></details>`;
+  wrap.innerHTML = `<span>/</span><select aria-label="当前场景" data-scene-manager-select></select><details class="ui-command-menu" data-scene-create-menu><summary aria-label="创建场景" title="创建场景">${renderUiIcon('plus')}</summary><div class="ui-command-popover ui-scene-create"><label>起始地图<select aria-label="新场景的地图" data-scene-manager-map></select></label><label hidden>开场环境<select aria-label="开场环境" data-environment-select></select></label><button type="button" data-scene-manager-create>创建场景</button><button type="button" data-scene-design hidden>同步地图修正</button><button type="button" class="danger" data-scene-manager-delete>删除当前场景</button></div></details>`;
   toolbar.prepend(wrap);
   const select = wrap.querySelector('select');
   const mapSelect = wrap.querySelector('[data-scene-manager-map]');
+  const presets = wrap.querySelector('[data-environment-select]');
+  function renderPresets(){
+    if(!presets)return;
+    const map=maps[Number(mapSelect.value)],prior=presets.value;
+    const list=(readRuntimeState(api)?.preferences?.worldV2?.environmentPresets||[]).filter(p=>
+      p.data.map.id===map?.id&&p.data.map.version===map.version);
+    presets.replaceChildren(option('','原始地图'),...list.map(p=>option(p.id,p.name+' · v'+p.revision,p.id===prior)));
+    presets.parentNode.hidden=!list.length;
+    presets.disabled=pending;
+  }
+  mapSelect.addEventListener('change',renderPresets);
   const createButton = wrap.querySelector('[data-scene-manager-create]');
   const deleteButton = wrap.querySelector('[data-scene-manager-delete]');
   const menu = wrap.querySelector('[data-scene-create-menu]');
   const summary = menu.querySelector('summary');
+  const designButton = wrap.querySelector('[data-scene-design]');
+  designButton?.addEventListener('click',()=>{
+    if (!pending && canManageScenes(api)) {
+      menu.open=false;
+      api.environmentEditor?.syncDesign();
+    }
+  });
+  // A hosted preset-only patch does not replace the active Scene.
+  menu.addEventListener('toggle',()=>{if(menu.open)renderPresets()});
   const views = createViewpointNavigation(api);
   let locations = null;
   let maps = [];
@@ -150,22 +171,28 @@ function installSceneSelector(api, sceneApi) {
     select.replaceChildren(...children);
     const previousMap = maps[Number(mapSelect.value)];
     maps = sceneApi.availableMapPackages();
-    mapSelect.replaceChildren(...maps.map((map, index) => option(String(index), `${map.title || map.id} · ${map.version || '1'}`,
+    mapSelect.replaceChildren(...maps.map((map, index) => option(String(index), map.version?.startsWith('design-') ? map.title || map.id : `${map.title || map.id} · ${map.version || '1'}`,
       previousMap ? map.id === previousMap.id && map.version === previousMap.version : index === 0)));
     const manager = canManageScenes(api);
     select.disabled = pending || !manager;
     mapSelect.hidden = !manager;
     createButton.hidden = !manager;
+    if (designButton) {
+      designButton.hidden=!manager || !api.mapPackage?.id?.startsWith('editor-') ||
+        !api.multiplayer?.getStatus?.()?.connected || api.multiplayer?.getCapabilities?.()?.canManageStructure===false;
+      designButton.disabled=pending;
+    }
     deleteButton.hidden = !manager;
     menu.hidden = !manager;
     renderLocations();
+    if(manager)renderPresets();
     mapSelect.disabled = pending || !maps.length;
     createButton.disabled = pending || !maps.length;
     deleteButton.disabled = pending || allScenes.length <= 1 || !active;
     deleteButton.title = allScenes.length <= 1 ? '世界至少需要保留一个场景' : `删除当前场景「${active?.name || active?.id || ''}」`;
   }
   render();
-  const off = ['world:ready', 'state:commit', 'multiplayer:capabilities', 'packages:changed'].map(event => api.on?.(event, render));
+  const off = ['world:ready', 'state:commit', 'multiplayer:capabilities', 'multiplayer:status', 'packages:changed'].map(event => api.on?.(event, render));
   for (const event of ['state:import', 'scene:activate', 'scene:switch-starting', 'scene:switch-complete', 'scene:switch-failed']) {
     off.push(api.on?.(event, () => { views.reset(); render(); }));
   }
@@ -185,6 +212,7 @@ function installSceneSelector(api, sceneApi) {
     if (pending || !canManageScenes(api)) return;
     const map = maps[Number(mapSelect.value)];
     if (!map) return;
+    const preset=presets?.value&&readRuntimeState(api)?.preferences?.worldV2?.environmentPresets?.find(p=>p.id===presets.value);
     const name = await openInputDialog(documentNode, {
       title: '新建场景',
       label: '新场景名称',
@@ -194,7 +222,13 @@ function installSceneSelector(api, sceneApi) {
     if (name == null) return;
     pending = true; render();
     try {
-      const scene = await sceneApi.create({ name: String(name).trim(), mapPackage: { id: map.id, version: map.version } });
+      let scene;
+      if(preset) {
+        const id='scene-'+crypto.randomUUID();
+        await api.world.performOperations([{type:'scene.environment.preset',payload:{kind:'create',
+          sceneId:sceneApi.active().id,presetId:preset.id,revision:preset.revision,newSceneId:id,name:String(name).trim()||preset.name}}]);
+        scene={id,name:String(name).trim()||preset.name};
+      }else scene = await sceneApi.create({ name: String(name).trim(), mapPackage: { id: map.id, version: map.version } });
       api.showToast?.(`场景「${scene.name || scene.id}」已创建，可在场景列表中切换`, 'success');
     } catch (error) {
       api.showToast?.(`创建场景失败：${error?.message || error}`, 'error');

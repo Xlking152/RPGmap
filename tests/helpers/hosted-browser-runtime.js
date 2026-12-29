@@ -6,6 +6,7 @@ import { createDocumentBackendSystem } from '../../src/documents/index.js';
 import { applyDocumentChanges, documentChangeSet, createDocumentChanges } from '../../src/documents/changes.js';
 import { registerRuntimeStateReader } from '../../src/engine/state-access.js';
 import { readConnectionState } from '../../src/multiplayer/connection-state.js';
+import { designExportKey } from '../../src/scene/design-references.js';
 import { exportRuntimeState, prepareRuntimeState, validateRuntimeState } from '../../src/engine/runtime-state.js';
 import { applyWorldOperations, WORLD_OPERATION_SCHEMA_VERSION } from '../../src/world/operations.js';
 import { STATUS_SCHEMA_VERSION } from '../../src/status/model.js';
@@ -50,7 +51,7 @@ class Socket {
 const runtimeSource = readFileSync(new URL('../../src/engine/runtime.js', import.meta.url), 'utf8');
 const runtimeBody = runtimeSource.slice(runtimeSource.indexOf('const MAX_SAVE_FILE_BYTES'))
   .replace('export function createRpgMapRuntime', 'function createRpgMapRuntime');
-const dependencies = { readConnectionState, exportRuntimeState, prepareRuntimeState, validateRuntimeState,
+const dependencies = { readConnectionState, exportRuntimeState, prepareRuntimeState, validateRuntimeState, designExportKey,
   applyDocumentChanges, documentChangeSet, registerRuntimeStateReader,
   deriveDynamicSlabBreachPortals, evaluateRoofAutoHideZones, hasMultiFloorStack, listMapFloors,
   primaryFloorId, resolveTokenFloorId, deriveSceneState,

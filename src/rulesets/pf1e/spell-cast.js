@@ -20,7 +20,9 @@ import { resolveCasting, spellLevelFor } from './casting.js';
 import { pf1eSpellMetadata } from './spell-index.js';
 import { pf1eSpellProfile, spellDurationLabel, isSupportedSpell, spellAutomation, spellDamageScale, spellReferenceId } from './spells.js';
 import { normalizeActionDefinition } from '../../actions/model.js';
+import { groundSpell, groundMetamagic } from './ground-spells.js';
 
+export { rollGroundDamage } from './ground-spells.js';
 export { isSupportedSpell, spellAutomation, meteorAreas as impactAreas, meteorCentres as impactCentres };
 export const castStatuses = [concussed];
 
@@ -93,9 +95,10 @@ export function resolveCastProfile({ learned, casterActor, deriveCaster, payload
   ({ source: caster, level, slotLevel, effectiveLevel, slotOptions, selection, blocked, choices } = resolveCasting(deriveCaster().spellcasting, repeatRequest(casterActor,payload)));
   const original = originalCast(casterActor,payload);
   profile = pf1eSpellProfile(learned.id, caster, { spellLevel: effectiveLevel, baseLevel:level, energyType: payload.energyType,
-    effectChoice:original?.shape ?? payload.effectChoice, metamagic: selection.metamagic, originalCast:original });
+    effectChoice:original?.shape ?? payload.effectChoice, metamagic: selection.metamagic, originalCast:original, ground:payload.ground });
   if (original?.shape && profile) profile.effectOptions = profile.effectOptions.filter(opt=>opt.id===original.shape);
   if (!profile) fail('spell_unsupported', '当前法术尚未配置结算规则');
+  if (profile.ground) slotOptions=slotOptions.filter(s=>groundMetamagic(profile.ground.kind,s.metamagic));
   if (profile.knife) {
     const {combat,abilities}=deriveCaster();
     profile.action.check.bonusFormula=(combat.bab+Math.max(abilities.int.mod,abilities.cha.mod))+'+0';
@@ -130,7 +133,7 @@ export function prepareCast(profile, { scene, casterToken, casterActor, payload,
   }
 }
 
-export function castTargets({ profile, payload, targets, scene, casterToken, casterActor, action, deriveCaster,
+export function castTargets({ profile, payload, targets, scene, casterToken, casterActor, action, deriveCaster, groundPlan,
   combat, issue, resolve, origin, map, area, isTargetInActionRange, ability, terrainEnabled, centres }) {
   if (profile.reaction) prepareReaction(profile,{actor:casterActor,caster:casterToken,target:targets[0],
     stats:deriveCaster(),combat,sceneId:scene.id,values:payload.powerValues,issue});
@@ -166,7 +169,13 @@ export function castTargets({ profile, payload, targets, scene, casterToken, cas
     !isTargetInActionRange({ origin, targetPoint, rangeMeters: profile.spread, mapPackage: map }).inRange))) {
     issue('spell_targets_apart', '任意两个目标的距离不能超过 ' + profile.spread + ' 米');
   }
-  if (!targets.length && (ability || !terrainEnabled && !(area && !action.effects.damage.length && !action.effects.applyStatuses.length)))
+  if (profile.ground?.kind==='fireWall') {
+    const groups=groundPlan?.groups;
+    if (targets.some(t=>!groups || !Object.hasOwn(groups,t.id) || !Object.hasOwn(profile.ground.formulas,groups[t.id])))
+      issue('invalid_ground_spell','请重新确认火墙热侧与目标。');
+    profile.fireGroups=groups;
+  }
+  if (!targets.length && (ability || !profile.ground && !terrainEnabled && !(area && !action.effects.damage.length && !action.effects.applyStatuses.length)))
     issue('spell_target_required', '请选择有效目标');
   const targetIds = targets.map(t => t.id);
   if (focused ? !targetIds.includes(focusedTargetId) : focusedTargetId !== undefined) {
@@ -281,6 +290,7 @@ export function describeLearnedSpell(item, casting) {
     const unprepared = cast.blocked;
     Object.assign(entry, { casterLevel: profile.casterLevel, dc: profile.dc, prepared: cast.choices.length, needsPreparation: unprepared,
       available: !unprepared && (!level || slot?.current > 0), slotOptions: cast.slotOptions,
+      ...(profile.mapKind && {ground:groundSpell(profile)}),
       ...(profile.definition && { modifier: profile.definition.description + ' · ' + spellDurationLabel(profile) }),
       ...(profile.effectOptions && { effectOptions:profile.effectOptions }),
       ...(profile.energyOptions && { energyOptions: profile.energyOptions }),
@@ -296,8 +306,8 @@ export function describeLearnedSpell(item, casting) {
     hint = `${option.name} · CL ${option.casterLevel} · ${option.level} 环 · ${state}`;
   }
   const option = ready.length === 1 && choices.find(c => c.known);
-  const effect = option && (option.modifier || (option.energyOptions ? '施放时选择能量类型' : null));
-  return { ...automation, choices, hint, ...(effect && { effect }), ...(ready.length === 1 ? { action: ready[0] } : {}) };
+  const effect = option && (option.ground?.summary || option.modifier || (option.energyOptions ? '施放时选择能量类型' : null));
+  return { ...automation, choices, hint, ...(option?.ground && {ground:option.ground}), ...(effect && { effect }), ...(ready.length === 1 ? { action: ready[0] } : {}) };
 }
 
 // Keep the requested order even if an earlier target later blocks the spell.
@@ -401,7 +411,7 @@ export function rollSpell(pipeline, profile, host) {
     const defenses = new Map(original.targets.map(t => [t.id,pipeline.defenseFor(t)]));
     const groups = new Map();
     for (const token of original.targets) {
-      const formula = spellDamageAgainst(profile, defenses.get(token.id));
+      const formula = spellDamageAgainst(profile, defenses.get(token.id), profile.fireGroups?.[token.id]);
       if (!groups.has(formula)) groups.set(formula, []);
       groups.get(formula).push(token);
     }

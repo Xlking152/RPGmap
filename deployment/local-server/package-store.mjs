@@ -11,6 +11,7 @@ import {
   rewriteMapArchiveResources,
   validateMapArchivePath,
   mapFileHash,
+  packageFingerprintFromHashes,
 } from '../../src/packages/map-archive.js';
 import { prepareMapPackage } from '../../src/map-package/contract.js';
 
@@ -124,10 +125,63 @@ function packageRecord(inspected, directory, assetBase, kind = 'single') {
     featureCount: inspected.data.features.length, width: inspected.data.width, height: inspected.data.height,
     ...(inspected.manifest.author ? { author: inspected.manifest.author } : {}),
     ...(inspected.files.has('preview.webp') ? { previewUrl: `${assetBase}/${encodeURIComponent(ref.id)}/${encodeURIComponent(ref.version)}/files/preview.webp` } : {}) });
-  const pkg = prepareMapPackage({ ...rewriteMapArchiveResources(inspected, ref, assetBase), manifest: freeze(inspected.manifest),
+  // Authoring coordinates are read only by the host during a GM comparison.
+  const { composition, ...published } = inspected.manifest;
+  const pkg = prepareMapPackage({ ...rewriteMapArchiveResources(inspected, ref, assetBase), manifest: freeze(published),
     fingerprint: inspected.fingerprint }, { source: 'installed-map-package' });
   freeze(pkg); // prepareMapPackage freezes its outer node; static JSON children are also immutable.
-  return { kind: 'single', directory, metadata, package: pkg, files: new Set(inspected.files.keys()) };
+  return { kind: 'single', directory, metadata, package: pkg, files: new Set(inspected.files.keys()),
+    composable: composition?.schema === 1, revision: composition?.sceneRevision === true,
+    originalVersion: composition?.layout?.version };
+}
+
+// Only on the managed recovery path. A missing extracted texture can be
+// verified against the archive. If the archive itself is lost, the detached
+// manifest still pins every payload hash. Never choose between conflicting
+// receipts or infer identity from the directory name alone.
+async function recoveryFingerprint(directory, ref) {
+  const receipts = new Set();
+  for (const file of ['package.rpgmap','manifest.json']) {
+    const target = path.join(directory, file);
+    let info;
+    try { info = await lstat(target); }
+    catch (e) { if (e.code === 'ENOENT') continue; throw e; }
+    if (!info.isFile() || info.isSymbolicLink()) throw error('Invalid recovery file', 'map_archive_path_invalid');
+    const bytes = await readFile(within(directory, realpathSync(target)));
+    if (file === 'package.rpgmap') {
+      let inspected;
+      try { ({ inspected } = inspectAnyMapArchive(bytes)); }
+      catch { continue; }
+      if (inspected.manifest.id !== ref.id || inspected.manifest.version !== ref.version) return null;
+      receipts.add(inspected.fingerprint);
+    } else {
+      let manifest;
+      try { manifest = JSON.parse(bytes); }
+      catch { continue; }
+      if (manifest?.id !== ref.id || manifest.version !== ref.version || !Array.isArray(manifest.files)
+          || !manifest.files.length || !manifest.files.every(f => typeof f?.path === 'string' && /^[a-f0-9]{64}$/.test(f.sha256))) return null;
+      receipts.add(packageFingerprintFromHashes(manifest, manifest.files.map(f => [f.path, f.sha256])));
+    }
+  }
+  return receipts.size === 1 ? [...receipts][0] : null;
+}
+
+async function inspectInstallation(directory, ref, assetBase) {
+  const archivePath = path.join(directory, 'package.rpgmap');
+  if ((await lstat(archivePath)).isSymbolicLink()) throw error('Installed archive cannot be a symlink', 'map_archive_path_invalid');
+  const { kind, inspected } = inspectAnyMapArchive(await readFile(archivePath));
+  if (inspected.manifest.id !== ref.id || inspected.manifest.version !== ref.version) {
+    throw error('Installed map directory identity differs from manifest', 'map_archive_identity_mismatch');
+  }
+  const actualDirectory = realpathSync(directory);
+  for (const [name, expected] of inspected.files) {
+    const absolute = within(actualDirectory, realpathSync(path.join(directory, ...name.split('/'))));
+    const actual = await readFile(absolute);
+    if (actual.length !== expected.length || mapFileHash(actual) !== mapFileHash(expected)) {
+      throw error(`Installed map file was modified: ${name}`, 'map_archive_corrupt');
+    }
+  }
+  return packageRecord(inspected, actualDirectory, assetBase, kind);
 }
 
 /** Installed content is immutable. Authoritative geometry and served assets share one archive receipt. */
@@ -137,6 +191,7 @@ export class MapPackageStore {
     this.root = path.resolve(root);
     this.assetBase = String(assetBase).replace(/\/$/, '');
     this.entries = new Map();
+    this.damaged = new Map();
     this.bundleScenes = new Map();
     this.initialized = false;
     this.queue = Promise.resolve();
@@ -166,46 +221,96 @@ export class MapPackageStore {
     }
   }
 
-  async initialize() {
+  async initialize({ allowDamaged = false } = {}) {
     await mkdir(this.root, { recursive: true });
     this.root = realpathSync(this.root);
     const loaded = new Map();
+    const damaged = new Map();
     const loadedBundleScenes = new Map();
     for (const idDir of await readdir(this.root, { withFileTypes: true })) {
-      if (idDir.name.startsWith('.staging-') || idDir.name.startsWith('.removing-')) continue;
+      if (idDir.name.startsWith('.staging-') || idDir.name.startsWith('.removing-') || idDir.name.startsWith('.damaged-')) continue;
       if (!idDir.isDirectory() || idDir.isSymbolicLink()) continue;
       validateMapArchivePath(idDir.name);
       for (const versionDir of await readdir(path.join(this.root, idDir.name), { withFileTypes: true })) {
         if (!versionDir.isDirectory() || versionDir.isSymbolicLink()) continue;
         validateMapArchivePath(versionDir.name);
         const directory = path.join(this.root, idDir.name, versionDir.name);
-        const archivePath = path.join(directory, 'package.rpgmap');
-        if ((await lstat(archivePath)).isSymbolicLink()) throw error('Installed archive cannot be a symlink', 'map_archive_path_invalid');
-        const { kind, inspected } = inspectAnyMapArchive(await readFile(archivePath));
-        if (inspected.manifest.id !== idDir.name || inspected.manifest.version !== versionDir.name) {
-          throw error('Installed map directory identity differs from manifest', 'map_archive_identity_mismatch');
+        const ref = { id: idDir.name, version: versionDir.name };
+        let record;
+        try { record = await inspectInstallation(directory, ref, this.assetBase); }
+        catch (e) {
+          if (!allowDamaged || ['map_archive_path_invalid','map_archive_identity_mismatch'].includes(e.code)
+              || !(e.code === 'ENOENT' || e.code?.startsWith('map_archive_') || e instanceof SyntaxError)) throw e;
+          const fingerprint = await recoveryFingerprint(directory, ref);
+          damaged.set(key(ref), { ...ref, fingerprint });
+          continue;
         }
-        const actualDirectory = realpathSync(directory);
-        for (const [name, expected] of inspected.files) {
-          const absolute = within(actualDirectory, realpathSync(path.join(directory, ...name.split('/'))));
-          const actual = await readFile(absolute);
-          if (actual.length !== expected.length || mapFileHash(actual) !== mapFileHash(expected)) {
-            throw error(`Installed map file was modified: ${name}`, 'map_archive_corrupt');
-          }
-        }
-        const record = packageRecord(inspected, actualDirectory, this.assetBase, kind);
         loaded.set(key(record.metadata), record);
         this._indexBundleScenes(record, loadedBundleScenes);
       }
     }
     this.entries = loaded;
+    this.damaged = damaged;
     this.bundleScenes = loadedBundleScenes;
     this.initialized = true;
     return this;
   }
 
   list() {
-    return [...this.entries.values()].map(entry => entry.metadata).sort((a, b) => a.id.localeCompare(b.id) || a.version.localeCompare(b.version));
+    return [...this.entries.values()].filter(entry => !entry.revision).map(entry => entry.metadata).sort((a, b) => a.id.localeCompare(b.id) || a.version.localeCompare(b.version));
+  }
+
+  unavailable() { return [...this.damaged.values()].map(item => ({ ...item })); }
+
+  // The browser registers lazy loaders before joining a scene. Expose only
+  // the active world's live revisions, never the entire undo history in setup.
+  playableMaps(scenes=[],presets=[]) {
+    const result=this.list();
+    const seen=new Set();
+    const entries=[...scenes,...presets.map(p=>({mapPackage:p.data?.map}))];
+    for (const {mapPackage:ref,mapDesign} of entries) {
+      if (!ref?.version || !ref?.id || seen.has(key(ref))) continue;
+      const entry=this.entries.get(key(ref));
+      if (!entry?.revision) continue;
+      seen.add(key(ref));
+      const title=entry.metadata.name+' · 已修正 '+(mapDesign?.history?.length||'')+' · '+entry.metadata.fingerprint.slice(0,6);
+      result.push({...entry.metadata,name:title,title});
+    }
+    return result;
+  }
+
+  designBase(ref) {
+    const entry=this.entries.get(key(ref));
+    return entry?.revision ? entry.originalVersion : ref.version;
+  }
+
+  designSources(id) {
+    return [...this.entries.values()].filter(e => e.composable && !e.revision && e.metadata.id === id)
+      .map(({ metadata:{id, version, name, fingerprint} }) => ({id, version, name, fingerprint}));
+  }
+
+  // Re-read the immutable package and its served files. A warm in-memory
+  // descriptor cannot prove that the host will still be able to reopen them.
+  async verifiedMap(ref) {
+    const entry = this.entries.get(key(reference(ref)));
+    if (!entry || entry.kind !== 'single' || entry.metadata.id !== ref.id ||
+        ref.fingerprint && ref.fingerprint !== entry.metadata.fingerprint)
+      throw error('地图版本或指纹不匹配，请重新选择。','map_design_mismatch');
+    const read = async name => {
+      const file = within(entry.directory, realpathSync(path.join(entry.directory,...name.split('/'))));
+      return readFile(file);
+    };
+    try {
+      const archive = await read('package.rpgmap');
+      const inspected = inspectMapArchive(archive);
+      if (inspected.fingerprint !== entry.metadata.fingerprint) throw Error('fingerprint');
+      for (const {path:name,sha256} of inspected.manifest.files) {
+        if (mapFileHash(await read(name)) !== sha256) throw Error('resource');
+      }
+      return {...inspected,archive};
+    } catch {
+      throw error('原地图、贴图或恢复所需的文件缺失或已变化，请先恢复完整的地图包。','map_design_corrupt');
+    }
   }
 
   _serialize(action) {
@@ -214,7 +319,7 @@ export class MapPackageStore {
     return operation;
   }
 
-  async install(bytes) {
+  async install(bytes, { repair = false } = {}) {
     // Copy before entering the queue so a caller cannot mutate a pending import.
     const archive = Buffer.from(bytes);
     const { kind, inspected } = inspectAnyMapArchive(archive);
@@ -225,8 +330,13 @@ export class MapPackageStore {
         if (existing.metadata.fingerprint !== inspected.fingerprint) throw error(`Map ${ref.id}@${ref.version} already has different content; increase its version`, 'map_package_version_conflict');
         return { ...existing.metadata, reused: true };
       }
+      const damaged = this.damaged.get(entryKey);
+      if (damaged && (!repair || damaged.id !== ref.id || !damaged.fingerprint || damaged.fingerprint !== inspected.fingerprint)) {
+        throw error('此地图已损坏，修复需要同版本、同指纹的原包。', 'map_package_version_conflict');
+      }
       const staging = within(this.root, path.join(this.root, `.staging-${randomUUID()}`));
       const destination = within(this.root, path.join(this.root, ref.id, ref.version));
+      let preserved;
       await mkdir(staging, { recursive: false });
       try {
         for (const [name, payload] of inspected.files) {
@@ -237,6 +347,17 @@ export class MapPackageStore {
         await writeFile(path.join(staging, 'package.rpgmap'), archive, { flag: 'wx' });
         await mkdir(path.dirname(destination), { recursive: true });
         within(this.root, realpathSync(path.dirname(destination)));
+        if (damaged) {
+          // Only a manager's explicit reinstall can set repair. Re-read both
+          // receipts before moving, preserve the entire old directory and
+          // roll back on publication failure without overwriting a new one.
+          if (realpathSync(destination) !== destination || (await lstat(destination)).isSymbolicLink()
+              || await recoveryFingerprint(destination, ref) !== damaged.fingerprint)
+            throw error('地图文件已变化，请重启后重新检查。', 'map_package_version_conflict');
+          const backup = within(this.root, path.join(this.root, `.damaged-${randomUUID()}`));
+          await rename(destination, backup);
+          preserved = backup;
+        }
         // Windows rename fails when destination exists; cross-process imports never overwrite it.
         try { await lstat(destination); throw error(`Map ${ref.id}@${ref.version} already exists on disk`, 'map_package_version_conflict'); }
         catch (failure) { if (failure.code !== 'ENOENT') throw failure; }
@@ -250,9 +371,14 @@ export class MapPackageStore {
         }
         const record = packageRecord(inspected, realpathSync(destination), this.assetBase, kind);
         this.entries.set(entryKey, record);
+        this.damaged.delete(entryKey);
         this._indexBundleScenes(record);
-        return { ...record.metadata, reused: false };
+        return { ...record.metadata, reused: false, ...(preserved ? { repaired: true } : {}) };
       } catch (failure) {
+        if (preserved) {
+          try { await lstat(destination); }
+          catch (e) { if (e.code === 'ENOENT') await rename(preserved, destination); }
+        }
         await rm(staging, { recursive: true, force: true });
         throw failure;
       }
@@ -311,6 +437,10 @@ export class MapPackageStore {
 
   get(rawReference) {
     const ref = reference(rawReference);
+    // A damaged installed version is evidence of the campaign's original
+    // package. A compatibility declaration cannot authorize replacing it.
+    if (this.damaged.size && this.damaged.has(key(ref)))
+      throw error(`Map ${ref.id}@${ref.version} needs repair`, 'map_package_not_found', ref);
     const exact = this.entries.get(key(ref));
     if (exact) return exact.package;
     const bundleScene = this.bundleScenes.get(key(ref));
@@ -336,25 +466,34 @@ export class MapPackageStore {
     }
     if (!record) throw error(`Map ${ref.id}@${ref.version} is not installed`, 'map_package_not_found');
     const safeName = validateMapArchivePath(name);
-    if (!record.files.has(safeName)) throw error(`Map resource ${safeName} is missing`, 'map_package_file_not_found');
+    if ((record.composable && safeName==='manifest.json') || !record.files.has(safeName)) throw error(`Map resource ${safeName} is missing`, 'map_package_file_not_found');
     return within(record.directory, realpathSync(path.join(record.directory, ...safeName.split('/'))));
+  }
+
+  // Use the same ownership test while gathering and checking references.
+  // A region's child scene carries its own ID. A pre-v4 World can also
+  // resolve an older reference through a compatible installed version.
+  referencesMap(ref, candidate) {
+    const id = candidate?.id ?? candidate?.mapId, version = candidate?.version ?? candidate?.mapVersion;
+    if (!id) return true;
+    const sameVersion = !version || version === ref.version;
+    if (sameVersion && canonicalMapId(id) === canonicalMapId(ref.id)) return true;
+    const record = this.entries.get(key(ref));
+    if (!record) return false;
+    if (record.kind === 'region-bundle') {
+      return sameVersion && [...record.bundleScenes.values()].some(entry => entry.meta.id === id);
+    }
+    if (!version || record.metadata.id !== id || !Array.isArray(record.package.compatibleMapVersions)
+        || !record.package.compatibleMapVersions.includes(version)) return false;
+    try { return this.get({ id, version }) === record.package; }
+    catch (e) { if (e.code === 'map_package_not_found') return false; throw e; }
   }
 
   async remove(rawReference, { references = [] } = {}) {
     const ref = reference(rawReference);
     return this._serialize(async () => {
       const record = this.entries.get(key(ref));
-      const bundleSceneIds = record?.kind === 'region-bundle' && record.bundleScenes
-        ? new Set([...record.bundleScenes.values()].map(s => s.meta.id))
-        : null;
-      const relevant = references.filter(item => {
-        const candidate = item?.map ?? item?.mapPackage ?? item;
-        const id = candidate?.id ?? candidate?.mapId, version = candidate?.version ?? candidate?.mapVersion;
-        if (!id) return true;
-        if (canonicalMapId(id) === canonicalMapId(ref.id) && (!version || version === ref.version)) return true;
-        if (bundleSceneIds?.has(id) && (!version || version === ref.version)) return true;
-        return false;
-      });
+      const relevant = references.filter(item => this.referencesMap(ref, item?.map ?? item?.mapPackage ?? item));
       if (relevant.length) throw error(`Map ${ref.id}@${ref.version} is still referenced`, 'map_package_in_use', relevant);
       if (!record) throw error(`Map ${ref.id}@${ref.version} is not installed`, 'map_package_not_found');
       const tombstone = within(this.root, path.join(this.root, `.removing-${randomUUID()}`));

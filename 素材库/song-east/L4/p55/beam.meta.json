@@ -1,0 +1,11 @@
+{
+  "id": "kit-beam",
+  "purpose": "朱漆铜箍梁",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · wall",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": true,
+  "blocksMovement": true,
+  "blocksVision": true
+}

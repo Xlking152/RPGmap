@@ -93,12 +93,21 @@ test('hosted Worker uses pure modules, executes without DOM, and retains vision 
   for (const key of ['src/app/desktop-setup.js','src/runtime/hosted-map-runtime.js',
     'src/ui/portal-controls.js','src/ui/floor-controls.js']) {
     const eager = [...staticRecords(key).values()].map(entry => entry.name);
-    const lazy = ['dice-3d-engine','lazy-runtime-tools','compendium-browser','rule-card-editor'];
-    if (key.includes('desktop-setup')) lazy.push('map-runtime-core','worker-runtime-core');
+    const lazy = ['dice-3d-engine','lazy-runtime-tools','compendium-browser','rule-card-editor','card-reader','compendium-items'];
+    if (key.includes('desktop-setup')) lazy.push('map-runtime-core','worker-runtime-core','map-editor','map-geometry');
     for (const name of lazy) {
       assert.ok(Object.values(manifest).some(entry => entry.name === name), 'missing chunk ' + name);
       assert.ok(!eager.includes(name), key + ' must not statically load ' + name);
     }
+  }
+  const editorKey = Object.keys(manifest).find(key => manifest[key].name === 'map-editor' && manifest[key].file.endsWith('.js'));
+  const editor = [...staticRecords(editorKey).values()].map(e => e.name);
+  assert.ok(editor.includes('map-geometry'));
+  assert.ok(editor.includes('map-field-tools'));
+  const importer = [...staticRecords('src/actions/ui/json-import.js').values()].map(e=>e.name);
+  assert.ok(importer.includes('card-reader') && importer.includes('compendium-items'));
+  for (const name of ['worker-runtime-core','map-runtime-core','lazy-runtime-tools']) {
+    assert.ok(!editor.includes(name), 'editor should not boot ' + name);
   }
   assert.equal(manifest['src/app/world-validation-worker.js'], undefined, 'server-hosted persistence must not carry the offline save Worker');
   for (const key of ['src/vision/worker.js']) {

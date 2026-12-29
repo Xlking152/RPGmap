@@ -8,6 +8,7 @@ import { interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDu
 import { createTokenViewModel, crowdedTokenDetails, resolveTokenHealthBadge, tokenStackOptions } from './token-view-model.js';
 import { classifyTokenFloorVisibility, resolveTokenFloorId } from '../engine/floors.js';
 import { describeHealth } from '../health/model.js';
+import { inViewport } from './viewport.js';
 import { healthBandColor, isHealthRestricted, normalizeHealthBand, visibleTokenHealth } from '../health/injury.js';
 
 const TOKEN_PANE = 'tokenV2Pane';
@@ -367,7 +368,7 @@ export function createTokenRendererSystem() {
       api.map.on('movestart resize', closePicker);
       off.push(() => api.map.off('movestart resize', closePicker));
 
-      function resolveModel(token) {
+      function resolveModel(token, summaryOnly=false) {
         try {
           const multiplayer = readConnectionState(api) || {};
           const gmViewer = (!multiplayer.connected && !multiplayer.retainsServerState) || multiplayer.session?.role === 'gm' || multiplayer.role === 'gm';
@@ -377,6 +378,7 @@ export function createTokenRendererSystem() {
             ? classifyTokenFloorVisibility({ token, viewerFloorId, mapPackage: api.mapPackage, floorSlabHits: api.floors?.getSlabHits?.() })
             : { visibility: 'same-floor', floorLabel: '' };
           if (floorVis.visibility === 'hidden-other-floor') return null;
+          if(!summaryOnly&&!inViewport(api,token,72))return null;
           const resolved = api.tokens.resolveActor(token.id);
           const statusSnapshot = token.audienceRestricted || resolved.actor.audienceRestricted || token.audienceVisibility === 'vague' ? { statuses: [] }
             : resolveStatusUiSnapshot(api, { actorId: token.actorId, tokenId: token.id });
@@ -462,7 +464,9 @@ export function createTokenRendererSystem() {
           return;
         }
         const primaryId = String(api.selection?.getPrimaryTokenId?.() || '');
-        const model = models.get(primaryId) || [...models.values()].find(item => item.selected) || null;
+        const selected = primaryId && api.tokens.get?.(primaryId);
+        const model = models.get(primaryId) || [...models.values()].find(item => item.selected)
+          || (selected && resolveModel(selected, true)?.model);
         if (!model) {
           summary.hidden = true;
           summary.replaceChildren();
@@ -473,7 +477,7 @@ export function createTokenRendererSystem() {
           summary.replaceChildren();
           return;
         }
-        const portrait = model.avatarDataUrl
+        const portrait = models.has(model.id) && model.avatarDataUrl
           ? `<img ${contentImageAttributes(model.avatarDataUrl, escapeHtml)} alt="" draggable="false">`
           : escapeHtml((Array.from(model.name)[0] || '?').toUpperCase());
         let healthText = '';
@@ -626,6 +630,7 @@ export function createTokenRendererSystem() {
             void api.statusUi?.openQuickHud?.(id, event.originalEvent || null);
           });
           views.set(id, view);
+          api.emit?.('token:details', { id });
         }
         moveView(model, view);
         if (previous?.selected !== model.selected) view.setZIndexOffset?.(model.selected ? 10000 : 0);
@@ -648,7 +653,7 @@ export function createTokenRendererSystem() {
         const token = knownToken || api.tokens.get?.(id);
         const view = views.get(id);
         const model = models.get(id);
-        if (!token || token.placement !== 'map' || !view || !model) {
+        if (!token || token.placement !== 'map' || !view || !model || !inViewport(api,token,72)) {
           renderToken(id, { summary: false });
           return;
         }
@@ -756,11 +761,21 @@ export function createTokenRendererSystem() {
       }));
       const onCombatHudLayout = () => renderSummary();
       windowNode.addEventListener?.('rpg:combat-hud-layout', onCombatHudLayout);
+      function syncViewport(){
+        if(destroyed)return;
+        for(const token of api.tokens.list()){
+          if(token.placement!=='map'||token.hidden)continue;
+          const id=String(token.id);
+          if(inViewport(api,token,72)!==views.has(id))renderToken(id,{summary:false});
+        }
+      }
+      api.map.on('moveend resize',syncViewport);
       api.map.on('zoomend', render);
       api.map.on('resize', render);
       off.push(api.on('app:destroy', () => {
         destroyed = true;
         windowNode.removeEventListener?.('rpg:combat-hud-layout', onCombatHudLayout);
+        api.map.off('moveend resize',syncViewport);
         api.map.off('zoomend', render);
         api.map.off('resize', render);
         for (const id of [...animations.keys()]) cancelMotion(id);

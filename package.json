@@ -1,6 +1,6 @@
 {
   "name": "rpgmap",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "description": "RPGmap desktop tactical map application",
   "author": "Xlking152",
   "main": "desktop/main.cjs",
@@ -29,7 +29,7 @@
     "generate:lanzhou-runtime": "node scripts/generate-lanzhou-runtime-svg.mjs",
     "test": "node --test --test-concurrency=4 tests/*.test.js",
     "test:xlsx": "node scripts/test-xlsx-import.mjs",
-    "test:mcp": "node --test mcp/tests/mcp-server.test.mjs",
+    "test:mcp": "node --test mcp/tests/*.test.mjs",
     "test:mcp:e2e": "node scripts/mcp-acceptance.mjs"
   },
   "dependencies": {
@@ -38,6 +38,7 @@
     "leaflet": "1.9.4",
     "lucide": "1.30.0",
     "polygon-clipping": "0.15.7",
+    "sax": "1.6.1",
     "three": "^0.187.0"
   },
   "devDependencies": {

@@ -1,0 +1,11 @@
+{
+  "id": "kit-song-sill",
+  "purpose": "朱漆门槛",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · song",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": false
+}

@@ -4,6 +4,9 @@ import { deriveSceneState } from './state.js';
 const IMPORTANCE_RANK = Object.freeze({ primary: 3, secondary: 2, detail: 1 });
 
 function importanceRank(feature) {
+  // Painted ground can be inspected in empty space, even when a small patch
+  // overlaps a larger structure. Always give the structure the first click.
+  if (feature.kind === 'terrain' && ['L2', 'L3'].includes(feature.layer)) return -1;
   return IMPORTANCE_RANK[feature?.importance] || 0;
 }
 
@@ -50,7 +53,7 @@ export function inspectableFeaturesAtPoint(point, features = []) {
 export function featureSceneStatus(featureId, sceneEvents = []) {
   const scene = deriveSceneState(sceneEvents);
   if (scene.destroyedObjectIds.includes(featureId)) return 'destroyed';
-  if (scene.clipHits.some(hit => hit.featureId === featureId)) return 'partial';
+  if (scene.surfaceMarks?.[featureId] || scene.clipHits.some(hit => hit.featureId === featureId)) return 'partial';
   return 'intact';
 }
 

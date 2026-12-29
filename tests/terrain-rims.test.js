@@ -51,7 +51,7 @@ test('display preference, OS motion reduction and combat setting all allow stati
   assert.deepEqual(rimQuality('high', true, false), { limit: 24, fps: 12 });
 });
 
-function fixture() {
+function fixture(Image) {
   const doc = new EventTarget(),
     media = new EventTarget(),
     listeners = new Map();
@@ -84,6 +84,7 @@ function fixture() {
       { get: (o, k) => o[k] ?? (() => {}) },
     );
   doc.defaultView = {
+    Image,
     performance: { now: () => 0 },
     matchMedia: () => media,
     requestAnimationFrame(cb) {
@@ -251,4 +252,28 @@ test('animated anchors are bounded and a covered old fire cannot bleed through a
   assert.ok(read().static > 0);
   assert.ok(read().cachedPixels <= 5_000_000);
   layer.dispose();
+});
+
+test('the rim atlas stays cold offscreen, refreshes once on decode and obeys the retina budget', () => {
+  const images=[];
+  const f=fixture(class { constructor(){ images.push(this); } });
+  f.pan(663,0);
+  f.layer.update({l1Regions:[cut('a')]},ids('a')); f.flush();
+  assert.equal(images.length,0);
+  f.pan(0,0);
+  assert.equal(images.length,1);
+  const atlas=images[0];
+  assert.match(atlas.src,/edges\.webp$/);
+  const old=f.read().builds;
+  atlas.complete=true; atlas.naturalWidth=768; atlas.onload(); f.flush();
+  assert.equal(f.read().builds,old+1);
+  const pixels=f.read().cachedPixels;
+  f.doc.defaultView.devicePixelRatio=3; f.pan(0,0);
+  assert.ok(f.read().cachedPixels>pixels);
+  assert.ok(f.read().cachedPixels<=5_000_000);
+  f.pan(0,0);
+  assert.equal(f.read().builds,old+2);
+  assert.equal(images.length,1);
+  f.layer.dispose();
+  assert.equal(f.jobs.size+f.timers.size,0);
 });

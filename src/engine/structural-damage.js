@@ -1,6 +1,6 @@
 import { attackAreaToPolygon, featureToPolygon, hitTestFeatures, pointInPolygon, polygonIntersection, polygonArea } from './geometry.js';
 import { occlusionShapeFloor } from '../vision/occlusion-model.js';
-import { floorBase, isRoof, playableFloors, slabRing } from './support.js';
+import { floorBase, isRoof, playableFloors, slabRing, groundLevel } from './support.js';
 
 function intersections(poly, ring) {
   if (!ring) return [poly];
@@ -11,7 +11,8 @@ function intersections(poly, ring) {
 // Save the cut and the affected IDs, never a copy of the artwork.
 export function structurePlan(area, features, map, eventId) {
   const floors = playableFloors(map);
-  const source = area.sourceFloorId || floors[0].id;
+  const street = groundLevel(floors);
+  const source = area.sourceFloorId || street.id;
   const start = floors.findIndex(f => f.id === source);
   if (start < 0) throw new Error('请选择可站立的起始楼层');
   const layers = area.destructionLayers ?? 1;
@@ -22,19 +23,27 @@ export function structurePlan(area, features, map, eventId) {
   // preview and server agree on the same cuts. Keep the original area exact.
   const ring = attackAreaToPolygon(area).map(([x, y]) => [Math.round(x * 1e9) / 1e9, Math.round(y * 1e9) / 1e9]);
   const polygon = ring.map(([x,y]) => ({x,y}));
-  const bridge = mode === 'progressive' && start === 0 && features.some(f =>
-    f.bridgeOverWater && (f.floorId || floors[0].id) === source && pointInPolygon(area.origin, featureToPolygon(f)));
-  const clear = !bridge && (mode !== 'progressive' || layers === start + 1);
+  const surface = mode==='progressive' && source===street.id;
+  const policy = surface && layers===1 ? area.bridgePolicy : null;
+  const only = policy==='only', protect = policy==='protect';
+  const bridge = only || (!policy && surface && features.some(f =>
+    f.bridgeOverWater && (f.floorId || street.id) === source && pointInPolygon(area.origin, featureToPolygon(f))));
+  const clear = !bridge && !protect && (mode !== 'progressive' || layers === start + 1);
   const first = clear ? 0 : start - layers + 1;
   const last = clear ? floors.length - 1 : start;
   const below = floors[Math.max(0, first - 1)];
   const tier = mode === 'obliterate' ? 'L0' : bridge ? 'water' : clear ? 'L1' : 'L4';
   const floorSlabHits = [], roofBreaches = [];
+  const supports = features.filter(f => f.supportSurface===true);
   const selected = new Set(floors.slice(first, last + 1).map(f => f.id));
-  for (let i = Math.max(1, first); i <= last; i++) {
+  for (let i = Math.max(1, first); !bridge && !protect && i <= last; i++) {
     const floor = floors[i];
-    for (const clipped of intersections(ring, slabRing(floor))) {
+    // A street slab is a basement ceiling only within the basement footprint.
+    const footprint = floor===street ? slabRing(floors[i-1]) : slabRing(floor);
+    for (const clipped of intersections(ring, footprint)) {
+      const support = supports.find(f => f.floorId===floor.id && pointInPolygon(clipped[0],featureToPolygon(f)));
       floorSlabHits.push({ id: eventId + '-slab-' + floorSlabHits.length, floorId: floor.id,
+        ...(support ? {slabFeatureId:support.id} : {}),
         createsDropTo: below.id, polygon: clipped, fallHeightMeters: Math.max(0, floorBase(floor) - floorBase(below)) });
     }
   }
@@ -47,8 +56,9 @@ export function structurePlan(area, features, map, eventId) {
       }
     }
   }
-  const applies = item => selected.has(item.floorId || floors[0].id);
-  const candidates = bridge ? features.filter(f => applies(f) && (f.bridgeOverWater || f.layer === 'L5'))
+  const applies = item => selected.has(item.floorId || street.id);
+  const candidates = bridge ? features.filter(f => applies(f) && (f.bridgeOverWater || !only && f.layer === 'L5'))
+    : protect ? features.filter(f => applies(f) && !f.bridgeOverWater && !f.isWater && f.layer!=='L3' && !f.supportSurface)
     : clear ? features : features.filter(applies);
   const hits = hitTestFeatures(ring, candidates, null, map);
   const clipHits = [], objectIds = [], counts = {}, featureIds = [], layerOps = [];
@@ -63,8 +73,11 @@ export function structurePlan(area, features, map, eventId) {
   }
   const shapes = bridge ? [] : (map.occlusionShapes || []).filter(s => s.enabled !== false &&
     (clear || selected.has(occlusionShapeFloor(s, map, map.occlusionShapes))) && s.points?.length && polygonArea(polygonIntersection(ring, s.points)) > 1e-7);
+  const bridges = only || protect ? new Set(features.filter(f => f.bridgeOverWater).map(f => f.id)) : null;
   const lights = (map.lights || []).filter(l => l.state !== 'destroyed' && !l.tokenId &&
-    (clear || applies(l)) && Number.isFinite(l.x) && Number.isFinite(l.y) && pointInPolygon(l, ring));
+    (!bridges || bridges.has(l.attachedFeatureId)===only) &&
+    (clear || applies(l)) && Number.isFinite(l.x) && Number.isFinite(l.y) &&
+    (pointInPolygon(l, ring) || objectIds.includes(l.attachedFeatureId)));
   return { tier, floorSlabHits, roofBreaches, lights, shapeIds: shapes.map(s => s.id),
     layerOps, clipHits, objectIds, featureIds, counts, craterPolygon: clear ? polygon : null,
     hits: hits.map(h => ({ featureId:h.featureId, category:h.category, mode:h.mode, coverage:h.coverage })) };

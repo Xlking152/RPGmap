@@ -145,6 +145,9 @@ test('bundled archives verify the selected exact receipt, serve independent buff
   await mkdir(bundledDir);
   const a = fixture('north','1'), b = fixture('south','1');
   for (const pack of [a,b]) await writeFile(join(bundledDir,pack.receipt.filename),pack.bytes);
+  // The bundled seed predates this session. On Windows two same-size writes
+  // in one clock tick can otherwise keep the exact same file identity.
+  await fs.utimes(join(bundledDir,a.receipt.filename),1e9,1e9);
   const reads = observe(t,bundledDir);
   const open = () => new RulesetPackageStore({ root:join(root,'user'), bundledDir,
     distribution:[a.receipt,b.receipt] }).initialize();

@@ -16,6 +16,9 @@ concurrency:
 jobs:
   desktop-build:
     runs-on: windows-latest
+    outputs:
+      inn_sha256: ${{ steps.editor.outputs.inn_sha256 }}
+      inn_fingerprint: ${{ steps.editor.outputs.inn_fingerprint }}
     timeout-minutes: 30
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -79,10 +82,58 @@ jobs:
         shell: pwsh
         env:
           RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT: ${{ github.sha }}
+          RPGMAP_P8_INN_EXPORT: '1'
         run: |
           $version = node -p "require('./package.json').version"
           & ./scripts/desktop-installer-smoke.ps1 -Installer "artifact/desktop/RPGmap-Setup-$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Actual desktop installer smoke failed.' }
+      - name: Verify and retain the installed offline editor evidence
+        id: editor
+        if: github.base_ref != 'develop/v4.0.0'
+        shell: pwsh
+        run: |
+          $evidence = 'artifact/desktop-smoke/evidence'
+          $report = Get-Content -Raw -LiteralPath "$evidence/desktop-smoke.json" | ConvertFrom-Json
+          $checks = @($report.findings | Where-Object { $_.editorDriverSha256 })
+          if ($report.outcome -ne 'passed' -or $checks.Count -ne 1 -or !$checks[0].passed -or
+              $checks[0].editor.externalRequests -ne 0 -or $checks[0].unchangedWorldFiles -lt 1 -or
+              !(Test-Path -LiteralPath "$evidence/desktop-editor-trial.png" -PathType Leaf)) {
+            throw 'Installed editor verification is incomplete.'
+          }
+          $street = $checks[0].editor.street
+          if (!$street.trial.undo -or $street.buildings -ne 20 -or !$street.archiveSha256 -or
+              $street.archiveSha256 -cne $street.installedArchiveSha256) {
+            throw 'Offline street trial or map archive comparison failed.'
+          }
+          $version = node -p "require('./package.json').version"
+          $digest = (Get-FileHash -LiteralPath "artifact/desktop/RPGmap-Setup-$version.exe" -Algorithm SHA256).Hash
+          if ($digest -ne $report.installerSha256) { throw 'Installed editor was tested against a different installer.' }
+          $exports = @($report.findings | Where-Object test -eq 'installed riverside inn export')
+          $hash = (Get-FileHash -LiteralPath "$evidence/river-inn.rpgmap" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($exports.Count -ne 1 -or !$exports[0].passed -or $exports[0].riverInn.sha256 -ne $hash -or
+              !$exports[0].riverInn.fingerprint) { throw 'Missing standalone inn or incorrect export hash.' }
+          "inn_sha256=$hash" >> $env:GITHUB_OUTPUT
+          "inn_fingerprint=$($exports[0].riverInn.fingerprint)" >> $env:GITHUB_OUTPUT
+          @{ commit=$env:GITHUB_SHA; installerSha256=$report.installerSha256; audit=$checks[0]; export=$exports[0] } |
+            ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8 -LiteralPath "$evidence/desktop-editor.json"
+      - name: Keep the editor report separate from the release files
+        if: github.base_ref != 'develop/v4.0.0'
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-offline-editor-${{ github.sha }}
+          path: |
+            artifact/desktop-smoke/evidence/desktop-editor.json
+            artifact/desktop-smoke/evidence/desktop-editor-trial.png
+          if-no-files-found: error
+          retention-days: 30
+      - name: Transfer only the playable inn to another clean Windows machine
+        if: github.base_ref != 'develop/v4.0.0'
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-inn-${{ github.sha }}
+          path: artifact/desktop-smoke/evidence/river-inn.rpgmap
+          if-no-files-found: error
+          retention-days: 30
       - name: Assemble the three release files using the tested installer
         if: github.base_ref != 'develop/v4.0.0'
         shell: pwsh
@@ -155,6 +206,8 @@ jobs:
             commit: 27552f05155eda1a502056924f0bdfa1e5c70241
           - previous: '4.2.2'
             commit: 7b569c35da359c667c7eb19dbecef48f8ce296f5
+          - previous: '4.3.0'
+            commit: 6b4b20d5666bbaef5fde97dc54dcdafe69a2a191
     steps:
       - uses: actions/checkout@v7
         with:
@@ -196,9 +249,18 @@ jobs:
         if: matrix.previous != '3.7.0'
         shell: pwsh
         run: curl.exe --fail --location --retry 3 --output RPGmap-Setup-${{ matrix.previous }}.exe https://github.com/Xlking152/RPGmap/releases/download/v${{ matrix.previous }}/RPGmap-Setup-${{ matrix.previous }}.exe
+      - name: Receive the independently exported inn
+        if: matrix.previous == '4.3.0'
+        uses: actions/download-artifact@v8
+        with:
+          name: RPGmap-inn-${{ github.sha }}
+          path: artifact/p8-in
       - name: Exercise real NSIS upgrade, launch, reinstallation and recovery
         shell: pwsh
         env:
+          RPGMAP_P8_INN_IMPORT: ${{ matrix.previous == '4.3.0' && '1' || '' }}
+          RPGMAP_P8_INN_SHA256: ${{ needs.desktop-build.outputs.inn_sha256 }}
+          RPGMAP_P8_INN_FINGERPRINT: ${{ needs.desktop-build.outputs.inn_fingerprint }}
           PREVIOUS_VERSION: ${{ matrix.previous }}
           PREVIOUS_COMMIT: ${{ matrix.commit }}
         run: |
@@ -208,6 +270,9 @@ jobs:
             if ($old.sourceCommit -ne $env:PREVIOUS_COMMIT -or $old.sourceDirty -ne $false -or $old.version -ne $env:PREVIOUS_VERSION) { throw 'Historical rebuild identity mismatch.' }
             $previousInstaller = 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe'
             $previousHash = $old.installer.sha256
+          } elseif ($env:PREVIOUS_VERSION -eq '4.3.0') {
+            $previousInstaller = 'RPGmap-Setup-4.3.0.exe'
+            $previousHash = '118d1f5693a82fc8d33a8eb2f85e4b56abd3339e1d93f189a9d078cfd98cf5fa'
           } elseif ($env:PREVIOUS_VERSION -eq '4.2.2') {
             $previousInstaller = 'RPGmap-Setup-4.2.2.exe'
             $previousHash = '99ee34dd20af1f5f60fda291624a8e62b439ab21612c25599efbc15a1dc5490b'
@@ -248,6 +313,20 @@ jobs:
           }
           & ./scripts/desktop-release-acceptance.ps1 @upgrade
           if ($LASTEXITCODE -ne 0) { throw 'Windows upgrade acceptance failed.' }
+          if ($env:PREVIOUS_VERSION -eq '4.3.0') {
+            $evidence = 'artifact/desktop-smoke/evidence'
+            $report = Get-Content -Raw -LiteralPath "$evidence/desktop-smoke.json" | ConvertFrom-Json
+            $imports = @($report.findings | Where-Object test -eq 'installed riverside inn import')
+            if ($report.outcome -ne 'passed' -or $report.installerSha256 -ne $upgrade.ExpectedInstallerSha256 -or
+                $imports.Count -ne 1 -or !$imports[0].passed -or !$env:RPGMAP_P8_INN_FINGERPRINT -or
+                $imports[0].riverInn.fingerprint -cne $env:RPGMAP_P8_INN_FINGERPRINT -or
+                $imports[0].riverInn.sha256 -ne $env:RPGMAP_P8_INN_SHA256) { throw 'Inn cross-machine verification failed.' }
+            $summary = Get-Content -Raw -LiteralPath "$evidence/upgrade-summary.json" | ConvertFrom-Json
+            $summary | Add-Member -NotePropertyName importedInn -NotePropertyValue @{
+              sha256=$env:RPGMAP_P8_INN_SHA256; fingerprint=$env:RPGMAP_P8_INN_FINGERPRINT; passed=$true
+            }
+            $summary | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath "$evidence/upgrade-summary.json"
+          }
       - name: Retain upgrade summary only
         if: always()
         uses: actions/upload-artifact@v7

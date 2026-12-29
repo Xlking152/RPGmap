@@ -9,8 +9,12 @@ import { getStatusDefinitions, reduceStatusOperation, resolveActorEffects, resol
 import { resolveTokenActor } from '../token/actor.js';
 import { bindWorldRules, missingOperationCapability } from '../ruleset/context.js';
 import { ACTION_COST_TYPES, ACTION_WOUND_TYPES } from './model.js';
+import { beginFields, undoLanding } from '../scene/field-session.js';
+import { checkTerrainUndo } from '../scene/environment-change.js';
 import { prepareManeuver, settleManeuver, undoManeuver } from './maneuver-effects.js';
-import { commitActionArea } from './area-impact.js';
+import { checkAreaPath, commitActionArea } from './area-impact.js';
+import { resolveGroundRequest } from './spell-cast.js';
+import { applySpellField, undoSpellField } from '../scene/spell-field-plan.js';
 import { inspectAttackTemporaryCost, listAttackResources, overCapRefundOperation } from './attack-temporary-cost.js';
 import { actionHealthTypes } from './health-types.js';
 
@@ -153,7 +157,9 @@ export function buildActionResolutionData(pipelineResult, {
       mode: targeting?.mode || action.targeting.mode,
       targetIds: Array.isArray(targeting?.targetIds) ? [...targeting.targetIds] : [],
       sizeMeters: action.targeting.sizeMeters,
+      ...(targeting?.path && { path: clone(targeting.path) }),
     },
+    ...(targeting?.review && { gmNotes: ['本击新开破口后的波及请交 GM 裁定。'] }),
     targets: (targets || []).map(target => ({
       targetId: String(target.targetId),
       tokenId: String(target.tokenId || target.targetId),
@@ -250,6 +256,12 @@ export function formatActionSummaryText(resolutionData) {
       : status === 'reverted'
         ? (resolutionData?.resourcesRefunded ? '（已撤回 · 已返还资源）' : '（已撤回）')
         : reaction?.countered ? '（已反制）' : '（已结算）') + extra;
+  if (resolutionData.ground) return casterName+' · '+actionName+statusText+' · '+resolutionData.ground.summary;
+  if (resolutionData.environmentReport) {
+    const {features,lights,areaMeters,landings=[]}=resolutionData.environmentReport;
+    const falls=landings.map(f=>f.name+' 从 '+(f.fromLabel||f.fromFloorId)+' 落至 '+(f.toLabel||f.toFloorId)+'（'+f.fallHeightMeters+' 米，伤害待裁定）');
+    return [actionName+statusText,features+' 项 · '+areaMeters+' 平方米',lights?'灯光 '+lights+' 处':'',...falls].filter(Boolean).join(' · ');
+  }
   if (resolutionData.stabilization) return `${casterName} · ${targets[0]?.check?.label || '稳定检定'}${statusText}`;
   if (resolutionData.directWeapon) {
     const strikes = targets[0]?.attackChecks;
@@ -839,6 +851,8 @@ export function dismissResolution(original, raw, { now, ruleset, resolvedBy, sou
   const resolution = clone(raw);
   closeReactionWindow(resolution);
   delete resolution.pendingCastStatuses;
+  delete resolution.groundIntent;
+  delete resolution.targeting?.path;
   const missing = [];
   const { state, refunded } = refundResolution(clone(original), resolution, ruleset, resolution.resourceConsumed, missing);
   const note = [...new Set(missing)].join('、') + '未能返还，请 GM 手动核对。';
@@ -955,11 +969,19 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   now = new Date().toISOString(),
   ruleset = null,
   mapPackage = null,
+  rng,
   source = { role: 'gm' },
   targetOverrides = null,
   applyTerrain = undefined,
   resolvedBy = null,
+  groundAvoidIds, groundPlan, reaction,
 } = {}) {
+  if (rawResolution?.groundIntent) {
+    if (applyTerrain!==undefined || normalizeTargetOverrides(targetOverrides).size)
+      throw new Error('请单独审批地图施法，不可附加其他目标或破坏。');
+    return resolveGroundRequest(rawState,rawResolution,{now,ruleset,mapPackage,source,resolvedBy,rng,groundAvoidIds,reaction});
+  }
+  if (rawResolution?.ground && !groundPlan) throw new Error('地图施法需要重新预览。');
   const state = clone(rawState);
   const world = state?.preferences?.worldV2;
   if (!plainObject(world) || !Array.isArray(world.scenes)) {
@@ -992,6 +1014,8 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   }
   delete resolution.pendingCastStatuses;
   const overrides = normalizeTargetOverrides(targetOverrides);
+  checkAreaPath(scene, mapPackage, resolution, overrides, applyTerrain);
+  delete resolution.targeting?.path;
   if ((resolution.quickSpell || resolution.activeCard) && resolution.sceneId !== scene.id) throw new Error('请返回施法场景后再结算');
   const maneuver = prepareManeuver(resolution, world, scene, overrides, ruleset);
   const combat = ruleset?.combat;
@@ -1370,9 +1394,31 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   }
 
   if (maneuver) {
-    undoSnapshot.maneuver = settleManeuver(state, world, scene, maneuver, ruleset, mapPackage, writeResolvedActorBack);
+    const change=undoSnapshot.maneuver = settleManeuver(state, world, scene, maneuver, ruleset, mapPackage, writeResolvedActorBack);
+    if(change.after&&(scene.fields?.some(f=>f.when.length)||scene.fieldTasks?.length)){
+      const token=scene.tokens.find(t=>t.id===maneuver.tokenId);
+      const id='push-'+resolution.resolutionId;
+      const batch=beginFields(state,scene,mapPackage,{ruleset,rng,source},'push',id);
+      Object.assign(token,change.before);
+      const stop=batch.move(token,[change.after],'walk');
+      Object.assign(token,stop?.at(-1)||change.after);
+      if(stop){
+        change.after={x:token.x,y:token.y};
+        const result=maneuver.outcome;
+        result.movedMeters=Math.hypot(token.x-change.before.x,token.y-change.before.y)*mapPackage.metersPerUnit;
+        result.note='击退 '+Number(result.movedMeters.toFixed(3))+' 米，在区域中停步。';
+      }
+      if(batch.finish({linked:id}))change.contact=id;
+    }
     if (state.preferences.entitySystem) state.preferences.entitySystem.statusDefinitions = clone(world.statusDefinitions);
   }
+  if (groundPlan && !resolution.reactionWindow?.countered) {
+    undoSnapshot.ground=applySpellField(state,groundPlan,{mapPackage,ruleset,source,now,rng,resolutionId:resolution.resolutionId});
+    summary.terrainApplied=true;
+    resolution.ground.applied=true;
+    resolution.ground.fieldId=undoSnapshot.ground.id;
+  }
+
   // 可选地形破坏（复用 createDamagePreview + commitDamageEvent 权威链路）
   const shouldApplyTerrain = applyTerrain === undefined
     ? resolution.terrain?.enabled === true
@@ -1444,6 +1490,7 @@ export function revertActionResolutionInState(rawState, rawResolution, {
   refundResources = true,
   now = new Date().toISOString(),
   ruleset = null,
+  mapPackage = null,
   revertedBy = null,
 } = {}) {
   if (!plainObject(rawResolution) || rawResolution.status !== 'applied') {
@@ -1462,12 +1509,15 @@ export function revertActionResolutionInState(rawState, rawResolution, {
   if (!scene) throw Object.assign(new Error('活动场景不存在'), { code: 'scene_not_found' });
 
   const resolution = clone(rawResolution);
-  if (resolution.resolutionId && state.preferences.chatSystem?.messages?.some(m =>
-      m.data?.parentCast === resolution.resolutionId && ['applied', 'pending'].includes(m.data.status))) {
+  if (resolution.resolutionId && (state.preferences.chatSystem?.messages?.some(m =>
+      m.data?.parentCast === resolution.resolutionId && ['applied', 'pending'].includes(m.data.status))
+      || world.resolutionBook?.some(r=>r.parent===resolution.resolutionId&&['applied','pending'].includes(r.status)))) {
     throw Object.assign(new Error('请先撤销或驳回本次动作的后续战报'),
       { code: resolution.directWeapon ? 'weapon_undo_conflict' : 'spell_has_followups' });
   }
   const undo = plainObject(resolution.undoSnapshot) ? resolution.undoSnapshot : {};
+  if (undo.areaSceneId && undo.fieldContact) undoLanding(state,scene,mapPackage,resolution.resolutionId);
+  if (undo.ground) undoSpellField(state,undo.ground,{mapPackage,ruleset,source:revertedBy,now,resolutionId:resolution.resolutionId});
   if (resolution.directWeapon) {
     const conflict = () => { throw Object.assign(new Error('攻击后场景、棋子、生命或已用资源发生变化，请先撤回后续结算'), { code: 'weapon_undo_conflict' }); };
     if (scene.id !== resolution.sceneId) conflict();
@@ -1494,7 +1544,11 @@ export function revertActionResolutionInState(rawState, rawResolution, {
       if (!token || token.actorId !== snap.actorId || (token.actorLink !== false) !== snap.actorLink)
         throw new Error('战技目标已变化，无法完整撤销');
     }
-    undoManeuver(world, scene, undo.maneuver, ruleset, writeResolvedActorBack);
+    if(undo.maneuver.contact){
+      if(!mapPackage)throw Error('撤销击退需要当前地图。');
+      undoLanding(state,scene,mapPackage,undo.maneuver.contact);
+      undoManeuver(world,scene,{...undo.maneuver,after:null},ruleset,writeResolvedActorBack);
+    }else undoManeuver(world, scene, undo.maneuver, ruleset, writeResolvedActorBack);
   }
   const undoSceneId = undo.areaSceneId || undo.spellSceneId || undo.terrainSceneId;
   if (undoSceneId) {
@@ -1684,13 +1738,14 @@ export function revertActionResolutionInState(rawState, rawResolution, {
 
   const terrainEventId = undo.terrainEventId || resolution.terrain?.eventId || null;
   if (terrainEventId) {
-    const beforeLen = Array.isArray(scene.sceneEvents) ? scene.sceneEvents.length : 0;
+    const prior = scene.sceneEvents;
     if (Array.isArray(scene.sceneEvents)) {
       if (undo.areaSceneId || undo.terrainSceneId) {
         for (let i = 0; i < (undo.terrainEvents?.length || 1); i++) Object.assign(scene, undoLastSceneEvent(scene));
       }
       else scene.sceneEvents = scene.sceneEvents.filter(ev => String(ev?.id || '') !== String(terrainEventId));
-      if (scene.sceneEvents.length !== beforeLen) {
+      if (scene.sceneEvents.length !== prior.length) {
+        checkTerrainUndo(scene,mapPackage,prior,undo.falls);
         state.sceneEvents = clone(scene.sceneEvents);
         summary.terrainReverted = true;
       }

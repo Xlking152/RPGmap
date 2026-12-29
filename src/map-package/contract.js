@@ -1,6 +1,7 @@
 import { normalizeOcclusionShapes, resolveEffectiveOcclusionShapes } from '../vision/occlusion-model.js';
 import { normalizeRuinsAssets } from './ruins-assets.js';
 import { applySurfaceLayers } from './surface-layers.js';
+import { throughWallOpening } from '../engine/opening-frame.js';
 
 export const MAP_PACKAGE_API_VERSION = 1;
 export const MAP_PACKAGE_FORMAT = 'rpgmap-map-package-v1';
@@ -139,17 +140,21 @@ function normalizeNavigationPolygon(value, label) {
 function normalizeNavigationCapability(feature, declared, defaultPassableWhenDestroyed = false) {
   const source = declared.navigation ?? feature.navigation;
   if (!source || typeof source !== 'object') return null;
+  // Early regional windows declare blocksMovement on the sill. Opening the
+  // shutter changes light and sight, never the need to climb over the sill.
+  const legacyWindow = (feature.kind === 'window' || feature.category === 'window' || feature.interaction?.kind === 'window')
+    && source.blocks == null && (source.blocksMovement ?? feature.blocksMovement) === true;
   const passageTile = source.passageTile === 'road' || source.passageTile === 'open'
     ? source.passageTile
     : null;
   return Object.freeze({
-    blocks: source.blocks === true,
+    blocks: source.blocks === true || legacyWindow,
     collisionGroup: typeof source.collisionGroup === 'string'
       ? source.collisionGroup.trim().slice(0, 64) || null
       : null,
     passableWhenOpen: source.passableWhenOpen === true,
     passableWhenDestroyed: source.passableWhenDestroyed == null
-      ? defaultPassableWhenDestroyed : source.passableWhenDestroyed === true,
+      ? (defaultPassableWhenDestroyed || (legacyWindow && declared.destructible === true)) : source.passableWhenDestroyed === true,
     damageCreatesPassage: source.damageCreatesPassage === true,
     blockingHeightMeters: asOptionalNonNegativeNumber(source.blockingHeightMeters, 'feature navigation blockingHeightMeters'),
     blockingPolygon: normalizeNavigationPolygon(source.blockingPolygon, 'feature navigation blockingPolygon'),
@@ -164,6 +169,9 @@ function normalizeVisionCapability(feature, declared, navigation) {
   const inheritedFromStructure = navigation?.blocks === true && navigation?.collisionGroup === 'structure';
   if (source.occluder === false || (source.occluder !== true && !inheritedFromStructure)) return null;
   const explicitOccluder = source.occluder === true;
+  // A closed door is an occluder. Older standard maps specify its open
+  // behaviour only on navigation. Respect explicit vision overrides.
+  const door = feature.interaction?.kind === 'door' || ['door', 'gate'].includes(feature.category);
   return Object.freeze({
     ...source,
     occluder: true,
@@ -176,7 +184,7 @@ function normalizeVisionCapability(feature, declared, navigation) {
       'feature vision polygon',
     ),
     passableWhenOpen: source.passableWhenOpen == null
-      ? (!explicitOccluder && navigation?.passableWhenOpen === true)
+      ? ((!explicitOccluder || door) && navigation?.passableWhenOpen === true)
       : source.passableWhenOpen === true,
     passableWhenDestroyed: source.passableWhenDestroyed == null
       ? (explicitOccluder ? true : navigation?.passableWhenDestroyed === true)
@@ -356,6 +364,26 @@ function normalizeFeature(feature, index, destructibleCategories) {
   });
 }
 
+function fitHostedOpening(feature, byId) {
+  const { interaction, capabilities, geometry } = feature;
+  if (interaction?.kind !== 'door' && interaction?.kind !== 'window') return feature;
+  const wall = byId.get(interaction.hostFeatureId);
+  const { navigation, vision } = capabilities;
+  if (wall?.category !== 'wall' || wall.floorId !== feature.floorId || !navigation?.blocks
+    || navigation.blockingPolygon || wall.capabilities.navigation?.blockingPolygon) return feature;
+  // Hand-drawn sight and movement boundaries are authoritative.
+  const sameSight = (shape, points) => !shape?.polygon || (shape.polygon.length === points?.length
+    && shape.polygon.every(([x, y], i) => x === points[i]?.[0] && y === points[i]?.[1]));
+  if (!sameSight(vision, geometry?.points) || !sameSight(wall.capabilities.vision, wall.geometry?.points)) return feature;
+  const opening = throughWallOpening(geometry?.points, wall.geometry?.points, interaction.widthEdgeFirst);
+  if (!opening) return feature;
+  const polygon = normalizeNavigationPolygon(opening, 'wall opening');
+  return Object.freeze({ ...feature, capabilities: Object.freeze({ ...capabilities,
+    navigation: Object.freeze({ ...navigation, blockingPolygon: polygon }),
+    vision: vision && Object.freeze({ ...vision, polygon }),
+  }) });
+}
+
 function normalizeViewpoints(entries, width, height) {
   const reject = () => {
     throw Object.assign(new TypeError('Invalid MapPackage: invalid viewpoints'), { code: 'map_viewpoints_invalid' });
@@ -497,12 +525,20 @@ function normalizeFloorSlab(rawSlab, label) {
   const polygon = normalizeNavigationPolygon(rawSlab.polygon, `${label}.polygon`);
   if (!polygon) throw new TypeError(`Invalid MapPackage: ${label}.polygon requires at least 3 points`);
   const hardness = asOptionalFiniteNumber(rawSlab.hardness, `${label}.hardness`) ?? 5;
+  const regions = rawSlab.regions;
+  if (regions != null && (!Array.isArray(regions) || !regions.length || regions.length > 2000))
+    throw new TypeError('Invalid floor slab regions');
   const hp = asOptionalFiniteNumber(rawSlab.hp, `${label}.hp`) ?? 30;
   const ruinAssetRef = typeof rawSlab.ruinAssetRef === 'string' && rawSlab.ruinAssetRef.trim()
     ? rawSlab.ruinAssetRef.trim()
     : undefined;
   return Object.freeze({
     polygon,
+    ...(regions ? {regions:Object.freeze(regions.map((r,i) => {
+      const part = normalizeNavigationPolygon(r,`${label}.regions[${i}]`);
+      if (!part) throw new TypeError('Invalid floor slab region');
+      return part;
+    }))} : {}),
     hardness: Math.max(0, hardness),
     hp: Math.max(1, hp),
     ...(ruinAssetRef ? { ruinAssetRef } : {}),
@@ -658,9 +694,17 @@ function normalizePortals(rawPortals, floors) {
         `portals[${index}].targetElevationMeters`,
       );
       const targetFloor = Array.isArray(floors) ? floors.find((f) => f.id === targetFloorId) : null;
+      const width = portal.stair === true && portal.widthMeters != null
+        ? asOptionalFiniteNumber(portal.widthMeters, `portals[${index}].widthMeters`) : null;
+      if (portal.stair && ((floorIdSet && !floorIdSet.has(floorId)) || targetFloorId === floorId ||
+          (width !== null && !(width > 0)) || (targetX === x && targetY === y))) {
+        throw new TypeError(`Invalid MapPackage: portals[${index}] requires distinct stair landings and positive widthMeters`);
+      }
       return Object.freeze({
         ...common,
         ...(portal.stair === true ? { stair: true } : {}),
+        ...(width !== null ? { widthMeters: width } : {}),
+        ...(portal.stair === true && typeof portal.stairFeatureId === 'string' ? { stairFeatureId:portal.stairFeatureId } : {}),
         targetFloorId,
         targetX,
         targetY,
@@ -736,9 +780,10 @@ export function prepareMapPackage(rawPackage, { source = 'unknown' } = {}) {
     Array.isArray(rawPackage.destructibleCategories) ? rawPackage.destructibleCategories.map(String) : [],
   );
   const sourceFeatures = Array.isArray(rawPackage.features) ? rawPackage.features : [];
-  const features = Object.freeze(sourceFeatures.map((feature, index) => normalizeFeature(feature, index, destructibleCategories)));
-  const featureIds = features.map((feature) => feature.id);
-  if (new Set(featureIds).size !== featureIds.length) throw new TypeError('Invalid MapPackage: feature IDs must be unique');
+  const normalized = sourceFeatures.map((feature, index) => normalizeFeature(feature, index, destructibleCategories));
+  const byId = new Map(normalized.map(feature => [feature.id, feature]));
+  if (byId.size !== normalized.length) throw new TypeError('Invalid MapPackage: feature IDs must be unique');
+  const features = Object.freeze(normalized.map(feature => fitHostedOpening(feature, byId)));
 
   const layerPlan = normalizeLayerPlan(rawPackage);
   const featureTaxonomy = normalizeFeatureTaxonomy(rawPackage);

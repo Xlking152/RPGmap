@@ -13,6 +13,7 @@ import {
 import { describeActor } from '../actor/index.js';
 import { renderUiIcon } from '../ui/icons.js';
 import { createOcclusionEditor } from './occlusion-editor.js';
+import { syncOpeningArt } from './opening-art.js';
 
 const CORE_BUTTON_CLASS = 'core-interaction-action';
 const STYLE_ID = 'rpgmap-core-interaction-style';
@@ -26,8 +27,9 @@ function installStyles(documentNode) {
   const style = documentNode.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    [data-feature-id].interaction-open { opacity:.68; }
+    [data-feature-id].interaction-open:not([data-opening-state]) { opacity:.68; }
     [data-feature-id].interaction-closed { opacity:1; }
+    [data-opening-skin] > :not([data-opening-art],[data-damage-mark]) { opacity:0; }
     .${CORE_BUTTON_CLASS}[data-interaction-action="damage"] { border-color:rgba(170,60,50,.45); color:#9d352f; }
     .feature-generic-details, .feature-generic-occupants { margin-top:12px; }
     .feature-detail-row { display:grid; grid-template-columns:64px minmax(0,1fr); gap:12px; padding:9px 0; border-top:1px solid var(--ui-line); overflow-wrap:anywhere; line-height:1.6; }
@@ -226,6 +228,10 @@ export function createFeatureInteractionSystem() {
           const openable = Boolean(feature.capabilities?.openable
             || feature.capabilities?.actions?.open || feature.capabilities?.actions?.close);
           for (const node of nodesById.get(String(feature.id)) || []) {
+            if (featureState.shuttered !== undefined || feature.interaction?.kind === 'door'
+                || (openable && ['door', 'gate'].includes(feature.category))) {
+              syncOpeningArt(node, feature, featureState, api.mapPackage.artAssets);
+            }
             node.classList.toggle('interaction-open', openable && featureState.open);
             node.classList.toggle('interaction-closed', openable && !featureState.open);
             node.setAttribute('data-feature-state', featureState.status);
@@ -287,6 +293,7 @@ export function createFeatureInteractionSystem() {
         button.addEventListener('click', event => {
           event.preventDefault();
           event.stopPropagation();
+          if (descriptor.id==='restore' && api.environmentEditor?.previewRepair?.(featureId)) return;
           button.disabled = true;
           void execute(descriptor.id, { featureId }).catch(error => api.showToast?.(error.message || String(error), 'error'));
         });
@@ -331,7 +338,9 @@ export function createFeatureInteractionSystem() {
         const heading = createElement(documentNode, 'div', 'feature-heading');
         const openable = feature.capabilities?.openable || feature.capabilities?.actions?.open || feature.capabilities?.actions?.close;
         const condition = featureState?.destroyed ? '已摧毁' : featureState?.damaged ? '局部破坏' : '完整';
-        const label = openable && !featureState?.destroyed ? (featureState?.open ? '已打开' : '已关闭') : condition;
+        const label = featureState?.shuttered !== undefined && !featureState.destroyed
+          ? (featureState.shuttered ? '窗板已关' : '窗板已开')
+          : openable && !featureState?.destroyed ? (featureState?.open ? '已打开' : '已关闭') : condition;
         heading.append(
           createElement(documentNode, 'div', 'feature-name', feature.name || featureCategoryLabel(api.mapPackage, feature)),
           createElement(documentNode, 'span', `feature-status ${featureState?.status || 'intact'}`, label),
@@ -465,6 +474,7 @@ export function createFeatureInteractionSystem() {
       const interaction = Object.freeze({
         tokenFirst: true,
         actionsForFeature,
+        damagedObjectsPanel: () => renderDamagedObjects(operations.readContext()),
         execute,
         inspect(featureId, options = {}) { return execute('inspect', { ...options, featureId }); },
         enter(featureId, tokenId = selectedTokenId()) { return execute('enter', { featureId, tokenId }); },

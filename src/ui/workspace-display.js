@@ -22,12 +22,14 @@ export function installWorkspaceDisplay(api, shell, sidebar, commands) {
     <label>界面缩放<select aria-label="界面缩放" name="scale">${SCALES.map(s => '<option value="'+s+'">'+s+'%</option>').join('')}</select></label>
     <label><input type="checkbox" name="contrast">高对比度</label>
     <label><input type="checkbox" name="motion">减少动态效果</label>
-    <label title="关闭时保留静态火焰、电弧等痕迹"><input type="checkbox" name="rimMotion">动态破坏残留</label>`;
+    <label title="关闭时保留静态火焰、电弧等痕迹"><input type="checkbox" name="rimMotion">动态破坏残留</label>
+    <label title="区域内部的火焰与水幕动画，仅本机生效"><input type="checkbox" name="fieldMotion">动态地形与法术墙</label>`;
   commands.prepend(display);
-  const { scale, motion, contrast, rimMotion } = display.elements;
+  const { scale, motion, contrast, rimMotion, fieldMotion } = display.elements;
   scale.value = SCALES.includes(prefs.scale) ? prefs.scale : 100;
   motion.checked = prefs.motion === true;
   rimMotion.checked = prefs.rimMotion !== false;
+  if (fieldMotion) fieldMotion.checked = prefs.fieldMotion === true;
   contrast.checked = prefs.contrast === true;
 
   const splitter = doc.createElement('div');
@@ -60,7 +62,9 @@ export function installWorkspaceDisplay(api, shell, sidebar, commands) {
   }
   function apply() {
     const changed = root.dataset.reduceMotion !== String(motion.checked)
-      || root.dataset.rimMotion !== String(rimMotion.checked);
+      || root.dataset.rimMotion !== String(rimMotion.checked)
+      || root.dataset.fieldMotion !== String(!!fieldMotion?.checked);
+    root.dataset.fieldMotion = String(!!fieldMotion?.checked);
     root.dataset.rimMotion = String(rimMotion.checked);
     root.dataset.reduceMotion = String(motion.checked);
     root.dataset.highContrast = String(contrast.checked);
@@ -68,7 +72,7 @@ export function installWorkspaceDisplay(api, shell, sidebar, commands) {
     resize();
   }
   display.addEventListener('change', () => {
-    prefs = { ...prefs, scale: Number(scale.value), motion: motion.checked, rimMotion: rimMotion.checked, contrast: contrast.checked };
+    prefs = { ...prefs, scale: Number(scale.value), motion: motion.checked, rimMotion: rimMotion.checked, fieldMotion: !!fieldMotion?.checked, contrast: contrast.checked };
     apply();
     save();
   });
@@ -102,6 +106,7 @@ export function installWorkspaceDisplay(api, shell, sidebar, commands) {
     if (frame != null) win.cancelAnimationFrame(frame);
     delete root.dataset.reduceMotion;
     delete root.dataset.rimMotion;
+    delete root.dataset.fieldMotion;
     delete root.dataset.highContrast;
     display.remove();
     splitter.remove();

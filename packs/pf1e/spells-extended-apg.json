@@ -4638,7 +4638,7 @@
       "description": "咒法系 (创造) · 标准动作 · 中距 · 1轮 + 每等级1轮 · 豁免 反射,通过则无效 · 抗力 否",
       "spellMode": "assisted",
       "spellNotes": [
-        "GM 可启用地形破坏，将范围贯通至坑底。请先裁定反射豁免并移开避险者。坠落伤害与持续时间由 GM 处理，地图不会自动复原。"
+        "地图施法造 3 米方坑，持续 1 轮加每级 1 轮。GM 确认反射豁免、避险者、坠伤和恢复占位。旧地形破坏仍须手动修复。"
       ],
       "automation": "assisted",
       "spellRule": {
@@ -4646,6 +4646,7 @@
         "mode": "rect",
         "size": 3,
         "noSr": true,
+        "mapKind": "pit",
         "environmentDestruction": {
           "mode": "obliterate",
           "maxDepthFeet": 30

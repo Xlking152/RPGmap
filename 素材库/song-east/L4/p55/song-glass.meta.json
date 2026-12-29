@@ -1,0 +1,11 @@
+{
+  "id": "kit-song-glass",
+  "purpose": "朱漆格窗",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · song",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": false
+}

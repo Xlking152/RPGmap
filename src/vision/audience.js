@@ -1011,6 +1011,42 @@ function controlsCaster(data, controlled) {
   return token && (!data.caster.actorId || token.actorId === data.caster.actorId);
 }
 
+// A ground cast may include unseen bystanders and private landing choices.
+// Rebuild a receipt for the player from their own bindings only. Neither
+// message text nor a count of all targets is safe to copy from the host.
+function groundReceipt(message, sceneId, controlled) {
+  const {data}=message;
+  if (data.kind!=='action-resolution'||data.sceneId!==sceneId) return [];
+  const owns=controlsCaster(data,controlled) &&
+    (controlled.get(data.caster.tokenId).actorLink!==false)===(data.caster.actorLink!==false);
+  const targets=[];
+  for(const hit of data.targets||[]){
+    const t=controlled.get(hit.tokenId);
+    if(!t||t.actorId!==hit.actorId||(t.actorLink!==false)!==(hit.actorLink!==false))continue;
+    targets.push({...reactionFields(hit,['tokenId','appliedDamage','appliedHealing','skipped','beforeHealth','afterHealth']),
+      targetName:t.name,check:reactionFields(hit.check,['kind','saveSucceeded','hit','total']),
+      appliedStatuses:hit.appliedStatuses?.map(s=>reactionFields(s,['statusId','label']))||[]});
+  }
+  if(!owns && !targets.length)return [];
+  const action=owns?reactionFields(data.action,['id','name','category']):{category:'spell',name:'法术影响'};
+  const ground=owns?{summary:data.ground.summary,kind:data.ground.kind,
+    resource:reactionFields(data.ground.resource,['amount','spellLevel'])}:{summary:'己方角色受到的影响'};
+  const label={pending:'待结算',dismissed:'已取消',applied:'已结算',reverted:'已撤回'}[data.status];
+  const countered=data.reactionWindow?.countered;
+  // Only an owned hit can drive a local impact. Never copy the GM's origin,
+  // unowned targets or unvalidated text from imported combat records.
+  const resolvedAt=targets.length && data.status==='applied' && typeof data.resolvedAt==='string'
+    ? Date.parse(data.resolvedAt) : NaN;
+  return [{id:message.id,type:'combat',channel:'scene',sceneId,createdAt:message.createdAt,sender:null,
+    text:action.name+' · '+(countered?'已反制':label),data:{kind:data.kind,status:data.status,sceneId,quickSpell:true,
+      resolutionId:data.resolutionId,action,targets,ground,
+      ...(Number.isFinite(resolvedAt) && {resolvedAt:new Date(resolvedAt).toISOString()}),
+      ...(countered && {reactionWindow:{trigger:'spell',closed:true,countered:true,entries:[]}}),
+      ...(owns && {caster:reactionFields(data.caster,['tokenId','name']),resourcesRefunded:data.resourcesRefunded,
+        resourceConsumed:data.resourceConsumed?reactionFields(data.resourceConsumed,['type','amount','label','spellLevel','beforeCurrent','afterCurrent']):null,
+        ...(data.turnAction?.forced&&{turnAction:reactionFields(data.turnAction,['forced','label','warning'])})})}}];
+}
+
 function forcedTurnReceipt(message, sceneId, controlled) {
   const { data } = message;
   const action = data.turnAction;
@@ -1063,6 +1099,18 @@ function reactionMessage(message, sceneId, controlled) {
   return { ...message, data: visible };
 }
 
+// The same resolution may arrive via public chat or a legacy cast ACK.
+// Leave the host's revision and older messages without these fields untouched.
+export function playerActionReceipt(data) {
+  if (!data?.targeting?.path && data?.gmNotes === undefined) return data;
+  const { gmNotes, ...visible } = data;
+  if (data.targeting?.path) {
+    const { path, ...targeting } = data.targeting;
+    visible.targeting = targeting;
+  }
+  return visible;
+}
+
 export function projectStateForAudience(rawState, rawContext = {}) {
   const state = projectionShell(rawState);
   if (!state) return state;
@@ -1086,6 +1134,12 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   const world = state?.preferences?.worldV2;
   if (!plainObject(world)) return state;
   const routed = context.role !== 'gm' && Boolean(world.sceneRouting);
+  // Legacy worlds may have no chat. Start an empty channel with the field,
+  // never with its first private hit, and preserve unrelated snapshots.
+  if (context.role !== 'gm' && !plainObject(state.preferences.chatSystem)
+    && world.scenes.some(scene => scene.fields?.length || scene.fieldJournal)) {
+    state.preferences.chatSystem = { schemaVersion: 1, messages: [] };
+  }
   const member = routed ? scopePartyScene(state, context.userId) : null;
   const actors = actorMap(world, true, context);
   if (context.role === 'gm') {
@@ -1102,10 +1156,28 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     return state;
   }
   delete world.templateLibrary;
+  delete world.resolutionBook;
+  delete world.environmentPresets;
   // Template baselines include serialized Actor deltas as well as hidden
   // Token IDs. Remove GM data from the detached shell before any fast path.
   for (const scene of world.scenes) {
     delete scene.triggers;
+    delete scene.openingEnvironment;
+    delete scene.mapDesign;
+    delete scene.fieldJournal;
+    delete scene.fieldTasks;
+    delete scene.fieldClock;
+    if(scene.fields)scene.fields=scene.fields.map(f=>{
+      const {source,untilTokenId,spell,...visible}=f;
+      return visible;
+    });
+    if (scene.sceneEvents?.some(e=>e.anchors)) {
+      scene.sceneEvents=scene.sceneEvents.map(e=>{
+        if(!e.anchors)return e;
+        const {anchors,...entry}=e;
+        return entry;
+      });
+    }
     delete scene.combatSystem;
     delete scene.templateBaseline;
   }
@@ -1221,7 +1293,7 @@ export function projectStateForAudience(rawState, rawContext = {}) {
   const oldActive = previousScenes.get(String(world.activeSceneId));
   const rawActive = activeScene(rawState.preferences.worldV2);
   const geometryUnchanged = oldActive && oldActive.featureStates === rawActive?.featureStates
-    && oldActive.sceneEvents === rawActive?.sceneEvents && oldActive.occlusionShapes === rawActive?.occlusionShapes
+    && oldActive.sceneEvents === rawActive?.sceneEvents && oldActive.fields === rawActive?.fields && oldActive.occlusionShapes === rawActive?.occlusionShapes
     && oldActive.settings === rawActive?.settings && oldActive.mapPackage === rawActive?.mapPackage;
   const movedIds = movementCache?.tokenIds || new Set();
   const lightMoved = movementCache && !targetedRelation && (rawActive?.tokens || []).some(token => movedIds.has(String(token.id))
@@ -1472,6 +1544,26 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     const known = { actors, tokens: visibleTokenIds };
     chat.messages = scopedMessages(chat.messages || [], world.activeSceneId, routed, member, context.userId).flatMap(message => {
       if (message.data?.visibility === 'gm' || message.data?.kind === 'reaction-prompt' || message.data?.kind === 'turn-receipt') return [];
+      if(message.data?.kind==='field-result'){
+        controlled ||= reactionAudience(world, actors, context);
+        const t=controlled.get(message.data.tokenId);
+        if(message.data.sceneId!==world.activeSceneId||!t||t.actorId!==message.data.actorId||
+          (t.actorLink!==false)!==message.data.actorLink)return [];
+        return [{...message,data:{kind:'field-result',tokenId:t.id,impact:message.data.impact,reverted:message.data.reverted}}];
+      }
+      if (message.data?.environmentReport) {
+        const {status,action,resolutionId}=message.data;
+        return [{...message,text:'环境编辑'+(status==='reverted'?'已撤销':'已更新'),
+          data:{status,resolutionId,kind:'environment',name:action?.name}}];
+      }
+      if (message.data?.ground) {
+        controlled ||= reactionAudience(world,actors,context);
+        if (message.data.reactionWindow) {
+          const prompt=reactionMessage(message,world.activeSceneId,controlled);
+          if (prompt?.data.kind==='reaction-prompt') return [prompt];
+        }
+        return groundReceipt(message,world.activeSceneId,controlled);
+      }
       if (message.data?.reactionWindow) {
         controlled ||= reactionAudience(world, actors, context);
         message = reactionMessage(message, world.activeSceneId, controlled);
@@ -1480,7 +1572,10 @@ export function projectStateForAudience(rawState, rawContext = {}) {
         const { pendingCastStatuses, ...data } = message.data;
         message = { ...message, data };
       }
-      if (!referencesHiddenEntity(message.data, hiddenActorIds, hiddenTokenIds, known)) return [message];
+      if (!referencesHiddenEntity(message.data, hiddenActorIds, hiddenTokenIds, known)) {
+        const data = playerActionReceipt(message.data);
+        return [data === message.data ? message : { ...message, data }];
+      }
       if (message.data?.turnAction?.forced !== true) return [];
       controlled ||= reactionAudience(world, actors, context);
       const receipt = forcedTurnReceipt(message, world.activeSceneId, controlled);

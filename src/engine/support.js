@@ -4,7 +4,14 @@ import { terrainElevationAt } from '../elevation/model.js';
 
 export const isRoof = floor => floor?.kind === 'roof' || floor?.isRoof === true;
 export const floorBase = floor => Number(floor?.baseElevationMeters ?? floor?.zRange?.[0] ?? 0);
-export const slabRing = floor => floor?.floorSlab?.polygon || floor?.cutoutPolygon || floor?.baseImage?.cutoutPolygon;
+const regionsBySlab = new WeakMap();
+export function slabRing(floor) {
+  const regions = floor?.floorSlab?.regions;
+  if (!regions?.length) return floor?.floorSlab?.polygon || floor?.cutoutPolygon || floor?.baseImage?.cutoutPolygon;
+  if (!regionsBySlab.has(regions)) regionsBySlab.set(regions,regions.map(p => [p]));
+  return regionsBySlab.get(regions);
+}
+export const groundLevel = floors => floors.find(f => f.kind !== 'basement') || floors[0];
 export const airborne = token => token?.flying || token?.levitating || token?.movementMode === 'fly' || token?.movement?.mode === 'fly';
 export function playableFloors(map) {
   const floors = (map.floors || []).filter(f => !isRoof(f));
@@ -21,12 +28,23 @@ export function hasSlab(floor, point, hits) {
 // Only descend. Entering the footprint of a higher floor never lifts a walker.
 export function supportAt(point, map, derived, fromFloorId, floors = playableFloors(map)) {
   const start = floors.findIndex(f => f.id === fromFloorId);
-  for (let i = start; i > 0; --i) {
+  let breachedGround = false;
+  const ground = groundLevel(floors);
+  for (let i = start; i >= 0; --i) {
+    if (floors[i] === ground) {
+      if (i && derived.floorSlabHits?.some(h => h.floorId === ground.id && pointInPolygon(point,h.polygon))) {
+        breachedGround = true;
+        continue;
+      }
+      break;
+    }
     if (hasSlab(floors[i], point, derived.floorSlabHits)) {
       return { floorId: floors[i].id, elevationMeters: floorBase(floors[i]) };
     }
   }
-  return { floorId: floors[0].id, elevationMeters: floorBase(floors[0]) + terrainElevationAt(point, map, derived) };
+  if (breachedGround || floors[start]?.kind === 'basement')
+    return {floorId:fromFloorId, elevationMeters:floorBase(floors[start]), unsupported:true};
+  return { floorId: ground.id, elevationMeters: floorBase(ground) + terrainElevationAt(point, map, derived) };
 }
 
 // A solid intermediate floor shields a target, including across several storeys.
@@ -50,7 +68,7 @@ export function impactFalls(tokens, map, derived, event) {
     if (t.placement === 'feature' || airborne(t) || !Number.isFinite(t.x) || !Number.isFinite(t.y)) continue;
     const fromFloorId = resolveTokenFloorId(t, map);
     const hole = event.floorSlabHits?.find(h => h.floorId === fromFloorId && pointInPolygon(t, h.polygon));
-    const pit = fromFloorId === floors[0].id && event.destructionTier === 'L0' &&
+    const pit = fromFloorId === groundLevel(floors).id && event.destructionTier === 'L0' &&
       event.craterPolygon && pointInPolygon(t, event.craterPolygon);
     if (!hole && !pit) continue;
     const base = floorBase(floors.find(f => f.id === fromFloorId));

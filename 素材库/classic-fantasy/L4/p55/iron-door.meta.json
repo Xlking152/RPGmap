@@ -1,0 +1,11 @@
+{
+  "id": "kit-iron-door",
+  "purpose": "铆铁双扇门",
+  "material": "metal",
+  "source": "RPGmap v4.4.0 P5.5 · iron",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": true
+}

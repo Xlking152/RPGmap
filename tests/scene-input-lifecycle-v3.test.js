@@ -5,7 +5,10 @@ class Element {
   constructor() { this.style = {}; this.dataset = {}; this.children = []; this.listeners = new Map();
     this.classList = { add() {}, remove() {} }; }
   append(...children) { this.children.push(...children); }
-  addEventListener(name, listener) { this.listeners.set(name, listener); }
+  addEventListener(name, listener) {
+    if (name==='click' && !this.firstClick) this.firstClick=listener;
+    this.listeners.set(name, listener);
+  }
   removeEventListener(name) { this.listeners.delete(name); }
   getBoundingClientRect() { return { left: 0, top: 0 }; }
 }
@@ -16,10 +19,11 @@ const bootstrapWindow = { document: bootstrapDocument, navigator: { userAgent: '
 for (const [key, value] of Object.entries({ window: bootstrapWindow, document: bootstrapDocument, navigator: bootstrapWindow.navigator }))
   Object.defineProperty(globalThis, key, { configurable: true, value });
 const L = (await import('leaflet')).default;
-const originalLeaflet = { layerGroup: L.layerGroup, polyline: L.polyline, circleMarker: L.circleMarker, tooltip: L.tooltip };
+const originalLeaflet = { layerGroup: L.layerGroup, polyline: L.polyline, circleMarker: L.circleMarker, tooltip: L.tooltip, marker: L.marker, divIcon: L.divIcon };
 L.layerGroup = () => ({ layers: [], addTo(map) { map.layers.push(this); return this; }, clearLayers() { this.layers = []; } });
 const visual = () => ({ addTo(layer) { layer.layers.push(this); return this; }, setLatLng() { return this; }, setContent() { return this; } });
-L.polyline = L.circleMarker = L.tooltip = visual;
+L.polyline = L.circleMarker = L.tooltip = L.marker = visual;
+L.divIcon = value => value;
 const { createMovementController } = await import('../src/movement/controller.js');
 after(() => {
   Object.assign(L, originalLeaflet);
@@ -28,7 +32,7 @@ after(() => {
   }
 });
 
-function fixture() {
+function fixture(extra = {}) {
   const doc = new Element(), container = new Element(), timers = new Map(), handlers = new Map();
   let sequence = 0, pending = false, tool = 'pan';
   const window = { setTimeout(fn) { const id = ++sequence; timers.set(id, fn); return id; }, clearTimeout(id) { timers.delete(id); },
@@ -56,11 +60,146 @@ function fixture() {
     emit(name, detail) { if (name.endsWith('-starting')) pending = true; if (name.endsWith('-failed') || name.endsWith('-complete')) pending = false;
       for (const callback of handlers.get(name) || []) callback({ detail }); },
   };
+  Object.assign(api.mapPackage, extra);
   createMovementController({ settings: { step: 1, beginSession() {}, subscribe: () => () => {} } }).register(api);
   return { api, doc, timers, commands, validations, statuses,
     key(key) { doc.listeners.get('keydown')({ key, target: { closest: () => null }, preventDefault() {}, stopImmediatePropagation() {} }); },
     flush() { const scheduled = [...timers]; timers.clear(); for (const [, fn] of scheduled) fn(); } };
 }
+
+test('P8 a second pointer, stale hover or lost capture cannot redirect or submit the active drag',()=>{
+  const {api,doc,commands,timers}=fixture();
+  const el=api.map.getContainer();
+  const down={isPrimary:true,button:0,buttons:1,pointerId:7,clientX:10,clientY:90,target:{closest:()=>({dataset:{tokenId:'token'}})},
+    preventDefault(){},stopPropagation(){}};
+  const move={...down,clientX:17,target:el};
+  const other={...move,pointerId:12,clientX:80};
+  const lost=el.listeners.get('lostpointercapture');
+  const phase=()=>api.movementUi.getState().phase;
+  el.listeners.get('pointerdown')(down);
+  el.listeners.get('pointerdown')({...down,pointerId:12});
+  doc.listeners.get('pointermove')(other);
+  doc.listeners.get('pointermove')({...move,buttons:0});
+  assert.equal(timers.size,0);
+  doc.listeners.get('pointermove')(move);
+  doc.listeners.get('pointerup')(other);
+  doc.listeners.get('pointercancel')(other);
+  lost({...other,type:'lostpointercapture'});
+  assert.equal(phase(),'planning');
+  lost({...move,type:'lostpointercapture'});
+  assert.equal(phase(),'idle');
+  assert.equal(timers.size,0);
+  assert.equal(commands.length,0);
+  assert.ok(api.map.dragging.enabled());
+  el.listeners.get('pointerdown')(down);
+  doc.listeners.get('pointermove')(move);
+  doc.listeners.get('pointerup')({...move,buttons:0});
+  lost({...move,type:'lostpointercapture'});
+  assert.equal(phase(),'committing');
+  assert.equal(commands.length,1);
+  api.emit('app:destroy');
+  assert.ok(!el.listeners.has('lostpointercapture'));
+});
+
+test('P8 consumes a captured drag click exactly once without eating a keyboard click or the next press',()=>{
+  const {api,doc,commands}=fixture();
+  const el=api.map.getContainer();
+  let consumed=0;
+  const down={button:0,pointerId:7,clientX:10,clientY:90,target:{closest:()=>({dataset:{tokenId:'token'}})},
+    preventDefault(){},stopPropagation(){}};
+  const move={...down,clientX:14,target:el};
+  const click={...move,detail:1,stopImmediatePropagation(){consumed++;}};
+  const drag=()=>{
+    el.listeners.get('pointerdown')(down);
+    doc.listeners.get('pointermove')(move);
+  };
+  drag();
+  api.movementUi.cancel();
+  el.firstClick(click);
+  assert.equal(consumed,1);
+  assert.equal(commands.length,0);
+  drag();
+  api.movementUi.cancel();
+  el.listeners.get('pointerdown')({...down,target:{closest:()=>null}});
+  el.firstClick(click);
+  assert.equal(consumed,1);
+  drag();
+  doc.listeners.get('pointerup')(move);
+  el.firstClick({...click,detail:0});
+  el.firstClick({...click,pointerId:8});
+  assert.equal(consumed,1);
+  el.firstClick(click);
+  el.firstClick(click);
+  assert.equal(consumed,2);
+  assert.equal(commands.length,1);
+  api.emit('app:destroy');
+});
+
+test('P8 only skips drag reselection if the same selection is also the current vision source',()=>{
+  const {api}=fixture();
+  const selected=[];
+  let source=null;
+  api.vision={getSource:()=>source};
+  api.selection.replace=(ids,id)=>{selected.push([ids,id]);source=id;};
+  const press=()=>api.map.getContainer().listeners.get('pointerdown')({
+    button:0,pointerId:1,clientX:10,clientY:90,target:{closest:()=>({dataset:{tokenId:'token'}})},
+    preventDefault(){},stopPropagation(){},
+  });
+  press();
+  api.movementUi.cancel();
+  press();
+  api.movementUi.cancel();
+  assert.equal(selected.length,1);
+  source='other';
+  press();
+  assert.equal(selected.length,2);
+  api.emit('app:destroy');
+});
+
+test('P8 hover reuses a snapped cell, refreshes a closed door and still validates release', async () => {
+  for (const map of [{}, {gridMode:'tactical',gridSnap:'cell',gridSizeMeters:1.5,gridOrigin:[.25,.25]}]) {
+    const {api,doc,flush,commands}=fixture(map);
+    let revision=4,blocked=false;
+    const routes=[];
+    api.getStateRevision=()=>revision;
+    api.movementFast.inspectTokenPath=(_id,points)=>{
+      routes.push(points.at(-1));
+      return {valid:!blocked,reason:blocked?'门已关闭':''};
+    };
+    assert.equal(api.movementUi.begin('token'),true);
+    routes.length=0;
+    const hover=x=>doc.listeners.get('pointermove')({clientX:x,clientY:82.5});
+    for(const x of [8.5,8.65,8.39,8.25]){hover(x);flush();}
+    assert.deepEqual(routes,[{x:8.5,y:17.5}]);
+    blocked=true;
+    api.emit('state:patch',{});
+    api.emit('multiplayer:capabilities',{});
+    flush();
+    assert.equal(routes.length,2);
+    blocked=false;
+    revision++;
+    hover(8.5);
+    flush();
+    assert.equal(routes.length,3);
+    hover(10.9);
+    hover(11.5);
+    flush();
+    assert.equal(routes.length,4);
+    const move=api.movementUi.commit();
+    assert.deepEqual(commands[0].args[2],[{x:11.5,y:17.5}]);
+    commands[0].resolve({valid:false,reason:'关门'});
+    assert.equal(await move,false);
+    hover(11.5);
+    flush();
+    assert.equal(routes.length,6);
+    api.emit('state:patch',{});
+    api.emit('scene:reset-starting',{});
+    flush();
+    assert.equal(routes.length,6);
+    assert.ok(api.map.layers.every(layer=>!layer.layers.length));
+    api.emit('app:destroy');
+  }
+});
 
 test('switching cancels a deferred plan, clears previews and never dereferences a removed interaction', async () => {
   const value = fixture();

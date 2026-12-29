@@ -138,6 +138,31 @@ mcp/
 - 用 `effectChoice` 选择预览列出的模式，用 `powerValues` 传入能力要求的数值。多枚飞弹可按 `targetIds` 顺序传 `projectiles`。有后续次数的法术用 `repeatOf` 续用，沿用原结算的环级和选择，不再传新环位。材料和器材见 `components`，金额仅供核对。
 - 赋予被动时，`effects.modifier.rounds` 填正整数，或填 `null` 持续到解除。`recipient` 取 `target` 或 `caster`。PF1e 的轮数只在持有者参战且进入下一轮时扣减，脱战保留剩余轮数。GM 可用 `remove_buff` 提前移除。
 
+## GM 精确编辑场景环境
+
+用 `query_area_targets` 预览。外层 `shape` 取 `environment`，内层填写本次环境操作。下面的例子只选边境酒馆旅店 1.1.0 二楼的 202 房门，保留脚下楼板和屋顶。
+
+```json
+{
+  "shape": "environment",
+  "environment": {
+    "mode": "remove",
+    "scope": "one",
+    "featureId": "tavern-2f-room-nc-door",
+    "floorId": "L4-2",
+    "origin": { "x": 18.4, "y": 11.975 }
+  }
+}
+```
+
+1. 核对 `floorIds`、`changed`、`skipped`、`lights`、`depths` 和 `landings`。只读身份可预览。若 `canApply` 为假，先处理 `conflicts` 或调整选区。
+2. 确认后向 `cast_area_attack` 传完全相同的参数，并在最外层加上返回的 `previewId`。预览后场景或参数发生变化，重新预览。环境操作需单独提交，不接受 `execute_operations` 批处理、伤害公式、状态和角色目标。
+3. 收到 `resolutionId` 后可用 `clear_area_attacks` 单独传 `undoResolutionId` 撤销。只在后续变化允许时回退关联的环境和落点。编辑本身不消耗法术位，不计算角色伤害，也不会新增范围模板。
+
+将示例的 `mode` 换成 `repair` 并加 `entire: true` 可预览整扇门的修复。恢复基准 `baseline` 可选 `original` 或 `opening`。局部开口用 `breach`。内层 `shape` 可填 `circle`、`rectangle`、`sector` 或 `polygon`。坐标使用地图单位，半径、长度、宽度及深度使用米。多边形用 `points` 提供 3 至 256 个坐标对，`subtract` 最多扣除 16 个轮廓。按 `exclude`、`categories` 和 `materials` 保护构件。桥岸策略 `only` 只拆桥面，`protect` 保留桥和水，`include` 按实际相交范围处理。
+
+向下破坏两层用 `scope: "down"`、`layers: 2`、`slabs: true`，起始层计入层数。逐层选择用 `scope: "custom"` 和 `floors`。屋顶通过 `roof` 显式选择。`to_rubble` 和 `obliterate` 会影响整个竖向范围。只动地面用 `pit` 或 `deepen`。后者仅加深与已有坑重叠的部分。完整参数见[环境工具定义](src/environment.mjs)。
+
 ## 预览楼板破坏和跨层命中
 
 先调用 `query_area_targets`。以下示例从二楼向下破坏一层，预览时已计入本次攻击打开的缺口。请用当前地图的实际楼层 ID 和坐标替换示例值。
@@ -175,6 +200,10 @@ mcp/
 
 - `set_party_movement_locked` 接受布尔值 `locked`，控制当前场景的玩家移动。
 - `get_map_state` 返回 `partyMovementLocked` 和可撤销路线的 `undoMove`。仅对本 MCP 身份最近一次仍有效的独立路线移动调用 `undo_move`，传入其中的 `sceneId`、`tokenId` 和 `moveId`。切换场景、重启或后续变更可能令凭据失效。
+- GM 在整格地图上读取 `get_map_state` 时，可从 `scene`（`compact: true` 时在顶层）取得 `gridMode`、`gridSnap`、`gridSizeMeters`、`gridOrigin`、`gridRotationDeg` 和 `metersPerUnit`。棋子的 `diameterMeters` 是直径。玩家和公开视角的返回范围保持不变。
+- `gridSnap: "cell"` 地图要求普通移动终点对齐占格中心。每边占格数为 `ceil(diameterMeters / gridSizeMeters)`。单格边长换算成地图单位是 `gridSizeMeters / metersPerUnit`。奇数格棋子落在格心，偶数格棋子落在格线交点。对齐时先在网格内计算，再按 `gridRotationDeg` 旋转并加上 `gridOrigin`。旧图没有整格限制时可继续使用小数坐标。
+- 先用 `preview_move_path` 只读预演，再将相同参数交给 `move_token`。直线传 `x`、`y`，折线按顺序传 1 至 64 个 `waypoints`（含终点，省略起点）。返回的 `path` 含起点。拐点可以偏离格心，沿途逐段检查碰撞与代价。`distanceMeters` 表示水平路径长度，`costMeters` 表示移动代价。预演受阻时看 `reachable: false`、`blockedCode` 和 `blockedReason`，若有 `segmentIndex`，从 0 起算。
+- 终点偏离占格中心会返回 `movement_grid_misaligned`，直接调用和批量 `execute_operations` 都不会写入这次移动。确需 GM 传送时，传 `movementMode: "teleport"` 和目标 `x`、`y`。传送、强制移动和显式 `reposition: true` 属于重定位，后续普通移动仍须落在占格中心。
 - `group_check` 对 1 至 32 个 `tokenIds` 执行 `formula` 公共骰式或 `check` 角色卡检定，支持可选难度 `dc`，并将结果写入战报。
 - `rest_actor` 的 `kind` 可选 `short` 或 `long`（默认）。恢复内容取决于当前规则包。
 - `spend_resource` 使用 `itemId` 和布尔值 `unlimited` 设置物品免耗。设置时不能提供 `delta`。
@@ -193,7 +222,7 @@ mcp/
 | `get_compendium_item` | 是 | 按 itemId 和可选的 packId 读取条目详情 |
 | `preview_level_up` | 是 | 预览目标职业升级的数值差异与待选项目 |
 | `list_audio_playlists` | 是 | 列出可用环境音及音频包曲目 |
-| `query_area_targets` | 是 | 只读范围预演：按 `circle` / `sector` / `rect` 计算命中棋子与距离 |
+| `query_area_targets` | 是 | 按 `circle` / `sector` / `rect` 计算命中棋子与距离，或用 `environment` 只读预览环境变化 |
 | `preview_move_path` | 是 | 只读移动路径预演：复用服务端真实碰撞、阻挡、地形代价与行动预算校验，返回是否可达、路径点、移动距离与受阻原因 |
 | `roll_dice` | 是* | 掷骰检定：支持 `1d20+5`、`2d6-1`、`d100` 及多组表达式，返回每颗骰子明细与总和；可选 `postToChat: true` 写入聊天栏（*只读模式下禁止写入聊天栏） |
 | `move_token` | 否 | 移动指定棋子（`walk` / `jump` / `fly` / `teleport` / `forced`、`waypoints` 多段路径及 `reposition` 重定位） |
@@ -210,7 +239,7 @@ mcp/
 | `rest_actor` | 否 | 为指定角色结算短休或长休 |
 | `award_xp` | 否 | 发放经验或触发里程碑 |
 | `apply_level_up` | 否 | 提交职业升级和选项 |
-| `cast_area_attack` | 否 | 用 `damageAmount` 指定固定值，或用 `damageFormula`（如 `3d6+5`）共享一次掷骰。支持 B/L/A 伤势、附加状态和地形破坏。`targetTokenIds` 只能从实际命中名单里选取。 |
+| `cast_area_attack` | 否 | 纯环境编辑凭 `previewId` 提交。范围攻击用 `damageAmount` 指定固定值，或用 `damageFormula`（如 `3d6+5`）共享一次掷骰。支持 B/L/A 伤势、附加状态和地形破坏。`targetTokenIds` 只能从实际命中名单里选取。 |
 | `clear_area_attacks` | 否 | 传 `areaId` 删除覆盖层，不传参数则清空覆盖层。单独传 `undoResolutionId` 可以撤销带 `resolutionId` 的范围战报，保留覆盖层。 |
 | `add_buff` | 否 | 添加或叠加 Buff/Debuff（不存在的自定义状态会自动创建定义并生效，修正项使用 `{ target, mode, value }`） |
 | `update_buff` | 否 | 更新已存在状态的层数、启用状态或剩余轮数备注 |

@@ -70,7 +70,7 @@ export function createMovementFastPathSystem() {
         const world = state.preferences?.worldV2 || api.world.get();
         const scene = world.scenes?.find(item => item.id === world.activeSceneId) || api.world?.getActiveScene?.();
         const authoritative = authoritativeValidate({
-          state, world, scene, token: access.token, includeSegments: true,
+          state, world, scene, token: access.token, includeSegments: true, checkLanding: true,
           origin: { ...access.from, elevationMeters: access.from.elevationMeters ?? tokenElevationMeters(access.token) },
           waypoints: destinations.map(point => ({ ...point, elevationMeters: point.elevationMeters ?? tokenElevationMeters(access.token) })),
           ruleset: api.ruleset, movementMode, verticalAction: options.verticalAction,
@@ -142,7 +142,18 @@ export function createMovementFastPathSystem() {
           });
           api.movement.invalidateNavigation?.();
           if (isCurrent(context)) api.emit?.('movement:committed', { results: result?.results || [] });
-          const final = result?.results?.find(r => r.action === 'token.movePath')?.motion?.find(m => m.tokenId === leaderId)?.to;
+          const motion=result?.results?.find(r=>r.action==='token.movePath')?.motion?.find(m=>m.tokenId===leaderId);
+          const final=motion?.to;
+          if(Number.isFinite(motion?.costMeters))costMeters=motion.costMeters;
+          if(motion?.waypoints?.length){
+            let p=motion.from;
+            distance=0;
+            for(const q of motion.waypoints){
+              distance+=Math.hypot((q.x-p.x)*api.mapPackage.metersPerUnit,(q.y-p.y)*api.mapPackage.metersPerUnit,
+                (q.elevationMeters||0)-(p.elevationMeters||0));
+              p=q;
+            }
+          }
           if (final?.floorId) api.floors?.syncFromToken?.(api.tokens.get(leaderId));
           return { valid: true, code: 'ok', committed: true, distance, costMeters, destination: final || waypoints.at(-1), result };
         } catch (error) {

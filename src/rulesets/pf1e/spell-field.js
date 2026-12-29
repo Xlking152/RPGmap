@@ -142,6 +142,12 @@ export function addFieldSpells(define) {
     '近战接触，不加力量伤害。每级 1 分钟内可反复攻击，行动次数和引燃物品由 GM 核对。'
   );
   define(
+    'wall-of-stone',
+    'medium',
+    { mode: 'self', noSr: true, mapKind: 'stoneWall' },
+    '地图施法生成永久石墙，挡路并遮挡视线。GM 确认岩石支撑、占位及受困者豁免。直墙上限每级 2.25 平方米，异形与加厚另裁定。'
+  );
+  define(
     'wall-of-fire',
     'medium',
     {
@@ -150,6 +156,7 @@ export function addFieldSpells(define) {
       formulaCap: 20,
       element: fire,
       against: 'fire-wall',
+      mapKind: 'fireWall',
       repeat: { free: true, indefinite: true, unlimited: true },
       effectOptions: [
         option('through', '穿过或出现在墙上'),
@@ -157,7 +164,7 @@ export function addFieldSpells(define) {
         option('far', '热侧 10–20 尺', { formula: '1d4' }),
       ],
     },
-    '按同一距离分组，续用时可切换。不死生物伤害翻倍。持续专注并额外每级 1 轮，结束请移除。'
+    '直墙最长每级 6 米。穿越与热侧 3、6 米内分组结算，不死生物伤害翻倍。专注后每级另 1 轮。环形、特殊抗力由 GM 裁定。手选续用与地图施法分开。'
   );
   for (const [key, die] of [
     ['spike-growth', 4],
@@ -183,8 +190,8 @@ export function addFieldSpells(define) {
   define(
     'create-pit',
     'medium',
-    { mode: 'rect', size: 3, noSr: true, environmentDestruction: { mode: 'obliterate', maxDepthFeet: 30 } },
-    'GM 可启用地形破坏，将范围贯通至坑底。请先裁定反射豁免并移开避险者。坠落伤害与持续时间由 GM 处理，地图不会自动复原。'
+    { mode: 'rect', size: 3, noSr: true, mapKind: 'pit', environmentDestruction: { mode: 'obliterate', maxDepthFeet: 30 } },
+    '地图施法造 3 米方坑，持续 1 轮加每级 1 轮。GM 确认反射豁免、避险者、坠伤和恢复占位。旧地形破坏仍须手动修复。'
   );
   define(
     'earthquake',

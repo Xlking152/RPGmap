@@ -55,6 +55,7 @@ export function featureControlTitle(feature, featureState) {
   const name = String(feature?.name ?? feature?.id ?? 'Feature');
   if (!featureState) return name;
   if (featureState.destroyed) return `${name} · 已摧毁`;
+  if (featureState.locked && !featureState.open) return `${name} · 已上锁 · 主持人可打开`;
   return featureState.open
     ? `${name} · 已打开 · 点击关闭`
     : `${name} · 已关闭 · 点击打开`;

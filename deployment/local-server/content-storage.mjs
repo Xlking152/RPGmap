@@ -23,10 +23,18 @@ async function readContentRecord(directory, id) {
   }
 }
 
-export async function prepareContentUpgrade(state, directory) {
+export async function prepareContentUpgrade(state, directory, archived = []) {
   const prepared = await prepareInlineImageMigration(state);
   const replacements = {};
-  for (const { bytes, ...record } of prepared.records) {
+  const embedded=[];
+  for(const {reference,blob} of archived) {
+    const bytes=Buffer.from(await blob.arrayBuffer()),id=hash(bytes);
+    const item=inspectContent(bytes,blob.type);
+    if(reference!==item.kind+':'+id)fail('archive_content_hash_mismatch');
+    embedded.push({...item,id,bytes});
+  }
+  const incoming=prepared.records.concat(embedded);
+  for (const { bytes, ...record } of incoming) {
     let existing;
     try {
       existing = await readContentRecord(directory, record.id);
@@ -35,7 +43,7 @@ export async function prepareContentUpgrade(state, directory) {
       if (existing.type !== record.type) fail('content_corrupt');
     } else replacements[`uploads/content/${record.id}.content`] = Buffer.from(JSON.stringify({ ...record, data: Buffer.from(bytes).toString('base64') }));
   }
-  const staged = new Set(prepared.records.map(record => `asset:${record.id}`));
+  const staged = new Set(incoming.map(record => (record.kind||'asset')+':'+record.id));
   for (const reference of collectContentReferences(prepared.state).keys()) {
     if (staged.has(reference)) continue;
     const [kind, id] = reference.split(':');

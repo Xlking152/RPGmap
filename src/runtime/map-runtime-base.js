@@ -168,10 +168,10 @@ export async function startMapRuntimeBase({
           const unsubSelect = api.on?.('token:select', (event) => {
             const tokenId = event?.detail?.tokenId || event?.detail?.id;
             const token = tokenId ? api.tokens?.get?.(tokenId) : null;
-            if (token) api.floors?.syncFromToken?.(token);
+            if (token) api.floors?.syncFromToken?.(token,true);
           });
           const followFloor = ({ detail }) => {
-            const primary = api.selection?.getPrimaryTokenId?.();
+            const primary = api.selection?.getPrimaryTokenId?.() || api.vision?.getSource?.();
             if (!primary || primary !== detail?.tokenId || !detail.fields?.includes('floorId')) return;
             const token = api.tokens?.get?.(primary);
             if (token) api.floors?.syncFromToken?.(token);

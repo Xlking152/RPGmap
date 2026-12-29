@@ -1,0 +1,11 @@
+{
+  "id": "kit-slate",
+  "purpose": "灰青城砖",
+  "material": "brick",
+  "source": "RPGmap v4.4.0 P5.5 · wall",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": true,
+  "blocksMovement": true,
+  "blocksVision": true
+}

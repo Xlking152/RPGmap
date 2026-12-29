@@ -11,6 +11,19 @@ import { RulesetPackageStore } from './ruleset-store.mjs';
 import { ManagedWorldStore, writeManagedJson, ensureManagedDirectory } from './managed-worlds.mjs';
 import { importLegacyDirectory } from './legacy-import.mjs';
 import { inspectContentPackage } from './package-inspection.mjs';
+import { PROJECT_BYTES } from '../../src/map-editor/project.js';
+import { buildProjectArchive } from '../../src/map-editor/export.js';
+import { studioRequest } from '../../src/map-editor/rehearsal.js';
+import { blueprintStudioRequest } from './blueprint-studio.mjs';
+import { createDesignSync } from './design-sync.mjs';
+import { requiredDesigns, packDesignFiles, installDesignFiles, matchesDesign } from './design-files.mjs';
+import { designExportKey } from '../../src/scene/design-references.js';
+import { readContentArchive, MAX_ARCHIVE_BYTES } from '../../src/content/archive.js';
+import { previewEnvironment } from '../../src/scene/environment-change.js';
+import { previewPreset } from '../../src/scene/environment-presets.js';
+import { inspectEditorImage } from '../../src/map-editor/image-source.js';
+import { editorMaterials } from './map-materials.mjs';
+import { MAX_IMAGE_BYTES } from '../../src/content/image.js';
 import { listRulesets, rulesetRegistry, setActiveRuleset } from '../../src/ruleset/index.js';
 import { bindWorldRules } from '../../src/ruleset/context.js';
 import { resolveWorldRulesetReference } from '../../src/world/package-upgrades.js';
@@ -72,6 +85,7 @@ import {
   describeVisionForToken,
   describeServerVision,
   motionPathPreciselyVisible,
+  playerActionReceipt,
   projectStateForAudience,
   advanceFogProjectionMetadata,
   advancePublicChatProjectionMetadata,
@@ -125,10 +139,11 @@ import { emptyExploration, validateExploration, enqueueExploration, explorationD
 import { createExplorationFogSender } from './exploration-fog-transfer.mjs';
 import { createMcpHttpHandler } from '../../mcp/index.mjs';
 import { resolveTokenActor } from '../../src/token/actor.js';
-import { applySpellCastToState, isSupportedSpell } from '../../src/actions/spell-cast.js';
+import { applySpellCastToState, isSupportedSpell, previewSpellCast } from '../../src/actions/spell-cast.js';
 import { isOpportunity, prepareWeaponCast } from '../../src/actions/weapon-attack.js';
 import { prepareReactions } from '../../src/actions/reaction-window.js';
 import { dismissResolution } from '../../src/actions/resolution.js';
+import { retainResolution } from '../../src/world/settlements.js';
 import { retainChat } from '../../src/chat/model.js';
 import { attackRollSummary } from '../../src/actions/attack-summary.js';
 import { DICE_MODES, formatRollSummary, rollWithRules } from '../../src/dice/index.js';
@@ -149,7 +164,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const MANAGEMENT_ROOT = path.resolve(process.env.RPGMAP_DATA_DIR || process.env.RPGMAP_PACKAGE_DATA_DIR || path.join(ROOT, 'data'));
 const MANAGED = Boolean(process.env.RPGMAP_DATA_DIR);
 const MANAGER_SECRET = String(process.env.RPGMAP_MANAGER_SECRET || '');
-const mapPackages = await new MapPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'maps') }).initialize();
+const mapPackages = await new MapPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'maps') }).initialize({ allowDamaged: MANAGED });
 const bundledMaps = createBundledMapManager({
   bundledDir: process.env.RPGMAP_BUNDLED_MAPS_DIR || '',
   stateFile: path.join(MANAGEMENT_ROOT, 'config', 'bundled-content.json'),
@@ -470,6 +485,7 @@ if (loadedAccess !== undefined) {
 let upgradeRequired = loadedAccess !== undefined && JSON.stringify(access) !== JSON.stringify(loadedAccess);
 let upgradeContents = {};
 let recoveryOnly = false;
+let recoveryCode = 'ruleset_recovery_required';
 const startupWorld = world.state?.preferences?.worldV2;
 if (startupWorld?.ruleset || !serverRuleset && world.state) {
   const reference = startupWorld?.ruleset ? resolveWorldRulesetReference(startupWorld) : listBuiltInRulesets()[0];
@@ -486,6 +502,23 @@ if (startupWorld?.ruleset || !serverRuleset && world.state) {
     world = { ...world, state: null };
     access = createAccessState();
     upgradeRequired = false;
+  }
+}
+if (world.state) {
+  try {
+    if (managedWorlds.missingMaps(startupWorld).length) {
+      throw Object.assign(Error('地图或修正依赖的已安装版本不匹配。'), { code:'map_package_not_found' });
+    }
+  } catch (error) {
+    if (!MANAGED) throw error;
+    // Do not rewrite a checkpoint whose active or historical maps cannot be
+    // resolved. Leave setup and recovery available for the host.
+    console.warn('地图依赖缺失，请从管理页恢复地图或备份。',error.code||error.message);
+    recoveryCode='map_recovery_required';
+    recoveryOnly=true;
+    world={...world,state:null};
+    access=createAccessState();
+    upgradeRequired=false;
   }
 }
 const servingWorldId = recoveryOnly ? null : WORLD_ID;
@@ -1041,7 +1074,7 @@ function projectResultsForSession(results, projectedState, session) {
   const visible = visibleResultIds(projectedState);
   const scoped = projectedState?.preferences?.worldV2;
   return (results || []).filter(result => {
-    if (result?.action === 'scene.trigger' || result?.action === 'scene.party') return false;
+    if (result?.action?.startsWith('scene.area.')||result?.action === 'scene.field'||result?.action === 'scene.trigger' || result?.action === 'scene.party') return false;
     // Duplicate ACKs use the same cache for every session. A settings write
     // contains the entire GM reaction roster, including other characters.
     if (result?.action === 'world.settings.patch') return false;
@@ -1080,6 +1113,15 @@ function projectResultsForSession(results, projectedState, session) {
     const { action, sceneId, resolutionId, status, casterTokenId, spellId } = result;
     return { action, sceneId, resolutionId, status, casterTokenId, spellId };
   });
+}
+// A player may lose the caster while GM review or a spell reaction is open.
+function checkGroundControl(data) {
+  const intent = data.groundIntent;
+  if (intent?.role !== 'player') return;
+  const owner = {role:'player', userId:intent.userId, identityStatus:'active'};
+  const current = resolveSceneContext(world.state.preferences.worldV2,owner);
+  if (current.scene.id !== data.sceneId || !sessionControlsToken(owner,data.caster.tokenId,current))
+    operationDenied('action_caster_forbidden', '申请人已失去该角色或场景的操作权限，请驳回申请。');
 }
 function spellContextForSession(session, casterTokenId) {
   const spellSender = { id: session.userId || session.id, name: publicSession(session).name, role: session.role };
@@ -2278,6 +2320,33 @@ async function createRecoveryPoint({ sceneId = null, reason = 'manual' } = {}) {
   if (sceneId && !world.state.preferences.worldV2.scenes.some(scene => scene.id === sceneId)) throw Object.assign(new Error('scene_not_found'), { code: 'scene_not_found' });
   return managedWorlds.backup({ worldId: WORLD_ID, snapshot: durableWorld(world), access, sceneId, reason });
 }
+const synchronizeDesign = createDesignSync({
+  maps:mapPackages,
+  backup:sceneId=>createRecoveryPoint({sceneId,reason:'before-map-design'}),
+  async commit(snapshot,scene,entry) {
+    if (world !== snapshot || worldTransitionPending || shuttingDown) throw Error('世界已变更，请重新预览。');
+    const state=structuredClone(snapshot.state);
+    const w=state.preferences.worldV2;
+    w.scenes[w.scenes.findIndex(s=>s.id===scene.id)]=scene;
+    w.updatedAt=entry.time;
+    projectWorldOperationState(state);
+    assertCanonicalWorldState(state);
+    const next={...snapshot,state,revision:entry.revision,updatedAt:entry.time};
+    await persistWorldCommit(next,snapshot.state,'design-'+entry.id);
+    world=next;
+    // Only a full, audience-filtered handoff can change the immutable map
+    // descriptor. Never replay a patch or a saved move against the old plan.
+    movementHistory.clear();
+    discardResumeHistory();
+    cancelInactivePortal();
+    for (const [socket,session] of sessions) {
+      if (session.role!=='gm' && session.identityStatus!=='active') continue;
+      try { sendAudienceSnapshot(socket,session,'scene.design'); }
+      catch { socket.destroy(); }
+    }
+  },
+});
+
 async function handlePackageRequest(req, res, url) {
   const match = /^\/api\/packages\/(maps|rulesets)(?:\/([^/]+)\/([^/]+)(?:\/(?:content\/([a-f0-9]{64})\/)?files\/(.+))?)?$/.exec(url.pathname);
   if (!match && url.pathname.startsWith('/api/packages/rulesets/')) {
@@ -2287,7 +2356,11 @@ async function handlePackageRequest(req, res, url) {
   if (!match) return false;
   if (!['GET', 'HEAD'].includes(req.method)) { sendJson(res, 405, { error: 'method_not_allowed' }); return true; }
   const store = match[1] === 'maps' ? mapPackages : rulePackages;
-  if (!match[2]) { sendJson(res, 200, { [match[1]]: store.list() }); return true; }
+  if (!match[2]) {
+    const w=world?.state?.preferences?.worldV2;
+    sendJson(res,200,{[match[1]]:store===mapPackages ? store.playableMaps(w?.scenes,w?.environmentPresets) : store.list()});
+    return true;
+  }
   const reference = { id: decodeURIComponent(match[2]), version: decodeURIComponent(match[3]) };
   const file = match[5] && decodeURIComponent(match[5]);
   if (store === rulePackages) {
@@ -2312,7 +2385,8 @@ async function handlePackageRequest(req, res, url) {
     }
   } else if (file) {
     // An older installed archive can still have models in its immutable inventory.
-    if (match[4] || /\.glb$/i.test(file)) sendJson(res, 404, { error: 'map_package_file_not_found' });
+    if (match[4] || /\.glb$/i.test(file) || file==='manifest.json' && reference.id.startsWith('editor-'))
+      sendJson(res, 404, { error: 'map_package_file_not_found' });
     else await servePublicFile(req, res, store.file(reference, file));
   } else await sendInstalledMap(req, res, store.get(reference));
   return true;
@@ -2326,7 +2400,7 @@ async function handleManagementRequest(req, res, url) {
   const route = url.pathname, method = req.method;
   const activeSnapshot = recoveryOnly ? null : world;
   if (route === '/api/manage/catalog' && method === 'GET') {
-    const backups = await managedWorlds.backups();
+    const { backups, unreadableBackups } = await managedWorlds.backupCatalog();
     const roots = await managedWorlds.rulesetReferences({ activeSnapshot, backups });
     for (const rule of rulePackages.list()) {
       const refs = await roomContent.cardStore.rulesetReferences(rule).catch(() =>
@@ -2342,10 +2416,15 @@ async function handleManagementRequest(req, res, url) {
     const worlds = [];
     for (const entry of managedWorlds.list()) {
       const stored = entry.id === servingWorldId ? world : JSON.parse(await readFile(path.join(managedWorlds.worldDirectory(entry.id), 'world.json'), 'utf8'));
-      const current = stored.state?.preferences?.worldV2;
+      const current = recoveryOnly && entry.id===WORLD_ID ? startupWorld : stored.state?.preferences?.worldV2;
       // The manager only needs package references, never a second copy of scene contents.
       const bound = current?.ruleset ? resolveWorldRulesetReference(current) : entry.ruleset;
       const missingDependencies = [];
+      try {
+        missingDependencies.push(...managedWorlds.missingMaps(current));
+      } catch {
+        missingDependencies.push({id:'场景',version:'地图修正',code:'需要恢复完整备份'});
+      }
       if (bound && !rulesets.some(item => same(item, bound) && (!bound.fingerprint || item.fingerprint === bound.fingerprint))) {
         const issue = unavailableRulesets.find(item => same(item, bound));
         missingDependencies.push({ id: bound.id, version: bound.version, code: issue?.code ?? 'ruleset_package_missing' },
@@ -2356,20 +2435,123 @@ async function handleManagementRequest(req, res, url) {
         backups: backups.filter(item => item.record.worldId === entry.id).map(({ record }) => ({ id: record.id, createdAt: record.createdAt, reason: record.reason,
           accessCount: Array.isArray(record.access?.users) ? record.access.users.length : null })) });
     }
-    sendJson(res, 200, { maps: mapPackages.list(), bundledMaps: await bundledMaps.listStatus(), rulesets, unavailableRulesets, worlds,
+    sendJson(res, 200, { maps: mapPackages.list(), unavailableMaps:mapPackages.unavailable(), bundledMaps: await bundledMaps.listStatus(), rulesets, unavailableRulesets, worlds, unreadableBackups,
       activeWorldId: recoveryOnly ? null : managedWorlds.activeId(), connection: managementConnection() });
     return true;
   }
-  const bytes = method === 'POST' ? await requestBody(req) : null;
+  if (method === 'POST' && route === '/api/manage/maps/inspect-image') {
+    const contents = await requestBody(req, MAX_IMAGE_BYTES);
+    try {
+      const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      sendJson(res, 200, inspectEditorImage(contents, mime === 'application/octet-stream' ? '' : mime));
+    } catch (error) {
+      sendJson(res, 400, { error:'invalid_map_image', message:error.message });
+    }
+    return true;
+  }
+  if (method === 'GET' && route === '/api/manage/maps/materials') {
+    try {
+      const result = await editorMaterials(url.searchParams.get('id'));
+      sendJson(res, result ? 200 : 404, result || { message:'找不到这张素材，请换用本地图片。' });
+    } catch {
+      sendJson(res, 503, { message:'制图素材库不可用，仍可使用内置颜色或导入本地图片。' });
+    }
+    return true;
+  }
+  const designAuthorized=()=>!worldTransitionPending && !shuttingDown &&
+    [...sessions.values()].some(s=>s.role==='gm' && s.identityStatus==='active' && s.contentToken &&
+      req.headers.authorization==='Bearer '+s.contentToken);
+  if (method === 'POST' && route === '/api/manage/worlds/design-files') {
+    if (!designAuthorized()) { sendJson(res,403,{error:'gm_required'});return true; }
+    let input;
+    try {input=JSON.parse((await requestBody(req,5*1024*1024)).toString('utf8'))}
+    catch {sendJson(res,400,{error:'invalid_map_design'});return true}
+    const payload=await managementTransaction(async()=>{
+      const w=world.state?.preferences?.worldV2;
+      if(!designAuthorized()||!w||w.id!==input?.worldId||
+        JSON.stringify(input.revisions)!==JSON.stringify(designExportKey(w)))
+        throw Object.assign(Error('场景修正记录已变化，请重新导出。'),{code:'map_design_changed'});
+      return packDesignFiles(mapPackages,requiredDesigns(w));
+    });
+    res.writeHead(200,{'Content-Type':'application/zip','Content-Length':payload.length,'Cache-Control':'no-store'});
+    res.end(payload);
+    return true;
+  }
+  if (method === 'POST' && route === '/api/manage/worlds/design') {
+    if (!designAuthorized()) { sendJson(res,403,{error:'gm_required',message:'须以 GM 身份进入当前场景。'});return true; }
+    const bytes=await requestBody(req,2*PROJECT_BYTES+65536);
+    try {
+      const input=JSON.parse(bytes.toString('utf8'));
+      const result=await managementTransaction(()=>{
+        if (input?.kind==='preview' && pendingPortal?.sceneId===input.sceneId)
+          throw Error('请先处理本场景正在等待的进出申请，再同步地图。');
+        return synchronizeDesign(world,input,{authorize:designAuthorized});
+      });
+      sendJson(res,200,result);
+    } catch(e) {
+      sendJson(res,400,{error:'map_design_failed',message:e instanceof SyntaxError?'请使用地图工程文件。':e.message});
+    }
+    return true;
+  }
+  if (method === 'POST' && route === '/api/manage/worlds/environment-preview') {
+    const contents = await requestBody(req, 3 * 1024 * 1024);
+    try {
+      const input=JSON.parse(contents.toString('utf8'));
+      const w=world.state?.preferences?.worldV2;
+      const scene=w?.scenes.find(s=>s.id===w.activeSceneId);
+      if(!scene||worldTransitionPending||w.id!==input.worldId||scene.id!==input.sceneId||!managerAuthenticated(req))
+        throw Error('当前世界、场景或权限已变化，请重新选择。');
+      const map=visionMapForScene(scene);
+      const plan=input.preset?previewPreset(w,scene,map,input.preset):previewEnvironment(scene,map,input.environment,input.resolutionId,w);
+      if(plan.event)delete plan.event.anchors;
+      sendJson(res,200,plan);
+    } catch(error) {
+      sendJson(res,400,{error:'invalid_environment_preview',message:error instanceof SyntaxError?'选区格式无效。':error.message});
+    }
+    return true;
+  }
+  if (method === 'POST' && route === '/api/manage/maps/studio') {
+    const contents = await requestBody(req, PROJECT_BYTES);
+    try {
+      const body = JSON.parse(contents.toString('utf8'));
+      sendJson(res,200,await (body?.kind === 'blueprint' ? blueprintStudioRequest(body) : studioRequest(body)));
+    } catch (error) {
+      sendJson(res,400,{error:'invalid_studio_request',message:error instanceof SyntaxError ? '工程格式无效。' : error.message});
+    }
+    return true;
+  }
+  // Export has no installation, World, or filesystem side effects. Only the
+  // authenticated manager can ask for the standard assembler.
+  if (method === 'POST' && route === '/api/manage/maps/export-project') {
+    const contents = await requestBody(req, PROJECT_BYTES);
+    let archive;
+    try {
+      archive = await buildProjectArchive(JSON.parse(contents.toString('utf8')));
+    } catch (error) {
+      sendJson(res, 400, { error: 'invalid_map_project', message: error instanceof SyntaxError ? '工程格式无效。' : error.message });
+      return true;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': archive.length,
+      'Content-Disposition': 'attachment; filename="map.rpgmap"', 'Cache-Control': 'no-store' });
+    res.end(archive);
+    return true;
+  }
+  const importZip=method==='POST' && route==='/api/manage/worlds/import' && req.headers['content-type']==='application/zip';
+  const bytes = method === 'POST' ? await requestBody(req,importZip?MAX_ARCHIVE_BYTES:undefined) : null;
   if (method === 'POST' && ['/api/manage/maps/inspect', '/api/manage/rulesets/inspect'].includes(route)) {
     const preview = inspectContentPackage(route.includes('/maps/') ? 'map' : 'ruleset', bytes);
     sendJson(res, 200, preview.kind === 'map' ? preview : { ...preview, ...rulePackages.preflight(preview) });
     return true;
   }
-  const input = bytes && bytes.length && !['/api/manage/maps', '/api/manage/rulesets', '/api/manage/maps/inspect', '/api/manage/rulesets/inspect'].includes(route) ? JSON.parse(bytes.toString('utf8')) : null;
+  let archive;
+  if (importZip) {
+    try {archive=readContentArchive(bytes)}
+    catch {sendJson(res,400,{error:'invalid_world_archive',message:'无法读取世界压缩包，请选择完整的导出文件。'});return true}
+  }
+  const input = archive?.state ?? (bytes && bytes.length && !['/api/manage/maps', '/api/manage/rulesets', '/api/manage/maps/inspect', '/api/manage/rulesets/inspect'].includes(route) ? JSON.parse(bytes.toString('utf8')) : null);
   const output = await managementTransaction(async () => {
     if (worldTransitionPending) throw Object.assign(new Error('world_transition_pending'), { code: 'world_transition_pending' });
-    if (route === '/api/manage/maps' && method === 'POST') return mapPackages.install(bytes);
+    if (route === '/api/manage/maps' && method === 'POST') return mapPackages.install(bytes, { repair:true });
     if (route === '/api/manage/maps/restore-bundled' && method === 'POST') return bundledMaps.restore(input || {});
     if (route === '/api/manage/rulesets' && method === 'POST') return rulePackages.install(bytes);
     if (['/api/manage/maps', '/api/manage/rulesets'].includes(route) && method === 'DELETE') {
@@ -2392,7 +2574,6 @@ async function handleManagementRequest(req, res, url) {
       const deletingActive = targetWorldId === servingWorldId;
       if (deletingActive) {
         explorationClosed = true;
-        worldCheckpoint.close();
         worldTransitionPending = true;
       }
       let removed;
@@ -2406,18 +2587,28 @@ async function handleManagementRequest(req, res, url) {
         throw error;
       }
       if (deletingActive) {
+        // A checkpoint runs on the same messageChain as this transaction.
+        // No save can overlap removal. Close it only after successful removal
+        // so a rejected request cannot disable all subsequent WAL compaction.
+        worldCheckpoint.close();
         world = { ...world, state: null, exploration: emptyExploration(), recentStatusOperations: [] };
       }
       return { ...removed, restartRequired: deletingActive };
     }
     if (route === '/api/manage/worlds/import' && method === 'POST') {
       const incoming = input?.state || input;
-      const content = await prepareContentUpgrade(incoming, path.join(STORAGE.uploadsDir, 'content'));
+      const content = await prepareContentUpgrade(incoming, path.join(STORAGE.uploadsDir, 'content'),archive?.records);
       const reference = resolveWorldRulesetReference(incoming?.preferences?.worldV2);
       const rule = await rulePackages.get(reference);
       const state = migrateWorldSchema3State(migrateLegacySceneFeatureStates(content.state).state, { statusDefinitions: rule.statuses?.definitions }).state;
+      if (archive?.designFiles) {
+        assertWorldState(state);
+        await validateImportedCards(rule,state.preferences.worldV2);
+        const incomingDesigns=requiredDesigns(state.preferences.worldV2);
+        await managedWorlds.validateDependencies(state,{incomingDesigns});
+        await installDesignFiles(mapPackages,archive.designFiles,incomingDesigns);
+      } else await validateImportedCards(rule,state.preferences.worldV2);
       await managedWorlds.validateDependencies(state);
-      await validateImportedCards(rule,state.preferences.worldV2);
       // Blobs are immutable; publishing before the World leaves no dangling live reference.
       await publishManagedContentReplacements(path.join(MANAGEMENT_ROOT, 'uploads', 'content'), content.replacements);
       return managedWorlds.import(input?.state ? { ...input, state } : state);
@@ -2558,6 +2749,7 @@ const createRoomMcp = (ruleset, compendiumStore) => createMcpHttpHandler({
       const applied = operations.length === 1 && operations[0].type === 'actor.edit.review'
         ? reviewActorEdit(operations[0].payload, { id: 'mcp-agent', name: sourceLabel, role: 'gm' }, now)
         : await applyWorldOperationsAsync(world.state, operations, {
+        operationId,
         now,
         seedSceneTriggers,
         isCanonicalData: assertCanonicalWorldState.isImmutableData,
@@ -2680,7 +2872,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleManagementRequest(req, res, url)) return;
     if (recoveryOnly && (url.pathname.startsWith('/api/') || url.pathname === '/mcp')
       && !['/api/health', '/api/version', '/api/multiplayer'].includes(url.pathname)) {
-      return sendJson(res, 503, { error: 'ruleset_recovery_required' });
+      return sendJson(res, 503, { error: recoveryCode });
     }
     if (await handleMcpRequest(req, res, url)) return;
     if (await contentStorage.handle(req, res, sendJson)) return;
@@ -2727,7 +2919,15 @@ const server = http.createServer(async (req, res) => {
     }
   } catch (error) {
     console.error('[RPGmap] request failed:', error);
+    const message={
+      invalid_map_design:'地图修正记录与附带的地图不一致。请从原世界重新导出完整存档。',
+      map_design_changed:'地图修正记录已变化，请重新导出。',
+      map_design_corrupt:'地图或所需的贴图缺失，请先恢复原地图或备份。',
+      backup_map_invalid:'恢复点缺少匹配的地图版本，当前世界未更改。',
+      map_package_not_found:'请先在地图库安装缺少的地图和对应版本。'
+    }[error.code];
     if (!res.headersSent) sendJson(res, error.code ? 400 : 500, { error: error.code || 'internal_server_error',
+      ...(message&&req.url?.startsWith('/api/manage/worlds/')&&{message}),
       ...(error.details ? { details: error.details } : {}) });
     else res.end();
   }
@@ -3515,6 +3715,30 @@ server.on('upgrade', (req, socket) => {
       });
     }
 
+    if (message?.type === 'action.ground.preview') {
+      const operationId=String(message.operationId||'').slice(0,160);
+      const deny=(code,detail)=>sendSocket(socket,{type:'action.ground.preview.denied',operationId,code,message:detail});
+      if(!world.state || session.role!=='gm' && session.identityStatus!=='active')
+        return deny('identity_pending','请先连接已获授权的场景。');
+      const payload=message.payload;
+      if(!payload?.ground || payload.resolutionId!=null || payload.groundGuard!=null)
+        return deny('invalid_spell_ground','请重新选择地图法术和落点。');
+      try {
+        const scope=resolveSceneContext(world.state.preferences.worldV2,session);
+        assertCurrentScene(scope,payload.sceneId,true);
+        authorizeOperations(session,[{type:'scene.spell.cast',payload}],scope);
+        const access=spellContextForSession(session,payload.casterTokenId);
+        if(session.role!=='gm' && !access.spellVisibleTokenIds?.has(payload.casterTokenId))
+          return deny('action_caster_forbidden','无法使用该施法者。');
+        const {ground,targetIds,errors}=previewSpellCast(sceneOperationState(scope.sceneId),payload,{
+          mapPackage:visionMapForScene(scope.scene),ruleset:serverRuleset,
+          source:{role:session.role,userId:session.userId},...access});
+        return sendSocket(socket,{type:'action.ground.preview.ack',operationId,ground,targetIds,errors});
+      }catch(error){
+        return deny(error.code||'invalid_spell_ground',error.message||'无法核对施法落点。');
+      }
+    }
+
     if (message?.type === 'action.cast') {
       const operationId = String(message.operationId || '').trim().slice(0, 160) || `action-${randomUUID()}`;
       const denyCast = (code, detail) => sendSocket(socket, {
@@ -3526,17 +3750,24 @@ server.on('upgrade', (req, socket) => {
       if (!world.state) {
         return denyCast('world_uninitialized', 'World 尚未初始化，无法施放技能');
       }
+      if (message.ground!=null || message.groundGuard!=null || message.groundAvoidIds!=null)
+        return denyCast('invalid_spell_ground','请通过地图施法入口核对落点。');
       const completed = completedStatusOperations.get(operationId);
-      if (completed) {
-        const record = completed.results?.[0] || {};
-        if (session.role !== 'gm' && (record.action !== 'action.cast' || !sameSceneAudience(session, record.sceneId)))
+      // The bounded transport cache can expire before a delayed retry. Only
+      // return the original minimal acknowledgement to its current audience.
+      const stored = world.state.preferences.worldV2?.resolutionBook?.find(r=>r.request?.operationId===operationId);
+      if (completed||stored) {
+        const record = stored?{action:'action.cast',sceneId:stored.sceneId,resolutionId:stored.id,status:stored.status}:completed.results?.[0] || {};
+        if (session.role !== 'gm' && (record.action !== 'action.cast' || !sameSceneAudience(session, record.sceneId)
+          || !stored?.request?.userId || stored.request.userId !== session.userId
+          || !sessionControlsToken(session,stored.request.casterTokenId)))
           return denyCast('scene_not_active', '操作与当前场景不一致');
         return sendSocket(socket, {
           type: 'action.cast.ack',
           operationId,
           duplicate: true,
           revision: world.revision,
-          committedRevision: completed.revision,
+          committedRevision: stored?.request.revision??completed?.revision,
           resolutionId: record.resolutionId || null,
           status: record.status || null,
         });
@@ -3654,7 +3885,20 @@ server.on('upgrade', (req, socket) => {
         }
         actionDef = maneuver;
       }
-      if (precise && explicitTargetIds.some(id => !precise.has(id))) return denyCast('invalid_action_target', '请选择当前场景可见棋子');
+      // Legacy single-floor area and multi-target actions follow the same
+      // selection rules as routed scenes. Otherwise a hidden bystander changes
+      // both the ACK shape and whether the combat message is projected.
+      // Old single-target sheets can cast before selecting a vision source.
+      // Compute a one-off view from the already authorized caster. A known ID
+      // or a public token alone is not evidence of precise visibility.
+      const legacyDirect = session.role !== 'gm' && !precise && !session.visionSourceTokenId
+        && actionDef.targeting?.mode === 'single' && explicitTargetIds.length === 1
+        && casterToken?.placement === 'map' && casterToken.vision?.enabled !== false && !casterToken.hidden;
+      const viewer = legacyDirect ? { ...session, visionSourceTokenId: casterTokenId } : session;
+      const selectable = precise || (session.role !== 'gm'
+        ? spellContextForSession(viewer, casterTokenId).spellVisibleTokenIds : null);
+      if (selectable && explicitTargetIds.some(id => !selectable.has(id))) return denyCast('invalid_action_target', '请选择当前场景可见棋子');
+      const targetScene = !precise && selectable ? { ...activeScene, tokens: activeScene.tokens.filter(t => selectable.has(t.id)) } : activeScene;
       const opportunity = weaponCast && isOpportunity(serverRuleset, actionDef, message.situationalModifiers);
       if (offTurn && !opportunity) return locked();
       const validPoint = raw => (
@@ -3700,7 +3944,7 @@ server.on('upgrade', (req, socket) => {
         targetPoint: castTargetPoint,
         headingDeg: castHeadingDeg,
         explicitTargetIds,
-        scene: activeScene,
+        scene: targetScene,
         actorsById,
         mapPackage: activeMap,
       });
@@ -3762,7 +4006,7 @@ server.on('upgrade', (req, socket) => {
             targetPoint: castTargetPoint,
             headingDeg: castHeadingDeg,
             explicitTargetIds,
-            scene: activeScene,
+            scene: targetScene,
             terrainScene: scope.scene,
             actorsById,
             statusDefinitions: canonicalWorld.statusDefinitions || [],
@@ -3826,6 +4070,10 @@ server.on('upgrade', (req, socket) => {
           retainChat(chatMessages);
           finalState.preferences.chatSystem.messages = chatMessages;
         }
+        retainResolution(finalState.preferences.worldV2,finalResolution,{
+          operationId,revision:world.revision+1,
+          ...(session.role!=='gm'&&{userId:session.userId,casterTokenId}),
+        });
         restoreSceneSelection(finalState);
         assertCanonicalWorldState(finalState);
       } catch (error) {
@@ -3877,12 +4125,25 @@ server.on('upgrade', (req, socket) => {
         });
       }
       if (session.role !== 'gm') {
-        const allowed = visibleResultIds(audienceStateFor(session));
-        finalResolution = structuredClone(finalResolution);
+        const audience = audienceStateFor(session);
+        const allowed = visibleResultIds(audience);
+        finalResolution = structuredClone(playerActionReceipt(finalResolution));
         delete finalResolution.undoSnapshot;
         delete finalResolution.reactionWindow;
         delete finalResolution.pendingCastStatuses;
-        for (const target of finalResolution.targets || []) {
+        if ((finalResolution.targets || []).some(t => !visiblePreciseToken(audience, t.tokenId || t.targetId))) {
+          // A partial target list or aggregate would reveal a hidden group.
+          // Legacy single-floor direct casts can have no projected view at
+          // all. Return only the caster's own action and roll for the one
+          // explicitly requested opponent, never a name, card or applied HP.
+          const [id] = explicitTargetIds, [target] = finalResolution.targets;
+          const direct = legacyDirect && finalResolution.targets.length === 1 && String(target.tokenId || target.targetId) === id;
+          finalResolution = { sceneId:scope.sceneId, resolutionId, status:finalResolution.status, mode:resolutionMode,
+            ...(direct && {action:{id:actionDef.id,name:actionDef.name},targets:[{tokenId:id,totalDamage:target.totalDamage}]}) };
+          summary = direct ? {} : null;
+        } else for (const target of finalResolution.targets || []) {
+          // A precisely visible opponent may still have a private sheet.
+          // Keep the caster's own roll, never the applied HP delta.
           if (allowed.tokens.has(String(target.tokenId || target.targetId))) continue;
           delete target.beforeHealth;
           delete target.afterHealth;
@@ -3972,8 +4233,10 @@ server.on('upgrade', (req, socket) => {
           msg.text = formatActionSummaryText(finalResolution);
         } else {
           const activeMap = visionMapForScene(scope.scene) || { metersPerUnit: 1, features: [] };
+          checkGroundControl(targetMessage.data);
           const appliedAction = applyActionResolutionToState(reviewState, targetMessage.data, {
             now,
+            groundAvoidIds: message.groundAvoidIds,
             ruleset: serverRuleset,
             mapPackage: activeMap,
             source: { role: 'gm', userId: session.userId, authoritativeAction: true },
@@ -3990,6 +4253,7 @@ server.on('upgrade', (req, socket) => {
             msg.text = formatActionSummaryText(finalResolution);
           }
         }
+        retainResolution(finalState.preferences.worldV2,finalResolution);
         restoreSceneSelection(finalState);
         assertCanonicalWorldState(finalState);
       } catch (error) {
@@ -4078,10 +4342,15 @@ server.on('upgrade', (req, socket) => {
         && item?.data?.kind === 'action-resolution'
         && String(item?.data?.resolutionId || '') === resolutionId
       ));
-      if (targetMessageIndex < 0) {
+      // Direct casts have private receipts even after a clear or automatic
+      // trim. Only use this route for those casts. World operations have
+      // their own additional occupancy and resource checks.
+      const receipt = targetMessageIndex < 0 && world.state.preferences.worldV2?.resolutionBook
+        ?.find(r=>r.id===resolutionId && r.request && r.status==='applied');
+      const targetMessage = existingMessages[targetMessageIndex] || (receipt?.undo && {data:receipt.undo});
+      if (!targetMessage) {
         return denyUndo('resolution_not_found', `未找到战报记录：${resolutionId}`);
       }
-      const targetMessage = existingMessages[targetMessageIndex];
       if (targetMessage.data?.status !== 'applied') {
         return denyUndo('resolution_not_applied', `仅允许撤回已结算战报（当前状态：${targetMessage.data?.status}）`);
       }
@@ -4090,8 +4359,10 @@ server.on('upgrade', (req, socket) => {
       let finalResolution;
       let summary;
       try {
+        if(targetMessage.data.undoSnapshot?.areaSceneId)return denyUndo('area_undo_required','请从范围结算或环境编辑撤销。');
         const scope = reviewScene(session, message, targetMessage.data.sceneId ?? targetMessage.data.undoSnapshot?.areaSceneId);
         const reverted = revertActionResolutionInState(sceneOperationState(scope.sceneId), targetMessage.data, {
+          mapPackage: visionMapForScene(scope.scene),
           refundResources,
           now,
           ruleset: serverRuleset,
@@ -4122,6 +4393,7 @@ server.on('upgrade', (req, socket) => {
           channel: 'scene', sceneId: scope.sceneId,
         });
         retainChat(finalState.preferences.chatSystem.messages);
+        retainResolution(finalState.preferences.worldV2,finalResolution);
         restoreSceneSelection(finalState);
         assertCanonicalWorldState(finalState);
       } catch (error) {
@@ -4462,7 +4734,7 @@ server.on('upgrade', (req, socket) => {
       }
 
       // Check before duplicate ACK lookup, including translated document writes.
-      if (session.role !== 'gm' && envelope.operations.some(operation => operation.type === 'scene.trigger')) {
+      if (session.role !== 'gm' && envelope.operations.some(operation => operation.type === 'scene.trigger'||operation.type==='scene.field')) {
         return sendWorldOperationDenied(socket, message, 'scene_trigger_gm_only', '仅 GM 可编辑场景触发器');
       }
 
@@ -4480,6 +4752,12 @@ server.on('upgrade', (req, socket) => {
 
       if (!world.state) {
         return sendWorldOperationDenied(socket, message, 'world_uninitialized', 'World 尚未初始化，必须先由 GM 创建完整 World');
+      }
+      if (envelope.baseRevision !== world.revision) {
+        const last=resolveSceneContext(world.state.preferences.worldV2,session).scene?.mapDesign?.history?.at(-1);
+        if (last && last.revision<=world.revision && envelope.baseRevision<last.revision) {
+          return sendWorldOperationDenied(socket,message,'map_design_changed','地图设计已修正，请在新地图上重新选择目标。');
+        }
       }
       const safeMoveRebase = message._documentBatch === true
         && envelope.operations.every(operation => operation.type === 'token.movePath');
@@ -4520,6 +4798,7 @@ server.on('upgrade', (req, socket) => {
         });
         const mapPackage = visionMapForScene(scope.scene);
         applied = await applyWorldOperationsAsync(world.state, operations, {
+          operationId:envelope.operationId,
           now,
           seedSceneTriggers,
           isCanonicalData: assertCanonicalWorldState.isImmutableData,
@@ -4531,6 +4810,7 @@ server.on('upgrade', (req, socket) => {
           mapForScene: visionMapForScene,
           userId: session.userId,
           ...(['scene.spell.cast', 'scene.ability', 'scene.weapon'].includes(operations[0]?.type) ? spellContextForSession(session, operations[0].payload.casterTokenId) : {}),
+          checkGroundControl,
           ...(operations[0]?.type === 'scene.reaction' && session.role === 'player'
             ? { authorizedReactor: operations[0].payload.tokenId } : {}),
           sessionId: session.id,
@@ -4572,7 +4852,10 @@ server.on('upgrade', (req, socket) => {
             };
           },
         });
-        assertCanonicalWorldState(applied.state);
+        const singleEdit = session.role === 'gm' && operations.length === 1 && operations[0].payload?.environment
+          && (operations[0].type === 'scene.field' || operations[0].type === 'scene.area.resolve');
+        if (singleEdit) applied.state = assertCanonicalWorldState.environment(world.state, applied.state);
+        else assertCanonicalWorldState(applied.state);
         nextExploration = explorationAfterOperations(explorationCapture.events, envelope.operationId, world.revision + 1);
       } catch (error) {
         return sendWorldOperationDenied(socket, message, error?.code || 'invalid_world_operation', error?.message, {
@@ -4720,6 +5003,9 @@ server.on('upgrade', (req, socket) => {
           statusDefinitions: (firstRoom?.ruleset ?? serverRuleset).statuses?.definitions,
         }).state;
         assertWorldState(incomingState);
+        for (const ref of requiredDesigns(incomingState.preferences?.worldV2)) {
+          if(!matchesDesign(ref,mapPackages.get(ref)))throw Error('该存档需要对应的地图修订包，请在管理页导入完整世界。');
+        }
         await (firstRoom?.content ?? roomContent).cardStore.validateWorld(firstRoom?.ruleset ?? serverRuleset,incomingState.preferences?.worldV2);
         for (const scene of incomingState.preferences?.worldV2?.scenes || []) validateSceneOcclusion(scene, visionMapForScene(scene));
         await contentStorage.validateReferences(incomingState, session, { staged: new Set(contentUpgrade.records.map(record => `asset:${record.id}`)) });

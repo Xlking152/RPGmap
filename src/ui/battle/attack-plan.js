@@ -24,8 +24,8 @@ function readTarget(api, ctx, scene, id) {
       || token.audienceRestricted && token.audienceVisibility !== 'precise'
       || !ctx.gm && (token.hidden || token.visibility?.mode === 'gm')) return null;
   if (resolveTokenFloorId(ctx.token, api.mapPackage) !== resolveTokenFloorId(token, api.mapPackage)) return null;
-  const visible = api.renderer?.getVisibleTokenIds?.();
-  if (visible && !visible.includes(id)) return null;
+  // Authoritative scene access survives a camera pan. A mounted portrait is
+  // needed only for pointer picking, never to retain an authorized target.
   return token;
 }
 

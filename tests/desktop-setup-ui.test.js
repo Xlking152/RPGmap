@@ -85,6 +85,29 @@ test('installed art follows the active scene and a map in any scene cannot be un
   assert.equal(remove.disabled, false);
 });
 
+test('P8: child scenes mark only their own installed regional map version in use', async () => {
+  const catalog = fixture();
+  const item = { id:'region', name:'区域', scenes:[{id:'region-market'}] };
+  catalog.maps = [{...item,version:'1.2.0'}, {...item,version:'1.3.0'}];
+  catalog.worlds[0].scenes = [{mapPackage:{id:'region-market',version:'1.3.0'}}];
+  const ui = await setup({catalog});
+  const buttons = descendants(ui.panel('maps')).filter(node => node.tag === 'button' && node.textContent === '删除地图');
+  assert.deepEqual(buttons.map(b=>b.disabled),[false,true]);
+});
+
+test('P8: unreadable recovery points are reported by filename without hiding healthy worlds or backups', async () => {
+  const catalog = fixture();
+  catalog.unreadableBackups = ['broken.json', 'partial.json'];
+  const ui = await setup({ catalog });
+  for (const page of ['worlds','backups']) {
+    const note = findClass(ui.panel(page), 'setup-warning');
+    assert.match(note.textContent, /2 个恢复点/);
+    assert.match(note.textContent, /backups.*broken\.json.*partial\.json/);
+  }
+  assert.ok(findClass(ui.panel('worlds'), 'setup-world-row'));
+  assert.ok(findClass(ui.panel('backups'), 'setup-backup-row'));
+});
+
 test('recovery point search scopes matching records and hides stale restore actions', async () => {
   const ui = await setup();
   const backups = ui.panel('backups');

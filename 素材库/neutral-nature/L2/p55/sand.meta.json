@@ -1,0 +1,11 @@
+{
+  "id": "kit-sand",
+  "purpose": "细沙地",
+  "material": "ground",
+  "source": "RPGmap v4.4.0 P5.5 · ground",
+  "pixelsPerGrid": 128,
+  "pairingMode": "material-tile",
+  "seamlessTile": true,
+  "blocksMovement": false,
+  "blocksVision": false
+}

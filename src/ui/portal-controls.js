@@ -1,9 +1,15 @@
 import L from 'leaflet';
+import { guardMapPress } from '../interaction/action-press.js';
+import { openingIcon } from '../interaction/opening-art.js';
 import { isDoorOpenable, validateDoorInteraction } from '../interaction/door-authority.js';
 import { effectiveFeatureOpen } from '../world/feature-states.js';
 import { worldToLatLng } from '../engine/geometry.js';
 import { readRuntimeState } from '../engine/state-access.js';
-import { readConnectionState } from '../multiplayer/connection-state.js';
+import { isMapGm, mapActionGate } from '../interaction/map-action.js';
+import { featureForOcclusionDoor } from '../world/occlusion-config.js';
+import { isFeatureWindow, resolveSceneAmbientMode } from '../vision/lighting-model.js';
+import { isPointVisibleInFvttLighting } from '../vision/lighting-composer.js';
+import { sceneVisionContext } from '../vision/context.js';
 import { listSceneWindows, resolveWindowTraversal, WINDOW_TRAVERSE_MAX_RANGE_METERS, distanceTokenToWindowMeters } from '../interaction/window-authority.js';
 import { deriveSceneState } from '../engine/state.js';
 import { primaryFloorId } from '../engine/floors.js';
@@ -17,28 +23,29 @@ function escapeHtml(text) {
     .replaceAll('"', '&quot;');
 }
 
-function portalDisplayLabel(portal) {
-  if (portal.reason === 'slab-breach') {
-    const h = Number(portal.fallHeightMeters);
-    const hLabel = Number.isFinite(h) ? `${Number(h.toFixed(1))}m` : '';
-    return hLabel ? `跳下破洞 (${hLabel})` : '跳下破洞';
-  }
-  return portal.label || portal.name || portal.id;
+function titleAttr(text) {
+  const label = escapeHtml(text);
+  return `title="${label}" aria-label="${label}"`;
 }
 
-function portalVisualClass(portal) {
-  if (portal.locked) return 'is-locked';
-  if (portal.reason === 'slab-breach') return 'kind-breach';
-  if (portal.kind === 'scene') return 'kind-scene';
-  if (portal.derivedReverse) return 'kind-reverse';
-  return 'kind-floor';
+function symbol(path) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 }
 
-function portalSymbol(portal) {
-  if (portal.locked) return '🔒';
-  if (portal.reason === 'slab-breach') return '⤓';
-  if (portal.kind === 'scene') return portal.isReturnPortal ? '↩' : '↪';
-  return portal.derivedReverse ? '↓' : '↑';
+const jumpIcon = symbol('M4 20h16M12 3v13m-5-5 5 5 5-5');
+const climbIcon = symbol('M9 21V3m10 18V3M9 7h10M9 12h10M9 17h10M5 16V5m-3 3 3-3 3 3');
+const passIcon = reverse => symbol(reverse ? 'M12 4h8v16h-8M3 12h13M8 7l-5 5 5 5' : 'M12 4H4v16h8M21 12H8m8-5 5 5-5 5');
+
+function button(attrs, hint, icon, disabled = false) {
+  return `<button type="button" class="rpgmap-portal-marker" ${attrs} ${titleAttr(hint)}${disabled ? ' aria-disabled="true"' : ''}>${icon}</button>`;
+}
+
+function menu(attrs, hint, icon, actions) {
+  return `<details class="rpgmap-window-capsule-group" ${attrs}><summary ${titleAttr(hint)}>${icon}</summary><span class="window-actions">${actions}</span></details>`;
+}
+
+function jumpMenu(attrs, hint, height) {
+  return menu(attrs, hint, jumpIcon, button('data-confirm-jump', hint, `确认跳下 ${height} m`));
 }
 
 export function createPortalControlsSystem() {
@@ -52,6 +59,7 @@ export function createPortalControlsSystem() {
         pane = api.map.createPane('portalPane');
         pane.style.zIndex = '645';
       }
+      guardMapPress(pane);
       const layer = L.layerGroup([], { pane: 'portalPane' }).addTo(api.map);
       const host = api.map.getContainer().parentElement || doc.body;
       const pinWrap = doc.createElement('div');
@@ -64,10 +72,8 @@ export function createPortalControlsSystem() {
       pinWrap.append(pinBtn);
       host.append(pinWrap);
 
-      const isGmViewer = () => {
-        const mp = readConnectionState(api) || {};
-        return (!mp.connected && !mp.retainsServerState) || mp.session?.role === 'gm' || mp.role === 'gm';
-      };
+      const isGmViewer = () => isMapGm(api);
+      const run = mapActionGate(api);
 
       const renderPin = () => {
         const isTpl = api.portals.isTemplateInstance?.() === true;
@@ -82,6 +88,7 @@ export function createPortalControlsSystem() {
       };
 
       pinBtn.onclick = async () => {
+        if (!isGmViewer()) return;
         try {
           const next = !(api.portals.isPinned?.() === true);
           await api.portals.setPinned(next);
@@ -92,224 +99,275 @@ export function createPortalControlsSystem() {
         }
       };
 
+      let clearPreview;
       const dismissWindows = event => {
         for (const entry of pane.querySelectorAll('.rpgmap-window-capsule-group[open]')) {
           if (event.type === 'keydown') {
             if (event.key !== 'Escape' || !entry.contains(event.target)) continue;
+            event.preventDefault();
+            event.stopPropagation();
             entry.querySelector('summary')?.focus();
           } else if (entry.contains(event.target)) continue;
           entry.open = false;
+          clearPreview?.();
         }
       };
       doc.addEventListener('pointerdown', dismissWindows, true);
+      doc.addEventListener('focusin', dismissWindows, true);
       doc.addEventListener('keydown', dismissWindows, true);
 
+      let layout;
+      const refreshLayout = () => layout?.();
       const render = () => {
+        layout = null;
+        clearPreview = null;
         layer.clearLayers();
         const activeFloorId = api.floors?.getActiveFloorId?.() || null;
         const world = readRuntimeState(api).preferences?.worldV2;
         const activeScene = world?.scenes?.find(s => s.id === world.activeSceneId);
         const tokens = activeScene?.tokens || [];
         const isGm = isGmViewer();
+        const canUse = t => isGm || api.multiplayer?.canControlToken?.(t.id);
         const available = tokens.filter(t => t?.placement === 'map'
           && (!activeFloorId || (t.floorId || primaryFloorId(api.mapPackage)) === activeFloorId));
-        const canUse = t => isGm || api.multiplayer?.canControlToken?.(t.id);
         const selectedIds = api.selection?.getSelectedTokenIds?.() || [];
         const sourceId = api.vision?.getSource?.();
-        const activeToken = available.find(t => selectedIds.includes(t.id) && canUse(t))
-          || available.find(t => t.id === sourceId && canUse(t))
-          || available.find(t => canUse(t) && world?.actors?.find(a => a.id === t.actorId)?.type === 'pc')
-          || available.find(canUse);
+        const tokenControls = !isGm || Boolean(sourceId);
+        const activeToken = available.find(t => (sourceId ? t.id === sourceId : selectedIds.includes(t.id)) && canUse(t));
+        const map = api.mapPackage;
+        const drawn = new Map();
+        for (const shape of [...(map.occlusionShapes || []), ...(activeScene?.occlusionShapes || [])]) {
+          if (shape.kind !== 'door') continue;
+          const id = String(shape.featureId || shape.id);
+          const door = featureForOcclusionDoor(map, activeScene, id);
+          if (door) drawn.set(id, door);
+        }
+        api.featureControls?.useTokenControls?.(tokenControls, drawn);
+        renderPin();
+        if (!activeScene || (tokenControls && !activeToken)) return;
+        const eye = sourceId && api.vision?.getVisibleRegion?.();
+        const range = eye?.preciseRangeMeters ?? eye?.rangeMeters ?? Infinity;
+        if (range <= 0 || (eye?.tokenId && eye.tokenId !== activeToken?.id)) return;
+        const scale = Math.max(1e-6, Number(map.metersPerUnit) || 1);
+        const latLng = p => worldToLatLng(p, map.height);
+        const ok = f => f.presentation?.control !== false && f.presentation?.control?.enabled !== false;
+        const distance = p => Math.hypot(p.x - activeToken.x, p.y - activeToken.y) * scale;
+        const sceneId = activeScene.id;
+        const tokenId = activeToken?.id;
+        const role = tokenControls ? 'player' : 'gm';
+        let spatial;
+        const inSight = p => !tokenControls || (distance(p) <= range && isPointVisibleInFvttLighting({
+          ...(spatial ??= sceneVisionContext(map, activeScene, null, { floorId:activeFloorId, world })),
+          observer:activeToken, target:{ ...p, floorId:activeToken.floorId, elevationMeters:activeToken.elevationMeters },
+          ambientMode:resolveSceneAmbientMode(activeScene), metersPerUnit:scale,
+        }));
+        const operate = (type, payload, source) => api.world.performOperations([{ type, payload: { sceneId, ...payload } }], { source });
         // Keep both the actor and visible targets free for selection. Prefer
         // the nearest unoccupied slot on either side before stacking labels.
-        let occupied;
-        const size = api.map.getSize();
-        const offsetFor = (latlng, width) => {
-          const point = api.map.latLngToContainerPoint(latlng);
+        let occupied, size;
+        const offsetFor = (point, expandable) => {
           if (point.x < 0 || point.y < 0 || point.x > size.x || point.y > size.y) return '';
           occupied ??= available.filter(t => !t.hidden).map(t => ({
             ...api.map.latLngToContainerPoint(worldToLatLng(t, api.mapPackage.height)), halfWidth: 32, halfHeight: 48,
           }));
-          const halfWidth = width / 2, side = halfWidth + 40;
+          // Reserve space for a window's choices or fall confirmation too.
+          const halfWidth = expandable ? 64 : 16, side = halfWidth + 40;
           for (let row = 0; row < 12; row++) {
             for (const [dx, dy] of [[0,38], [-side,0], [side,0], [0,-38]]) {
               const x = Math.max(halfWidth, Math.min(size.x - halfWidth, point.x + dx));
-              const y = point.y + dy + (dy > 0 ? 1 : -1) * row * 34;
+              const y = point.y + dy + (dy > 0 ? 1 : -1) * row * 35;
               if (y < 16 || y > size.y - 16) continue;
+              const below=y > size.y - 62 ? -36 : 34;
+              const cy=expandable ? y+below/2 : y, halfHeight=expandable ? 36 : 17;
               if (occupied.some(b => Math.abs(x - b.x) < halfWidth + b.halfWidth
-                && Math.abs(y - b.y) < 17 + b.halfHeight)) continue;
-              occupied.push({ x, y, halfWidth, halfHeight: 17 });
-              return `left:${x - point.x}px;--portal-offset-y:${y - 14 - point.y}px`;
+                && Math.abs(cy - b.y) < halfHeight + b.halfHeight)) continue;
+              occupied.push({ x, y:cy, halfWidth, halfHeight });
+              return `left:${x - point.x}px;--portal-offset-y:${y - 16 - point.y}px;--inset:${Math.max(68 - x, Math.min(0, size.x - 68 - x))}px;--below:${below}px`;
             }
           }
           return '';
         };
-        for (const portal of api.portals.list(activeFloorId)) {
-          if (portal.stair) continue;
-          const label = (!isGm && portal.kind === 'scene' ? '申请 · ' : '') + portalDisplayLabel(portal);
-          const cls = portalVisualClass(portal);
-          const symbol = portalSymbol(portal);
-          const latlng = worldToLatLng({ x: Number(portal.x), y: Number(portal.y) }, api.mapPackage.height);
-          const style = offsetFor(latlng, label.length * 13 + 48);
-          const icon = L.divIcon({
-            className: 'rpgmap-portal-icon-host',
-            iconSize: [0, 0],
-            html: `<span class="rpgmap-portal-anchor ${cls}" aria-hidden="true"></span><button type="button" class="rpgmap-portal-marker ${cls}" style="${style}" data-portal-id="${escapeHtml(portal.id)}" data-portal-kind="${escapeHtml(portal.kind)}"${portal.reason ? ` data-portal-reason="${escapeHtml(portal.reason)}"` : ''} title="${escapeHtml(label)}"><span aria-hidden="true">${symbol}</span><span>${escapeHtml(label)}</span></button>`,
-          });
-          const marker = L.marker(latlng, { pane: 'portalPane', interactive: true, icon, keyboard: true });
-          marker.on('click', async (event) => {
-            L.DomEvent.stopPropagation(event);
-            try {
-              const res = await api.portals.use(portal.id);
-              if (res.pending) return;
-              if (res.kind === 'floor' && res.reason === 'slab-breach' && Number.isFinite(res.fallHeightMeters)) {
-                api.showToast?.(`跳落至 ${res.targetFloorId}（坠落 ${Number(res.fallHeightMeters.toFixed(1))}m）`, 'success');
-              } else if (res.kind === 'floor') {
-                api.showToast?.(`已切换至 ${label}`, 'success');
-              } else if (res.templateInstance?.recycled) {
-                api.showToast?.('已返回原场景（干净室内实例已自动回收）', 'success');
-              } else if (res.templateInstance?.created) {
-                api.showToast?.(`已进入「${label}」（独立房间）`, 'success');
+        // Panning does not change permissions, actions or door state. Keep
+        // Leaflet's markers, including an open menu, while their anchors stay
+        // on screen. World and viewer changes rebuild the authorized list.
+        const anchors = [];
+        layout = () => {
+          size = api.map.getSize();
+          occupied = null;
+          for (const row of anchors) {
+            const p = api.map.latLngToContainerPoint(row.lat);
+            if (p.x < -72 || p.y < -72 || p.x > size.x + 72 || p.y > size.y + 72) {
+              if (row.node) {
+                if (row.landing) clearPreview?.();
+                layer.removeLayer(row.marker);
+                row.node = row.marker = null;
               }
-            } catch (err) {
-              api.showToast?.(err?.message || '无法使用该传送门', 'error');
+              continue;
             }
-          });
-          marker.addTo(layer);
-        }
-        if (activeScene && Array.isArray(api.mapPackage?.features)) {
-          if (activeToken) {
-            const metersPerUnit = Math.max(1e-6, Number(api.mapPackage?.metersPerUnit) || 1);
-            for (const feature of api.mapPackage.features) {
-              if (!isDoorOpenable(feature)) continue;
-              if (feature.floorId && feature.floorId !== activeFloorId) continue;
-              const action = effectiveFeatureOpen(activeScene.featureStates?.[feature.id], feature) ? 'close' : 'open';
-              const door = validateDoorInteraction({ scene: activeScene, token: activeToken, feature,
-                mapPackage: api.mapPackage, action, source: { role:'player' } });
-              const locked = door.code === 'door_locked';
-              if (!door.valid && !locked) continue;
-              const latlng = worldToLatLng(door.target, api.mapPackage.height);
-              const icon = L.divIcon({ className:'rpgmap-portal-icon-host', iconSize:[0,0],
-                html: `<button type="button" class="rpgmap-portal-marker${locked ? ' is-locked' : ''}" ${locked ? 'disabled' : ''} data-door-id="${escapeHtml(feature.id)}" style="${offsetFor(latlng,82)}" title="${escapeHtml(feature.name)}"><span aria-hidden="true">↪</span><span>${locked ? '已上锁' : action === 'open' ? '开门' : '关门'}</span></button>` });
-              L.marker(latlng, { pane:'portalPane', icon, keyboard:false }).on('click', async event => {
-                L.DomEvent.stopPropagation(event);
-                if (locked) return;
-                try {
-                  await api.world.performOperations([{ type:'scene.door.use', payload:{
-                    sceneId: activeScene.id, featureId:feature.id, tokenId:activeToken.id, action,
-                  } }], { source:'door:use' });
-                } catch (error) { api.showToast?.(error.message, 'error'); }
-              }).addTo(layer);
-            }
-            const windows = listSceneWindows(activeScene, api.mapPackage);
-            for (const win of windows) {
-              if (!win.center) continue;
-              if ((activeToken.floorId || primaryFloorId(api.mapPackage)) !== win.floorId) continue;
-              if (activeFloorId && win.floorId && String(win.floorId) !== String(activeFloorId)) continue;
-              const feature = api.mapPackage.features.find(f => String(f?.id) === win.id);
-              if (!feature) continue;
-              const distMeters = distanceTokenToWindowMeters(activeToken, feature, metersPerUnit);
-              if (!Number.isFinite(distMeters) || distMeters > WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6) continue;
-              const resolved = resolveWindowTraversal({
-                scene: activeScene,
-                token: activeToken,
-                feature,
-                mapPackage: api.mapPackage,
-                source: { role: isGm ? 'gm' : 'player' },
-                maxRangeMeters: WINDOW_TRAVERSE_MAX_RANGE_METERS,
-              });
-              if (!resolved.valid && win.destroyed) continue;
-
-              const latlng = worldToLatLng(win.center, api.mapPackage.height);
-              const style = offsetFor(latlng, 220);
-              const stateLabel = win.destroyed ? '破窗' : win.shuttered ? '窗已关' : '窗已开';
-              const title = escapeHtml(`${win.name} · ${activeToken.name || '当前棋子'} · ${distMeters.toFixed(1)} m${resolved.valid ? '' : ' · ' + resolved.reason}`);
-              const groupParts = [];
-              if (resolved.valid) {
-                const label = resolved.direction === 'exit' ? '翻窗退出' : resolved.direction === 'enter' ? '翻窗进入' : '翻窗';
-                groupParts.push(`<button type="button" class="rpgmap-portal-marker kind-window" data-window-traverse-id="${escapeHtml(win.id)}" data-window-direction="${escapeHtml(resolved.direction)}" title="${escapeHtml(win.name)}"><span aria-hidden="true">⇄</span><span>${escapeHtml(label)}</span></button>`);
-              }
-              if (!resolved.valid) groupParts.push(`<span class="window-reason" title="${escapeHtml(resolved.reason)}">${resolved.code === 'window_shuttered' ? '先开窗板' : '无法翻越'}</span>`);
-              if (!win.destroyed) {
-                const nextShuttered = !win.shuttered;
-                const shutterLabel = win.shuttered ? '开窗板' : '关窗板';
-                groupParts.push(`<button type="button" class="rpgmap-portal-marker kind-shutter" data-window-shutter-id="${escapeHtml(win.id)}" data-window-shutter-next="${nextShuttered}" title="${escapeHtml(win.name)} · ${shutterLabel}"><span aria-hidden="true">${win.shuttered ? '☼' : '▥'}</span><span>${shutterLabel}</span></button>`);
-              }
-              if (!groupParts.length) continue;
-
-              const winIcon = L.divIcon({
-                className: 'rpgmap-portal-icon-host',
-                iconSize: [0, 0],
-                html: `<span class="rpgmap-portal-anchor" aria-hidden="true"></span><details class="rpgmap-window-capsule-group" style="${style}" data-window-id="${escapeHtml(win.id)}"><summary title="${title}" aria-label="${title} · ${stateLabel}"><span class="window-icon" aria-hidden="true">⊞</span><span class="window-state">${stateLabel}</span></summary><span class="window-actions">${groupParts.join('')}</span></details>`,
-              });
-              const winMarker = L.marker(latlng, { pane: 'portalPane', interactive: true, icon: winIcon, keyboard: false });
-              winMarker.on('click', async (event) => {
-                L.DomEvent.stopPropagation(event);
-                const rawTarget = event.originalEvent?.target;
-                const shutterBtn = rawTarget?.closest?.('[data-window-shutter-id]');
-                if (shutterBtn) {
-                  const nextShuttered = shutterBtn.dataset.windowShutterNext === 'true';
-                  try {
-                    await api.world.performOperations([{
-                      type: 'scene.window.shutter',
-                      payload: { sceneId: activeScene.id, featureId: win.id, tokenId: activeToken.id, shuttered: nextShuttered },
-                    }], { source: 'window:shutter' });
-                    api.showToast?.(nextShuttered ? '已关闭窗板（遮挡透光与视野）' : '已打开窗板（恢复透光与视野）', 'success');
-                  } catch (err) {
-                    api.showToast?.(err?.message || '无法操作窗板', 'error');
-                  }
-                  return;
-                }
-                const traverseBtn = rawTarget?.closest?.('[data-window-traverse-id]');
-                if (traverseBtn && resolved.valid) {
-                  try {
-                    await api.world.performOperations([{
-                      type: 'window.traverse',
-                      payload: { sceneId: activeScene.id, featureId: win.id, tokenId: activeToken.id },
-                    }], { source: 'window:traverse' });
-                    api.showToast?.('已翻窗', 'success');
-                  } catch (err) {
-                    api.showToast?.(err?.message || '无法翻越该窗户', 'error');
-                  }
-                }
-              });
-              winMarker.addTo(layer);
-            }
-
-            const pit = resolvePitMove(activeToken, api.mapPackage, deriveSceneState(activeScene.sceneEvents || []));
-            if (pit && (!activeFloorId || (activeToken.floorId || primaryFloorId(api.mapPackage)) === activeFloorId)) {
-              const climb = pit.verticalAction === 'pit-climb';
-              const label = climb ? '爬出深坑' : '跳入深坑';
-              const depth = Number(pit.elevationMeters.toFixed(3));
-              const latlng = worldToLatLng(climb ? activeToken : pit, api.mapPackage.height);
-              const icon = L.divIcon({
-                className: 'rpgmap-portal-icon-host',
-                iconSize: [0, 0],
-                html: `<button type="button" class="rpgmap-portal-marker kind-pit" style="${offsetFor(latlng,132)}" data-pit-action="${climb ? 'climb' : 'jump'}" title="${label}"><span aria-hidden="true">${climb ? '↑' : '⤓'}</span><span>${label}${climb ? '' : ' (' + depth + 'm)'}</span></button>`,
-              });
-              const marker = L.marker(latlng, { pane: 'portalPane', interactive: true, icon, keyboard: true });
-              marker.on('click', async event => {
-                L.DomEvent.stopPropagation(event);
-                try {
-                  await api.world.performOperations([{
-                    type: 'token.move',
-                    payload: { sceneId: activeScene.id, tokenId: activeToken.id, placement: 'map', movementMode: 'walk', ...pit },
-                  }], { source: climb ? 'pit:climb-out' : 'pit:jump-in' });
-                  api.showToast?.(`已${label}（高程 ${depth}m）`, 'success');
-                } catch (err) {
-                  api.showToast?.(err?.message || `无法${label}`, 'error');
-                }
-              });
-              marker.addTo(layer);
-            }
+            const style = offsetFor(p, row.landing);
+            if (!row.node) mount(row, style);
+            else if (row.style !== style) row.node.lastElementChild.setAttribute('style', style);
+            row.style = style;
           }
+        };
+        function mark(key, at, content, execute, landing, via) {
+          anchors.push({key, lat:latLng(at), content, execute, landing, via});
         }
-        renderPin();
+        function mount(row, style) {
+          const {key, lat, content, execute, landing, via} = row;
+          const node = row.node = doc.createElement('div');
+          node.innerHTML = `<span class="rpgmap-portal-anchor" aria-hidden="true"></span>` + content(`style="${style}"`);
+          // Keep the native button/summary as the sole keyboard target. Stop
+          // Leaflet marker clicks, map dragging and the underlying token click.
+          node.onpointerdown = node.onmousedown = node.ontouchstart = e => e.stopPropagation();
+          node.ondblclick = node.oncontextmenu = e => {
+            e.preventDefault();
+            e.stopPropagation();
+          };
+          node.onkeydown = e => {
+            if (e.key === 'Escape') clearPreview?.();
+            if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+            e.stopPropagation();
+          };
+          node.onclick = e => {
+            e.stopPropagation();
+            const btn = e.target.closest('button');
+            if (!btn || btn.closest('details')?.open === false || btn.hasAttribute('aria-disabled') || !node.isConnected || isGmViewer() !== isGm
+              || (activeToken && !canUse(activeToken)) || e.detail > 1) return;
+            void run(key, () => execute(btn.dataset));
+          };
+          const icon = L.divIcon({ className: 'rpgmap-portal-icon-host', iconSize: [0,0], html: node });
+          row.marker = L.marker(lat, { pane:'portalPane', keyboard:false, icon }).addTo(layer);
+          if (!landing) return;
+          let preview;
+          const end = latLng(landing);
+          node.onpointerenter = node.onfocusin = () => {
+            if (preview || !node.isConnected) return;
+            clearPreview?.();
+            const opts = { pane:'portalPane', interactive:false, color:'#ffbe53', weight:2 };
+            const points = via ? [latLng(activeToken),latLng(via),end] : [latLng(activeToken),end];
+            preview = L.layerGroup([L.polyline(points, { ...opts, dashArray:'4 4' }),
+              L.circleMarker(end, { ...opts, radius:8 }),
+              ...(via ? [L.circleMarker(points[1], { ...opts, radius:3 })] : [])]).addTo(layer);
+            clearPreview = () => {
+              layer.removeLayer(preview);
+              preview = clearPreview = null;
+            };
+          };
+          node.onpointerleave = node.onfocusout = e => {
+            if (preview && node.isConnected && !node.contains(e.relatedTarget)) clearPreview?.();
+          };
+        }
+
+        const features = new Map((map.features || []).map(f => [String(f.id), f]));
+        for (const portal of api.portals.list(activeFloorId)) {
+          if (portal.stair || !activeToken || distance(portal) > portal.radiusMeters + 1e-6) continue;
+          const hidden = p => p?.hidden || p?.visibility?.mode === 'gm';
+          if (tokenControls && (hidden(portal) || hidden(features.get(portal.doorId)) || !inSight(portal))) continue;
+          const breach = portal.reason === 'slab-breach';
+          const height = Number(Number(portal.fallHeightMeters || 0).toFixed(1));
+          const label = breach ? `跳下楼板破口 · 坠落 ${height} m` : portal.label || portal.name || portal.id;
+          const hint = (!isGm && portal.kind === 'scene' ? '申请 · ' : '') + label + ` · ${distance(portal).toFixed(1)} m`
+            + (portal.locked ? ' · ' + (portal.lockReason || '已锁定') : '');
+          mark('portal:' + portal.id, portal, style => {
+            const attrs = `${style} data-portal-id="${escapeHtml(portal.id)}" data-portal-kind="${escapeHtml(portal.kind)}"`;
+            if (portal.locked) return button(attrs, hint, openingIcon('door', 'locked'), true);
+            if (breach) return jumpMenu(attrs + ' data-portal-reason="slab-breach"', hint, height);
+            return button(attrs, hint, portal.kind === 'scene' ? passIcon(portal.isReturnPortal)
+              : portal.derivedReverse ? jumpIcon : climbIcon);
+          }, async () => {
+            const res = await api.portals.use(portal.id, { tokenIds: sourceId ? [tokenId] : selectedIds });
+            if (res.pending) return;
+            if (res.kind === 'floor') {
+              api.showToast?.(breach ? `跳落至 ${res.targetFloorId}（坠落 ${height}m）` : `已切换至 ${label}`, 'success');
+            } else if (res.templateInstance?.recycled) {
+              api.showToast?.('已返回原场景（干净室内实例已自动回收）', 'success');
+            } else if (res.templateInstance?.created) {
+              api.showToast?.(`已进入「${label}」（独立房间）`, 'success');
+            }
+          }, breach && { x:portal.targetX ?? portal.x, y:portal.targetY ?? portal.y });
+        }
+
+        const doors = drawn.size ? new Map([...features, ...drawn]) : features;
+        let visible;
+        const covered = feature => !tokenControls && feature.interiorZoneId &&
+          !(visible ??= api.floors?.getState?.().hiddenZoneIds)?.has(feature.interiorZoneId);
+        for (const [id, feature] of doors) {
+          if (!isDoorOpenable(feature) || isFeatureWindow(feature) || !ok(feature) || covered(feature)) continue;
+          if (!tokenControls && !drawn.has(id) && api.featureControls?.hasControl?.(id)) continue;
+          if (activeFloorId && (feature.floorId || primaryFloorId(map)) !== activeFloorId) continue;
+          const action = effectiveFeatureOpen(activeScene.featureStates?.[id], feature) ? 'close' : 'open';
+          const door = validateDoorInteraction({ scene: activeScene, token: activeToken, feature,
+            mapPackage: map, action, source: { role } });
+          const locked = door.code === 'door_locked';
+          if (!door.target || (!door.valid && !locked) || door.distanceMeters > range) continue;
+          const state = locked ? 'locked' : action === 'close' ? 'open' : 'closed';
+          const hint = `${feature.name || id} · ${locked ? '已上锁' : action === 'open' ? '门已关，点击开门' : '门已开，点击关门'}`
+            + (tokenControls ? ` · ${door.distanceMeters.toFixed(1)} m` : '');
+          mark(id, door.target, style => button(`${style} data-door-id="${escapeHtml(id)}" data-opening-state="${state}"`,
+            hint, openingIcon('door', state), locked), () => operate('scene.door.use',
+            { featureId:id, tokenId:tokenControls ? tokenId : null, action }, drawn.has(id) ? 'occlusion:door' : 'door:use'));
+        }
+
+        for (const win of listSceneWindows(activeScene, map)) {
+          if (!win.center || (activeFloorId && win.floorId !== activeFloorId)) continue;
+          const feature = features.get(win.id);
+          if (!ok(feature) || covered(feature)) continue;
+          const dist = distanceTokenToWindowMeters(activeToken, feature, scale);
+          const nearby = activeToken && (activeToken.floorId || primaryFloorId(map)) === win.floorId
+            && dist <= WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6;
+          if (dist > range || (!nearby && (tokenControls || win.destroyed))) continue;
+          const resolved = nearby && resolveWindowTraversal({ scene: activeScene, token: activeToken, feature,
+            mapPackage: map, source: { role } });
+          if (resolved?.code === 'window_line_of_sight_blocked' || (!resolved?.valid && win.destroyed)) continue;
+          const state = win.destroyed ? 'broken' : win.shuttered ? 'closed' : 'open';
+          const hint = win.name + (nearby ? ` · ${activeToken.name || '当前棋子'} · ${dist.toFixed(1)} m` : '')
+            + (win.destroyed ? ' · 破窗' : win.shuttered ? ' · 窗已关' : ' · 窗已开');
+          const id = escapeHtml(win.id);
+          mark(win.id, win.center, style => {
+            const attrs = `${style} data-window-id="${id}" data-opening-state="${state}"`;
+            const glyph = openingIcon('window', state);
+            const shutter = `data-window-shutter-id="${id}" data-window-shutter-next="${!win.shuttered}"`;
+            if (!resolved?.valid) return button(`${attrs} ${shutter}`, hint + (win.shuttered ? ' · 开窗板' : ' · 关窗板')
+              + (resolved && !win.shuttered ? ' · ' + resolved.reason : ''), glyph);
+            const exit = resolved.direction === 'exit';
+            const traverse = button(`${win.destroyed ? attrs : ''} data-window-traverse-id="${id}" data-window-direction="${resolved.direction}"`,
+              hint + (exit ? ' · 翻窗退出' : resolved.direction === 'enter' ? ' · 翻窗进入' : ' · 翻窗'), passIcon(exit));
+            return win.destroyed ? traverse : menu(attrs, hint + ' · 翻窗或关闭',
+              glyph, traverse + button(shutter, hint + ' · 关窗板', openingIcon('window','closed')));
+          }, async data => {
+            if (data.windowShutterId) {
+              await operate('scene.window.shutter', { featureId:win.id, ...(nearby ? { tokenId } : {}), shuttered:!win.shuttered }, 'window:shutter');
+              api.showToast?.(win.shuttered ? '已打开窗板（恢复透光与视野）' : '已关闭窗板（遮挡透光与视野）', 'success');
+            } else if (resolved?.valid && data.windowTraverseId) {
+              await operate('window.traverse', { featureId:win.id, tokenId }, 'window:traverse');
+              api.showToast?.('已翻窗', 'success');
+            }
+          }, resolved?.to, win.center);
+        }
+
+        let rim;
+        const pit = activeToken && resolvePitMove(activeToken, map, deriveSceneState(activeScene.sceneEvents || []), point => { rim = point; });
+        if (pit && (pit.verticalAction === 'pit-climb' || inSight(rim || pit))) {
+          const climb = pit.verticalAction === 'pit-climb';
+          const label = climb ? '爬出深坑' : '跳入深坑';
+          const height = Number(Math.abs(pit.elevationMeters - (activeToken.elevationMeters || 0)).toFixed(3));
+          const hint = `${label} · ${climb ? '攀爬' : '坠落'} ${height} m · 距离 ${distance(pit).toFixed(1)} m`;
+          mark('pit:' + tokenId, climb ? activeToken : rim || activeToken, style => climb
+            ? button(`${style} data-pit-action="climb"`, hint, climbIcon)
+            : jumpMenu(`${style} data-pit-action="jump"`, hint, height), async () => {
+            await operate('token.move', { tokenId, placement:'map', movementMode:'walk', ...pit }, climb ? 'pit:climb-out' : 'pit:jump-in');
+            api.showToast?.(`已${label}（高程 ${pit.elevationMeters}m）`, 'success');
+          }, pit, rim);
+        }
+        layout();
       };
 
       render();
       const events = [
         'floor:change',
+        'vision:source-change',
+        'feature:state-change',
         'state:commit',
         'state:patch',
         'state:import',
@@ -318,16 +376,19 @@ export function createPortalControlsSystem() {
         'portal:used',
         'portal:template-pin-change',
         'multiplayer:status',
+        'multiplayer:capabilities',
+        'tool:change',
       ];
       const off = events.map((name) => api.on?.(name, render));
       off.push(api.selection?.subscribe?.(render));
-      api.map.on('moveend resize', render);
+      api.map.on('move resize', refreshLayout);
       off.push(api.on?.('app:destroy', () => {
         off.forEach((fn) => fn?.());
         layer.clearLayers();
-        api.map.off('moveend resize', render);
+        api.map.off('move resize', refreshLayout);
         api.map.removeLayer(layer);
         doc.removeEventListener('pointerdown', dismissWindows, true);
+        doc.removeEventListener('focusin', dismissWindows, true);
         doc.removeEventListener('keydown', dismissWindows, true);
         pinWrap.remove();
       }));

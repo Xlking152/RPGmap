@@ -1,0 +1,11 @@
+{
+  "id": "kit-palisade",
+  "purpose": "缚索木栅",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · wall",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": true,
+  "blocksMovement": true,
+  "blocksVision": true
+}

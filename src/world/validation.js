@@ -1,5 +1,6 @@
 import { worldRulesetReference } from '../ruleset/context.js';
 export { assertWorldRuleset, worldRulesetReference } from '../ruleset/context.js';
+import { checkFields } from '../scene/field-config.js';
 import { assertSceneTriggers } from '../scene/triggers.js';
 import { validateGroups } from './scene-parties.js';
 import { WORLD_SCHEMA_VERSION } from './constants.js';
@@ -144,6 +145,9 @@ export function assertPersistedWorldV2(rawWorld, { acceptedSchemaVersions = [2, 
       fail(`worldV2.scenes[${sceneIndex}].mapPackage.version is required`);
     }
     assertSceneTriggers(scene);
+    checkFields(scene.fields);
+    if (scene.fields && scene.fields.reduce((n,f)=>n+(f.light?.points.length||0),scene.lights?.length||0)>MAX_SCENE_LIGHTS)
+      fail('Scene and field lights exceed the shared limit');
     if (scene.featureStates !== undefined) {
       if (!isPlainObject(scene.featureStates)) fail(`worldV2.scenes[${sceneIndex}].featureStates must be an object`);
       for (const [featureId, state] of Object.entries(scene.featureStates)) {

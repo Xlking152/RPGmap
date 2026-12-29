@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { createServer } from 'node:net';
-import { readFile, readdir, mkdir, rm, writeFile, realpath } from 'node:fs/promises';
+import { readFile, readdir, mkdir, mkdtemp, rm, writeFile, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,7 @@ import { applyWorldOperationPatch } from '../src/world/operations.js';
 import { runDesktopSceneLifecycleAudit, validateSceneLifecycleOptions } from './desktop-scene-lifecycle-audit.mjs';
 import { createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
 import { expectedUpgradeFixture, selectInstalledMap, upgradeFixtureState, verifyBundledCatalogue } from './desktop-map-selection.mjs';
+import { checkEditorImport, prepareStreetSample, runDesktopEditorAudit, verifyEditorSession } from './desktop-editor-audit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argumentsByName = new Map(process.argv.slice(2).map(argument => {
@@ -93,6 +94,18 @@ const lifecycleDriverSha256 = sceneLifecycleAudit ? await sha256(fileURLToPath(n
 const playerBrowserDriverSha256 = playerBrowserAudit ? await sha256(fileURLToPath(new URL('./desktop-player-browser-audit.mjs', import.meta.url))) : null;
 const affiliationAudit = argumentsByName.has('--affiliation-audit');
 const slabDropAudit = argumentsByName.has('--slab-drop-audit');
+const editorAudit = argumentsByName.has('--editor-audit');
+const streetAudit = argumentsByName.has('--street-audit');
+if (streetAudit) assert.ok(editorAudit && verifyBundledLifecycle, 'A25 requires an isolated installed editor run');
+const riverExport = argumentsByName.has('--river-inn-export');
+const riverImport = argumentsByName.has('--river-inn-import');
+if (riverExport || riverImport) {
+  assert.ok(editorAudit && riverExport !== riverImport && verifyBundledLifecycle,
+    'A01 requires an isolated installed editor run, in exactly one direction');
+}
+if (editorAudit) verifyEditorSession({ executable, installer, hasBundledMaps, reuseData, legacyDirectory,
+  installed: path.resolve(root, 'artifact', 'desktop-install-smoke', 'program', 'RPGmap.exe'),
+  preparing: prepareUpgradeFixture, sceneAudit, affiliationAudit, slabDropAudit, exerciseExistingInput });
 if (slabDropAudit) {
   if (affiliationAudit || sceneAudit || reuseData || mapFile || installer || legacyDirectory || prepareUpgradeFixture
     || !hasBundledMaps || verifyBundledLifecycle) throw new Error('--slab-drop-audit requires a separate fresh bundled World');
@@ -139,8 +152,10 @@ async function freePort() {
 class DevTools {
   constructor(socket) {
     this.socket = socket; this.next = 0; this.pending = new Map();
+    this.listeners = new Set();
     socket.addEventListener('message', event => {
       const packet = JSON.parse(event.data);
+      if (packet.method) for (const listener of this.listeners) listener(packet.method, packet.params);
       if (packet.method === 'Runtime.exceptionThrown') {
         const exception = packet.params.exceptionDetails;
         browserExceptions.push({ text: exception.text, description: exception.exception?.description, url: exception.url, lineNumber: exception.lineNumber });
@@ -151,6 +166,10 @@ class DevTools {
       if (packet.error) request.reject(new Error(packet.error.message)); else request.resolve(packet.result);
     });
     socket.addEventListener('close', () => { for (const request of this.pending.values()) { clearTimeout(request.timeout); request.reject(new Error('Debugger disconnected')); } this.pending.clear(); });
+  }
+  on(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
   call(method, params = {}) {
     const id = ++this.next;
@@ -168,16 +187,18 @@ class DevTools {
   close() { this.socket.close(); }
 }
 
-async function launch() {
+async function launch(profileRoot = dataRoot) {
   await ensureNoExistingDesktop();
   assert.equal(await sha256(path.join(path.dirname(executable), 'resources', 'INSTALL-MANIFEST.json')), manifestSha256, 'Restart must use the same frozen manifest');
   assert.equal(await sha256(executable), executableSha256, 'Restart must use the same frozen executable');
   const startedAt = performance.now();
   const port = await freePort();
-  child = spawn(executable, [`--remote-debugging-port=${port}`], {
+  const profile = editorAudit ? ['--user-data-dir=' + path.join(profileRoot, 'config')] : [];
+  child = spawn(executable, [`--remote-debugging-port=${port}`, ...profile], {
     cwd: path.dirname(executable), windowsHide: true,
     // Real pointer acceptance uses a visible window and active animation frames.
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, RPGMAP_DATA_DIR: dataRoot, RPGMAP_PORT: '0', NODE_ENV: 'test', RPGMAP_TEST_HIDE_WINDOW: '0' },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, RPGMAP_DATA_DIR: profileRoot, RPGMAP_PORT: '0', NODE_ENV: 'test', RPGMAP_TEST_HIDE_WINDOW: '0',
+      ...(editorAudit && { RPGMAP_DISCOVERY_DIR: path.join(profileRoot, 'discovery') }) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', chunk => { logs += String(chunk).slice(-20000); });
@@ -905,7 +926,56 @@ try {
     findings.push({ test: 'dismissed affiliations and synthetic actors stay absent on restart', passed: true });
   }
   findings.push({ test: 'process restart preserves imported package and active World', passed: true });
+  if (editorAudit) {
+    assert.ok(recovered.activeWorldId, 'Offline editor isolation needs a live upgrade fixture');
+    const downloads = path.join(dataRoot, 'editor-files');
+    await mkdir(downloads);
+    const worlds = path.join(dataRoot, 'worlds');
+    const before = await sourceInventory(worlds);
+    assert.ok(before.some(file => file.path.endsWith('/world.json')));
+    const street = streetAudit ? await prepareStreetSample(await mkdtemp(path.join(path.dirname(dataRoot), 'street-'))) : undefined;
+    const editor = await runDesktopEditorAudit({ client: debuggerClient, downloads, initial: recovered,
+      street,
+      riverOutput: riverExport ? path.join(evidenceRoot, 'river-inn.rpgmap') : undefined,
+      screenshot: path.join(evidenceRoot, 'desktop-editor-trial.png') });
+    assert.deepEqual(await sourceInventory(worlds), before, 'Offline editor changed saved campaign bytes');
+    await closeDesktop();
+    await launch();
+    const reopened = await catalogue();
+    checkEditorImport(recovered, reopened, editor.reference);
+    verifyBundledCatalogue(reopened, buildSource.version, false);
+    if (streetAudit) assert.ok(editor.street?.trial.undo, 'A25 installed street rehearsal did not finish');
+    findings.push({ test: 'installed offline editor saves, reopens, exports, imports, rehearses and survives restart',
+      passed: true, editor, unchangedWorldFiles: before.length,
+      editorDriverSha256: await sha256(fileURLToPath(new URL('./desktop-editor-audit.mjs', import.meta.url))) });
+    if (riverExport) {
+      assert.equal(editor.riverInn.sha256, await sha256(path.join(evidenceRoot, 'river-inn.rpgmap')));
+      findings.push({ test: 'installed riverside inn export', passed: true, riverInn: editor.riverInn });
+    }
+  }
   await closeDesktop();
+  if (riverImport) {
+    // The 4.3.0 upgrade and regular installation checks have already finished.
+    // Start the same manifest-checked executable in a separate fresh profile.
+    const { importRiverInn, verifyRiverRecovery } = await import('./desktop-river-inn.mjs');
+    const recipient = await mkdtemp(path.join(dataRoot, 'river-reader-'));
+    await launch(recipient);
+    const before = await catalogue();
+    verifyBundledCatalogue(before, buildSource.version, true);
+    const riverInn = await importRiverInn({ client: debuggerClient, before, eventually,
+      file: path.join(root, 'artifact', 'p8-in', 'river-inn.rpgmap'), expectedSha256: process.env.RPGMAP_P8_INN_SHA256 });
+    await closeDesktop();
+    await launch(recipient);
+    const restarted = await catalogue();
+    verifyBundledCatalogue(restarted, buildSource.version, false);
+    assert.equal(restarted.maps.length, before.maps.length + 1);
+    selectInstalledMap(restarted.maps, riverInn);
+    assert.equal(restarted.activeWorldId, riverInn.worldId);
+    assert.equal(restarted.worlds.length, 1);
+    riverInn.recovered = await verifyRiverRecovery(debuggerClient, riverInn, eventually);
+    await closeDesktop();
+    findings.push({ test: 'installed riverside inn import', passed: true, riverInn });
+  }
   if (playerBrowser) {
     playerBrowserResult=await playerBrowser.finish({expectedSceneIds:sceneAuditResult.sceneIds,requireVersions:sceneLifecycleAudit?['1.2.0','1.3.0']:[]});
     findings.push({test:'actual approved Chrome Player follows Scene/version Runtime reloads, submits durable authorized movement and recovers after desktop process restart',passed:true,

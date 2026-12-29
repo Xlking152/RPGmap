@@ -23,7 +23,7 @@ export function structuralMasksByFeature(scene) {
 
 // Static and drawn structures have the same runtime representation. The
 // authored artwork remains untouched. Only solid portions are indexed.
-export function buildCollisionField(base, scene, shapes, mover, stateFor, indexRegion) {
+export function buildCollisionField(base, scene, shapes, mover, stateFor, indexRegion, apertureCache = null) {
   const map = base.mapPackage;
   const ground = map.floors?.find(f => f.kind !== 'roof' && !f.isRoof)?.id || 'L4-1';
   const floor = mover.floorId || ground;
@@ -37,6 +37,9 @@ export function buildCollisionField(base, scene, shapes, mover, stateFor, indexR
   const masks = structuralMasksByFeature(scene);
   function add(feature, id, kind, polygon, level, host, shape = null) {
     if (activeFloor && level !== activeFloor) return;
+    // Both the solid and any aperture it contributes must intersect the
+    // complete set of cast rays to matter for this one query.
+    if (mover.areaBounds && !boundsOverlap(mover.areaBounds, polygonBounds(polygon), 1e-8)) return;
     if (host && (kind === 'door' || kind === 'window')) {
       const key = alias.get(host) || host;
       if (!openings.has(key)) openings.set(key, []);
@@ -46,6 +49,10 @@ export function buildCollisionField(base, scene, shapes, mover, stateFor, indexR
     if (!(shape?.blocksMovement ?? (shape && kind !== 'building' ? true : nav?.blocks))) return;
     if (nav?.collisionGroup && mover.collisionBypassGroups?.includes(nav.collisionGroup)) return;
     const state = stateFor(feature) || {};
+    // Only an explicit scene choice can lift an authored shutter on a
+    // bound outline. An open sash admits a ray but still requires a vault.
+    if (mover.areaEffect && kind === 'window' &&
+        !(base.featureStates?.[id]?.shuttered ?? (shape?.shuttered || state.shuttered))) return;
     if ((nav?.passableWhenOpen || kind === 'door') && state.open) return;
     const breakable = Boolean(shape || nav?.passableWhenDestroyed || nav?.damageCreatesPassage);
     if ((breakable || masks.has(id)) && (state.destroyed || scene?.destroyedObjectIds?.includes(id))) return;
@@ -80,12 +87,27 @@ export function buildCollisionField(base, scene, shapes, mover, stateFor, indexR
     let solid = normalizePolygonGeometry(polygon);
     const cuts = [...((breakable ? hits : masks).get(id) || [])];
     if (shape) cuts.push(...shapeDamagePolygons(shape.id, level, scene));
+    const pristine = !shape && !cuts.length;
     for (const opening of openings.get(id) || []) {
       if (opening.level === level) cuts.push(opening.polygon);
     }
-    for (const cut of cuts) {
-      if (!solid.length) break;
-      solid = polygonDifference(solid, cut, { metersPerUnit: base.metersPerUnit });
+    // Reuse only the geometry of intact walls with authored openings. Door
+    // leaves, current elevation, permission groups and all damage are evaluated
+    // afresh. Normalize the numeric rings before comparing mutable map edits.
+    let signature;
+    if (apertureCache && pristine && cuts.length && Array.isArray(polygon)
+        && !('toJSON' in Array.prototype) && !('toJSON' in Object.prototype)) {
+      try { signature = JSON.stringify([base.metersPerUnit, solid, cuts.map(normalizePolygonGeometry)]); }
+      catch { /* Preserve the clipping operation's original error handling. */ }
+    }
+    const previous = signature && apertureCache.get(polygon);
+    if (previous && previous.signature === signature) solid = previous.solid;
+    else {
+      for (const cut of cuts) {
+        if (!solid.length) break;
+        solid = polygonDifference(solid, cut, { metersPerUnit: base.metersPerUnit });
+      }
+      if (signature) apertureCache.set(polygon, { signature, solid });
     }
     for (const [outer, ...holes] of solid) {
       indexRegion(byChunk, { id, polygon: outer, holes, top, breakable });

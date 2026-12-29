@@ -1,3 +1,4 @@
+import { fieldVision } from '../scene/field-space.js';
 const CHANGE_KEYS = new Set(['actors', 'tokens', 'scenes', 'featureStates', 'fog',
   'sceneContent', 'collections', 'statusDefinitionsChanged', 'combatChanged', 'chat', 'lights', 'lighting']);
 const COLLECTION_TYPES = new Set(['Actor', 'Token', 'Scene', 'StatusDefinition', 'Journal',
@@ -124,7 +125,8 @@ export function classifyVisionChange({ beforeState, afterState, changeSet, sourc
   // small viewer descriptor, never another user's private visibility cache.
   if (connected && !visionValuesEqual(beforeState?.preferences?.audienceVision?.source,
     afterState?.preferences?.audienceVision?.source)) result.sourceChanged = true;
-  result.spatialChanged = ['featureStates', 'sceneEvents', 'occlusionShapes', 'mapPackage', 'settings', 'lights', 'lighting', 'defaultMaxVisionMeters']
+  result.spatialChanged = before.fields!==after.fields&&!visionValuesEqual(fieldVision(before.fields),fieldVision(after.fields))
+    || ['featureStates', 'sceneEvents', 'occlusionShapes', 'mapPackage', 'settings', 'lights', 'lighting', 'defaultMaxVisionMeters']
     .some(field => !visionValuesEqual(before[field], after[field]));
   const oldWorld = beforeState?.preferences?.worldV2;
   const newWorld = afterState?.preferences?.worldV2;
@@ -163,7 +165,10 @@ export function classifyVisionChange({ beforeState, afterState, changeSet, sourc
   result.exploredChanged = partyChanged || fogMetadataChanged
     || afterParties.some(partyId => !visionValuesEqual(before.fog?.exploredByParty?.[String(partyId)],
       after.fog?.exploredByParty?.[String(partyId)]));
-  result.render = result.sourceChanged || result.spatialChanged || result.exploredChanged;
+  // The first non-luminous field needs the current visibility mask even
+  // when it changes neither vision geometry nor exploration.
+  result.render = result.sourceChanged || result.spatialChanged || result.exploredChanged
+    || (!before.fields?.length && !!after.fields?.length);
   if (result.exploredChanged && !result.sourceChanged && !result.spatialChanged && !partyChanged && !fogMetadataChanged) {
     const entries = (changeSet.fog || []).filter(active);
     if (entries.length) result.dirtyBounds = entries.slice(1)

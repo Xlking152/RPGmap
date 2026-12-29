@@ -40,10 +40,10 @@ async function checkContents(root, packages, ruleset) {
   assert.equal(packs.reduce((n,p) => n + p.cards.length, 0), 2678);
   for (const [data, count, sha] of [
     [packs,14,'c5a5f5efdc6dc985db80c7361e179afdced795e16beefee8ffc1ec65bc714f76'],
-    [await store.builtinEntries('pf1e'),3655,'9ea531a7c1c52d035bdf433aafdd538b6283a214a11b70fc1b974ca53734891c'],
+    [await store.builtinEntries('pf1e'),3655,'20e1ca80dc490a911a77377d6f96f6d7429199abe26ee82d1e99219e96ec2d75'],
     // Keep the original mechanics projection pinned independently of UI icon hints.
-    [spells.map(({icon,...fields})=>fields),1749,'402f9137da15bfec9917729de074c5220618748da7124075253d81a4f8974a44'],
-    [spells,1749,'223b1e997c95f40d6b0874144bdcc53f2bd30a240dea534dd70341a2b87cec0f'],
+    [spells.map(({icon,...fields})=>fields),1749,'c7ef346e0dc41b7731a761091f9ceb6454dbce25dab4c4b296132bd64815dbd9'],
+    [spells,1749,'136e45e90037f0694382c3b0d69fb98cc3583ecd751bed0c1d028f523e5005cb'],
     [actions,128,'bbbb240d1a063952dc2fc42068c2f4bab92270fb11dc60dee8d16262be3aa88d'],
     [ruleset.actor.templates.presets,12,'c43e67f288f07f8404fe669f3edde6121bc56364b195054bfdf3fe61086e6560'],
   ]) {

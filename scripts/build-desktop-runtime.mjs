@@ -1,4 +1,5 @@
 import { buildRulesetPackage } from './build-ruleset.mjs';
+import { collectEditorMaterials } from '../deployment/local-server/map-materials.mjs';
 import { ruleBoundary } from './rule-boundary.mjs';
 import { developmentRules } from '../src/ruleset/source-defaults.js';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -39,6 +40,8 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   await rm(stage, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   await mkdir(path.join(stage, 'resources', 'server'), { recursive: true });
+  await writeFile(path.join(stage, 'resources', 'server', 'editor-materials.json'),
+    JSON.stringify(await collectEditorMaterials(root)), 'utf8');
   await mkdir(path.join(stage, 'application', 'desktop'), { recursive: true });
   const appDir = path.join(stage, 'resources', 'app');
   // A standalone desktop build needs only one web client. CI can still reuse

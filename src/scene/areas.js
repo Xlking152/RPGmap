@@ -13,6 +13,7 @@ import {
   resolveActiveDistanceUnit,
 } from '../measurement/units.js';
 import { buildAttackDraft, buildAttackOperation } from './area-draft.js';
+import { installEnvironmentEditor } from './environment-editor.js';
 
 const AREA_COLORS = ['#d63d32', '#e48a28', '#7652a8', '#258a83', '#3f70c5'];
 
@@ -430,7 +431,8 @@ export function createSceneAreaSystem() {
               const input = documentNode.createElement('input');
               input.type = 'checkbox'; input.name = 'damageTarget'; input.value = id;
               input.checked = preview.selected.includes(id);
-              chip.append(input, documentNode.createTextNode(actorName(api.tokens?.get?.(id) || { id })));
+              chip.append(input, documentNode.createTextNode(actorName(api.tokens?.get?.(id) || { id }) +
+                (preview.review?.includes(id) ? ' · 新破口，GM 确认波及后勾选' : '')));
               list.append(chip);
             }
             section.append(list);
@@ -527,7 +529,7 @@ export function createSceneAreaSystem() {
         const damage = area.id === damageAreaId && canDamage();
         if (damage) parseDiceExpression(formula);
         preview = simulate(area, readRuntimeState(api));
-        if (damage) preview.selected = [...preview.targetIds];
+        if (damage) preview.selected = preview.targetIds.filter(id => !preview.review?.includes(id));
         preview.resolutionId = uid('area');
         renderPanel();
         api.emit?.('scene:preview', clone(preview));
@@ -839,6 +841,7 @@ export function createSceneAreaSystem() {
         async undoSceneEvent(sceneId) {
           const scene = activeScene(readRuntimeState(api));
           if (!scene || scene.id !== sceneId || api.world.isSceneTransitionPending?.()) throw new Error('场景已切换');
+          if(scene.sceneEvents?.at(-1)?.id?.startsWith('cut-env-spell-'))throw Error('请通过施法战报撤销，或在持续区域中管理临时坑。');
           const previous = lastAction();
           if (previous && (!previous.undoSnapshot.terrainEventId || previous.undoSnapshot.terrainEventId === scene.sceneEvents?.at(-1)?.id)) return undoArea(previous);
           const next = undoLastSceneEvent(scene);
@@ -884,6 +887,7 @@ export function createSceneAreaSystem() {
         getSelected() { return clone(selected()); },
         render,
       });
+      installEnvironmentEditor(api);
       render();
     },
   });

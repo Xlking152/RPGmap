@@ -64,6 +64,18 @@ try {
   $bundledMapsDir = Join-Path $installDirectory 'resources/bundled-maps'
   $hasBundledMaps = (Test-Path -LiteralPath $bundledMapsDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $bundledMapsDir -Filter '*.rpgmap' -File).Count -gt 0)
   $browserArguments = @('scripts/desktop-browser-smoke.mjs', ('--exe=' + $program), ('--installer=' + $Installer))
+  if ([version]($applicationVersion.Split('-')[0]) -ge [version]'4.4.0') {
+    if (-not $hasBundledMaps) { throw 'The installed offline editor audit requires bundled maps.' }
+    $browserArguments += '--editor-audit'
+    if ($env:RPGMAP_P8_INN_EXPORT -eq '1') {
+      $browserArguments += '--river-inn-export'
+      $browserArguments += '--street-audit'
+    }
+    if ($env:RPGMAP_P8_INN_IMPORT -eq '1') {
+      if ($env:RPGMAP_P8_INN_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Missing sender SHA-256 for the transferred map.' }
+      $browserArguments += '--river-inn-import'
+    }
+  }
   if ($explicitMap) {
     $browserArguments += ('--map=' + $explicitMap)
   } elseif ($hasBundledMaps) {

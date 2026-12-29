@@ -1,28 +1,17 @@
 import { deriveSceneState } from '../engine/state.js';
-import { isPointInPolygon, listRoofAutoHideZones, primaryFloorId } from '../engine/floors.js';
+import { isPointInPolygon, listRoofAutoHideZones, primaryFloorId, resolveFloorRecord } from '../engine/floors.js';
 import { effectiveFeatureClimbable, effectiveFeatureShuttered, effectiveFeatureTransparent } from '../world/feature-states.js';
 import { isFeatureWindow } from '../vision/lighting-model.js';
+import { deriveVisionOccluders, inspectLineOfSight } from '../spatial/kernel.js';
+import { floorBase } from '../engine/support.js';
+import { openingFrame } from '../engine/opening-frame.js';
+import { standingCheck } from './standing.js';
 
 export const WINDOW_TRAVERSE_MAX_RANGE_METERS = 1.8;
 
 function polygonForWindow(feature) {
   const poly = feature?.capabilities?.navigation?.blockingPolygon || feature?.geometry?.points;
   return Array.isArray(poly) && poly.length >= 3 ? poly : [];
-}
-
-function windowBox(polygon) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const pt of polygon) {
-    const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt?.x);
-    const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt?.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-  }
-  if (!Number.isFinite(minX)) return null;
-  return { minX, minY, maxX, maxY, width: Math.max(0.05, maxX - minX), height: Math.max(0.05, maxY - minY), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
 }
 
 function closestPointOnSegment(point, a, b) {
@@ -37,19 +26,39 @@ function closestPointOnSegment(point, a, b) {
   return { x: ax + t * dx, y: ay + t * dy };
 }
 
-export function distanceTokenToWindowMeters(token, feature, metersPerUnit = 1) {
+function nearestWindowFace(token, feature) {
   const polygon = polygonForWindow(feature);
-  const scale = Math.max(1e-6, Number(metersPerUnit) || 1);
   const point = { x: Number(token?.x), y: Number(token?.y) };
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !polygon.length) return Number.POSITIVE_INFINITY;
-  let best = Number.POSITIVE_INFINITY;
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !polygon.length) return null;
+  let best = null;
   for (let i = 0; i < polygon.length; i += 1) {
     const c = closestPointOnSegment(point, polygon[i], polygon[(i + 1) % polygon.length]);
     const d = Math.hypot(point.x - c.x, point.y - c.y);
-    if (d < best) best = d;
+    if (Number.isFinite(d) && (!best || d < best.distance)) best = { point: c, distance: d };
   }
+  return best;
+}
+
+export function distanceTokenToWindowMeters(token, feature, metersPerUnit = 1) {
+  const scale = Math.max(1e-6, Number(metersPerUnit) || 1);
+  const best = nearestWindowFace(token, feature);
+  if (!best) return Infinity;
   const radius = Math.max(0, Number(token?.diameterMeters || 1) / 2);
-  return Math.max(0, best * scale - radius);
+  return Math.max(0, best.distance * scale - radius);
+}
+
+export function canSeeWindowFace(scene, token, feature, map, derived = deriveSceneState(scene.sceneEvents || [])) {
+  if (feature.hidden || feature.visibility?.mode === 'gm') return false;
+  const nearest = nearestWindowFace(token, feature);
+  if (!nearest) return false;
+  const floorId = token.floorId || primaryFloorId(map);
+  const base = floorBase(resolveFloorRecord(map, floorId));
+  return inspectLineOfSight({
+    from: { x: token.x, y: token.y, elevationMeters: token.elevationMeters ?? base, allowHostExemption: true },
+    to: { ...nearest.point, elevationMeters: base }, metersPerUnit: map.metersPerUnit || 1,
+    occluders: deriveVisionOccluders(map, scene, derived, { floorId }),
+    excludedFeatureIds: [String(feature.id)], applySourceHostExemption: true,
+  }).clear;
 }
 
 /**
@@ -70,7 +79,7 @@ export function resolveWindowTraversal({
   const isGm = !source?.role || ['gm', 'offline'].includes(String(source.role).toLowerCase());
   if (!token || token.placement !== 'map') return fail('window_actor_required', '需要地图上的有效棋子才能翻窗');
   const defaultFloor = primaryFloorId(mapPackage);
-  if (!isGm && (token.floorId || defaultFloor) !== (feature.floorId || defaultFloor)) {
+  if ((token.floorId || defaultFloor) !== (feature.floorId || defaultFloor)) {
     return fail('window_out_of_range', '棋子和窗户不在同一楼层');
   }
 
@@ -81,7 +90,6 @@ export function resolveWindowTraversal({
   const climbable = effectiveFeatureClimbable(state, feature, isDestroyed);
   const shuttered = effectiveFeatureShuttered(state, feature);
   const transparent = effectiveFeatureTransparent(state, feature, isDestroyed);
-  if (!climbable) return fail('window_not_climbable', '该窗户已被封死或装有铁栏，无法翻越');
 
   const metersPerUnit = Math.max(1e-6, Number(mapPackage.metersPerUnit) || 1);
   const distanceMeters = distanceTokenToWindowMeters(token, feature, metersPerUnit);
@@ -89,6 +97,10 @@ export function resolveWindowTraversal({
     return fail('window_out_of_range', `距离窗户过远（${distanceMeters.toFixed(2)} m > ${maxRangeMeters} m）`);
   }
 
+  if (!isGm && !canSeeWindowFace(scene, token, feature, mapPackage, derived)) {
+    return fail('window_line_of_sight_blocked', '看不到窗户');
+  }
+  if (!climbable) return fail('window_not_climbable', '该窗户已被封死或装有铁栏，无法翻越');
   if (shuttered && !isDestroyed) return fail('window_shuttered', '请先打开窗板');
 
   // Bound cross-scene or explicit portal window
@@ -110,14 +122,13 @@ export function resolveWindowTraversal({
   }
 
   const polygon = polygonForWindow(feature);
-  const box = windowBox(polygon);
-  if (!box) return fail('window_geometry_invalid', '窗户几何无效');
-
-  const horiz = box.width >= box.height;
+  const frame = openingFrame(polygon, feature.interaction?.widthEdgeFirst);
+  if (!frame) return fail('window_geometry_invalid', '窗户几何无效');
+  const { cx, cy, dx, dy, depth } = frame;
   const tokenRadiusUnits = Math.max(0.5, Number(token.diameterMeters || 1) / 2) / metersPerUnit;
-  const offsetUnits = Math.max(0.95 / metersPerUnit, (horiz ? box.height : box.width) / 2 + tokenRadiusUnits + 0.35 / metersPerUnit);
-  const sideA = horiz ? { x: box.cx, y: box.cy - offsetUnits } : { x: box.cx - offsetUnits, y: box.cy };
-  const sideB = horiz ? { x: box.cx, y: box.cy + offsetUnits } : { x: box.cx + offsetUnits, y: box.cy };
+  const offsetUnits = Math.max(0.95 / metersPerUnit, depth / 2 + tokenRadiusUnits + 0.35 / metersPerUnit);
+  const sideA = { x: cx + dy * offsetUnits, y: cy - dx * offsetUnits };
+  const sideB = { x: cx - dy * offsetUnits, y: cy + dx * offsetUnits };
   const distA = Math.hypot(Number(token.x) - sideA.x, Number(token.y) - sideA.y);
   const distB = Math.hypot(Number(token.x) - sideB.x, Number(token.y) - sideB.y);
   const dest = distA >= distB ? sideA : sideB;
@@ -135,6 +146,12 @@ export function resolveWindowTraversal({
   const floorId = typeof token.floorId === 'string' && token.floorId.trim()
     ? token.floorId.trim()
     : (typeof feature.floorId === 'string' && feature.floorId.trim() ? feature.floorId.trim() : primaryFloorId(mapPackage));
+
+  if (feature.interaction?.widthEdgeFirst && frame.width*metersPerUnit + 1e-6 < Number(token.diameterMeters || 1))
+    return fail('window_too_narrow','窗户净宽不足。');
+  if (Number.isFinite(mapPackage.width) && Number.isFinite(mapPackage.height) &&
+    !standingCheck(mapPackage,scene,derived,floorId,Number(token.diameterMeters || 1))({x:targetX,y:targetY}))
+    return fail('window_landing_blocked','窗户另一侧没有安全落点。');
 
   return Object.freeze({
     valid: true,
@@ -164,7 +181,7 @@ export function listSceneWindows(scene, mapPackage) {
     const shuttered = effectiveFeatureShuttered(state, feature);
     const transparent = effectiveFeatureTransparent(state, feature, destroyed);
     const climbable = effectiveFeatureClimbable(state, feature, destroyed);
-    const box = windowBox(polygonForWindow(feature));
+    const box = openingFrame(polygonForWindow(feature), feature.interaction?.widthEdgeFirst);
     return {
       id,
       name: String(feature.name || id),

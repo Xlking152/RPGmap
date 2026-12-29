@@ -121,6 +121,15 @@ export function applyReaction(original, payload, ctx) {
   if (data?.status !== 'pending' || window?.closed || entry?.status !== 'waiting' ||
       !token || token.actorId !== entry.actorId || (token.actorLink !== false) !== entry.actorLink)
     fail('反应已结束或角色已变更', 'reaction_stale');
+  if (data.groundIntent && data.mode === 'auto') {
+    ctx.checkGroundControl?.(data);
+    // A GM can turn on review while a player is deciding how to react.
+    // Preserve their decision and keep the cast unpaid for explicit approval.
+    if (world.settings?.combatResolutionMode === 'gm-review') {
+      data.mode='gm-review';
+      data.ground.requiresApproval=true;
+    }
+  }
   let state = original;
   if (decision === 'pass') entry.status = 'passed';
   else {
@@ -164,7 +173,7 @@ export function applyReaction(original, payload, ctx) {
     closeReactionWindow(data);
     if (data.mode === 'auto') {
       ({ state, resolution: data } = applyActionResolutionToState(state, data, {
-        ruleset, mapPackage: ctx.mapPackage, now: ctx.now,
+        ruleset, mapPackage: ctx.mapPackage, now: ctx.now, rng:ctx.rng, reaction:true,
         source: { ...source, authoritativeAction: true }, resolvedBy: msg.sender,
       }));
     }

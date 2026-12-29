@@ -31,10 +31,13 @@ import { listAttackWeapons } from '../attack-weapons.js';
 import { buildAimConfirmState } from './aim-confirm-state.js';
 import { isSupportedSpell, spellAutomation, describeLearnedSpell } from '../spell-cast.js';
 import { castingOptions, commitSpell, spellPreview, spellControls } from './spell-aim.js';
+import { changeGround } from './spell-ground.js';
 
 export { buildAimConfirmState };
 
 const AIM_PANE = 'actionAimPane';
+const ignoresMapInput = event => event.target?.closest?.(
+  '.rpg-aim-hud,.leaflet-control,.rpg-action-float-win,dialog[open],.entity-sheet,.rpgmap-portal-icon-host,.feature-map-control,.rpgmap-floor-controls');
 
 function escapeAimHtml(value) {
   return String(value ?? '')
@@ -121,13 +124,14 @@ export function createActionAimingSystem() {
       const evaluateAoEPreview = () => {
         const world = readRuntimeState(api).preferences?.worldV2;
         const scene = world?.scenes?.find(item => item.id === world.activeSceneId);
-        const { areaSnapshot, areaTerrain, polygon, targets: hitTokens, targetPointOutOfRange } = resolveActionTargets({
+        const { areaSnapshot, areaTerrain, polygon, targets: hitTokens, targetPointOutOfRange, pathBlocked } = resolveActionTargets({
           ...session,
           scene: { ...scene, tokens: candidateTokens() },
           actorsById: { get: id => api.tokens.getActor(id) },
           mapPackage: api.mapPackage,
         });
 
+        if (pathBlocked) return { polygon, hitTokens, pathBlocked };
         let terrainCount = areaTerrain?.affectedFeatureIds?.length || 0;
         if (!areaTerrain && session.action.terrain?.enabled && Array.isArray(api.mapPackage?.features)) {
           try {
@@ -185,11 +189,14 @@ export function createActionAimingSystem() {
           documentNode.body.append(hud);
           hud.addEventListener('change', event => {
             if (!session?.spell || session.submitting) return;
-            const change = api.ruleset?.presentation?.spellAim?.change?.(session, hud, event.target);
+            const change = changeGround(session,event.target) || api.ruleset?.presentation?.spellAim?.change?.(session, hud, event.target);
             if (change) {
               if (change === 'preview') {
                 const next = spellPreview(api, session);
-                if (next.action) session.action = next.action;
+                if (next.action) {
+                  session.action = next.action;
+                  session.spell.centered = next.centered;
+                }
                 session.spell.excluded = null;
               }
               renderOverlays();
@@ -205,6 +212,12 @@ export function createActionAimingSystem() {
             if (!session || session.submitting) return;
             if (event.target.closest('[data-aim-cancel]')) {
               cancel();
+            } else if (session.spell?.ground && event.target.closest('[data-ground-retry]')) {
+              session.spell.remote=null;
+              renderOverlays();
+            } else if (session.spell?.ground && event.target.closest('[data-ground-hot]')) {
+              session.spell.ground.hotSide=event.target.closest('[data-ground-hot]').dataset.groundHot;
+              renderOverlays();
             } else if (session.spell && api.ruleset?.presentation?.spellAim?.click?.(session, event.target)) {
               renderOverlays();
             } else if (session.followChoices?.length && event.target.closest('[data-aim-follow]')) {
@@ -299,8 +312,16 @@ export function createActionAimingSystem() {
           : '';
         hud.classList.toggle('is-spell', Boolean(session.spell));
         if (session.spell) {
+          const focused = documentNode.activeElement;
+          const index = session.spell.allowLegacy && focused && hud.contains(focused)
+            ? [...hud.querySelectorAll('input,select,button')].indexOf(focused) : -1;
           hud.innerHTML = spellControls(api, session, aoe, state, allyToggleHtml, unit);
+          if (index>=0) hud.querySelectorAll('input,select,button')[index]?.focus({preventScroll:true});
           return;
+        }
+        if (aoe.pathBlocked) {
+          state.canConfirm = false;
+          state.summary = '施法路径被实体阻挡，请重新选择落点。';
         }
         let fullHint = '';
         if (session.follow) {
@@ -384,7 +405,9 @@ export function createActionAimingSystem() {
           }).addTo(aimLayer);
         };
 
-        let preview = session.spell ? spellPreview(api, session) : null;
+        let preview = session.spell ? spellPreview(api,session,active=>{
+          if (active===session && !active.submitting) renderOverlays();
+        }) : null;
         if (mode === 'single' || mode === 'multi') {
           for (const token of candidateTokens()) {
             const point = tokenPoint(token);
@@ -417,6 +440,23 @@ export function createActionAimingSystem() {
         } else if (['circle', 'cone', 'line', 'rect'].includes(mode)) {
           preview ||= evaluateAoEPreview();
           const { polygon, hitTokens } = preview;
+          const g=preview.ground;
+          for (const outline of g?.heatRings || []) {
+            L.polygon(outline.map(([x,y])=>worldToLatLng({x,y},api.mapPackage.height)),{
+              pane:AIM_PANE,color:'#e57f1b',weight:2,fillOpacity:.18,dashArray:'5 5',interactive:false
+            }).addTo(aimLayer);
+            if (outline.length) {
+              const center=outline.reduce((p,[x,y])=>({x:p.x+x/outline.length,y:p.y+y/outline.length}),{x:0,y:0});
+              addPathDistanceLabel(labelLayer,api.mapPackage,center,'热侧',{total:true,offset:[0,0]});
+            }
+          }
+          if (g?.axis) {
+            const [x,y]=g.axis[1];
+            addPathDistanceLabel(labelLayer,api.mapPackage,{x,y},'墙端 · '+formatDistance(g.lengthMeters,unit,{decimals:2}));
+          }
+          if (preview.gm && session.locked) for (const t of g?.landings || []) {
+            if (t.avoided) addPathDistanceLabel(labelLayer,api.mapPackage,t,escapeAimHtml(t.name)+' · 避险');
+          }
           for (const outline of preview.polygons || [polygon]) if (outline && outline.length >= 3) {
             L.polygon(outline.map(([x, y]) => worldToLatLng({ x, y }, api.mapPackage.height)), {
               pane: AIM_PANE,
@@ -445,12 +485,15 @@ export function createActionAimingSystem() {
         if (aimFrame != null) windowNode.cancelAnimationFrame(aimFrame);
         aimFrame = null;
         const picker = session.attackPick;
+        const source = session.spell?.returnFocus;
+        if (session.spell) session.spell.remote=null;
         session = null;
         clearLayers();
         renderHud();
         api.emit?.('action:aim-change', { aiming: false });
         if (api.getTool?.() === 'action-aim') api.setTool?.(previousTool || 'pan');
         if (message) status(picker ? '已取消目标选择' : message);
+        if (source?.isConnected) source.focus({preventScroll:true});
         picker?.cancel();
         return true;
       };
@@ -509,6 +552,7 @@ export function createActionAimingSystem() {
           return weaponRef ? ack : true;
         }
 
+        if(typeof __RPGMAP_HOSTED__!=='undefined'&&__RPGMAP_HOSTED__)throw Error('请重新连接后再结算动作。');
         // 本地离线模式：直接复用同一套 4 段式管线、资源扣减与原子状态提交
         const state = api.getState();
         const world = state?.preferences?.worldV2;
@@ -631,6 +675,8 @@ export function createActionAimingSystem() {
 
       const confirmCast = async () => {
         if (!session || session.submitting || session.attackPick) return false;
+        const invalid=session.spell?.ground && hud.querySelector('input:invalid');
+        if (invalid) { invalid.reportValidity(); return false; }
         if (!session.scope || session.scope !== combatScope(api)) { cancel(''); return false; }
         const active = session;
         active.submitting = true;
@@ -670,6 +716,10 @@ export function createActionAimingSystem() {
           });
           const casterId = active.casterToken?.id ? String(active.casterToken.id) : null;
           if (session !== active) return true;
+          // Make room for the map and review card after a successful cast.
+          // Esc keeps the sheet and restores focus to the initiating action.
+          if (active.spell?.ground && active.spell.sheetKey)
+            api.entities?.closeSheet?.(active.spell.sheetKey, {ifClean:true});
           cancel('');
           if (casterId && api.tokens?.get?.(casterId)) {
             if (String(api.selection?.getPrimaryTokenId?.() || '') !== casterId) {
@@ -680,7 +730,8 @@ export function createActionAimingSystem() {
         } catch (error) {
           if (session === active) {
             active.submitting = false;
-            renderHud();
+            if (active.spell?.ground) refreshSpell(error);
+            else renderHud();
           }
           if (error?.code === 'turn_cancelled') { status(error.message); return false; }
           const msg = `施放失败：${error?.message || error}`;
@@ -788,8 +839,12 @@ export function createActionAimingSystem() {
         const resolvedCasterTokenId = casterTokenId || api.selection?.getPrimaryTokenId?.() || null;
         const { token: casterToken, actor: casterActor } = resolveCaster(resolvedCasterTokenId, casterActorId);
         const ability = activeAbility(rawAction, casterActor);
-        const spell = (ability || quickSpell(action)) ? { sceneId: api.tokens.getActiveSceneId(), ability } : null;
+        const info = !ability && quickSpell(action);
+        const spell = (ability || info) ? { sceneId: api.tokens.getActiveSceneId(), ability } : null;
         if (spell) {
+          if (info?.groundCapable) Object.assign(spell,{ground:{},allowLegacy:info.allowLegacy,
+            returnFocus:documentNode.activeElement,viewFloor:api.floors?.getActiveFloorId?.(),
+            sheetKey:documentNode.activeElement?.closest?.('.entity-sheet-window')?.dataset?.sheetWindowKey});
           if (!ability) Object.assign(spell, castingOptions(api, casterActor, action.id));
           if (!ability && castingSourceId) {
             if (!spell.options?.some(option=>option.id===castingSourceId)) {
@@ -814,6 +869,7 @@ export function createActionAimingSystem() {
           }
           action = first.action;
           spell.centered = first.centered;
+          spell.gm = first.gm;
         }
         const origin = tokenPoint(casterToken) || {
           x: Number(api.mapPackage?.width || 0) / 2,
@@ -862,6 +918,10 @@ export function createActionAimingSystem() {
         }
         api.emit?.('action:aim-change', { aiming: true });
         renderOverlays();
+        if (spell?.ground) {
+          hud.tabIndex=-1;
+          hud.focus({preventScroll:true});
+        }
         status(`正在瞄准【${action.name}】· Esc 取消`);
         return true;
       };
@@ -871,8 +931,16 @@ export function createActionAimingSystem() {
       };
       const movedSincePress = (press, event) =>
         Math.hypot(event.clientX - press.x, event.clientY - press.y) > 3;
+      const editingNumber = () => session.spell?.ground && documentNode.activeElement?.matches?.('[data-ground-length],[data-ground-angle]');
+      const captureAim = event => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (editingNumber() && !documentNode.activeElement.reportValidity()) return false;
+        if (session.spell?.ground) hud.focus({preventScroll:true});
+        return true;
+      };
       const onPointerMove = event => {
-        if (!session || session.submitting) return;
+        if (!session || session.submitting || ignoresMapInput(event) || editingNumber()) return;
         if (session.attackPick) {
           const press = session.attackPress;
           if (press && (event.pointerId !== press.pointerId || movedSincePress(press, event))) clearAttackPress();
@@ -898,11 +966,10 @@ export function createActionAimingSystem() {
 
       const onPointerDown = event => {
         if (!session || session.submitting || event.button !== 0) return;
-        if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-float-win,dialog[open],.entity-sheet')) return;
+        if (ignoresMapInput(event)) return;
         const mode = session.action.targeting.mode;
         if (mode === 'self' || session.spell?.centered) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        if (!captureAim(event)) return;
 
         if (mode === 'single' || mode === 'multi') {
           const tokenId = event.target?.closest?.('[data-token-id]')?.dataset?.tokenId
@@ -999,6 +1066,8 @@ export function createActionAimingSystem() {
         if (session.spell) {
           session.spell.excluded = null;
           session.spell.areaId = null;
+          session.spell.groundAvoidIds = null;
+          session.spell.remote=null;
           session.locked = true;
         } else session.locked = !session.locked;
         renderOverlays();
@@ -1006,7 +1075,7 @@ export function createActionAimingSystem() {
 
       const onClickCapture = event => {
         if (!session && Date.now() > suppressClickUntil) return;
-        if (event.target?.closest?.('.rpg-aim-hud,.leaflet-control,.rpg-action-float-win,dialog[open],.entity-sheet')) return;
+        if (ignoresMapInput(event)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         if (!session?.attackPick || event.button !== 0) return;
@@ -1034,12 +1103,11 @@ export function createActionAimingSystem() {
       };
 
       const onWheel = event => {
-        if (!session || session.submitting) return;
+        if (!session || session.submitting || ignoresMapInput(event)) return;
         const mode = session.action.targeting.mode;
         if (!['cone', 'line', 'rect'].includes(mode) || session.spell?.areaId) return;
-        if (session.spell) session.spell.excluded = null;
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        if (!captureAim(event)) return;
+        if (session.spell) session.spell.excluded = session.spell.groundAvoidIds = null;
         const delta = event.deltaY > 0 ? 15 : -15;
         session.headingDeg = ((session.headingDeg + delta) % 360 + 360) % 360;
         renderOverlays();
@@ -1060,7 +1128,7 @@ export function createActionAimingSystem() {
           event.stopImmediatePropagation();
           cancel();
         } else if (event.key === 'Enter' || event.key === ' ') {
-          if (event.target?.closest?.('.rpg-aim-hud button')) return;
+          if (event.target?.closest?.('.rpg-aim-hud button,.rpgmap-portal-icon-host,.feature-map-control,.rpgmap-floor-controls')) return;
           const confirmBtn = hud?.querySelector?.('[data-aim-confirm]');
           if (confirmBtn && !confirmBtn.disabled) {
             event.preventDefault();
@@ -1088,14 +1156,41 @@ export function createActionAimingSystem() {
       windowNode.addEventListener('rpg:combat-hud-layout', onHudLayout);
 
       const checkScope = () => { if (session && session.scope !== combatScope(api)) cancel(''); };
+      const checkGround = () => {
+        if (!session?.spell?.ground || session.submitting) return;
+        const {casterToken,origin,spell}=session;
+        const current=api.tokens.get(casterToken.id);
+        const caps=api.multiplayer?.getCapabilities?.();
+        if (current?.placement!=='map' || current.actorId!==casterToken.actorId ||
+            current.x!==origin.x || current.y!==origin.y || current.floorId!==casterToken.floorId ||
+            spell.viewFloor!==api.floors?.getActiveFloorId?.() ||
+            caps?.role==='observer' || caps?.role && spell.gm!==(caps.role==='gm'||caps.role==='offline') ||
+            caps?.canControlToken?.(casterToken.id)===false)
+          cancel('施法者位置、楼层或权限已变化，请重新瞄准');
+      };
+      const refreshSpell = reason => {
+        checkGround();
+        if (!session?.spell || session.submitting) return;
+        const {spell}=session,key=spell.remote?.key||spell.guard;
+        if (spell.ground && key && (reason?.code==='spell_ground_stale' || key!==spellPreview(api,session).inputGuard)) {
+          session.locked=false;
+          spell.groundAvoidIds=null;
+          status('原预览已失效，请重新选择落点');
+        }
+        renderOverlays();
+      };
       const off = [
         api.on?.('state:import', checkScope),
         api.on?.('world:change', checkScope),
+        api.on?.('floor:change',checkGround),
+        api.on?.('multiplayer:capabilities',checkGround),
+        api.on?.('multiplayer:status',checkGround),
+        api.on?.('token:move',checkGround),
         api.on?.('tool:change', event => {
           if (session && event.detail?.tool !== 'action-aim') cancel('');
         }),
         api.on?.('measurement:unit-change', () => { if (session) renderOverlays(); }),
-        api.on?.('state:patch', () => { if (session?.spell && !session.submitting) renderOverlays(); }),
+        api.on?.('state:patch',refreshSpell),
         api.on?.('scene:activate', () => cancel('')),
         api.on?.('app:destroy', () => {
           cancel('');

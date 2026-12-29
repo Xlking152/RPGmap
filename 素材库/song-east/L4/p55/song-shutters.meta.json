@@ -1,0 +1,11 @@
+{
+  "id": "kit-song-shutters",
+  "purpose": "朱漆窗板",
+  "material": "wood",
+  "source": "RPGmap v4.4.0 P5.5 · song",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": true
+}

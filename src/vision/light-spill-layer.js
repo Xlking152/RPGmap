@@ -77,7 +77,7 @@ export function createLightSpillLayer(api, documentNode) {
     const floorRec = resolveFloorRecord(api.mapPackage, activeFloorId);
     const isViewingRoof = floorRec?.isRoof === true || floorRec?.kind === 'roof';
     const isUpperInterior = Boolean(floorRec && !isViewingRoof && Number(floorRec.floorIndex || 0) > 0);
-    if (isUpperInterior) return [];
+    if (isUpperInterior && !api.mapPackage?.interiorDetails?.length) return [];
     const floorState = api.floors?.getState?.();
     const roofMode = floorState?.roofMode || 'auto';
     if (roofMode === 'reveal-interior') return [];
@@ -117,7 +117,7 @@ export function createLightSpillLayer(api, documentNode) {
         closedRoofPolygons,
         api.floors?.getRoofMode?.() || 'auto',
       ]);
-      const sig = layout + JSON.stringify(observer ? [observer.x, observer.y, observer.elevationMeters, maxVisionMeters] : null);
+      const sig = layout + JSON.stringify(observer ? [observer.tokenId,observer.x, observer.y, observer.elevationMeters, maxVisionMeters] : null);
       if (sig === lastSig) return;
       lastSig = sig;
       svg.hidden = false;

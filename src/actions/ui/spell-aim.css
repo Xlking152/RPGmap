@@ -1,6 +1,10 @@
 /* Casting replaces the command bar until the player casts or cancels.
  * Keep the original position, collapse setting and pinned slots intact. */
 body[data-combat-aim="spell"] [data-combat-hud] { visibility: hidden; }
+body[data-combat-aim="spell"]:has(.rpgmap-roof-pill:not([hidden])) .map-status {
+  max-width: min(480px, calc(100% - 255px));
+  overflow-wrap: anywhere;
+}
 
 .rpg-slot .spell-glyph {
   display: block;
@@ -49,8 +53,8 @@ body[data-combat-aim="spell"] [data-combat-hud] { visibility: hidden; }
 .spell-aim-main strong { font-size: 15px; }
 .spell-aim-main small, .spell-aim-stats { color: #d2e8df; font-size: 12px; }
 .spell-aim-info { border-top: 1px solid #476c62; padding-top: 7px; }
-.spell-aim-info label:has([data-power-value]) { display:inline-flex; gap:5px; align-items:center; font-size:12px; }
-.spell-aim-info input[type="number"][data-power-value] {
+.spell-aim-info label { display:inline-flex; gap:5px; align-items:center; font-size:12px; }
+.spell-aim-info input[type="number"] {
   width:78px; color:inherit; background:#123331; border:1px solid #63887d; padding:4px; border-radius:5px;
 }
 .spell-aim-info > span { margin-right: auto; }
@@ -73,6 +77,6 @@ body[data-combat-aim="spell"] [data-combat-hud] { visibility: hidden; }
 .spell-aim-choices button[aria-pressed=true] { background: #13444d; border-color: #61c5c1; }
 .spell-aim-choices button[aria-pressed=true]::before { content: '✓ '; }
 .spell-aim-choices button[aria-pressed=false] { color: #bfd1e3; text-decoration: line-through; }
-.is-spell :is(select,button):focus-visible { outline: 2px solid var(--play-light); outline-offset: 1px; }
+.is-spell :is(select,button,input):focus-visible { outline: 2px solid var(--play-light); outline-offset: 1px; }
 .spell-aim-note, .spell-aim-warning { font-size: 12px; color: #ffe2a5; line-height: 1.5; }
 .spell-aim-warning { color: #ffbdb4; }

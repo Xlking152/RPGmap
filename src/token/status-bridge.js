@@ -46,14 +46,18 @@ function syntheticStatusState(api, context) {
 
   const raw = readRuntimeState(api)?.preferences?.entitySystem;
   if (!raw || typeof raw !== 'object') return null;
-  const state = clone(raw);
-  const index = (state.actors || []).findIndex(actor => String(actor?.id) === String(resolved.actor.id));
+  // resolveStatuses normalizes (and detaches) each document, including
+  // legacy definitions discovered on other tokens. Copy only the list we
+  // replace here so a drag doesn't deep-clone the whole roster twice.
+  const actors = (raw.actors || []).slice();
+  const index = actors.findIndex(actor => String(actor?.id) === String(resolved.actor.id));
   if (index < 0) return null;
 
   // Only the resolution view is replaced. The persisted World Actor remains
   // the Base Actor while actorDelta owns this Token instance's overrides.
-  state.actors[index] = clone(resolved.actor);
-  return state;
+  actors[index] = resolved.actor;
+  const view = { ...raw, actors };
+  return context.assumeNormalized === true ? clone(view) : view;
 }
 
 function syntheticOperationId() {

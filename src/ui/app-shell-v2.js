@@ -1,5 +1,6 @@
 import { escapeHtml } from './html.js';
 import { readRuntimeState } from '../engine/state-access.js';
+import { mayEditEnvironment } from '../scene/environment.js';
 import { setTokenHidden } from '../token/properties.js';
 import { installStatusUiStyles, renderStatusStrip, resolveStatusUiSnapshot } from '../status/ui.js';
 import { installPlayWindows } from './play-windows.js';
@@ -24,7 +25,7 @@ function button(documentNode, label, action, className = 'ui-primary-tool') {
     '选择': 'mouse-pointer-2', '范围': 'circle-dashed', '检查': 'search', '视野': 'eye', '掷骰': 'dices', '附属物': 'users',
     '打开合集库': 'book-open', '我的角色卡': 'user', '导出': 'download', '导入': 'upload', '导入角色卡': 'upload', '回到底图': 'map',
     '找到我的棋子': 'locate-fixed', '记录': 'book-open', '移动棋子': 'move',
-    '恢复地图环境': 'rotate-ccw', '清空当前场景': 'trash-2',
+    '恢复地图环境': 'rotate-ccw', '清空当前场景': 'trash-2', '环境编辑': 'wrench',
     '移动': 'move', '高度': 'layers', '角色卡': 'user', '打开角色卡': 'user', '公开摘要': 'info',
     '状态': 'sparkles', '技能': 'swords', '棋子配置': 'sliders-horizontal', '设为视野来源': 'eye',
   }[label];
@@ -125,7 +126,7 @@ export function createAppShellUiV2() {
         api.emit?.('ui:locate-token', { tokenId: target.id });
       }
 
-      let myActorButton = null, locateButton = null;
+      let myActorButton = null, locateButton = null, environmentButton = null;
       if (toolbar) {
         toolbar.replaceChildren();
         const select = button(documentNode, '选择', () => { setMainTool('pan'); activatePanel('current'); });
@@ -143,6 +144,9 @@ export function createAppShellUiV2() {
         move.dataset.mainTool = 'token-move';
         const range = button(documentNode, '范围', () => { setMainTool('aoe'); activatePanel('areas'); });
         range.dataset.mainTool = 'aoe';
+        environmentButton = button(documentNode, '环境编辑', () => api.environmentEditor?.open());
+        environmentButton.dataset.mainTool = 'environment';
+        environmentButton.hidden = !mayEditEnvironment(api);
         myActorButton = button(documentNode, '我的角色卡', openMyActor);
         myActorButton.hidden = true;
         locateButton = button(documentNode, '找到我的棋子', locateMyToken);
@@ -172,7 +176,7 @@ export function createAppShellUiV2() {
         const dice = button(documentNode, '掷骰', () => { api.dice?.toggle?.(); });
         dice.dataset.diceTool = 'true';
         dice.setAttribute('aria-expanded', 'false');
-        toolbar.append(select, locateButton, move, myActorButton, range, inspect, vision, affiliationsBtn, dice);
+        toolbar.append(select, locateButton, move, myActorButton, range, environmentButton, inspect, vision, affiliationsBtn, dice);
       }
 
       let exportButton = null;
@@ -557,6 +561,7 @@ export function createAppShellUiV2() {
         if (importButton) importButton.hidden = player;
         if (actorImport) actorImport.hidden = player || api.multiplayer?.getCapabilities?.()?.canManageStructure === false;
         if (resetButton) resetButton.hidden = player;
+        if (environmentButton) environmentButton.hidden = !mayEditEnvironment(api);
         if (clearButton) clearButton.hidden = player;
         if (player && actorPanel?.classList?.contains('active')) activatePanel('current');
         syncWorldSettingsControls();

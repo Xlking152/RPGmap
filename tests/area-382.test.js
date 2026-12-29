@@ -96,3 +96,32 @@ test('players, out of bounds, invalid dice and expired previews fail before muta
   assert.equal(rolls(), 0);
   assert.equal(hp(state, 'a'), 25);
 });
+
+test('P5: clearing or trimming chat cannot spend the same hit again, including after undo, WAL and reload',async()=>{
+  const {state,op,apply,undo,rolls}=fixture();
+  const {createWorldOperationPatch,applyWorldOperationPatch}=await import('../src/world/operations.js');
+  op.payload.targetIds=['c'];
+  const hit=apply(state,op);
+  const restored=applyWorldOperationPatch(state,JSON.parse(JSON.stringify(createWorldOperationPatch(state,hit))));
+  assert.equal(hp(restored,'c'),20);
+  const clear=st=>apply(st,{type:'chat.clear',payload:{}});
+  const empty=clear(JSON.parse(JSON.stringify(restored)));
+  assert.equal(empty.preferences.chatSystem.messages.length,0);
+  assert.throws(()=>apply(empty,op),/已结算/);
+  assert.equal(rolls(),2);
+  const unspent=apply(empty,undo);
+  assert.equal(unspent.preferences.chatSystem.messages.length,0);
+  assert.equal(hp(unspent,'c'),25);
+  assert.throws(()=>apply(unspent,undo),/已.*撤回/);
+  assert.throws(()=>apply(unspent,op),/已结算/);
+  assert.equal(rolls(),2);
+  const legacy=structuredClone(hit);
+  delete legacy.preferences.worldV2.resolutionBook;
+  legacy.preferences.chatSystem.messages.push(...Array.from({length:499},(_,i)=>({id:'row-'+i,text:'hi'})));
+  const trimmed=apply(legacy,{type:'chat.append',payload:{text:'hi'}});
+  assert.ok(!trimmed.preferences.chatSystem.messages.some(m=>m.data?.resolutionId==='blast'));
+  assert.throws(()=>apply(trimmed,op),/已结算/);
+  const next=apply(empty,{...op,payload:{...op.payload,resolutionId:'blast-next'}});
+  assert.deepEqual(['a','b','c','d'].map(id=>hp(next,id)),[25,25,15,25]);
+  assert.equal(rolls(),4);
+});

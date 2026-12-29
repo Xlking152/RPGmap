@@ -25,7 +25,7 @@ export function installPathLabelStyles(documentNode) {
       font-weight:800;
       white-space:nowrap;
       pointer-events:none;
-      transform:translateZ(0);
+      transform:translate3d(-50%,-100%,0);
     }
     .leaflet-tooltip.rpgmap-path-segment-label {
       padding:4px 6px;
@@ -50,16 +50,15 @@ export function addPathDistanceLabel(layerGroup, mapPackage, point, text, {
   offset = null,
 } = {}) {
   if (!layerGroup || !point) return null;
-  const defaultOffset = total ? [0, -30] : [0, -12];
-  return L.tooltip({
-    permanent: true,
-    direction: 'top',
-    offset: offset || defaultOffset,
-    className: total ? 'rpgmap-path-total-label' : 'rpgmap-path-segment-label',
-    pane: PATH_LABEL_PANE,
-    interactive: false,
-  })
-    .setLatLng(worldToLatLng(point, mapPackage.height))
-    .setContent(String(text))
-    .addTo(layerGroup);
+  // A top-anchored permanent label needs no DOM measurement. The browser
+  // can centre it in CSS, even as a longer obstacle or cost message arrives.
+  const [x,y] = offset || [0, total ? -30 : -12];
+  const name = total ? 'rpgmap-path-total-label' : 'rpgmap-path-segment-label';
+  const icon = L.divIcon({
+    className:'rpgmap-path-label-anchor', iconSize:[0,0], iconAnchor:[-x,-y],
+    html:`<div class="leaflet-tooltip leaflet-tooltip-top ${name}">${text}</div>`,
+  });
+  return L.marker(worldToLatLng(point, mapPackage.height), {
+    icon, pane:PATH_LABEL_PANE, interactive:false, keyboard:false,
+  }).addTo(layerGroup);
 }

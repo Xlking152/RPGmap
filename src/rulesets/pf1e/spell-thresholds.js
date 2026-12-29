@@ -4,6 +4,7 @@ import { opposedAxes } from './spell-judgment.js';
 import { rollEffectDice } from './metamagic.js';
 import { timedModifierDefinition } from './timed-modifier.js';
 import { creatureKind } from './creatures.js';
+import { fireWallFormula } from './ground-spells.js';
 
 const lightSensitive = (tag) =>
   /(?:^|[,，、\s])(?:畏光|厌光|光敏|阳光易伤|阳光敏感|阳光无力|sunlight vulnerability|light sensitivity|sunlight powerlessness)(?:$|[,，、\s])/i.test(
@@ -11,7 +12,7 @@ const lightSensitive = (tag) =>
   );
 const solar = (kind, tag) => kind === 'undead' || kind === 'ooze' || /霉菌|真菌|菌类|fungus/i.test(tag);
 
-export function spellDamageAgainst(profile, { creatureKind: kind, subtypes: tag, alignment }) {
+export function spellDamageAgainst(profile, { creatureKind: kind, subtypes: tag, alignment }, group) {
   const cl = profile.scalingLevel;
   const bonus = profile.metamagic?.includes('intensify') ? 5 : 0;
   const dice = (cap, die) => Math.min(cap + bonus, cl) + 'd' + die;
@@ -20,8 +21,7 @@ export function spellDamageAgainst(profile, { creatureKind: kind, subtypes: tag,
       if (kind === 'undead') return '2d6+2';
       break;
     case 'fire-wall':
-      if (kind === 'undead') return '(' + profile.action.effects.damage[0].formula + ')*2';
-      break;
+      return fireWallFormula(profile.ground?.formulas[group] || profile.action.effects.damage[0].formula,kind);
     case 'aligned':
       if (alignment?.includes(profile.axis.opponent) && kind === 'outsider') return dice(10, 6);
       break;

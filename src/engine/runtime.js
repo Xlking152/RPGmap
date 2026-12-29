@@ -1,4 +1,5 @@
 import { readConnectionState } from "../multiplayer/connection-state.js";
+import { designExportKey } from '../scene/design-references.js';
 import L from 'leaflet';
 import { worldToLatLng } from './geometry.js';
 import { featureBounds } from './feature-selection.js';
@@ -77,6 +78,7 @@ function shellMarkup() {
             <section class="panel" data-panel="current" data-canonical-panel-owner="true"></section>
             <section class="panel" data-panel="inspect" data-canonical-panel-owner="true"></section>
             <section class="panel" data-panel="areas" data-canonical-panel-owner="true"></section>
+            <section class="panel" data-panel="environment" data-canonical-panel-owner="true"></section>
             <section class="panel" data-panel="markers" data-canonical-panel-owner="true"></section>
             <section class="panel" data-panel="vision" data-canonical-panel-owner="true"></section>
           </div>
@@ -192,11 +194,31 @@ export function createRpgMapRuntime({
     worldToLatLng({ x: 0, y: mapPackage.height }, mapPackage.height),
     worldToLatLng({ x: mapPackage.width, y: 0 }, mapPackage.height),
   );
-  L.svgOverlay(baseSvg, baseBounds, { pane: 'basePane', interactive: false }).addTo(map);
   const gridLayer = L.layerGroup([], { pane: 'gridPane' }).addTo(map);
   let activeFloorId = primaryFloorId(mapPackage);
+  let followFloor = true;
   let roofMode = 'auto';
   let latestPeekPolygons = [];
+
+  function playerView() {
+    const mp=readConnectionState(api);
+    return (mp?.connected || mp?.retainsServerState) && (mp.session?.role || mp.role)!=='gm';
+  }
+  function floorActor() {
+    const player=playerView();
+    const id=(player && api.vision?.getSource?.()) || api.selection?.getPrimaryTokenId?.() || api.vision?.getSource?.();
+    if (!id || player && !api.multiplayer?.canControlToken?.(id)) return null;
+    return api.tokens?.get?.(id);
+  }
+  function showFloor(id) {
+    if (id!==activeFloorId) {
+      latestPeekPolygons=[];
+      activeFloorId=id;
+      renderScene();
+      emit('floor:change',{activeFloorId,roofMode});
+    }
+    return activeFloorId;
+  }
 
   let slabEvents, slabHits;
   function currentSlabHits(events = state.sceneEvents) {
@@ -216,7 +238,7 @@ export function createRpgMapRuntime({
     // A visible enemy inside the house is a target, never the observer.
     const sourceId = api?.vision?.getSource?.();
     const selectedIds = new Set(sourceId ? [sourceId] : api?.selection?.getSelectedTokenIds?.() || []);
-    const player = readConnectionState(api)?.session?.role === 'player';
+    const player = playerView();
     const observerTokens = selectedIds.size || player
       ? tokens.filter((t) => selectedIds.has(String(t?.id)))
       : tokens.filter((t) => t?.placement === 'map' && !t?.hidden && t?.visibility?.mode !== 'gm');
@@ -232,21 +254,37 @@ export function createRpgMapRuntime({
       activeFloorId,
       observerPoints,
       forceMode: roofMode,
+      browseFloor: !player && !followFloor && (selectedIds.size
+        ? !observerPoints.some(o => o.floorId === activeFloorId)
+        : activeFloorId !== primaryFloorId(mapPackage)),
     });
-    const peekPolygons = roofMode === 'auto' && latestPeekPolygons.length
+    const canPeek = !player && !sourceId || observerPoints.some(o => o.floorId===activeFloorId);
+    const peekPolygons = canPeek && roofMode === 'auto' && latestPeekPolygons.length
       ? computeRoofPeekPolygons({ mapPackage, zones, hiddenZoneIds, visibilityPolygons: latestPeekPolygons })
       : [];
     return { activeFloorId, roofMode, hiddenZoneIds, peekPolygons };
   }
 
+  function renderedScene() {
+    const world=state?.preferences?.worldV2;
+    return world?.scenes?.find(s=>s.id===world.activeSceneId);
+  }
   const sceneRenderer = createSceneRenderer({
     map,
     baseSvg,
     mapPackage,
     getSceneEvents: () => state?.sceneEvents || [],
-    getDamagePreview: () => api.sceneAreas?.getPreview?.() || null,
+    getDamagePreview: () => api.environmentEditor?.getPreview?.() || api.sceneAreas?.getPreview?.() || null,
     getFloorViewState: computeFloorViewState,
+    getFields:()=>renderedScene()?.fields,
+    getLights:()=>renderedScene()?.lights,
+    restrictFields:()=>playerView()||!!api.vision?.getSource?.(),
+    allowRoomWarm:()=>{
+      const mp=readConnectionState(api);
+      return api.diagnostics?.enabled && mp?.connected && (mp.session?.role||mp.role)==='gm';
+    },
   });
+  L.svgOverlay(baseSvg, baseBounds, { pane: 'basePane', interactive: false }).addTo(map);
   const mapPresentation = createMapPresentation({ map, baseSvg, mapPackage });
 
   function emit(type, detail) {
@@ -283,6 +321,13 @@ export function createRpgMapRuntime({
 
   function gridSpacing() {
     const zoom = map.getZoom();
+    if (mapPackage.gridMode === 'tactical') {
+      const cell = mapPackage.gridSizeMeters / mapPackage.metersPerUnit;
+      if (Number.isFinite(cell) && cell >= 0.01) {
+        const pixels = cell * map.options.crs.scale(zoom);
+        return cell * Math.max(1, 2 ** Math.ceil(Math.log2(12 / pixels)));
+      }
+    }
     if (zoom >= 2.5) return 1;
     if (zoom >= 1.2) return 5;
     if (zoom >= 0) return 20;
@@ -312,7 +357,7 @@ export function createRpgMapRuntime({
   function setTool(tool) {
     currentTool = String(tool || 'pan');
     container.dataset.tool = currentTool;
-    elements.map.style.cursor = ['inspect', 'aoe'].includes(currentTool) ? 'crosshair' : '';
+    elements.map.style.cursor = ['inspect', 'aoe', 'environment'].includes(currentTool) ? 'crosshair' : '';
     emit('tool:change', { tool: currentTool });
     return currentTool;
   }
@@ -487,8 +532,16 @@ export function createRpgMapRuntime({
 
   async function downloadState() {
     const payload = exportState();
+    const world=payload.preferences?.worldV2;
+    let designFiles;
+    const revisions=designExportKey(world);
+    if (api.content && revisions.length) {
+      const res=await api.multiplayer.fetchManagement('/api/manage/worlds/design-files',{
+        method:'POST',body:JSON.stringify({worldId:world.id,revisions})});
+      designFiles=new Uint8Array(await res.arrayBuffer());
+    }
     const blob = api.content
-      ? await (await import('../content/archive.js')).exportContentArchive(payload, api.content)
+      ? await (await import('../content/archive.js')).exportContentArchive(payload, api.content, designFiles)
       : new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = documentNode.createElement('a');
@@ -508,6 +561,8 @@ export function createRpgMapRuntime({
       const { MAX_ARCHIVE_BYTES, readContentArchive } = await import('../content/archive.js');
       if (!api.content || file.size > MAX_ARCHIVE_BYTES) throw new Error('archive_size_exceeded');
       const archive = readContentArchive(new Uint8Array(await file.arrayBuffer()));
+      if(archive.designFiles && archive.state.preferences?.worldV2?.scenes?.find(s=>s.id===archive.state.preferences.worldV2.activeSceneId)?.mapPackage?.version!==mapPackage.version)
+        throw Error('此存档使用另一版地图。请在管理页导入世界，保留两份战役。');
       // Validate before writing any dependencies; publish the World only after
       // every immutable content record has committed successfully.
       prepareRuntimeState(archive.state, { mapPackage, ruleset });
@@ -636,40 +691,63 @@ export function createRpgMapRuntime({
       list: () => listMapFloors(mapPackage),
       hasMultiFloor: () => hasMultiFloorStack(mapPackage),
       getActiveFloorId: () => activeFloorId,
+      onActiveFloor: token => !hasMultiFloorStack(mapPackage) ||
+        resolveTokenFloorId(token,mapPackage,primaryFloorId(mapPackage))===activeFloorId,
+      canObserve: token => !playerView() || !!api.multiplayer?.canControlToken?.(token?.id),
+      isBrowsing: () => !followFloor && !playerView(),
+      actorFloor() { const t=floorActor(); return t && resolveTokenFloorId(t,mapPackage); },
+      returnToActor() {
+        followFloor=true;
+        return showFloor(api.floors.actorFloor() || activeFloorId);
+      },
+      reconcileAccess() {
+        latestPeekPolygons=[];
+        if (playerView()) {
+          roofMode='auto'; followFloor=true;
+          const id=api.floors.actorFloor() || primaryFloorId(mapPackage);
+          if (id!==activeFloorId) return showFloor(id);
+        } else if (followFloor) {
+          const id = api.floors.actorFloor();
+          if (id && id!==activeFloorId) return showFloor(id);
+        }
+        renderScene();
+      },
       getSlabHits: () => currentSlabHits(),
       getRoofMode: () => roofMode,
       getState: () => computeFloorViewState(),
-      setActiveFloor(floorId) {
+      setActiveFloor(floorId,manual=false) {
         const floors = listMapFloors(mapPackage);
         if (!floors.length) return activeFloorId;
         const target = floors.find((f) => f.id === String(floorId));
         if (!target || target.id === activeFloorId) return activeFloorId;
-        activeFloorId = target.id;
-        renderScene();
-        emit('floor:change', { activeFloorId, roofMode });
-        return activeFloorId;
+        if (playerView() && target.id!==api.floors.actorFloor()) return activeFloorId;
+        followFloor=!manual;
+        return showFloor(target.id);
       },
       setRoofMode(mode) {
+        if (playerView()) return roofMode;
         const next = ['auto', 'show-roof', 'reveal-interior'].includes(mode) ? mode : 'auto';
         if (next === roofMode) return roofMode;
         roofMode = next;
+        latestPeekPolygons=[];
         renderScene();
         emit('floor:change', { activeFloorId, roofMode });
         return roofMode;
       },
+      presentFieldMask(draw){sceneRenderer.presentFieldMask(draw)},
       updateVisibilityPolygons(polygons) { api.floors.updatePeekPolygons(polygons); },
       updatePeekPolygons(polygons = []) {
         latestPeekPolygons = Array.isArray(polygons) ? polygons : [];
-        if (hasMultiFloorStack(mapPackage)) renderScene();
+        // The eye moved, not the viewport. Rebuilding the label layout and
+        // grid here would read back the entire SVG every animation frame.
+        if (!destroyed && hasMultiFloorStack(mapPackage)) sceneRenderer.render();
       },
-      syncFromToken(token) {
+      syncFromToken(token,selected=false) {
         if (!hasMultiFloorStack(mapPackage) || !token) return;
+        if (selected) followFloor=true;
+        if (!followFloor || playerView() && token.id!==floorActor()?.id) return;
         const target = resolveTokenFloorId(token, mapPackage, primaryFloorId(mapPackage));
-        if (target && target !== activeFloorId) {
-          activeFloorId = target;
-          renderScene();
-          emit('floor:change', { activeFloorId, roofMode });
-        }
+        if (target) showFloor(target);
       },
       getDynamicPortals() {
         return deriveDynamicSlabBreachPortals(currentSlabHits(), mapPackage);

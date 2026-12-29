@@ -1,6 +1,7 @@
 // A learned action grants a spell ID. Resolve mechanics from this ruleset,
 // never from editable descriptions, suggested dice or costs in a character sheet.
 import { spellForms } from './forms.js';
+import { applyGroundSpell } from './ground-spells.js';
 import { METAMAGIC, energyOption } from './metamagic.js';
 import { continuation, ongoingDefinition } from './ongoing.js';
 import { spellAdjustments } from './casting-benefits.js';
@@ -46,7 +47,8 @@ add('魔法飞弹', 1, medium, first('magic-missile', { missiles: true, spread: 
   return count + 'd4+' + count;
 }, '力场'), note: '按选中顺序分配飞弹，护盾术会阻挡。完全掩蔽或隐蔽请核对。' }));
 add('燃烧之手', 1, 4.5, first('burning-hands', { ...blast('cone', 4.5, 5, '火焰'), die:4 }));
-add('油腻术', 1, close, first('grease', { mode: 'rect', size: 3, save: 'ref', status: 'prone', note: '后续移入油腻区域的检定和物品脱手由 GM 处理。' }));
+add('油腻术', 1, close, first('grease', { mode: 'rect', size: 3, save: 'ref', status: 'prone', mapKind: 'oil',
+  note: '地图施法铺设 3 米见方的油面，每级持续 10 轮。首次反射失败倒地，后续移入检定和物品脱手由 GM 处理。' }));
 add('法师护甲', 1, 1.5, first('mage-armor', boost('mage-armor', cl => 600 * cl)));
 add('护盾术', 1, 0, first('shield', { ...self, ...boost('shield', minutes) }));
 add('侦测魔法', 0, 18, { mode: 'cone', size: 18, manual: true, note: '由 GM 按专注轮数、遮挡物和灵光强度揭示结果。' });
@@ -110,11 +112,12 @@ export function spellCardPreset(id) {
 
 export function spellAutomation(id) {
   const spell = catalog.get(id);
+  const meta = !spell && pf1eSpellMetadata(id);
+  const ground = (spell || meta?.spellRule)?.mapKind && { groundCapable:true, allowLegacy:true };
   if (!spell) {
-    const meta = pf1eSpellMetadata(id);
-    return meta?.spellRule ? { mode: meta.spellMode, gmNotes: [...meta.spellNotes] } : null;
+    return meta?.spellRule ? { mode: meta.spellMode, gmNotes: [...meta.spellNotes], ...ground } : null;
   }
-  return { mode: spell.manual ? 'manual' : spell.note ? 'assisted' : 'automatic', gmNotes: spell.note ? [spell.note] : [] };
+  return { mode: spell.manual ? 'manual' : spell.note ? 'assisted' : 'automatic', gmNotes: spell.note ? [spell.note] : [], ...ground };
 }
 
 // The reader describes unmodified level scaling. It must not infer dice or a
@@ -125,10 +128,16 @@ export function spellDamageScale(id) {
   return { die:rule.die, cap:rule.cap, divisor:rule.divisor || 1 };
 }
 
-export function pf1eSpellProfile(id, casting, { spellLevel, baseLevel, energyType, effectChoice, metamagic = [], originalCast } = {}) {
+export function pf1eSpellProfile(id, casting, { spellLevel, baseLevel, energyType, effectChoice, metamagic = [], originalCast, ground } = {}) {
   const meta = pf1eSpellMetadata(id);
   const result = resolveProfile(id, meta, casting, spellLevel, energyType, effectChoice, metamagic, originalCast);
-  if (!result || !metamagic.length) return result;
+  if (!result) return result;
+  if (metamagic.length) applyMetamagic(result,id,meta,casting,baseLevel,metamagic);
+  if (ground !== undefined) applyGroundSpell(result,ground,effectChoice,originalCast);
+  return result;
+}
+
+function applyMetamagic(result,id,meta,casting,baseLevel,metamagic) {
   const { action } = result;
   result.metamagic = metamagic;
   result.baseLevel = baseLevel ?? result.effectiveLevel;
@@ -163,7 +172,6 @@ export function pf1eSpellProfile(id, casting, { spellLevel, baseLevel, energyTyp
     for (const op of action.effects.applyStatuses) if (op.duration) op.duration.value *= 2;
     result.durationFactor = 2;
   }
-  return result;
 }
 
 function rangeStep(rule) {
@@ -201,7 +209,8 @@ export function spellMetamagic(id, available) {
     merciful:damage && !rule.nonlethal, dazing:damage,
     rime:damage && rule.element === '寒冷', flare:damage && ['火焰','电击','闪电'].includes(rule.element),
     concussive:damage && rule.element === '音波', toppling:damage && rule.element === '力场',
-    extend: !meta?.untimed && !rule.ongoing && (rule.repeat || rule.perRound || rule.rounds || rule.roundDice),
+    extend: !meta?.untimed && !rule.ongoing && (rule.repeat || rule.perRound || rule.rounds || rule.roundDice ||
+      rule.mapKind==='oil' || rule.mapKind==='pit'),
     enlarge: [close,medium,far,'close','medium','far'].includes(rule.range),
     widen: !!rule.size && (meta?.widenable || ['chm-spell-火球术','pf1e-fireball','chm-spell-阳炎爆'].includes(id)),
     empower: variable, maximize: variable,
@@ -337,7 +346,8 @@ function resolveProfile(id, meta, casting, spellLevel, energyType, effectChoice,
       : spell.environmentDestruction }),
   };
   return {
-    action, ...automation, ...(benefits.rounds && (baseRounds || spell.roundDice) && {selfRounds:benefits.rounds}),
+    action, ...automation, ...(spell.mapKind && {mapKind:spell.mapKind}),
+    ...(benefits.rounds && (baseRounds || spell.roundDice) && {selfRounds:benefits.rounds}),
     ...(definition && { definition }), ...(pool && { pool }),
     ...(options && { effectOptions:options.map(({id,name}) => ({id,name})), effectChoice:option?.id }),
     ...(spell.chooseEnergy && { energyOptions: PF1E_RESISTANCE_OPTIONS.map(([id, name]) => ({ id, name })) }),

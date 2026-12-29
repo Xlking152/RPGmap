@@ -175,7 +175,8 @@ export function normalizeSceneLight(raw, index = 0, options = {}) {
   const dimRadiusMeters = radii.dimRadiusMeters;
   const radiusMeters = dimRadiusMeters;
 
-  const elevationMeters = Math.max(0, finite(raw.elevationMeters, 0));
+  // Floor-bound sources use absolute world heights, including below street level.
+  const elevationMeters = raw.floorId ? finite(raw.elevationMeters,0) : Math.max(0,finite(raw.elevationMeters,0));
   const state = normalizeLightState(raw.state, 'lit');
   const createdByRole = String(raw.createdByRole || '').trim().toLowerCase() === 'player' ? 'player' : 'gm';
   const ownerId = raw.ownerId == null || String(raw.ownerId).trim() === ''
@@ -433,9 +434,8 @@ export function resolveEffectiveSceneLights(scene, events = null) {
     if (evt.type === 'reset') { destroyedByEvents.clear(); continue; }
     if (evt.type === 'restore' && Array.isArray(evt.lightIds)) {
       for (const id of evt.lightIds) destroyedByEvents.delete(String(id));
-      continue;
     }
-    if (evt.type === 'damage' && Array.isArray(evt.destroyedLightIds)) {
+    if ((evt.type === 'damage' || evt.type === 'restore' && evt.precision) && Array.isArray(evt.destroyedLightIds)) {
       for (const id of evt.destroyedLightIds) destroyedByEvents.add(String(id));
     }
   }

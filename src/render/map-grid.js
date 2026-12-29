@@ -1,4 +1,5 @@
 import { worldToLatLng, latLngToWorld } from '../engine/geometry.js';
+import { calibratedGrid,calibratedLines } from '../engine/tactical-grid.js';
 
 export function createMapViewportScheduler({ map, presentation, renderGrid, view = globalThis }) {
   let frame = null, closed = false;
@@ -39,13 +40,23 @@ export function createMapGridRenderer({ map, mapPackage, layer, leaflet, getSpac
     layer.clearLayers();
     const options = { pane: 'gridPane', interactive: false, weight: 0.7, className: 'grid-minor' };
     const vertical = [], horizontal = [];
-    for (let x = Math.floor(minX / spacing) * spacing; x <= maxX + spacing; x += spacing) {
+    const tactical = mapPackage.gridMode === 'tactical';
+    const grid = calibratedGrid(mapPackage);
+    if (grid && (grid.angle || grid.origin.some(Boolean))) {
+      const axes = [[],[]];
+      calibratedLines(grid,spacing,[[minX,maxX],[minY,maxY]],axes);
+      for (const [i,lines] of axes.entries()) {
+        for (const line of lines) (i ? horizontal : vertical).push(line.map(p => worldToLatLng(p,mapPackage.height)));
+      }
+    } else {
+    for (let x = Math.floor(minX / spacing) * spacing; x <= maxX + (tactical ? 1e-7 : spacing); x += spacing) {
       vertical.push([worldToLatLng({ x, y: minY }, mapPackage.height),
         worldToLatLng({ x, y: maxY }, mapPackage.height)]);
     }
-    for (let y = Math.floor(minY / spacing) * spacing; y <= maxY + spacing; y += spacing) {
+    for (let y = Math.floor(minY / spacing) * spacing; y <= maxY + (tactical ? 1e-7 : spacing); y += spacing) {
       horizontal.push([worldToLatLng({ x: minX, y }, mapPackage.height),
         worldToLatLng({ x: maxX, y }, mapPackage.height)]);
+    }
     }
     // Dense grids use two Leaflet multi-polylines. Separate axes retain the
     // original opacity at intersections without a layer per visible metre.

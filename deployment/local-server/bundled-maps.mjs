@@ -84,12 +84,13 @@ export function createBundledMapManager({ bundledDir = '', stateFile, mapPackage
     if (!bundled.length) return { seeded: [], recorded: [], skipped: [], conflicts: [] };
     const state = await readBundledState(resolvedStateFile);
     const installedByKey = new Map(mapPackages.list().map(item => [mapKey(item.id, item.version), item]));
+    const damaged = new Set((mapPackages.unavailable?.() || []).map(item => mapKey(item.id, item.version)));
     const seeded = [], recorded = [], skipped = [], conflicts = [];
     let dirty = false;
     const now = new Date().toISOString();
     for (const item of bundled) {
       const key = mapKey(item.id, item.version);
-      if (Object.hasOwn(state.maps, key)) {
+      if (Object.hasOwn(state.maps, key) || damaged.has(key)) {
         skipped.push(key);
         continue;
       }
@@ -133,12 +134,14 @@ export function createBundledMapManager({ bundledDir = '', stateFile, mapPackage
     const bundled = await loadBundled();
     if (!bundled.length) return [];
     const installedByKey = new Map(mapPackages.list().map(item => [mapKey(item.id, item.version), item]));
+    const damaged = new Map((mapPackages.unavailable?.() || []).map(item => [mapKey(item.id, item.version), item]));
     return bundled.map(({ filePath: _filePath, ...item }) => {
       const existing = installedByKey.get(mapKey(item.id, item.version));
+      const broken = damaged.get(mapKey(item.id, item.version));
       return {
         ...item,
         installed: Boolean(existing && existing.fingerprint === item.fingerprint),
-        conflict: Boolean(existing && existing.fingerprint !== item.fingerprint),
+        conflict: Boolean((existing || broken) && (existing || broken).fingerprint !== item.fingerprint),
       };
     });
   }
@@ -167,7 +170,7 @@ export function createBundledMapManager({ bundledDir = '', stateFile, mapPackage
     const now = new Date().toISOString();
     for (const item of targets) {
       const bytes = await readFile(item.filePath);
-      const installed = await mapPackages.install(bytes);
+      const installed = await mapPackages.install(bytes, { repair: true });
       restored.push(installed);
       const key = mapKey(item.id, item.version);
       if (!Object.hasOwn(state.maps, key)) {

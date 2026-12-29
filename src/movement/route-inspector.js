@@ -49,7 +49,7 @@ export function createMovementRouteInspector(api) {
     const scene = api.world?.getActiveScene?.() || null;
     const context = moverContext(api, token);
     const revision = JSON.stringify({
-      sceneId: scene?.id || null,
+      sceneId: scene?.id || null, fields:scene?.fields,
       sceneEvents: scene?.sceneEvents || state.sceneEvents || [],
       featureStates: scene?.featureStates || state.preferences?.featureStates || {},
       occlusionShapes: scene?.occlusionShapes || [],
@@ -60,7 +60,7 @@ export function createMovementRouteInspector(api) {
         api.mapPackage,
         deriveSceneState(scene?.sceneEvents || state.sceneEvents || []),
         staticBase,
-        { appState: state, moverContext: context, occlusionShapes: scene?.occlusionShapes },
+        { appState: state, fields:scene?.fields, moverContext: context, occlusionShapes: scene?.occlusionShapes },
       );
       navigationRevision = revision;
     }

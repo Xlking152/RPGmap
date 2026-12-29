@@ -13,10 +13,11 @@ export function actionLabel(cost) {
   return converted ? '标准转' + cost.label : cost.reactionRound ? '直觉动作 · 预占下次迅捷' : cost.label;
 }
 
-export async function confirmActionCost(api, tokenId, kind, name, meleeTargetId) {
+export async function confirmActionCost(api, tokenId, kind, name, meleeTargetId, groundReview=false) {
   const cost = inspectAction(api, tokenId, kind, meleeTargetId);
   if (!cost?.warning) return {};
-  const review = readRuntimeState(api).preferences?.worldV2?.settings?.combatResolutionMode === 'gm-review';
+  const needsReview = () => groundReview || readRuntimeState(api).preferences?.worldV2?.settings?.combatResolutionMode === 'gm-review';
+  const review = needsReview();
   const confirmed = await new Promise(resolve => {
     const doc = api.map?.getContainer?.()?.ownerDocument || globalThis.document;
     if (!doc?.body) return resolve(false);
@@ -26,13 +27,13 @@ export async function confirmActionCost(api, tokenId, kind, name, meleeTargetId)
     editor.dialog.dataset.turnWarning = '';
     editor.area.innerHTML = `<div class="bd-panel"><strong class="bd-danger">${esc(cost.warning)}</strong>
       <div class="bd-heading">本次使用「${esc(name)}」需要${esc(cost.label)}。</div>
-      <p class="bd-note">继续会在战报中标记超额，${review ? '等待 GM 审批后生效' : 'GM 可以撤回'}。法术位、弹药等仍按原规则消耗。</p></div>`;
+      <p class="bd-note">继续会在战报中标记超额，${review ? '等待 GM 审批后生效' : 'GM 可以撤回'}。${groundReview ? '批准后消耗法术位。' : '法术位、弹药等仍按原规则消耗。'}</p></div>`;
     editor.dialog.querySelector('footer [data-bd-cancel]').focus();
   });
   if (!confirmed) throw Object.assign(new Error('已取消强制执行，未消耗动作或资源'), { code:'turn_cancelled' });
   const current = inspectAction(api, tokenId, kind, meleeTargetId);
   if (current?.combatId !== cost.combatId || current.round !== cost.round || current.warning !== cost.warning ||
-      review !== (readRuntimeState(api).preferences?.worldV2?.settings?.combatResolutionMode === 'gm-review'))
+      review !== needsReview())
     throw new Error('回合或动作余量已变化，请重新确认');
   return { forceTurnAction:true };
 }

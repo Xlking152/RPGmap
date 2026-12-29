@@ -1,0 +1,11 @@
+{
+  "id": "kit-crystal",
+  "purpose": "冰棱覆面",
+  "material": "ground",
+  "source": "RPGmap v4.4.0 P5.5 · hazards",
+  "pixelsPerGrid": 128,
+  "pairingMode": "material-tile",
+  "seamlessTile": true,
+  "blocksMovement": false,
+  "blocksVision": false
+}

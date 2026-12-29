@@ -67,7 +67,8 @@ test('published PF1e catalogue is public, cached, matches source identities and 
   for (const [category,count] of [['weapon',118],['maneuver',10],['feat',178],['trait',252]]) {
     assert.equal(index.search({category}).length,count);
   }
-  assert.deepEqual(['automatic','assisted','manual'].map(mode=>index.search({kind:'spell',mode}).length),[39,942,768]);
+  assert.deepEqual(['automatic','assisted','manual'].map(mode=>index.search({kind:'spell',mode}).length),[39,943,767]);
+  assert.equal(index.rows.find(r=>r.card.id==='pf1e-spell-wall-of-stone').mode,'assisted');
   await assert.rejects(service.install(pf,{pack:pack('skills')},{role:'gm'}),/规则提供/);
 });
 
@@ -259,6 +260,10 @@ test('spell faces retain source constraints across every mode and compute DC onl
   assert.match(fire.range,/远距.*180 m/);
   assert.match(fire.check,/反射.*DC 17/);
   assert.equal(fire.check,face('chm-spell-火球术',{actor,derived}).check);
+  for (const [id,feature] of [['pf1e-grease','易滑油面'],['pf1e-spell-wall-of-fire','侧放热'],
+    ['pf1e-spell-wall-of-stone','永久石墙'],['pf1e-spell-create-pit','临时坑']]) {
+    assert.ok(face(id,{actor,derived}).effect.includes(feature),id);
+  }
   assert.doesNotMatch(face('chm-spell-火球术').check,/DC \d+/);
   assert.doesNotMatch(face('chm-spell-加速术',{actor}).check,/必中/);
   assert.equal(spells.size,1749);

@@ -37,7 +37,10 @@ import { isAlly } from '../../src/actions/targeting.js';
 import { resolveSceneContext } from '../../src/world/scene-context.js';
 import { mergeActorDelta } from '../../src/token/actor.js';
 import { attackAreaToPolygon, pointInPolygon } from '../../src/engine/geometry.js';
+import { calibratedGrid } from '../../src/engine/tactical-grid.js';
+import { tokenDiameterMeters } from '../../src/elevation/model.js';
 import { previewSceneArea } from '../../src/scene/area-resolution.js';
+import { environmentRequest, environmentSchema } from './environment.mjs';
 import { allocateSpawnSlots } from '../../src/spatial/kernel.js';
 import { collectTokenAuras } from '../../src/aura/engine.js';
 import {
@@ -1571,7 +1574,8 @@ function buildToolList(schema) {
         deepenMeters: { type: 'number', minimum: 0, maximum: 1000, description: '完全摧毁时已有坑洞的加深量（米），新区域深度为零。' },
         zRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '限制可命中的垂直高度区间（米），仍需有楼板开口。' },
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
-        shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle（圆形）、sector（扇形）、rect（矩形）。' },
+        shape: { type: 'string', enum: ['circle', 'sector', 'rect', 'environment'], description: 'circle 圆形、sector 扇形、rect 矩形。纯环境预览选 environment 并填写同名参数。' },
+        environment: environmentSchema,
         origin: {
           type: 'object',
           required: ['x', 'y'],
@@ -1610,7 +1614,9 @@ function buildToolList(schema) {
         floorId: { type: 'string', description: '目标楼层，默认使用施法者或锚点所在楼层。' },
         sceneId: { type: 'string', description: '可选场景 ID，默认当前活动场景。' },
         name: { type: 'string', description: '技能或范围攻击名称，例如「火球术」「烈焰吐息」。' },
-        shape: { type: 'string', enum: ['circle', 'sector', 'rect'], description: '范围形状：circle / sector / rect。' },
+        shape: { type: 'string', enum: ['circle', 'sector', 'rect', 'environment'], description: '范围攻击使用 circle / sector / rect。纯环境编辑使用 environment。' },
+        environment: environmentSchema,
+        previewId: { type: 'string', description: '纯环境编辑须附 query_area_targets 返回的 previewId，并保留相同参数。' },
         origin: {
           type: 'object',
           required: ['x', 'y'],
@@ -2797,12 +2803,13 @@ export function createMcpRuntime({
         };
       }
       if (!useReposition && movementMode === 'walk' && typeof validateTokenMovePath === 'function'
-          && (map.floors?.length > 1 || draftSceneEvents(scene, draftState).some(e => e.destructionTier === 'L0'))) {
+          && (map.gridSnap === 'cell' || map.floors?.length > 1 || draftSceneEvents(scene, draftState).some(e => e.destructionTier === 'L0'))) {
         const op = ops.at(-1);
         const validation = validateTokenMovePath({ state, world: activeWorldV2(state),
           scene: { ...scene, tokens: sceneTokensWithDraft(scene, draftState), sceneEvents: draftSceneEvents(scene, draftState) },
           token, origin, waypoints: op.payload.waypoints || [finalPos],
-          ...(op.type === 'token.move' ? { destination: op.payload } : {}), operationType: op.type, movementMode });
+          ...(op.type === 'token.move' ? { destination: op.payload } : {}), operationType: op.type, movementMode, checkLanding: true });
+        if (validation?.valid === false && validation.code === 'movement_grid_misaligned') throw fail(validation.reason,validation.code);
         const landing = validation?.supportedRoute?.at(-1);
         if (landing) Object.assign(finalPos, landing);
         else if (token.floorId && draftState?.movedTokensByScene?.get(String(scene.id))?.has(tokenId)) finalPos.floorId = token.floorId;
@@ -2819,6 +2826,8 @@ export function createMcpRuntime({
     }
 
     if (toolName === 'cast_area_attack') {
+      if (args.environment !== undefined || args.shape === 'environment' || args.previewId !== undefined)
+        throw fail('环境编辑必须独立预览、提交。');
       const currentAreas = draftSceneAttackAreas(scene, draftState);
       const currentSceneEvents = draftSceneEvents(scene, draftState);
       const { area } = resolveAreaSpec(state, scene, map, args, currentAreas.length, draftState);
@@ -5365,6 +5374,11 @@ export function createMcpRuntime({
       const scene = findScene(state, args.sceneId);
       const receipt = isReadOnly ? null : getUndoMove();
       const map = getMapForScene(scene) || {};
+      const grid = map.gridSnap === 'cell' && calibratedGrid(map);
+      const calibration = grid ? {
+        gridMode: map.gridMode, gridSnap: map.gridSnap, gridSizeMeters: map.gridSizeMeters,
+        gridOrigin: [...grid.origin], gridRotationDeg: grid.angle,
+      } : {};
       const interactions = focus ? interactionsForToken(scene, map, findToken(scene, focus)) : null;
       const activeRuleset = typeof getRuleset === 'function' ? getRuleset() : null;
       const { definitions, byId } = resolveStatusCatalog(state);
@@ -5386,6 +5400,7 @@ export function createMcpRuntime({
           actorType: actor?.type || null,
           disposition: resolveActorDisposition(actor, token),
           floorId: resolveTokenFloorId(token, map),
+          ...(grid ? { diameterMeters: tokenDiameterMeters(token) } : {}),
           ...(token.affiliationType ? { affiliationType: token.affiliationType, ownerActorId: token.ownerActorId ?? null,
             followOnTransition: token.followOnTransition === true } : {}),
           actorLink: token.actorLink !== false,
@@ -5401,7 +5416,7 @@ export function createMcpRuntime({
       });
       if (args.compact === true) return toolJsonResult({
         view, worldId: worldSnapshot.worldId, revision: worldSnapshot.revision, sceneId: scene.id,
-        metersPerUnit: map.metersPerUnit || 1, tokens, interactions,
+        metersPerUnit: map.metersPerUnit || 1, ...calibration, tokens, interactions,
         combat: formatCombatSummary(scene.id === worldV2.activeSceneId ? state?.preferences?.combatSystem?.combat : null, scene, worldV2),
       });
       return toolJsonResult({
@@ -5421,6 +5436,7 @@ export function createMcpRuntime({
           width: Number(map.width) || null,
           height: Number(map.height) || null,
           metersPerUnit: Number(map.metersPerUnit) || 1,
+          ...calibration,
           spawnPoints: formatSpawnPoints(map),
         },
         spawnPoints: formatSpawnPoints(map),
@@ -5585,7 +5601,8 @@ export function createMcpRuntime({
           token,
           origin: structuredClone(origin),
           waypoints: structuredClone(waypoints),
-          destination: { placement: 'map', ...destination },
+          ...(opType === 'token.movePath' ? {} : { destination: { placement: 'map', ...destination } }),
+          checkLanding: true,
           operationType: opType,
           movementMode,
         }) || { valid: false, code: 'path_blocked', reason: '路径校验失败' };
@@ -5619,6 +5636,14 @@ export function createMcpRuntime({
             ...(validation.spentMeters !== undefined ? { spentMeters: validation.spentMeters } : {}),
           }),
       });
+    }
+
+    if (['query_area_targets','cast_area_attack'].includes(name) &&
+        (rawArgs?.shape === 'environment' || rawArgs?.environment !== undefined || rawArgs?.previewId !== undefined)) {
+      const args = asObject(rawArgs, 'arguments');
+      const scene = findScene(state, args.sceneId, null, true);
+      return toolJsonResult(await environmentRequest({ args, write: name === 'cast_area_attack',
+        snapshot: worldSnapshot, scene, map: getMapForScene(scene), origin: sceneOrigin, commit }));
     }
 
     if (name === 'query_area_targets') {

@@ -1,12 +1,9 @@
 import { latLngToWorld, worldToLatLng, pointInPolygon, featureToPolygon } from '../engine/geometry.js';
 import { normalizeOcclusionShape, occlusionShapeFloor } from '../vision/occlusion-model.js';
 import { isFeatureOnFloor, primaryFloorId } from '../engine/floors.js';
-import { deriveSceneState } from '../engine/state.js';
 import { readRuntimeState } from '../engine/state-access.js';
-import { isDoorDestroyed } from './door-authority.js';
 import { createOcclusionDraft } from './occlusion-draft.js';
-import { availableOcclusionHostIds, featureForOcclusionDoor } from '../world/occlusion-config.js';
-import { effectiveFeatureOpen } from '../world/feature-states.js';
+import { availableOcclusionHostIds } from '../world/occlusion-config.js';
 
 const STYLE_ID = 'rpgmap-occlusion-editor-style';
 const clone = structuredClone;
@@ -33,7 +30,7 @@ function styles(doc) {
     .occlusion-editor h2,.occlusion-editor p{margin:0}.occlusion-editor h2{font-size:16px}.occlusion-editor p{font-size:12px;line-height:1.5;color:#53676a}
     .occlusion-editor .occlusion-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.occlusion-editor label{display:grid;gap:4px;font-size:12px}.occlusion-editor select,.occlusion-editor input{min-height:30px;max-width:100%;padding:4px}
     .occlusion-editor .occlusion-list{max-height:150px;overflow:auto;display:grid;gap:4px}.occlusion-editor .occlusion-list button{text-align:left}.occlusion-editor button.active{background:#176d76;color:white}.occlusion-editor .occlusion-status{padding:8px;background:#edf4f2;font-size:12px}
-    .occlusion-vertex{background:#fff!important;border:2px solid #d56329!important;border-radius:50%!important}.occlusion-door-control{background:#fff!important;border:2px solid #176d76!important;border-radius:4px!important;display:grid!important;place-items:center!important;font-size:13px}
+    .occlusion-vertex{background:#fff!important;border:2px solid #d56329!important;border-radius:50%!important}
     @media(max-width:760px){.occlusion-editor{right:6px;top:58px;width:280px;max-height:calc(100vh - 76px)}}
   `;
   doc.head.append(style);
@@ -44,10 +41,10 @@ export function createOcclusionEditor(api) {
   const doc = api.map?.getContainer?.()?.ownerDocument;
   if (!doc) return null;
   styles(doc);
-  let L = null, draft = null, panel = null, layer = null, doorLayer = null;
+  let L = null, draft = null, panel = null, layer = null;
   let mode = 'select', points = [], selectedShapeId = null, transientShape = null;
   let boxStart = null, boxLayer = null, committing = false, destroyed = false;
-  let previousTool = 'pan', draggingBeforeBox = false, doorGeneration = 0;
+  let previousTool = 'pan', draggingBeforeBox = false;
   const off = [];
   const scene = () => {
     const world = readRuntimeState(api).preferences?.worldV2;
@@ -249,7 +246,7 @@ export function createOcclusionEditor(api) {
         submittedDraft.markCommitted(scene());
         api.showToast?.('遮挡配置已保存并同步', 'success');
       }
-    } finally { committing = false; refresh(); syncDoors(); }
+    } finally { committing = false; refresh(); }
   }
 
   async function open() {
@@ -269,7 +266,7 @@ export function createOcclusionEditor(api) {
     panel = element(doc, 'section', null, { class: 'occlusion-editor', 'aria-label': '遮挡编辑', 'data-occlusion-editor': '' });
     doc.body.append(panel); mode = 'select'; selectedShapeId = null; points = [];
     const selected = api.getSelectedFeatureId?.(); if (selected) draft.selectFeature(selected);
-    refresh(); void syncDoors();
+    refresh();
   }
 
   function close() {
@@ -278,7 +275,7 @@ export function createOcclusionEditor(api) {
     boxStart = null; boxLayer = null;
     if (draggingBeforeBox) api.map.dragging?.enable(); draggingBeforeBox = false;
     layer?.remove(); layer = null; panel?.remove(); panel = null;
-    api.setTool?.(previousTool); notifyPreview(); if (!destroyed) void syncDoors();
+    api.setTool?.(previousTool); notifyPreview();
   }
 
   function mapClick(event) {
@@ -332,34 +329,6 @@ export function createOcclusionEditor(api) {
     refresh();
   }
 
-  async function syncDoors() {
-    if (destroyed) return;
-    const generation = ++doorGeneration;
-    const current = scene();
-    if (!current) return;
-    const doors = shapeValues(current).filter(shape => shape.kind === 'door');
-    if (!doors.length && !doorLayer) return;
-    L ||= (await import('leaflet')).default;
-    if (destroyed || generation !== doorGeneration || String(scene()?.id) !== String(current.id)) return;
-    doorLayer ||= L.layerGroup().addTo(api.map); doorLayer.clearLayers();
-    if (draft) return;
-    const derived = deriveSceneState(current.sceneEvents || []);
-    for (const shape of doors) {
-      const featureId = shape.featureId || shape.id;
-      const feature = featureForOcclusionDoor(api.mapPackage, current, featureId);
-      if (!feature || isDoorDestroyed(feature, derived, api.mapPackage)) continue;
-      const openState = effectiveFeatureOpen(current.featureStates?.[featureId], feature);
-      const control = L.marker(worldToLatLng({ x: feature.center[0], y: feature.center[1] }, api.mapPackage.height), {
-        pane: 'handlePane', keyboard: true, title: openState ? '关闭门' : '打开门',
-        icon: L.divIcon({ className: 'occlusion-door-control', html: openState ? '↔' : '▣', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(doorLayer);
-      control.on('click', () => {
-        const tokenId = api.selection?.getPrimaryTokenId?.() || null;
-        api.world.performOperations([{ type: 'scene.door.use', payload: { sceneId: current.id, featureId, tokenId,
-          action: openState ? 'close' : 'open' } }], { source: 'occlusion:door' }).catch(report);
-      });
-    }
-  }
-
   api.map.on('click', mapClick);
   api.map.on('mousedown', mouseDown); api.map.on('mousemove', mouseMove); api.map.on('mouseup', mouseUp);
   const doubleClick = () => { if (draft && ['building', 'wall', 'door'].includes(mode)) { try { finishPolygon(); } catch (error) { report(error); } } };
@@ -377,33 +346,19 @@ export function createOcclusionEditor(api) {
     }
   };
   doc.addEventListener('mouseup', documentMouseUp); doc.addEventListener('keydown', keyDown);
-  off.push(api.on?.('state:patch', event => {
-    const changes = event.detail?.changeSet;
-    if (!changes || changes.featureStates?.length || changes.scenes?.activeSceneChanged
-      || changes.scenes?.upsertIds?.length || changes.sceneContent?.some(entry =>
-        entry.types.includes('OcclusionShape') || entry.types.includes('SceneEvent'))) void syncDoors();
-  }));
-  off.push(api.on?.('state:commit', event => {
-    if (/occlusion|feature|door|import|scene/i.test(String(event.detail?.source || ''))) void syncDoors();
-  }));
-  off.push(api.on?.('feature:state-change', () => { void syncDoors(); }));
   off.push(api.on?.('floor:change', () => {
     if (draft) {
       draft.selectFeatures([]);
       selectedShapeId = null;
       selectMode('select');
     }
-    void syncDoors();
-  }));
-  off.push(api.on?.('scene:content-change', event => {
-    if (event.detail?.types?.includes('OcclusionShape') || event.detail?.types?.includes('SceneEvent')) void syncDoors();
   }));
   for (const name of ['scene:activate', 'state:import', 'scene:switch-starting', 'scene:reset-starting']) {
-    off.push(api.on?.(name, () => { close(); void syncDoors(); }));
+    off.push(api.on?.(name, () => { close(); }));
   }
-  off.push(api.on?.('multiplayer:capabilities', () => { if (draft && !editable(api)) close(); void syncDoors(); }));
+  off.push(api.on?.('multiplayer:capabilities', () => { if (draft && !editable(api)) close(); }));
   off.push(api.on?.('app:destroy', () => {
-    destroyed = true; close(); doorLayer?.remove();
+    destroyed = true; close();
     api.map.off('click', mapClick); api.map.off('mousedown', mouseDown); api.map.off('mousemove', mouseMove); api.map.off('mouseup', mouseUp); api.map.off('dblclick', doubleClick);
     doc.removeEventListener('mouseup', documentMouseUp); doc.removeEventListener('keydown', keyDown);
     off.forEach(dispose => dispose?.());
@@ -421,6 +376,5 @@ export function createOcclusionEditor(api) {
     },
   };
   api.occlusionEditor = editor;
-  void syncDoors();
   return editor;
 }

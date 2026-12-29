@@ -74,13 +74,16 @@ function meteorControls(spell,tokens,locked) {
 
 function render({ spell, locked }, preview, selected) {
   const { hitTokens } = preview;
+  // A single remaining preparation cannot fire "change" if the browser has
+  // silently selected it. Leave the spent choice invalid until the user picks.
+  const staleSlot = spell.preparedSlotId && !preview.choices?.some(s => s.id === spell.preparedSlotId);
   const fields = `
       ${spell.chooseSource || spell.options?.length > 1 ? `<select data-spell-source aria-label="施法职业">
         ${spell.chooseSource ? '<option value="" disabled selected>选择施法职业</option>' : ''}
         ${spell.options.map(o => `<option value="${escapeHtml(o.id)}"${!spell.chooseSource && o.id === spell.castingSourceId ? ' selected' : ''}>${escapeHtml(o.name)} · ${o.level} 环</option>`).join('')}
       </select>` : ''}
-      ${!spell.chooseSource ? spellRankPicker(preview.slotOptions,preview.repeat,spell.repeatOf) : ''}
-      ${preview.requiresFocus && selected.length ? `<select data-spell-focus aria-label="集中法术目标">
+      ${!spell.chooseSource ? spellRankPicker(preview.slotOptions,!spell.ground && preview.repeat,spell.repeatOf) : ''}
+      ${!spell.ground && preview.requiresFocus && selected.length ? `<select data-spell-focus aria-label="集中法术目标">
         <option value="">集中目标 · DC ${preview.focusedDc}</option>
         ${selected.map(t=>`<option value="${escapeHtml(t.id)}"${spell.focusedTargetId===t.id ? ' selected' : ''}>${escapeHtml(t.name || t.id)} · DC ${preview.focusedDc}</option>`).join('')}
       </select>` : ''}
@@ -90,7 +93,7 @@ function render({ spell, locked }, preview, selected) {
       if (min===0 && max===1 && step===1) return `<label><input type="checkbox" data-power-value="${key}"${value?' checked':''}> ${title}</label>`;
       return `<label>${title} <input type="number" min="${min}" max="${max}" step="${step}" value="${value}" data-power-value="${key}"></label>`;
     }).join('') || ''}
-    ${preview.effectOptions ? `<select data-spell-effect-choice aria-label="选择生效方式或检定">
+      ${!spell.ground && preview.effectOptions ? `<select data-spell-effect-choice aria-label="选择生效方式或检定">
         <option value="">选择生效方式</option>
         ${preview.effectOptions.map(o => `<option value="${escapeHtml(o.id)}"${(spell.effectChoice || preview.effectChoice) === o.id ? ' selected' : ''}>${escapeHtml(o.name)}</option>`).join('')}
       </select>` : ''}
@@ -99,6 +102,7 @@ function render({ spell, locked }, preview, selected) {
         ${preview.energyOptions.map(o => `<option value="${escapeHtml(o.id)}"${spell.energyType === o.id ? ' selected' : ''}>${escapeHtml(o.name)}</option>`).join('')}
       </select>` : ''}
       ${!spell.chooseSource && preview.choices?.length ? `<select data-spell-slot aria-label="准备位">
+        ${staleSlot ? '<option value="" selected disabled>原准备位已失效，请重选</option>' : ''}
         ${preview.choices.map((s, i) => `<option value="${escapeHtml(s.id)}"${s.id === spell.preparedSlotId ? ' selected' : ''}>${escapeHtml(s.exchangeName ? '消耗「' + s.exchangeName + '」' : spell.options?.find(o => o.id === spell.castingSourceId)?.pools.find(p => p.id === s.poolId)?.name || '准备位')} · ${i + 1}</option>`).join('')}
       </select>` : ''}`;
   const extra = `
@@ -138,13 +142,24 @@ function change(session, hud, target) {
     if (target.matches('[data-spell-source]')) {
       delete session.spell.projectiles;
       delete session.spell.sharpDiscs;
+      if (session.spell.ground) {
+        delete session.spell.ground.lengthMeters;
+        session.spell.groundAvoidIds=null;
+        session.locked=false;
+      }
       session.spell.castingSourceId = target.value;
       session.spell.chooseSource = false;
       selectSpellRank(session.spell);
     } else if (target.matches('[data-spell-rank]')) selectSpellRank(session.spell, target.value);
     else if (target.matches('[data-spell-effect-choice]')) session.spell.effectChoice = target.value;
     else if (target.matches('[data-spell-energy]')) session.spell.energyType = target.value;
-    else session.spell.preparedSlotId = target.value;
+    else {
+      if (session.spell.ground && target.options?.[0]?.disabled) {
+        session.locked=false;
+        session.spell.guard=session.spell.remote=session.spell.groundAvoidIds=null;
+      }
+      session.spell.preparedSlotId = target.value;
+    }
     return 'preview';
   }
   return false;

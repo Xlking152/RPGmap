@@ -608,7 +608,9 @@ test('server authoritative action.cast and action.resolve enforce auto/gm-review
         { type: 'actor.upsert', payload: { actor: hero } },
         { type: 'actor.upsert', payload: { actor: mob } },
         { type: 'token.create', payload: { sceneId, token: { id: 'tok-hero', actorId: 'actor-hero', actorLink: true, placement: 'map', x: 5, y: 5, diameterMeters: 1, effects: [] } } },
-        { type: 'token.create', payload: { sceneId, token: { id: 'tok-mob', actorId: 'actor-mob', actorLink: false, placement: 'map', x: 6, y: 5, diameterMeters: 1, effects: [] } } },
+        // Monster tokens default to GM-only. This positive cast requires a visible opponent
+        // while its private sheet and applied HP remain restricted.
+        { type: 'token.create', payload: { sceneId, token: { id: 'tok-mob', actorId: 'actor-mob', actorLink: false, placement: 'map', x: 6, y: 5, diameterMeters: 1, effects: [], visibility: { mode: 'public', userIds: [] } } } },
       ]);
 
       // 创建 Player 并赋予 hero OWNER 权限

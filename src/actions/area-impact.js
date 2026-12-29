@@ -1,5 +1,6 @@
 import { attackAreaToPolygon } from '../engine/geometry.js';
-import { resolveFloorZRange } from '../engine/floors.js';
+import { resolveFloorZRange, resolveTokenFloorId } from '../engine/floors.js';
+import { areaBarriers } from '../scene/area-barriers.js';
 import { deriveSceneState } from '../engine/state.js';
 import { playableFloors } from '../engine/support.js';
 import { applyAreaTerrain, areaContainsToken, previewSceneArea } from '../scene/area-impact.js';
@@ -15,20 +16,20 @@ function simulateImpacts(scene, map, area, origins) {
   });
 }
 
-function targetsWithoutDestruction(scene, map, area, origins) {
+function targetsWithoutDestruction(scene, map, area, origins, blocked) {
   const floors = playableFloors(map);
   const holes = floors.length > 1 && scene.sceneEvents?.some(e => e.floorSlabHits?.length)
     ? deriveSceneState(scene.sceneEvents).floorSlabHits : [];
   return origins.map(origin => {
     const polygon = attackAreaToPolygon({ ...area, origin });
     return { targetIds: (scene.tokens || []).filter(t => t.placement === 'map' &&
-      areaContainsToken(t, map, area, polygon, t, holes, floors)).map(t => t.id) };
+      areaContainsToken(t, map, area, polygon, t, holes, floors) && !blocked?.(origin, t)).map(t => t.id) };
   });
 }
 
 // The action definition comes from the host's rule card. Saved templates
 // supply the shape and height limits, never a stronger destruction mode.
-export function previewActionArea({ scene, map, action, area, casterToken, floorId, terrainEnabled, impacts }) {
+export function previewActionArea({ scene, map, action, area, casterToken, floorId, terrainEnabled, impacts, manual }) {
   area.sourceFloorId = floorId || null;
   area.destructionEnabled = terrainEnabled;
   const hasHeight = map.floors?.length > 1 || map.destructionRules || scene.tokens?.some(t => t.elevationMeters);
@@ -43,6 +44,16 @@ export function previewActionArea({ scene, map, action, area, casterToken, floor
     const index = origins.findIndex(p => p.x === x && p.y === y);
     return index >= 0 ? index : origins.push({ x, y }) - 1;
   });
+  // Resolve physical travel and propagation independently of permission,
+  // opacity, targeting visibility, and visual effects such as smoke.
+  const physical = terrainEnabled || !manual && action.effects?.damage?.length;
+  const blocked = physical ? areaBarriers(scene, map, floorId, null,
+    [casterToken, origins, ...origins.map(origin => attackAreaToPolygon({ ...area, origin }))]) : null;
+  if (blocked && origins.some(p => blocked(casterToken, p, terrainEnabled))) {
+    return { blocked: true, targetIds: new Set() };
+  }
+  // An approval can be delayed until after the first temporary wall appears.
+  const path = physical && casterToken && { floorId, origins };
   if (terrainEnabled) {
     const rule = action.environmentDestruction || {};
     area.destructionVersion = 2;
@@ -54,16 +65,45 @@ export function previewActionArea({ scene, map, action, area, casterToken, floor
     if (rule.damageType) area.damageType = rule.damageType;
   }
   const previews = terrainEnabled ? simulateImpacts(scene, map, area, origins)
-    : targetsWithoutDestruction(scene, map, area, origins);
+    : targetsWithoutDestruction(scene, map, area, origins, blocked);
   if (impacts) impacts.forEach((impact, i) => { impact.targetIds = previews[indices[i]].targetIds; });
   const targetIds = new Set(previews.flatMap(preview => preview.targetIds));
-  if (!terrainEnabled) return { targetIds };
+  // Keep per-centre membership for delayed approval. A different unblocked
+  // centre does not license a hit whose own ray has since been cut off.
+  if (path && origins.length > 1) path.hits = previews.map(p => p.targetIds);
+  if (!terrainEnabled) return { targetIds, path };
+  const review = new Set(previews.flatMap(p => p.review || []));
+  // The next meteor sees the previous one's hole in the simulation. Both
+  // belong to a single cast and require the same GM ruling on propagation.
+  if (blocked && origins.length > 1) previews.forEach((p, i) => {
+    for (const id of p.targetIds) if (blocked(origins[i], scene.tokens.find(t => t.id === id))) review.add(id);
+  });
   const affectedFeatureIds = [...new Set(previews.flatMap(p => p.featureIds || []))];
-  return { targetIds, areaTerrain: {
+  return { targetIds, path, review, areaTerrain: {
     ...action.terrain, affectsWalls: true, areaSnapshot: area, affectedFeatureIds, destructionTier: previews[0]?.tier,
     impacts: origins.map((origin, i) => ({ origin, guard: previews[i].guard })),
     hits: previews.flatMap(p => p.hits || []),
   } };
+}
+
+export function checkAreaPath(scene, map, resolution, overrides, applyTerrain) {
+  const route = resolution.targeting?.path;
+  if (!route || resolution.status !== 'pending' || resolution.reactionWindow?.countered) return;
+  const actor = scene.tokens.find(t => t.id === (route.emitter || resolution.caster?.tokenId));
+  const impact = !!resolution.terrain?.impacts?.length && applyTerrain !== false;
+  if (!map || !actor || resolveTokenFloorId(actor, map) !== route.floorId ||
+    route.emitter && (actor.x !== route.origins[0].x || actor.y !== route.origins[0].y))
+    throw Error('施法路径已变化，请重新预览。');
+  const targets = scene.tokens.filter(t => resolution.targeting.targetIds.includes(t.id));
+  const blocked = areaBarriers(scene, map, route.floorId, null, [actor, route.origins, targets]);
+  if (!blocked) return;
+  if (route.origins.some(p => blocked(actor, p, impact))) throw Error('施法路径已变化，请重新预览。');
+  if (impact) return; // The impact guards revalidate membership in commitActionArea.
+  for (const token of targets) {
+    if (overrides.get(token.id)?.skip) continue;
+    if (route.origins.some((p, i) => (!route.hits || route.hits[i].includes(token.id)) && blocked(p, token)))
+      throw Error('范围已被实体隔断，请重新预览。');
+  }
 }
 
 export function commitActionArea(scene, map, resolution, undo, summary, applyTerrain) {
@@ -73,9 +113,11 @@ export function commitActionArea(scene, map, resolution, undo, summary, applyTer
   const previews = simulateImpacts(scene, map, area, origins);
   if (previews.some((p, i) => p.guard !== impacts[i].guard)) throw new Error('范围内棋子或地形已变化，请重新预览');
   if (!applyTerrain) {
-    const intact = new Set(targetsWithoutDestruction(scene, map, area, origins).flatMap(p => p.targetIds));
-    if (resolution.targets.some(t => !t.skipped && !intact.has(t.tokenId) && previews.some(p => p.targetIds.includes(t.tokenId))))
-      throw new Error('跨层目标依赖本次击穿楼板，请保留地形破坏或重新瞄准');
+    const intact = targetsWithoutDestruction(scene, map, area, origins,
+      areaBarriers(scene, map, area.sourceFloorId, null, [origins, scene.tokens]));
+    if (resolution.targets.some(t => !t.skipped && previews.some((p, i) =>
+      p.targetIds.includes(t.tokenId) && !intact[i].targetIds.includes(t.tokenId))))
+      throw new Error('跨层目标或墙后目标依赖本次破口，请保留地形破坏或重新预览');
     return;
   }
   const events = [], falls = new Map();

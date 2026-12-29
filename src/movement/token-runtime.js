@@ -230,7 +230,7 @@ function movementTokenRuntime(legacyWrites) {
         const scene = api.world.getActiveScene?.() || null;
         const context = moverContext(api, token, movementMode);
         const revision = JSON.stringify({
-          sceneId: scene?.id || null,
+          sceneId: scene?.id || null, fields:scene?.fields,
           sceneEvents: scene?.sceneEvents || state.sceneEvents || [],
           featureStates: scene?.featureStates || state.preferences?.featureStates || {},
           occlusionShapes: scene?.occlusionShapes || [],
@@ -242,7 +242,7 @@ function movementTokenRuntime(legacyWrites) {
             api.mapPackage,
             deriveSceneState(scene?.sceneEvents || state.sceneEvents || []),
             staticBase,
-            { appState: state, moverContext: context, occlusionShapes: scene?.occlusionShapes },
+            { appState: state, fields:scene?.fields, moverContext: context, occlusionShapes: scene?.occlusionShapes },
           );
           navigationRevision = revision;
           if (started !== null) api.diagnostics.record('navigation.prepare', performance.now() - started);

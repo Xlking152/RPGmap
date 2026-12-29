@@ -2,6 +2,7 @@ import { deriveFloodRegions } from './state.js';
 import { runtimeFeatureInteractionEffects } from '../interaction/effects.js';
 import { getFeatureState } from '../interaction/feature-state.js';
 import { featureBlockingHeightMeters, featureBlocksMover } from '../elevation/model.js';
+import { fieldFeatures } from '../scene/field-space.js';
 import { buildCollisionField, inspectBarrierSweep, isPhysicalStructure } from './wall-collision.js';
 import {
   elevationNavigationAppState,
@@ -31,6 +32,9 @@ const { blocked: CELL_BLOCKED, destructible: CELL_DESTRUCTIBLE, water: CELL_WATE
 const CHUNK_CELLS = NAVIGATION_CHUNK_SIZE_METERS * NAVIGATION_CHUNK_SIZE_METERS;
 const EMPTY_CHUNK = new Uint8Array(CHUNK_CELLS);
 const FOOTPRINT_OFFSETS = new Map();
+// Private numeric rings never escape the navigation index. At most one
+// opening layout is retained for each live wall polygon.
+const apertureCache = new WeakMap();
 const FOOTPRINT_TOUCH_EPSILON = 1e-9;
 
 function pointTuple(point) {
@@ -212,7 +216,7 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
   // blockers are composed afterwards, so none can be erased by that exemption.
   for (const descriptor of descriptors) {
     if (!onGround || descriptor.kind !== 'bridge' || (descriptor.feature.floorId || groundId) !== currentFloor) continue;
-    const state = featureRuntimeState(descriptor.feature, appState);
+    const state = featureRuntimeState(descriptor.feature, appState, scene);
     if (featureIsDestroyed(descriptor.feature, scene, state)) continue;
     const damages = clipDamageForFeature(scene, descriptor.feature.id).map(polygon => polygon.map(pointTuple));
     paintPolygon(chunk, descriptor.polygon, index => { flags[index] = CELL_ROAD; }, point => !damages.some(polygon => pointInPolygon(point[0], point[1], polygon)));
@@ -248,7 +252,7 @@ function makeChunk(base, scene, appState, moverContext, chunkColumn, chunkRow, f
       const featureFloor = typeof feature.floorId === 'string' && feature.floorId.trim() ? feature.floorId.trim() : defaultFloor;
       if (featureFloor !== moverContext.floorId) continue;
     }
-    const state = featureRuntimeState(feature, appState);
+    const state = featureRuntimeState(feature, appState, scene);
     const destroyed = featureIsDestroyed(feature, scene, state);
     const masks = barriers?.masks.get(feature.id);
     if (!navigation.blocks
@@ -421,6 +425,17 @@ export function createNavigationBase(mapPackage) {
 
 /** Build a lazy mover-aware field; no world-sized JavaScript array is made. */
 export function createNavigationGrid(mapPackage, scene = {}, staticBase = null, options = {}) {
+  return buildNavigationGrid(mapPackage, scene, staticBase, options, false);
+}
+
+// The movement authority owns these disconnected scene and mover snapshots.
+// Its geometry key invalidates the entire grid on a door, field or damage edit.
+// Live editor grids above still have to detect in-place changes on each read.
+export function createRouteGrid(base, scene, appState, moverContext) {
+  return buildNavigationGrid(base.mapPackage, scene, base, { appState, moverContext }, true);
+}
+
+function buildNavigationGrid(mapPackage, scene, staticBase, options, fixed) {
   const base = staticBase || createNavigationBase(mapPackage);
   if (base.mapPackage !== mapPackage || base.width !== Number(mapPackage.width) || base.height !== Number(mapPackage.height)
     || base.metersPerUnit !== Number(mapPackage.metersPerUnit ?? 1)) throw new Error('navigation base does not match map dimensions, scale or source');
@@ -430,18 +445,23 @@ export function createNavigationGrid(mapPackage, scene = {}, staticBase = null, 
   let revision = null;
   let cachedMover = resolvedMoverContext(options.moverContext);
   const resolveSnapshot = () => {
+    if (fixed && snapshot) return snapshot;
     const appState = dynamicAppState ? elevationNavigationAppState() : options.appState;
     const moverContext = dynamicMover ? resolvedMoverContext() : resolvedMoverContext(options.moverContext);
     const world = appState?.preferences?.worldV2;
     const active = world?.scenes?.find(item => item.id === world.activeSceneId);
     const shapes = options.occlusionShapes ?? active?.occlusionShapes ?? appState?.preferences?.occlusionShapes ?? scene?.occlusionShapes;
-    const nextRevision = runtimeGridRevision(active?.featureStates ?? appState?.preferences?.featureStates ?? {}, moverContext, scene, shapes);
+    const fields=options.fields??active?.fields??appState?.preferences?.fields??scene?.fields;
+    const nextRevision = fixed ? null : runtimeGridRevision(active?.featureStates ?? appState?.preferences?.featureStates ?? {}, moverContext, scene, shapes)
+      +(fields?.length?'|'+branchRevision(fields):'');
     if (!snapshot || revision !== nextRevision) {
       const chunks = new Map();
       const painted = new Map();
-      const barriers = buildCollisionField(base, scene, shapes, moverContext,
+      const walls=fieldFeatures(fields,true);
+      const barriers = buildCollisionField(walls.length?{...base,structures:[...base.structures,...walls]}:base, scene, shapes, moverContext,
         feature => featureRuntimeState(feature, appState, scene),
-        (index, region) => addDescriptorToIndex(index, region, base.chunkColumns, base.chunkRows, base.cellSize));
+        (index, region) => addDescriptorToIndex(index, region, base.chunkColumns, base.chunkRows, base.cellSize),
+        apertureCache);
       // Flood geometry is a scene-level derivation.  Compute it once for this
       // immutable navigation snapshot, never once per visited cell/chunk.
       const floodRegions = deriveFloodRegions(
