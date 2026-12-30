@@ -9,7 +9,7 @@ export function wallFromRectangle(points) {
   const [a,b,c,d] = points;
   const mid = (a,b) => a.map((v,i) => round((v+b[i])/2));
   const w = distance(a,b), h = distance(b,c), thickness = round(Math.min(w,h));
-  if (thickness < .05 || thickness > 2 || Math.max(w,h) < thickness*2 ||
+  if (thickness < .05 || thickness > 3 || Math.max(w,h) < thickness*2 ||
     distance(mid(a,c),mid(b,d)) > .00001 || Math.abs(distance(a,c)-distance(b,d)) > .00001) return;
   return { points:w < h ? [mid(a,b),mid(c,d)] : [mid(b,c),mid(d,a)], thickness, closed:false };
 }

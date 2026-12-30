@@ -1,3 +1,5 @@
+import { freezeLoadedData } from '../map-package/loaded-data.js';
+
 /** Browser adapter for verified server packages. No authoring inputs are bundled. */
 export async function registerInstalledMapPackages(registry, fetchImpl = globalThis.fetch) {
   const response = await fetchImpl('/api/packages/maps', { cache: 'no-store' });
@@ -6,12 +8,16 @@ export async function registerInstalledMapPackages(registry, fetchImpl = globalT
   const entries = (catalog.maps || []).flatMap(item => item.kind === 'region-bundle'
     ? item.scenes.map(scene => ({ id: scene.id, title: scene.name, version: item.version, fingerprint: item.fingerprint }))
     : [item]);
+  const original = new URLSearchParams(globalThis.location?.search).get('mapArt') === 'original';
   for (const entry of entries) registry.registerLoader({ ...entry, source: 'installed', load: async () => {
     const url = `/api/packages/maps/${encodeURIComponent(entry.id)}/${encodeURIComponent(entry.version)}`;
-    const loaded = await fetchImpl(url, { cache: 'no-store' });
+    const loaded = await fetchImpl(url + (original ? '?mapArt=original' : ''), { cache: 'no-store' });
     if (!loaded.ok) throw Object.assign(new Error('map_package_not_found'), { code: 'map_package_not_found' });
     const map = await loaded.json();
     if (map.fingerprint !== entry.fingerprint) throw new Error('map_package_fingerprint_changed');
+    // The prepared features retain nested geometry from this response. Let
+    // vision validate and reuse it without serializing the whole town per step.
+    freezeLoadedData(map.features);
     if (entry.previewUrl === url + '/files/preview.webp') map.previewUrl = entry.previewUrl;
     return map;
   } });

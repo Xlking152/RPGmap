@@ -185,7 +185,8 @@ test('default JSON loader owns immutable geometry while public adapters leave ca
   source = source.replace(/^import runtimeSvgUrl .*;$/m, "const runtimeSvgUrl = '/runtime.svg';")
     .replace(/^import runtimeDataUrl .*;$/m, "const runtimeDataUrl = '/runtime.json';")
     .replace(/^import \{ createLanzhouGeneratedArtAssets \} .*;$/m, 'const createLanzhouGeneratedArtAssets = () => ({});')
-    .replace("'./contract.js'", JSON.stringify(new URL('../src/map-package/contract.js', import.meta.url).href));
+    .replace(/from '(\.\/[^']+\.js)'/g, (_, file) =>
+      'from ' + JSON.stringify(new URL(file, new URL('../src/map-package/default-map.js', import.meta.url)).href));
   const { createDefaultMapPackage } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
   const data = JSON.parse(await readFile(new URL('../maps/lanzhou/runtime.json', import.meta.url), 'utf8'));
   const previousFetch = globalThis.fetch;

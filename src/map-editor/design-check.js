@@ -10,6 +10,7 @@ export function record(issues,o,message,blocking=false) {
 
 export function inspectDesign(p) {
   const issues = [], floors = levels(p);
+  if (p.sourceDigest) record(issues,null,'旧图的规则由配对装配器校验。请使用「导出游玩包」并在独立场景试跑。',true);
   const slabs = p.objects.filter(o => o.terrain==='slab');
   const openings = p.objects.filter(o => isOpening(o.kind));
   const roof = p.objects.filter(o => o.terrain==='roof');

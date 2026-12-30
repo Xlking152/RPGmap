@@ -9,7 +9,7 @@ const fixtures = {lamp:'灯盏',campfire:'篝火',flame:'火苗'};
 const flights = {straight:'直跑',return:'折返'};
 const sizes = {1:'1 米',5:'5 米',10:'10 米',20:'20 米'};
 const actions = {walk:'步行',place:'放置角色',toggle:'开关门窗',vault:'翻窗',blast:'范围破坏',pit:'挖坑',restore:'修复物件'};
-export const fieldNames = {open:'开关',start:'起点',end:'终点',offset:'位置',at:'位置',points:'轮廓',label:'名称',
+export const fieldNames = {open:'开关',lift:'升降闸',slide:'侧滑石屏',start:'起点',end:'终点',offset:'位置',at:'位置',points:'轮廓',label:'名称',
   width:'净宽',height:'高度',material:'材质',thickness:'厚度',bright:'强光',dim:'微光',color:'颜色',lit:'照明',
   alternate:'另一状态',leaf:'门扇',size:'灯具尺寸',bolted:'初始上锁',liquid:'流体',texture:'贴图',textureMode:'贴图方式',tileSize:'纹宽',tileAngle:'旋转',tileOrigin:'纹理原点',ruin:'废墟',underlay:'底材',
   look:'外观',backdrop:'底图',offsetXY:'偏移',floorId:'楼层',buildingId:'楼栋',locked:'锁定',kind:'种类',wallId:'宿主墙',
@@ -129,7 +129,7 @@ export function editorStudio(ui,fetchImpl) {
   function report() {
     const {counts:c,issues,floors,report:r}=results;
     const items=[note(c.floors+' 层 · '+c.objects+' 个对象 · '+c.lights+' 盏灯 · '+c.images+' 张图片'),
-      note((c.checked ?? 0)+' / '+(c.stairs ?? 0)+' 段楼梯双向通过 · '+(c.slots ?? 0)+' 个出生位')];
+      note(c.paired ? '配对装配通过 · '+c.openings+' 处门窗 · '+c.slots+' 个出生位' : (c.checked ?? 0)+' / '+(c.stairs ?? 0)+' 段楼梯双向通过 · '+(c.slots ?? 0)+' 个出生位')];
     if (r) items.push(note('共变更 '+r.changed+' 项，保留 '+r.changes.length+' 处单改。'+
       (r.skipped.length ? '跳过 '+r.skipped.join('、')+'。' : '')), ...r.notes.map(note),
       pair(action('取消预览',cancelPlan),action('确认应用',confirmPlan,null,{primary:true})));
@@ -284,7 +284,7 @@ export function editorStudio(ui,fetchImpl) {
     if (settings.role && actor?.floorId!==floor) return;
     const id=target.dataset.id;
     let cmd=settings.action;
-    if (cmd==='walk' && id && project().objects.some(o => o.id===id && o.wallId)) cmd='toggle';
+    if (cmd==='walk' && id && project().objects.some(o => o.id===id && (o.wallId||o.openingState))) cmd='toggle';
     const step={token:trial.token,action:cmd,point,id,free,floorId:floor,
       bridge:cmd==='blast' && floor===STREET ? settings.bridge : 'auto',
       shape:settings.shape,radius:settings.radius,heading:settings.heading};

@@ -9,8 +9,8 @@ import { createCityArt } from '../maps/lanzhou/city-art.js';
 import { withQuarterArt } from '../maps/lanzhou/quarter-art.js';
 import { cityViewpoints } from '../maps/lanzhou/viewpoints.js';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
-import { STANDARD_BUNDLED_MAPS, ORIGINAL_V4_MAPS, LANZHOU_REGION, releaseMapsFor } from './release-map.mjs';
-import { buildStandardMapFromSource } from './build-standard-map.mjs';
+import { STANDARD_BUNDLED_MAPS, V440_BUNDLED_MAPS, ORIGINAL_V4_MAPS, LANZHOU_REGION, releaseMapsFor } from './release-map.mjs';
+import { buildStandardMapFromSource, checkEditorArchive } from './build-standard-map.mjs';
 import { validateMapSource } from './validate-map-source.mjs';
 import { existsSync } from 'node:fs';
 
@@ -119,7 +119,7 @@ if (includeAllBundled) {
   const versionAt = process.argv.indexOf('--app-version');
   const catalogue = versionAt < 0 ? STANDARD_BUNDLED_MAPS : releaseMapsFor(process.argv[versionAt + 1])
     .slice(1).map(item => {
-      const match = [...ORIGINAL_V4_MAPS, ...STANDARD_BUNDLED_MAPS].find(m => m.fingerprint === item.fingerprint);
+      const match = [...ORIGINAL_V4_MAPS, ...V440_BUNDLED_MAPS, ...STANDARD_BUNDLED_MAPS].find(m => m.fingerprint === item.fingerprint);
       if (!match) throw new Error('Missing historical source for ' + item.filename);
       return match;
     });
@@ -130,6 +130,8 @@ if (includeAllBundled) {
       data: built.data,
       svg: built.svg,
       assets: built.assets,
+      metadata: built.metadata,
+      fromEditor: !!built.source.editorProject,
       expectedFingerprint: spec.fingerprint,
       expectedId: spec.id,
       expectedVersion: spec.version,
@@ -158,7 +160,7 @@ const prepared = packages.map(candidate => {
   if (!validation.ok) {
     throw new Error(`Map validation failed for ${candidate.data.id}@${candidate.data.version}: ${JSON.stringify(validation.errors)}`);
   }
-  const metadata = { author: 'RPGmap', sourceCommit, ...(isLanzhou && legacy.sourceMapVersion ? { sourceMapVersion: legacy.sourceMapVersion } : {}) };
+  const metadata = { ...candidate.metadata, author: 'RPGmap', sourceCommit, ...(isLanzhou && legacy.sourceMapVersion ? { sourceMapVersion: legacy.sourceMapVersion } : {}) };
   const bytes = buildMapArchive({ ...candidate, metadata });
   const inspected = inspectMapArchive(bytes);
   if (isLanzhou) verifyLanzhouExportReceipt(inspected, preset);
@@ -172,6 +174,9 @@ const prepared = packages.map(candidate => {
   }
   return { candidate, bytes, inspected };
 });
+for (const {candidate,bytes} of prepared) {
+  if (candidate.fromEditor) await checkEditorArchive(bytes,candidate.metadata?.composition);
+}
 await mkdir(output, { recursive: true });
 for (const { candidate, bytes, inspected } of prepared) {
   const target = path.join(output, ...candidate.filename.split('/'));

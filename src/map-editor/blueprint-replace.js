@@ -6,7 +6,7 @@ import { lookup } from './blueprint-library.js';
 import { markPlacement, newInstance, resolveInstance } from './blueprint-instances.js';
 import { byId, deriveId, limits, objectAt, point, projected, requireInput, transform } from './blueprint-geometry.js';
 
-const appearance=['label','texture','textureMode','tileAngle','tileSize','material','ruin','underlay','alternate','leaf','color'];
+const appearance=['label','texture','textureMode','tileAngle','tileSize','material','ruin','underlay','alternate','leaf','lift','slide','color'];
 const same=(p,q)=>distance(p,q)<1e-5;
 
 function target(p,req) {

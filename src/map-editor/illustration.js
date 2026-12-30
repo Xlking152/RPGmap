@@ -96,6 +96,18 @@ export function sceneArt(state,scale) {
   const {trial,markers={}}=state;
   const destroyed=new Set(trial?.hidden || []);
   const {up,down}=flights(state.whole || project);
+  const preview=images?.stairs?.(state.whole || project);
+  if (preview) defs.append(svg('filter',{id:'editor-contact',x:'-40%',y:'-40%',width:'180%',height:'180%'},
+    [svg('feDropShadow',preview.shadow)]));
+  function fixture(group,item,points,attrs,upper=false) {
+    const shown=preview && item.kind==='stair' ? preview(item) : item;
+    if (shown!==item) {
+      const shadow=svg('g',{filter:paint('editor-contact')});
+      group.append(shadow);
+      group=shadow;
+    }
+    drawFixture(shown,points,(tag,props)=>group.append(svg(tag,{...props,...attrs})),upper,images?.url);
+  }
   const xy = p => Array.isArray(p) ? p : [p.x,p.y];
   function mask(parent,holes,id) {
     const cut='cut-'+id;
@@ -125,12 +137,11 @@ export function sceneArt(state,scale) {
       if (kind==='stair' && !up.has(id)) {
         // Keep the top-floor template selectable without promising an ascent.
         if (!editing) continue;
-        if (!item.disabled && (!down.size || ids.has(id))) drawFixture(item,points,(tag,attrs) =>
-          group.append(svg(tag,{...attrs,opacity:.54,...ignore})),false,images.url);
+        if (!item.disabled && (!down.size || ids.has(id))) fixture(group,item,points,{opacity:.54,...ignore});
         group.append(trace('polygon',points,{fill:'transparent',stroke:'#73563a','stroke-width':.05,
           'stroke-dasharray':'.16 .1','data-id':id}));
       } else if (!item.fixtureId || editing || item.texture) {
-        drawFixture(item,points,(tag,attrs) => group.append(svg(tag,{...attrs,'data-id':id})),false,images.url);
+        fixture(group,item,points,{'data-id':id});
       }
       if (kind==='light') {
         group.append(dot(item.at,Math.max(.25,8/scale),{fill:'transparent',stroke:editing && ids.has(id) ? '#00777b' : 'none',
@@ -148,7 +159,13 @@ export function sceneArt(state,scale) {
       continue;
     }
     const points = outline(item,byId.get(item.wallId),grid);
-    if (stage === 'ruin' && item.ruin) broken.append(boundary(item,points,{fill:tile(item.ruin)}));
+    // Rehearsal terrain cuts hide the entire object. Only the ruin preview
+    // uses its own oriented door sprite instead of a tiled ground material.
+    const debris = kind==='door' && item.ruin && images.url(item.ruin);
+    if (stage === 'ruin' && item.ruin) {
+      if (debris) drawOpening(broken,points,'broken',false,true,{broken:debris});
+      else broken.append(boundary(item,points,{fill:tile(item.ruin)}));
+    }
     if (!editing && name === 'guide' && item.terrain!=='field') continue;
     const traced = item.look === 'trace' || item.look === 'slice';
     const color = isOpening(kind) || kind==='stair' ? 'transparent' : (terrainTypes[item.terrain] || wallTypes[item.material]).fill;
@@ -156,6 +173,7 @@ export function sceneArt(state,scale) {
     let fill = color;
     if (isOpening(kind)) drawOpening(group,points,kind,item.open,true,item.texture && {
       closed:images.url(item.texture),open:images.url(item.alternate),leaf:item.leaf && images.url(item.leaf),
+      broken:debris,lift:item.lift,slide:item.slide,
     });
     else if (kind==='stair') fill='transparent';
     else if (traced || (item.texture && ['contain','cover'].includes(textureMode(item)))) {
@@ -195,7 +213,7 @@ export function sceneArt(state,scale) {
       'stroke-linejoin':'round', ...(guide ? {'stroke-dasharray':'6 4'} : {})}));
     for (const stair of down.get(id) || []) {
       if (destroyed.has(stair.id) || trial && Object.hasOwn(trial.damage,stair.id)) continue;
-      drawFixture(stair,outline(stair,null,grid),(tag,attrs) => group.append(svg(tag,{...attrs,...ignore})),true,images.url);
+      fixture(group,stair,outline(stair,null,grid),ignore,true);
     }
     if (editing && item.terrain === 'tree') group.append(dot(centerOf(item),(item.trunk ?? .6)/2,
       { fill:'#604129',stroke:'#fff',...ignore }));

@@ -7,6 +7,10 @@ function check(ok) {
 }
 const validHash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 export const matchesDesign=(ref,other)=>!!ref&&!!other&&ref.id===other.id&&ref.version===other.version&&ref.fingerprint===other.fingerprint;
+// The data passed here still carries its published layout version.
+export function designVersion(composition,data,svg) {
+  return 'design-'+mapFileHash(Buffer.from(JSON.stringify([composition,data,svg]))).slice(0,32);
+}
 
 // The publication a correction came from is provenance only. Retain the
 // original, each effective version and (for legacy imports) its matched layout.

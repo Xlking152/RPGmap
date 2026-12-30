@@ -10,18 +10,21 @@ function node(dataset) {
   }, setAttribute(name, value) { attributes[name] = value; } };
 }
 function fixture() {
-  const panels = ['current', 'actors', 'vision'].map(panel => node({ panel }));
+  const root = node({});
+  const panelNode = panel => ({ ...node({ panel }), closest: selector => selector === '.app-shell' ? root : null });
+  const panels = ['current', 'actors', 'vision'].map(panelNode);
   const tabs = ['current', 'actors'].map(uiPanel => node({ uiPanel }));
-  return { panels, tabs, querySelectorAll(selector) { return selector === '.sidebar [data-panel]' ? panels : tabs; } };
+  return { root, panelNode, panels, tabs, querySelectorAll(selector) { return selector === '.sidebar [data-panel]' ? panels : tabs; } };
 }
 
 test('late registered chat returns to exactly one object panel and one active tab', () => {
   const shell = fixture();
   activateSidebarPanel(shell, 'current');
-  shell.panels.push(node({ panel: 'chat' }));
+  shell.panels.push(shell.panelNode('chat'));
   shell.tabs.push(node({ uiSidebar: 'chat' }));
   for (const target of ['chat', 'current', 'chat', 'actors', 'vision', 'current']) {
     assert.equal(activateSidebarPanel(shell, target), true);
+    assert.equal(shell.root.classList.contains('is-current-panel'), target === 'current');
     assert.deepEqual(shell.panels.filter(item => item.classList.contains('active')).map(item => item.dataset.panel), [target]);
     assert.equal(shell.tabs.filter(item => item.classList.contains('active')).length, target === 'vision' ? 0 : 1);
     for (const tab of shell.tabs) {
@@ -36,6 +39,7 @@ test('unknown panel names do not clear the active selection or interpolate a DOM
   activateSidebarPanel(shell, 'current');
   for (const target of ['', null, 'missing', 'current"] .secret']) {
     assert.equal(activateSidebarPanel(shell, target), false);
+    assert.equal(shell.root.classList.contains('is-current-panel'), true);
     assert.equal(shell.panels[0].classList.contains('active'), true);
     assert.equal(shell.tabs[0].attributes['aria-selected'], 'true');
   }

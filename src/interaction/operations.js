@@ -1,6 +1,7 @@
 import {
   damageFeatureState,
   createFeatureReadContext,
+  featureById,
   featureInteractionSnapshot,
   getFeatureRuntimeState,
   listFeatureInteractions,
@@ -9,10 +10,6 @@ import {
 } from './model.js';
 import { commitRestoreEvent } from '../engine/state.js';
 import { featureStatusMutations, featureStatusRule } from './status-rules.js';
-
-function featureById(mapPackage, featureId) {
-  return (mapPackage?.features || []).find(feature => String(feature.id) === String(featureId)) || null;
-}
 
 function result(action, featureId, ok, reason = '', detail = {}) {
   return Object.freeze({

@@ -19,7 +19,7 @@ function editor(p) {
     showFloor(id){studio.floor=id;},
     locate(row){if(!studio.preview) tool='select';return row;},
   };
-  const control=(label,value,set)=>{controls.set(label,{value,set});return {value,set};};
+  const control=(label,value,set,choices)=>{controls.set(label,{value,set,choices});return {value,set};};
   const action=(label,run,icon,{disabled}={})=>{
     const b={label,run,disabled};buttons.set(label,b);return b;
   };
@@ -32,7 +32,7 @@ function editor(p) {
     busy:()=>false,dialog:()=>({open:true}),choose:t=>{tool=t;refresh();},
     edit(change){change(history);refresh();return true;},
     field:(name,value)=>value,fields:group,pair:group,note:text=>({text}),check:control,
-    selectBox:(label,choices,value,set)=>control(label,value,set),
+    selectBox:(label,choices,value,set)=>control(label,value,set,choices),
     number:(label,value,min,max,step,set)=>control(label,value,set),
     el(tag,attrs,children){
       if(attrs.type==='text') return control(attrs['aria-label'],attrs.value,value=>attrs.onchange({target:{value}}));
@@ -58,6 +58,7 @@ function editor(p) {
     get history(){return history;},get status(){return status;},
     get project(){return history.project;},get preview(){return studio.preview;},
     get buttons(){return buttons;},get download(){return download;},
+    selection(label){const {choices,value}=controls.get(label);return choices[value];},
     press(label) {
       const b=buttons.get(label);assert.ok(b,label+' · '+[...buttons.keys()].join(','));
       assert.ok(!b.disabled,label+' unexpectedly disabled');return b.run();
@@ -178,13 +179,17 @@ test('P7 载入声明清单只做预览，与脚本共享确认令牌并拒绝�
 
 test('P7 A26 局部编辑蓝图后 19 栋更新、1 栋待处理，预览修改选择后须重核，撤销保留新版',async()=>{
   const base=await completedSample({replace:false});
+  // Published maps may list instances in a different order from their seats.
+  base.instances.reverse();
   const lots=base.instances.filter(i=>i.parentId).sort((a,b)=>a.anchor[0]-b.anchor[0]);
   const custom=base.objects.find(o=>o.id===lots[6].mapping.stairs);
   custom.label='保留木梯名';
   const conflict=base.objects.findIndex(o=>o.id===lots[13].mapping.stairs);
   base.objects[conflict]=translate(base.objects[conflict],[-1,0]);
   const e=editor(base);
-  e.enter(['stairs']);
+  e.enter([lots[13].mapping.stairs]);
+  assert.match(e.selection('关联实例'),/^第 14 户 · /);
+  assert.equal(e.selection('替换位置'),'第 14 户');
   await e.press('编辑原蓝图');
   assert.notEqual(e.project.id,base.id);
   const stairs=e.project.objects.find(o=>o.id==='stairs');
@@ -192,6 +197,9 @@ test('P7 A26 局部编辑蓝图后 19 栋更新、1 栋待处理，预览修改�
   await e.publish(true);
   assert.ok(e.preview,JSON.stringify(e.status));
   assert.deepEqual(e.preview.report.summary,{eligible:19,modified:1,conflicts:1,pinned:0});
+  assert.equal(e.preview.report.lots[13].instanceId,lots[13].id);
+  assert.equal(e.preview.report.lots[13].label,'第 14 户');
+  assert.match([...e.buttons.values()].find(b=>b.title===lots[13].mapping.stairs).label,/^第 14 户 · /);
   assert.equal(e.panel.guides().filter(g=>g.color && g.points).length,3);
   const saved=e.project;
   assert.equal(saved.blueprints.at(-1).version,2);
@@ -204,6 +212,24 @@ test('P7 A26 局部编辑蓝图后 19 栋更新、1 栋待处理，预览修改�
   assert.equal(e.project.objects.find(o=>o.id===custom.id).label,custom.label);
   assert.deepEqual(e.project.objects.find(o=>o.id===base.objects[conflict].id).start,base.objects[conflict].start);
   e.history.undo();assert.equal(e.project,saved);assert.equal(e.project.blueprints.at(-1).version,2);
+});
+
+test('P7 删空一户后仍可在末尾选择它，实体住户的预览号与选择框一致',async()=>{
+  const base=await completedSample({replace:false});
+  const homes=base.instances.filter(i=>i.parentId);
+  const vacant=homes[6].buildingIds[0],next=homes[7];
+  const e=editor(base);
+  e.history.apply({objects:base.objects.filter(o=>o.buildingId!==vacant)});
+  e.enter([next.mapping.gate]);
+  assert.match(e.selection('关联实例'),/^第 7 户 · /);
+  e.press('回到所属街段');
+  e.change('替换位置',vacant);
+  assert.equal(e.selection('替换位置'),'第 20 户');
+  const {report}=await blueprintStudioRequest({project:e.project,request:{action:'inspect'}});
+  assert.equal(report.lots.length,20);
+  assert.equal(report.lots[6].instanceId,next.id);
+  assert.equal(report.lots.at(-1).id,vacant);
+  assert.equal(report.lots.at(-1).label,e.selection('替换位置'));
 });
 
 test('P7 转角、镜像、格距变化的鼠标轮廓和实际放置相同',async()=>{

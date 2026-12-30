@@ -1,8 +1,7 @@
 import L from 'leaflet';
 import { guardMapPress } from '../interaction/action-press.js';
 import { openingIcon } from '../interaction/opening-art.js';
-import { isDoorOpenable, validateDoorInteraction } from '../interaction/door-authority.js';
-import { effectiveFeatureOpen } from '../world/feature-states.js';
+import { isDoorOpenable, doorControl } from '../interaction/door-authority.js';
 import { worldToLatLng } from '../engine/geometry.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { isMapGm, mapActionGate } from '../interaction/map-action.js';
@@ -10,7 +9,8 @@ import { featureForOcclusionDoor } from '../world/occlusion-config.js';
 import { isFeatureWindow, resolveSceneAmbientMode } from '../vision/lighting-model.js';
 import { isPointVisibleInFvttLighting } from '../vision/lighting-composer.js';
 import { sceneVisionContext } from '../vision/context.js';
-import { listSceneWindows, resolveWindowTraversal, WINDOW_TRAVERSE_MAX_RANGE_METERS, distanceTokenToWindowMeters } from '../interaction/window-authority.js';
+import { windowControl } from '../interaction/window-authority.js';
+import { deriveVisionOccluders } from '../spatial/kernel.js';
 import { deriveSceneState } from '../engine/state.js';
 import { primaryFloorId } from '../engine/floors.js';
 import { resolvePitMove } from '../movement/pit.js';
@@ -116,12 +116,11 @@ export function createPortalControlsSystem() {
       doc.addEventListener('focusin', dismissWindows, true);
       doc.addEventListener('keydown', dismissWindows, true);
 
-      let layout;
+      let layout, sourcePass;
       const refreshLayout = () => layout?.();
-      const render = () => {
-        layout = null;
-        clearPreview = null;
-        layer.clearLayers();
+      const render = (event, selectedPrimaryId) => {
+        const previous = sourcePass;
+        sourcePass = null;
         const activeFloorId = api.floors?.getActiveFloorId?.() || null;
         const world = readRuntimeState(api).preferences?.worldV2;
         const activeScene = world?.scenes?.find(s => s.id === world.activeSceneId);
@@ -135,6 +134,18 @@ export function createPortalControlsSystem() {
         const tokenControls = !isGm || Boolean(sourceId);
         const activeToken = available.find(t => (sourceId ? t.id === sourceId : selectedIds.includes(t.id)) && canUse(t));
         const map = api.mapPackage;
+        const eye = sourceId && activeToken && api.vision?.getVisibleRegion?.();
+        const range = eye?.preciseRangeMeters ?? eye?.rangeMeters ?? Infinity;
+        // Local selection synchronously sets the eye before its own notification.
+        // Pair only those two calls, after rechecking control and current vision.
+        const sourceChanged = event?.type === 'vision:source-change';
+        const revision = sourceId && activeToken && (sourceChanged || (previous && selectedPrimaryId === sourceId))
+          ? api.getStateRevision?.() : null;
+        const pass = Number.isSafeInteger(revision) && [revision,map,activeScene,activeFloorId,isGm,sourceId,activeToken,eye?.tokenId,range];
+        if (pass && previous && !sourceChanged && pass.every((v,i) => v === previous[i])) return;
+        layout = null;
+        clearPreview = null;
+        layer.clearLayers();
         const drawn = new Map();
         for (const shape of [...(map.occlusionShapes || []), ...(activeScene?.occlusionShapes || [])]) {
           if (shape.kind !== 'door') continue;
@@ -145,8 +156,6 @@ export function createPortalControlsSystem() {
         api.featureControls?.useTokenControls?.(tokenControls, drawn);
         renderPin();
         if (!activeScene || (tokenControls && !activeToken)) return;
-        const eye = sourceId && api.vision?.getVisibleRegion?.();
-        const range = eye?.preciseRangeMeters ?? eye?.rangeMeters ?? Infinity;
         if (range <= 0 || (eye?.tokenId && eye.tokenId !== activeToken?.id)) return;
         const scale = Math.max(1e-6, Number(map.metersPerUnit) || 1);
         const latLng = p => worldToLatLng(p, map.height);
@@ -154,7 +163,6 @@ export function createPortalControlsSystem() {
         const distance = p => Math.hypot(p.x - activeToken.x, p.y - activeToken.y) * scale;
         const sceneId = activeScene.id;
         const tokenId = activeToken?.id;
-        const role = tokenControls ? 'player' : 'gm';
         let spatial;
         const inSight = p => !tokenControls || (distance(p) <= range && isPointVisibleInFvttLighting({
           ...(spatial ??= sceneVisionContext(map, activeScene, null, { floorId:activeFloorId, world })),
@@ -288,6 +296,19 @@ export function createPortalControlsSystem() {
           }, breach && { x:portal.targetX ?? portal.x, y:portal.targetY ?? portal.y });
         }
 
+        // One synchronous pass, never a cache of permissions across events.
+        // Recreate the geometry even for in-place changes to editable inputs.
+        const derived = deriveSceneState(activeScene.sceneEvents || []);
+        const sight = new Map();
+        const view = {
+          scene:activeScene, mapPackage:map, token:activeToken, range, derived,
+          destroyed:new Set(derived.destroyedObjectIds.map(String)),
+          source:{ role:tokenControls ? 'player' : 'gm' },
+          occluders(floorId) {
+            if (!sight.has(floorId)) sight.set(floorId, deriveVisionOccluders(map, activeScene, derived, { floorId }));
+            return sight.get(floorId);
+          },
+        };
         const doors = drawn.size ? new Map([...features, ...drawn]) : features;
         let visible;
         const covered = feature => !tokenControls && feature.interiorZoneId &&
@@ -296,11 +317,9 @@ export function createPortalControlsSystem() {
           if (!isDoorOpenable(feature) || isFeatureWindow(feature) || !ok(feature) || covered(feature)) continue;
           if (!tokenControls && !drawn.has(id) && api.featureControls?.hasControl?.(id)) continue;
           if (activeFloorId && (feature.floorId || primaryFloorId(map)) !== activeFloorId) continue;
-          const action = effectiveFeatureOpen(activeScene.featureStates?.[id], feature) ? 'close' : 'open';
-          const door = validateDoorInteraction({ scene: activeScene, token: activeToken, feature,
-            mapPackage: map, action, source: { role } });
-          const locked = door.code === 'door_locked';
-          if (!door.target || (!door.valid && !locked) || door.distanceMeters > range) continue;
+          const door = doorControl(view, feature);
+          if (!door) continue;
+          const { action, locked } = door;
           const state = locked ? 'locked' : action === 'close' ? 'open' : 'closed';
           const hint = `${feature.name || id} · ${locked ? '已上锁' : action === 'open' ? '门已关，点击开门' : '门已开，点击关门'}`
             + (tokenControls ? ` · ${door.distanceMeters.toFixed(1)} m` : '');
@@ -309,17 +328,12 @@ export function createPortalControlsSystem() {
             { featureId:id, tokenId:tokenControls ? tokenId : null, action }, drawn.has(id) ? 'occlusion:door' : 'door:use'));
         }
 
-        for (const win of listSceneWindows(activeScene, map)) {
-          if (!win.center || (activeFloorId && win.floorId !== activeFloorId)) continue;
-          const feature = features.get(win.id);
-          if (!ok(feature) || covered(feature)) continue;
-          const dist = distanceTokenToWindowMeters(activeToken, feature, scale);
-          const nearby = activeToken && (activeToken.floorId || primaryFloorId(map)) === win.floorId
-            && dist <= WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6;
-          if (dist > range || (!nearby && (tokenControls || win.destroyed))) continue;
-          const resolved = nearby && resolveWindowTraversal({ scene: activeScene, token: activeToken, feature,
-            mapPackage: map, source: { role } });
-          if (resolved?.code === 'window_line_of_sight_blocked' || (!resolved?.valid && win.destroyed)) continue;
+        for (const feature of features.values()) {
+          if (!isFeatureWindow(feature) || !ok(feature) || covered(feature)) continue;
+          if (activeFloorId && (feature.floorId || primaryFloorId(map)) !== activeFloorId) continue;
+          const control = windowControl(view, feature);
+          if (!control) continue;
+          const { win, nearby, dist, resolved } = control;
           const state = win.destroyed ? 'broken' : win.shuttered ? 'closed' : 'open';
           const hint = win.name + (nearby ? ` · ${activeToken.name || '当前棋子'} · ${dist.toFixed(1)} m` : '')
             + (win.destroyed ? ' · 破窗' : win.shuttered ? ' · 窗已关' : ' · 窗已开');
@@ -347,7 +361,7 @@ export function createPortalControlsSystem() {
         }
 
         let rim;
-        const pit = activeToken && resolvePitMove(activeToken, map, deriveSceneState(activeScene.sceneEvents || []), point => { rim = point; });
+        const pit = activeToken && resolvePitMove(activeToken, map, derived, point => { rim = point; });
         if (pit && (pit.verticalAction === 'pit-climb' || inSight(rim || pit))) {
           const climb = pit.verticalAction === 'pit-climb';
           const label = climb ? '爬出深坑' : '跳入深坑';
@@ -361,6 +375,10 @@ export function createPortalControlsSystem() {
           }, pit, rim);
         }
         layout();
+        if (pass && sourceChanged) {
+          sourcePass = pass;
+          queueMicrotask(() => { sourcePass = null; });
+        }
       };
 
       render();
@@ -380,7 +398,7 @@ export function createPortalControlsSystem() {
         'tool:change',
       ];
       const off = events.map((name) => api.on?.(name, render));
-      off.push(api.selection?.subscribe?.(render));
+      off.push(api.selection?.subscribe?.(selection => render(null, selection?.primaryId)));
       api.map.on('move resize', refreshLayout);
       off.push(api.on?.('app:destroy', () => {
         off.forEach((fn) => fn?.());

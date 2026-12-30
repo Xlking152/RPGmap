@@ -1,0 +1,19 @@
+{
+  "id": "v4-l4-votive-off",
+  "purpose": "神殿·青焰供灯 · 熄灭",
+  "source": "RPGmap v4.4.1 · v4-l4-votive 熄灭态",
+  "material": "fragile",
+  "pixelsPerGrid": 128,
+  "gridSize": [
+    1,
+    1
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

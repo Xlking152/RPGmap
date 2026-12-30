@@ -6,6 +6,7 @@ import { featureBounds } from './feature-selection.js';
 import {
   commitResetSceneEvent,
   commitRestoreEvent,
+  deepFreeze,
   deriveSceneState,
   undoLastSceneEvent,
 } from './state.js';
@@ -43,6 +44,15 @@ import {
 const MAX_SAVE_FILE_BYTES = 5 * 1024 * 1024;
 
 const clone = structuredClone;
+
+// These snapshots belong to the runtime. Keep the two definition lists
+// distinct for legacy saves. Status resolvers can then share their immutable
+// definition tables while resolving actor deltas and effects on every query.
+function prepareStatusDefinitions(snapshot) {
+  deepFreeze(snapshot.preferences?.worldV2?.statusDefinitions);
+  deepFreeze(snapshot.preferences?.entitySystem?.statusDefinitions);
+  return snapshot;
+}
 
 function parseSvg(markup) {
   const parser = new DOMParser();
@@ -367,7 +377,7 @@ export function createRpgMapRuntime({
   }
 
   function normalizeState(nextState) {
-    return validateRuntimeState(nextState, { mapPackage, ruleset });
+    return prepareStatusDefinitions(validateRuntimeState(nextState, { mapPackage, ruleset }));
   }
 
   function commitState(nextState, { source = 'local', render = true } = {}) {
@@ -449,7 +459,7 @@ export function createRpgMapRuntime({
     source = 'document.batch', revision = null, updatedAt = null, operationId = null,
   } = {}) {
     assertWritable();
-    state = applyDocumentChanges(state, changes, { updatedAt });
+    state = prepareStatusDefinitions(applyDocumentChanges(state, changes, { updatedAt }));
     stateRevision += 1;
     trustedSaveRevision = stateRevision;
     const changeSet = documentChangeSet(changes);

@@ -1,0 +1,64 @@
+{
+  "policy": "appearance-only",
+  "pairs": {
+    "kit-campfire": {
+      "source": "standalone",
+      "pixels": [256, 256],
+      "offId": "kit-campfire-off"
+    },
+    "kit-lantern": {
+      "source": "candle-glow",
+      "offId": "kit-lantern-off",
+      "pixels": [192, 192]
+    }
+  },
+  "packages": [
+    {
+      "mapId": "ancient-ruins-camp",
+      "version": "1.0.1",
+      "fingerprint": "8c00207220e932d49b1469052fddceef3638ea7b59c59b370446d038f9e8ecf7",
+      "lights": [
+        {
+          "lightId": "ruins-campfire-strong",
+          "objectId": "camp-firepit",
+          "assetId": "kit-campfire",
+          "floorId": "L4-1",
+          "pointMeters": [18.8, 18.8],
+          "rectMeters": [18, 18, 1.6, 1.6],
+          "original": "<g id=\"feature-camp-firepit\" data-feature-id=\"camp-firepit\" data-layer=\"L4\"><image href=\"assets/l4_05g_stone_campfire.webp\" x=\"18\" y=\"18\" width=\"1.6\" height=\"1.6\" preserveAspectRatio=\"xMidYMid meet\"/></g>"
+        },
+        {
+          "lightId": "ruins-camp-lantern-west",
+          "objectId": "ruins-camp-lantern-west",
+          "assetId": "kit-lantern",
+          "floorId": "L4-1",
+          "pointMeters": [9.3, 23.2],
+          "rectMeters": [8.975, 22.875, 0.65, 0.65]
+        }
+      ]
+    },
+    {
+      "mapId": "forest-ambush-bridge",
+      "version": "1.0.1",
+      "fingerprint": "d4695245743784865c8f0bcecd144c8b4e5e5c6d0523fac67176e4356f60c375",
+      "lights": [
+        {
+          "lightId": "bridge-lantern-north",
+          "objectId": "bridge-lantern-north",
+          "assetId": "kit-lantern",
+          "floorId": "L4-1",
+          "pointMeters": [16.2, 22.8],
+          "rectMeters": [15.875, 22.475, 0.65, 0.65]
+        },
+        {
+          "lightId": "bridge-lantern-south",
+          "objectId": "bridge-lantern-south",
+          "assetId": "kit-lantern",
+          "floorId": "L4-1",
+          "pointMeters": [21.3, 29],
+          "rectMeters": [20.975, 28.675, 0.65, 0.65]
+        }
+      ]
+    }
+  ]
+}

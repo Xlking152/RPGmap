@@ -239,7 +239,11 @@ export async function startDesktopSetup({ container = document.getElementById('a
 
   function createWorldDialog() {
     if (openDialog) return;
-    const maps = catalog.maps || [], rulesets = catalog.rulesets || [], priorFocus = document.activeElement;
+    // Only retire the exact parent in new worlds. Existing saves, custom
+    // versions and the package manager still use the complete catalogue.
+    const maps = (catalog.maps || []).filter(m => !(catalog.bundledMaps || []).some(b =>
+      b.installed && b.id === m.id && b.replaces && b.replaces === m.fingerprint));
+    const rulesets = catalog.rulesets || [], priorFocus = document.activeElement;
     const name = element('input', { type: 'text', maxlength: 80, required: true, placeholder: '世界名称', 'aria-label': 'World 名称', autocomplete: 'off' });
     const ruleSelect = optionSelect(rulesets, { placeholder: '选择规则' }), mapSelect = optionSelect(maps, { placeholder: '选择起始地图' });
     ruleSelect.setAttribute('aria-label', 'World 规则'); mapSelect.setAttribute('aria-label', '起始地图');

@@ -21,10 +21,34 @@ import { createMinimalReferencePackage } from '../maps/minimal/package.js';
 import { registerBuiltInMapPackages } from '../src/map-package/builtins.js';
 import { BUILT_IN_LANZHOU_MAP } from '../src/map-package/constants.js';
 import { MapPackageRegistry } from '../src/map-package/registry.js';
+import { registerInstalledMapPackages } from '../src/adapters/installed-packages.js';
+import { isImmutableVisionData } from '../src/vision/immutable-data.js';
+import { sceneVisionContext } from '../src/vision/context.js';
 
 function logicalRoles(mapPackage) {
   return new Set(mapPackage.layerPlan.map((layer) => layer.role));
 }
+
+test('installed map geometry can be reused without freezing authoring inputs or scene changes', async () => {
+  const source = JSON.parse(JSON.stringify(createMinimalReferencePackage()));
+  const entry = { id: source.id, version: source.version, fingerprint: 'city' };
+  const registry = new MapPackageRegistry();
+  await registerInstalledMapPackages(registry, async url => Response.json(
+    url === '/api/packages/maps' ? { maps: [entry] } : { ...source, ...entry }));
+  const installed = await registry.load(entry);
+  assert.ok(isImmutableVisionData(installed.features));
+  assert.ok(Object.isFrozen(installed.features[0].geometry.points[0]));
+  const scene = { id: 'room', featureStates: {} };
+  const initial = sceneVisionContext(installed, scene);
+  assert.equal(sceneVisionContext(installed, scene).geometryVersion, initial.geometryVersion);
+  scene.featureStates['demo-door'] = { open: true };
+  assert.notEqual(sceneVisionContext(installed, scene).geometryVersion, initial.geometryVersion);
+
+  const editable = prepareMapPackage(source);
+  const before = sceneVisionContext(editable, scene);
+  source.features[0].geometry.points[0][0] += 1;
+  assert.notEqual(sceneVisionContext(editable, scene).geometryVersion, before.geometryVersion);
+});
 
 test('Lanzhou is normalized through the generic MapPackage contract', () => {
   const mapPackage = prepareMapPackage(cleanMapPackagePresentation({

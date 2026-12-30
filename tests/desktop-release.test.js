@@ -25,7 +25,11 @@ const mapBytes = await readFile(path.join(temporary, 'export', '北宋兰州城-
 const extraBundledBytes = new Map();
 const oldInn = await buildStandardMapFromSource(path.join(root, 'maps/frontier-tavern-inn'));
 extraBundledBytes.set(releaseMapsFor('4.2.1')[1].filename, buildMapArchive({ ...oldInn, metadata: { author: 'RPGmap', sourceCommit } }));
-for (const entry of releaseMapsFor('4.2.2').slice(1)) {
+execFileSync(process.execPath, ['scripts/export-map-packages.mjs','--all-bundled','--app-version','4.4.0','--out',path.join(temporary,'previous')], {cwd:root,windowsHide:true,stdio:'pipe'});
+for (const entry of releaseMapsFor('4.4.0').slice(1)) {
+  extraBundledBytes.set(entry.filename,await readFile(path.join(temporary,'previous',entry.localized)));
+}
+for (const entry of releaseMapsFor('4.4.1').slice(1)) {
   extraBundledBytes.set(entry.filename, await readFile(path.join(temporary, 'export', entry.localized)));
 }
 let sequence = 0;
@@ -167,7 +171,7 @@ test('4.0 through 4.4 select known map catalogues, and unsupported versions fail
   }
   assert.deepEqual(releaseFiles('4.4.0'), ['README.md', 'RPGmap-Setup-4.4.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.3.0'), ['README.md', 'RPGmap-Setup-4.3.0.exe', 'SHA256SUMS.txt']);
-  for (const version of ['4.2.00', '4.2.0-preview', '4.3.00', '4.4.00', '4.4.1', '4.5.0']) assert.throws(() => releaseMapsFor(version));
+  for (const version of ['4.2.00', '4.2.0-preview', '4.3.00', '4.4.00', '4.4.2', '4.5.0']) assert.throws(() => releaseMapsFor(version));
   assert.deepEqual(releaseFiles('4.2.1'), ['README.md', 'RPGmap-Setup-4.2.1.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.2.0'), ['README.md', 'RPGmap-Setup-4.2.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.0.1'), ['README.md', 'RPGmap-Setup-4.0.1.exe', 'SHA256SUMS.txt']);
@@ -176,7 +180,7 @@ test('4.0 through 4.4 select known map catalogues, and unsupported versions fail
   for (const v of ['4.0', '4.0.0-snapshot', '4.0.0-rc.', 'v4.0.0', '5.0.0']) assert.throws(() => releaseFiles(v));
 });
 
-for (const version of ['4.0.0', '4.1.0', '4.2.0', '4.2.1', '4.2.2', '4.3.0', '4.4.0']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
+for (const version of ['4.0.0', '4.1.0', '4.2.0', '4.2.1', '4.2.2', '4.3.0', '4.4.0', '4.4.1']) test(`${version} freezes and verifies all eight bundled maps and rejects a five-map receipt`, async () => {
   const f = await fixture(version);
   const result = await assembleDesktopRelease(f);
   const expected = releaseMapsFor(f.version).map(({ id, version, fingerprint }) => ({ id, version, fingerprint }));

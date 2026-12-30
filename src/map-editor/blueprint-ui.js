@@ -2,6 +2,7 @@ import { newId, PROJECT_BYTES, rectangle, outline, terrainTypes } from './projec
 import { objectLabel } from './objects.js';
 import { views, viewOf, levelOf } from './storeys.js';
 import { fieldNames } from './studio.js';
+import { buildingAddresses } from './building-addresses.js';
 
 const modes={sample:'框选与复制',place:'蓝图库与铺排',instance:'单户与联动',link:'查找同源副本'};
 const types={ground:'地块',wall:'墙',door:'门',window:'窗',stair:'楼梯',light:'灯光'};
@@ -28,7 +29,7 @@ export function placementOutline(b,s,anchor,meters) {
 
 export function blueprintPanel(ui,fetchImpl) {
   const {project,studio,refresh,choose,field,el,note,number,check,action,selectBox,pair,fields,status}=ui;
-  let s,lot,pending=false,details,prior,last;
+  let s,lot,pending=false,details,prior,last,addresses;
   function reset() {
     lot=details=prior=last=null;
     s={mode:'sample',shape:'rectangle',boundary:'exclude',scope:'all',tags:'',linked:true,turn:0,mirror:false,
@@ -44,8 +45,7 @@ export function blueprintPanel(ui,fetchImpl) {
     return matches.find(i=>!matches.some(n=>n.parentId===i.id));
   }
   function labelInstance(i) {
-    const rows=all().filter(v=>v.buildingIds.length===1);
-    const ordinal=rows.indexOf(i)+1;
+    const ordinal=i.buildingIds.length===1 && addresses.get(i.buildingIds[0]);
     const name=ordinal ? '第 '+ordinal+' 户 · '+latest(project(),i.blueprintId).name : i.name;
     return name+' · v'+i.version+(i.pinned?' · 固定':i.linked?'':' · 独立');
   }
@@ -336,7 +336,7 @@ export function blueprintPanel(ui,fetchImpl) {
       if(!choices.some(v=>key(v)===s.choice)) s.choice=key(choices.at(-1));
       const target=()=>({instanceId:parent.id,buildingId:s.lot});
       rows.push(fold('替换或还原这一户',
-        select('替换位置',labels(i.buildingIds,k=>k,k=>'第 '+([...new Set(all().flatMap(v=>v.buildingIds))].indexOf(k)+1)+' 户'),'lot',()=>{
+        select('替换位置',labels(i.buildingIds,k=>k,k=>'第 '+addresses.get(k)+' 户'),'lot',()=>{
           s.object=null;refresh();
         }),
         select('替换蓝图',labels(choices,key,title),'choice',null),
@@ -456,8 +456,8 @@ export function blueprintPanel(ui,fetchImpl) {
     return rows;
   }
   function panel() {
+    if(prior!==project()) {details=null;prior=project();addresses=buildingAddresses(prior);}
     if(data()) return previewPanel(data());
-    if(prior!==project()) {details=null;prior=project();}
     const rows=[select('蓝图操作',modes,'mode',()=>mode(s.mode))];
     if(s.mode==='sample') rows.push(...samplePanel());
     else if(s.mode==='instance') rows.push(...instancePanel());

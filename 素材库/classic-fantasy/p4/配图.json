@@ -1,0 +1,91 @@
+{
+  "prompt": "Create a production transparent PNG game asset sheet for a realistic historical medieval fantasy VTT. Exactly SIX separate objects in an evenly spaced invisible 3-column by 2-row grid on a landscape 3:2 canvas. Each cell square. Strict overhead 90-degree orthographic top-down plan, no perspective, no horizon, consistent fine painterly realistic details, weathered and muted russet, moss, petrol green, ochre, slate palette, soft light from upper left short contact shadows cast lower right. Transparent empty margins all around each sprite. No labels, letters, frames or grid lines. Top row left: low broad irregular horizontal moss-stained collapsed ancient limestone column with round broken drum and scattered pale stone chips amid tiny field weeds. Top row middle: large wide irregular jagged dark slate bedrock ridge with scattered crags, mossy fissures, some muted gray lichen, rugged dark cave mouth terrain, wider than tall, fills cell. Top row right: horizontal strip of riverbank rocks, pale river pebbles, reeds, cattails and ferns at edge of water, isolated with no water or ground underneath. Bottom row left: rectangular horizontal pile of folded tan and muted blue fishing nets with little round cork floats and coiled hemp rope, maritime dockside gear. Bottom middle: tall narrow rectangular crimson wool floor runner with two thin antique gold border stripes and large woven gold heraldic mountain eagle in center, distressed wool and small tassels. Bottom right: tall narrow dark petrol teal ceremonial temple floor runner with large intricate golden bronze eight-ray sun disk and geometric linked diamond edging worn thread. Both rugs fully laid flat vertically oriented, about 2.5 times as tall as wide. Even spacing, separate silhouettes, fine texture, readable at tactical scale.",
+  "tiles": {
+    "column": [
+      "苔痕断柱",
+      0,
+      72,
+      496,
+      324
+    ],
+    "bank": [
+      "芦苇石岸",
+      1029,
+      62,
+      507,
+      316
+    ],
+    "nets": [
+      "渔网浮木",
+      0,
+      560,
+      533,
+      321
+    ],
+    "eagle": [
+      "山鹰军毯",
+      624,
+      427,
+      277,
+      587
+    ],
+    "sun": [
+      "青金日轮毯",
+      1120,
+      426,
+      280,
+      589
+    ]
+  },
+  "maps": {
+    "forest-ambush-bridge": {
+      "bank": [
+        "decor-rock-ne-bank",
+        "decor-rock-sw-bank"
+      ]
+    },
+    "ancient-ruins-camp": {
+      "column": [
+        "decor-ruins-rubble-n"
+      ],
+      "p2-fragments": [
+        "decor-ruins-rubble-w"
+      ],
+      "p2-slope": [
+        "decor-ruins-boulder-se"
+      ]
+    },
+    "cave-entrance-dungeon": {
+      "p2-fragments": [
+        "decor-dungeon-rubble-nw"
+      ],
+      "p2-slope": [
+        "decor-cave-rock-out-w",
+        "decor-cave-rock-out-e"
+      ]
+    },
+    "harbor-warehouse": {
+      "nets": [
+        "detail-13",
+        "detail-16",
+        "detail-17"
+      ],
+      "hearth": [
+        "detail-28"
+      ]
+    },
+    "mountain-pass-fort": {
+      "eagle": [
+        "detail-38",
+        "detail-39"
+      ]
+    },
+    "underground-temple": {
+      "sun": [
+        "detail-4",
+        "detail-9",
+        "detail-10"
+      ]
+    }
+  }
+}

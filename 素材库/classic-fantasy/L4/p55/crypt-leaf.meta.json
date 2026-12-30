@@ -1,0 +1,11 @@
+{
+  "id": "kit-crypt-leaf",
+  "purpose": "密室石门 · 单侧门扇",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2 · 密室石门",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

@@ -1,0 +1,19 @@
+{
+  "id": "cf-l4-candelabra-torch-off",
+  "purpose": "锻铁多头烛台 · 熄灭",
+  "source": "RPGmap v4.4.1 · cf-l4-candelabra-torch 熄灭态",
+  "material": "stone",
+  "pixelsPerGrid": 128,
+  "gridSize": [
+    0.8,
+    0.8
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

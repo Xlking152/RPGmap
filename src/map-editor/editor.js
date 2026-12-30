@@ -333,7 +333,10 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
         thickness.value=item.thickness;
         customHeight=false;
       }
-      if(isOpening(item.kind)) (item.kind==='door'?doorWidth:windowWidth).value=project().grid.meters;
+      // Legacy single-cell openings adapt to the grid. Wide gates have a
+      // measured clear span, shared with the offline recipe.
+      if(isOpening(item.kind)) (item.kind==='door'?doorWidth:windowWidth).value=
+        item.width>1.5 ? item.width : project().grid.meters;
       choose(stamp?'stamp':item.kind,null,null,ready);
     });
   }
@@ -405,7 +408,7 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
   const pathWidth = number('笔宽',1,.05,10,'any',() => canvas.render());
   let customHeight=false;
   const height = number('墙高（米）',3,.1,250,'any',() => {customHeight=true;prompt();});
-  const thickness = number('墙厚（米）', 0.3, 0.05, 2, 0.01, prompt);
+  const thickness = number('墙厚（米）', 0.3, 0.05, 3, 0.01, prompt);
   const windowWidth = number('窗宽（米）', 1.5, 0.3, 10, 0.01, prompt);
   const doorWidth = number('门宽（米）', 1.5, 0.3, 10, 0.01, prompt);
   const alignment = selectBox('门窗定位',{auto:'新墙对格心，描图按原位',grid:'沿墙对齐格心',exact:'沿墙按原位'},'auto',prompt);
@@ -608,7 +611,8 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
       windowWidth.defaultValue = windowWidth.value = String(content.grid.meters);
       doorWidth.defaultValue = doorWidth.value = String(content.grid.meters);
       choose('select'); canvas.zoom(0);
-      if (recovery) status('已恢复本机草稿。请核对后保存工程。');
+      if (content.sourceDigest) status('旧图工程 · 可平移装饰、换图和设置门窗灯初态。改动后请提高版本号，保存工程并导出游玩包。');
+      else if (recovery) status('已恢复本机草稿。请核对后保存工程。');
     } catch (error) { status('打开失败。'+error.message,true); }
     finally { loading = false; ui.trim(); }
   }
@@ -678,7 +682,9 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
       const archive = await response.blob();
       if (!dialog.open || project !== history.project) return status('工程已变化，请重新导出。', true);
       download(archive, project.name + '-' + project.version + '.rpgmap');
-      status('已请求下载游玩包。请在地图库导入，同图内容更新时需提高版本号。');
+      status(response.headers?.get?.('X-Map-Art')==='original'
+        ? '已导出。结构或规则有变化，使用包内原图，请复核外观。'
+        : '已请求下载游玩包。请在地图库导入，同图内容更新时需提高版本号。');
     } catch (error) { status('导出失败。' + error.message, true); }
     finally { exporting = false; exportButton.disabled = false; }
   }

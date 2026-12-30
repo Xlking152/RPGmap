@@ -1,0 +1,19 @@
+{
+  "id": "cf-l4-tavern-hearth-stone-off",
+  "purpose": "石砌壁炉 · 熄灭",
+  "source": "RPGmap v4.4.1 · cf-l4-tavern-hearth-stone 熄灭态",
+  "material": "stone",
+  "pixelsPerGrid": 128,
+  "gridSize": [
+    4,
+    2.5
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

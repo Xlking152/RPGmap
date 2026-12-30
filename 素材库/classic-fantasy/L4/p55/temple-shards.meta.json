@@ -1,0 +1,11 @@
+{
+  "id": "kit-temple-shards",
+  "purpose": "神殿嵌石屏 · 碎裂日轮与残石",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2 · 神殿嵌石屏",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

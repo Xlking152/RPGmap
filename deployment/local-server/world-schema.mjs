@@ -452,8 +452,12 @@ export function createCanonicalWorldValidator({ diagnostics = false, compactMeta
     if (metadata ? !record?.accepted : !acceptedData.has(value)) return false;
     if (metadata ? record.pure : immutableDataProofs.has(value)) return true;
     const proven = [];
+    // A first field move may prove thousands of already accepted, frozen
+    // coordinate arrays. Read their descriptors one at a time as in the JSON
+    // visitor, keeping the full hook-aware path for nonstandard traversal.
+    const leanDescriptors = compactMetadata && wholeSnapshotProofAllowed();
     if (!readOnlyJsonGraph(value, immutableDataProofs,
-      current => acceptedData.has(current) && Object.isFrozen(current), proven)) return false;
+      current => acceptedData.has(current) && Object.isFrozen(current), proven, leanDescriptors)) return false;
     // A later getter in an accepted candidate may have replaced an earlier
     // data slot. Freeze alone does not prove purity; commit this separate
     // descriptor-only proof only after the complete graph passes.

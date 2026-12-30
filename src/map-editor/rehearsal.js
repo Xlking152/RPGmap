@@ -47,7 +47,7 @@ function apply(map,p,scene,walk,step,index) {
   const floorId = floor.id;
   const token = scene.tokens.find(t => t.id===step.token);
   const derived = deriveSceneState(scene.sceneEvents);
-  const feature = map.features.find(f => f.id===id && f.floorId===floorId);
+  const feature = map.features.find(f => f.id===id && (f.floorId||STREET)===floorId);
   const diameterMeters = scene.diameter;
   const context = {scene,token,feature,mapPackage:map,source:{role:'player'}};
   if (['walk','place','blast','pit'].includes(action) && (!Array.isArray(point) ||
@@ -119,7 +119,7 @@ function trialControls(p,map,scene,token,derived) {
   const windows=new Map(listSceneWindows(scene,map).map(w=>[w.id,w]));
   for (const feature of map.features) {
     const {id}=feature, item=items.get(id);
-    if (feature.floorId!==token.floorId || !item?.wallId) continue;
+    if ((feature.floorId||STREET)!==token.floorId || !item?.wallId) continue;
     const ctx={scene,token,feature,mapPackage:map,source:{role:'player'}};
     if (item.kind==='door') {
       const open=scene.open[id] ?? item.open;
@@ -140,10 +140,10 @@ function trialControls(p,map,scene,token,derived) {
   return rows;
 }
 
-export async function rehearse(p,req) {
+export async function rehearse(p,req,prepared) {
   const {steps=[],diameter=1} = req;
   if (!Array.isArray(steps) || steps.length>128) reject('每次试跑最多 128 步，请重新开始。');
-  const map = await draftMap(p);
+  const map = prepared ?? await draftMap(p);
   const spawn = map.spawnPoints?.find(o => o.id===req.spawnId) || map.spawnPoints?.[0];
   const scene = { id:'draft',tokens:spawn ? party(map,spawn,diameter) : [],
     fields:map.openingFields,sceneEvents:[],featureStates:Object.create(null),open:Object.create(null),diameter,lights:map.lights };

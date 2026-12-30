@@ -1,0 +1,18 @@
+{
+  "id": "p2-foam",
+  "purpose": "堤岸水线 · 写实俯视",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2",
+  "pixelsPerGrid": 128,
+  "gridSize": [
+    4,
+    1.5
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "pairingMode": "none",
+  "blocksMovement": false,
+  "blocksVision": false
+}

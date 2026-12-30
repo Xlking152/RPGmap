@@ -22,7 +22,7 @@ export const FEATURE_ACTION_META = Object.freeze({
   close: Object.freeze({ id: 'close', label: '关闭', kind: 'state' }),
 });
 
-function featureById(mapPackage, featureId) {
+export function featureById(mapPackage, featureId) {
   return (mapPackage?.features || []).find(feature => String(feature.id) === String(featureId)) || null;
 }
 

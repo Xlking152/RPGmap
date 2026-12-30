@@ -1,0 +1,19 @@
+{
+  "id": "cf-l4-nightstand-candle-off",
+  "purpose": "烛台床头柜 · 熄灭",
+  "source": "RPGmap v4.4.1 · cf-l4-nightstand-candle 熄灭态",
+  "material": "wood",
+  "pixelsPerGrid": 128,
+  "gridSize": [
+    1,
+    1
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

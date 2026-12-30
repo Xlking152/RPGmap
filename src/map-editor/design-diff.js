@@ -6,6 +6,7 @@ import { flights } from './flights.js';
 import { outline } from './project.js';
 import { usedImages } from './composition.js';
 import { pointInPolygon } from '../engine/geometry.js';
+import { buildingAddresses } from './building-addresses.js';
 
 const classes = {stair:'楼梯',wall:'墙体',door:'门',window:'窗',ground:'地物',light:'灯光',spawn:'出生点'};
 const structural = o => ['wall','window','door','stair'].includes(o.kind) ||
@@ -31,25 +32,6 @@ function orientation(current,target,id) {
   if(mirror||(angle(b)-angle(a))%360) return {mirror};
 }
 
-// Keep the row number independent of paint order, which can change when a
-// house is replaced. Number *all* buildings, including unchanged neighbours.
-function addresses(current,target) {
-  const buildings=new Map();
-  for (const layer of [current,target]) {
-    const known=new Set(buildings.keys());
-    for (const o of layer.project.objects) {
-      const key=identity(o);
-      if (!key || known.has(key))continue;
-      const lot=buildings.get(key)||{x:Infinity,y:Infinity};
-      for (const point of o.points||[o.start,o.end,o.at]) if (Array.isArray(point)) {
-        lot.x=Math.min(lot.x,point[0]);lot.y=Math.min(lot.y,point[1]);
-      }
-      buildings.set(key,lot);
-    }
-  }
-  return new Map([...buildings].sort(([,a],[,b])=>a.y-b.y || a.x-b.x).map(([id],i)=>[id,i+1]));
-}
-
 export function designDiff(current, target, {scope='stairs', reverse, expected}={}) {
   const base=current.project, next=target.project;
   if (base.id!==next.id || !equal(base.grid,next.grid) || !equal(storeys(base),storeys(next)))
@@ -58,6 +40,7 @@ export function designDiff(current, target, {scope='stairs', reverse, expected}=
   const before=index(current), after=index(target), expectedById=expected&&index(expected);
   const ordered=reverse ? reverse.ids : [...new Set([...before.keys(),...after.keys()])];
   const changed=new Set(ordered.filter(id=>!equal(before.get(id),after.get(id)) ||
+    (before.get(id)?.kind==='stair' && !!current.owners.get(id)?.fixedArt!==!!target.owners.get(id)?.fixedArt) ||
     (before.has(id) && orientation(current,target,id))));
   const adj=new Map([...changed].map(id=>[id,new Set()]));
   const attachments=new Map();
@@ -91,7 +74,7 @@ export function designDiff(current, target, {scope='stairs', reverse, expected}=
     return {byId,up};
   });
   const adopted=current.versions||new Map();
-  const order=addresses(current,target);
+  const order=buildingAddresses(base,next);
   const labels=new Map([...views(base),...views(next)].map(f=>[f.id,f.label]));
   const floorsOf=(o,level)=>o.kind==='stair' ? [levelOf(o),level.up.get(o.id)?.id].filter(Boolean) : [viewOf(o)];
   const groups=[],seen=new Set(), skipped=[];

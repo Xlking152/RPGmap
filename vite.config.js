@@ -200,7 +200,7 @@ export default defineConfig(({ command }) => ({
             {
               // Shared browser controls used by both the map and editor.
               name: 'map-field-tools',
-              test: /[\\/]src[\\/](?:interaction[\\/](?:opening-art|action-press)|ui[\\/]floor-strip|scene[\\/]field-(?:config|editor)|render[\\/]map-art|effects[\\/](?:terrain-fields|rim-paint)|status[\\/]stable-hash)\.js$/,
+              test: /[\\/]src[\\/](?:interaction[\\/](?:opening-art|opening-motion|action-press)|ui[\\/]floor-strip|scene[\\/]field-(?:config|editor)|render[\\/]map-art|effects[\\/](?:terrain-fields|rim-paint)|status[\\/]stable-hash)\.js$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -254,7 +254,7 @@ export default defineConfig(({ command }) => ({
               // The map can request portal/floor controls on its first frame.
               // Keep their imports independent of sheets, audio and journals.
               name: 'lazy-runtime-tools',
-              test: /[\\/]src[\\/](?:ui[\\/](?:lazy-runtime-tools|icon-picker|level-up-wizard|combat-hud|audio-engine|audio-panel|handouts-panel)|aura[\\/]engine|library[\\/]ui|journal[\\/](?:ui|markdown)|content[\\/]archive|entities[\\/](?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)|entities[\\/]sheet[\\/].+|token[\\/](?:placement|naming)|status[\\/](?:definition-editor|quick-hud))\.js$/,
+              test: /[\\/]src[\\/](?:ui[\\/](?:lazy-runtime-tools|icon-picker|level-up-wizard|combat-hud|battle[\\/](?:bar|slot|reaction)-editor|audio-engine|audio-panel|handouts-panel)|aura[\\/]engine|library[\\/]ui|journal[\\/](?:ui|markdown)|content[\\/]archive|entities[\\/](?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)|entities[\\/]sheet[\\/].+|token[\\/](?:placement|naming)|status[\\/](?:definition-editor|quick-hud))\.js$/,
               includeDependenciesRecursively: false,
             },
             {

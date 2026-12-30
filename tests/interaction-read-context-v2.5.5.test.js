@@ -242,7 +242,14 @@ test('real Feature visual synchronization replays once and refreshes authoritati
     createFeatureInteractionSystem().register(api);
     assert.equal(value.clones(), 0, 'initial 103-Feature visual pass cannot request full public snapshots');
     assert.equal(eventTypeReads, 2, 'scene replay reads each event in its two validation/application passes only once');
+    // Count feature visits, independent of the wall-clock performance of CI.
+    let idReads = 0;
+    for (const feature of api.mapPackage.features) {
+      const {id} = feature;
+      Object.defineProperty(feature,'id',{get() { idReads++; return id; }});
+    }
     api.interaction.syncVisualState();
+    assert.ok(idReads < 20 * nodes.length, 'sync must not search the whole feature list for every rendered object');
     assert.equal(eventTypeReads, 2, 'the current revision reuses the derived geometry across complete visual passes');
     assert.equal(nodes[0].attributes.get('data-feature-state'), 'destroyed');
     assert.equal(nodes[1].attributes.get('data-feature-state'), 'intact');

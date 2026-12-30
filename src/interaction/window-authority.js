@@ -39,24 +39,29 @@ function nearestWindowFace(token, feature) {
   return best;
 }
 
-export function distanceTokenToWindowMeters(token, feature, metersPerUnit = 1) {
+function windowDistance(token, best, metersPerUnit) {
   const scale = Math.max(1e-6, Number(metersPerUnit) || 1);
-  const best = nearestWindowFace(token, feature);
   if (!best) return Infinity;
   const radius = Math.max(0, Number(token?.diameterMeters || 1) / 2);
   return Math.max(0, best.distance * scale - radius);
 }
 
+export function distanceTokenToWindowMeters(token, feature, metersPerUnit = 1) {
+  return windowDistance(token, nearestWindowFace(token, feature), metersPerUnit);
+}
+
 export function canSeeWindowFace(scene, token, feature, map, derived = deriveSceneState(scene.sceneEvents || [])) {
-  if (feature.hidden || feature.visibility?.mode === 'gm') return false;
-  const nearest = nearestWindowFace(token, feature);
-  if (!nearest) return false;
+  return windowSight(scene, token, feature, map, derived, nearestWindowFace(token, feature));
+}
+
+function windowSight(scene, token, feature, map, derived, nearest, view) {
+  if (feature.hidden || feature.visibility?.mode === 'gm' || !nearest) return false;
   const floorId = token.floorId || primaryFloorId(map);
   const base = floorBase(resolveFloorRecord(map, floorId));
   return inspectLineOfSight({
     from: { x: token.x, y: token.y, elevationMeters: token.elevationMeters ?? base, allowHostExemption: true },
     to: { ...nearest.point, elevationMeters: base }, metersPerUnit: map.metersPerUnit || 1,
-    occluders: deriveVisionOccluders(map, scene, derived, { floorId }),
+    occluders: view?.occluders(floorId) ?? deriveVisionOccluders(map, scene, derived, { floorId }),
     excludedFeatureIds: [String(feature.id)], applySourceHostExemption: true,
   }).clear;
 }
@@ -65,14 +70,18 @@ export function canSeeWindowFace(scene, token, feature, map, derived = deriveSce
  * Resolve window traversal target and authorization for both same-map multi-floor
  * buildings and cross-scene portal-bound windows (e.g. spawn_window_*).
  */
-export function resolveWindowTraversal({
+export function resolveWindowTraversal(options = {}) {
+  return traverse(options);
+}
+
+function traverse({
   scene,
   token,
   feature,
   mapPackage,
   source = {},
   maxRangeMeters = WINDOW_TRAVERSE_MAX_RANGE_METERS,
-} = {}) {
+}, view, nearest) {
   const fail = (code, reason = code) => Object.freeze({ valid: false, code, reason });
   if (!scene || !feature || !mapPackage) return fail('window_target_invalid', '窗户目标无效');
   if (!isFeatureWindow(feature)) return fail('not_a_window', '目标地物不是窗户');
@@ -85,19 +94,20 @@ export function resolveWindowTraversal({
 
   const fid = String(feature.id);
   const state = scene.featureStates?.[fid] || {};
-  const derived = deriveSceneState(scene.sceneEvents || []);
-  const isDestroyed = (derived.destroyedObjectIds || []).map(String).includes(fid);
+  const derived = view?.derived ?? deriveSceneState(scene.sceneEvents || []);
+  const isDestroyed = view?.destroyed.has(fid) ?? (derived.destroyedObjectIds || []).map(String).includes(fid);
   const climbable = effectiveFeatureClimbable(state, feature, isDestroyed);
   const shuttered = effectiveFeatureShuttered(state, feature);
   const transparent = effectiveFeatureTransparent(state, feature, isDestroyed);
 
   const metersPerUnit = Math.max(1e-6, Number(mapPackage.metersPerUnit) || 1);
-  const distanceMeters = distanceTokenToWindowMeters(token, feature, metersPerUnit);
+  nearest ??= nearestWindowFace(token, feature);
+  const distanceMeters = windowDistance(token, nearest, metersPerUnit);
   if (!isGm && (!Number.isFinite(distanceMeters) || distanceMeters > maxRangeMeters + 1e-6)) {
     return fail('window_out_of_range', `距离窗户过远（${distanceMeters.toFixed(2)} m > ${maxRangeMeters} m）`);
   }
 
-  if (!isGm && !canSeeWindowFace(scene, token, feature, mapPackage, derived)) {
+  if (!isGm && !windowSight(scene, token, feature, mapPackage, derived, nearest, view)) {
     return fail('window_line_of_sight_blocked', '看不到窗户');
   }
   if (!climbable) return fail('window_not_climbable', '该窗户已被封死或装有铁栏，无法翻越');
@@ -149,9 +159,12 @@ export function resolveWindowTraversal({
 
   if (feature.interaction?.widthEdgeFirst && frame.width*metersPerUnit + 1e-6 < Number(token.diameterMeters || 1))
     return fail('window_too_narrow','窗户净宽不足。');
-  if (Number.isFinite(mapPackage.width) && Number.isFinite(mapPackage.height) &&
-    !standingCheck(mapPackage,scene,derived,floorId,Number(token.diameterMeters || 1))({x:targetX,y:targetY}))
-    return fail('window_landing_blocked','窗户另一侧没有安全落点。');
+  if (Number.isFinite(mapPackage.width) && Number.isFinite(mapPackage.height)) {
+    // A render pass belongs to one observer and one floor. A host action has no view.
+    const canStand = view?.canStand ?? standingCheck(mapPackage,scene,derived,floorId,Number(token.diameterMeters || 1));
+    if (view) view.canStand = canStand;
+    if (!canStand({x:targetX,y:targetY})) return fail('window_landing_blocked','窗户另一侧没有安全落点。');
+  }
 
   return Object.freeze({
     valid: true,
@@ -169,29 +182,43 @@ export function resolveWindowTraversal({
   });
 }
 
+function describeWindow(scene, mapPackage, feature, destroyedSet) {
+  const id = String(feature.id);
+  const state = scene?.featureStates?.[id] || {};
+  const destroyed = destroyedSet.has(id);
+  const box = openingFrame(polygonForWindow(feature), feature.interaction?.widthEdgeFirst);
+  return {
+    id,
+    name: String(feature.name || id),
+    floorId: feature.floorId || primaryFloorId(mapPackage),
+    center: box ? { x: box.cx, y: box.cy } : (Array.isArray(feature.center) ? { x: Number(feature.center[0]), y: Number(feature.center[1]) } : null),
+    transparent: effectiveFeatureTransparent(state, feature, destroyed),
+    shuttered: effectiveFeatureShuttered(state, feature),
+    climbable: effectiveFeatureClimbable(state, feature, destroyed),
+    destroyed,
+    ...(feature.portal || feature.interaction?.portal ? { portal: feature.portal || feature.interaction?.portal } : {}),
+  };
+}
+
 export function listSceneWindows(scene, mapPackage) {
   const derived = deriveSceneState(scene?.sceneEvents || []);
   const destroyedSet = new Set((derived.destroyedObjectIds || []).map(String));
-  const states = scene?.featureStates && typeof scene.featureStates === 'object' ? scene.featureStates : {};
   const features = Array.isArray(mapPackage?.features) ? mapPackage.features : [];
-  return features.filter(isFeatureWindow).map(feature => {
-    const id = String(feature.id);
-    const state = states[id] || {};
-    const destroyed = destroyedSet.has(id);
-    const shuttered = effectiveFeatureShuttered(state, feature);
-    const transparent = effectiveFeatureTransparent(state, feature, destroyed);
-    const climbable = effectiveFeatureClimbable(state, feature, destroyed);
-    const box = openingFrame(polygonForWindow(feature), feature.interaction?.widthEdgeFirst);
-    return {
-      id,
-      name: String(feature.name || id),
-      floorId: feature.floorId || primaryFloorId(mapPackage),
-      center: box ? { x: box.cx, y: box.cy } : (Array.isArray(feature.center) ? { x: Number(feature.center[0]), y: Number(feature.center[1]) } : null),
-      transparent,
-      shuttered,
-      climbable,
-      destroyed,
-      ...(feature.portal || feature.interaction?.portal ? { portal: feature.portal || feature.interaction?.portal } : {}),
-    };
-  });
+  return features.filter(isFeatureWindow).map(feature => describeWindow(scene, mapPackage, feature, destroyedSet));
+}
+
+// Skip distant windows before reading their state. A GM without an observer
+// may operate shutters remotely but still needs a nearby pawn to traverse.
+export function windowControl(view, feature) {
+  const { scene, mapPackage, token, source } = view;
+  const nearest = token && nearestWindowFace(token, feature);
+  const dist = windowDistance(token, nearest, mapPackage.metersPerUnit);
+  const nearby = token && (token.floorId || primaryFloorId(mapPackage)) === (feature.floorId || primaryFloorId(mapPackage))
+    && dist <= WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6;
+  if (dist > view.range || (!nearby && source.role === 'player')) return;
+  const win = describeWindow(scene, mapPackage, feature, view.destroyed);
+  if (!win.center || (!nearby && win.destroyed)) return;
+  const resolved = nearby && traverse({ scene, token, feature, mapPackage, source }, view, nearest);
+  if (resolved?.code === 'window_line_of_sight_blocked' || (!resolved?.valid && win.destroyed)) return;
+  return { win, nearby, dist, resolved };
 }

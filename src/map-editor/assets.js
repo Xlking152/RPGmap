@@ -1,4 +1,5 @@
 import { imageTypes } from './project.js';
+import { fixedStairs, stairKey } from './stair-links.js';
 
 function bytes(data) {
   const raw = atob(data);
@@ -22,7 +23,7 @@ export function usedImages(project) {
 export function imageStore(fetchImpl) {
   const cache = new Map();
   const controller = new AbortController();
-  let library;
+  let library, appearance;
   const pending=new Map();
   async function request(route, options) {
     const response = await fetchImpl('/api/manage/maps/' + route, {
@@ -83,14 +84,57 @@ export function imageStore(fetchImpl) {
         }
         if (!hit) await decode(asset,candidates);
       }
+      // Only send the public map ID. The original art stays in the project
+      // and the cache, including after a Save or a failed companion decode.
+      // Opening a blueprint checkout also calls restore. Keep the parent's
+      // validated pair until the editor closes, including on Cancel.
+      if (project.instances?.length && appearance?.id!==project.id &&
+          new URLSearchParams(globalThis.location?.search).get('mapArt')!=='original') {
+        try {
+          const next=await request('materials?appearance='+encodeURIComponent(project.id));
+          if (next) {
+            for (const image of next.images) await decode(image,[]);
+            appearance=next;
+          }
+        } catch { /* the embedded pair is always usable offline */ }
+      }
+    },
+    stairs(p) {
+      if (!appearance || appearance.id!==p.id || !p.instances) return;
+      const {blueprint,keys,revision,images:[a,b]}=appearance;
+      const bp=p.blueprints?.find(b=>b.id===blueprint.id && b.version===blueprint.version);
+      const stair=bp?.objects.find(o=>o.id===blueprint.sourceId && o.kind==='stair');
+      if (!stair || JSON.stringify([p.grid,p.floors,bp.sampleKey,stairKey(stair,{})])!==appearance.frame) return;
+      // Check the actual master history after every publish, undo or redo.
+      // A local bed placement does not change either face of the stairs.
+      const valid=[];
+      for (let r=revision;r;r=r.next) {
+        const {version,bed}=r;
+        const next=p.blueprints.find(b=>b.id===bp.id && b.version===version);
+        const old=bp.objects.find(o=>o.id===bed.id);
+        if (!next || JSON.stringify(old)!==revision.from || JSON.stringify(next)!==
+          JSON.stringify({...bp,version,objects:bp.objects.map(o=>o===old?bed:o)})) break;
+        valid.push(...r.keys);
+      }
+      const owners=new Map(p.instances.map(i=>[i.mapping[blueprint.sourceId],i]));
+      const fixed=fixedStairs(p);
+      const preview=o=>{
+        const i=owners.get(o.id);
+        const key=i && stairKey(o,i);
+        return i && !fixed.has(o.id) && (keys.includes(key) || revision && valid.includes(key+i.mapping[revision.bed.id]))
+          ? {...o,texture:a.id,alternate:b.id} : o;
+      };
+      preview.shadow=appearance.shadow;
+      return preview;
     },
     prune(keep) {
+      for (const image of appearance?.images || []) keep.add(image.id);
       for (const [id,entry] of cache) if (!keep.has(id)) {
         URL.revokeObjectURL(entry.url);
         cache.delete(id);
       }
     },
-    close() { controller.abort(); this.prune(new Set()); },
+    close() { controller.abort(); appearance=null; this.prune(new Set()); },
   };
 }
 

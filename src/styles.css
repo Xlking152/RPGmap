@@ -200,6 +200,13 @@ button { color: inherit; }
 .leaflet-tooltip.marker-tooltip::before { display: none; }
 .aoe-handle { background: transparent; border: 0; }
 
+/* Leaflet toggles the map cursor and touch gestures during a token drag.
+   Keep both stable inside the non-interactive artwork to spare its descendants. */
+.leaflet-base-pane > svg.leaflet-image-layer:not(.leaflet-interactive) {
+  cursor: auto;
+  touch-action: none;
+}
+
 .grid-major { stroke: #827663; stroke-opacity: .42; }
 .grid-minor { stroke: #9f9584; stroke-opacity: .27; }
 

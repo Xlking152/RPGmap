@@ -622,7 +622,15 @@ export async function assembleStandardMap(source, options = {}) {
   ];
   for (let i = 0; i < rawDecorations.length; i += 1) {
     const decor = rawDecorations[i];
+    // Keep the original aspect/rotation layout. A private image belongs to
+    // this placement only, even when other objects share the stock asset.
     const loaded = await ensureAssetById(decor.assetId);
+    if (decor.decorFile !== undefined) {
+      if (!loaded || typeof decor.decorFile !== 'string' || !/^assets\/img-[a-f0-9]{64}\.(webp|jpg|png)$/.test(decor.decorFile))
+        throw Error('无效的装饰贴图引用');
+      loaded.rel = await resolveLocalImageFile(decor.decorFile, 'decorFile');
+      if (!loaded.rel) throw Error('缺少装饰贴图 '+decor.decorFile);
+    }
     if (!loaded) continue;
     const poly = resolveEntityPolygon(decor);
     const box = polygonBox(poly);
@@ -1345,6 +1353,13 @@ export async function assembleStandardMap(source, options = {}) {
       const points = polygon.map(pair => pair.map(fmt));
       checkPolygon(points, label, width, height, errors);
       if (errors.length) throw new Error(label + ': ' + errors[0].code);
+      // A verified pre-baked archive intentionally omits the individual
+      // detail tiles. Their bounds and material metadata still need checking.
+      if(options.archivedSurface && source.L1?.bakedFile && !options.bakeL1){
+        const entry=indexById.get(assetId);
+        if(entry?.layer!=='L1'||(fit==='tile'&&!isSeamlessEntry(entry)))throw Error(label+': invalid baked material');
+        continue;
+      }
       const tile = await ensureAssetById(assetId);
       if (tile?.entry.layer !== 'L1' || (fit === 'tile' && !isSeamlessEntry(tile.entry))) {
         throw new Error(`${label}: expected ${fit === 'tile' ? 'a tileable' : 'an'} L1 asset, got ${assetId}`);
@@ -1497,6 +1512,11 @@ export async function assembleStandardMap(source, options = {}) {
           fixtureAssetId: String(feat.assetId),
         });
         alreadyBoundFeatureIds.add(feat.id);
+      }
+      for(const [key,state] of Object.entries(source.initialLightStates??{})){
+        const light=boundLights.find(l=>l.id===key);
+        if(!light||!['lit','extinguished'].includes(state))throw Error('无效的初始灯态 '+key);
+        light.state=state;
       }
       return boundLights.length ? { lights: boundLights } : {};
     })(),

@@ -208,6 +208,8 @@ jobs:
             commit: 7b569c35da359c667c7eb19dbecef48f8ce296f5
           - previous: '4.3.0'
             commit: 6b4b20d5666bbaef5fde97dc54dcdafe69a2a191
+          - previous: '4.4.0'
+            commit: 2b0e60e89cbcd03b338fdf20e24d1faf5f1e18b6
     steps:
       - uses: actions/checkout@v7
         with:
@@ -270,6 +272,9 @@ jobs:
             if ($old.sourceCommit -ne $env:PREVIOUS_COMMIT -or $old.sourceDirty -ne $false -or $old.version -ne $env:PREVIOUS_VERSION) { throw 'Historical rebuild identity mismatch.' }
             $previousInstaller = 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe'
             $previousHash = $old.installer.sha256
+          } elseif ($env:PREVIOUS_VERSION -eq '4.4.0') {
+            $previousInstaller = 'RPGmap-Setup-4.4.0.exe'
+            $previousHash = '07b3453788a88909a632cdaad289510d711a32d2cf65a975c733407d6d9ada56'
           } elseif ($env:PREVIOUS_VERSION -eq '4.3.0') {
             $previousInstaller = 'RPGmap-Setup-4.3.0.exe'
             $previousHash = '118d1f5693a82fc8d33a8eb2f85e4b56abd3339e1d93f189a9d078cfd98cf5fa'

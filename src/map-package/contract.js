@@ -545,6 +545,10 @@ function normalizeFloorSlab(rawSlab, label) {
   });
 }
 
+function optStr(value) {
+  return typeof value === 'string' ? value.trim() || undefined : undefined;
+}
+
 function normalizeFloors(rawFloors) {
   if (rawFloors === undefined || rawFloors === null) return undefined;
   if (!Array.isArray(rawFloors)) {
@@ -560,11 +564,9 @@ function normalizeFloors(rawFloors) {
       throw new TypeError(`Invalid MapPackage: duplicate floor id "${id}"`);
     }
     seenIds.add(id);
-    const label = typeof floor.label === 'string' && floor.label.trim()
-      ? floor.label.trim()
-      : (typeof floor.name === 'string' && floor.name.trim() ? floor.name.trim() : id);
-    const name = typeof floor.name === 'string' && floor.name.trim() ? floor.name.trim() : label;
-    const rawKind = typeof floor.kind === 'string' && floor.kind.trim() ? floor.kind.trim().toLowerCase() : '';
+    const label = optStr(floor.label) ?? optStr(floor.name) ?? id;
+    const name = optStr(floor.name) ?? label;
+    const rawKind = optStr(floor.kind)?.toLowerCase() ?? '';
     const isRoof = floor.isRoof === true || rawKind === 'roof' || (!rawKind && (/roof/i.test(id) || name.includes('屋顶')));
     const kind = isRoof ? 'roof' : (rawKind === 'basement' ? 'basement' : 'floor');
     const floorIndex = Number.isInteger(floor.floorIndex) ? floor.floorIndex : index;
@@ -595,12 +597,8 @@ function normalizeFloors(rawFloors) {
         if (!poly) {
           throw new TypeError(`Invalid MapPackage: floors[${index}].roofAutoHideZones[${zoneIndex}] requires at least 3 points`);
         }
-        const zoneId = typeof zone?.id === 'string' && zone.id.trim()
-          ? zone.id.trim()
-          : `${id}-zone-${zoneIndex + 1}`;
-        const revealsFloorId = typeof zone?.revealsFloorId === 'string' && zone.revealsFloorId.trim()
-          ? zone.revealsFloorId.trim()
-          : undefined;
+        const zoneId = optStr(zone?.id) ?? `${id}-zone-${zoneIndex + 1}`;
+        const revealsFloorId = optStr(zone?.revealsFloorId);
         return Object.freeze({
           id: zoneId,
           polygon: poly,
@@ -654,15 +652,13 @@ function normalizePortals(rawPortals, floors) {
     }
     const radiusRaw = asOptionalFiniteNumber(portal.radiusMeters, `portals[${index}].radiusMeters`);
     const radiusMeters = radiusRaw !== null && radiusRaw > 0 ? radiusRaw : 2.2;
-    const name = typeof portal.name === 'string' && portal.name.trim() ? portal.name.trim() : id;
-    const label = typeof portal.label === 'string' && portal.label.trim() ? portal.label.trim() : name;
-    const floorId = typeof portal.floorId === 'string' && portal.floorId.trim()
-      ? portal.floorId.trim()
-      : (floorIdSet ? 'L4-1' : undefined);
-    const doorId = typeof portal.doorId === 'string' && portal.doorId.trim() ? portal.doorId.trim() : undefined;
-    const returnLabel = typeof portal.returnLabel === 'string' && portal.returnLabel.trim() ? portal.returnLabel.trim() : undefined;
-    const buildingId = typeof portal.buildingId === 'string' && portal.buildingId.trim() ? portal.buildingId.trim() : undefined;
-    const instanceKey = typeof portal.instanceKey === 'string' && portal.instanceKey.trim() ? portal.instanceKey.trim() : undefined;
+    const name = optStr(portal.name) ?? id;
+    const label = optStr(portal.label) ?? name;
+    const floorId = optStr(portal.floorId) ?? (floorIdSet ? 'L4-1' : undefined);
+    const doorId = optStr(portal.doorId);
+    const returnLabel = optStr(portal.returnLabel);
+    const buildingId = optStr(portal.buildingId);
+    const instanceKey = optStr(portal.instanceKey);
     const common = {
       id,
       kind,
@@ -711,7 +707,6 @@ function normalizePortals(rawPortals, floors) {
         targetElevationMeters: targetElevationMeters ?? targetFloor?.baseElevationMeters ?? 0,
       });
     }
-    const optStr = (v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
     const targetMapId = optStr(portal.targetMapId);
     const targetSceneId = optStr(portal.targetSceneId);
     const targetSceneKey = optStr(portal.targetSceneKey);

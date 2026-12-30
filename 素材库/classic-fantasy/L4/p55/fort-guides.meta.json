@@ -1,0 +1,11 @@
+{
+  "id": "kit-fort-guides",
+  "purpose": "山隘升降闸 · 导槽和上梁",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2 · 山隘升降闸",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

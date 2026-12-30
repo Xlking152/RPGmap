@@ -28,7 +28,9 @@ export async function startHostedRpgMap() {
   await loadInstalledRulesetReference(world.ruleset);
   if (!world.mapPackage) throw Object.assign(new Error('活动场景缺少已安装地图引用'), { code: 'map_package_not_found' });
   setBootStatus(`World：${world.worldName || 'RPGmap'} · 正在加载地图 Runtime…`);
-  if (typeof globalThis.requestAnimationFrame === 'function') await new Promise(requestAnimationFrame);
+  // Chrome can suspend animation frames when the window is occluded.
+  // Give the boot status a paint opportunity without blocking the runtime.
+  await new Promise(done => { globalThis.requestAnimationFrame?.(done); setTimeout(done, 250); });
   const { startHostedMapRuntime } = await import('./runtime/hosted-map-runtime.js');
   const mapReference = pendingPlayerMap(globalThis.sessionStorage, world.worldId, mapPackageRegistry) || world.mapPackage;
   return startHostedMapRuntime({ appContainer, mapPackageRegistry, mapReference,

@@ -89,11 +89,11 @@ function rendererFixture() {
   createTokenRendererSystem().register(api);
   return {
     api, token,
-    frame(time) {
+    frame(time, timestamp = time) {
       currentTime = time;
       const pending = [...callbacks];
       callbacks.clear();
-      for (const [, callback] of pending) callback(time);
+      for (const [, callback] of pending) callback(timestamp);
     },
     documentMove() {
       api.emit('document:move', { document: { type: 'Token', id: token.id, parent: { id: 'scene' } },
@@ -112,6 +112,23 @@ test('local reduced motion applies to confirmed and predicted routes and teardow
   assert.equal(f.api.renderer.predictTokenVisualRoute('token', [{ x: 5, y: 0 }]), false);
   f.api.emit('app:destroy');
   assert.deepEqual(f.api.renderer.getVisibleTokenIds(), []);
+});
+
+test('a late animation frame uses elapsed time even when its stamp predates the move', () => {
+  const f = rendererFixture();
+  f.frame(100);
+  f.token.x = 3;
+  f.documentMove();
+  assert.equal(f.api.renderer.getVisualTokenPoint('token').x, 0);
+  f.frame(130, 99);
+  assert.equal(f.api.renderer.getVisualTokenPoint('token').x, 0.5);
+  f.frame(145, 115);
+  assert.equal(f.api.renderer.getVisualTokenPoint('token').x, 0.75);
+  f.frame(279, 240);
+  assert.equal(f.api.renderer.isTokenMoving('token'), true);
+  f.frame(280, 260);
+  assert.equal(f.api.renderer.isTokenMoving('token'), false);
+  assert.equal(f.api.renderer.getVisualTokenPoint('token').x, 3);
 });
 
 test('confirmed route starts immediately and its first RAF advances from the current visual point', () => {

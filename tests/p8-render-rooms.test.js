@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {withInteriorDoorZones} from '../deployment/local-server/interior-door-zones.mjs';
+import {evaluateRoofAutoHideZones} from '../src/engine/floors.js';
+import {prepareMapPackage} from '../src/map-package/contract.js';
+import {inspectMapArchive} from '../src/packages/map-archive.js';
 import {prepareRoomDetails} from '../src/render/room-details.js';
 import {floorStrip} from '../src/ui/floor-strip.js';
 import {createMapPresentation} from '../src/render/map-presentation.js';
@@ -187,6 +192,54 @@ test('P8 wheel bursts retain each notch, clamp at the ends and abandon stale req
   assert.deepEqual(calls,['18','19','4']);
   wheel(-100);bar.isConnected=false;paint();
   assert.equal(calls.length,3);
+});
+
+test('酒馆强制屋顶遮住四扇客房门标，切回室内恢复，外门在屋檐下仍可操作',async()=>{
+  const {data,svg}=inspectMapArchive(await readFile(new URL('../resources/bundled-maps/边境酒馆旅店-1.0.1.rpgmap',import.meta.url)));
+  const original=prepareMapPackage({...data,svg});
+  const projected=withInteriorDoorZones(original);
+  const rooms=['nw','nc','ne','se'].map(key=>'tavern-2f-room-'+key+'-door');
+  assert.ok(original.features.every(f=>!f.interiorZoneId));
+  assert.equal(withInteriorDoorZones(projected),projected);
+  for (const [i,f] of original.features.entries()) {
+    if (rooms.includes(f.id)) assert.deepEqual(projected.features[i],{...f,interiorZoneId:'tavern-main-roof'});
+    else assert.equal(projected.features[i],f);
+  }
+  const mapPackage=prepareMapPackage(JSON.parse(JSON.stringify(projected)));
+  const doc={createElement:()=>Object.assign(new Node(doc),{style:{}}),getElementById:()=>true};
+  const host=doc.createElement(),calls=[];
+  let activeFloorId='L4-2',forceMode='auto';
+  const api={mapPackage,map:{getContainer:()=>host},
+    interaction:{stateForFeature:()=>({}),execute:(action,{featureId})=>calls.push(featureId)},
+    floors:{getActiveFloorId:()=>activeFloorId,getState:()=>evaluateRoofAutoHideZones({mapPackage,activeFloorId,forceMode})}};
+  createFeatureControlLayer().register(api);
+  const buttons=host.children[0].children;
+  const visible=(floor,mode)=>{
+    activeFloorId=floor;forceMode=mode;
+    api.featureControls.sync({type:'floor:change'});
+    return buttons.filter(b=>!b.hidden).map(b=>b.dataset.featureControlId);
+  };
+  const click=id=>buttons.find(b=>b.dataset.featureControlId===id).events.click({preventDefault(){},stopPropagation(){}});
+  assert.deepEqual(visible('L4-2','auto'),rooms);
+  assert.deepEqual(visible('L4-2','show-roof'),[]);
+  click(rooms[0]);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(visible('L4-2','reveal-interior'),rooms);
+  assert.deepEqual(visible('L4-1','show-roof'),['tavern-back-door','tavern-main-door']);
+  click('tavern-main-door');
+  assert.deepEqual(calls,['tavern-main-door']);
+});
+
+test('保留作者指定的区域，多个重叠屋顶无法唯一归属时不推断门标',()=>{
+  const door={interaction:{kind:'door'},floorId:'lower',geometry:{points:box(1)}};
+  const zone={id:'A',polygon:[[-1,-1],[7,-1],[7,7],[-1,7]]};
+  const floors=[{id:'lower',floorIndex:0},{id:'roof',floorIndex:1,isRoof:true,roofAutoHideZones:[zone]}];
+  const map={floors,features:[{...door,interiorZoneId:'author'}]};
+  assert.equal(withInteriorDoorZones(map),map);
+  const overlap={floors,features:[door]};
+  assert.equal(withInteriorDoorZones(overlap).features[0].interiorZoneId,'A');
+  floors[1].roofAutoHideZones.push({...zone,id:'B'});
+  assert.equal(withInteriorDoorZones(overlap),overlap);
 });
 
 test('P8 floor switches refresh just current and shared GM doors without stale access or positions',()=>{

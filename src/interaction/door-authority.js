@@ -78,7 +78,41 @@ export function isDoorDestroyed(feature, derived, mapPackage) {
   return false;
 }
 
-export function validateDoorInteraction({ scene, token, feature, mapPackage, action, source = {} } = {}) {
+function doorReach(scene, token, feature, mapPackage) {
+  const actorPoint = token
+    ? { x: Number(token.x), y: Number(token.y), elevationMeters: Number(token.elevationMeters) || 0 }
+    : null;
+  const nearest = actorPoint && nearestPointOnPolygon(actorPoint, polygonForFeature(feature));
+  const target = nearest?.point || pointForFeature(feature);
+  if (!actorPoint) return { target, distanceMeters: 0, rangeMeters: 0 };
+  const rangeMeters = Math.max(0, Number(scene.settings?.defaultDoorInteractionRangeMeters) || 2);
+  const metersPerUnit = Math.max(0.000001, Number(mapPackage.metersPerUnit) || 1);
+  const nearestDistanceUnits = nearest?.distance ?? (target
+    ? Math.hypot(actorPoint.x - target.x, actorPoint.y - target.y)
+    : Number.POSITIVE_INFINITY);
+  const diameterMeters = Math.max(0, Number(token.diameterMeters) || 0);
+  const distanceMeters = Math.max(0, nearestDistanceUnits - diameterMeters / (2 * metersPerUnit)) * metersPerUnit;
+  return { target, actorPoint, metersPerUnit, distanceMeters, rangeMeters,
+    outside: !Number.isFinite(distanceMeters) || distanceMeters > rangeMeters + 1e-9 };
+}
+
+// Only the marker pass may discard distant doors before inspecting their state.
+// Operations always derive from the current scene and preserve rejection order.
+export function doorControl(view, feature) {
+  const { scene, token, mapPackage, source } = view;
+  const reach = doorReach(scene, source.role === 'player' && token, feature, mapPackage);
+  if (!reach.target || reach.outside || reach.distanceMeters > view.range) return;
+  const action = effectiveFeatureOpen(scene.featureStates?.[feature.id], feature) ? 'close' : 'open';
+  const result = inspectDoor({ scene, token, feature, mapPackage, action, source }, view, reach);
+  const locked = result.code === 'door_locked';
+  if (result.valid || locked) return { action, locked, target:result.target, distanceMeters:result.distanceMeters };
+}
+
+export function validateDoorInteraction(options = {}) {
+  return inspectDoor(options);
+}
+
+function inspectDoor({ scene, token, feature, mapPackage, action, source = {} }, view, reach) {
   if (!scene || !feature || !mapPackage) return failure('door_target_invalid');
   if (!['open', 'close'].includes(String(action))) return failure('door_action_invalid');
   const isGm = ['gm', 'offline'].includes(String(source.role || '').toLowerCase());
@@ -89,7 +123,7 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
     return failure('door_wrong_floor', '棋子和门不在同一楼层');
   }
   const state = scene.featureStates?.[String(feature.id)] || {};
-  const derived = deriveSceneState(scene.sceneEvents || []);
+  const derived = view?.derived ?? deriveSceneState(scene.sceneEvents || []);
   if (isDoorDestroyed(feature, derived, mapPackage)) return failure('door_destroyed');
   const locked = state.locked === true || (state.locked !== false && feature.interaction?.locked === true);
   if (!isGm) {
@@ -98,30 +132,19 @@ export function validateDoorInteraction({ scene, token, feature, mapPackage, act
   }
   const currentlyOpen = effectiveFeatureOpen(state, feature);
   if ((action === 'open') === currentlyOpen) return failure('door_state_conflict');
-  const fallbackTarget = pointForFeature(feature);
-  const polygon = polygonForFeature(feature);
-  const actorPoint = !isGm
-    ? { x: Number(token.x), y: Number(token.y), elevationMeters: Number(token.elevationMeters) || 0 }
-    : null;
-  const nearest = actorPoint ? nearestPointOnPolygon(actorPoint, polygon) : null;
-  const target = nearest?.point || fallbackTarget;
+  const { target, actorPoint, metersPerUnit, distanceMeters, rangeMeters, outside } =
+    reach ?? doorReach(scene, !isGm && token, feature, mapPackage);
   const floor = resolveFloorRecord(mapPackage, feature.floorId);
   if (target) target.elevationMeters = floorBase(floor);
   if (!target && !isGm) return failure('door_position_missing');
   if (isGm) return Object.freeze({ valid: true, code: 'ok', distanceMeters: 0, rangeMeters: 0, target });
-  const rangeMeters = Math.max(0, Number(scene.settings?.defaultDoorInteractionRangeMeters) || 2);
-  const metersPerUnit = Math.max(0.000001, Number(mapPackage.metersPerUnit) || 1);
-  const nearestDistanceUnits = nearest?.distance ?? (fallbackTarget
-    ? Math.hypot(actorPoint.x - fallbackTarget.x, actorPoint.y - fallbackTarget.y)
-    : Number.POSITIVE_INFINITY);
-  const diameterMeters = Math.max(0, Number(token.diameterMeters) || 0);
-  const distanceMeters = Math.max(0, nearestDistanceUnits - diameterMeters / (2 * metersPerUnit)) * metersPerUnit;
-  if (!Number.isFinite(distanceMeters) || distanceMeters > rangeMeters + 1e-9) {
+  if (outside) {
     return Object.freeze({ valid: false, code: 'door_out_of_range', distanceMeters, rangeMeters,
       reason: `距离门过远（当前 ${distanceMeters.toFixed(2)} m，需 ≤ ${rangeMeters} m）` });
   }
   if (!isGm) {
-    const occluders = deriveVisionOccluders(mapPackage, scene, derived, { floorId: resolveTokenFloorId(token, mapPackage) });
+    const floorId = resolveTokenFloorId(token, mapPackage);
+    const occluders = view?.occluders(floorId) ?? deriveVisionOccluders(mapPackage, scene, derived, { floorId });
     const sight = inspectLineOfSight({
       from: { ...actorPoint, allowHostExemption: true }, to: target, occluders, metersPerUnit,
       excludedFeatureIds: [String(feature.id)], applySourceHostExemption: true,

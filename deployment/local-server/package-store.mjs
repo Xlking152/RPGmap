@@ -14,6 +14,8 @@ import {
   packageFingerprintFromHashes,
 } from '../../src/packages/map-archive.js';
 import { prepareMapPackage } from '../../src/map-package/contract.js';
+import { rememberSceneSource } from './scene-inheritance.mjs';
+import { rememberStairSources } from './stair-sources.mjs';
 
 function error(message, code, details = undefined) {
   const failure = new Error(message); failure.code = code;
@@ -130,6 +132,8 @@ function packageRecord(inspected, directory, assetBase, kind = 'single') {
   const pkg = prepareMapPackage({ ...rewriteMapArchiveResources(inspected, ref, assetBase), manifest: freeze(published),
     fingerprint: inspected.fingerprint }, { source: 'installed-map-package' });
   freeze(pkg); // prepareMapPackage freezes its outer node; static JSON children are also immutable.
+  rememberStairSources(pkg, inspected);
+  rememberSceneSource(pkg, inspected);
   return { kind: 'single', directory, metadata, package: pkg, files: new Set(inspected.files.keys()),
     composable: composition?.schema === 1, revision: composition?.sceneRevision === true,
     originalVersion: composition?.layout?.version };

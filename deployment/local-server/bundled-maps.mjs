@@ -57,6 +57,7 @@ async function scanBundledMaps(bundledDir) {
       title: inspected.manifest.title || id,
       name: inspected.data?.name || inspected.manifest.title || id,
       fingerprint: inspected.fingerprint,
+      ...(inspected.manifest.appearanceSource && {replaces:inspected.manifest.appearanceSource}),
       filename: entry.name,
       filePath: fullPath,
     });
@@ -192,5 +193,17 @@ export function createBundledMapManager({ bundledDir = '', stateFile, mapPackage
     return { restored, bundledMaps: await listStatus() };
   }
 
-  return { seedMissing, listStatus, restore };
+  // Never redirect a stored map reference. Only the exact installed bundle
+  // may supply newer artwork, even if a local edit occupies its version.
+  function artworkFor(map) {
+    const next = cachedBundled?.find(row => row.id === map.id && row.replaces &&
+      row.replaces === (map.manifest?.appearanceSource || map.fingerprint));
+    if (!next || next.fingerprint === map.fingerprint) return null;
+    try {
+      const installed = mapPackages.get({id:next.id, version:next.version});
+      return installed.fingerprint === next.fingerprint ? installed : null;
+    } catch { return null; }
+  }
+
+  return { seedMissing, listStatus, restore, artworkFor };
 }

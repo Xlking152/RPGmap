@@ -91,13 +91,73 @@ export const ORIGINAL_V4_MAPS = Object.freeze([
   }),
 ]);
 
-export const STANDARD_BUNDLED_MAPS = Object.freeze([
+export const V440_BUNDLED_MAPS = Object.freeze([
   Object.freeze({
     id: 'frontier-tavern-inn', version: '1.1.0', sourceDir: 'maps/frontier-tavern-inn/1.1.0',
     filename: 'FrontierTavernInn-1.1.0.rpgmap', localized: '边境酒馆旅店-1.1.0.rpgmap',
     fingerprint: 'e2db595d9485483906e48464f64e8a869522caffa6ab86ab3c9bd91c61f6e1f4',
   }),
   ...ORIGINAL_V4_MAPS.slice(1),
+]);
+
+// P5 artwork. Older campaigns and paired editor projects retain the 4.4.0 parents.
+export const STANDARD_BUNDLED_MAPS = Object.freeze([
+  Object.freeze({
+    id: 'frontier-tavern-inn',
+    version: '1.2.0',
+    sourceDir: 'maps/frontier-tavern-inn/1.2.0',
+    filename: 'FrontierTavernInn-1.2.0.rpgmap',
+    localized: '边境酒馆旅店-1.2.0.rpgmap',
+    fingerprint: 'feff4702f2b7212f0486c830081d09cd398b40f78667d9014d74823daaccffbc',
+  }),
+  Object.freeze({
+    id: 'forest-ambush-bridge',
+    version: '1.1.0',
+    sourceDir: 'maps/forest-ambush-bridge/1.1.0',
+    filename: 'ForestAmbushBridge-1.1.0.rpgmap',
+    localized: '林间溪桥伏击战-1.1.0.rpgmap',
+    fingerprint: '967812964941459b6c457549efdf4ed6489628b904d0698aadc1ff65fe6e2ca2',
+  }),
+  Object.freeze({
+    id: 'ancient-ruins-camp',
+    version: '1.1.0',
+    sourceDir: 'maps/ancient-ruins-camp/1.1.0',
+    filename: 'AncientRuinsCamp-1.1.0.rpgmap',
+    localized: '荒野古遗迹营地-1.1.0.rpgmap',
+    fingerprint: '4fba42c762887684ac5bc4982a8055e0a788e844bdfcc1f97a72cf20a275fe87',
+  }),
+  Object.freeze({
+    id: 'cave-entrance-dungeon',
+    version: '1.1.0',
+    sourceDir: 'maps/cave-entrance-dungeon/1.1.0',
+    filename: 'CaveEntranceDungeon-1.1.0.rpgmap',
+    localized: '石砌地牢墓穴-1.1.0.rpgmap',
+    fingerprint: '5b17836ec551707aa138cb6f2d13341ea15531338bc5829b9d7ecd4bf6d39e5b',
+  }),
+  Object.freeze({
+    id: 'harbor-warehouse',
+    version: '1.1.0',
+    sourceDir: 'maps/harbor-warehouse/1.1.0',
+    filename: 'HarborWarehouse-1.1.0.rpgmap',
+    localized: '港口仓库-1.1.0.rpgmap',
+    fingerprint: '30fb8544108ba3a6014b9b13cc08aafe39e8f310396c077b632afd7b96484f3f',
+  }),
+  Object.freeze({
+    id: 'mountain-pass-fort',
+    version: '1.1.0',
+    sourceDir: 'maps/mountain-pass-fort/1.1.0',
+    filename: 'MountainPassFort-1.1.0.rpgmap',
+    localized: '山隘哨堡-1.1.0.rpgmap',
+    fingerprint: '96548e4bc01b33118e4a7104fe212b3c52bf342457a72c5bd270cc5a07b84248',
+  }),
+  Object.freeze({
+    id: 'underground-temple',
+    version: '1.1.0',
+    sourceDir: 'maps/underground-temple/1.1.0',
+    filename: 'UndergroundTemple-1.1.0.rpgmap',
+    localized: '地下神殿-1.1.0.rpgmap',
+    fingerprint: '097073b938d12545f784f9bad5852864823219f16a79224c6fe978dd7de8af3d',
+  }),
 ]);
 
 export const LANZHOU_REGION = Object.freeze({
@@ -108,7 +168,7 @@ export const LANZHOU_REGION = Object.freeze({
 
 // 4.2.2 updates only the inn. The earlier catalogue must remain reproducible.
 function usesV4Maps(version) {
-  return ['4.0.0', '4.0.1', '4.4.0'].includes(version) || /^4\.[123]\.(0|[1-9]\d*)$/.test(version);
+  return ['4.0.0', '4.0.1', '4.4.0', '4.4.1'].includes(version) || /^4\.[123]\.(0|[1-9]\d*)$/.test(version);
 }
 
 export function releaseMapFor(appVersion) {
@@ -130,9 +190,10 @@ export function releaseMapFor(appVersion) {
 export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
-  const scenarios = baseVersion === '4.4.0' || baseVersion.startsWith('4.3.')
+  const scenarios = baseVersion === '4.4.1' ? STANDARD_BUNDLED_MAPS
+    : baseVersion === '4.4.0' || baseVersion.startsWith('4.3.')
     || (baseVersion.startsWith('4.2.') && Number(baseVersion.split('.')[2]) >= 2)
-    ? STANDARD_BUNDLED_MAPS : ORIGINAL_V4_MAPS;
+    ? V440_BUNDLED_MAPS : ORIGINAL_V4_MAPS;
   const extra = baseVersion === '3.7.0' ? historical370
     : usesV4Maps(baseVersion) && !/^4\.0\.0-rc\.[12]$/.test(appVersion) ? scenarios
       : primary.kind === 'region-bundle' ? originalScenarios : [];

@@ -1,4 +1,5 @@
 import { openingFrame } from '../engine/opening-frame.js';
+import { guidedDoor, positionPanel } from './opening-motion.js';
 
 // Map geometry stays in its own SVG group so floor visibility, masks and
 // destruction apply to the leaf, frame and shutters as a single object.
@@ -14,7 +15,8 @@ export function openingIcon(kind, state) {
       : '<rect x="3" y="4" width="18" height="16" rx="1" fill="currentColor" fill-opacity=".24"/><path d="M12 4v16M6 8h3m6 0h3M6 12h3m6 0h3M6 16h3m6 0h3"/>')
     : open ? '<path d="M4 21V4h12v17M4 4l7-2v20l-7-1M8 12v1m5 8h8M17 9l4 3-4 3m-3-3h7"/>'
       : '<path d="M5 21V3h14v18" fill="currentColor" fill-opacity=".24"/><path d="M3 21h18m-6-9v1M8 6h8v3H8z"/>';
-  return '<svg xmlns="' + NS + '" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + detail + '</svg>';
+  // Keep the static wrapper with the icon paths in the existing UI catalogue.
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + detail + '</svg>';
 }
 
 function paint(parent, tag, attributes) {
@@ -40,25 +42,35 @@ export function drawOpening(node, points, kind, open, widthEdgeFirst = false, sk
   const transform = 'rotate(' + Math.atan2(dy, dx) * 180 / Math.PI + ') translate(' + start + ' ' + face + ')';
   const group = paint(node, 'g', { 'data-opening-art': '', transform, 'pointer-events': 'none' });
   const art = kind === 'door' ? open ? 'sill' : 'door' : open ? 'glass' : 'shutters';
-  const panel = (key, attrs) => paint(group, 'image', {
-    'data-joinery': key, href: !skin || key==='step' ? oak[key] : key==='leaf' ? skin.leaf : open ? skin.open : skin.closed, preserveAspectRatio: 'none', ...attrs,
+  const panel = (key, attrs, href=oak[key], parent=group) => paint(parent, 'image', {
+    'data-joinery': key, href, preserveAspectRatio: 'none', ...attrs,
   });
+  if (kind === 'broken') return panel(kind,{width,height:depth},skin.broken);
+  if (skin?.lift || skin?.slide) {
+    // The jamb or lintel occludes the moving panel. Guides stay fixed.
+    const size = {width,height:depth};
+    const track = paint(group,'svg',{...size,overflow:'hidden'});
+    const moving = panel('gate',{x:width/12,y:0,width:width*5/6,height:depth},skin.closed,track);
+    if (skin.slide) moving.setAttribute('data-slide','');
+    positionPanel(moving,open);
+    return panel('guides',size,skin.open);
+  }
   // A thick reveal must not stretch the wood grain or change the hinge arc.
   // The wood itself only spans the central part of a very deep wall.
   const height = Math.min(depth, width * .43), y = (depth - height) / 2;
-  if (art === 'sill' || height < depth) {
+  if (!skin?.broken && (art === 'sill' || height < depth)) {
     panel('step', { x: 0, y: 0, width, height: depth });
   }
-  const main = panel(art, { x: 0, y, width, height });
+  const main = panel(art, { x: 0, y, width, height }, open ? skin?.open : skin?.closed);
   if (art === 'sill') {
     // Rotate a real crop of the closed leaf about each jamb, in map units.
     // The clear span and the hit geometry still belong to the original door.
     for (const side of [1, -1]) {
       const x = width * (side === 1 ? .092 : .908), bevel = width * .075;
       panel('leaf', {
-        transform: 'translate(' + x + ' ' + (y + height * .68) + ') scale(' + side + ' 1) rotate(82)',
+        transform: 'translate(' + x + ' ' + (y + height * (skin?.broken ? .5 : .68)) + ') scale(' + side + ' 1) rotate(82)',
         x: 0, y: -bevel / 2, width: width * .398, height: bevel,
-      });
+      },skin?.leaf);
     }
   }
   return main;
@@ -97,40 +109,74 @@ function localTexture(path) {
     && !/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(path);
 }
 
-export function syncOpeningArt(node, feature, state, artAssets) {
+// Hosted overrides live only in the displayed SVG. Authored packages keep
+// their own joinery and may reference only the local package file route.
+export function openingSkin(node, feature, artAssets) {
+  const pair = artAssets?.joinery?.[feature.id];
+  if (pair) {
+    const broken = localTexture(pair.broken) ? pair.broken : null;
+    if (localTexture(pair.closed) && localTexture(pair.open) && (pair.lift !== undefined || pair.slide !== undefined
+        ? guidedDoor(pair) && feature.interaction?.kind === 'door' && broken && !pair.leaf
+        : feature.interaction?.kind==='window' || localTexture(pair.leaf))) {
+      return {...pair,broken};
+    }
+  } else if (node?.getAttribute) {
+    const skin = {};
+    for (const k of ['lift','slide']) if (node.getAttribute('data-door-'+k) === '1') skin[k] = true;
+    if (skin.lift && skin.slide) return;
+    for (const key of ['closed','open','leaf','broken']) {
+      if ((skin.lift || skin.slide) && key==='leaf') continue;
+      const data = node.getAttribute('data-door-'+key);
+      if (!data) return;
+      skin[key] = 'data:image/webp;base64,'+data;
+    }
+    return skin;
+  }
+}
+
+export function syncOpeningArt(node, feature, state, artAssets, snapshot = false) {
   if (node.namespaceURI !== NS || node.localName !== 'g') return;
-  const kind = state.shuttered !== undefined ? 'window' : 'door';
-  const open = kind === 'window' ? !state.shuttered : state.open;
+  const door = state.shuttered === undefined;
+  const open = door ? state.open : !state.shuttered;
   const status = state.destroyed ? 'broken' : open ? 'open' : 'closed';
   if (node.dataset.openingState === status) return;
   node.dataset.openingState = status;
-  node.querySelector('[data-opening-art]')?.remove();
+  const previous = node.querySelector('[data-opening-art]');
+  const gate = previous?.querySelector('[data-joinery="gate"]');
+  if (gate && !state.destroyed && !snapshot) {
+    // Keep the same panel for smooth reversals. Load and repair use the
+    // saved terminal position directly, with no fictitious opening.
+    positionPanel(gate,open);
+    return;
+  }
+  previous?.remove();
   delete node.dataset.openingSkin;
   const scar = node.querySelector('[data-damage-mark]');
-  const marks = kind === 'door' && scar ? Array.from(node.querySelectorAll('[data-damage-mark]')) : [];
+  const marks = door && scar ? node.querySelectorAll('[data-damage-mark]') : [];
   for (const mark of marks) projectDoorWear(node, feature, mark);
   if (state.destroyed) return;
-  const assets = artAssets?.[kind === 'window' ? 'windows' : 'doors']?.[feature.id];
-  const closed = feature.interaction?.closedAsset || assets?.closed;
-  const opened = feature.interaction?.openAsset || assets?.open;
-  const images = Array.from(node.querySelectorAll('image')).filter(image => {
-    const href = image.getAttribute('href') || image.getAttribute('xlink:href');
-    return href === closed || href === opened;
-  });
+  const assets = artAssets?.[door ? 'doors' : 'windows']?.[feature.id];
+  const interaction = feature.interaction;
+  const closed = interaction?.closedAsset || assets?.closed;
+  const opened = interaction?.openAsset || assets?.open;
+  const images = [...node.querySelectorAll('image')].filter(image =>
+    [closed,opened].includes(image.getAttribute('href') || image.getAttribute('xlink:href')));
   const target = open ? opened : closed;
   // The legacy assembler tiled a stock door image across some wide gates.
   // Replace the complete stock pair only. Mixed or custom pairs keep their art.
   const stock = feature.assetId === 'L4-05C' && localTexture(closed) && localTexture(opened)
     && closed.endsWith('/l4_05c_door_closed.webp')
     && opened.endsWith('/l4_05d_door_open.webp') && images.length > 0;
-  if (!stock && images.length && localTexture(target)) {
-    for (const image of images) {
-      if (image.getAttribute('href') !== target) image.setAttribute('href', target);
-    }
+  function showOriginal(href) {
+    for (const image of images) if (image.getAttribute('href') !== href) image.setAttribute('href',href);
+  }
+  const skin = openingSkin(node,feature,artAssets);
+  // The original temple screen shares a parapet image with the wall.
+  // Only the verified presentation may replace that non-stock pair.
+  if (!stock && !skin?.slide && images.length && localTexture(target)) {
+    showOriginal(target);
   } else {
-    const pair = artAssets?.joinery?.[feature.id];
-    const skin = localTexture(pair?.closed) && localTexture(pair?.open) && (kind==='window' || localTexture(pair.leaf)) ? pair : null;
-    const image = drawOpening(node, feature.geometry?.points, kind, open, feature.interaction?.widthEdgeFirst,skin);
+    const image = drawOpening(node,feature.geometry?.points,door ? 'door' : 'window',open,interaction?.widthEdgeFirst,skin);
     if (!image) return;
     const art = image.parentNode;
     // Cosmetic chips, if present, sit above the moving assembly.
@@ -140,7 +186,8 @@ export function syncOpeningArt(node, feature, state, artAssets) {
     const fallback = () => {
       if (art.parentNode !== node) return;
       art.remove();
-      if (stock) for (const image of images) image.setAttribute('href',target);
+      const href = node.dataset.openingState === 'open' ? opened : closed;
+      if (localTexture(href)) showOriginal(href);
       for (const mark of node.querySelectorAll('[data-damage-mark]')) projectDoorWear(node, feature, mark);
       delete node.dataset.openingSkin;
     };

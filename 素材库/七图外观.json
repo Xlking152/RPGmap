@@ -1,0 +1,378 @@
+{
+  "policy": "appearance-only",
+  "art": [
+    {
+      "id": "p2-rope",
+      "name": "旧缆绳",
+      "type": "prop",
+      "size": [
+        256,
+        256
+      ],
+      "original": "v4-l2-rope",
+      "archivePath": "assets/v4-l2-rope.webp",
+      "sha256": "90987a9d049290724918977b5f5e72a6e59e2eeb6c7449180aae952ca9b5ca08"
+    },
+    {
+      "id": "p2-capstan",
+      "name": "锻铁绞盘",
+      "type": "prop",
+      "size": [
+        256,
+        256
+      ],
+      "original": "v4-l4-capstan",
+      "archivePath": "assets/v4-l4-capstan.webp",
+      "sha256": "342eb839af370beb54964e1787fce79d84b4a1712ad143a70ff72fa5b48d2489"
+    },
+    {
+      "id": "p2-freight",
+      "name": "橡木货箱",
+      "type": "prop",
+      "size": [
+        256,
+        256
+      ],
+      "original": "v4-l4-freight",
+      "archivePath": "assets/v4-l4-freight.webp",
+      "sha256": "b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440"
+    },
+    {
+      "id": "p2-lotus",
+      "name": "嵌玉莲台",
+      "type": "prop",
+      "size": [
+        256,
+        256
+      ],
+      "original": "v4-l4-lotus",
+      "archivePath": "assets/v4-l4-lotus.webp",
+      "sha256": "714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd"
+    },
+    {
+      "id": "p2-ballista",
+      "name": "重型弩床",
+      "type": "prop",
+      "size": [
+        384,
+        384
+      ],
+      "original": "v4-l4-mangonel",
+      "archivePath": "assets/v4-l4-mangonel.webp",
+      "sha256": "7cf11503c99cab1d80f0438e9776e87cefd0f27239a6ba4420017974f4c55219"
+    },
+    {
+      "id": "p2-rosette",
+      "name": "青铜嵌石",
+      "type": "prop",
+      "size": [
+        256,
+        256
+      ],
+      "original": "v4-l4-rosette",
+      "archivePath": "assets/v4-l4-rosette.webp",
+      "sha256": "0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e"
+    },
+    {
+      "id": "p2-spices",
+      "name": "四格香料篮",
+      "type": "prop",
+      "size": [
+        256,
+        256
+      ],
+      "original": "v4-l4-spices",
+      "archivePath": "assets/v4-l4-spices.webp",
+      "sha256": "95c496d0a15ead9a30aa288c66881aebf2e7ac5b2231d5cc3a4c62bd5a241e70"
+    },
+    {
+      "id": "p2-sunwheel",
+      "name": "日轮星盘",
+      "type": "prop",
+      "size": [
+        768,
+        768
+      ],
+      "original": "v4-l4-sunwheel",
+      "archivePath": "assets/v4-l4-sunwheel.webp",
+      "sha256": "de0dd77b5f95fef5f53f8d8f496b16646cd013212bdc7b8b43ac012b7398860c"
+    },
+    {
+      "id": "p2-tarpaulin",
+      "name": "旧帆布货垛",
+      "type": "prop",
+      "size": [
+        384,
+        256
+      ],
+      "original": "v4-l4-tarpaulin",
+      "archivePath": "assets/v4-l4-tarpaulin.webp",
+      "sha256": "9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841"
+    },
+    {
+      "id": "p2-cutter",
+      "name": "红舷单桅艇",
+      "type": "prop",
+      "size": [
+        1024,
+        384
+      ],
+      "original": "v4-l4-cutter",
+      "archivePath": "assets/v4-l4-cutter.webp",
+      "sha256": "41b68e43c3b73eff7620d8433fb283f202440b74e8407eb8d4e277f262b631b1"
+    },
+    {
+      "id": "p2-lighter",
+      "name": "青舷驳船",
+      "type": "prop",
+      "size": [
+        1024,
+        384
+      ],
+      "original": "v4-l4-lighter",
+      "archivePath": "assets/v4-l4-lighter.webp",
+      "sha256": "6c599a08f52d4541b07bda92dc5b93d418eb1b9f10a8f95527089e1d14db36f5"
+    },
+    {
+      "id": "p2-parapet",
+      "name": "花岗石垛墙",
+      "type": "prop",
+      "size": [
+        512,
+        128
+      ],
+      "original": "v4-l4-parapet",
+      "archivePath": "assets/v4-l4-parapet.webp",
+      "sha256": "0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc"
+    },
+    {
+      "id": "p2-wharf",
+      "name": "桩木引桥",
+      "type": "bridge",
+      "size": [
+        1280,
+        384
+      ],
+      "original": "v4-l4-wharf",
+      "archivePath": "assets/v4-l4-wharf.webp",
+      "sha256": "157d77015451f69fd80291a1f542284f0a5df7141abc8a4f9b0cb9ed5a764bfa"
+    },
+    {
+      "id": "p2-shingles",
+      "name": "无烟囱木瓦屋面",
+      "type": "roof",
+      "size": [
+        768,
+        384
+      ],
+      "gap": 1
+    },
+    {
+      "id": "p2-warehouse",
+      "name": "仓库直段屋面",
+      "type": "roof",
+      "size": [
+        768,
+        384
+      ],
+      "gap": 2
+    },
+    {
+      "id": "p2-slate",
+      "name": "哨堡石檐瓦面",
+      "type": "roof",
+      "size": [
+        768,
+        416
+      ],
+      "gap": 3
+    },
+    {
+      "id": "p2-hip",
+      "name": "仓库斜脊转角",
+      "type": "roof",
+      "size": [
+        768,
+        384
+      ],
+      "gap": 2
+    },
+    {
+      "id": "p2-chimney",
+      "name": "独立石烟囱",
+      "type": "prop",
+      "size": [
+        160,
+        176
+      ],
+      "gap": 1
+    },
+    {
+      "id": "p2-ridge",
+      "name": "木瓦屋脊",
+      "type": "prop",
+      "size": [
+        512,
+        128
+      ],
+      "gap": 1
+    },
+    {
+      "id": "p2-eave",
+      "name": "木瓦檐口",
+      "type": "prop",
+      "size": [
+        512,
+        160
+      ],
+      "gap": 1
+    },
+    {
+      "id": "p2-cap",
+      "name": "防洪堤石端头",
+      "type": "prop",
+      "size": [
+        256,
+        256
+      ],
+      "gap": 4
+    },
+    {
+      "id": "p2-foam",
+      "name": "堤岸水线",
+      "type": "prop",
+      "size": [
+        512,
+        192
+      ],
+      "gap": 4
+    },
+    {
+      "id": "p2-fragments",
+      "name": "碎柱过渡",
+      "type": "prop",
+      "size": [
+        384,
+        256
+      ],
+      "gap": 9
+    },
+    {
+      "id": "p2-hill",
+      "name": "草坡缓丘",
+      "type": "prop",
+      "size": [
+        512,
+        309
+      ],
+      "original": "L4-01A",
+      "archivePath": "assets/l4_01a_climbable_hill_plateau.webp",
+      "sha256": "a67d39d877e51702a4a22ba08f81181b4593c1f60961eed48039be65403f04a7"
+    },
+    {
+      "id": "p2-wall",
+      "name": "遗迹残墙直段",
+      "type": "prop",
+      "size": [
+        446,
+        171
+      ],
+      "original": "L4-02A",
+      "archivePath": "assets/l4_02a_ruin_wall_straight.webp",
+      "sha256": "07863843734a540de992ac08e98115d6291d561853e1a7080a18f5fa7d331943"
+    },
+    {
+      "id": "p2-corner",
+      "name": "遗迹残墙转角",
+      "type": "prop",
+      "size": [
+        347,
+        340
+      ],
+      "original": "L4-02B",
+      "archivePath": "assets/l4_02b_ruin_wall_corner.webp",
+      "sha256": "36611bbc62f5520107887029e361547ddc51d94d3ac01157a714e7b4deeb44ce"
+    },
+    {
+      "id": "p2-slope",
+      "name": "岩坡碎石过渡",
+      "type": "prop",
+      "size": [
+        512,
+        352
+      ],
+      "gap": 9
+    }
+  ],
+  "packages": [
+    {
+      "mapId": "ancient-ruins-camp",
+      "version": "1.0.1",
+      "fingerprint": "8c00207220e932d49b1469052fddceef3638ea7b59c59b370446d038f9e8ecf7",
+      "ids": [
+        "p2-hill",
+        "p2-wall",
+        "p2-corner"
+      ],
+      "structure": "d60a90b99d217113ecbb05b010b3b9d2256a194a4397113993013e040dade75f"
+    },
+    {
+      "mapId": "cave-entrance-dungeon",
+      "version": "1.0.1",
+      "fingerprint": "456361e719b837c380bfe3747c4aa2e648137e4ae157dd3efa2f1a335798efb2",
+      "ids": [
+        "p2-hill"
+      ],
+      "structure": "ede82c124e69575a17f7c42f598ead6a0659583f13fc41e0a0ba6c0e734af9b0"
+    },
+    {
+      "mapId": "forest-ambush-bridge",
+      "version": "1.0.1",
+      "fingerprint": "d4695245743784865c8f0bcecd144c8b4e5e5c6d0523fac67176e4356f60c375",
+      "ids": [
+        "p2-hill"
+      ],
+      "structure": "39ebe994c801c6197cc4cfc03cb241db5a2966cdf967aa62a0db0d8f2939bce5"
+    },
+    {
+      "mapId": "harbor-warehouse",
+      "version": "1.0.0",
+      "fingerprint": "66afb08def911944ce27c778a27cb58353804bd71c86b9457a24c989ab0a7fc0",
+      "ids": [
+        "p2-rope",
+        "p2-capstan",
+        "p2-freight",
+        "p2-spices",
+        "p2-tarpaulin",
+        "p2-cutter",
+        "p2-lighter",
+        "p2-wharf"
+      ],
+      "structure": "2f9522fe9bec18130cf4173758a5d401b6a2a9ca25106e004beb4d61633c6ab2"
+    },
+    {
+      "mapId": "mountain-pass-fort",
+      "version": "1.0.0",
+      "fingerprint": "4ed3765f66c439bc1fa3511e821e6a6dd0f4e9f7e6483efd5f76cf3e8e1b75ad",
+      "ids": [
+        "p2-capstan",
+        "p2-freight",
+        "p2-ballista",
+        "p2-parapet"
+      ],
+      "structure": "72696cda60f00d55b11b925fdc054d07f607460ba7109664d567e1635f0e7cdf"
+    },
+    {
+      "mapId": "underground-temple",
+      "version": "1.0.0",
+      "fingerprint": "592e9a2f416f6b8b461042111aa16fdee22f90caa10bffee315c8a80b05866ea",
+      "ids": [
+        "p2-lotus",
+        "p2-rosette",
+        "p2-sunwheel",
+        "p2-parapet"
+      ],
+      "structure": "e798df2d99bedf86c3bc54be84ba91c6ac141ef31050eff167aa6887486f4eed"
+    }
+  ]
+}

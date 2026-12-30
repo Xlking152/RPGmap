@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "kind": "stair",
+  "policy": "appearance-only",
+  "mapId": "frontier-tavern-inn",
+  "name": "边境酒馆旅店 · 橡木梯",
+  "revision": 1,
+  "recipeId": "kit-stair-oak",
+  "index": "资源索引.json",
+  "packages": [
+    {
+      "version": "1.0.1",
+      "fingerprint": "4945cbe5de4e73c7565f17e159b0915a612439e2054c69ef42b2930065e30ac9",
+      "source": "maps/frontier-tavern-inn/map-source.json"
+    },
+    {
+      "version": "1.1.0",
+      "fingerprint": "e2db595d9485483906e48464f64e8a869522caffa6ab86ab3c9bd91c61f6e1f4",
+      "source": "maps/frontier-tavern-inn/1.1.0/map-source.json"
+    }
+  ],
+  "atlas": {
+    "origin": "top-left",
+    "order": "row-major",
+    "indexBase": 1,
+    "rows": 4,
+    "columns": 4,
+    "cell": "行-列",
+    "framePx": "图集缩略图框 [左, 上, 宽, 高]，原图等比居中",
+    "source": "按素材 ID 查询资源索引，保留原图与原包指纹。配方当前图的内容指纹随素材库更新。"
+  },
+  "assets": {
+    "cf-l4-tavern-stairs-down": {
+      "seq": 14, "page": "M01", "cell": "4-2", "framePx": [448, 1051, 210, 210],
+      "label": "酒馆石框梯 · 旧下楼", "pixels": [512, 288], "anchor": [0.5, 0.5],
+      "archivePath": "assets/l4_tavern_stairs_down.webp",
+      "sha256": "61e79f967ade37eb643d8b06bd8ea011aa2e248c934ab3434ebbb499ac9272e1"
+    },
+    "cf-l4-tavern-stairs-up": {
+      "seq": 15, "page": "M01", "cell": "4-3", "framePx": [791, 1051, 210, 210],
+      "label": "酒馆木梯 · 旧上楼", "pixels": [512, 288], "anchor": [0.5, 0.5],
+      "archivePath": "assets/l4_tavern_stairs_up.webp",
+      "sha256": "19e3f90a8019e93c3fa7ed890a92217c85fb710f2858f54b1b24a0ec2e5c1da1"
+    },
+    "kit-stair-oak": {
+      "seq": 142, "page": "M09", "cell": "4-2", "framePx": [448, 1051, 210, 210],
+      "label": "橡木梯 · 下层上行", "pixels": [512, 208], "anchor": [0.5, 0.5]
+    },
+    "kit-stair-oak-down": {
+      "seq": 143, "page": "M09", "cell": "4-3", "framePx": [791, 1051, 210, 210],
+      "label": "橡木梯 · 上层回望", "pixels": [512, 208], "anchor": [0.5, 0.5]
+    }
+  },
+  "slots": {
+    "texture": {
+      "objectId": "tavern-1f-stairs", "floorId": "L4-1",
+      "sourceId": "cf-l4-tavern-stairs-up", "assetId": "kit-stair-oak",
+      "pointer": "/interiorDecors/5/assetId", "rect": [8.5, 10.5, 3.4, 1.9],
+      "state": "lower", "action": "一层大厅上行至二层客房", "landing": [10.2, 11.4, 0]
+    },
+    "alternate": {
+      "objectId": "tavern-2f-stairs", "floorId": "L4-2",
+      "sourceId": "cf-l4-tavern-stairs-down", "assetId": "kit-stair-oak-down",
+      "pointer": "/interiorDecors/32/assetId", "rect": [8.5, 12.5, 3.4, 1.9],
+      "state": "upper", "action": "二层客房下行至一层大厅", "landing": [10.2, 13.5, 3]
+    }
+  },
+  "portal": {
+    "id": "portal-tavern-stairs-up", "kind": "floor", "name": "木楼梯（一层上二层）", "label": "上二楼客房",
+    "x": 10.2, "y": 11.4, "radiusMeters": 2.2, "bidirectional": true, "floorId": "L4-1", "stair": true,
+    "targetFloorId": "L4-2", "targetX": 10.2, "targetY": 13.5, "targetElevationMeters": 3
+  },
+  "states": {
+    "flightId": "stair:portal-tavern-stairs-up",
+    "intact": { "show": ["texture", "alternate"], "scope": "active-floor", "label": "各层显示对应梯面" },
+    "minor": { "use": "intact", "label": "轻伤仍可通行" },
+    "destroyed": { "show": [], "events": ["destroyedObjectIds", "clipHits"], "label": "整梯移除或梯段破口时两面和阴影同时隐藏" },
+    "restored": { "use": "intact", "label": "随修复或撤销恢复" },
+    "fallback": { "use": "sourceId", "scope": "pair", "label": "缺图、非官方来源、作者手改或指定原版时，两层保留原图" },
+    "ruleChange": { "autoApply": false, "label": "保留原判定，另由 GM 预览确认" }
+  },
+  "art": {
+    "style": "写实正交俯视 · 橡木踏步与铆钉 · 高端平台敞开",
+    "units": "地图左上为原点，向右为 +X，向下为 +Y。rect 为原装饰框，landing 为 [x, y, 高程]，单位米。",
+    "lowAnchor": [0.08, 0.5], "highAnchor": [0.9, 0.5],
+    "widthMeters": 1.5,
+    "upperOpening": {
+      "wallId": "tavern-2f-corridor-north-wall",
+      "fromHighMeters": 1.2, "gapMeters": 0.05,
+      "note": "从二层落点沿梯轴回退到走廊一侧，北沿 y = 12.30。只裁画面，保留承重楼板。"
+    },
+    "shadow": {
+      "type": "contact", "space": "map", "lightFrom": "north-west",
+      "direction": [0.78, 1], "offsetY": 0.09, "blur": 0.085, "color": "#241508", "opacity": 0.52
+    }
+  }
+}

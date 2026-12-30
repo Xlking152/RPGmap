@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "kind": "door",
+  "policy": "appearance-only",
+  "lift": true,
+  "note": "西侧垛墙与西南角堡间的正面升降闸。整片栅闸沿导槽收向上梁，开合共用固定框。整体破坏才显示残骸。沿用旧包的门洞、木质、生命值、高差与视线。",
+  "mapId": "mountain-pass-fort",
+  "version": "1.0.0",
+  "fingerprint": "4ed3765f66c439bc1fa3511e821e6a6dd0f4e9f7e6483efd5f76cf3e8e1b75ad",
+  "objectId": "fort-portcullis",
+  "hostFeatureId": "west-rampart",
+  "floorId": "L4-1",
+  "pointMeters": [39.75, 15.75],
+  "rectMeters": [39, 13.5, 1.5, 4.5],
+  "angle": 90,
+  "original": {
+    "closed": {
+      "id": "L4-05C",
+      "archivePath": "assets/l4_05c_door_closed.webp",
+      "sha256": "e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964"
+    },
+    "open": {
+      "id": "L4-05D",
+      "archivePath": "assets/l4_05d_door_open.webp",
+      "sha256": "eb6c8001952e14895fa5e6a1795d294eb41ebd2e66d11c5ab78b259b6e6b8cd4"
+    },
+    "groupSha256": "138a011194ac50f6ac3dc57c78ee24ab3be7091cca8416e83321f11186e1797a",
+    "shadow": "std-shadow-mid",
+    "material": "wood",
+    "maxHp": 40,
+    "blockingHeightMeters": 3
+  },
+  "states": {
+    "closed": "kit-fort-gate",
+    "open": "kit-fort-guides",
+    "broken": "kit-fort-wreck"
+  },
+  "pixels": {
+    "closed": [480, 192],
+    "open": [576, 192],
+    "broken": [576, 192]
+  }
+}

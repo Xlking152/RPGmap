@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -30,7 +30,7 @@ function chromePath() {
   return file;
 }
 
-function temporaryHost(resources, root) {
+function temporaryHost(resources, root, seedBundled) {
   const { serverPath, appDirectory } = benchmarkPackagePaths(resources);
   const gm = randomUUID(), manager = randomUUID();
   const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^RPGMAP_/i.test(k)));
@@ -41,7 +41,7 @@ function temporaryHost(resources, root) {
       stdio: ['ignore','pipe','pipe','ipc'], env: { ...cleanEnv,
         HOST:'127.0.0.1', PORT:'0', NODE_ENV:'test', RPGMAP_GM_SECRET:gm, RPGMAP_MANAGER_SECRET:manager,
         RPGMAP_DATA_DIR:path.join(root,'data'), RPGMAP_DISCOVERY_DIR:path.join(root,'discovery'),
-        RPGMAP_STATIC_DIR:appDirectory, RPGMAP_PUBLIC_DIR:appDirectory, RPGMAP_BUNDLED_MAPS_DIR:'' } });
+        RPGMAP_STATIC_DIR:appDirectory, RPGMAP_PUBLIC_DIR:appDirectory, RPGMAP_BUNDLED_MAPS_DIR:seedBundled?path.resolve(resources,'bundled-maps'):'' } });
     let log = '';
     child.stderr.resume();
     child.stdout.setEncoding('utf8').on('data', s => {
@@ -161,16 +161,30 @@ export async function openChrome(profile, {headless, width, height}) {
   } catch(e) { ws?.close(); if(chrome.exitCode===null)chrome.kill(); throw e; }
 }
 
-export async function withLocalGM({resources,mapFile,mode='visible',width=1920,height=1080,headless=false,
+export async function withLocalGM({resources,mapFile,sampleData,seedBundled=false,mode='visible',width=1920,height=1080,headless=false,
   ruleset={id:'pf1e',version:'1.0.0'}},test) {
+  if (sampleData && mapFile) throw Error('Use a saved fixture or import a map, not both');
+  const play=!!(mapFile||sampleData);
   const tmp=await realpath(tmpdir());
   const root=await mkdtemp(path.join(tmp,'rpgmap-p8-local-'));
   const label=randomUUID();
   await writeFile(path.join(root,'owner'),label,{flag:'wx'});
-  const host=temporaryHost(path.resolve(resources),root);
+  const host=temporaryHost(path.resolve(resources),root,seedBundled);
   let browser;
   try {
+    // Replay the snapshot and its operation log together. Never open the
+    // fixture itself as the host's writable data directory or copy symlinks.
+    if (sampleData) await cp(sampleData,path.join(root,'data'),{
+      recursive:true,errorOnExist:true,force:false,
+      async filter(file){
+        const stat=await lstat(file);
+        if (!stat.isDirectory()&&!stat.isFile()) throw Error('Invalid file in P8 sample data');
+        return true;
+      },
+    });
+    const started=performance.now();
     await host.start();
+    const startupMs=performance.now()-started;
     const map=mapFile?await host.activate(mapFile,ruleset):null;
     browser=await openChrome(path.join(root,'chrome'),{headless,width,height});
     const { send, invoke, evaluate }=browser;
@@ -181,9 +195,11 @@ export async function withLocalGM({resources,mapFile,mode='visible',width=1920,h
     await authorize();
     await send('Page.addScriptToEvaluateOnNewDocument',{source:
       'if(location.protocol==="http:"){localStorage.setItem("rpgmap.diagnostics.enabled","true");localStorage.setItem("rpgmap.diagnostics.rooms",'+JSON.stringify(mode)+')}'});
-    const enter=async()=>{
-      await send('Page.navigate',{url:host.origin+(mapFile?'/':'/setup')});
-      if (mapFile) {
+    const enter=async(query={})=>{
+      const target=new URL(play?'/':'/setup',host.origin);
+      target.search=new URLSearchParams(query);
+      await send('Page.navigate',{url:target.href});
+      if (play) {
         await waitFor(()=>evaluate('!!document.querySelector("#app")?.rpgMapApp?.multiplayer'),'game load');
         await invoke((a,gm)=>a.multiplayer.connect({requestedRole:'gm',name:'主持人',gmSecret:gm}),host.gm);
         await waitFor(()=>invoke(a=>a.multiplayer?.getStatus().connected && a.multiplayer.getStatus().session?.role==='gm'),'local GM');
@@ -208,7 +224,7 @@ export async function withLocalGM({resources,mapFile,mode='visible',width=1920,h
       return {shutdownMs:stopped-start,startupMs:ready-stopped,loadMs:performance.now()-ready,
         changedPort:previous!==host.origin};
     };
-    return await test({...browser,root,map,downloads,loadMs,api:host.api,enter,restartHost,headless});
+    return await test({...browser,root,map,downloads,startupMs,loadMs,api:host.api,enter,restartHost,headless});
   } finally {
     try { await browser?.close(); }
     finally {

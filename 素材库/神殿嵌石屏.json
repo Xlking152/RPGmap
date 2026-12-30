@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "kind": "door",
+  "policy": "appearance-only",
+  "slide": true,
+  "note": "北殿雕墙东端，石屏沿原门洞向右滑入东侧回廊墙，导轨、嵌饰石座固定。整体破坏后显示日轮与碎石。保留手动开关、东殿日轮、木质与原有通行视线。",
+  "mapId": "underground-temple",
+  "version": "1.0.0",
+  "fingerprint": "592e9a2f416f6b8b461042111aa16fdee22f90caa10bffee315c8a80b05866ea",
+  "objectId": "temple-veil",
+  "hostFeatureId": "sanctum-north",
+  "floorId": "L4-1",
+  "pointMeters": [26.25, 12.75],
+  "rectMeters": [24, 12, 4.5, 1.5],
+  "angle": 0,
+  "original": {
+    "closed": {
+      "id": "v4-l4-parapet",
+      "archivePath": "assets/v4-l4-parapet.webp",
+      "sha256": "0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc"
+    },
+    "open": {
+      "id": "L4-05D",
+      "archivePath": "assets/l4_05d_door_open.webp",
+      "sha256": "eb6c8001952e14895fa5e6a1795d294eb41ebd2e66d11c5ab78b259b6e6b8cd4"
+    },
+    "groupSha256": "50a3043d8869977be69b110e3daead5ff96e5251b74f68d0a95423b13e4e312b",
+    "shadow": "std-shadow-mid",
+    "material": "wood",
+    "maxHp": 40,
+    "blockingHeightMeters": 3
+  },
+  "states": {
+    "closed": "kit-temple-veil",
+    "open": "kit-temple-track",
+    "broken": "kit-temple-shards"
+  },
+  "pixels": {
+    "closed": [480, 192],
+    "open": [576, 192],
+    "broken": [576, 192]
+  }
+}

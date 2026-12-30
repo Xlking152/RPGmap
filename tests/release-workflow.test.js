@@ -68,6 +68,8 @@ test('fresh Windows runners exercise eleven upgrade paths against the exact rele
   assert.ok(upgrade);
   for (const required of [
     'needs: desktop-build', 'runs-on: windows-latest', 'fail-fast: false',
+    "previous: '4.4.0'", '2b0e60e89cbcd03b338fdf20e24d1faf5f1e18b6',
+    'RPGmap-Setup-4.4.0.exe', '07b3453788a88909a632cdaad289510d711a32d2cf65a975c733407d6d9ada56',
     "previous: '4.3.0'", '6b4b20d5666bbaef5fde97dc54dcdafe69a2a191',
     'RPGmap-Setup-4.3.0.exe', '118d1f5693a82fc8d33a8eb2f85e4b56abd3339e1d93f189a9d078cfd98cf5fa',
     "previous: '3.7.0'", 'c4c71f27a9f3c764ac83071e61cc0a06ccda4342',

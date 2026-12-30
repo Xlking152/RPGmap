@@ -8,8 +8,8 @@ import { blueprintStudioRequest } from '../deployment/local-server/blueprint-stu
 import { PROJECT_BYTES, outline, sizeOf, translate, validateProject } from '../src/map-editor/project.js';
 import { levelOf, STREET } from '../src/map-editor/storeys.js';
 import { projectMapSource } from '../src/map-editor/export.js';
-import { buildMapArchive, inspectMapArchive } from '../src/packages/map-archive.js';
-import { buildStandardMapFromSource, EDITOR_PROJECT_FILE, editorProjectReference } from './build-standard-map.mjs';
+import { buildMapArchive } from '../src/packages/map-archive.js';
+import { checkEditorArchive, buildStandardMapFromSource, EDITOR_PROJECT_FILE, editorProjectReference } from './build-standard-map.mjs';
 import { validateMapSource } from './validate-map-source.mjs';
 import { streetSample } from './map-blueprints-sample.mjs';
 
@@ -82,7 +82,7 @@ async function saveProject(p,out,write,info) {
     info.validation={ok,warnings,errors};
     if(!ok) throw Error('装配结果未通过源校验。');
     const bytes=buildMapArchive(source);
-    info.fingerprint=inspectMapArchive(bytes).fingerprint;
+    info.fingerprint=(await checkEditorArchive(bytes,source.metadata.composition)).fingerprint;
     await write(p.id+'-'+p.version+'.rpgmap',bytes);
     return {fingerprint:info.fingerprint};
   } catch(error) {

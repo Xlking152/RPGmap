@@ -173,7 +173,9 @@ export async function assembleProject(input,preview = false) {
       return path;
     };
     const table = (data.artAssets ??= {}).joinery ??= {};
-    table[o.id] = {closed:src(o.texture),open:src(o.alternate),...(o.leaf ? {leaf:src(o.leaf)} : {})};
+    table[o.id] = {closed:src(o.texture),open:src(o.alternate),
+      ...(o.lift ? {lift:true} : o.slide ? {slide:true} : o.leaf && {leaf:src(o.leaf)}),
+      ...(o.ruin && {broken:src(o.ruin)})};
   }
   data.independentSurfaceArt = true;
   includeEffects(data,source.openingFields);

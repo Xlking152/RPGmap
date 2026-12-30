@@ -2,7 +2,7 @@
 // This module runs on the host, inside the same transaction queue as play.
 // A preview is data-only. No cache entry is a substitute for a fresh check.
 import { randomUUID } from 'node:crypto';
-import { designReferences } from './design-files.mjs';
+import { designReferences, designVersion } from './design-files.mjs';
 import { sceneEdition } from '../../src/scene/design-references.js';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { assembleProject, buildProjectArchive } from '../../src/map-editor/export.js';
@@ -56,7 +56,7 @@ function buildLayout(layout) {
       ...(layout.versions?.size&&{adopted:Object.fromEntries([...layout.versions].sort(([a],[b])=>a.localeCompare(b)))})};
     // Content names are immutable. Two scenes using the same geometry can
     // share the verified files. Their combat and revision histories never mix.
-    const version='design-'+hash([composition,compiled.data,compiled.svg]).slice(0,32);
+    const version=designVersion(composition,compiled.data,compiled.svg);
     const data={...compiled.data,version};
     const map=prepareMapPackage({...data,svg:compiled.svg});
     return {compiled:{...compiled,data,metadata:{composition}},map};

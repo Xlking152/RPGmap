@@ -1,0 +1,11 @@
+{
+  "id": "kit-crypt-door",
+  "purpose": "密室石门 · 关闭",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2 · 密室石门",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": true
+}

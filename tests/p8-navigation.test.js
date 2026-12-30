@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import polygonClipping from 'polygon-clipping';
 import { createMovementAuthority } from '../src/movement/authority.js';
 import { createNavigationGrid, inspectDirectNavigationPath, NAVIGATION_CELL_FLAGS } from '../src/engine/navigation.js';
+import { buildCollisionField } from '../src/engine/wall-collision.js';
 import { deriveSceneState } from '../src/engine/state.js';
 
 const map = {
@@ -64,4 +66,68 @@ test('P8: intact wall apertures follow edited coordinates, closure, damage and r
   check([]);
   wall.geometry.points.forEach(p=>{p[0]-=6;});
   check([22]);
+});
+
+const box = (x, y, right, bottom) => [[x,y],[right,y],[right,bottom],[x,bottom]];
+
+// A field without the navigation cache always uses the original polygon
+// difference. Check both the exact ordered rings and which path did the work.
+function checkApertures(wall, cuts, fast, { damage = null, metersPerUnit = 0.5 } = {}) {
+  const features = [wall, ...cuts].map((points, i) => ({
+    id: i ? 'cut-' + i : 'host', geometry: { points },
+    category: i ? (i % 2 ? 'door' : 'window') : 'wall', hostFeatureId: i ? 'host' : null,
+    capabilities: { navigation: { blocks: true, damageCreatesPassage: true } },
+  }));
+  const base = { structures: features, mapPackage: { features }, metersPerUnit };
+  const scene = damage ? { clipHits: [{ featureId: 'host', polygon: damage }] } : {};
+  const field = cache => {
+    const regions = [];
+    buildCollisionField(base, scene, [], {}, () => ({open:true}), (_, r) => regions.push(r), cache);
+    return regions;
+  };
+  const reference = field(null);
+  const original = polygonClipping.difference;
+  let calls = 0;
+  try {
+    polygonClipping.difference = (...args) => { calls++; return original(...args); };
+    const cache = new WeakMap();
+    assert.deepEqual(field(cache), reference);
+    assert.equal(calls === 0, fast, JSON.stringify(cuts));
+    calls = 0;
+    assert.deepEqual(field(cache), reference);
+    assert.equal(calls === 0, !damage);
+  } finally { polygonClipping.difference = original; }
+}
+
+test('rectangular wall strips match exact door/window clipping for both axes, start vertices and winding', () => {
+  for (const transpose of [false, true]) for (const reverse of [false, true]) {
+    for (let offset = 0; offset < 4; offset++) {
+      const orient = ring => {
+        const order = ring.slice(offset).concat(ring.slice(0, offset));
+        if (reverse) order.reverse();
+        return transpose ? order.map(([x, y]) => [y,x]) : order;
+      };
+      // Deliberately unsorted openings separated by only 0.001 map units.
+      checkApertures(orient(box(3,14.1,15,15)), [
+        box(7.62,14.06,10.38,15.04), box(4.9,14.06,7.1,15.04), box(7.101,14.06,7.5,15.04),
+      ].map(orient), true);
+    }
+  }
+});
+
+test('partial, overlapping, high precision and damaged apertures keep general clipping and cache boundaries', () => {
+  const wall = box(0,3,20,4), through = box(2,2,6,5);
+  for (const cuts of [
+    [box(2,3,6,4)], [box(2,3.2,6,3.8)], [box(0,2,6,5)], [box(-1,2,25,5)],
+    [through,box(5,2,7,5)], [through,box(6,2,7,5)], [through,box(6.00000001,2,7,5)],
+    [[[3,2],[6,2],[5,5],[2,5]]], [[through,box(3,3.2,4,3.8),box(5,3.2,5.5,3.8)]],
+  ]) checkApertures(wall, cuts, false);
+  checkApertures([[0,3],[20,3],[19,4],[0,4]], [through], false);
+  checkApertures([[20,3],[-0,3],[0,4],[20,4]], [through], false);
+  checkApertures(wall, [through], false, { damage: box(12,2,14,5) });
+  for (const metersPerUnit of [0.001, 1, 1000]) {
+    checkApertures(box(-4,-2,8,-1.999), [box(0,-3,0.001,1)], true, { metersPerUnit });
+    checkApertures(box(-4,-2,8,-1.99999999), [box(0,-3,0.001,1)], false, { metersPerUnit });
+    checkApertures(box(1e7,3,1e7+10,4), [box(1e7+1,2,1e7+5,5)], false, { metersPerUnit });
+  }
 });

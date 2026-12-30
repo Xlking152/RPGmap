@@ -1,5 +1,5 @@
 import { throughWallOpening } from '../engine/opening-frame.js';
-import { projectDoorWear } from '../interaction/opening-art.js';
+import { drawOpening, openingSkin, projectDoorWear } from '../interaction/opening-art.js';
 import { mapArt } from './map-art.js';
 import { createFieldLayer } from '../effects/terrain-fields.js';
 import { createTerrainRims } from '../effects/terrain-rims.js';
@@ -27,8 +27,12 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
   if (!baseSvg) throw new Error('场景渲染器缺少底图 SVG');
   if (!mapPackage) throw new Error('场景渲染器缺少地图包');
   const doc = baseSvg.ownerDocument;
-  const landings = mapPackage.portals?.some(s => s.stairFeatureId)
-    ? [...baseSvg.querySelectorAll('[data-landing-for]')] : [];
+  // Match the flight identity used by walkingRoute. Old floor connectors
+  // have no feature, so both views belong to their shared stair proxy.
+  const flights = new Set();
+  for (const s of mapPackage.portals || []) if (s.stair) flights.add(s.stairFeatureId || 'stair:' + s.id);
+  const landings = flights.size ? [...baseSvg.querySelectorAll('[data-landing-for]')]
+    .filter(node => flights.has(node.getAttribute('data-landing-for')) && node.getAttribute('display') !== 'none') : [];
   // Keep references before prepareRoomDetails detaches off-screen interiors.
   const lamps = mapPackage.lights?.length ? [...baseSvg.querySelectorAll('[data-lamp-for]')] : [];
   const featureNodes = new Map();
@@ -173,12 +177,10 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
     ruinsLayer = baseSvg.querySelector('#layer-scene-ruins');
     if (!ruinsLayer) {
       ruinsLayer = svgNode('g', { id: 'layer-scene-ruins', 'data-layer': 'scene-ruins', 'pointer-events': 'none' });
-      const structures = surfaces || baseSvg.querySelector('#layer-destructible') || baseSvg.querySelector('#layer-l4') || baseSvg.querySelector('[data-layer="structure"]');
-      if (structures) structures.parentNode.insertBefore(ruinsLayer, structures);
-      else {
-        const labels = baseSvg.querySelector('#layer-labels');
-        if (labels) labels.parentNode.insertBefore(ruinsLayer, labels); else baseSvg.append(ruinsLayer);
-      }
+      const before = surfaces || baseSvg.querySelector('#layer-destructible') || baseSvg.querySelector('#layer-l4') ||
+        baseSvg.querySelector('[data-layer="structure"]') || baseSvg.querySelector('#layer-labels');
+      if (before) before.parentNode.insertBefore(ruinsLayer,before);
+      else baseSvg.append(ruinsLayer);
     }
     floodLayer = baseSvg.querySelector('#layer-flood');
     if (!floodLayer) {
@@ -228,11 +230,17 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
     return node;
   }
 
+  const rubbleKey = ({material}) => material === 'wood' || material === 'fragile' ? 'rubbleWood' : 'rubbleStone';
   function texture(feature, bounds, severe = false) {
     const group = svgNode('g', { class: severe ? 'scene-ruin-texture scene-ruin-texture-severe' : 'scene-ruin-texture' });
-    const isWood = feature?.material === 'wood' || feature?.material === 'fragile';
-    const decalKey = isWood ? 'rubbleWood' : 'rubbleStone';
-    const decalUrl = feature?.id !== 'scene-ground' ? resolveDecalUrl(decalKey) : null;
+    // The feature is hidden after destruction. Its debris belongs in this
+    // masked layer, aligned to the door axis, never on top of a terrain cut.
+    if (!severe && feature.category === 'door') {
+      const skin = openingSkin(featureNode(feature.id),feature,mapPackage.artAssets);
+      if (skin?.broken && drawOpening(group,feature.geometry.points,'broken',false,feature.interaction?.widthEdgeFirst,skin)) return group;
+    }
+    const decalKey = rubbleKey(feature);
+    const decalUrl = feature.id !== 'scene-ground' && resolveDecalUrl(decalKey);
     if (decalUrl) {
       const bw = Math.max(0.8, bounds.maxX - bounds.minX);
       const bh = Math.max(0.8, bounds.maxY - bounds.minY);
@@ -377,11 +385,11 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
   function updateRuin(feature, damage, index) {
     // Event IDs identify authority history, not pixels. Whole ordinary damage
     // does not need its old ordinary local hits in the display signature.
-    const hasRubbleDecal = resolveDecalUrl(feature?.material === 'wood' || feature?.material === 'fragile' ? 'rubbleWood' : 'rubbleStone');
-    const signature = JSON.stringify({ damage: { whole: damage.whole, severeWhole: damage.severeWhole, cut: damage.cut,
-      hits: damage.hits.filter(hit => !damage.whole || hit.severe)
-        .map(hit => ({ polygon: hit.polygon, severe: hit.severe, cut: hit.cut, shared: hit.shared })) }, normal: resolveRuinsResource(feature, mapPackage.artAssets),
-      severe: resolveRuinsResource(feature, mapPackage.artAssets, true), d: hasRubbleDecal });
+    const hasRubbleDecal = resolveDecalUrl(rubbleKey(feature));
+    const signature = JSON.stringify([damage.whole, damage.severeWhole, damage.cut,
+      damage.hits.filter(hit => !damage.whole || hit.severe)
+        .map(hit => [hit.polygon, hit.severe, hit.cut, hit.shared]),
+      resolveRuinsResource(feature,mapPackage.artAssets), resolveRuinsResource(feature,mapPackage.artAssets,true), hasRubbleDecal]);
     const existing = ruinRecords.get(feature.id);
     if (existing?.signature === signature) { reusedObjectCount++; return; }
     const cached = inactiveRuins.get(feature.id);
@@ -1205,10 +1213,15 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
       previousAssets = mapPackage.artAssets;
     }
     if (lamps.length) {
-      const lit = new Set((getLights?.() ?? mapPackage.lights).filter(l=>l.state==='lit').map(l=>l.id));
+      const lit = new Map();
+      for (const light of getLights?.() ?? mapPackage.lights) if (light.state==='lit') lit.set(light.id,light);
       for (const id of fieldState.destroyedLightIds) lit.delete(id);
       for (const node of lamps) {
-        const on=lit.has(node.getAttribute('data-lamp-for'));
+        // Old freestanding lights can be moved away from the pictured fixture.
+        const light=lit.get(node.getAttribute('data-lamp-for')), at=node.getAttribute('data-lamp-at');
+        const fixture=node.getAttribute('data-lamp-fixture');
+        const on=light && (!at || at===[light.floorId,light.x,light.y].join()) &&
+          (!fixture || fixture===[light.attachedFeatureId,light.fixtureAssetId].join());
         if (node.children.length!==2 || node.children[on?1:0].getAttribute('display')==='none') continue;
         node.children[on?1:0].setAttribute('display','none');
         node.children[on?0:1].removeAttribute('display');

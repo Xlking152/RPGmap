@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mapId": "editor-p8-city100",
+  "projectVersion": "1.0.2",
+  "blueprintId": "east-loft",
+  "fromVersion": 1,
+  "version": 2,
+  "sourceId": "upper-bed",
+  "label": "东院 · 夹楼二层雕花拔步床",
+  "floorId": "level-02",
+  "coordinates": "夹楼母版左上角为原点，单位米，向右和向下为正。仅平移家具，保留原有尺寸、朝向、贴图和破损状态。",
+  "move": [-6.75, -0.375],
+  "override": {
+    "lot": 14,
+    "localVersion": "1.0.3",
+    "projectVersion": "1.0.4",
+    "version": 3,
+    "localMove": [2.625, 0],
+    "masterMove": [0.75, 0],
+    "coordinates": "两次位移分别以 v2 的床位为起点。第 14 户在床位冲突中保留本栋，继续关联母版。"
+  },
+  "assetId": "se-l4-song-bed-carved",
+  "atlas": { "seq": 209, "page": "M14", "cell": "1-1", "framePx": [105, 154, 210, 210] },
+  "originalBed": {
+    "id": "upper-bed", "label": "雕花拔步床", "kind": "ground", "terrain": "prop", "textureMode": "contain",
+    "texture": "img-13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499",
+    "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+    "buildingId": "east-house", "points": [[7.8, 1.575], [10.8, 1.575], [10.8, 3.825], [7.8, 3.825]], "floorId": "level-02"
+  },
+  "landing": "stairs",
+  "instances": "百户朱漆楼梯.json"
+}

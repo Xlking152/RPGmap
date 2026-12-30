@@ -503,14 +503,23 @@ export function createTokenRendererSystem() {
         summary.hidden = false;
       }
 
+      const motionClock = () => windowNode.performance?.now?.() ?? performance.now();
+      let frameStamp, frameClock;
       function beginSegment(motion, target) {
         motion.from = normalizeTokenPoint(visualPoints.get(motion.id) || motion.from || target);
         motion.target = normalizeTokenPoint(target);
-        motion.startedAt = windowNode.performance?.now?.() ?? performance.now();
+        motion.startedAt = motionClock();
         motion.duration = tokenMoveDuration(motion.from, motion.target);
         const step = timestamp => {
           if (destroyed || animations.get(motion.id) !== motion) return;
-          const elapsed = Math.max(0, (Number(timestamp) || 0) - motion.startedAt);
+          // A busy main thread can receive a frame stamped before this move
+          // started. Sample the same clock as startedAt on entry, sharing one
+          // instant across all tokens in this frame.
+          if (timestamp !== frameStamp || !Number.isFinite(timestamp)) {
+            frameStamp = timestamp;
+            frameClock = motionClock();
+          }
+          const elapsed = Math.max(0, frameClock - motion.startedAt);
           const progress = motion.duration > 0 ? Math.min(1, elapsed / motion.duration) : 1;
           const point = interpolateTokenPoint(motion.from, motion.target, progress) || motion.target;
           visualPoints.set(motion.id, point);

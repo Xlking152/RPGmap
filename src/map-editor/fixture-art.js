@@ -1,5 +1,13 @@
 // Small map-space glyphs. The editor creates SVG elements and the validated
 // package painter serialises exactly the same primitives.
+export function fixtureMarkup(fixture,points,down,resolve) {
+  let svg='';
+  drawFixture(fixture,points,(tag,attrs)=>{
+    svg+='<'+tag+' '+Object.entries(attrs).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>';
+  },down,resolve);
+  return svg;
+}
+
 export function drawFixture(o,points,add,down=false,resolve) {
   if (o.texture && resolve) {
     const light = o.kind==='light';

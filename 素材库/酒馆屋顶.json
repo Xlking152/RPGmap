@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mapId": "frontier-tavern-inn",
+  "floorId": "L4-roof",
+  "zoneId": "tavern-main-roof",
+  "policy": "appearance-only",
+  "assetId": "cf-l4-tavern-roof-cutout",
+  "archivePath": "assets/l4_tavern_roof_cutout.webp",
+  "sha256": "b04dc06637f3b801a264c6f279e05b4f8ef426bb9f9969f5bbbabd99abe9d3e2",
+  "groupSha256": "0f726474fef4e362a19809d79865c3c43a1d520839af669c943fc84862555819",
+  "rectMeters": [5.6, 5.6, 24.8, 14.3],
+  "includesChimney": true,
+  "duplicate": { "objectId": "tavern-roof-chimney", "rectMeters": [18.6, 7, 2, 1.8] },
+  "note": "官方旧图已在木瓦屋面画入石烟囱。只在原包与屋面组均匹配时省略重复的矢量装饰。组摘要取归档中从屋顶图层起始标签到对应结束标签的完整 UTF-8 文本。"
+}

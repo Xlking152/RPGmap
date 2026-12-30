@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "kind": "stair",
+  "policy": "appearance-only",
+  "mapId": "editor-p8-city100",
+  "name": "百户长战役 · 东院 · 100 户混合街区 · 朱漆楼梯",
+  "revision": 1,
+  "recipeId": "kit-stair-rose",
+  "index": "资源索引.json",
+  "packages": [
+    {
+      "version": "1.0.0",
+      "fingerprint": "a2c7d46046723b8c3873c8a028b5b2899bf4a2adefd53de3cf8878711795ad91"
+    }
+  ],
+  "normalizedLoft": {
+    "source": "百户夹楼.json",
+    "note": "将楼梯外观还原为原包朱漆双面，版本归一至原包 1.0.0 后核对完整内容。整图导出有 468 项夹楼归属升版，战役仅采用 18 张二层床。",
+    "export": "dde0b80a279ac202e3956a814eff4f2a6b35c8ec10f7a335a967330fed0e0b79",
+    "adopted": "ea19c96cfee5fac763b40234322bf3ca9377cee380ee20dae695bf0d761aada0",
+    "layouts": {
+      "note": "先逐项核对归属和战役采用记录，再仅在校验副本中将夹楼归属版本统一到 v2。每种床位布局的整图和战役共用同一份完整凭据。",
+      "local": "b97ff7f9966ec3e4c0b927a122af424f16043d390f0ca544943336bd3d726a80",
+      "retained": "eca2d2e75596deddef901d55f583a679e46b3fcf38aee8902dfdc2cdd031d604",
+      "uniform": "c206ebf1cb36d16dc45c5e4eb6742df9b99042e1accc38f5acc90586b43aface"
+    },
+    "priorArtVersion": "1.0.1",
+    "directStone": {
+      "note": "旧战役一次采用夹楼 v3 时，核对第 14 户已登记的两面手改石阶。这里保留当时原图的内容指纹，后续公共换图不改写。",
+      "recipeId": "kit-stair-stone",
+      "texture": "8e74b0f4e108e858b819ab29648cf4a8759fc2b9252e633cde2789b4fc4cdfdd",
+      "alternate": "41a228c5d31d304953a20a642db92c41696d31610cda1c100354e439abb349f1"
+    }
+  },
+  "atlas": {
+    "origin": "top-left",
+    "order": "row-major",
+    "indexBase": 1,
+    "rows": 4,
+    "columns": 4,
+    "cell": "行-列",
+    "framePx": "图集缩略图框 [左, 上, 宽, 高]，原图等比居中",
+    "source": "sha256 和 archivePath 对应百户原包。当前配方按素材 ID 查询编辑器目录。"
+  },
+  "assets": {
+    "kit-stair-rose": {
+      "seq": 144, "page": "M09", "cell": "4-4", "framePx": [1134, 1051, 210, 210],
+      "label": "朱漆楼梯 · 下层上行", "pixels": [512, 208], "anchor": [0.5, 0.5],
+      "archivePath": "assets/img-f53be936e76e01625c3c06fca907771c91d60aa81d47ceca8448a246b1506cf9.webp",
+      "sha256": "f53be936e76e01625c3c06fca907771c91d60aa81d47ceca8448a246b1506cf9"
+    },
+    "kit-stair-rose-down": {
+      "seq": 145, "page": "M10", "cell": "1-1", "framePx": [105, 154, 210, 210],
+      "label": "朱漆楼梯 · 上层回望", "pixels": [512, 208], "anchor": [0.5, 0.5],
+      "archivePath": "assets/img-80881e16d679bc5c51b0986f5d15c436016a4aa7be88a77dcccaf4e176c4c467.webp",
+      "sha256": "80881e16d679bc5c51b0986f5d15c436016a4aa7be88a77dcccaf4e176c4c467"
+    }
+  },
+  "slots": {
+    "texture": {
+      "assetId": "kit-stair-rose", "sourceId": "kit-stair-rose",
+      "floorId": "L4-1", "elevationMeters": 0, "state": "lower", "action": "一层上行至夹楼"
+    },
+    "alternate": {
+      "assetId": "kit-stair-rose-down", "sourceId": "kit-stair-rose-down",
+      "floorId": "level-02", "elevationMeters": 3, "state": "upper", "action": "夹楼下行至一层"
+    }
+  },
+  "blueprint": { "id": "east-loft", "version": 1, "sourceId": "stairs" },
+  "editor": {
+    "grid": { "cols": 120, "rows": 160, "meters": 1.5, "origin": [0.75, 0.55] },
+    "floors": [{ "id": "L4-1", "n": 1, "height": 3 }, { "id": "level-02", "n": 2, "height": 3 }],
+    "sampleKey": "aa5cee9f08d6b6a36f1fce5386933cbd8e47d335e393d924296ffa4e42aa8eed",
+    "buildingId": "east-house", "start": [9, 6.8], "end": [9, 2.3]
+  },
+  "shape": { "width": 1.8, "rise": "straight", "returnGap": 0.3 },
+  "instances": [
+    {
+      "lot": 14, "objectId": "loft-3-1-stairs", "ownerId": "loft-3-1", "buildingId": "loft-3-1-east-house",
+      "portalId": "flight-loft-3-1-stairs", "pointer": "/objects/626", "start": [66, 35.8], "end": [66, 31.3]
+    },
+    {
+      "lot": 24, "objectId": "loft-3-2-stairs", "ownerId": "loft-3-2", "buildingId": "loft-3-2-east-house",
+      "portalId": "flight-loft-3-2-stairs", "pointer": "/objects/652", "start": [66, 59.8], "end": [66, 55.3]
+    },
+    {
+      "lot": 34, "objectId": "loft-3-3-stairs", "ownerId": "loft-3-3", "buildingId": "loft-3-3-east-house",
+      "portalId": "flight-loft-3-3-stairs", "pointer": "/objects/678", "start": [66, 83.8], "end": [66, 79.3]
+    },
+    {
+      "lot": 44, "objectId": "loft-3-4-stairs", "ownerId": "loft-3-4", "buildingId": "loft-3-4-east-house",
+      "portalId": "flight-loft-3-4-stairs", "pointer": "/objects/704", "start": [66, 107.8], "end": [66, 103.3]
+    },
+    {
+      "lot": 54, "objectId": "loft-3-5-stairs", "ownerId": "loft-3-5", "buildingId": "loft-3-5-east-house",
+      "portalId": "flight-loft-3-5-stairs", "pointer": "/objects/730", "start": [66, 131.8], "end": [66, 127.3]
+    },
+    {
+      "lot": 64, "objectId": "loft-3-6-stairs", "ownerId": "loft-3-6", "buildingId": "loft-3-6-east-house",
+      "portalId": "flight-loft-3-6-stairs", "pointer": "/objects/756", "start": [66, 155.8], "end": [66, 151.3]
+    },
+    {
+      "lot": 74, "objectId": "loft-3-7-stairs", "ownerId": "loft-3-7", "buildingId": "loft-3-7-east-house",
+      "portalId": "flight-loft-3-7-stairs", "pointer": "/objects/782", "start": [66, 179.8], "end": [66, 175.3]
+    },
+    {
+      "lot": 84, "objectId": "loft-3-8-stairs", "ownerId": "loft-3-8", "buildingId": "loft-3-8-east-house",
+      "portalId": "flight-loft-3-8-stairs", "pointer": "/objects/808", "start": [66, 203.8], "end": [66, 199.3]
+    },
+    {
+      "lot": 94, "objectId": "loft-3-9-stairs", "ownerId": "loft-3-9", "buildingId": "loft-3-9-east-house",
+      "portalId": "flight-loft-3-9-stairs", "pointer": "/objects/834", "start": [66, 227.8], "end": [66, 223.3]
+    },
+    {
+      "lot": 17, "objectId": "loft-6-1-stairs", "ownerId": "loft-6-1", "buildingId": "loft-6-1-east-house",
+      "portalId": "flight-loft-6-1-stairs", "pointer": "/objects/1217", "start": [120, 35.8], "end": [120, 31.3]
+    },
+    {
+      "lot": 27, "objectId": "loft-6-2-stairs", "ownerId": "loft-6-2", "buildingId": "loft-6-2-east-house",
+      "portalId": "flight-loft-6-2-stairs", "pointer": "/objects/1243", "start": [120, 59.8], "end": [120, 55.3]
+    },
+    {
+      "lot": 37, "objectId": "loft-6-3-stairs", "ownerId": "loft-6-3", "buildingId": "loft-6-3-east-house",
+      "portalId": "flight-loft-6-3-stairs", "pointer": "/objects/1269", "start": [120, 83.8], "end": [120, 79.3]
+    },
+    {
+      "lot": 47, "objectId": "loft-6-4-stairs", "ownerId": "loft-6-4", "buildingId": "loft-6-4-east-house",
+      "portalId": "flight-loft-6-4-stairs", "pointer": "/objects/1295", "start": [120, 107.8], "end": [120, 103.3]
+    },
+    {
+      "lot": 57, "objectId": "loft-6-5-stairs", "ownerId": "loft-6-5", "buildingId": "loft-6-5-east-house",
+      "portalId": "flight-loft-6-5-stairs", "pointer": "/objects/1321", "start": [120, 131.8], "end": [120, 127.3]
+    },
+    {
+      "lot": 67, "objectId": "loft-6-6-stairs", "ownerId": "loft-6-6", "buildingId": "loft-6-6-east-house",
+      "portalId": "flight-loft-6-6-stairs", "pointer": "/objects/1347", "start": [120, 155.8], "end": [120, 151.3]
+    },
+    {
+      "lot": 77, "objectId": "loft-6-7-stairs", "ownerId": "loft-6-7", "buildingId": "loft-6-7-east-house",
+      "portalId": "flight-loft-6-7-stairs", "pointer": "/objects/1373", "start": [120, 179.8], "end": [120, 175.3]
+    },
+    {
+      "lot": 87, "objectId": "loft-6-8-stairs", "ownerId": "loft-6-8", "buildingId": "loft-6-8-east-house",
+      "portalId": "flight-loft-6-8-stairs", "pointer": "/objects/1399", "start": [120, 203.8], "end": [120, 199.3]
+    },
+    {
+      "lot": 97, "objectId": "loft-6-9-stairs", "ownerId": "loft-6-9", "buildingId": "loft-6-9-east-house",
+      "portalId": "flight-loft-6-9-stairs", "pointer": "/objects/1425", "start": [120, 227.8], "end": [120, 223.3]
+    }
+  ],
+  "states": {
+    "intact": ["texture", "alternate"],
+    "destroyed": "两层按原梯段破坏记录隐藏，沿用原场景的地面与残骸。",
+    "restored": "修复或撤销后恢复本户当前采用的整套外观。",
+    "fallback": "原包或实例不匹配、任一面被手改、配套不全或指定原版时，保留相应原图对。",
+    "ruleChange": "落点、通行、楼板和破坏判定沿用原场景。规则修正另由 GM 预览确认。"
+  },
+  "art": {
+    "style": "写实正交俯视 · 朱漆木踏步与铜饰 · 高端平台敞开",
+    "units": "地图左上为原点，向右为 +X，向下为 +Y。start 为一层起点，end 为夹楼落点，单位米。lot 为按街区从上到下、从左到右编排的户号。pointer 指向原工程对象。",
+    "lowAnchor": [0, 0.5], "highAnchor": [1, 0.5],
+    "widthMeters": 1.8,
+    "shadow": {
+      "type": "contact", "space": "map", "lightFrom": "north-west",
+      "direction": [0.78, 1], "offsetY": 0.09, "blur": 0.085, "color": "#241508", "opacity": 0.52
+    }
+  }
+}

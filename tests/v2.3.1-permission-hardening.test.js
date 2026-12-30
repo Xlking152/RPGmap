@@ -114,7 +114,7 @@ test('Token controllers still receive private runtime data without requiring Act
 test('Feature enter and exit permissions use token.move instead of Actor ownership', () => {
   const source = readFileSync(new URL('../src/interaction/system.js', import.meta.url), 'utf8');
   const start = source.indexOf('function actionPermission(action, tokenId)');
-  const end = source.indexOf('function syncFeatureVisualState()', start);
+  const end = source.indexOf('function syncFeatureVisualState(', start);
   assert.ok(start >= 0 && end > start);
   const permissionBlock = source.slice(start, end);
 

@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "kind": "light",
+  "policy": "appearance-only",
+  "mapId": "frontier-tavern-inn",
+  "note": "只为登记酒馆的 11 盏独立灯切换外观，保留原有范围、状态和权限。坐标单位为米。核对原装饰组后从编辑器目录读亮灭套图。candle-glow 原本只有光晕和亮点。surfaceId 只决定绘制顺序，不绑定光源或改变通行和破坏规则。",
+  "shadow": {
+    "profile": "low", "space": "map", "direction": [0.78, 1],
+    "offsetY": 0.05, "blur": 0.045, "color": "#14100a", "opacity": 0.42
+  },
+  "corridor": {
+    "wall": "tavern-2f-corridor-north-wall",
+    "returnWall": "tavern-2f-partition-204-west"
+  },
+  "pairs": {
+    "cf-l4-nightstand-candle": {
+      "offId": "cf-l4-nightstand-candle-off",
+      "archivePath": "assets/l4_cf_nightstand_candle.webp",
+      "sha256": "f88287fb9f56cabc8d1effba97c29acc7d904a81cf69addb523ff4837f541967",
+      "pixels": [256, 256]
+    },
+    "cf-l4-tavern-hearth-stone": {
+      "offId": "cf-l4-tavern-hearth-stone-off",
+      "archivePath": "assets/l4_tavern_hearth_stone.webp",
+      "sha256": "2099ade4dcb5fe582df55cc507c5c33cb93b984ca4966fd5ee6547b3dda27f30",
+      "pixels": [512, 320]
+    },
+    "kit-candles": {
+      "source": "candle-glow",
+      "offId": "kit-candles-off",
+      "pixels": [192, 192]
+    },
+    "kit-lantern": {
+      "source": "candle-glow",
+      "offId": "kit-lantern-off",
+      "pixels": [192, 192]
+    }
+  },
+  "lights": [
+    {
+      "objectId": "tavern-2f-r201-stand",
+      "lightId": "tavern-2f-r201-candle",
+      "assetId": "cf-l4-nightstand-candle",
+      "floorId": "L4-2",
+      "pointMeters": [9.38, 7.62],
+      "rectMeters": [8.75, 7, 1.05, 1.05],
+      "groupSha256": "939a4477043347b9a79178d5593f4b9556f0529fa3fe03368849aab6df570fd3"
+    },
+    {
+      "objectId": "tavern-2f-r202-stand",
+      "lightId": "tavern-2f-r202-candle",
+      "assetId": "cf-l4-nightstand-candle",
+      "floorId": "L4-2",
+      "pointMeters": [17.38, 7.62],
+      "rectMeters": [16.7, 7, 1.05, 1.05],
+      "groupSha256": "f9984817e406d4f354205bfdcfc8c0689a3ffaa7079bc20ed64956f3521cb21e"
+    },
+    {
+      "objectId": "tavern-2f-r203-stand",
+      "lightId": "tavern-2f-r203-candle",
+      "assetId": "cf-l4-nightstand-candle",
+      "floorId": "L4-2",
+      "pointMeters": [25.02, 7.62],
+      "rectMeters": [24.75, 7, 1.05, 1.05],
+      "groupSha256": "c7be123ac666b4718441f87a8c66f3bb59548b85fb644213a9149dd5c3545733"
+    },
+    {
+      "objectId": "tavern-2f-r204-stand",
+      "lightId": "tavern-2f-r204-candle",
+      "assetId": "cf-l4-nightstand-candle",
+      "floorId": "L4-2",
+      "pointMeters": [26.02, 17.78],
+      "rectMeters": [25.6, 17.05, 1.05, 1.05],
+      "groupSha256": "09e2655ee666f8348051a25381470a7c24391f60c97856c6caf1c58a845f3644"
+    },
+    {
+      "objectId": "tavern-1f-hearth-pad",
+      "lightId": "tavern-1f-hearth-light",
+      "assetId": "cf-l4-tavern-hearth-stone",
+      "floorId": "L4-1",
+      "pointMeters": [19.6, 8],
+      "rectMeters": [18, 6.9, 3.2, 2.1],
+      "glowClip": {
+        "objectId": "tavern-1f-wood-floor",
+        "rectMeters": [6.8, 6.8, 22.4, 11.9]
+      },
+      "groupSha256": "549f81afd5f9668d279174aee0e034c45dfc0a2147a830379dea8a99d51a9924",
+      "overlay": {
+        "objectId": "decor-hearth-fire",
+        "assetId": "L4-05G",
+        "archivePath": "assets/l4_05g_stone_campfire.webp",
+        "sha256": "b53782705efe39a5259648928b44f68ab4cfe759be134eb1591ae308b73ce3ff",
+        "groupSha256": "7c3ef429b8625aa8c8c7bf01ef930d168deb248efebfe5f2a40dc3efe6d54156"
+      }
+    },
+    {
+      "objectId": "tavern-1f-t1-candle",
+      "lightId": "tavern-1f-t1-light",
+      "assetId": "kit-candles",
+      "floorId": "L4-1",
+      "surfaceId": "tavern-table-1",
+      "pointMeters": [10.2, 15.3],
+      "rectMeters": [9.95, 15.05, 0.5, 0.5],
+      "groupSha256": "4e17a2619a39a0b99590079c1474c7ea5756e85cebf359f2d5fbf4b23ed57b55"
+    },
+    {
+      "objectId": "tavern-1f-t2-candle",
+      "lightId": "tavern-1f-t2-light",
+      "assetId": "kit-candles",
+      "floorId": "L4-1",
+      "surfaceId": "tavern-table-2",
+      "pointMeters": [14.7, 15.3],
+      "rectMeters": [14.45, 15.05, 0.5, 0.5],
+      "groupSha256": "e5aecabd3a9d948329999d44813660178c80b03eff3cb8bd0dd1b407fa70ce5e"
+    },
+    {
+      "objectId": "tavern-1f-t5-candle",
+      "lightId": "tavern-1f-t5-light",
+      "assetId": "kit-candles",
+      "floorId": "L4-1",
+      "surfaceId": "tavern-table-5",
+      "pointMeters": [20.3, 14.3],
+      "rectMeters": [20.05, 14.05, 0.5, 0.5],
+      "groupSha256": "066e1f55f275b63569dcdad9c338d98b702eb4e53ec8139af95d53f46d96ab15"
+    },
+    {
+      "objectId": "tavern-1f-bar-candle",
+      "lightId": "tavern-1f-bar-light",
+      "assetId": "kit-lantern",
+      "floorId": "L4-1",
+      "surfaceId": "tavern-counter",
+      "pointMeters": [24.6, 10.8],
+      "rectMeters": [24, 10.475, 0.65, 0.65],
+      "groupSha256": "bc9ee7a92c0142c2a877dbb980f3925ff3c595f6a3b4651bb19103228bc290a5"
+    },
+    {
+      "objectId": "tavern-2f-hall-glow-w",
+      "lightId": "tavern-2f-hall-light-w",
+      "assetId": "kit-lantern",
+      "floorId": "L4-2",
+      "pointMeters": [15, 13.25],
+      "bracketMeters": [15, 12.18],
+      "rectMeters": [14.675, 12.925, 0.65, 0.65],
+      "groupSha256": "8afb5c2d22231d1e4f972a09d248abcee6e41f6c5453e8f09b8b91b8e2022798"
+    },
+    {
+      "objectId": "tavern-2f-hall-glow-e",
+      "lightId": "tavern-2f-hall-light-e",
+      "assetId": "kit-lantern",
+      "floorId": "L4-2",
+      "pointMeters": [22.8, 13.25],
+      "bracketMeters": [22.8, 12.18],
+      "rectMeters": [22.475, 12.925, 0.65, 0.65],
+      "groupSha256": "c5ed2304291b2a12fcf5e02930feb5bbcce7a3ee3ba554773aa47da919cc3ad2"
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+[
+  {
+    "schemaVersion": 1,
+    "kind": "light",
+    "policy": "appearance-only",
+    "source": "attached-feature",
+    "note": "港口 7 盏、哨堡 8 盏。仅切换外观，沿用原低阴影和原破坏图。",
+    "assetId": "v4-l4-beacon",
+    "offId": "v4-l4-beacon-off",
+    "ruinAssetId": "v4-l3-beacon",
+    "pixels": [128, 128],
+    "archivePath": "assets/v4-l4-beacon.webp",
+    "sha256": "475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+    "shadow": {
+      "profile": "low",
+      "space": "map",
+      "archiveFilter": "std-shadow-low",
+      "direction": [0.14, 0.18],
+      "offsetY": 0.18,
+      "blur": 0.14,
+      "color": "#14100a",
+      "opacity": 0.34
+    },
+    "packages": [
+      {
+        "mapId": "harbor-warehouse",
+        "version": "1.0.0",
+        "fingerprint": "66afb08def911944ce27c778a27cb58353804bd71c86b9457a24c989ab0a7fc0",
+        "rawBlocksMovement": true,
+        "blocksMovement": false,
+        "lights": [
+          {
+            "objectId": "brazier-1",
+            "lightId": "auto-light-brazier-1",
+            "floorId": "L4-1",
+            "pointMeters": [38.75, 6],
+            "rectMeters": [38, 5.25, 1.5, 1.5]
+          },
+          {
+            "objectId": "brazier-2",
+            "lightId": "auto-light-brazier-2",
+            "floorId": "L4-1",
+            "pointMeters": [38.75, 31.5],
+            "rectMeters": [38, 30.75, 1.5, 1.5]
+          },
+          {
+            "objectId": "brazier-3",
+            "lightId": "auto-light-brazier-3",
+            "floorId": "L4-1",
+            "pointMeters": [13.25, 25.75],
+            "rectMeters": [12.5, 25, 1.5, 1.5]
+          },
+          {
+            "objectId": "brazier-4",
+            "lightId": "auto-light-brazier-4",
+            "floorId": "L4-1",
+            "pointMeters": [22.5, 10.5],
+            "rectMeters": [21.75, 9.75, 1.5, 1.5]
+          },
+          {
+            "objectId": "brazier-5",
+            "lightId": "auto-light-brazier-5",
+            "floorId": "L4-1",
+            "pointMeters": [31.75, 17.25],
+            "rectMeters": [31, 16.5, 1.5, 1.5]
+          },
+          {
+            "objectId": "brazier-6",
+            "lightId": "auto-light-brazier-6",
+            "floorId": "L4-1",
+            "pointMeters": [5.75, 34.5],
+            "rectMeters": [5, 33.75, 1.5, 1.5]
+          },
+          {
+            "objectId": "brazier-7",
+            "lightId": "auto-light-brazier-7",
+            "floorId": "L4-1",
+            "pointMeters": [9, 14.25],
+            "rectMeters": [8.25, 13.5, 1.5, 1.5]
+          }
+        ]
+      },
+      {
+        "mapId": "mountain-pass-fort",
+        "version": "1.0.0",
+        "fingerprint": "4ed3765f66c439bc1fa3511e821e6a6dd0f4e9f7e6483efd5f76cf3e8e1b75ad",
+        "rawBlocksMovement": true,
+        "blocksMovement": false,
+        "lights": [
+          {
+            "objectId": "signal-1",
+            "lightId": "auto-light-signal-1",
+            "floorId": "L4-1",
+            "pointMeters": [38.75, 12.25],
+            "rectMeters": [38, 11.5, 1.5, 1.5]
+          },
+          {
+            "objectId": "signal-2",
+            "lightId": "auto-light-signal-2",
+            "floorId": "L4-1",
+            "pointMeters": [38.75, 19.05],
+            "rectMeters": [38, 18.3, 1.5, 1.5]
+          },
+          {
+            "objectId": "signal-3",
+            "lightId": "auto-light-signal-3",
+            "floorId": "L4-1",
+            "pointMeters": [47.25, 9.75],
+            "rectMeters": [46.5, 9, 1.5, 1.5]
+          },
+          {
+            "objectId": "signal-4",
+            "lightId": "auto-light-signal-4",
+            "floorId": "L4-1",
+            "pointMeters": [51.75, 9.75],
+            "rectMeters": [51, 9, 1.5, 1.5]
+          },
+          {
+            "objectId": "signal-5",
+            "lightId": "auto-light-signal-5",
+            "floorId": "L4-1",
+            "pointMeters": [47.25, 24.65],
+            "rectMeters": [46.5, 23.9, 1.5, 1.5]
+          },
+          {
+            "objectId": "signal-6",
+            "lightId": "auto-light-signal-6",
+            "floorId": "L4-1",
+            "pointMeters": [54.75, 24.75],
+            "rectMeters": [54, 24, 1.5, 1.5]
+          },
+          {
+            "objectId": "signal-7",
+            "lightId": "auto-light-signal-7",
+            "floorId": "L4-1",
+            "pointMeters": [35.25, 30],
+            "rectMeters": [34.5, 29.25, 1.5, 1.5]
+          },
+          {
+            "objectId": "signal-8",
+            "lightId": "auto-light-signal-8",
+            "floorId": "L4-1",
+            "pointMeters": [19.5, 30],
+            "rectMeters": [18.75, 29.25, 1.5, 1.5]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "kind": "light",
+    "source": "attached-feature",
+    "policy": "appearance-only",
+    "assetId": "cf-l4-nightstand-candle",
+    "offId": "cf-l4-nightstand-candle-off",
+    "archivePath": "assets/l4_cf_nightstand_candle.webp",
+    "sha256": "f88287fb9f56cabc8d1effba97c29acc7d904a81cf69addb523ff4837f541967",
+    "pixels": [256, 256],
+    "ground": true,
+    "shadow": {
+      "profile": "low",
+      "space": "map",
+      "direction": [0.78, 1],
+      "offsetY": 0.05,
+      "blur": 0.045,
+      "color": "#14100a",
+      "opacity": 0.42
+    },
+    "packages": [
+      {
+        "mapId": "harbor-warehouse",
+        "version": "1.0.0",
+        "fingerprint": "66afb08def911944ce27c778a27cb58353804bd71c86b9457a24c989ab0a7fc0",
+        "rawBlocksMovement": true,
+        "blocksMovement": false,
+        "lights": [
+          {
+            "objectId": "flame-1",
+            "lightId": "auto-light-flame-1",
+            "floorId": "L4-1",
+            "pointMeters": [13.2, 10.5],
+            "rectMeters": [12.45, 9.75, 1.5, 1.5]
+          }
+        ]
+      }
+    ]
+  }
+]

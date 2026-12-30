@@ -21,6 +21,49 @@ export function structuralMasksByFeature(scene) {
   return masks;
 }
 
+// Editor walls often have several rectangular openings all the way through
+// their thickness. Split those strips in one dimension. Keep the polygon
+// clipper for arbitrary precision, holes, shared edges and overlapping cuts.
+function rectangularWallParts(solid, openings) {
+  function rectangle(polygons) {
+    const ring = polygons.length === 1 && polygons[0].length === 1 && polygons[0][0];
+    if (ring?.length !== 5) return null;
+    const [[x, y], [u, v], [r, b], [s, t]] = ring;
+    if (!(x === u && v === b && r === s && t === y || y === v && u === r && b === t && s === x)) return null;
+    // Original coordinates only. A 0.001 gap at this magnitude is far
+    // above the clipper's relative/zero snapping tolerance. Never round
+    // an input onto the lattice to qualify it for this shortcut.
+    if (![x, y, u, v, r, b, s, t].every(n => Math.abs(n) < 1e7
+      && Math.round(n * 1000) / 1000 === n && !Object.is(n, -0))) return null;
+    return polygonBounds(ring);
+  }
+  const wall = rectangle(solid);
+  if (!wall) return null;
+  const horizontal = wall.maxX - wall.minX >= wall.maxY - wall.minY;
+  const intervals = [];
+  for (const opening of openings) {
+    const box = rectangle(opening);
+    if (!box || (horizontal ? box.minY >= wall.minY || box.maxY <= wall.maxY
+      : box.minX >= wall.minX || box.maxX <= wall.maxX)) return null;
+    intervals.push(horizontal ? [box.minX, box.maxX] : [box.minY, box.maxY]);
+  }
+  intervals.sort((a, b) => a[0] - b[0]);
+  let start = horizontal ? wall.minX : wall.minY;
+  const end = horizontal ? wall.maxX : wall.maxY;
+  const parts = [];
+  function append(stop) {
+    const [x, y, r, b] = horizontal ? [start, wall.minY, stop, wall.maxY] : [wall.minX, start, wall.maxX, stop];
+    parts.push([[[x, y], [r, y], [r, b], [x, b], [x, y]]]);
+  }
+  for (const [lo, hi] of intervals) {
+    if (lo <= start || hi >= end) return null;
+    append(lo);
+    start = hi;
+  }
+  append(end);
+  return parts;
+}
+
 // Static and drawn structures have the same runtime representation. The
 // authored artwork remains untouched. Only solid portions are indexed.
 export function buildCollisionField(base, scene, shapes, mover, stateFor, indexRegion, apertureCache = null) {
@@ -94,18 +137,25 @@ export function buildCollisionField(base, scene, shapes, mover, stateFor, indexR
     // Reuse only the geometry of intact walls with authored openings. Door
     // leaves, current elevation, permission groups and all damage are evaluated
     // afresh. Normalize the numeric rings before comparing mutable map edits.
-    let signature;
+    let signature, normalizedCuts;
     if (apertureCache && pristine && cuts.length && Array.isArray(polygon)
         && !('toJSON' in Array.prototype) && !('toJSON' in Object.prototype)) {
-      try { signature = JSON.stringify([base.metersPerUnit, solid, cuts.map(normalizePolygonGeometry)]); }
+      try {
+        normalizedCuts = cuts.map(normalizePolygonGeometry);
+        signature = JSON.stringify([base.metersPerUnit, solid, normalizedCuts]);
+      }
       catch { /* Preserve the clipping operation's original error handling. */ }
     }
     const previous = signature && apertureCache.get(polygon);
     if (previous && previous.signature === signature) solid = previous.solid;
     else {
-      for (const cut of cuts) {
-        if (!solid.length) break;
-        solid = polygonDifference(solid, cut, { metersPerUnit: base.metersPerUnit });
+      const parts = signature && rectangularWallParts(solid, normalizedCuts);
+      if (parts) solid = parts;
+      else {
+        for (const cut of cuts) {
+          if (!solid.length) break;
+          solid = polygonDifference(solid, cut, { metersPerUnit: base.metersPerUnit });
+        }
       }
       if (signature) apertureCache.set(polygon, { signature, solid });
     }

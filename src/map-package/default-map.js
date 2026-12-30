@@ -2,6 +2,7 @@ import runtimeSvgUrl from '../../maps/lanzhou/runtime.svg?url';
 import runtimeDataUrl from '../../maps/lanzhou/runtime.json?url';
 import { createLanzhouGeneratedArtAssets } from '../../maps/lanzhou/assets.js';
 import { prepareMapPackage } from './contract.js';
+import { freezeLoadedData } from './loaded-data.js';
 
 function resolvePath(source, path) {
   return path.split('.').reduce((value, key) => value?.[key], source);
@@ -13,14 +14,6 @@ function applyArtAssetUrls(svg, artAssets) {
     if (!value) throw new Error(`Missing Lanzhou runtime art asset: ${path}`);
     return String(value);
   });
-}
-
-// The fetch result belongs to this loader. Freezing it once lets consumers
-// reuse static geometry safely without changing the public MapPackage adapter.
-function freezeLoadedData(value) {
-  if (!value || typeof value !== 'object') return value;
-  Object.values(value).forEach(freezeLoadedData);
-  return Object.freeze(value);
 }
 
 export async function createDefaultMapPackage() {

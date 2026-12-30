@@ -45,6 +45,41 @@ test('accepted fully frozen subgraphs reuse the complete descriptor proof on the
   }
 });
 
+test('server first movement proof checks accepted child descriptors, including late accessor replacements', () => {
+  const validate = createCanonicalWorldValidator({ compactMetadata: true });
+  const points = Array.from({length: 100}, (_, n) => [n, n + 0.5]);
+  const state = { geometry: [points, points] };
+  validate(state);
+  assert.equal(validate.isImmutableData(state), true);
+  assert.equal(validate.isImmutableData(points[99]), true);
+  const child = [1, 2];
+  let reads = 0;
+  const later = { get mutate() {
+    Object.defineProperty(child, '1', { enumerable: true, configurable: true, get() { reads++; return 2; } });
+    return 1;
+  } };
+  const edited = { geometry: [points, child], later };
+  validate(edited);
+  assert.ok(Object.isFrozen(child));
+  assert.equal(validate.isImmutableData(edited.geometry), false);
+  assert.equal(validate.isImmutableData(child), false);
+  assert.equal(validate.isImmutableData(state), true);
+  assert.equal(reads, 0);
+});
+
+test('server proof retains whole descriptor reads for patched traversal hooks', () => {
+  const validate = createCanonicalWorldValidator({ compactMetadata: true });
+  const state = { points: [[1,2]] };
+  validate(state);
+  const original = Object.getOwnPropertyDescriptor;
+  let reads = 0;
+  try {
+    Object.getOwnPropertyDescriptor = (...args) => { reads++; return original(...args); };
+    assert.equal(validate.isImmutableData(state), true);
+    assert.equal(reads, 0);
+  } finally { Object.getOwnPropertyDescriptor = original; }
+});
+
 test('a rejected candidate cannot publish a proof for a previously unaccepted frozen subgraph', () => {
   for (const compactMetadata of [false, true]) {
     const frozen = Object.freeze({ rows: Object.freeze({ 1: Object.freeze([Object.freeze([1, 2])]) }) });

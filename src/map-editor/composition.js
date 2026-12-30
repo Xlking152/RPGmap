@@ -3,6 +3,7 @@
 // local filenames, unplaced rooms, revision history or a second copy of art.
 import { inspectEditorImage } from './image-source.js';
 import { validateProject } from './project.js';
+import { fixedStairs } from './stair-links.js';
 
 const art = ['texture','alternate','ruin','leaf','underlay'];
 export function usedImages(project, candidates) {
@@ -20,13 +21,14 @@ export function mapComposition(input, assets, parents = new Map()) {
     return object;
   });
   const labels=new Map((input.blueprints||[]).map(b=>[b.id+'@'+b.version,b.name]));
-  const owners = {};
+  const owners = {}, fixed=fixedStairs(input);
   for (const item of objects) {
     const owner = parents.get(item.id);
     if (!owner) continue;
     const {id,name,blueprintId,version,mirror,turn,angle} = owner;
     const title=labels.get(blueprintId+'@'+version)||owner.title;
-    owners[item.id] = {id,name,blueprintId,version,mirror,turn,angle,...(title&&title!==name&&{title})};
+    owners[item.id] = {id,name,blueprintId,version,mirror,turn,angle,...(title&&title!==name&&{title}),
+      ...(item.kind==='stair' && (owner.fixedArt || fixed.has(item.id)) && {fixedArt:true})};
   }
   return { schema:1, layout:{ format, schemaVersion, id, version, name, grid, theme, floors, finishes, backgrounds, objects }, owners };
 }
@@ -52,6 +54,7 @@ export function readComposition(manifest, files) {
   for (const [key,o] of Object.entries(c.owners)) {
     if (!ids.has(key) || !o || ![o.id,o.blueprintId].every(s=>typeof s==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(s))
       || typeof o.name!=='string' || o.name.length>96 || (o.title!==undefined&&(typeof o.title!=='string'||o.title.length>96))
+      || (o.fixedArt!==undefined && typeof o.fixedArt!=='boolean')
       || !Number.isSafeInteger(o.version) || o.version<1
       || (o.mirror!=null&&typeof o.mirror!=='boolean') || ![0,1,2,3].includes(o.turn??0) || !Number.isFinite(o.angle??0))
       throw Error('地图中的楼栋关联无效。请重新导出原工程。');

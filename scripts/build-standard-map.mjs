@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { constants, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildMapArchive } from '../src/packages/map-archive.js';
+import { buildMapArchive, inspectMapArchive } from '../src/packages/map-archive.js';
 import { assembleStandardMap } from '../src/map-package/standard-assembly.js';
 import { applySurfaceLayers } from '../src/map-package/surface-layers.js';
 
@@ -58,7 +58,13 @@ function sourceFiles(repoRoot, sourceDir) {
       const source = candidates.find(candidate => existsSync(candidate));
       if (!source) return null;
       const destination = 'assets/' + path.basename(source);
-      if (!assets.has(destination)) assets.set(destination, await readFile(source));
+      if (!assets.has(destination)) {
+        const bytes=await readFile(source);
+        const digest=/^assets\/img-([a-f0-9]{64})\./.exec(destination);
+        if(digest && createHash('sha256').update(bytes).digest('hex')!==digest[1])
+          throw Error('贴图文件与登记指纹不符 '+destination);
+        assets.set(destination,bytes);
+      }
       return destination;
     },
   };
@@ -73,10 +79,32 @@ export async function buildStandardMapFromSource(sourceDir, options = {}) {
   const assetIndex = options.assetIndex !== undefined
     ? options.assetIndex
     : (existsSync(indexPath) ? JSON.parse(await readFile(indexPath, 'utf8')) : null);
-  return assembleStandardMap(source, {
+  const built=await assembleStandardMap(source, {
     files: sourceFiles(repoRoot, absDir), assetIndex, bakeL1: options.bakeL1,
     bakingTools: () => import('./bake-ruin-surface.mjs'),
   });
+  if(source.appearanceSource!==undefined){
+    if(typeof source.appearanceSource!=='string'||!/^[a-f0-9]{64}$/.test(source.appearanceSource))
+      throw Error('外观来源指纹无效。');
+    built.metadata={author:'RPGmap',appearanceSource:source.appearanceSource};
+  }
+  return built;
+}
+
+// Composition is outside the file inventory. Check it explicitly, then
+// independently reassemble the public layout from the packaged images.
+export async function checkEditorArchive(bytes, expected) {
+  const inspected=inspectMapArchive(bytes);
+  const record=inspected.manifest.composition;
+  if(!expected || !isDeepStrictEqual(record,JSON.parse(JSON.stringify(expected))))
+    throw Error('归档缺少工程组合信息或与原工程不符。');
+  const {readComposition}=await import('../src/map-editor/composition.js');
+  const {project}=readComposition(inspected.manifest,inspected.files);
+  const {assembleProject}=await import('../src/map-editor/export.js');
+  const rebuilt=inspectMapArchive(buildMapArchive(await assembleProject(project)));
+  if(!isDeepStrictEqual(inspected.manifest.files,rebuilt.manifest.files))
+    throw Error('归档中的工程组合与地图、图形或素材不符。');
+  return inspected;
 }
 
 async function runCli() {
@@ -95,6 +123,7 @@ async function runCli() {
     process.exit(1);
   }
   const bytes = buildMapArchive({ data: built.data, svg: built.svg, assets: built.assets, metadata: built.metadata ?? { author: 'RPGmap' } });
+  if(built.source.editorProject) await checkEditorArchive(bytes,built.metadata?.composition);
   const target = path.resolve(outPath);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, bytes);

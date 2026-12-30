@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { listScenePortals, validatePortalUse } from '../src/engine/portals.js';
 import { createFeatureControlLayer } from '../src/interaction/control-layer.js';
 import { guardMapPress } from '../src/interaction/action-press.js';
+import { validateDoorInteraction } from '../src/interaction/door-authority.js';
+import { resolveWindowTraversal } from '../src/interaction/window-authority.js';
 import { deriveSceneState } from '../src/engine/state.js';
 import { resolvePitMove } from '../src/movement/pit.js';
 
@@ -122,7 +124,7 @@ function setup(t, features = [], role='player') {
   };
   createFeatureControlLayer().register(api);
   createPortalControlsSystem().register(api);
-  const render = (type='state:patch') => bus.dispatch(type);
+  const render = (type='state:patch', event) => bus.dispatch(type, event);
   t.after(() => render('app:destroy'));
   const find = key => map.markers.find(node => node.innerHTML.includes(key));
   return {map,api,state,doc,pane,container,scene,mapPackage,piece,calls,notices,find,render};
@@ -648,5 +650,176 @@ test('A17 a sealed gate cannot reveal a hidden door name through an associated o
   const {mapPackage,map,render} = setup(t,[gate]);
   mapPackage.portals = [{id:'return',kind:'scene',doorId:gate.id,name:'旧入口',x:10,y:10,floorId:'ground'}];
   render();
+  assert.equal(map.markers.length,0);
+});
+
+test('P1 one marker pass replays 100 edits once across 100 doors, 100 windows and a pit', t => {
+  const {scene,api,mapPackage,state,piece,map,find,render} = setup(t, [], 'gm');
+  // The runtime supplies previously computed slab hits to the portal list.
+  // Count actual precision applications inside the opening + pit pass only.
+  api.portals.list = floorId => listScenePortals({scene,mapPackage,floorId,dynamicPortals:[]});
+  let applications=0;
+  scene.sceneEvents = Array.from({length:100}, (_,i) => ({
+    id:'edit-'+i, type:'damage',
+    precision:{get version(){ applications++; return 1; },items:[],ground:[],trimGround:[]},
+  }));
+  state.source = piece.id;
+  piece.elevationMeters = -1; // A pit has just been filled under the observer.
+  for (let i=0;i<100;i++) {
+    const x=i ? 25+i/5 : 10.9;
+    mapPackage.features.push(
+      opening('door',{id:'gate-'+i,geometry:{points:box(x,9,.2,2)}}),
+      opening('window',{id:'win-'+i,geometry:{points:box(i ? x : 8.9,9,.2,2)}}),
+    );
+  }
+  render('vision:source-change');
+  assert.equal(applications,100);
+  assert.ok(find('data-door-id="gate-0"'));
+  assert.ok(find('data-window-traverse-id="win-0"'));
+  assert.ok(find('data-pit-action="climb"'));
+  assert.equal(map.markers.length,3);
+  // Keep the same event array identity. No per-scene cache can hide a new edit.
+  scene.sceneEvents.push({id:'destroy',type:'damage',objectIds:['gate-0','win-0']});
+  render();
+  assert.equal(applications,200);
+  assert.equal(find('data-door-id'),undefined);
+  assert.ok(find('data-opening-state="broken"'));
+  scene.sceneEvents.push({id:'restore',type:'undo',targetEventId:'destroy'});
+  render();
+  assert.equal(applications,300);
+  assert.ok(find('data-door-id="gate-0"'));
+  assert.equal(find('data-opening-state="broken"'),undefined);
+});
+
+test('P1 nearest edge, map scale, radius, entrance and eye range govern large door and window controls', t => {
+  const door = opening('door',{id:'wide',center:[27,10],geometry:{points:box(26,9,2,2)},
+    capabilities:{openable:true,navigation:{blockingPolygon:box(11.5,10,31,.2)}}});
+  const win = opening('window',{id:'long',geometry:{points:box(8.4,10,.2,30)}});
+  const fallback = opening('door',{id:'legacy',geometry:null,entrance:[10,8.5],center:[40,40]});
+  const {api,state,mapPackage,piece,find,render,map,scene} = setup(t,[door,win,fallback]);
+  mapPackage.metersPerUnit = 2;
+  piece.diameterMeters = 2;
+  state.source = piece.id;
+  let range = 2;
+  api.vision.getVisibleRegion = () => ({tokenId:piece.id,preciseRangeMeters:range});
+  render();
+  assert.equal(find('data-door-id="wide"').at.lng,11.5);
+  assert.equal(find('data-door-id="legacy"').at.lng,10);
+  assert.ok(find('data-window-id="long"'));
+  assert.equal(map.markers.length,3);
+  range = 1.85;
+  render('vision:source-change');
+  assert.equal(map.markers.length,1);
+  assert.ok(find('data-window-id="long"'));
+  range = 10;
+  scene.settings.defaultDoorInteractionRangeMeters = 1.99;
+  render();
+  assert.equal(map.markers.length,1);
+  piece.diameterMeters = 1.99;
+  render();
+  assert.equal(map.markers.length,0);
+});
+
+test('P1 far openings need no state reads and hidden or occluded locks have no marker', t => {
+  const {scene,api,mapPackage,render,map,state,piece,find} = setup(t);
+  api.portals.list = () => [];
+  const door = opening('door',{id:'gate',geometry:{points:box(41,9,.2,2)}});
+  const win = opening('window',{id:'win',geometry:{points:box(41,13,.2,2)}});
+  mapPackage.features.push(door,win);
+  let reads=0;
+  scene.featureStates = new Proxy({gate:{locked:true},win:{shuttered:true}}, {
+    get(target, key) { reads++; return target[key]; },
+  });
+  render();
+  assert.equal(reads,0);
+  assert.equal(map.markers.length,0);
+  door.geometry.points = box(11,9,.2,2);
+  win.geometry.points = box(11,11,.2,2);
+  door.visibility = {mode:'gm'};
+  win.hidden = true;
+  render();
+  assert.equal(map.markers.length,0);
+  delete door.visibility;
+  delete win.hidden;
+  scene.occlusionShapes = [{id:'wall',kind:'wall',points:box(10.6,7,.2,8),floorId:'ground'}];
+  render();
+  assert.equal(map.markers.length,0);
+  scene.occlusionShapes.pop();
+  render();
+  assert.ok(find('data-opening-state="locked"'));
+  assert.ok(find('data-window-shutter-id'));
+  state.source=piece.id;
+  state.controllable=false;
+  render('multiplayer:capabilities');
+  assert.equal(map.markers.length,0);
+});
+
+test('P1 authority ignores caller-supplied render, sight, distance and standing results', t => {
+  const gate=opening(), win=opening('window',{id:'win'});
+  const {scene,piece:token,mapPackage} = setup(t,[gate,win]);
+  const bogus = {derived:deriveSceneState([]),destroyed:new Set(),occluders:()=>[],canStand:()=>true};
+  const input={scene,token,mapPackage,source:{role:'player'},view:bogus,...bogus};
+  const door = () => validateDoorInteraction({...input,feature:gate,action:'open'},bogus);
+  const vault = () => resolveWindowTraversal({...input,feature:win},bogus);
+  scene.sceneEvents.push({id:'blast',type:'damage',objectIds:['frame']});
+  assert.equal(door().code,'door_destroyed');
+  scene.sceneEvents.pop();
+  scene.occlusionShapes = [{id:'wall',kind:'wall',points:box(10.6,7,.2,8),floorId:'ground'}];
+  assert.equal(door().code,'door_line_of_sight_blocked');
+  assert.equal(vault().code,'window_line_of_sight_blocked');
+  scene.occlusionShapes[0].points = box(11.5,7,1,8);
+  assert.equal(vault().code,'window_landing_blocked');
+  token.x = 1;
+  assert.equal(door().code,'door_out_of_range');
+  assert.equal(vault().code,'window_out_of_range');
+});
+
+test('P1 only the immediate matching selection reuses the just-rendered eye', async t => {
+  const {api,scene,find,render,state,piece,map}=setup(t,[opening()]);
+  let revision=1, range=9, applications=0;
+  api.getStateRevision=()=>revision;
+  api.vision.getVisibleRegion=()=>({tokenId:piece.id,preciseRangeMeters:range});
+  api.portals.list=()=>[];
+  scene.sceneEvents=[{type:'damage',id:'e',precision:{get version(){applications++;return 1;}}}];
+  state.source=piece.id;
+  const eye = () => render('vision:source-change');
+  const select = (primaryId=piece.id) => render('selection',{primaryId,reason:'single'});
+  eye();
+  const node=find('data-door-id');
+  select();
+  assert.equal(applications,1);
+  assert.equal(find('data-door-id'),node);
+  select();
+  assert.equal(applications,2);
+  eye();
+  await Promise.resolve();
+  select();
+  assert.equal(applications,4);
+  eye();
+  select('other');
+  assert.equal(applications,6);
+  eye();
+  revision++;
+  scene.featureStates.frame={locked:true};
+  select();
+  assert.equal(applications,8);
+  assert.ok(find('data-opening-state="locked"'));
+  eye();
+  range=0;
+  select();
+  assert.equal(map.markers.length,0);
+  range=9;
+  eye();
+  state.controllable=false;
+  select();
+  assert.equal(map.markers.length,0);
+  state.controllable=true;
+  eye();
+  scene.featureStates.frame={open:true};
+  render('state:patch');
+  assert.ok(find('data-opening-state="open"'));
+  eye();
+  state.floor='upper';
+  select();
   assert.equal(map.markers.length,0);
 });

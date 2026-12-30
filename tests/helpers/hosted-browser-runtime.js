@@ -20,7 +20,8 @@ import {
   primaryFloorId,
   resolveTokenFloorId,
 } from '../../src/engine/floors.js';
-import { deriveSceneState } from '../../src/engine/state.js';
+import { deepFreeze, deriveSceneState } from '../../src/engine/state.js';
+import { applyStatusMessage } from '../../deployment/local-server/status-operations.mjs';
 
 const settle = async () => { for (let index = 0; index < 30; index++) await Promise.resolve(); };
 class Element {
@@ -54,7 +55,7 @@ const runtimeBody = runtimeSource.slice(runtimeSource.indexOf('const MAX_SAVE_FI
 const dependencies = { readConnectionState, exportRuntimeState, prepareRuntimeState, validateRuntimeState, designExportKey,
   applyDocumentChanges, documentChangeSet, registerRuntimeStateReader,
   deriveDynamicSlabBreachPortals, evaluateRoofAutoHideZones, hasMultiFloorStack, listMapFloors,
-  primaryFloorId, resolveTokenFloorId, deriveSceneState,
+  primaryFloorId, resolveTokenFloorId, deepFreeze, deriveSceneState,
   worldToLatLng: point => [point.y, point.x],
   createMapPresentation: () => ({ destroy() {} }), createMapGridRenderer: () => () => {},
   createMapViewportScheduler: () => ({ schedule() {}, dispose() {} }),
@@ -105,7 +106,9 @@ export async function hostedBrowserRuntime(t, { initialState = null, loadedMapPa
   let serverState = api.exportState(), serverRevision = 40;
   return { api, socket, settle, request: () => socket.messages.filter(message => message.type === 'document.batch').at(-1),
     async commit(operationId, operations) {
-      const next = applyWorldOperations(serverState, operations, { ruleset, mapPackage, source: { role: 'gm' } }).state;
+      const next = applyWorldOperations(serverState, operations, {
+        ruleset, mapPackage, source: { role: 'gm' }, applyStatus: applyStatusMessage,
+      }).state;
       const changes = createDocumentChanges(serverState, next), baseRevision = serverRevision++;
       serverState = next;
       await socket.receive({ type: 'document.batch.committed', operationId, baseRevision, revision: serverRevision,

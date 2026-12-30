@@ -1,0 +1,11 @@
+{
+  "id": "kit-fort-gate",
+  "purpose": "山隘升降闸 · 尖齿栅闸",
+  "material": "wood",
+  "source": "RPGmap v4.4.1 P2 · 山隘升降闸",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": true
+}

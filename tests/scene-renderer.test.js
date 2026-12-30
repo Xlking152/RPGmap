@@ -3,7 +3,9 @@ import test from 'node:test';
 import { mapArt } from '../src/render/map-art.js';
 import { syncOpeningArt } from '../src/interaction/opening-art.js';
 import { createSceneRenderer } from '../src/render/scene-renderer.js';
-import { commitProgressiveDamageEvent } from '../src/engine/state.js';
+import { commitProgressiveDamageEvent, deriveSceneState } from '../src/engine/state.js';
+import { previewEnvironment } from '../src/scene/environment-change.js';
+import { walkingRoute } from '../src/movement/support-route.js';
 import { buildStandardMapFromSource } from '../scripts/build-standard-map.mjs';
 import { computeRoofPeekPolygons, isPointInPolygon } from '../src/engine/floors.js';
 import { createLightSpillLayer } from '../src/vision/light-spill-layer.js';
@@ -110,6 +112,52 @@ function fixture(t, features = [feature()], artAssets = {}, independentSurfaceAr
     ruin(id) { return svg.querySelector('[data-ruin-for="' + id + '"]'); },
   };
 }
+
+test('independent lamps follow their own light only at its original floor and position', t => {
+  const {svg,mapPackage}=fixture(t,[]);
+  const lights=[201,202].map((n,i)=>({id:'room-'+n,x:9.38+i*8,y:7.62,floorId:'L4-2',state:'lit'}));
+  lights.push({id:'standard',state:'lit'});
+  const groups=lights.map(l=>{
+    const g=svg.ownerDocument.createElementNS('','g');
+    g.setAttribute('data-lamp-for',l.id);
+    if(l.floorId)g.setAttribute('data-lamp-at',[l.floorId,l.x,l.y].join());
+    for(const unused of [0,1])g.append(svg.ownerDocument.createElementNS('','g'));
+    g.children[1].setAttribute('display','none');
+    svg.append(g);
+    return g;
+  });
+  let current=structuredClone(lights), events=[];
+  const render=createSceneRenderer({baseSvg:svg,mapPackage:{...mapPackage,lights},
+    getLights:()=>current,getSceneEvents:()=>events});
+  const check=(...expected)=>{
+    render.render();
+    assert.deepEqual(groups.map(g=>g.children.map(c=>c.getAttribute('display'))),
+      expected.map(on=>on?[null,'none']:['none',null]));
+  };
+  check(true,true,true);
+  current[0].state='extinguished';
+  check(false,true,true);
+  current[0].state='lit';
+  current[0].floorId='L4-1';
+  check(false,true,true);
+  current[0].floorId='L4-2';
+  current[0].x=17.38;
+  check(false,true,true);
+  current[0].x=9.38;
+  current[1].y++;
+  check(true,false,true);
+  current=structuredClone(lights);
+  events=[damage('hit-lamps',{destroyedLightIds:['room-201','standard']})];
+  check(false,true,false);
+  events=[];
+  check(true,true,true);
+  current.shift();
+  check(false,true,true);
+  current=[];
+  check(false,false,false);
+  current=lights;
+  check(true,true,true);
+});
 
 test('the market data-floor-id roof has a daylight aperture even without any lit lamps', async t => {
   const mapPackage = JSON.parse(await readFile(new URL('../maps/lanzhou-region/district-hub/map.json', import.meta.url)));
@@ -270,6 +318,86 @@ test('P2 repairing an annotated wall removes its local cut while the printed sub
   f.setEvents([]);
   f.renderer.render();
   assert.equal(substrate.getAttribute('mask'), null);
+});
+
+test('both legacy inn stair views follow the walkable flight during preview, removal, repair and undo', async t => {
+  const { floors, portals } = JSON.parse(await readFile(
+    new URL('../maps/frontier-tavern-inn/1.1.0/map-source.json', import.meta.url), 'utf8'));
+  const { svg, mapPackage } = fixture(t, []);
+  Object.assign(mapPackage, { floors, portals, width: 36, height: 27 });
+  const flight = 'stair:portal-tavern-stairs-up';
+  const faces = floors.slice(0, 2).map(floor => {
+    const layer = svg.ownerDocument.createElementNS('', 'g');
+    layer.setAttribute('id', 'layer-floor-' + floor.id);
+    layer.style = {};
+    const face = svg.ownerDocument.createElementNS('', 'g');
+    face.setAttribute('data-landing-for', flight);
+    layer.append(face);
+    svg.append(layer);
+    return face;
+  });
+  const scene = { id: 'inn', tokens: [], sceneEvents: [] }, view = { activeFloorId: 'L4-1' };
+  let preview;
+  const renderer = createSceneRenderer({ baseSvg: svg, mapPackage, getSceneEvents: () => scene.sceneEvents,
+    getFloorViewState: () => view, getDamagePreview: () => preview });
+  const plan = (mode, options) => previewEnvironment(scene, mapPackage, {
+    version: 4, scope: 'one', featureId: flight, floorId: 'L4-1', origin: { x: 10.2, y: 12.2 }, mode, ...options,
+  }, 'env-inn-' + mode);
+  const check = open => {
+    renderer.render();
+    assert.deepEqual(faces.map(node => node.getAttribute('display')), open ? [null, null] : ['none', 'none']);
+    const state = deriveSceneState(preview ? [...scene.sceneEvents, preview.event] : scene.sceneEvents);
+    for (const up of [true, false]) {
+      const from = up ? 'L4-1' : 'L4-2', to = up ? 'L4-2' : 'L4-1';
+      const route = walkingRoute(mapPackage, state, { x: 10.2, y: up ? 11.4 : 13.5, elevationMeters: up ? 0 : 3 },
+        [{ x: 10.2, y: up ? 13.5 : 11.4 }], from, 1);
+      assert.equal(route.waypoints.at(-1).floorId, open ? to : from);
+    }
+  };
+  scene.sceneEvents.push(plan('minor').event);
+  check(true);
+  preview = plan('remove');
+  check(false);
+  const removed = preview.event;
+  preview = null;
+  check(true);
+  scene.sceneEvents.push(removed);
+  view.activeFloorId = 'L4-2';
+  check(false);
+  scene.sceneEvents.push(plan('repair', { entire: true }).event);
+  check(true);
+  scene.sceneEvents.pop();
+  check(false);
+  scene.sceneEvents.pop();
+  check(true);
+  scene.sceneEvents.push(plan('breach', { distance: 0.25 }).event);
+  assert.ok(deriveSceneState(scene.sceneEvents).clipHits.some(h => h.featureId === flight));
+  check(false);
+  renderer.dispose();
+  assert.deepEqual(faces.map(node => node.getAttribute('display')), [null, null]);
+});
+
+test('editor landings follow stairFeatureId and leave unrelated or hidden artwork alone', t => {
+  const { svg, mapPackage } = fixture(t, [feature('steps')]);
+  mapPackage.portals = [{ id: 'flight-steps', kind: 'floor', stair: true, stairFeatureId: 'steps' }];
+  const landing = (id, hidden = false) => {
+    const node = svg.ownerDocument.createElementNS('', 'g');
+    node.setAttribute('data-landing-for', id);
+    if (hidden) node.setAttribute('display', 'none');
+    svg.append(node);
+    return node;
+  };
+  const nodes = [landing('steps'), landing('stair:flight-steps'), landing('steps', true)];
+  let events = [damage('cut', { clipHits: [{ featureId: 'steps', polygon: ring() }] })];
+  const renderer = createSceneRenderer({ baseSvg: svg, mapPackage, getSceneEvents: () => events });
+  const displays = () => nodes.map(node => node.getAttribute('display'));
+  renderer.render();
+  assert.deepEqual(displays(), ['none', null, 'none']);
+  events = [damage('unrelated', { objectIds: ['stair:flight-steps'] })];
+  renderer.render();
+  assert.deepEqual(displays(), [null, null, 'none']);
+  renderer.dispose();
+  assert.deepEqual(displays(), [null, null, 'none']);
 });
 
 test('stacked holes reveal lower floor art and props only where the openings overlap', t => {

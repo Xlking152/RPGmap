@@ -53,6 +53,13 @@ export function selectionActions(ui,materials) {
       return items;
     }
     const lock = check('锁定对象',item.locked,v => patch('locked')(v));
+    if(project.sourceDigest && item.locked && (item.openingState||item.kind==='light')){
+      const control=item.kind==='light'
+        ? check('初始点亮',item.lit,patch('lit'))
+        : check(item.openingState.startsWith('door-')?'初始开门':'初始开窗板',item.openingState.endsWith('-open'),
+          value=>patch('openingState')(item.openingState.split('-')[0]+(value?'-open':'-closed')));
+      return [control,note('沿用原图位置和判定。初始状态仅用于新开场景。')];
+    }
     if (item.locked) return [lock,note('已锁定，解锁后可修改。')];
     try { assertEditable(project,ids); }
     catch (error) { return [note(error.message)]; }
@@ -115,7 +122,7 @@ export function selectionActions(ui,materials) {
       change.append(note('拖圆点改顶点，拖边平移整条边。双击边插点，右键圆点删除。'));
     } else {
       nodes.push(field('墙体材质',selectBox('所选材质',wallTypes,item.material,patch('material'))),
-        pair(field('墙厚（米）',number('所选墙厚',item.thickness,.05,2,.01,patch('thickness'))),
+        pair(field('墙厚（米）',number('所选墙厚',item.thickness,.05,3,.01,patch('thickness'))),
           num('墙高（米）','height',item.height ?? ui.studio.height,.1,250)));
       if (item.height!==undefined) nodes.push(action('墙高跟随本层',() => patch('height')(undefined)));
       const len = distance(item.start,item.end);

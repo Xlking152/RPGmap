@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readRuntimeState } from '../src/engine/state-access.js';
+import { hostedBrowserRuntime } from './helpers/hosted-browser-runtime.js';
 import { MAX_DEFINITIONS, getStatusDefinitions, normalizeEntityStatusState, resolveActorEffects, resolveTokenEffects,
   resolveStatuses } from '../src/status/model.js';
 
@@ -28,6 +30,30 @@ function resolve(input) {
 function mutableOracle(input) {
   return resolve({ ...input, statusDefinitions: structuredClone(input.statusDefinitions) });
 }
+
+test('hosted patches retain private definition tables and invalidate them on capability edits', async t => {
+  const { api, commit } = await hostedBrowserRuntime(t);
+  const get = () => readRuntimeState(api).preferences.worldV2.statusDefinitions;
+  const upsert = definition => [{ type: 'status.definition.upsert', payload: { definition } }];
+  const [root] = definitions();
+  await commit('status-create', upsert(root));
+  const first = get();
+  assert.ok(Object.isFrozen(first));
+  assert.ok(Object.isFrozen(first.find(d => d.id === root.id).capabilities));
+  assert.equal(readRuntimeState(api).preferences.entitySystem.statusDefinitions, first);
+  assert.equal(Object.isFrozen(root.capabilities), false);
+  const detached = api.getState().preferences.worldV2.statusDefinitions;
+  detached.find(d => d.id === root.id).capabilities.canMove = true;
+  await commit('unrelated', [{ type: 'world.rename', payload: { name: 'Moved' } }]);
+  assert.equal(get(), first);
+  const effect = { id: 'effect', definitionId: root.id };
+  const inspect = defs => resolve(state(defs, { tokenEffects: [effect] })).capabilities.canMove;
+  assert.equal(inspect(first), false);
+  await commit('status-update', upsert({ ...root, capabilities: { canMove: true } }));
+  assert.notEqual(get(), first);
+  assert.equal(inspect(get()), true);
+  assert.equal(inspect(first), false);
+});
 
 test('immutable definition memo matches uncached resolution and public APIs still detach all nested values', () => {
   const frozen = freeze(definitions());

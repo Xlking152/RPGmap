@@ -406,7 +406,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   await mkdir(folder,{recursive:true});
   assert.deepEqual(await readdir(folder),[],'Use a fresh output directory');
   const report=await withLocalGM({resources,headless:true,width:1366,height:768},async b=>{
-    const map=await b.api('maps',await readFile(join(resources,'bundled-maps','FrontierTavernInn-1.1.0.rpgmap')));
+    const map=await b.api('maps',await readFile(join(resources,'bundled-maps','FrontierTavernInn-1.2.0.rpgmap')));
     await b.api('worlds',{name:'借宿旧团',mapPackage:{id:map.id,version:map.version},ruleset:{id:'pf1e',version:'1.0.0'}});
     const initial=await b.api('catalog');
     assert.equal(initial.worlds.length,1);

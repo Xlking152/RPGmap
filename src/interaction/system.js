@@ -2,7 +2,7 @@ import { latLngToWorld } from '../engine/geometry.js';
 import { inspectableFeaturesAtPoint } from '../engine/feature-selection.js';
 import { readRuntimeState } from '../engine/state-access.js';
 import { createFeatureOperations } from './operations.js';
-import { declaredFeatureAction } from './model.js';
+import { declaredFeatureAction, featureById, getFeatureRuntimeState } from './model.js';
 import {
   featureCategoryLabel,
   featureDetailRows,
@@ -18,8 +18,8 @@ import { syncOpeningArt } from './opening-art.js';
 const CORE_BUTTON_CLASS = 'core-interaction-action';
 const STYLE_ID = 'rpgmap-core-interaction-style';
 
-function featureById(mapPackage, featureId) {
-  return (mapPackage?.features || []).find(feature => String(feature.id) === String(featureId)) || null;
+function canOpen({capabilities}) {
+  return Boolean(capabilities?.openable || capabilities?.actions?.open || capabilities?.actions?.close);
 }
 
 function installStyles(documentNode) {
@@ -30,6 +30,10 @@ function installStyles(documentNode) {
     [data-feature-id].interaction-open:not([data-opening-state]) { opacity:.68; }
     [data-feature-id].interaction-closed { opacity:1; }
     [data-opening-skin] > :not([data-opening-art],[data-damage-mark]) { opacity:0; }
+    [data-opening-state="open"]:has([data-joinery="gate"]) > [data-damage-mark] { visibility:hidden; }
+    @media (prefers-reduced-motion:no-preference) {
+      [data-opening-art] [data-joinery="gate"] { transition:.62s cubic-bezier(.44,.04,.36,1); transition-property:x,y; }
+    }
     .${CORE_BUTTON_CLASS}[data-interaction-action="damage"] { border-color:rgba(170,60,50,.45); color:#9d352f; }
     .feature-generic-details, .feature-generic-occupants { margin-top:12px; }
     .feature-detail-row { display:grid; grid-template-columns:64px minmax(0,1fr); gap:12px; padding:9px 0; border-top:1px solid var(--ui-line); overflow-wrap:anywhere; line-height:1.6; }
@@ -210,27 +214,24 @@ export function createFeatureInteractionSystem() {
         return { ok: true, reason: '' };
       }
 
-      function syncFeatureVisualState() {
+      function syncFeatureVisualState(snapshot = false) {
         if (!shell?.querySelectorAll) return;
         const prepared = operations.readContext();
         const revision = committedRevision();
-        const nodesById = new Map();
+        const nodesById = Object.create(null);
         for (const node of shell.querySelectorAll('[data-feature-id]')) {
-          const id = String(node.dataset?.featureId ?? '');
-          if (!id) continue;
-          const list = nodesById.get(id) || [];
-          list.push(node);
-          nodesById.set(id, list);
+          const id = node.dataset?.featureId;
+          if (id != null && id !== '') (nodesById[id] ??= []).push(node);
         }
         for (const feature of api.mapPackage?.features || []) {
-          const featureState = operations.stateForFeature(feature.id, prepared);
-          if (!featureState) continue;
-          const openable = Boolean(feature.capabilities?.openable
-            || feature.capabilities?.actions?.open || feature.capabilities?.actions?.close);
-          for (const node of nodesById.get(String(feature.id)) || []) {
+          // Already holding the feature, skip a second linear search. Record
+          // its effects even if the active floor has no node for it.
+          const featureState = getFeatureRuntimeState(prepared.state, feature, prepared.derivedScene);
+          const openable = canOpen(feature);
+          for (const node of nodesById[feature.id] || []) {
             if (featureState.shuttered !== undefined || feature.interaction?.kind === 'door'
                 || (openable && ['door', 'gate'].includes(feature.category))) {
-              syncOpeningArt(node, feature, featureState, api.mapPackage.artAssets);
+              syncOpeningArt(node, feature, featureState, api.mapPackage.artAssets, snapshot);
             }
             node.classList.toggle('interaction-open', openable && featureState.open);
             node.classList.toggle('interaction-closed', openable && !featureState.open);
@@ -334,9 +335,9 @@ export function createFeatureInteractionSystem() {
 
         const feature = featureById(api.mapPackage, selectedFeatureId);
         if (!feature) { inspectionContext = renderedContext; return; }
-        const featureState = operations.stateForFeature(feature.id, prepared);
+        const featureState = getFeatureRuntimeState(prepared.state, feature, prepared.derivedScene);
         const heading = createElement(documentNode, 'div', 'feature-heading');
-        const openable = feature.capabilities?.openable || feature.capabilities?.actions?.open || feature.capabilities?.actions?.close;
+        const openable = canOpen(feature);
         const condition = featureState?.destroyed ? '已摧毁' : featureState?.damaged ? '局部破坏' : '完整';
         const label = featureState?.shuttered !== undefined && !featureState.destroyed
           ? (featureState.shuttered ? '窗板已关' : '窗板已开')
@@ -517,7 +518,11 @@ export function createFeatureInteractionSystem() {
       off.push(api.selection?.subscribe?.(() => renderInspection()));
       for (const eventName of [
         'state:import', 'state:commit', 'feature:state-change', 'scene:activate',
-      ]) off.push(api.on?.(eventName, () => { syncFeatureVisualState(); renderInspection(); }));
+      ]) off.push(api.on?.(eventName, () => {
+        // Joining a world replaces the temporary map defaults with saved states.
+        syncFeatureVisualState(eventName === 'state:import' || eventName === 'scene:activate');
+        renderInspection();
+      }));
       off.push(api.on?.('scene:restore', refreshCommitted));
       off.push(api.on?.('scene:content-change', event => {
         if (!event.detail?.types?.includes('SceneEvent')) return;

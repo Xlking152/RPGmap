@@ -3,6 +3,7 @@
 import { PROJECT_BYTES, validateProject } from '../../src/map-editor/project.js';
 import { inspectProject } from '../../src/map-editor/inspection.js';
 import { blueprintRequest } from '../../src/map-editor/blueprint.js';
+import { buildingAddresses } from '../../src/map-editor/building-addresses.js';
 
 const informational = new Set(['list','checkout','discover','export']);
 const critical=i=>i.blocking || /梯口|梯宽不足|双向|缺少安全落点/.test(i.message);
@@ -11,16 +12,17 @@ const signature=i=>[i.id,i.floorId,i.message].join('|');
 // Number each physical lot once even when both a block and its children own
 // it. Keep the stable id as the edit target if a house changes its use.
 function lotLabels(p) {
+  const addresses=buildingAddresses(p);
   const lots=new Map(),blueprints=new Map(p.blueprints?.map(b=>[b.id+'@'+b.version,b.name]));
   for(const i of p.instances || []) for(const id of i.buildingIds) {
     const prior=lots.get(id);
     if(prior && prior.direct) continue;
-    const number=prior?.number || lots.size+1;
+    const number=addresses.get(id);
     const name=blueprints.get(i.blueprintId+'@'+i.version) || i.name;
     lots.set(id,{id,number,name,instanceId:i.id,blueprintId:i.blueprintId,version:i.version,
       direct:i.buildingIds.length===1,label:'第 '+number+' 户'});
   }
-  return [...lots.values()];
+  return [...lots.values()].sort((a,b)=>a.number-b.number);
 }
 
 function context(project,issue) {

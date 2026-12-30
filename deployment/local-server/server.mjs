@@ -12,6 +12,7 @@ import { ManagedWorldStore, writeManagedJson, ensureManagedDirectory } from './m
 import { importLegacyDirectory } from './legacy-import.mjs';
 import { inspectContentPackage } from './package-inspection.mjs';
 import { PROJECT_BYTES } from '../../src/map-editor/project.js';
+import { pairedExport,pairedStudio } from './paired-export.mjs';
 import { buildProjectArchive } from '../../src/map-editor/export.js';
 import { studioRequest } from '../../src/map-editor/rehearsal.js';
 import { blueprintStudioRequest } from './blueprint-studio.mjs';
@@ -108,6 +109,7 @@ import {
   servePublicFile, serveRulesetAsset, sendCatalogue,
 } from './http-runtime.mjs';
 import { sendInstalledMap } from './static-encoding.mjs';
+import { editorAppearance, installedMapView, mapSkin, followBundledArt } from './map-appearance.mjs';
 import {
   attachFrameReader as attachWebSocketReader,
   closeSocket as closeWebSocket,
@@ -2387,8 +2389,17 @@ async function handlePackageRequest(req, res, url) {
     // An older installed archive can still have models in its immutable inventory.
     if (match[4] || /\.glb$/i.test(file) || file==='manifest.json' && reference.id.startsWith('editor-'))
       sendJson(res, 404, { error: 'map_package_file_not_found' });
-    else await servePublicFile(req, res, store.file(reference, file));
-  } else await sendInstalledMap(req, res, store.get(reference));
+    else if (url.searchParams.has('skin')) {
+      const bytes=await mapSkin(store.get(reference),reference,file,url.searchParams.get('skin'));
+      if(bytes) await serveRulesetAsset(req,res,file,bytes,true);
+      else await servePublicFile(req,res,store.file(reference,file));
+    } else await servePublicFile(req, res, store.file(reference, file));
+  } else {
+    const original = url.searchParams.get('mapArt') === 'original';
+    const source = store.get(reference);
+    const map = await installedMapView(source, reference, { original });
+    await sendInstalledMap(req, res, original ? map : followBundledArt(map, bundledMaps.artworkFor(source)));
+  }
   return true;
 }
 async function handleManagementRequest(req, res, url) {
@@ -2451,6 +2462,10 @@ async function handleManagementRequest(req, res, url) {
   }
   if (method === 'GET' && route === '/api/manage/maps/materials') {
     try {
+      if (url.searchParams.has('appearance')) {
+        sendJson(res, 200, await editorAppearance(url.searchParams.get('appearance')));
+        return true;
+      }
       const result = await editorMaterials(url.searchParams.get('id'));
       sendJson(res, result ? 200 : 404, result || { message:'找不到这张素材，请换用本地图片。' });
     } catch {
@@ -2514,7 +2529,9 @@ async function handleManagementRequest(req, res, url) {
     const contents = await requestBody(req, PROJECT_BYTES);
     try {
       const body = JSON.parse(contents.toString('utf8'));
-      sendJson(res,200,await (body?.kind === 'blueprint' ? blueprintStudioRequest(body) : studioRequest(body)));
+      const handler=body?.kind==='blueprint'?blueprintStudioRequest:
+        body?.project?.sourceDigest&&['trial','inspect'].includes(body.request?.action)?pairedStudio:studioRequest;
+      sendJson(res,200,await handler(body));
     } catch (error) {
       sendJson(res,400,{error:'invalid_studio_request',message:error instanceof SyntaxError ? '工程格式无效。' : error.message});
     }
@@ -2526,7 +2543,12 @@ async function handleManagementRequest(req, res, url) {
     const contents = await requestBody(req, PROJECT_BYTES);
     let archive;
     try {
-      archive = await buildProjectArchive(JSON.parse(contents.toString('utf8')));
+      const project=JSON.parse(contents.toString('utf8'));
+      if(project?.sourceDigest){
+        const result=await pairedExport(project);
+        archive=result.archive;
+        if(!result.original&&!result.inherited)res.setHeader('X-Map-Art','original');
+      }else archive=await buildProjectArchive(project);
     } catch (error) {
       sendJson(res, 400, { error: 'invalid_map_project', message: error instanceof SyntaxError ? '工程格式无效。' : error.message });
       return true;

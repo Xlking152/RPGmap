@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "kind": "light",
+  "policy": "appearance-only",
+  "source": "attached-feature",
+  "note": "地牢和神殿原已附着的锻铁烛台共用亮灭图。pointMeters 为灯心，rectMeters 为左上角及宽高，单位米。rawBlocksMovement 记录原包声明，blocksMovement 记录运行时判定。只更新展示，不改灯光、破坏、通行和判定。",
+  "assetId": "cf-l4-candelabra-torch",
+  "offId": "cf-l4-candelabra-torch-off",
+  "pixels": [256, 256],
+  "archivePath": "assets/l4_cf_candelabra_torch.webp",
+  "sha256": "96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+  "shadow": {
+    "profile": "mid",
+    "space": "map",
+    "direction": [0.78, 1],
+    "offsetY": 0.09,
+    "blur": 0.065,
+    "color": "#14100a",
+    "opacity": 0.46
+  },
+  "packages": [
+    {
+      "mapId": "cave-entrance-dungeon",
+      "version": "1.0.1",
+      "fingerprint": "456361e719b837c380bfe3747c4aa2e648137e4ae157dd3efa2f1a335798efb2",
+      "rawBlocksMovement": false,
+      "blocksMovement": false,
+      "lights": [
+        {
+          "objectId": "dungeon-candelabra-mouth",
+          "lightId": "dungeon-torch-mouth",
+          "floorId": "L4-1",
+          "pointMeters": [22.5, 25],
+          "rectMeters": [21.9, 24.4, 1.2, 1.2]
+        },
+        {
+          "objectId": "dungeon-candelabra-nw",
+          "lightId": "dungeon-torch-hall-nw",
+          "floorId": "L4-1",
+          "pointMeters": [16.5, 14.5],
+          "rectMeters": [15.9, 13.9, 1.2, 1.2]
+        },
+        {
+          "objectId": "dungeon-candelabra-ne",
+          "lightId": "dungeon-torch-hall-ne",
+          "floorId": "L4-1",
+          "pointMeters": [27.6, 14.5],
+          "rectMeters": [27, 13.9, 1.2, 1.2]
+        },
+        {
+          "objectId": "dungeon-candelabra-west",
+          "lightId": "dungeon-torch-west-wing",
+          "floorId": "L4-1",
+          "pointMeters": [9, 15],
+          "rectMeters": [8.4, 14.4, 1.2, 1.2]
+        },
+        {
+          "objectId": "dungeon-candelabra-secret",
+          "lightId": "dungeon-torch-secret",
+          "floorId": "L4-1",
+          "pointMeters": [35.8, 16.8],
+          "rectMeters": [35.2, 16.2, 1.2, 1.2]
+        }
+      ]
+    },
+    {
+      "mapId": "underground-temple",
+      "version": "1.0.0",
+      "fingerprint": "592e9a2f416f6b8b461042111aa16fdee22f90caa10bffee315c8a80b05866ea",
+      "rawBlocksMovement": true,
+      "blocksMovement": false,
+      "lights": [
+        {
+          "objectId": "holder-1",
+          "lightId": "auto-light-holder-1",
+          "floorId": "L4-1",
+          "pointMeters": [5.6, 14.85],
+          "rectMeters": [5, 14.25, 1.2, 1.2]
+        },
+        {
+          "objectId": "holder-2",
+          "lightId": "auto-light-holder-2",
+          "floorId": "L4-1",
+          "pointMeters": [39.1, 7.8],
+          "rectMeters": [38.5, 7.2, 1.2, 1.2]
+        },
+        {
+          "objectId": "holder-3",
+          "lightId": "auto-light-holder-3",
+          "floorId": "L4-1",
+          "pointMeters": [55.1, 9.6],
+          "rectMeters": [54.5, 9, 1.2, 1.2]
+        },
+        {
+          "objectId": "holder-4",
+          "lightId": "auto-light-holder-4",
+          "floorId": "L4-1",
+          "pointMeters": [22.1, 35.1],
+          "rectMeters": [21.5, 34.5, 1.2, 1.2]
+        },
+        {
+          "objectId": "holder-5",
+          "lightId": "auto-light-holder-5",
+          "floorId": "L4-1",
+          "pointMeters": [55.1, 37.1],
+          "rectMeters": [54.5, 36.5, 1.2, 1.2]
+        }
+      ]
+    }
+  ]
+}

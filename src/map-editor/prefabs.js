@@ -28,9 +28,17 @@ export async function preparePrefab(rows,store,recipe) {
 export function replacePrefabArt(p,target,ready,previous) {
   if (target.kind!==ready.recipe.item.kind || !ready.art.alternate || target.locked)
     throw Error('无法更换此外观。');
-  const old=new Set(previous ? [target.texture,target.alternate,target.leaf] : []);
+  const old=new Set(previous ? Object.keys(previous.files).map(k=>target[k]) : []);
   const change=prefabPatch(p,ready,[]);
   const item={...target,...ready.art};
+  if(item.kind==='door') {
+    for(const k of ['lift','slide']) {
+      if(ready.recipe.item[k]) item[k]=true;
+      else delete item[k];
+    }
+    if(!ready.art.leaf) delete item.leaf;
+    if(!ready.art.ruin) delete item.ruin;
+  }
   if(previous && target.label===previous.name) item.label=ready.recipe.name;
   const objects=p.objects.map(o=>o.id===item.id ? item : o);
   const images=change.images || p.images || [];

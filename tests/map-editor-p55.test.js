@@ -48,11 +48,13 @@ test('P5.5 catalogue has unique, resolvable, data-only recipes, including all ne
     assert.ok(!byId(p.preview || p.files.texture).companion);
     for(const art of p.art) {
       assert.ok(art.width>0 && art.height>0 && !art.data);
-      assert.equal(!!byId(art.id).companion,['leaf','alternate'].includes(art.state));
+      assert.equal(!!byId(art.id).companion,['leaf','alternate'].includes(art.state) ||
+        (p.item.kind==='door' && art.state==='ruin'));
       used.add(art.id);
     }
     assert.ok(['door','window','stair','light'].includes(p.item.kind)===!!p.files.alternate);
-    assert.equal(p.item.kind==='door',!!p.files.leaf);
+    assert.equal(p.item.kind==='door' && !p.item.lift && !p.item.slide,!!p.files.leaf);
+    if(p.item.lift || p.item.slide) assert.ok(p.item.kind==='door' && p.files.ruin && !(p.item.slide && p.item.lift));
   }
   assert.ok(rows.filter(e=>e.id.startsWith('kit-')).every(e=>used.has(e.id)));
   assert.deepEqual((await catalogue({theme:'song-east',group:'交通',query:'楼梯'})).map(p=>p.id),['kit-stair-rose']);
@@ -208,6 +210,122 @@ test('P5.5 every prefab validates, assembles and opens without the catalogue',as
       assert.ok(f && !f.blocksMovement && !f.blocksVision,k.id);
     }
   }
+});
+
+test('密室石门成套换图，损毁图随门保存，换回木门不带走石块，撤销恢复原图',async()=>{
+  const stone=await kit('kit-crypt-door'), oak=await kit('oak-door');
+  const project=await buildPrefabProject(minimal(stone.recipe));
+  const history=editHistory(project);
+  const door=()=>history.project.objects.find(o=>o.id==='sample');
+  const {ruin,texture,alternate,leaf}=stone.art;
+  assert.equal(door().width,3);
+  assert.equal(door().ruin,ruin);
+  const before=await assembleProject(project);
+  const set=before.data.artAssets.joinery.sample;
+  for(const [key,image] of Object.entries({closed:texture,open:alternate,leaf,broken:ruin})) {
+    assert.ok(set[key].includes(image));
+    assert.ok(before.assets.has(set[key]));
+  }
+  const changed=replacePrefabArt(project,door(),oak,stone.recipe);
+  history.apply(changed);
+  assert.equal(door().width,3);
+  assert.ok(!('ruin' in door()));
+  assert.ok(!history.project.images.some(image=>image.id===ruin));
+  const after=await assembleProject(history.project);
+  assert.equal(after.data.artAssets.joinery.sample.broken,undefined);
+  assert.deepEqual(after.data.features.find(f=>f.id==='sample').geometry,
+    before.data.features.find(f=>f.id==='sample').geometry);
+  history.undo();
+  assert.deepEqual(history.project,project);
+  const missing={...project,images:project.images.filter(i=>i.id!==ruin)};
+  assert.throws(()=>validateProject(missing),/工程缺少对应图片/);
+  const partial={...project,objects:project.objects.map(o=>
+    o.id==='sample'?{...o,texture:undefined,leaf:undefined,alternate:undefined}:o)};
+  assert.throws(()=>validateProject(partial),/完整状态贴图/);
+});
+
+test('嵌石屏只沿单轴移动，导出和双扇、升降、侧滑互换都不拆套、不改门洞',async()=>{
+  const screen=await kit('kit-temple-veil'),gate=await kit('kit-fort-gate'),stone=await kit('kit-crypt-door');
+  const project=await buildPrefabProject(minimal(screen.recipe));
+  const original=project.objects.find(o=>o.id==='sample');
+  Object.assign(original,{label:'石屏',bolted:true});
+  const before=await assembleProject(project),pair=before.data.artAssets.joinery.sample;
+  assert.deepEqual([original.width,pair.slide,pair.lift,pair.leaf],[4.5,true,undefined,undefined]);
+  for(const [state,key] of [['closed','texture'],['open','alternate'],['broken','ruin']]){
+    assert.ok(pair[state].includes(screen.art[key]) && before.assets.has(pair[state]));
+  }
+  for(const bad of [{lift:true},{lift:false},{slide:'true'},{slide:false},{slide:undefined},
+    {leaf:original.texture},{ruin:undefined},{alternate:undefined}]){
+    assert.throws(()=>validateProject({...project,objects:project.objects.map(o=>o===original?{...o,...bad}:o)}),/完整状态贴图/);
+  }
+  const history=editHistory(project),door=()=>history.project.objects.find(o=>o.id==='sample');
+  let prev=screen;
+  for(const next of [gate,screen,stone,screen]){
+    history.apply(replacePrefabArt(history.project,door(),next,prev.recipe));
+    const now=await assembleProject(history.project);
+    assert.deepEqual(now.data.features.find(f=>f.id==='sample').geometry,before.data.features.find(f=>f.id==='sample').geometry);
+    assert.deepEqual([door().width,door().bolted,door().label],[4.5,true,'石屏']);
+    assert.deepEqual([door().slide,door().lift,door().leaf],[next.recipe.item.slide,next.recipe.item.lift,next.art.leaf]);
+    assert.ok(!history.project.images.some(a=>Object.values(prev.art).includes(a.id)));
+    prev=next;
+  }
+  assert.deepEqual(door(),original);
+  for(let i=0;i<4;i++)history.undo();
+  assert.deepEqual(history.project,project);
+});
+
+test('升降闸成套保存，切换双扇门及撤销时只改变图像和开合方式',async()=>{
+  const gate=await kit('kit-fort-gate'), stone=await kit('kit-crypt-door');
+  const project=await buildPrefabProject(minimal(gate.recipe));
+  const original=project.objects.find(o=>o.id==='sample');
+  Object.assign(original,{label:'北隘',bolted:true});
+  const history=editHistory(project);
+  const door=()=>history.project.objects.find(o=>o.id==='sample');
+  assert.equal(original.width,4.5);
+  assert.equal(original.lift,true);
+  assert.ok(!('leaf' in original));
+  const before=await assembleProject(project);
+  const set=before.data.artAssets.joinery.sample;
+  assert.equal(set.lift,true);
+  assert.ok(!('leaf' in set));
+  for(const [state,key] of [['closed','texture'],['open','alternate'],['broken','ruin']]){
+    assert.ok(set[state].includes(gate.art[key]));
+    assert.ok(before.assets.has(set[state]));
+  }
+  for(const bad of [{ruin:undefined},{lift:undefined},{leaf:original.texture},{alternate:undefined},{lift:'true'}]){
+    assert.throws(()=>validateProject({...project,objects:project.objects.map(o=>o.id==='sample'?{...o,...bad}:o)}),/完整状态贴图/);
+  }
+  history.apply(replacePrefabArt(project,door(),stone,gate.recipe));
+  assert.equal(door().leaf,stone.art.leaf);
+  assert.ok(!('lift' in door()));
+  assert.deepEqual([door().label,door().width,door().bolted],['北隘',4.5,true]);
+  assert.ok(!history.project.images.some(a=>Object.values(gate.art).includes(a.id)));
+  const hinged=await assembleProject(history.project);
+  assert.deepEqual(hinged.data.features.find(f=>f.id==='sample').geometry,
+    before.data.features.find(f=>f.id==='sample').geometry);
+  history.apply(replacePrefabArt(history.project,door(),gate,stone.recipe));
+  assert.deepEqual(door(),original);
+  assert.ok(!history.project.images.some(a=>Object.values(stone.art).includes(a.id)));
+  history.undo();
+  assert.equal(door().leaf,stone.art.leaf);
+  history.undo();
+  assert.deepEqual(history.project,project);
+});
+
+test('素材目录提供原有通用配对，单张缺失仍报告缺项，手选图片保留',async()=>{
+  const pairs=Object.assign({},...rows.map(r=>r.fills));
+  assert.equal(Object.keys(pairs).length,21);
+  for(const [role,pair] of Object.entries(pairs)){
+    assert.deepEqual(byId(pair.texture).fills[role],pair);
+    assert.deepEqual(byId(pair.ruin).fills[role],pair);
+  }
+  assert.deepEqual(pairs.brickWall,{texture:'map-wall-brick',ruin:'l1-rampart'});
+  assert.deepEqual(pairs.bridge,{texture:'cf-l4-wood-plank-floor',ruin:'l1-wharf'});
+  const project={objects:[{id:'plain',terrain:'grass'},{id:'manual',terrain:'grass',texture:'selected'}]};
+  const result=await fillMissingMaterials(project,{...store,library:async()=>rows.filter(r=>r.id!=='l1-meadow')});
+  assert.deepEqual(result.missing,['l1-meadow']);
+  assert.equal(result.patch.objects[0].texture,byId('L2-01').imageId);
+  assert.equal(result.patch.objects[1].texture,'selected');
 });
 
 test('P5.5 both stair textures point at the same open landing after rotation',async()=>{

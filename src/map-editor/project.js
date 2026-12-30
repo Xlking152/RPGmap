@@ -1,4 +1,5 @@
 import { fieldRules } from '../scene/field-config.js';
+import { guidedDoor } from '../interaction/opening-motion.js';
 import { checkPolygon } from '../map-package/polygon-validation.js';
 import { contours, hasHoles, verifyRings, withContours } from './regions.js';
 import { STREET, gridPoint, levelOf, storeys } from './storeys.js';
@@ -131,7 +132,7 @@ const validId = id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(id
 const objectFields = {
   ground: ['id', 'kind', 'points', 'terrain','holes','islands','elevation','waterLevel','difficult','trunk','note','feather','effect','liquid'],
   wall: ['id', 'kind', 'start', 'end', 'material', 'thickness','height'],
-  door: ['id', 'kind', 'wallId', 'offset', 'width', 'open','leaf','bolted'],
+  door: ['id', 'kind', 'wallId', 'offset', 'width', 'open','leaf','bolted','ruin','lift','slide'],
   window: ['id', 'kind', 'wallId', 'offset', 'width', 'open'],
   spawn: ['id','kind','at','radius'],
   stair: ['id','kind','start','end','width','rise','returnGap','disabled'],
@@ -317,7 +318,8 @@ function checkCatalog({blueprints=[],instances=[]},checkImage) {
 }
 
 export function validateProject(project) {
-  fields(project, ['format', 'schemaVersion', 'id', 'name', 'version', 'grid', 'objects','images','backgrounds','finishes','floors','links','theme','blueprints','instances'], '工程');
+  fields(project, ['format', 'schemaVersion', 'id', 'name', 'version', 'grid', 'objects','images','backgrounds','finishes','floors','links','theme','blueprints','instances','sourceDigest'], '工程');
+  requireValue(project.sourceDigest===undefined || (typeof project.sourceDigest==='string' && /^[a-f0-9]{64}$/.test(project.sourceDigest)), '原图指纹无效。');
   requireValue(project.theme===undefined || ['classic-fantasy','neutral-nature','song-east'].includes(project.theme),'工程主题无效。');
   requireValue(project.format === 'rpgmap-project' && project.schemaVersion === 1, '请选择受支持的地图工程文件。');
   requireValue(validId(project.id) && project.id.startsWith('editor-'), '工程编号无效。');
@@ -342,7 +344,12 @@ export function validateProject(project) {
   for (const item of objects) {
     requireValue(validId(item?.id) && !byId.has(item.id), '对象编号无效或重复 ' + item?.id);
     requireValue(typeof item.kind === 'string' && Object.hasOwn(objectFields, item.kind), item.id + ' 的对象类型无效。');
-    fields(item,allowedKeys(item.kind),item.id);
+    const keys=allowedKeys(item.kind);
+    if(project.sourceDigest&&item.kind==='ground'&&item.terrain==='prop'&&item.openingState!==undefined){
+      requireValue(['door-open','door-closed','window-open','window-closed'].includes(item.openingState),'原图门窗状态无效。');
+      keys.push('openingState');
+    }
+    fields(item,keys,item.id);
     requireValue((item.floorId === undefined || floors.has(item.floorId))
       && (item.buildingId === undefined || validId(item.buildingId)),item.id+' 的楼层或楼栋无效。');
     if (item.bolted!==undefined) requireValue(typeof item.bolted==='boolean' && !(item.open && item.bolted),'上锁的门必须关闭。');
@@ -361,7 +368,9 @@ export function validateProject(project) {
     }
     for (const key of ['texture','ruin','underlay','alternate','leaf']) if (item[key] !== undefined) check(item[key],item.id);
     if (isOpening(item.kind) || ['light','stair'].includes(item.kind)) {
-      requireValue(!!item.texture===!!item.alternate && (item.kind!=='door' || !!item.texture===!!item.leaf),
+      requireValue(!!item.texture===!!item.alternate && (item.kind!=='door' ||
+        (item.lift === undefined && item.slide === undefined ? !!item.texture===!!item.leaf && (!item.ruin || item.texture)
+          : guidedDoor(item) && !item.leaf && item.texture && item.ruin)),
         label+'请同时提供物件的完整状态贴图。');
     }
     for (const key of ['tileOrigin','offsetXY']) if (item[key] !== undefined) requireValue(pair(item[key]),label+'贴图定位无效。');
@@ -394,7 +403,7 @@ export function validateProject(project) {
       requireValue(point(item.start) && point(item.end), label + '墙端点超出地图。');
       requireValue(distance(item.start, item.end) >= 0.1, label + '墙长至少 0.1 米。');
       requireValue(typeof item.material === 'string' && Object.hasOwn(wallTypes, item.material)
-        && validNumber(item.thickness, 0.05, 2), label + '墙材质或厚度无效。');
+        && validNumber(item.thickness, 0.05, 3), label + '墙材质或厚度无效。');
     } else if (item.kind === 'ground') {
       requireValue(Array.isArray(item.points) && item.points.length <= 512 && item.points.every(point),
         label + '地块顶点超出地图或数量超过 512 个。');

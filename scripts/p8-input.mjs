@@ -13,6 +13,7 @@ import { buildMapArchive } from '../src/packages/map-archive.js';
 
 const {values:opts}=parseArgs({options:{
   resources:{type:'string'},fixtures:{type:'string'},output:{type:'string'},
+  'check-drag-styles':{type:'boolean'},
   headless:{type:'boolean'},kind:{type:'string',default:'city20'},moves:{type:'string',default:'20'}
 }});
 const {resources,fixtures,output,headless=false,kind}=opts;
@@ -114,6 +115,18 @@ async function probe(b,grid,label) {
     await b.invoke(a=>a.movementUi.cancel());
     await b.mouse('mouseReleased',...await coords(outside),{button:'left',buttons:0,clickCount:1});
   };
+  // Computed styles and hit tests can force layout. Keep these outside the timed trace.
+  const checkStyles=async dragging=>{
+    const styles=await b.invoke(a=>{
+      const root=a.map.getContainer(),base=a.map.getPane('basePane').querySelector('svg.leaflet-image-layer');
+      const token=root.querySelector('[data-token-id="p8-0"]'),r=token.getBoundingClientRect();
+      const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-token-id]');
+      const read=el=>{const s=getComputedStyle(el);return [s.cursor,s.touchAction,s.pointerEvents];};
+      return {panning:a.map.dragging.enabled(),dragging:root.classList.contains('fvtt-token-dragging'),
+        base:read(base),token:read(token),hit:hit?.dataset.tokenId};
+    });
+    assert.deepEqual(styles,{panning:!dragging,dragging,base:['auto','none','none'],token:['pointer','none','auto'],hit:'p8-0'});
+  };
   const door=[];
   try{
     const selected=()=>b.invoke(a=>a.getSelectedFeatureId?.()??null);
@@ -122,11 +135,14 @@ async function probe(b,grid,label) {
     await move('warm-west',east,outside);
     assert.equal(await selected(),initial,'Drag also inspected the street');
     // The screenshot is deliberately outside the timed trace.
+    if(opts['check-drag-styles'])await checkStyles(false);
     await press('label',outside);
     await advance(await coords(east));
     await waitFor(()=>b.evaluate('!!document.querySelector(".rpgmap-path-total-label")'),'route distance');
+    if(opts['check-drag-styles'])await checkStyles(true);
     await b.screen(path.join(output,label+'-route.png'));
     await cancelled();
+    if(opts['check-drag-styles'])await checkStyles(false);
     await b.invoke(()=>{window.p8Input.samples=[];});
     await b.screen(path.join(output,label+'-street.png'));
     const packets=[];

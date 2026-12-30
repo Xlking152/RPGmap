@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "door",
+  "policy": "appearance-only",
+  "note": "仅替换石砌地牢墓穴密室隔墙上的这一扇门。保留原状态、材质判定、生命值、门洞、交互、移动和视线。开启使用门槛和两片绕轴转动的门扇，破坏使用沿原门洞配准的碎块。",
+  "mapId": "cave-entrance-dungeon",
+  "version": "1.0.1",
+  "fingerprint": "456361e719b837c380bfe3747c4aa2e648137e4ae157dd3efa2f1a335798efb2",
+  "objectId": "secret-chamber-door",
+  "hostFeatureId": "chamber-divider-east",
+  "floorId": "L4-1",
+  "pointMeters": [30.6, 17],
+  "rectMeters": [30.1, 15.5, 1, 3],
+  "angle": 90,
+  "original": {
+    "closed": {
+      "id": "L4-05C",
+      "archivePath": "assets/l4_05c_door_closed.webp",
+      "sha256": "e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964"
+    },
+    "open": {
+      "id": "L4-05D",
+      "archivePath": "assets/l4_05d_door_open.webp",
+      "sha256": "eb6c8001952e14895fa5e6a1795d294eb41ebd2e66d11c5ab78b259b6e6b8cd4"
+    },
+    "groupSha256": "df665c9e7e855ae7b9c5aa5d11070bdc70ebb3f97b5932669d7f382deb550d49",
+    "shadow": "std-shadow-mid",
+    "material": "wood",
+    "maxHp": 40,
+    "blockingHeightMeters": 2.6
+  },
+  "states": {
+    "closed": "kit-crypt-door",
+    "open": "kit-crypt-sill",
+    "leaf": "kit-crypt-leaf",
+    "broken": "kit-crypt-rubble"
+  },
+  "pixels": {
+    "closed": [512, 104],
+    "open": [512, 104],
+    "leaf": [224, 92],
+    "broken": [512, 164]
+  }
+}

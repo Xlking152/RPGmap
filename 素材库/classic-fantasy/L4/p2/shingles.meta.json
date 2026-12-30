@@ -1,0 +1,18 @@
+{
+  "id": "p2-shingles",
+  "purpose": "无烟囱木瓦屋面 · 写实俯视",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2",
+  "pixelsPerGrid": 128,
+  "gridSize": [
+    6,
+    3
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "pairingMode": "none",
+  "blocksMovement": false,
+  "blocksVision": false
+}

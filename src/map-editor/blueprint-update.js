@@ -13,6 +13,12 @@ const fields=(a,b)=>unique([...Object.keys(a),...Object.keys(b)]).filter(k=>!equ
 const host=o=>o?.wallId || o?.fixtureId;
 const copy=(dst,src,k)=>{if (Object.hasOwn(src,k)) dst[k]=src[k];else delete dst[k];};
 const hasPin=(i,source,k)=>own(i.pins,source)?.includes(k);
+// Sliding and lifting doors use guides and debris instead of a hinged leaf. Switching
+// between them, as with stair landings, is one indivisible appearance change.
+const linkedArt={
+  stair:{title:'上下层贴图',fields:['texture','alternate']},
+  door:{title:'成套外观',fields:['texture','alternate','leaf','ruin','lift','slide']},
+};
 const geometry={
   stair:['start','end','floorId'],
   ground:['points','holes','islands','floorId'],
@@ -22,6 +28,8 @@ const geometry={
   light:['at','floorId','fixtureId'],
 };
 function related(o,key) {
+  const art=linkedArt[o.kind]?.fields;
+  if (art?.includes(key)) return art;
   return geometry[o.kind]?.includes(key)?geometry[o.kind]:[key];
 }
 
@@ -62,17 +70,20 @@ function conflict(r,report,i,id,field,message,before,local,next) {
   return resolution;
 }
 
-function mergeFields(i,source,prev,local,next,resolve) {
+function mergeFields(i,source,prev,local,next,resolve,pinnedArt) {
   if (local.locked) return local;
   const result={...local}, done=new Set();
   for (const field of fields(prev,next)) {
     if (done.has(field)) continue;
     const group=related(prev,field);
     group.forEach(k=>done.add(k));
+    const art=linkedArt[prev.kind];
+    const grouped=group===art?.fields;
+    if (grouped && pinnedArt) continue;
     if (group.some(k=>hasPin(i,source,k))) continue;
     if (group.every(k=>equal(local[k],next[k]))) continue;
     if (group.some(k=>!equal(local[k],prev[k]))) {
-      const title={start:'起点',end:'终点',width:'净宽',offset:'沿墙位置',points:'轮廓',at:'位置',label:'名称',
+      const title=grouped?art.title:{start:'起点',end:'终点',width:'净宽',offset:'沿墙位置',points:'轮廓',at:'位置',label:'名称',
         texture:'贴图',floorId:'楼层',material:'材质',color:'灯光颜色',open:'开关状态',effect:'区域效果'}[field];
       const decision=resolve(local.id,field,(local.label || local.id)+' 的'+(title || '同一属性')+'在本栋与蓝图中均已修改。',prev,local,next);
       if (decision==='local') pinFields(i,source,group,true);
@@ -126,12 +137,20 @@ function mergeInstance(p,placed,b,r,report) {
     else affected.add(id);
     if (obj) edited.set(id,obj);else edited.delete(id);
   };
-  const frozen=descendants(p,placed).slice(1).filter(child=>!child.linked || child.pinned);
+  const ancestors=parents(p,placed), children=descendants(p,placed).slice(1);
+  // A street and a house can name the same object differently. Honour either
+  // side's pin, including old projects that only fixed one of the images.
+  const fixedArt=new Set();
+  for (const owner of [...ancestors,...children]) for (const [source,pins] of Object.entries(owner.pins)) {
+    const key=own(owner.mapping,source), art=linkedArt[actual.get(key)?.kind]?.fields;
+    if (art && pins.some(k=>art.includes(k))) fixedArt.add(key);
+  }
+  const frozen=children.filter(child=>!child.linked || child.pinned);
   const fixed=new Set(frozen.flatMap(child=>Object.values(child.mapping)));
   const joined=new Set(i.joints?.flat());
   const protectedLots=new Set((i.replacements || []).filter(a=>!a.self && a.mode==='full').map(a=>a.lot));
   for (const child of frozen) if (!child.targetFloorId) for (const lot of child.buildingIds) protectedLots.add(lot);
-  const partial=new Map([...parents(p,placed),placed].flatMap(parent=>parent.replacements || [])
+  const partial=new Map([...ancestors,placed].flatMap(parent=>parent.replacements || [])
     .filter(a=>a.mode==='interior').map(a=>[a.lot,new Set(a.kept)]));
   placeFloors(draft,b,i);
   bindSources(i,b);
@@ -140,6 +159,7 @@ function mergeInstance(p,placed,b,r,report) {
     const before=previous.has(id)?projected(previous.get(id),placed):undefined;
     const next=target.has(id)?projected(target.get(id),i):undefined;
     const key=i.mapping[id], current=actual.get(key);
+    const pinnedArt=fixedArt.has(key);
     const lot=(before || next).buildingId;
     if (fixed.has(key) || protectedLots.has(lot) || partial.has(lot) && !partial.get(lot).has(key)) continue;
     if (joined.has(key) && (!before || !next || ['start','end','floorId','thickness','height'].some(k=>!equal(before[k],next[k]))))
@@ -155,12 +175,12 @@ function mergeInstance(p,placed,b,r,report) {
       deleted.add(id);
     } else if (!next) {
       const attachment=p.objects.some(o=>host(o)===key && !Object.values(i.mapping).includes(o.id));
-      if (!equal(before,current) || own(i.pins,id) || attachment) {
+      if (!equal(before,current) || own(i.pins,id) || pinnedArt || attachment) {
         const mode=resolve(key,'删除','新版删除了含手改或外部绑定的对象。',before,current,undefined);
         if (mode!=='master' || current.locked) continue;
       }
       record(key,undefined);
-    } else record(key,mergeFields(i,id,before,current,next,resolve));
+    } else record(key,mergeFields(i,id,before,current,next,resolve,pinnedArt));
   }
   const sources=new Map(Object.entries(i.mapping).map(([local,id])=>[id,local]));
   for (const o of edited.values()) {
@@ -283,9 +303,11 @@ export function control(p,r,report) {
       p.objects=p.objects.filter(o=>o.id!==id);
     } else {
       const baseline=projected(original,i);
-      const keys=r.field && r.field!=='删除'?related(baseline,r.field):unique([...Object.keys(baseline),...Object.keys(current || {})]);
+      const art=linkedArt[baseline.kind]?.fields, pinnedArt=art?.some(k=>hasPin(i,source,k));
+      const keys=r.field && r.field!=='删除'?related(baseline,r.field):
+        unique([...Object.keys(baseline),...Object.keys(current || {}),...(pinnedArt?art:[])]);
       requireInput(!r.field || r.field==='删除' || Object.hasOwn(baseline,r.field) ||
-        Object.hasOwn(current || {},r.field) || hasPin(i,source,r.field),'找不到该属性。');
+        Object.hasOwn(current || {},r.field) || hasPin(i,source,r.field) || keys===art && pinnedArt,'找不到该属性。');
       if (r.action==='pin') {
         requireInput(typeof r.pinned==='boolean','请选择固定或恢复跟随。');
         pinFields(i,source,keys,r.pinned);

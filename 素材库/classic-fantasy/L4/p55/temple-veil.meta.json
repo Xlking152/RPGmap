@@ -1,0 +1,11 @@
+{
+  "id": "kit-temple-veil",
+  "purpose": "神殿嵌石屏 · 滑动日轮浮雕",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2 · 神殿嵌石屏",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": true,
+  "blocksVision": true
+}

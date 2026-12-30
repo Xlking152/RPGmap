@@ -9,11 +9,7 @@ function reference(value = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const id = text(source.id ?? source.mapId);
   const version = text(source.version ?? source.mapVersion);
-  if (!id) {
-    const error = new Error('MapPackage reference requires id');
-    error.code = 'map_package_reference_missing';
-    throw error;
-  }
+  if (!id) throw registryError('MapPackage reference requires id', 'map_package_reference_missing');
   return Object.freeze({ id, version: version || null });
 }
 
@@ -37,14 +33,14 @@ export class MapPackageRegistry {
   registerPackage(rawPackage, { source = 'registry' } = {}) {
     const mapPackage = prepareMapPackage(rawPackage, { source });
     const ref = packageReference(mapPackage);
-    const existing = this.entries.get(entryKey(ref));
+    const key = entryKey(ref);
+    const existing = this.entries.get(key);
     if (existing?.package && existing.package !== rawPackage
       && (!existing.package.fingerprint || existing.package.fingerprint !== mapPackage.fingerprint)) {
       throw registryError(`MapPackage ${ref.id}@${ref.version} is already registered`, 'map_package_version_conflict');
     }
-    this.entries.set(entryKey(ref), {
-      id: ref.id,
-      version: ref.version,
+    this.entries.set(key, {
+      ...ref,
       title: String(mapPackage.title || mapPackage.name || ref.id),
       source,
       package: mapPackage,
@@ -59,11 +55,10 @@ export class MapPackageRegistry {
       throw new Error('MapPackage loader requires id and load()');
     }
     const ref = { id: mapId, version: text(version) || null };
-    const existing = this.entries.get(entryKey(ref));
-    if (existing) return this;
-    this.entries.set(entryKey(ref), {
-      id: mapId,
-      version: text(version) || null,
+    const key = entryKey(ref);
+    if (this.entries.has(key)) return this;
+    this.entries.set(key, {
+      ...ref,
       title: text(title, mapId),
       source,
       package: null,
@@ -103,9 +98,8 @@ export class MapPackageRegistry {
       throw registryError(`MapPackage ${requested.id} has multiple versions; specify a version`, 'map_package_version_required');
     }
     if (!entry) {
-      const error = new Error(`Unknown MapPackage: ${requested.id}${requested.version ? `@${requested.version}` : ''}`);
-      error.code = matches.length ? 'map_package_version_mismatch' : 'map_package_not_found';
-      throw error;
+      throw registryError(`Unknown MapPackage: ${requested.id}${requested.version ? `@${requested.version}` : ''}`,
+        matches.length ? 'map_package_version_mismatch' : 'map_package_not_found');
     }
     if (!entry.package) {
       if (!entry.pending) entry.pending = (async () => {
@@ -124,9 +118,8 @@ export class MapPackageRegistry {
     }
     const actual = packageReference(entry.package);
     if (requested.version && requested.version !== actual.version) {
-      const error = new Error(`MapPackage ${requested.id} requires v${requested.version}; loaded v${actual.version}`);
-      error.code = 'map_package_version_mismatch';
-      throw error;
+      throw registryError(`MapPackage ${requested.id} requires v${requested.version}; loaded v${actual.version}`,
+        'map_package_version_mismatch');
     }
     return entry.package;
   }

@@ -1,0 +1,11 @@
+{
+  "id": "kit-temple-track",
+  "purpose": "神殿嵌石屏 · 莲纹石座与铜轨",
+  "material": "stone",
+  "source": "RPGmap v4.4.1 P2 · 神殿嵌石屏",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false
+}

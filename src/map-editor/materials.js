@@ -9,23 +9,11 @@ const fallback = { surface:'米色地面', texture:'类别配色', underlay:'地
 const size = a => Math.floor(a.data.length*.75);
 const amount = n => n < 1024*1024 ? Math.ceil(n/1024)+' KiB' : (n/1048576).toFixed(2)+' MiB';
 
-// Suggestions come from the trusted catalogue. Never infer collisions or
-// elevation from the asset layer, or overwrite an author's explicit choices.
-const pairings = {
-  stone:['map-wall-stone','l1-keep'], wood:['map-wall-wood','l1-inn'], cliff:['L2-03','l1-scree'],
-  brickWall:['map-wall-brick','l1-rampart'], metal:['map-wall-metal','L1-02'],
-  grass:['L2-01','l1-meadow'], road:['L2-02','l1-mound'], mud:['map-mire','l1-mud'],
-  paving:['v4-l2-basalt','l1-paving'], brick:['se-l2-song-interior-brick-floor','l1-rampart'],
-  planks:['cf-l4-wood-plank-floor','l1-inn'], bridge:['cf-l4-wood-plank-floor','l1-wharf'],
-  slab:['cf-l4-wood-plank-floor','l1-inn'], roof:['se-l4-song-roof-grey-tile-cutout','l1-grey-tile'],
-  hill:['L2-01','l1-mound'], depression:['v4-l2-quay','l1-mud'], pond:['L2-04','l1-mud'],
-  platform:['v4-l2-quay','l1-paving'], rubble:['map-debris','map-debris'],
-  tree:['L4-04A','l1-forest'], table:['L4-05E','l1-inn'],
-};
-
 export async function fillMissingMaterials(project,store) {
-  const entries = new Map((await store.library()).map(e => [e.id,e]));
-  const choices=prefabs([...entries.values()]);
+  const rows=await store.library();
+  const entries=new Map(rows.map(e=>[e.id,e]));
+  const choices=prefabs(rows);
+  const defaults=Object.assign(Object.create(null),...rows.map(r=>r.fills));
   const objectsById=new Map(project.objects.map(o=>[o.id,o]));
   const loaded = new Map((project.images || []).map(a => [a.id,a]));
   const missing = new Set(), objects = [];
@@ -33,8 +21,7 @@ export async function fillMissingMaterials(project,store) {
   for (const item of project.objects) {
     const key = item.material === 'brick' ? 'brickWall' : item.material || item.terrain || item.preset || item.kind;
     const pick=matchPrefab(choices,project.theme,item.liquid==='lava' ? 'lava' : key);
-    const pair = pairings[key];
-    const files=pick?.files || (pair && {texture:pair[0],ruin:pair[1]});
+    const files=pick?.files || defaults[key];
     if (!files || item.locked || item.fixtureId || objectsById.get(item.wallId)?.locked) { objects.push(item); continue; }
     if (files.alternate && (item.texture || item.backdrop || Object.values(files).some(id=>!entries.has(id)))) {
       if (!item.texture && !item.backdrop) for (const id of Object.values(files)) if (!entries.has(id)) missing.add(id);

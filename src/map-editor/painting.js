@@ -1,7 +1,7 @@
 import { imageMatrix, frameCorners } from './calibration.js';
 import { terrainTypes, wallTypes, outline } from './project.js';
 import { textureLayout, textureMode } from './layout.js';
-import { drawFixture } from './fixture-art.js';
+import { fixtureMarkup } from './fixture-art.js';
 import { flights } from './flights.js';
 import { intersectionArea } from '../engine/geometry.js';
 import { levelOf, ROOF, STREET } from './storeys.js';
@@ -55,13 +55,7 @@ export function projectPainting(project, resources, bindings) {
       const slice = item => item?.look === 'trace' || item?.look === 'slice';
       const artwork = (item, polygon, descending=false) => {
         if (item.kind==='light' || item.kind==='stair') {
-          const draw = fixture => {
-            let svg = '';
-            drawFixture(fixture,polygon,(tag,attrs) => {
-              svg += '<'+tag+' '+Object.entries(attrs).map(([k,v]) => k+'="'+v+'"').join(' ')+'/>';
-            },descending,id => load(id,assets));
-            return svg;
-          };
+          const draw = fixture => fixtureMarkup(fixture,polygon,descending,id=>load(id,assets));
           if (item.kind!=='light' || !item.alternate) return draw(item);
           // Both validated images stay inside the same room and damage mask.
           const state = lit => '<g'+(item.lit===lit ? '' : ' display="none"')+'>'+draw({...item,lit})+'</g>';

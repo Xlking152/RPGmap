@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "kind": "light",
+  "policy": "appearance-only",
+  "source": "attached-feature",
+  "note": "仅为地下神殿已附着的青焰供灯切换亮灭两态，沿用原物件阴影。pointMeters 为灯心，rectMeters 为左上角及宽高，单位米。保留原有光源、通行和破坏。破坏图与熄灭图不可互换。",
+  "assetId": "v4-l4-votive",
+  "offId": "v4-l4-votive-off",
+  "ruinAssetId": "v4-l3-votive",
+  "pixels": [128, 128],
+  "archivePath": "assets/v4-l4-votive.webp",
+  "sha256": "98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+  "shadow": {
+    "profile": "low",
+    "space": "map",
+    "archiveFilter": "std-shadow-low",
+    "direction": [0.14, 0.18],
+    "offsetY": 0.18,
+    "blur": 0.14,
+    "color": "#14100a",
+    "opacity": 0.34
+  },
+  "packages": [
+    {
+      "mapId": "underground-temple",
+      "version": "1.0.0",
+      "fingerprint": "592e9a2f416f6b8b461042111aa16fdee22f90caa10bffee315c8a80b05866ea",
+      "rawBlocksMovement": true,
+      "blocksMovement": false,
+      "lights": [
+        {
+          "objectId": "votive-1",
+          "lightId": "auto-light-votive-1",
+          "floorId": "L4-1",
+          "pointMeters": [16.75, 18.5],
+          "rectMeters": [16, 17.75, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-2",
+          "lightId": "auto-light-votive-2",
+          "floorId": "L4-1",
+          "pointMeters": [16.75, 23.5],
+          "rectMeters": [16, 22.75, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-3",
+          "lightId": "auto-light-votive-3",
+          "floorId": "L4-1",
+          "pointMeters": [28.5, 15],
+          "rectMeters": [27.75, 14.25, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-4",
+          "lightId": "auto-light-votive-4",
+          "floorId": "L4-1",
+          "pointMeters": [28.5, 27],
+          "rectMeters": [27.75, 26.25, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-5",
+          "lightId": "auto-light-votive-5",
+          "floorId": "L4-1",
+          "pointMeters": [39.75, 18],
+          "rectMeters": [39, 17.25, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-6",
+          "lightId": "auto-light-votive-6",
+          "floorId": "L4-1",
+          "pointMeters": [39.75, 24],
+          "rectMeters": [39, 23.25, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-7",
+          "lightId": "auto-light-votive-7",
+          "floorId": "L4-1",
+          "pointMeters": [53.25, 18],
+          "rectMeters": [52.5, 17.25, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-8",
+          "lightId": "auto-light-votive-8",
+          "floorId": "L4-1",
+          "pointMeters": [53.25, 24],
+          "rectMeters": [52.5, 23.25, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-9",
+          "lightId": "auto-light-votive-9",
+          "floorId": "L4-1",
+          "pointMeters": [17.75, 10.25],
+          "rectMeters": [17, 9.5, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-10",
+          "lightId": "auto-light-votive-10",
+          "floorId": "L4-1",
+          "pointMeters": [30.75, 6.25],
+          "rectMeters": [30, 5.5, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-11",
+          "lightId": "auto-light-votive-11",
+          "floorId": "L4-1",
+          "pointMeters": [44.75, 35.25],
+          "rectMeters": [44, 34.5, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-12",
+          "lightId": "auto-light-votive-12",
+          "floorId": "L4-1",
+          "pointMeters": [9.25, 9],
+          "rectMeters": [8.5, 8.25, 1.5, 1.5]
+        },
+        {
+          "objectId": "votive-13",
+          "lightId": "auto-light-votive-13",
+          "floorId": "L4-1",
+          "pointMeters": [6, 26.25],
+          "rectMeters": [5.25, 25.5, 1.5, 1.5]
+        }
+      ]
+    }
+  ]
+}

@@ -101,6 +101,38 @@ test('P8 a second pointer, stale hover or lost capture cannot redirect or submit
   assert.ok(!el.listeners.has('lostpointercapture'));
 });
 
+test('touch cancellation, party lock and path planning only restore panning owned by the token drag',()=>{
+  for(const enabled of [true,false]){
+    const {api,doc,commands}=fixture(),el=api.map.getContainer(),classes=new Set();
+    el.classList={add:name=>classes.add(name),remove:name=>classes.delete(name)};
+    if(!enabled)api.map.dragging.disable();
+    const down={isPrimary:true,pointerType:'touch',button:0,buttons:1,pointerId:7,clientX:10,clientY:90,
+      target:{closest:()=>({dataset:{tokenId:'token'}})},preventDefault(){},stopPropagation(){}};
+    const move={...down,clientX:17,target:el};
+    const state=()=>[api.movementUi.getState().phase,classes.has('fvtt-token-dragging'),api.map.dragging.enabled()];
+    const start=()=>{
+      el.listeners.get('pointerdown')(down);
+      doc.listeners.get('pointermove')(move);
+      assert.deepEqual(state(),['planning',true,false]);
+    };
+    start();
+    doc.listeners.get('pointercancel')(move);
+    assert.deepEqual(state(),['idle',false,enabled]);
+    start();
+    doc.listeners.get('pointerup')({...move,buttons:0,ctrlKey:true});
+    assert.deepEqual(state(),['planning',false,enabled]);
+    api.movementUi.cancel();
+    start();
+    api.emit('movement:party-lock-change',{blocked:true});
+    assert.deepEqual(state(),['idle',false,enabled]);
+    api.movement.inspectMovementAccess=()=>({valid:false});
+    el.listeners.get('pointerdown')(down);
+    assert.deepEqual(state(),['idle',false,enabled]);
+    assert.equal(commands.length,0);
+    api.emit('app:destroy');
+  }
+});
+
 test('P8 consumes a captured drag click exactly once without eating a keyboard click or the next press',()=>{
   const {api,doc,commands}=fixture();
   const el=api.map.getContainer();
