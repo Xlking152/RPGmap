@@ -228,8 +228,19 @@ export async function verifyEdges(client,id) {
     const scene=()=>JSON.stringify([a.world.getActiveScene(),a.tokens.list().map(t=>[t.id,t.x,t.y,t.floorId])]);
     const start=m.getCenter(),z=m.getZoom(),initial=scene();
     const anchor=id==='m7-layout-capital'?[3172,2825]:[w/2,h/2];
-    await view(...anchor,5);
-    const before=check('start',false);
+    // A pan keeps nearby room details for 150 ms (room-details.js).
+    // Compare stationary anchors after that grace period. Outside, grid,
+    // drag and return checks still run immediately after their frames.
+    const stationary=async label=>{
+      await view(...anchor,5);
+      check(label+' immediate',false);
+      await new Promise(ok=>setTimeout(ok,180));
+      const state=check(label,false);
+      const details=[...svg.querySelectorAll('[data-detail="mounted"]')].map(node=>
+        [node.getAttribute('data-feature-id'),node.getAttribute('data-room-zone'),node.id].join('/')).sort();
+      return {...state,details};
+    };
+    const before=await stationary('start');
     if(id==='m7-layout-capital'&&!before.rooms[0])throw Error('Expected mounted rooms');
     const rows=[];
     for (const i of [-1,0,1]) for (const j of [-1,0,1]) {
@@ -243,9 +254,8 @@ export async function verifyEdges(client,id) {
     }
     await view(-m.getSize().x*5,h/2,-3);
     check('overview outside',true);
-    await view(...anchor,5);
-    const after=check('restored',false);
-    if(scene()!==initial||before.rooms.join()!==after.rooms.join())throw Error('Re-entry changed state '+JSON.stringify({before,after}));
+    const after=await stationary('restored');
+    if(scene()!==initial||before.rooms.join()!==after.rooms.join()||JSON.stringify(before.details)!==JSON.stringify(after.details))throw Error('Re-entry changed state '+JSON.stringify({before,after}));
     return {rows,rooms:after.rooms,start,z};
   });
   if(id==='m7-layout-capital'||id==='frontier-tavern-inn'){
