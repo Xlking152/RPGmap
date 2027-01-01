@@ -10,10 +10,24 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { resolveDesktopPaths, isLocalApplicationUrl, redactLogLine, stopUtilityProcess, verifyInstalledPayload } = require('./runtime-paths.cjs');
 
-const preview = /^4\.\d+\.\d+-rc\.\d+$/.test(app.getVersion?.() || '');
-const candidateTest = !preview && process.env.RPGMAP_CANDIDATE_TEST === '1';
-app.setName(preview ? 'RPGmap Preview 4' : 'RPGmap');
-app.setAppUserModelId(preview ? 'org.rpgmap.desktop.preview4' : 'org.rpgmap.desktop');
+// The installed identity comes from the packaged application, never an inherited shell flag.
+const development = app.isPackaged === false || require('../package.json').name === 'rpgmap-development';
+const preview = !development && /^4\.\d+\.\d+-rc\.\d+$/.test(app.getVersion?.() || '');
+const candidateTest = !development && !preview && process.env.RPGMAP_CANDIDATE_TEST === '1';
+if (development) {
+  // Ignore inherited profile, world, pack, credentials and discovery overrides.
+  for (const key of Object.keys(process.env)) {
+    if (/^RPGMAP_/i.test(key) && key !== 'RPGMAP_TEST_HIDE_WINDOW') delete process.env[key];
+  }
+  if (!path.isAbsolute(process.env.LOCALAPPDATA || '')) throw Error('开发版需要独立的本地应用目录。');
+}
+const desktopPaths = () => resolveDesktopPaths({
+  packaged: app.isPackaged, projectRoot: path.resolve(__dirname, '..'), preview, development,
+  resourcesPath: app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '../../resources'),
+  env: process.env, electronUserData: app.getPath('userData'),
+});
+app.setName(development ? 'RPGmapDev' : preview ? 'RPGmap Preview 4' : 'RPGmap');
+app.setAppUserModelId(development ? 'org.rpgmap.desktop.dev' : preview ? 'org.rpgmap.desktop.preview4' : 'org.rpgmap.desktop');
 if (candidateTest) {
   // Never let an incomplete test launch fall back to the installed profile.
   const stable = path.join(process.env.LOCALAPPDATA || path.dirname(app.getPath('userData')), 'RPGmap');
@@ -27,9 +41,18 @@ if (candidateTest) {
     }
   }
 }
-if (preview || candidateTest) {
-  const profile = resolveDesktopPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath,
-    projectRoot: path.resolve(__dirname, '..'), env: process.env, electronUserData: app.getPath('userData'), preview });
+if (development || preview || candidateTest) {
+  const profile = desktopPaths();
+  if (development) {
+    const fs = require('node:fs');
+    // Do not follow a junction to an installed user's profile.
+    for (const dir of [path.dirname(profile.dataRoot), profile.dataRoot, profile.configurationDir, profile.discoveryDir, profile.logsDir]) {
+      if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) throw Error('开发版目录不能为链接。');
+    }
+    mkdirSync(profile.logsDir, { recursive: true });
+    app.setAppLogsPath(profile.logsDir);
+    app.setPath('crashDumps', profile.logsDir);
+  }
   mkdirSync(profile.configurationDir, { recursive: true });
   app.setPath('userData', profile.configurationDir);
   app.setPath('sessionData', profile.configurationDir);
@@ -139,7 +162,9 @@ async function pickImport(kind, repair) {
   if (!info.isFile() || info.size > limit) throw new Error(`请选择不超过 ${limit / 1024 / 1024} MiB 的普通文件。`);
   const bytes = await readFile(selected);
   if (kind !== 'world') {
-    const preview = await management(`${spec.endpoint}/inspect`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes });
+    // The installed identity comes from the packaged application, never an inherited shell flag.
+const development = app.isPackaged === false || require('../package.json').name === 'rpgmap-development';
+const preview = !development && await management(`${spec.endpoint}/inspect`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes });
     const accepted = await dialog.showMessageBox(window, {
       type: 'question', buttons: [kind === 'ruleset' ? '信任并导入' : '导入', '取消'], defaultId: 1, cancelId: 1,
       title: `导入${spec.name}`, message: preview.title,
@@ -227,6 +252,7 @@ function registerBridge() {
     return { opened: true };
   });
   handle('rpgmap:set-port', async port => {
+    if (development) throw Error('开发环境由系统自动分配回环端口。');
     if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('端口必须是 1024–65535 的整数。');
     try {
       prepareRestartCompletion();
@@ -241,6 +267,7 @@ function registerBridge() {
     }
   });
   handle('rpgmap:open-browser', async () => {
+    if (development) throw Error('请使用独立浏览器配置打开开发环境，避免共享正式版凭据。');
     await shell.openExternal(await currentGameUrl());
     return { opened: true };
   });
@@ -249,6 +276,7 @@ function registerBridge() {
     return { closing: true };
   });
   handle('rpgmap:install-update', async () => {
+    if (development) throw new Error('开发版禁止运行正式安装器。');
     if (candidateTest) throw new Error('候选测试期间不能从应用内运行安装器。');
     if (preview) throw new Error('试用版独立运行，请解压新的试用包到另一目录后启动。');
     const selection = await dialog.showOpenDialog(window, {
@@ -301,15 +329,15 @@ async function startServer(worldId, requestedPort) {
   let settings = {};
   try { settings = JSON.parse(await readFile(path.join(paths.configurationDir, 'settings.json'), 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw new Error(`无法读取端口设置：${error.message}`); }
-  const configuredPort = Number(requestedPort ?? process.env.RPGMAP_PORT ?? settings.port ?? (preview ? 30040 : 30000));
+  const configuredPort = development || candidateTest ? 0 : Number(requestedPort ?? process.env.RPGMAP_PORT ?? settings.port ?? (preview ? 30040 : 30000));
   if (!Number.isInteger(configuredPort) || configuredPort < 0 || configuredPort > 65535) throw new Error('RPGmap 端口无效。');
   const child = utilityProcess.fork(paths.serverEntry, [], {
     cwd: paths.serverDir,
-    serviceName: 'RPGmap Local Server',
+    serviceName: development ? 'RPGmapDev Local Server' : 'RPGmap Local Server',
     stdio: 'pipe',
     env: {
       ...process.env,
-      HOST: candidateTest ? '127.0.0.1' : '0.0.0.0', PORT: String(configuredPort),
+      HOST: development || candidateTest ? '127.0.0.1' : '0.0.0.0', PORT: String(configuredPort),
       RPGMAP_DESKTOP: '1',
       RPGMAP_DATA_DIR: paths.dataRoot,
       RPGMAP_STATIC_DIR: paths.staticDir,
@@ -358,8 +386,10 @@ async function startServer(worldId, requestedPort) {
   });
 }
 
+const partition = development ? 'persist:rpgmap-development' : 'persist:rpgmap-desktop';
+
 async function authorizeDesktopSession() {
-  await session.fromPartition('persist:rpgmap-desktop').cookies.set({
+  await session.fromPartition(partition).cookies.set({
     url: origin, name: 'rpgmap_manager', value: managerSecret,
     path: '/', httpOnly: true, secure: false, sameSite: 'strict',
   });
@@ -380,7 +410,7 @@ async function superviseRestart(child, worldId, port) {
 }
 
 async function createWindow() {
-  const desktopSession = session.fromPartition('persist:rpgmap-desktop');
+  const desktopSession = session.fromPartition(partition);
   desktopSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   desktopSession.setPermissionCheckHandler(() => false);
   // HTTP cookies are host-scoped, not port-scoped. Never forward the launcher
@@ -397,7 +427,7 @@ async function createWindow() {
   await authorizeDesktopSession();
   window = new BrowserWindow({
     width: 1440, height: 900, minWidth: 960, minHeight: 640,
-    title: `RPGmap ${app.getVersion()}`, backgroundColor: '#f2eee6', show: false,
+    title: `${development ? 'RPGmapDev' : 'RPGmap'} ${app.getVersion()}`, backgroundColor: '#f2eee6', show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       session: desktopSession,
@@ -408,6 +438,12 @@ async function createWindow() {
       allowRunningInsecureContent: false,
     },
   });
+  if (development) {
+    window.on('page-title-updated', event => event.preventDefault());
+    const downloads = path.join(paths.dataRoot, 'downloads');
+    mkdirSync(downloads, { recursive: true });
+    desktopSession.setDownloadPath(downloads);
+  }
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, target) => { if (!isLocalApplicationUrl(target, origin)) event.preventDefault(); });
   window.webContents.on('will-attach-webview', event => event.preventDefault());
@@ -472,14 +508,20 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', event => { if (!quitReady) { event.preventDefault(); shutdown().catch(handleShutdownFailure); } });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
-    paths = resolveDesktopPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, projectRoot: path.resolve(__dirname, '..'), env: process.env, electronUserData: app.getPath('userData'), preview });
+    paths = desktopPaths();
     await mkdir(paths.logsDir, { recursive: true });
     await mkdir(paths.configurationDir, { recursive: true });
     app.setPath('userData', paths.configurationDir);
     logStream = createWriteStream(path.join(paths.logsDir, `desktop-${new Date().toISOString().slice(0, 10)}.log`), { flags: 'a' });
     log(`RPGmap ${app.getVersion()} | data=${paths.dataRoot} | resources=${paths.runtimeRoot}`);
+    const receipt = await verifyInstalledPayload({
+      manifestPath: path.join(app.isPackaged ? paths.runtimeRoot : path.dirname(paths.runtimeRoot), 'INSTALL-MANIFEST.json'),
+      runtimeRoot: paths.runtimeRoot,
+      applicationRoot: app.isPackaged ? app.getAppPath() : path.join(path.dirname(paths.runtimeRoot), 'application'),
+      version: app.getVersion(), development,
+    });
     try {
-      const discoveryModule = await import(pathToFileURL(path.join(paths.runtimeRoot, 'runtime-discovery.mjs')).href);
+      const discoveryModule = await import(pathToFileURL(path.join(paths.serverDir, 'runtime-discovery.mjs')).href);
       await discoveryModule.writeInstallManifest({
         version: app.getVersion(),
         exePath: process.execPath,
@@ -489,22 +531,25 @@ if (!app.requestSingleInstanceLock()) {
     } catch (error) {
       log(`Install manifest write skipped: ${error?.message || error}`);
     }
-    const receipt = await verifyInstalledPayload({
-      manifestPath: path.join(app.isPackaged ? paths.runtimeRoot : path.dirname(paths.runtimeRoot), 'INSTALL-MANIFEST.json'),
-      runtimeRoot: paths.runtimeRoot,
-      applicationRoot: app.isPackaged ? app.getAppPath() : path.join(path.dirname(paths.runtimeRoot), 'application'),
-      version: app.getVersion(),
-    });
     origin = await startServer();
     await createWindow();
     await management('catalog');
     const readyRecord = path.join(paths.configurationDir, 'last-successful-program.json');
     await writeFile(`${readyRecord}.tmp`, `${JSON.stringify({ ...receipt, at: new Date().toISOString(), applicationDirectory: path.dirname(paths.runtimeRoot) }, null, 2)}\n`);
     await rename(`${readyRecord}.tmp`, readyRecord);
+    if (development && process.env.NODE_ENV === 'test' && process.env.RPGMAP_TEST_HIDE_WINDOW === '1') {
+      // Headless development probes coordinate through a private per-session directory.
+      const done = path.join(paths.configurationDir, 'end-probe');
+      const timer = setInterval(() => {
+        if (require('node:fs').existsSync(done)) { clearInterval(timer); app.quit(); }
+      }, 200);
+      setTimeout(() => app.quit(), 90000).unref();
+    }
     log(`Program startup check passed: ${receipt.files} files, ${receipt.manifestSha256}`);
   }).catch(async error => {
     log(error.stack || error.message);
-    dialog.showErrorBox('RPGmap 无法启动', `${error.message}\n${paths ? `日志目录：${paths.logsDir}` : ''}`);
+    if (development && process.env.RPGMAP_TEST_HIDE_WINDOW === '1') console.error(error.message);
+    else dialog.showErrorBox('RPGmap 无法启动', `${error.message}\n${paths ? `日志目录：${paths.logsDir}` : ''}`);
     await shutdown();
   });
 }

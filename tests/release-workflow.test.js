@@ -15,12 +15,21 @@ const publish = readFileSync(new URL('../.github/workflows/publish-desktop-relea
 const workflows = readdirSync(new URL('../.github/workflows/', import.meta.url));
 const upgradeDriver = readFileSync(new URL('../scripts/desktop-release-acceptance.ps1', import.meta.url), 'utf8');
 
-test('main and pull requests build the Windows desktop installer with the locked toolchain and existing gates', () => {
+test('explicit candidates and untrusted pull requests build the Windows desktop installer with the locked toolchain and existing gates', () => {
   assert.match(workflow, /pull_request:\s*\n\s*branches: \[main, develop\/v4\.0\.0\]/);
   assert.doesNotMatch(workflow, /RPGmap-Preview-|path: artifact\/desktop\/win-unpacked\//);
   assert.match(workflow, /Test the development branch unpacked application[\s\S]*--packaged/);
   assert.match(workflow, /windows-upgrade:\s+if: github.base_ref != 'develop\/v4\.0\.0'/);
-  assert.match(workflow, /push:\s*\n\s*branches: \[main\]/);
+  assert.match(workflow, /push:\s*\n\s*branches: \[main, v4\.5\.5, v4\.6\.0\]/);
+  const [routes, candidate] = workflow.split('\n  desktop-build:');
+  assert.match(routes, /workflow_dispatch:[\s\S]*?repair_run:/);
+  assert.match(routes, /node scripts\/ci-impact\.mjs daily/);
+  assert.match(routes, /main-consistency:[\s\S]+node scripts\/ci-promotion\.mjs main/);
+  assert.doesNotMatch(routes.split('  main-consistency:')[1], /npm test|npm run (?:build|package:desktop)/);
+  assert.match(candidate, /github\.ref == 'refs\/heads\/v4\.5\.5'[\s\S]*?workflow_dispatch/);
+  assert.match(candidate, /node scripts\/ci-impact\.mjs candidate/);
+  assert.match(workflow, /windows-isolation:[\s\S]*?desktop-coexistence\.ps1/);
+  for (const code of [workflow, publish]) assert.doesNotMatch(code, /\$\{\{[^}\n]*\}(?!\})/);
   assert.match(workflow, /runs-on: windows-latest/);
   for (const spec of [workflow, publish]) {
     assert.match(spec, /node-version: '24\.19\.0'/);
@@ -63,11 +72,15 @@ test('P8 verifies editor isolation and passes only the exported inn to the 4.3.0
   assert.match(upgrade,/riverInn.sha256 -ne \$env:RPGMAP_P8_INN_SHA256/);
 });
 
-test('fresh Windows runners exercise eleven upgrade paths against the exact release installer', () => {
+test('fresh Windows runners exercise fourteen upgrade paths against the exact release installer', () => {
   const upgrade = workflow.split('\n  windows-upgrade:')[1]?.split('\n  backend-gates:')[0];
   assert.ok(upgrade);
   for (const required of [
     'needs: desktop-build', 'runs-on: windows-latest', 'fail-fast: false',
+    "previous: '4.5.0'", '6736432c519df500eb549ec45fbf6d9993503808',
+    'RPGmap-Setup-4.5.0.exe', '0806bfeed3eeafe6147951684aa41491a5864d13305aaf2f3cb346a8fc43fd55',
+    "previous: '4.4.1'", 'f3e6234d8adbe6a9f83a4c32915468c078ecb960',
+    'RPGmap-Setup-4.4.1.exe', 'd9b64a5c8759ccf2135752ef238b2f047e2bd99a3ae7104dcf308a99b1ad0294',
     "previous: '4.4.0'", '2b0e60e89cbcd03b338fdf20e24d1faf5f1e18b6',
     'RPGmap-Setup-4.4.0.exe', '07b3453788a88909a632cdaad289510d711a32d2cf65a975c733407d6d9ada56',
     "previous: '4.3.0'", '6b4b20d5666bbaef5fde97dc54dcdafe69a2a191',
@@ -233,12 +246,15 @@ test('manual publication on main locates the build and checks the draft and live
   assert.equal(publish.match(/git ls-remote origin refs\/heads\/main/g).length, 2);
   assert.match(publish, /desktop-build\.yml\/runs\?branch=main&event=push&head_sha=\$RELEASE_COMMIT&per_page=1/);
   assert.match(publish, /BUILD_RUN=\$\(node scripts\/release-run\.mjs select/);
-  assert.match(publish, /gh run download "\$BUILD_RUN".*--name "RPGmap-desktop-\$RELEASE_COMMIT"/);
-  assert.match(publish, /gh run download "\$BUILD_RUN".*--name "RPGmap-mcp-\$RELEASE_COMMIT"/);
+  assert.match(publish, /gh run download "\$BUILD_RUN".*--name "RPGmap-main-\$RELEASE_COMMIT"/);
+  assert.match(publish, /node scripts\/ci-promotion\.mjs publish/);
+  const promotion = readFileSync(new URL('../scripts/ci-promotion.mjs', import.meta.url), 'utf8');
+  assert.match(promotion, /\['desktop','release-files'\],\['mcp','report'\]/);
+  assert.match(promotion, /await verifyDesktopRelease\(\{ version, commit, receipt,[\s\S]*directory: 'release-files\/frozen\/delivery'/);
   assert.match(publish, /TESTED_SHA256=\$\(node scripts\/release-run\.mjs verify report\/release\.json/);
   assert.match(publish, /"\$TESTED_SHA256" "release-files\/frozen\/delivery\/RPGmap-Setup-\$VERSION\.exe" \| sha256sum --check --strict/);
   assert.ok(publish.indexOf('sha256sum --check') < publish.indexOf('gh release create'));
-  assert.match(publish, /desktop-release\.mjs verify[^\n]+--directory=release-files\/frozen\/delivery/);
+  assert.ok(publish.indexOf('ci-promotion.mjs publish') < publish.indexOf('gh release create'));
   assert.match(publish, /--stage=release-files\/desktop-stage/);
   assert.match(publish, /r\.assets\.map\(a=>a\.name\)\.sort\(\)/);
   assert.match(publish, /desktop-release\.mjs verify[^\n]+--directory=downloaded-draft/);

@@ -10,6 +10,7 @@
     "node": ">=24.19.0"
   },
   "scripts": {
+    "dev:desktop": "node scripts/dev-desktop.mjs",
     "package:desktop": "node scripts/package-desktop.mjs",
     "check:desktop": "node scripts/verify-desktop-package.mjs",
     "package:release": "node scripts/desktop-release.mjs assemble",

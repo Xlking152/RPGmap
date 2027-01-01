@@ -4,15 +4,17 @@
 
 ## 构建
 
+日常用 `npm run dev:desktop`，临时工作区和服务随正常退出收回。加 `-- --probe` 在后台并行核对两份独立会话。开发安装包使用 `org.rpgmap.desktop.dev`、独立 NSIS GUID、固定目录 `%LOCALAPPDATA%\Programs\RPGmapDev` 和进程 RPGmapDev.exe，只更新开发通道。用户目录、配置、Chromium 会话、日志、发现及回退位于 `%LOCALAPPDATA%\RPGmapDev`。默认忽略继承的正式数据、世界、端口与凭据覆盖，服务仅监听系统分配的回环端口，开发版禁用应用内升级、固定端口和调用默认浏览器。以下 LAN 与端口设置约定适用于正式版。
+
 - `node scripts/package-desktop.mjs --stage-only`：构建并校验桌面程序载荷。
 - `node scripts/package-desktop.mjs --dir`：生成可运行的桌面程序目录。
-- `node scripts/package-desktop.mjs`：构建 Windows x64 NSIS 安装器，放入 artifact/desktop/。
-- `npm run export:maps -- --map-version 1.1.5`：按需独立导出 1.1.5 地图归档到 artifact/content-packages/（桌面构建已自动导出并校验内置到 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`）。
-- `node scripts/verify-desktop-package.mjs --installed=artifact/desktop/win-unpacked`：核对静态载荷、ASAR、资源白名单与全部哈希。
+- `node scripts/package-desktop.mjs`：本机构建 Windows x64 开发安装器，放入 artifact/dev/desktop/。只有桌面候选 CI 指定 `--release` 才生成正式身份及构建回执。
+- `npm run export:maps -- --map-version 1.1.5`：仅供历史复现。实际内置包由 `scripts/release-map.mjs` 按应用版本选择。
+- `node scripts/verify-desktop-package.mjs --stage=artifact/dev/desktop-stage --installed=artifact/dev/desktop/win-unpacked`：核对静态载荷、ASAR、资源白名单与全部哈希。
 - `powershell -NoProfile -File scripts/desktop-installer-smoke.ps1 -Installer artifact/desktop/RPGmap-Setup-3.3.0.exe`：在隔离的 `artifact/` 目录实际执行安装、开箱自带地图、卸载不回流与重装闭环、同版本升级、卸载和重装，记录证据。检测到其他安装位置时拒绝运行。
 - `node scripts/desktop-browser-smoke.mjs --reuse-data --screenshots`：复用已有隔离测试数据并保存管理首页、游戏截图。测试会打开桌面窗口，不能使用真实用户数据。
 
-构建器读取根 `package.json` 的应用版本及精确 Electron/electron-builder 版本。`INSTALL-MANIFEST.json` 记录源提交、是否有工作区改动、工具版本和应用载荷校验（含 `resources/bundled-maps/Lanzhou-1.1.5.rpgmap`）；完整程序清单 `PROGRAM-FILES.txt` 用于卸载及更新清理。
+构建器读取根 `package.json` 的应用版本及精确 Electron/electron-builder 版本。`INSTALL-MANIFEST.json` 记录源提交、是否有工作区改动、工具版本和应用载荷校验（含对应版本的内置地图）；完整程序清单 `PROGRAM-FILES.txt` 用于卸载及更新清理。
 
 Electron 44 的 npm 包不自动下载运行库。`package:desktop` 会调用其内置安装入口，按锁定版本与校验信息准备运行库，干净检出后无需手工补文件；首次构建需要网络或已有运行库缓存。
 

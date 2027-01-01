@@ -12,12 +12,17 @@ import { retryDesktopFileLock } from './desktop-file-lock.mjs';
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 if (process.platform !== 'win32') throw new Error('Windows 安装器必须在 Windows 上生成。');
+const development = !process.argv.includes('--release');
+if (!development && (process.env.GITHUB_ACTIONS !== 'true' || process.env.GITHUB_JOB !== 'desktop-build' ||
+    !/^[0-9a-f]{40}$/.test(process.env.RPGMAP_SOURCE_COMMIT || ''))) {
+  throw Error('正式安装器只在桌面候选流水线构建。');
+}
 const stageOnly = process.argv.includes('--stage-only');
 const sourceStatus = () => execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim();
-if (!stageOnly && sourceStatus()) throw new Error('正式桌面构建需要干净的已提交源码。');
+if (!development && !stageOnly && sourceStatus()) throw new Error('正式桌面构建需要干净的已提交源码。');
 const receiptPath = path.join(root, 'artifact', 'desktop-build-receipt.json');
-if (!stageOnly) await rm(receiptPath, { force: true });
-const stage = await buildDesktopRuntime({ buildClient: !process.argv.includes('--skip-client-build') });
+if (!development && !stageOnly) await rm(receiptPath, { force: true });
+const stage = await buildDesktopRuntime({ development, stageRoot: development ? path.join(root, 'artifact/dev/desktop-stage') : undefined, buildClient: !process.argv.includes('--skip-client-build') });
 await verifyDesktopStage(stage.stageRoot);
 if (stageOnly) {
   console.log(`桌面程序载荷已验证：${stage.stageRoot}`);
@@ -27,7 +32,8 @@ if (stageOnly) {
   execFileSync(process.execPath, [require.resolve('electron/install.js')], { cwd: root, stdio: 'inherit', windowsHide: true });
   const directoryOnly = process.argv.includes('--dir') || /^4\.\d+\.\d+-rc\./.test(stage.version.version);
   const { installation, installer } = await buildWindowsDesktop(stage, { directoryOnly });
-  if (!directoryOnly) {
+  if (development) console.log('独立开发版（不可发行）', installer || installation);
+  else if (!directoryOnly) {
     if (sourceStatus() || execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim() !== stage.version.commit) throw new Error('打包期间源码发生改变，不能冻结产物。');
     const digest = bytes => createHash('sha256').update(bytes).digest('hex');
     const bytes = await retryDesktopFileLock(() => readFile(installer));

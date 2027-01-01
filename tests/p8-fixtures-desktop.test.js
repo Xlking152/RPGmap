@@ -28,7 +28,7 @@ test('P8 desktop: NSIS reaches the running instance while editor and recipient d
     assert.deepEqual(profile.args,['--user-data-dir='+join(dir,'config')]);
     assert.deepEqual(profile.env,{RPGMAP_DATA_DIR:dir,RPGMAP_DISCOVERY_DIR:join(dir,'discovery')});
   }
-  assert.deepEqual(desktopAuditProfile(root,{editorAudit:false}),{args:[],env:{RPGMAP_DATA_DIR:root}});
+  assert.deepEqual(desktopAuditProfile(root,{editorAudit:false}),{args:['--user-data-dir='+join(root,'config')],env});
 });
 
 test('P8 desktop: an editor import adds exactly its package and leaves the pre-existing World alone',()=>{

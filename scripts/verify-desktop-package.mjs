@@ -37,7 +37,8 @@ export function assertDesktopPayloadPath(relative) {
 export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact', 'desktop-stage')) {
   const stage = path.resolve(stageRoot);
   const manifest = JSON.parse(await readFile(path.join(stage, 'INSTALL-MANIFEST.json'), 'utf8'));
-  if (manifest.format !== 1 || manifest.appId !== 'org.rpgmap.desktop') fail('安装清单格式或应用 ID 错误。');
+  const development = manifest.source?.channel === 'development';
+  if (manifest.format !== 1 || manifest.appId !== (development ? 'org.rpgmap.desktop.dev' : 'org.rpgmap.desktop')) fail('安装清单格式或应用 ID 错误。');
   if (!manifest.source?.commit?.match(/^[a-f0-9]{40}$/i)) fail('源提交缺失。');
   const present = (await listPayloadFiles(stage)).filter(file => file !== 'INSTALL-MANIFEST.json');
   if (JSON.stringify(present) !== JSON.stringify(Object.keys(manifest.files).sort())) fail('实际载荷与安装清单不同。');
@@ -146,6 +147,7 @@ export async function verifyDesktopStage(stageRoot = path.join(root, 'artifact',
   }
   if (version.occlusionSchema !== 1 || version.mapArchiveFormat !== 1) fail('遮挡或地图归档契约格式错误。');
   const pkg = JSON.parse(await readFile(path.join(stage, 'application', 'package.json'), 'utf8'));
+  if ((pkg.name === 'rpgmap-development') !== development) fail('桌面通道与清单不匹配。');
   if (pkg.main !== 'desktop/main.cjs' || pkg.dependencies) fail('桌面 ASAR 入口错误或带入多余依赖。');
   if (pkg.version !== manifest.version) fail('桌面应用版本与安装清单不一致。');
   return { version: manifest.version, files: present.length, source: manifest.source };
@@ -178,7 +180,7 @@ export async function verifyDesktopInstallation(installationRoot, stageRoot = pa
     const record = manifest.files[`application/${filename}`];
     if (sha256(bytes) !== record.sha256) fail(`ASAR 文件不匹配：${filename}`);
   }
-  const executable = await stat(path.join(installation, 'RPGmap.exe'));
+  const executable = await stat(path.join(installation, manifest.source.channel === 'development' ? 'RPGmapDev.exe' : 'RPGmap.exe'));
   if (!executable.isFile()) fail('缺少桌面运行程序。');
   const programManifest = (await readFile(path.join(resources, 'PROGRAM-FILES.txt'), 'utf8')).split(/\r?\n/).filter(Boolean).map(file => file.replaceAll('\\', '/')).sort();
   const actualFiles = (await listPayloadFiles(installation)).filter(file => file !== 'Uninstall RPGmap.exe');

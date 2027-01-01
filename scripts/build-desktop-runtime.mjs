@@ -31,7 +31,7 @@ export async function listPayloadFiles(directory, prefix = '') {
   return result.sort();
 }
 
-export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifact', 'desktop-stage'), buildClient = true, logLevel } = {}) {
+export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifact', 'desktop-stage'), buildClient = true, development = false, logLevel } = {}) {
   const head = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
   const configuredCommit = process.env.RPGMAP_SOURCE_COMMIT || process.env.GITHUB_SHA;
   if (configuredCommit && configuredCommit.toLowerCase() !== head.toLowerCase()) throw new Error('构建源提交与实际检出的 HEAD 不一致。');
@@ -124,14 +124,11 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   } finally {
     await rm(exportTemp, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   }
+  await cp(path.join(root, 'deployment/local-server/runtime-discovery.mjs'), path.join(stage, 'resources/server/runtime-discovery.mjs'));
   await cp(path.join(root,'desktop','PF1E-NOTICE.json'),path.join(stage,'resources','server','PF1E-NOTICE.json'));
   for (const filename of ['main.cjs', 'preload.cjs', 'runtime-paths.cjs']) {
     await cp(path.join(root, 'desktop', filename), path.join(stage, 'application', 'desktop', filename));
   }
-  await writeFile(path.join(stage, 'application', 'package.json'), `${JSON.stringify({
-    name: 'rpgmap-desktop', version: pkg.version, private: true,
-    description: 'RPGmap desktop launcher', author: 'RPGmap', main: 'desktop/main.cjs',
-  }, null, 2)}\n`);
   const commit = head;
   if (!/^[a-f0-9]{40}$/i.test(commit)) throw new Error('发布清单需要完整的源提交。');
   const status = (await execFileAsync('git', ['status', '--porcelain'], { cwd: root })).stdout;
@@ -140,18 +137,31 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     sourceDirty: Boolean(status.trim()), sourceStatusHash: sha256(Buffer.from(status)),
     worldSchema: 4, operationSchema: 4, statusSchema: 4, accessSchema: 4, occlusionSchema: 1,
     mapArchiveFormat: 1, ruleArchives:distribution, serverMode: 'multiplayer', platform: 'windows-x64',
-    launcherMode: 'electron-v3', storageMode: 'per-user-world-catalog', defaultPort: 30000,
+    launcherMode: 'electron-v3', storageMode: 'per-user-world-catalog', defaultPort: development ? 0 : 30000,
+    ...(development && { channel: 'development' }),
     node: process.version, electron: pkg.devDependencies.electron, electronBuilder: pkg.devDependencies['electron-builder'],
   };
+  return writeDesktopIdentity(stage, version);
+}
+
+// A hosted coexistence check can derive a development installation from an
+// isolated copy without recompiling the client, server, rule books or maps.
+export async function writeDesktopIdentity(stage, version) {
+  const development = version.channel === 'development';
+  await writeFile(path.join(stage, 'application', 'package.json'), `${JSON.stringify({
+    name: development ? 'rpgmap-development' : 'rpgmap-desktop', version: version.version, private: true,
+    description: 'RPGmap desktop launcher', author: 'RPGmap', main: 'desktop/main.cjs',
+  }, null, 2)}\n`);
   await writeFile(path.join(stage, 'resources', 'server', 'VERSION.json'), `${JSON.stringify(version, null, 2)}\n`);
   const files = {};
   for (const relative of await listPayloadFiles(stage)) {
+    if (relative === 'INSTALL-MANIFEST.json') continue;
     const bytes = await readFile(path.join(stage, ...relative.split('/')));
     files[relative] = { bytes: bytes.length, sha256: sha256(bytes) };
   }
   await writeFile(path.join(stage, 'INSTALL-MANIFEST.json'), `${JSON.stringify({
-    format: 1, appId: 'org.rpgmap.desktop', version: pkg.version, source: version,
-    userData: '%LOCALAPPDATA%\\RPGmap\\UserData', files,
+    format: 1, appId: development ? 'org.rpgmap.desktop.dev' : 'org.rpgmap.desktop', version: version.version, source: version,
+    userData: development ? '%LOCALAPPDATA%\\RPGmapDev\\UserData' : '%LOCALAPPDATA%\\RPGmap\\UserData', files,
   }, null, 2)}\n`);
   return { stageRoot: stage, version, files };
 }

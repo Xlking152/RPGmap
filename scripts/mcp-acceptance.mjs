@@ -146,7 +146,7 @@ async function localInstaller(stage) {
 }
 
 async function saveInstaller(installer, work) {
-  const target = path.join(output, 'RPGmap-Local-Setup-' + version + '.exe');
+  const target = path.join(output, 'RPGmapDev-Setup-' + version + '.exe');
   assert.equal(path.relative(path.join(work, 'desktop'), path.dirname(await realpath(installer))), '');
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(installer)) hash.update(chunk);
@@ -155,7 +155,7 @@ async function saveInstaller(installer, work) {
   await rename(installer, target);
   report.installer = { file: path.basename(target), bytes, sha256: hash.digest('hex') };
   console.log('本地安装器  ' + target + '\nSHA-256  ' + report.installer.sha256);
-  console.log('手动运行将升级原有程序。请先备份存档。本地安装器不能作为正式发布凭据。');
+  console.log('仅安装或更新独立的 RPGmapDev。日常临时试跑请用 npm run dev:desktop。');
 }
 
 async function run() {
@@ -180,7 +180,9 @@ async function run() {
     });
   }
   if (mode === 'packaged') {
-    const install = path.join(root, 'artifact/desktop/win-unpacked');
+    const base = path.join(root, process.env.GITHUB_ACTIONS === 'true' ? 'artifact' : 'artifact/dev');
+    const stage = path.join(base, 'desktop-stage');
+    const install = path.join(base, 'desktop/win-unpacked');
     const resources = path.join(install, 'resources');
     await step('核对打包目录、版本与源码提交', async () => {
       assert.equal(report.dirty, false, '请先提交改动并重新打包，或使用 --build 测试工作区。');
@@ -188,8 +190,8 @@ async function run() {
       assert.equal(manifest.version, version);
       assert.equal(manifest.source.commit, report.commit);
       assert.equal(manifest.source.sourceDirty, false);
-      await verifyDesktopStage();
-      await verifyDesktopInstallation(install);
+      await verifyDesktopStage(stage);
+      await verifyDesktopInstallation(install, stage);
     });
     return withTestWorld(resources, checks);
   }
@@ -199,7 +201,7 @@ async function run() {
     const stageRoot = path.join(work, 'desktop-stage');
     let built;
     await step('本地构建并核验桌面程序文件', async () => {
-      built = await buildDesktopRuntime({ stageRoot, logLevel: 'error' });
+      built = await buildDesktopRuntime({ stageRoot, development: true, logLevel: 'error' });
       assert.equal(built.version.commit, report.commit);
       await verifyDesktopStage(stageRoot);
     });

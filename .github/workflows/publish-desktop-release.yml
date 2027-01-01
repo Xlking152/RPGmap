@@ -55,9 +55,10 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_COMMIT"
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-build.yml/runs?branch=main&event=push&head_sha=$RELEASE_COMMIT&per_page=1" > "$RUNNER_TEMP/builds.json"
           BUILD_RUN=$(node scripts/release-run.mjs select "$RUNNER_TEMP/builds.json")
-          gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name "RPGmap-desktop-$RELEASE_COMMIT" --dir release-files
-          gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name "RPGmap-mcp-$RELEASE_COMMIT" --dir report
-          node scripts/desktop-release.mjs verify "--version=$VERSION" "--commit=$RELEASE_COMMIT" --directory=release-files/frozen/delivery --receipt=release-files/frozen/evidence/desktop-release-receipt.json --stage=release-files/desktop-stage
+          gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name "RPGmap-main-$RELEASE_COMMIT" --dir main-proof
+          node scripts/ci-promotion.mjs publish
+          CANDIDATE_RUN=$(node -p "require('./main-proof/promotion.json').run")
+          echo "CANDIDATE_RUN=$CANDIDATE_RUN" >> "$GITHUB_ENV"
           TESTED_SHA256=$(node scripts/release-run.mjs verify report/release.json release-files/frozen/evidence/desktop-release-receipt.json "$VERSION")
           printf '%s  %s\n' "$TESTED_SHA256" "release-files/frozen/delivery/RPGmap-Setup-$VERSION.exe" | sha256sum --check --strict
           echo "BUILD_RUN=$BUILD_RUN" >> "$GITHUB_ENV"
@@ -76,7 +77,7 @@ jobs:
               echo 'Release already exists. Use source=draft to verify and promote it.' >&2
               exit 1
             fi
-            node --input-type=module -e 'import fs from "node:fs"; const v=process.env.RELEASE_VERSION; const explicit=`RELEASE-NOTES-v${v}.md`; let notes; if(fs.existsSync(explicit)) notes=fs.readFileSync(explicit,"utf8"); else {const text=fs.readFileSync("CHANGELOG.md","utf8"); const heading=`## v${v}`; const start=text.split(/\r?\n/).findIndex(l=>l===heading); if(start<0) throw new Error("Missing release notes"); const tail=text.split(/\r?\n/).slice(start+1); const end=tail.findIndex(l=>/^## /.test(l)); notes=tail.slice(0,end<0?undefined:end).join("\n");} if(!notes.trim()) throw new Error("Empty release notes"); fs.writeFileSync(process.env.RUNNER_TEMP+"/release-notes.md",`${notes}\n\n源码提交 \x60${process.env.RELEASE_COMMIT}\x60\n\n[构建与测试](https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.BUILD_RUN})\n\n安装器 SHA-256 \x60${process.env.TESTED_SHA256}\x60\n`);'
+            node --input-type=module -e 'import fs from "node:fs"; const v=process.env.RELEASE_VERSION; const explicit=`RELEASE-NOTES-v${v}.md`; let notes; if(fs.existsSync(explicit)) notes=fs.readFileSync(explicit,"utf8"); else {const text=fs.readFileSync("CHANGELOG.md","utf8"); const heading=`## v${v}`; const start=text.split(/\r?\n/).findIndex(l=>l===heading); if(start<0) throw new Error("Missing release notes"); const tail=text.split(/\r?\n/).slice(start+1); const end=tail.findIndex(l=>/^## /.test(l)); notes=tail.slice(0,end<0?undefined:end).join("\n");} if(!notes.trim()) throw new Error("Empty release notes"); fs.writeFileSync(process.env.RUNNER_TEMP+"/release-notes.md",`${notes}\n\n源码提交 \x60${process.env.RELEASE_COMMIT}\x60\n\n[候选构建与测试](https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.CANDIDATE_RUN}) · [main 一致性](https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.BUILD_RUN})\n\n安装器 SHA-256 \x60${process.env.TESTED_SHA256}\x60\n`);'
             gh release create "$RELEASE_TAG" \
               "release-files/frozen/delivery/RPGmap-Setup-$RELEASE_VERSION.exe" \
               release-files/frozen/delivery/SHA256SUMS.txt \

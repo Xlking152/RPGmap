@@ -173,7 +173,7 @@ RPGmap 的 MCP 服务端默认在本机提供 `/mcp` 接口。完整模式提供
 
 ## 本地开发
 
-已装开发依赖时，双击 **一键MCP测试.bat** 在本机临时构建并自动操作地图。需要安装器时双击 **本地打包.bat**，测试通过后保留一个本地安装器，手动运行才会安装。两种方式都可复用本机已有依赖。详见 [MCP 自动测试](mcp/README.md#本地-mcp-自动测试)。
+已装开发依赖时，双击 **一键MCP测试.bat** 在本机临时构建并自动操作地图。桌面试跑用 `npm run dev:desktop`，退出即清除本次数据。需要持久测试时双击 **本地打包.bat**，通过后保留独立的 RPGmapDev 安装器，手动运行才会安装。旧的 Local-Setup 与正式版共用身份，请勿用作隔离测试。两种方式都可复用本机已有依赖。详见 [MCP 自动测试](mcp/README.md#本地-mcp-自动测试)。
 
 要复测正式安装器，将同一版本的安装器、`README.md` 和 `SHA256SUMS.txt` 放在一起，把安装器拖到 **一键测试.bat** 上。脚本通过 7-Zip 解包并运行 MCP 回归，不下载文件、不覆盖已安装的程序。发布时 GitHub 自动检查同一份安装器，详见[测试与发布](文档/测试与发布.md)。
 
@@ -185,6 +185,7 @@ npm test
 npm run test:mcp
 npm run test:mcp:e2e
 npm run dev
+npm run dev:desktop
 npm run build
 npm run check:bundle
 npm run package:desktop -- --skip-client-build

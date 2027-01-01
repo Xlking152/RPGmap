@@ -4,22 +4,98 @@ on:
   pull_request:
     branches: [main, develop/v4.0.0]
   push:
-    branches: [main]
+    branches: [main, v4.5.5, v4.6.0]
+  workflow_dispatch:
+    inputs:
+      repair_run:
+        description: Failed candidate run on this branch (empty for full verification)
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: rpgmap-desktop-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: desktop-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[stage-candidate]')) && github.run_id || 'current' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, '[stage-candidate]') }}
 
 jobs:
+  reject-invalid-dispatch:
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/v4.5.5' && github.ref != 'refs/heads/v4.6.0'
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+
+  related:
+    if: >-
+      (github.event_name == 'push' && github.ref != 'refs/heads/main' && !contains(github.event.head_commit.message, '[stage-candidate]')) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.head_ref == 'v4.5.5' || github.head_ref == 'v4.6.0'))
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.19.0'
+          cache: npm
+      - run: npm install --global npm@11.17.0 --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: node scripts/ci-impact.mjs daily
+      - if: steps.scope.outputs.full == 'true'
+        run: npm test
+      - if: steps.scope.outputs.check_mcp == 'true'
+        run: npm run test:mcp
+      - if: steps.scope.outputs.full == 'true'
+        run: node scripts/vision-mask-raster-check.mjs
+      - if: steps.scope.outputs.build == 'true'
+        run: npm run build
+      - if: steps.scope.outputs.build == 'true'
+        run: npm run check:bundle
+
+  main-consistency:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.19.0'
+          cache: npm
+      - run: npm install --global npm@11.17.0 --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/ci-promotion.mjs main
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-main-${{ github.sha }}
+          path: promotion.json
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
   desktop-build:
+    if: >-
+      ((github.ref == 'refs/heads/v4.5.5' || github.ref == 'refs/heads/v4.6.0') &&
+      (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[stage-candidate]')))) ||
+      (github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository ||
+      (github.head_ref != 'v4.5.5' && github.head_ref != 'v4.6.0')))
     runs-on: windows-latest
     outputs:
       inn_sha256: ${{ steps.editor.outputs.inn_sha256 }}
       inn_fingerprint: ${{ steps.editor.outputs.inn_fingerprint }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -35,12 +111,31 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm audit --registry=https://registry.npmjs.org --audit-level=high
       - run: npm audit --registry=https://registry.npmjs.org --omit=dev --audit-level=high
-      - run: npm test
-      - name: Exercise isolated test cleanup in Windows PowerShell
+      - name: Candidate source plan
+        id: scope
+        env:
+          REPAIR_RUN: ${{ inputs.repair_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-impact.mjs candidate
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: RPGmap-impact-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifact/impact.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Source tests
+        if: steps.scope.outputs.unit == 'true'
+        run: npm test
+      - name: Windows cleanup
+        if: steps.scope.outputs.cleanup == 'true'
         shell: pwsh
         run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/desktop-test-cleanup.ps1
-      - run: npm run test:mcp
-      - name: Verify the vision raster oracle
+      - name: MCP tests
+        if: steps.scope.outputs.mcp == 'true'
+        run: npm run test:mcp
+      - name: Vision oracle
+        if: steps.scope.outputs.raster == 'true'
         run: node scripts/vision-mask-raster-check.mjs
       - name: Check tracked JavaScript syntax
         shell: pwsh
@@ -52,7 +147,7 @@ jobs:
       - run: npm run build
       - run: npm run check:bundle
       - name: Build and verify the Windows desktop payload
-        run: npm run package:desktop -- --skip-client-build
+        run: npm run package:desktop -- --skip-client-build --release
         env:
           RPGMAP_SOURCE_COMMIT: ${{ github.sha }}
       - name: Verify actual installed payload
@@ -63,6 +158,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-affiliations-${{ github.sha }}
           path: artifact/desktop-smoke/evidence/desktop-affiliation-audit.json
           if-no-files-found: warn
@@ -73,6 +169,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-slab-drop-${{ github.sha }}
           path: artifact/desktop-smoke/evidence/desktop-slab-drop.json
           if-no-files-found: warn
@@ -120,6 +217,7 @@ jobs:
         if: github.base_ref != 'develop/v4.0.0'
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-offline-editor-${{ github.sha }}
           path: |
             artifact/desktop-smoke/evidence/desktop-editor.json
@@ -130,6 +228,7 @@ jobs:
         if: github.base_ref != 'develop/v4.0.0'
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-inn-${{ github.sha }}
           path: artifact/desktop-smoke/evidence/river-inn.rpgmap
           if-no-files-found: error
@@ -151,6 +250,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-mcp-${{ github.sha }}
           path: artifact/mcp-acceptance/${{ github.base_ref == 'develop/v4.0.0' && 'packaged' || 'release' }}.json
           if-no-files-found: error
@@ -158,6 +258,7 @@ jobs:
       - name: Share the tested files and build evidence between jobs
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-desktop-${{ github.sha }}
           path: |
             artifact/frozen/
@@ -168,6 +269,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-installer-failure-${{ github.sha }}
           path: |
             artifact/desktop-smoke/evidence/installer-smoke.json
@@ -210,6 +312,10 @@ jobs:
             commit: 6b4b20d5666bbaef5fde97dc54dcdafe69a2a191
           - previous: '4.4.0'
             commit: 2b0e60e89cbcd03b338fdf20e24d1faf5f1e18b6
+          - previous: '4.4.1'
+            commit: f3e6234d8adbe6a9f83a4c32915468c078ecb960
+          - previous: '4.5.0'
+            commit: 6736432c519df500eb549ec45fbf6d9993503808
     steps:
       - uses: actions/checkout@v7
         with:
@@ -272,6 +378,12 @@ jobs:
             if ($old.sourceCommit -ne $env:PREVIOUS_COMMIT -or $old.sourceDirty -ne $false -or $old.version -ne $env:PREVIOUS_VERSION) { throw 'Historical rebuild identity mismatch.' }
             $previousInstaller = 'previous/artifact/desktop/RPGmap-Setup-3.7.0.exe'
             $previousHash = $old.installer.sha256
+          } elseif ($env:PREVIOUS_VERSION -eq '4.5.0') {
+            $previousInstaller = 'RPGmap-Setup-4.5.0.exe'
+            $previousHash = '0806bfeed3eeafe6147951684aa41491a5864d13305aaf2f3cb346a8fc43fd55'
+          } elseif ($env:PREVIOUS_VERSION -eq '4.4.1') {
+            $previousInstaller = 'RPGmap-Setup-4.4.1.exe'
+            $previousHash = 'd9b64a5c8759ccf2135752ef238b2f047e2bd99a3ae7104dcf308a99b1ad0294'
           } elseif ($env:PREVIOUS_VERSION -eq '4.4.0') {
             $previousInstaller = 'RPGmap-Setup-4.4.0.exe'
             $previousHash = '07b3453788a88909a632cdaad289510d711a32d2cf65a975c733407d6d9ada56'
@@ -336,6 +448,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-upgrade-${{ matrix.previous }}-${{ github.sha }}
           path: artifact/desktop-smoke/evidence/upgrade-summary.json
           if-no-files-found: error
@@ -368,10 +481,56 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: RPGmap-backend-${{ github.sha }}
           path: artifact/backend-local-gm.json
           if-no-files-found: ignore
           retention-days: 7
+
+  windows-isolation:
+    needs: desktop-build
+    if: github.base_ref != 'develop/v4.0.0'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.19.0'
+          cache: npm
+      - run: npm install --global npm@11.17.0 --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v8
+        with:
+          name: RPGmap-desktop-${{ github.sha }}
+          path: release-files
+      - name: Verify stable installer and derive only the development variant from its stage
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          node scripts/desktop-release.mjs verify "--version=$version" "--commit=$env:GITHUB_SHA" --directory=release-files/frozen/delivery --receipt=release-files/frozen/evidence/desktop-release-receipt.json --stage=release-files/desktop-stage
+          if ($LASTEXITCODE -ne 0) { throw 'Invalid release files.' }
+          node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { throw 'Electron runtime unavailable.' }
+          @'
+          import { cp } from 'node:fs/promises';
+          import { resolve } from 'node:path';
+          import { writeDesktopIdentity } from './scripts/build-desktop-runtime.mjs';
+          import { buildWindowsDesktop } from './scripts/build-windows-desktop.mjs';
+          import { verifyDesktopStage } from './scripts/verify-desktop-package.mjs';
+          const stage = resolve('artifact/dev/desktop-stage');
+          await cp('release-files/desktop-stage', stage, {recursive:true, force:false, errorOnExist:true});
+          const { source } = await verifyDesktopStage(stage);
+          const dev = await writeDesktopIdentity(stage, {...source, defaultPort:0, channel:'development'});
+          await verifyDesktopStage(stage);
+          await buildWindowsDesktop(dev);
+          '@ | node --input-type=module -
+      - name: Exercise side-by-side installation and shutdown on the hosted runner
+        run: ./scripts/desktop-coexistence.ps1
 
 # Default latency checks cover local GM operation only, as requested by the user.
 # Multiplayer functionality remains in the regression suite; multiplayer timing

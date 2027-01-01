@@ -323,6 +323,16 @@ async function checkMapInput(worldId, historical = null) {
     })()`);
   } else start = await establishMapToken('desktop-smoke-actor', tokenId, label);
   await eventually(() => debuggerClient.evaluate(`Boolean(document.querySelector('[data-token-id="${tokenId}"]'))`));
+  // A successful command dispatch alone does not prove foreground input.
+  await debuggerClient.call('Page.bringToFront');
+  await eventually(() => debuggerClient.evaluate("document.visibilityState === 'visible' && document.hasFocus()"),
+    { timeoutMs: 10000 });
+  await debuggerClient.evaluate(`(() => {
+    window.__foregroundLost = false;
+    const lost = () => { window.__foregroundLost = true; };
+    window.addEventListener('blur', lost, { once: true });
+    document.addEventListener('visibilitychange', lost, { once: true });
+  })()`);
   const zoomBefore = await debuggerClient.evaluate(`document.querySelector('#app').rpgMapApp.map.getZoom()`);
   const zoomButton = await debuggerClient.evaluate(`(() => {const r=document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
   await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mousePressed', ...zoomButton, button: 'left', buttons: 1, clickCount: 1 });
@@ -412,6 +422,9 @@ async function checkMapInput(worldId, historical = null) {
   assert.deepEqual(snapMovementPoint(finalPointer.world, movementStep), expectedDestination, 'the final pointer must map to the independently prevalidated World target');
   await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: finalPointer.x, y: finalPointer.y, button: 'left', buttons: 1 });
   await delay(80);
+  assert.equal(await debuggerClient.evaluate("window.__foregroundLost === false && document.hasFocus() && document.visibilityState === 'visible'"),
+    true, 'Desktop lost foreground during zoom or token drag');
+  findings.push({ test: 'Visible focused zoom and token drag up to release', passed: true });
   await debuggerClient.call('Page.enable');
   try {
     await withMovementConfirmation(debuggerClient, async () => {

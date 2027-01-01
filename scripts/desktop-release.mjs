@@ -74,7 +74,7 @@ async function verifyStage(stage, build, identity) {
   await assertPlainDirectory(stage);
   const result = await verifyDesktopStage(stage);
   const manifestBytes = await regularFile(path.join(stage, 'INSTALL-MANIFEST.json'));
-  if (digest(manifestBytes) !== build.stage.installManifestSha256 || result.version !== identity.version
+  if (result.source.channel || digest(manifestBytes) !== build.stage.installManifestSha256 || result.version !== identity.version
     || result.source.commit !== identity.commit || result.source.sourceDirty !== false) fail('实际程序载荷与冻结构建收据不匹配。');
 }
 

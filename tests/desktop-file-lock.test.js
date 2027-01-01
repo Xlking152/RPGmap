@@ -7,6 +7,7 @@ test('desktop build tolerates Windows file locks but limits retries', async () =
     Object.assign(new Error('rename'), { code: 'EPERM' }),
     Object.assign(new Error('open'), { code: 'EBUSY' }),
     Object.assign(new Error('unknown error'), { code: 'UNKNOWN', syscall: 'open', path: 'artifact/desktop/win-unpacked/RPGmap.exe' }),
+    Object.assign(new Error('development executable locked'), { code: 'UNKNOWN', syscall: 'open', path: 'artifact/dev/desktop/win-unpacked/RPGmapDev.exe' }),
     new Error('open artifact/desktop/win-unpacked/RPGmap.exe: Access is denied.'),
   ]) {
     const delays = [];

@@ -2,6 +2,10 @@
 !include "TextFunc.nsh"
 !include "StrFunc.nsh"
 
+!ifndef RPGMAP_PROFILE
+  !define RPGMAP_PROFILE "RPGmap"
+!endif
+
 ; Previous uninstallers only handle PROGRAM-FILES.txt. Before an in-place
 ; upgrade, recover the one known old loose archive, never a whole directory.
 ; Hashes are the official 3.1/3.2 SHA256SUMS and deterministic exports from
@@ -55,6 +59,12 @@
 !macroend
 
 !macro customCheckAppRunning
+  !ifndef BUILD_UNINSTALLER
+    !if "${RPGMAP_PROFILE}" == "RPGmap"
+      IfFileExists "$INSTDIR\RPGmapDev.exe" 0 +2
+        Abort "Select a stable installation directory outside RPGmapDev."
+    !endif
+  !endif
   ; Request shutdown through Electron's single-instance channel. Never kill the
   ; runtime: persistence must finish before either replacement or uninstall.
   ${nsProcess::FindProcess} "${APP_EXECUTABLE_FILENAME}" $R8
@@ -74,6 +84,7 @@
       Abort "RPGmap is still running. Program files have not been replaced."
     rpgmap_close_complete:
   ${EndIf}
+  !if "${RPGMAP_PROFILE}" == "RPGmap"
   !ifndef BUILD_UNINSTALLER
     ReadRegStr $R8 HKCU "Software\${APP_GUID}" "InstallLocation"
     ${If} $R8 == $INSTDIR
@@ -81,6 +92,7 @@
     ${AndIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
       !insertmacro rpgmapPreserveLegacyMap "$LOCALAPPDATA\RPGmap\ProgramRecovery"
     ${EndIf}
+  !endif
   !endif
 !macroend
 !ifdef BUILD_UNINSTALLER
@@ -106,7 +118,7 @@
   ${If} ${isUpdated}
     StrCpy $R5 "copy"
     ${GetTime} "" "L" $0 $1 $2 $3 $4 $5 $6
-    StrCpy $rpgmapRecoveryDir "$LOCALAPPDATA\RPGmap\ProgramRecovery\${VERSION}-$2$1$0-$4$5$6"
+    StrCpy $rpgmapRecoveryDir "$LOCALAPPDATA\${RPGMAP_PROFILE}\ProgramRecovery\${VERSION}-$2$1$0-$4$5$6"
     ClearErrors
     CreateDirectory "$rpgmapRecoveryDir"
     CopyFiles /SILENT "$INSTDIR\resources\PROGRAM-FILES.txt" "$rpgmapRecoveryDir\PROGRAM-FILES.txt"

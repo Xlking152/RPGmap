@@ -20,8 +20,8 @@ const title='离线制图验收';
 // throughout, and use a separate Chromium profile after the running update.
 export function desktopAuditProfile(root, {editorAudit, installerHandoff}) {
   return {
-    args: editorAudit && !installerHandoff ? ['--user-data-dir=' + join(root,'config')] : [],
-    env: { RPGMAP_DATA_DIR: root, ...(editorAudit && { RPGMAP_DISCOVERY_DIR: join(root,'discovery') }) },
+    args: !installerHandoff ? ['--user-data-dir=' + join(root,'config')] : [],
+    env: { RPGMAP_DATA_DIR: root, RPGMAP_DISCOVERY_DIR: join(root,'discovery') },
   };
 }
 

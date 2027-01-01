@@ -4,13 +4,13 @@ const path = require('node:path');
 const { readFile } = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 
-function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = process.env, electronUserData, preview = false }) {
-  const runtimeRoot = packaged ? resourcesPath : path.join(projectRoot, 'artifact', 'desktop-stage', 'resources');
+function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = process.env, electronUserData, preview = false, development = false }) {
+  const runtimeRoot = packaged || development && resourcesPath ? resourcesPath : path.join(projectRoot, 'artifact', 'desktop-stage', 'resources');
   const localRoot = env.LOCALAPPDATA || path.dirname(electronUserData || path.join(env.USERPROFILE || projectRoot, 'AppData', 'Roaming', 'RPGmap'));
   const previewRoot = path.resolve(localRoot, 'RPGmap-Preview-4');
   // A preview launched from a stable installation must not inherit its data directory.
-  const isolated = preview && env.NODE_ENV !== 'test';
-  const profileRoot = preview ? previewRoot : path.join(localRoot, 'RPGmap');
+  const isolated = development || preview && env.NODE_ENV !== 'test';
+  const profileRoot = development ? path.resolve(localRoot, 'RPGmapDev') : preview ? previewRoot : path.join(localRoot, 'RPGmap');
   const dataRoot = path.resolve((!isolated && env.RPGMAP_DATA_DIR) || path.join(profileRoot, 'UserData'));
   const resolvedRuntime = path.resolve(runtimeRoot);
   const programRoot = packaged ? path.dirname(resolvedRuntime) : resolvedRuntime;
@@ -26,7 +26,7 @@ function resolveDesktopPaths({ packaged, resourcesPath, projectRoot, env = proce
     bundledRulesDir: path.join(resolvedRuntime, 'bundled-rules'),
     bundledIconsDir: path.join(resolvedRuntime, 'bundled-icons'),
     dataRoot,
-    discoveryDir: preview ? (!isolated && env.RPGMAP_DISCOVERY_DIR) || previewRoot : env.RPGMAP_DISCOVERY_DIR,
+    discoveryDir: development ? path.join(profileRoot, 'discovery') : preview ? (!isolated && env.RPGMAP_DISCOVERY_DIR) || previewRoot : env.RPGMAP_DISCOVERY_DIR,
     logsDir: path.join(dataRoot, 'logs'),
     configurationDir: path.join(dataRoot, 'config'),
   };
@@ -47,10 +47,10 @@ function redactLogLine(line, secrets = []) {
   return result.replace(/(GMSecret\s*:\s*|JoinCode\s*:\s*)[^\r\n]+/gi, '$1[REDACTED]');
 }
 
-async function verifyInstalledPayload({ manifestPath, runtimeRoot, applicationRoot, version }) {
+async function verifyInstalledPayload({ manifestPath, runtimeRoot, applicationRoot, version, development = false }) {
   const manifestBytes = await readFile(manifestPath);
   const manifest = JSON.parse(manifestBytes.toString('utf8'));
-  if (manifest.format !== 1 || manifest.appId !== 'org.rpgmap.desktop' || manifest.version !== version || !manifest.files || typeof manifest.files !== 'object') {
+  if (manifest.format !== 1 || manifest.appId !== (development ? 'org.rpgmap.desktop.dev' : 'org.rpgmap.desktop') || manifest.version !== version || !manifest.files || typeof manifest.files !== 'object') {
     throw new Error('程序安装清单无效或版本不匹配，请重新运行相同版本的安装器。');
   }
   for (const [relative, record] of Object.entries(manifest.files)) {
