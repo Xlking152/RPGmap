@@ -38,7 +38,8 @@ await mkdir(output,{recursive:true});
 function camera(kind,view,map) {
   if(kind==='historic')return {origin:[2880,2500],zoom:3,width:1580};
   const y=map.height/2;
-  if(['small','inn','towers','lanzhou'].includes(kind))return {
+  if(kind==='lanzhou')return {origin:[3385,2409.75],zoom:5,width:960};
+  if(['small','inn','towers'].includes(kind))return {
     origin:[map.width*.3,y],zoom:5,width:Math.round(Math.min(960,map.width*.4*32))};
   if(view==='far')return {origin:[map.width/2-50,y],zoom:2,width:400};
   if(view==='static'||view==='dynamic')return {origin:[62,15.6],zoom:5,width:480};
@@ -159,7 +160,7 @@ for(const c of selected){
       if(meta.fingerprint)assert.equal(b.map.fingerprint,meta.fingerprint);
       const hardware=await device(b);
       const size=await b.invoke(a=>({width:a.mapPackage.width,height:a.mapPackage.height,id:a.mapPackage.id}));
-      if(c.kind==='lanzhou')assert.equal(size.id,'lanzhou-demo-overview');
+      if(meta.id)assert.equal(size.id,meta.id);
       if(c.kind==='historic')assert.equal(size.id,'northern-song-lanzhou-1104');
       const cam=camera(c.kind,c.view,size);
       const setup=await load(b,c,meta,cam);

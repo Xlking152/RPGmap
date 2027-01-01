@@ -76,7 +76,7 @@ export async function preview(dir = developmentDir) {
     assert.deepEqual(routes.total,{entries:77,buildings:66,homes:20,levels:76,rooms:122});
     passed=true;
     return {cache:output.includes('Verified existing'),exportMs:built-start,loadMs:loaded-built,totalMs:performance.now()-start,
-      first,restart,maps,total:routes.total,paths:routes.normal.length};
+      first,restart,maps,compatibilityOnly:{id:town.id,version:town.version,total:routes.total,paths:routes.normal.length}};
   } finally {
     if (passed && (await realpath(isolated))===isolated && path.dirname(isolated)===parent)
       await rm(isolated,{recursive:true,maxRetries:4});

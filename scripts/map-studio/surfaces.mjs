@@ -66,6 +66,14 @@ function alignOpenings(data,svg) {
   return result.replace('<g id="layer-floor-L4-roof"',exterior+'<g id="layer-floor-L4-roof"');
 }
 
+// Restrict paint changes to the continuous map. Historical region exports keep
+// their original colours and fingerprints. Leave coordinates and hit areas alone.
+export function textureStreetLinks(svg) {
+  return svg.replace(/<path\b[^>]*\bdata-lane="[^"]+"[^>]*>/g, path =>
+    path.replace('stroke="#bc9e72"', 'stroke="url(#studio-track)"'))
+    .replace(/(\.outside-roads\s+\.road\s*\{\s*stroke:\s*)#a69e83/g,'$1url(#studio-track)');
+}
+
 function citySurfaces(svg) {
   svg=svg.replace('<g class="city-art" data-city-art="districts">',
     '$&<rect width="6000" height="5000" fill="url(#studio-earth)" opacity=".34" pointer-events="none"/><rect width="6000" height="5000" fill="url(#studio-silt)" opacity=".36" pointer-events="none"/>');
@@ -92,7 +100,10 @@ export async function finishLandscape(data,svg,assets,library,{city=false,room=f
   if (room||data.id==='lanzhou-demo-house-tpl') await fittings(data,assets,library);
   if (!city&&!room) return svg;
   const materials=[...(city?landscape:[]),...(room?rooms:[])];
+  const capital=city&&room&&data.id==='m7-layout-capital';
+  if (capital) materials.push(['sandbar','kit-sand',16],['rubble','l1-rampart',12]);
   const defs=await finishes(assets,library,materials);
+  if (capital) svg=await waterfront(svg,assets,library);
   if (city) svg=citySurfaces(room?alignOpenings(data,svg):svg);
   if (room) svg=roomSurfaces(svg);
   return svg.replace(/<svg\b[^>]*>/,tag=>tag+defs);
@@ -122,4 +133,18 @@ export async function finishScene(svg,assets,library) {
   return svg.replace(/<polygon points="([^"]+)" fill="url\(#(standard-l2-patch-\d+)\)" mask="url\(#(patch-mask-[\w-]+)\)"\/>/g,
     (_,points,id,mask)=>'<polygon points="'+points+'" fill="url(#'+id+')" stroke="url(#'+id+
       ')" stroke-width="1.4" stroke-linejoin="round" mask="url(#'+mask+')"/>');
+}
+
+async function waterfront(svg,assets,library) {
+  const reeds=await library.read('kit-reeds');
+  const path='assets/img-'+mapFileHash(reeds)+'.webp';
+  assets.set(path,reeds);
+  return svg.replace('.sandbar { fill: #c8c6ac;', '.sandbar { fill: url(#studio-sandbar);')
+    .replace(/(\.(?:pass-wall|yamen-compound-wall) \{ fill: )url\(#masonry-texture\)/g,'$1url(#generated-wall-stone)')
+    .replace('.ruin-wall { fill: none; stroke: #927b58;', '.ruin-wall { fill: none; stroke: url(#studio-rubble);')
+    .replace('.ruin-foundation { fill: url(#rubble-pattern);', '.ruin-foundation { fill: url(#studio-rubble);')
+    .replace(/<g class="reed-beds"[^]*?<\/g>/,group=>group.replace(/<path d="M(\d+) (\d+) l[^"]+"\/>/g,
+      (_,x,y)=>'<g transform="translate('+x+' '+y+')" data-reed-bed="true">'+
+        [[0,-53,35],[19,-72,40],[39,-49,28],[8,-37,34],[26,-31,38]].map(([left,top,size])=>
+          '<image href="'+path+'" x="'+left+'" y="'+top+'" width="'+size+'" height="'+size+'"/>').join('')+'</g>'));
 }

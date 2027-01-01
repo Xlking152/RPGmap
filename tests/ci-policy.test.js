@@ -13,7 +13,7 @@ const branch = 'v4.5.5', version = '4.5.5';
 const run = { id: 38, run_attempt: 1, repository: { full_name: repo }, head_repository: { full_name: repo },
   path: '.github/workflows/desktop-build.yml', event: 'workflow_dispatch', status: 'completed',
   conclusion: 'success', head_branch: branch, head_sha: commit, created_at: new Date().toISOString() };
-const steps = ['Candidate source plan','Source tests','MCP tests','Windows cleanup','Vision oracle',
+const steps = ['Candidate source plan','Check release version and asset targets','Verify installed release assets','Source tests','MCP tests','Windows cleanup','Vision oracle',
   'Install, update and launch the actual installer','Test HTTP and Stdio directly from the release installer',
   'Share the tested files and build evidence between jobs'].map(name => ({ name, conclusion: 'success' }));
 const job = { id: 100, name: 'desktop-build', steps, status: 'completed', conclusion: 'success', head_sha: commit, run_id: run.id };
@@ -83,6 +83,10 @@ test('only the newest matching trusted full candidate can be promoted, including
   const jobs = ['desktop-build','windows-isolation','backend-gates',...versions.map(([,v])=>'Clean Windows upgrade from '+v)]
     .map(name => ({ ...job,name }));
   verifyGates(run,jobs);
+  for (const name of ['Check release version and asset targets','Verify installed release assets']) {
+    const skipped = steps.map(step => step.name === name ? {...step,conclusion:'skipped'} : step);
+    assert.throws(() => verifyGates(run,[{...job,steps:skipped},...jobs.slice(1)]));
+  }
   for (const drop of jobs) assert.throws(() => verifyGates(run,jobs.filter(j=>j!==drop)));
   assert.throws(() => verifyGates(run,[{ ...job,steps:[] },...jobs.slice(1)]));
   assert.throws(() => verifyGates(run,[{ ...job,conclusion:'skipped' },...jobs.slice(1)]));

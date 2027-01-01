@@ -23,6 +23,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argumentsByName = new Map(process.argv.slice(2).map(argument => {
   const at = argument.indexOf('='); return at < 0 ? [argument, true] : [argument.slice(0, at), argument.slice(at + 1)];
 }));
+// The development app ignores RPGMAP_DATA_DIR and uses its own persistent profile.
+if (process.env.GITHUB_ACTIONS !== 'true' && !argumentsByName.get('--exe')) {
+  throw Error('本机实装验收请用 --exe= 指定正式候选程序。临时开发试跑请用 npm run dev:desktop。');
+}
 const executable = path.resolve(argumentsByName.get('--exe') || path.join(root, 'artifact', 'desktop', 'win-unpacked', 'RPGmap.exe'));
 const dataRoot = path.join(root, 'artifact', 'desktop-smoke', 'UserData');
 const evidenceRoot = path.join(root, 'artifact', 'desktop-smoke', 'evidence');
@@ -81,7 +85,15 @@ async function sha256(file) {
   return hash.digest('hex');
 }
 const installationManifest = await readFile(path.join(path.dirname(executable), 'resources', 'INSTALL-MANIFEST.json'));
-const buildSource = JSON.parse(installationManifest.toString('utf8')).source;
+const manifest = JSON.parse(installationManifest.toString('utf8'));
+const buildSource = manifest.source;
+const { checkoutIdentity, assertCandidate } = await import('./local-acceptance.mjs');
+assert.equal(manifest.appId, 'org.rpgmap.desktop', '实装验收仅可启动正式候选程序，避免写入持久开发数据。');
+if (prepareUpgradeFixture) assert.ok(argumentsByName.get('--exe') && argumentsByName.get('--expected-source'),
+  '升级夹具需要显式指定旧程序和已核对的提交。');
+assertCandidate(manifest, checkoutIdentity(root), {
+  channel: 'release', fixtureCommit: prepareUpgradeFixture ? expectedSource : undefined,
+});
 if (expectedSource) assert.equal(buildSource.commit, expectedSource, 'The installed executable must come from the frozen source commit');
 assert.equal(buildSource.sourceDirty, false, 'Desktop acceptance requires a clean frozen application build');
 const manifestSha256 = createHash('sha256').update(installationManifest).digest('hex');
@@ -957,7 +969,7 @@ try {
     findings.push({ test: 'dismissed affiliations and synthetic actors stay absent on restart', passed: true });
   }
   findings.push({ test: 'process restart preserves imported package and active World', passed: true });
-  if (buildSource.version==='4.5.1' && (riverExport || argumentsByName.has('--verify-studio'))) {
+  if (riverExport || argumentsByName.has('--verify-studio')) {
     const {auditStudio}=await import('./desktop-studio-audit.mjs');
     await auditStudio({client:()=>debuggerClient,launch,closeDesktop,catalogue,eventually,clickSetupButton,
       establishMapToken,bundledMapsDir,original:recovered.activeWorldId,findings});

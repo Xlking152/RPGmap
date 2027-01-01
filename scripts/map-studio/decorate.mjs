@@ -103,5 +103,22 @@ export async function decorateScene(parts,library,slots) {
   if (/data:image\/|\?skin=|\/api\/packages\//.test(svg)) throw Error('未解析的图源 '+id);
   const refs=JSON.stringify(data)+svg;
   for (const file of assets.keys()) if (!refs.includes(file)) assets.delete(file);
-  parts.svg=svg;
+  parts.svg=id==='frontier-tavern-inn'?innSeating(svg):svg;
+}
+
+// L4-05E is a 403 x 261 furniture sheet. Only two table groups have
+// separately positioned benches. Sample the three pieces independently
+// without embedding duplicate images or changing the editor rectangles.
+function innSeating(svg) {
+  const file='assets/l4_05e_tavern_table_set.webp';
+  function piece(id,x,y,w,h,[left,top,width,height]) {
+    const sx=w/width,sy=h/height;
+    return '<clipPath id="'+id+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/></clipPath>'+
+      '<g clip-path="url(#'+id+')"><image href="'+file+'" x="'+(x-left*sx)+'" y="'+(y-top*sy)+
+      '" width="'+(403*sx)+'" height="'+(261*sy)+'" preserveAspectRatio="none"/></g>';
+  }
+  return svg.replace(/(<g data-interior-decor="tavern-1f-t([13])-bench-([ns])"[^>]*>)<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*\/><line [^>]*\/>/g,
+    (_,group,n,side,x,y,w,h)=>group+piece('bench-'+n+'-'+side,x,y,w,h,side==='n'?[85,6,222,52]:[85,188,222,53]))
+    .replace(/(<g [^>]*data-feature-id="tavern-table-([13])"[^>]*>)<image href="assets\/l4_05e_tavern_table_set.webp" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" [^>]*\/>/g,
+      (_,group,n,x,y,w,h)=>group+piece('table-'+n,x,y,w,h,[74,63,246,122]));
 }

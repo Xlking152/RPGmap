@@ -1,14 +1,15 @@
 // Expected content is pinned independently of the registry and packaging code.
-// Seven M7 content fingerprints and the reviewed continuous-city entrance.
+// Six M7 scenes and the reviewed city and inn material revisions.
 import assert from 'node:assert/strict';
+import {inspectCityRoads} from './city-road-materials.mjs';
 import {readFile, readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {inspectMapArchive,mapArchiveAssetUrl} from '../src/packages/map-archive.js';
 
 export const targets = [
-  ["m7-layout-capital","0.4.0","北宋兰州城","54bad00f7b73c919f6bbc770d039cf5f059ac62f0f2b6cbbfac2f25d31a25487"],
-  ["frontier-tavern-inn","1.3.0","边境酒馆旅店","fee7654a636b5b5ebb56263fd8ec5f3a24dd44667d078caf334a692f924e1655"],
+  ["m7-layout-capital","0.4.1","北宋兰州城","4d03471c5d59035079a9de912e506017ca1d3a2393fd5739eb5d6646527be946"],
+  ["frontier-tavern-inn","1.3.1","边境酒馆旅店","1fbcb573a583d0dbca04f4b9c20c7690496400dd0f05a5254c8b026f33019cd6"],
   ["forest-ambush-bridge","1.2.0","林间溪桥伏击战","598c329b61f9cc323de03a7bb772925fb9921171d3279b06a09bfc2c3d1c36b4"],
   ["ancient-ruins-camp","1.2.0","荒野古遗迹营地","49066325704a2b4fa6535b837f0b7b6f446b24b431c2244c2eee08c006ce46f7"],
   ["cave-entrance-dungeon","1.2.0","石砌地牢墓穴","8702fb6730ad223922346df0093100c7b10f541e330fa25e6670b74f4afe8a9e"],
@@ -38,14 +39,17 @@ export async function verifyContent(client,dir,[id,version,,fingerprint]) {
     async function check() {
       while(cursor<assets.length) {
         const [url,expected]=assets[cursor++];
-        const response=await fetch(url,{cache:'no-store'});
-        const data=await response.arrayBuffer();
-        const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
-        if(!response.ok||sha!==expected)failures.push(url);
+        // A fresh fetch alone could hide stale bytes served to the scene.
+        for (const cache of sample.includes(url) ? ['force-cache','no-store'] : ['no-store']) {
+          const response=await fetch(url,{cache});
+          const data=await response.arrayBuffer();
+          const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
+          if(!response.ok||sha!==expected)failures.push(cache+' '+url);
+        }
       }
     }
     await Promise.all(Array.from({length:5},check));
-    return {id:scene.mapPackage.id,version:scene.mapPackage.version,scene:scene.id,rendered:rendered.size,loaded:sample.length,assets:assets.length,failures};
+    return {id:scene.mapPackage.id,version:scene.mapPackage.version,scene:scene.id,rendered:rendered.size,loaded:sample.length,cacheCompared:sample.length,assets:assets.length,failures};
   },assets);
   assert.equal(result.id,id);
   assert.equal(result.version,version);
@@ -162,6 +166,12 @@ export async function auditStudio({client,launch,closeDesktop,catalogue,eventual
     const point=await establishMapToken('studio-actor','studio-token','地图验收',pf1eRuleset);
     const row=await verifyContent(client(),bundledMapsDir,target);
     row.before=await detail(client(),id,false);
+    if (id==='m7-layout-capital') {
+      row.roads=await client().evaluate('('+inspectCityRoads+')(document.querySelector("#app").rpgMapApp.map.getPane("basePane").querySelector("svg"))');
+      assert.ok(row.roads.ok,JSON.stringify(row.roads));
+      assert.ok(row.roads.images.every(i=>i.path.startsWith('/api/packages/maps/'+id+'/'+version+'/files/assets/')));
+    }
+    if (id==='m7-layout-capital'||id==='frontier-tavern-inn') row.furnishing=await verifyFurnishing(client(),id);
     row.edges=await verifyEdges(client(),id);
     row.route=await exercise(client(),id);
     await restart();
@@ -268,4 +278,63 @@ export async function verifyEdges(client,id) {
   }
   await run((a,c,z)=>{a.map.stop();a.map.setView(c,z,{animate:false});return true},audit.start,audit.z);
   return audit;
+}
+
+// Check live, projected details, including actual UI state changes. Do not
+// count a decoded file or a hidden alternate as the visible fixture.
+export async function verifyFurnishing(client,id) {
+  const result=await call(client,async(a,city)=>{
+    const pause=()=>new Promise(ok=>setTimeout(ok,450));
+    const root=()=>a.map.getPane('basePane').querySelector('svg');
+    const visible=el=>{
+      if (!el) return false;
+      const box=el.getBoundingClientRect(),r=a.map.getContainer().getBoundingClientRect();
+      if (!box.width||!box.height||box.right<=r.left||box.left>=r.right||box.bottom<=r.top||box.top>=r.bottom) return false;
+      for(let n=el;n&&n!==document.body;n=n.parentElement){
+        const s=getComputedStyle(n);
+        if(s.display==='none'||s.visibility==='hidden'||!Number(s.opacity))return false;
+      }
+      return true;
+    };
+    a.floors.setRoofMode('reveal-interior');
+    if(!city) {
+      const benches=[];
+      for(const [n,y] of [[1,15.3],[3,9]]) {
+        a.map.setView([a.mapPackage.height-y,10],6,{animate:false});
+        await pause();
+        for (const side of ['n','s']) {
+          const key='tavern-1f-t'+n+'-bench-'+side;
+          const img=root().querySelector('[data-interior-decor="'+key+'"] image');
+          if(!visible(img)||!img.href.baseVal.endsWith('l4_05e_tavern_table_set.webp')||
+              !root().querySelector('#bench-'+n+'-'+side)) throw Error('Missing bench '+key);
+          benches.push(key);
+        }
+      }
+      return {benches};
+    }
+    const switches=[];
+    for(const key of ['residence-17-light-lantern','residence-17-light-coals','market-shop-03-market-shop-03-lamp-0',
+      'light-granary-01-granary-01-lamp-1','light-tea-house-brazier-light']){
+      const {x,y}=a.mapPackage.lights.find(l=>l.id===key);
+      a.map.setView([a.mapPackage.height-y,x],6,{animate:false});
+      await pause();
+      const sample=()=>{
+        const host=root().querySelector('[data-lamp-for="'+key+'"]');
+        const images=[...host?.querySelectorAll('image')||[]].filter(visible);
+        if (images.length!==1) throw Error('Expected one pictured fixture '+key+' got '+images.length);
+        return images[0].href.baseVal.split('/').pop().slice(0,16);
+      };
+      const lit=sample();
+      for(const state of ['extinguished','lit']) {
+        await a.world.performOperations([{type:'light.update',payload:{sceneId:a.world.getActiveScene().id,lightIds:[key],patch:{state}}}]);
+        await pause();
+        const image=sample();
+        if((image===lit)!==(state==='lit')) throw Error('Fixture state mismatch '+key);
+        if(state==='extinguished') switches.push({key,lit,off:image});
+      }
+    }
+    return {switches};
+  },id==='m7-layout-capital');
+  const {data}=await client.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+  return {...result,png:digest(Buffer.from(data,'base64'))};
 }

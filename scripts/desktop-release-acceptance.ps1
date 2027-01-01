@@ -203,7 +203,7 @@ try {
   Assert-FixtureHashes $fixtureHashes
   Assert-Acceptance $true "Actual $previousApplicationVersion to $currentApplicationVersion installer upgrade preserves World, WAL, Player permissions, packages and catalogue bytes before the new runtime opens"
   $upgradeArguments = @('--reuse-data', '--exercise-input', '--verify-upgrade-fixture', '--screenshots')
-  $verifyStudio = $currentApplicationVersion -eq '4.5.1' -and $previousApplicationVersion -in @('4.4.1','4.5.0')
+  $verifyStudio = [version]($previousApplicationVersion.Split('-')[0]) -ge [version]'4.4.1'
   if ($verifyStudio) { $upgradeArguments += '--verify-studio' }
   Invoke-BrowserAcceptance $program $ExpectedSourceCommit $upgradeArguments
   if ($verifyStudio) {

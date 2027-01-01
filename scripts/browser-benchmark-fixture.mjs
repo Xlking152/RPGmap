@@ -1,3 +1,4 @@
+import { STUDIO_MAPS } from './studio-catalogue.mjs';
 import { normalizeWorldV2, projectWorldV2ToRuntimeState } from '../src/world/model.js';
 
 export const BROWSER_BENCHMARK_ACTOR_COUNT = 100;
@@ -46,7 +47,7 @@ export function createRawBrowserBenchmarkFixture(definitions, tokenCount = 500) 
 }
 
 export function createBrowserBenchmarkFixture({ mapPackage, ruleset, definitions, tokenCount = 500 } = {}) {
-  const city=mapPackage?.id==='m7-layout-capital'&&mapPackage.version==='0.4.0';
+  const city=mapPackage?.id==='m7-layout-capital'&&STUDIO_MAPS.some(m=>m.id===mapPackage.id && m.version===mapPackage.version);
   if (!city && (mapPackage?.id !== 'northern-song-lanzhou-1104' || mapPackage?.version !== '1.2.0')
     || ruleset?.id !== 'infinite-horror' || ruleset?.version !== '1.1.0') {
     throw new Error('Browser benchmark fixture requires the continuous city or the historical Lanzhou 1.2.0 map and Infinite Horror 1.1.0 Ruleset');

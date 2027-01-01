@@ -189,9 +189,10 @@ export async function verifyDesktopInstallation(installationRoot, stageRoot = pa
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const stage = process.argv.find(argument => argument.startsWith('--stage='))?.slice(8) || path.join(root, 'artifact', 'desktop-stage');
-  const installed = process.argv.find(argument => argument.startsWith('--installed='))?.slice(12);
+  const { selectStage, checkoutIdentity, assertCandidate } = await import('./local-acceptance.mjs');
+  const { stage, installed, channel } = selectStage(root, process.argv.slice(2));
   const result = await verifyDesktopStage(stage);
+  assertCandidate(result, checkoutIdentity(root), { channel });
   if (installed) result.installation = await verifyDesktopInstallation(installed, stage);
   console.log(JSON.stringify(result, null, 2));
 }

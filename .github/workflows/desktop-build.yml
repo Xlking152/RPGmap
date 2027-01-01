@@ -111,6 +111,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm audit --registry=https://registry.npmjs.org --audit-level=high
       - run: npm audit --registry=https://registry.npmjs.org --omit=dev --audit-level=high
+      - name: Check release version and asset targets
+        if: github.event_name != 'pull_request'
+        run: node scripts/release-assets.mjs plan
       - name: Candidate source plan
         id: scope
         env:
@@ -180,10 +183,23 @@ jobs:
         env:
           RPGMAP_SMOKE_EXPECTED_SOURCE_COMMIT: ${{ github.sha }}
           RPGMAP_P8_INN_EXPORT: '1'
+          RPGMAP_ASSET_AUDIT: '1'
         run: |
           $version = node -p "require('./package.json').version"
           & ./scripts/desktop-installer-smoke.ps1 -Installer "artifact/desktop/RPGmap-Setup-$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Actual desktop installer smoke failed.' }
+      - name: Verify installed release assets
+        if: github.base_ref != 'develop/v4.0.0'
+        run: node scripts/release-assets.mjs verify
+      - name: Retain asset audit outside the public release
+        if: always() && github.base_ref != 'develop/v4.0.0' && hashFiles('artifact/release-assets.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: RPGmap-assets-${{ github.sha }}
+          path: artifact/release-assets.json
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
       - name: Verify and retain the installed offline editor evidence
         id: editor
         if: github.base_ref != 'develop/v4.0.0'

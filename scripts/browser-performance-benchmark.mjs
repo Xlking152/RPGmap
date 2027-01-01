@@ -37,8 +37,7 @@ if (profileSessionIndex !== null && (!Number.isInteger(profileSessionIndex)
   throw new Error('Diagnostic profile session index is invalid');
 }
 if (shouldAssert && profileSessionIndex !== null) throw new Error('Diagnostic profiles cannot be used for acceptance');
-const packageRoot = await currentStage(process.env.RPGMAP_BENCHMARK_PACKAGE
-  || path.join(root, 'artifact', 'desktop-stage', 'resources'));
+const packageRoot = await currentStage(process.env.RPGMAP_BENCHMARK_PACKAGE);
 const packagePaths = benchmarkPackagePaths(packageRoot);
 const WAIT_MS = 60_000;
 const SETUP_WAIT_MS = 20_000;
@@ -424,7 +423,7 @@ try {
       const api = document.querySelector('#app').rpgMapApp;
       const world = api.world.get();
       const scene = world.scenes.find(item => item.id === world.activeSceneId);
-      if(scene.mapPackage.id!==api.mapPackage.id||api.mapPackage.id!=='m7-layout-capital'||api.mapPackage.version!=='0.4.0'||!api.mapPackage.svg.includes('/api/packages/maps/m7-layout-capital/0.4.0/files/')) throw Error('Unexpected benchmark map or missing assets');
+      if(scene.mapPackage.id!==api.mapPackage.id||api.mapPackage.id!=='m7-layout-capital'||api.mapPackage.version!==${JSON.stringify(mapPackage.version)}||!api.mapPackage.svg.includes('/api/packages/maps/m7-layout-capital/'+api.mapPackage.version+'/files/')) throw Error('Unexpected benchmark map or missing assets');
       const operations = (${browserBenchmarkPhaseOperations.toString()})(scene, ${TOKEN_COUNT}, '${lighting}');
       return api.world.performOperations(operations, { source: 'benchmark:${name}' });
     })()`);

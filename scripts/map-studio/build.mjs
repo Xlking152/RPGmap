@@ -1,6 +1,7 @@
+import { bindLamps, capitalArt } from './capital-art.mjs';
 import {decorateScene} from './decorate.mjs';
 import { roomLayer, placeFurniture } from './rooms.mjs';
-import { finishScene, finishLandscape } from './surfaces.mjs';
+import { finishScene, finishLandscape, textureStreetLinks } from './surfaces.mjs';
 import { basename, resolve } from 'node:path';
 import { assembleStandardMap } from '../../src/map-package/standard-assembly.js';
 import { mapFileHash, buildMapArchive, inspectMapArchive, buildRegionBundleArchive, inspectRegionBundleArchive } from '../../src/packages/map-archive.js';
@@ -70,6 +71,7 @@ export async function openMap(id,{root=projectRoot,library,sourceCommit,readSour
   };
   const design=async name=>{
     const draft=await json(name+'.json');
+    if (studio&&id==='m7-layout-capital') bindLamps(name,draft,spec.bindings);
     if (slots.size) {
       const refs=JSON.stringify({...draft,images:[]});
       draft.images=draft.images.filter(i=>refs.includes(i.id)).map(i=>({...i,key:material(i.key)}));
@@ -122,7 +124,13 @@ export async function openMap(id,{root=projectRoot,library,sourceCommit,readSour
       if (studio && spec.arrival && !version.startsWith('0.3.')) base.data.spawnPoints.unshift(spec.arrival);
       const plans=spec.plans.map(k=>edits.get(k)??designs.get(k));
       const built=await assembleCity({...base,assets:new Map(files)},plans,spec.lanes,studio);
-      if (studio) built.svg=await finishLandscape(built.data,built.svg,built.assets,library,{city:true,room:true});
+      if (studio) {
+        built.svg=await finishLandscape(built.data,built.svg,built.assets,library,{city:true,room:true});
+        if (id==='m7-layout-capital') {
+          const path=key=>update(bindings.find(([,k])=>k===key)[0]);
+          built.svg=textureStreetLinks(capitalArt(built,path));
+        }
+      }
       return buildMapArchive({...built,metadata:{sourceCommit}});
     }};
   }

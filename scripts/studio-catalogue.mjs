@@ -1,7 +1,7 @@
 // V4.5.1 uses independent editor projects. Keep all older receipts immutable.
 export const STUDIO_MAPS = Object.freeze([
-  ["m7-layout-capital","0.4.0","北宋兰州城","54bad00f7b73c919f6bbc770d039cf5f059ac62f0f2b6cbbfac2f25d31a25487"],
-  ["frontier-tavern-inn","1.3.0","边境酒馆旅店","fee7654a636b5b5ebb56263fd8ec5f3a24dd44667d078caf334a692f924e1655"],
+  ["m7-layout-capital","0.4.1","北宋兰州城","4d03471c5d59035079a9de912e506017ca1d3a2393fd5739eb5d6646527be946"],
+  ["frontier-tavern-inn","1.3.1","边境酒馆旅店","1fbcb573a583d0dbca04f4b9c20c7690496400dd0f05a5254c8b026f33019cd6"],
   ["forest-ambush-bridge","1.2.0","林间溪桥伏击战","598c329b61f9cc323de03a7bb772925fb9921171d3279b06a09bfc2c3d1c36b4"],
   ["ancient-ruins-camp","1.2.0","荒野古遗迹营地","49066325704a2b4fa6535b837f0b7b6f446b24b431c2244c2eee08c006ce46f7"],
   ["cave-entrance-dungeon","1.2.0","石砌地牢墓穴","8702fb6730ad223922346df0093100c7b10f541e330fa25e6670b74f4afe8a9e"],

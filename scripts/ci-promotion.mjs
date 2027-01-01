@@ -6,8 +6,8 @@ import { verifyTestedInstaller } from './release-run.mjs';
 import { verifyDesktopRelease } from './desktop-release.mjs';
 
 const workflow = '.github/workflows/desktop-build.yml';
-const branches = ['v4.5.1', 'v4.5.5', 'v4.6.0'];
-const upgrades = ['3.7.0','3.8.0','3.8.1','3.8.2','4.0.0','4.0.1','4.1.0','4.2.0','4.2.1','4.2.2','4.3.0','4.4.0','4.4.1','4.5.0'];
+export const branches = ['v4.5.1', 'v4.5.5', 'v4.6.0'];
+export const upgrades = ['3.7.0','3.8.0','3.8.1','3.8.2','4.0.0','4.0.1','4.1.0','4.2.0','4.2.1','4.2.2','4.3.0','4.4.0','4.4.1','4.5.0'];
 const requireProof = (value, label) => { if (!value) throw Error('Candidate evidence rejected: ' + label); };
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const gitHub = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 << 20 });
@@ -60,7 +60,7 @@ export function verifyGates(run, jobs) {
     requireProof(found.length === 1 && job.run_id === run.id && job.head_sha === run.head_sha &&
       job.status === 'completed' && job.conclusion === 'success', name);
     if (name === 'desktop-build') {
-      for (const step of ['Candidate source plan', 'Install, update and launch the actual installer',
+      for (const step of ['Candidate source plan','Check release version and asset targets','Verify installed release assets', 'Install, update and launch the actual installer',
         'Test HTTP and Stdio directly from the release installer', 'Share the tested files and build evidence between jobs']) {
         requireProof(job.steps.some(s => s.name === step && s.conclusion === 'success'), step);
       }
@@ -121,8 +121,28 @@ if (import.meta.main) {
     const main = remoteHead('main');
     git('merge-base', '--is-ancestor', main, commit);
     const { artifacts } = api('runs/' + run.id + '/artifacts?per_page=100');
-    for (const name of [impact, 'RPGmap-desktop-' + commit, 'RPGmap-mcp-' + commit]) {
+    for (const name of [impact, 'RPGmap-assets-' + commit, 'RPGmap-desktop-' + commit, 'RPGmap-mcp-' + commit]) {
       requireProof(artifacts.filter(a => a.name === name && !a.expired && a.size_in_bytes > 0).length === 1, name);
+    }
+    // Download only the two small records before fast-forward. Main/publish
+    // additionally bind both to the frozen installer and stage bytes.
+    const {mkdtempSync,rmSync} = await import('node:fs');
+    const {tmpdir} = await import('node:os');
+    const {join} = await import('node:path');
+    const {verifyAssetProof} = await import('./release-assets.mjs');
+    const dir = mkdtempSync(join(tmpdir(),'rpgmap-asset-proof-'));
+    try {
+      for (const name of ['assets','mcp']) {
+        gitHub('run','download',String(run.id),'--repo',repo,'--name','RPGmap-'+name+'-'+commit,'--dir',join(dir,name));
+      }
+      const proof = json(join(dir,'assets','release-assets.json'));
+      const mcp = json(join(dir,'mcp','release.json'));
+      requireProof(mcp.passed === true && mcp.commit === commit && mcp.version === version &&
+        /^[a-f0-9]{64}$/.test(proof.stage),'asset and MCP candidate');
+      verifyAssetProof(proof,{version,commit,stage:proof.stage,installer:mcp.installer.sha256,
+        run:String(run.id),attempt:String(buildAttempt)});
+    } finally {
+      rmSync(dir,{recursive:true,force:true});
     }
     console.log(JSON.stringify({ main, commit, run: run.id, fastForward: true, changed: false }));
     process.exit(0);
@@ -132,13 +152,15 @@ if (import.meta.main) {
   verifySourcePlan(plan, run, jobs.find(j => j.name === 'desktop-build'));
   const previous = mode === 'publish' ? json('main-proof/promotion.json') : null;
   if (mode === 'publish') requireProof(previous?.run === run.id && previous.attempt === run.run_attempt, 'run/attempt');
-  for (const [name, dir] of [['desktop','release-files'],['mcp','report']]) {
+  for (const [name, dir] of [['desktop','release-files'],['mcp','report'],['assets','asset-proof']]) {
     gitHub('run', 'download', String(run.id), '--repo', repo, '--name', 'RPGmap-' + name + '-' + commit, '--dir', dir);
   }
   const receipt = 'release-files/frozen/evidence/desktop-release-receipt.json';
   const verified = await verifyDesktopRelease({ version, commit, receipt,
     directory: 'release-files/frozen/delivery', stage: 'release-files/desktop-stage' });
   const record = promotionRecord(run, json(receipt), json('report/release.json'), version, verified.files['RPGmap-Setup-' + version + '.exe'].sha256, previous);
+  const {verifyAssetProof} = await import('./release-assets.mjs');
+  verifyAssetProof(json('asset-proof/release-assets.json'), {...record,run:String(run.id),attempt:String(buildAttempt)});
   const latest = api('runs/' + run.id);
   candidateIdentity(latest, repo);
   requireProof(latest.run_attempt === run.run_attempt && latest.conclusion === 'success', 'concurrent rerun');

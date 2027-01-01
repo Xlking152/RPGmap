@@ -169,11 +169,9 @@ async function run() {
         const delivery = await verifyReleaseFiles(version, args[1]);
         program = await extractReleaseProgram(delivery, work, version);
         report.installer = { file: delivery.name, bytes: delivery.bytes, sha256: delivery.sha256, commit: program.commit };
-        if (process.env.GITHUB_ACTIONS === 'true') {
-          assert.equal(report.dirty, false);
-          assert.equal(program.commit, report.commit);
-          assert.equal(program.commit, process.env.GITHUB_SHA);
-        }
+        assert.equal(report.dirty, false, '请先提交改动，或使用 --build 测试当前工作区。');
+        assert.equal(program.commit, report.commit, '安装器与当前提交不符，同版本号的旧安装器不能用于本次验收。');
+        if (process.env.GITHUB_ACTIONS === 'true') assert.equal(program.commit, process.env.GITHUB_SHA);
         console.log('安装器 SHA-256  ' + delivery.sha256 + '\n安装器源码提交  ' + program.commit);
       });
       await withTestWorld(program.resources, checks);

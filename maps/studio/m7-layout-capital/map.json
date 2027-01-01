@@ -1473,6 +1473,6 @@
     "assets/stair-stone-down.webp": "kit-stair-stone-down",
     "assets/stair-stone.webp": "kit-stair-stone"
   },
-  "edition": "0.4.0",
+  "edition": "0.4.1",
   "arrival": {"id":"spawn_residential_lane","name":"城内民居巷口","x":3399.75,"y":2409.75,"elevationMeters":0,"floorId":"L4-1"}
 }

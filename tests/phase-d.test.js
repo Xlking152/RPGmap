@@ -325,5 +325,5 @@ test('Phase D Module 4: app version alignment and release-map registration', asy
   assert.equal(releaseMapFor('3.4.0').version, '1.1.5');
   assert.equal(releaseMapFor('4.5.0').version, '1.3.0');
   assert.equal(releaseMapFor(pkg.version).id, 'm7-layout-capital');
-  assert.equal(releaseMapFor(pkg.version).version, '0.4.0');
+  assert.equal(releaseMapFor(pkg.version).version, '0.4.1');
 });

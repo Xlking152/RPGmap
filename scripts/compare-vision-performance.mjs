@@ -5,6 +5,10 @@ if (!beforePath || !afterPath) throw new Error('Expected baseline and candidate 
 const [before, after] = await Promise.all([beforePath, afterPath].map(async path =>
   JSON.parse(await readFile(path, 'utf8'))));
 
+const identity = before.mapIdentity;
+if (!['studio','legacy'].includes(identity?.mode) || !/^[a-f0-9]{64}$/.test(identity.fingerprint)
+    || ['mode','id','version','fingerprint'].some(k=>!identity[k] || identity[k]!==after.mapIdentity?.[k]))
+  throw Error('Vision map identity differs or is missing. Measure both inputs again on the same map.');
 if (before.occluders !== after.occluders) throw new Error('Vision benchmark geometry count differs');
 const cases = [
   ...[120, 500, 1000, 10000].map(range => [`visibility.${range}`, before.visibility?.[range], after.visibility?.[range], range === 1000 ? 0.30 : null]),

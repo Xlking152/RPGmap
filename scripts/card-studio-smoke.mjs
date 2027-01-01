@@ -13,7 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { build } from 'vite';
 import { closeOwnedBrowser, rejectPendingCdp } from './owned-browser-close.mjs';
 
-const checkedResources=await currentStage(process.env.RPGMAP_CARD_RESOURCES || 'artifact/desktop-stage/resources');
+const checkedResources=await currentStage(process.env.RPGMAP_CARD_RESOURCES);
 const chrome = process.env.RPGMAP_SMOKE_BROWSER_EXECUTABLE || [process.env.ProgramFiles, process.env['ProgramFiles(x86)'],
   process.env.LOCALAPPDATA].filter(Boolean).map(base => join(base, 'Google/Chrome/Application/chrome.exe')).find(existsSync);
 if (!chrome) throw new Error('Set RPGMAP_SMOKE_BROWSER_EXECUTABLE to the local Chrome executable');

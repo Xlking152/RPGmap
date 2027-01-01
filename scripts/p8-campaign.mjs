@@ -127,9 +127,9 @@ async function interact(b,site){
 }
 async function run(b,kind,mode,dir,meta){
   const motion=mode==='dynamic',lan=kind==='lanzhou';
-  const [x,y]=lan?[18,19.3]:kind==='historic'?[2900,2500]:meta.spawn;
+  const [x,y]=lan?[3399.75,2409.75]:kind==='historic'?[2900,2500]:meta.spawn;
   if(meta.fingerprint)assert.equal(b.map.fingerprint,meta.fingerprint);
-  if(lan)assert.equal(await b.invoke(a=>a.mapPackage.id),'lanzhou-demo-overview');
+  if(lan)assert.equal(await b.invoke(a=>a.mapPackage.id),meta.id);
   const site={x,y,...await b.invoke(a=>{
     const floorId=a.floors.getActiveFloorId(),list=a.floors.list().filter(f=>f.kind!=='roof'&&!f.isRoof);
     return {scale:a.mapPackage.metersPerUnit||1,floorId,other:list.find(f=>f.id!==floorId)?.id||null};

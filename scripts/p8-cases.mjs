@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {STUDIO_MAPS} from './studio-catalogue.mjs';
 import { cpus } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,8 +11,8 @@ export async function inputMap(resources,fixtures,kind,historical) {
     assert.ok(historical,'--historical requires the original Lanzhou-1.2.0.rpgmap');
     return {mapFile:historical,meta:{kind,fingerprint:'82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43'}};
   }
-  const builtIn={lanzhou:'Lanzhou-1.3.0.rpgmap',inn:existsSync(path.join(resources,'bundled-maps','FrontierTavernInn-1.2.0.rpgmap'))?'FrontierTavernInn-1.2.0.rpgmap':'FrontierTavernInn-1.1.0.rpgmap'}[kind];
-  if(builtIn)return {mapFile:path.join(resources,'bundled-maps',builtIn),meta:{kind}};
+  const target=STUDIO_MAPS.find(m=>m.id===({lanzhou:'m7-layout-capital',inn:'frontier-tavern-inn'})[kind]);
+  if(target)return {mapFile:path.join(resources,'bundled-maps',target.filename),meta:{kind,id:target.id,fingerprint:target.fingerprint}};
   if(!['small','city10','city20','city50','city100','mixed','towers'].includes(kind))throw Error('Unknown fixture');
   const base=path.join(fixtures,kind);
   const meta=JSON.parse(await readFile(path.join(base,'meta.json'),'utf8'));

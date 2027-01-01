@@ -54,7 +54,7 @@
     "assets/ruin-surface.webp": "ruin-surface-30caca69e3",
     "assets/wood-plank-floor.webp": "cf-l4-wood-plank-floor"
   },
-  "edition": "1.3.0",
+  "edition": "1.3.1",
   "slots": {
     "L4-05G": "kit-campfire",
     "cf-l4-tavern-stairs-down": "kit-stair-oak-down",

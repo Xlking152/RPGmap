@@ -27,12 +27,20 @@ test('developer catalogue: eight fresh installs, restart, doors and full city ro
   try {
     const report=await preview(dir);
     assert.equal(report.maps.length,8);
+    assert.equal(report.compatibilityOnly.id,'lanzhou-region');
+    assert.equal(report.compatibilityOnly.paths,296);
+    assert.ok(!report.maps.some(m=>m.id===report.compatibilityOnly.id));
     assert.equal(report.cache,false);
     for(const m of report.maps) {
       assert(m.assets.length && m.checked.some(c=>c.refs.length && c.spawn),m.id);
     }
     const entries=await discoverDevelopmentMaps(dir);
     const inn=prepare(entries.find(e=>e.spec.id==='frontier-tavern-inn').inspected);
+    assert.equal(inn.svg.match(/<clipPath id="bench-[13]-[ns]"/g)?.length,4);
+    for (const {inspected:{data,svg}} of entries) {
+      const lampIds=[...svg.matchAll(/data-lamp-for="([^"]+)"/g)].map(m=>m[1]);
+      assert.deepEqual(lampIds.sort(),data.lights.map(l=>l.id).sort(),data.id+' lamps');
+    }
     const feature=inn.features.find(f=>f.id==='tavern-main-door');
     const scene=fresh(), walk=walkingTest(inn);
     const a=[18,20.5],b=[18,17.5];
@@ -45,6 +53,14 @@ test('developer catalogue: eight fresh installs, restart, doors and full city ro
     const saved=JSON.parse(JSON.stringify(scene));
     assert(pass(saved,a,b) && pass(saved,b,a) && visible(inn,saved,a,b));
     const current=entries.find(m=>m.spec.id==='m7-layout-capital'),town=current.spec;
+    const {svg,data}=current.inspected;
+    assert.equal(data.lights.length,136);
+    assert.doesNotMatch(svg,/light-west-copy|fill="#fbce7c" stroke="#573221"/);
+    assert.equal(svg.match(/data-reed-bed="true"/g)?.length,4);
+    assert.match(svg,/\.sandbar \{ fill: url\(#studio-sandbar\)/);
+    for (const kind of ['pass-wall','yamen-compound-wall'])
+      assert.ok(svg.includes('.'+kind+' { fill: url(#generated-wall-stone)'));
+    assert.ok(svg.includes('.ruin-foundation { fill: url(#studio-rubble)'));
     assert.equal(current.inspected.data.width,6000);
     assert.equal(current.inspected.data.height,5000);
     assert.equal(current.inspected.data.spawnPoints[0].id,'spawn_residential_lane');

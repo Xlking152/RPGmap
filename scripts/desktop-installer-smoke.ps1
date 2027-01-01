@@ -90,6 +90,10 @@ try {
   }
   & node @browserArguments
   if ($LASTEXITCODE -ne 0) { throw 'Installed desktop browser smoke failed.' }
+  if ($env:RPGMAP_ASSET_AUDIT -eq '1') {
+    & node scripts/release-assets.mjs inspect
+    if ($LASTEXITCODE -ne 0) { throw 'Installed release assets do not match the candidate.' }
+  }
   $bundledContentFile = Join-Path $dataDirectory 'config/bundled-content.json'
   $bundledContentHash = $null
   if ($hasBundledMaps) {

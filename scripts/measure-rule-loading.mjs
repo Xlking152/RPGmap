@@ -15,7 +15,7 @@ import { minimalRuleset } from '../src/rulesets/minimal/index.js';
 import { buildRulesetPackage } from './build-ruleset.mjs';
 import { closeOwnedBrowser, rejectPendingCdp } from './owned-browser-close.mjs';
 
-const resources = await currentStage(process.env.RPGMAP_CARD_RESOURCES || 'artifact/desktop-stage/resources');
+const resources = await currentStage(process.env.RPGMAP_CARD_RESOURCES);
 const script = join(resources,'server/server.mjs');
 const app = join(resources,'app');
 const chrome = process.env.RPGMAP_CHROME || join(process.env.ProgramFiles || 'C:/Program Files','Google/Chrome/Application/chrome.exe');
